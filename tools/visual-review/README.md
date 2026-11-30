@@ -26,3 +26,9 @@ index.html that crops the region of interest at 2x.
   checked-in bytes. Always select by `pending.txt` (PR #104 lesson).
 - The prototype comparison README (`pending-compare/README.md`) has the gate
   result per id; read it before reading the implementer's summary.
+- Before showing the owner anything: open EVERY sheet at full resolution
+  (crop prototype + capture side by side) and compare element by element:
+  control heights in a row, container widths, icons, labels/placeholders,
+  header rows of empty tables, sort indicators, link styles, active states,
+  overflow off-screen, truncation vs wrap. A low diff percent does not mean
+  "only fonts" (round-5 lesson, 2026-12-01).
