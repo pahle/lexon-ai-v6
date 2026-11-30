@@ -647,7 +647,7 @@ function InstructionsCard({
             {instructions ? (
               <button
                 type="button"
-                className="text-(--lexon-red-text) hover:underline text-[13px] font-medium md:hidden"
+                className="text-foreground underline text-[13px] font-medium md:hidden"
                 onClick={() => setExpanded((on) => !on)}
               >
                 {expanded ? 'Show less' : 'Show more'}

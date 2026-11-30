@@ -232,26 +232,37 @@ export const Thread: FC<ThreadProps> = ({
             )}
 
             <BottomSentinel />
-            <ThreadPrimitive.ViewportFooter
-              className={cn(
-                'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
-                !isEmpty &&
-                  'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-              )}
-            >
-              <div
-                data-slot="aui_thread-fade"
-                aria-hidden="true"
-                className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
-              />
-              {access.access === 'reader' ? (
-                <ReadOnlyBar view={access} />
-              ) : (
+            {access.access !== 'reader' ? (
+              <ThreadPrimitive.ViewportFooter
+                className={cn(
+                  'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
+                  !isEmpty &&
+                    'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
+                )}
+              >
+                <div
+                  data-slot="aui_thread-fade"
+                  aria-hidden="true"
+                  className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+                />
                 <Composer effort={effort} onEffortChange={onEffortChange} />
-              )}
-            </ThreadPrimitive.ViewportFooter>
+              </ThreadPrimitive.ViewportFooter>
+            ) : null}
           </div>
         </ThreadPrimitive.Viewport>
+        {access.access === 'reader' && !isEmpty ? (
+          <div
+            data-slot="aui_thread-readonly-footer"
+            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:pt-2.5 max-md:pb-3"
+          >
+            <div
+              data-slot="aui_thread-fade"
+              aria-hidden="true"
+              className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+            />
+            <ReadOnlyBar view={access} />
+          </div>
+        ) : null}
       </ThreadPrimitive.Root>
     </EditFocusContext.Provider>
   );
