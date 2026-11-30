@@ -779,6 +779,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await page.keyboard.press('Tab');
   await expect(mattersToggle).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(allMatters).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(recentLink).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`${stack.publicUrl}/chats/${chatId}`);
