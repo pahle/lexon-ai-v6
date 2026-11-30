@@ -535,8 +535,20 @@ Owner column; deny rows expose `setByName` for "Restricted by <name> ·
 accessible variant — muted name + "Access restricted by your organization",
 no row-wide opacity — ahead of the prototype docs PR that will adopt it.
 
-**chat-share "could not load" root cause:** capture-fixture bug, not a
-product bug — `installMatterFixtures` returned `{ items: [...] }` for
-`GET /api/chats/:id/shares` while the endpoint returns (and the client
-parses) a bare array. The fixture now mirrors the real payload and the
-dialog shows Rina Kusuma's "Can view" row.
+**chat-share "could not load" root cause (corrected):** capture-fixture
+bug, not a product bug — `installChatFixtures` ended its `/api/chats/:id`
+router with `route.continue()`, which skips every earlier-registered
+route handler and hits the real backend; the matter fixtures' `/shares`
+response never got a chance to answer. `route.fallback()` restores the
+Playwright route ordering so the fixture row answers, and the capture
+spec asserts "Rina Kusuma" in the dialog (RED on `route.continue()`).
+
+**Auth-pool headroom follow-up (owner-directed):** `chat-sse-load` S2 is
+accepted as intermittent — the 500-user signup burst can saturate the
+Better Auth pool waiters (observed burst peak 418/500 with 471 auth-pool
+waits in run
+[45949552031](https://github.com/pahle/lexon-ai-v6/actions/runs/45949552031);
+the identical burst profile passes clean at other times, e.g. run
+[46443197540](https://github.com/pahle/lexon-ai-v6/actions/runs/46443197540)).
+The follow-up is pool headroom for the e2e signup burst (queue pacing or
+pool sizing), not a product change.
