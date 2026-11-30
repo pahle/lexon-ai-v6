@@ -1020,6 +1020,37 @@ export function reconcileCanonicalTerminalMessages(
     });
     currentMessageIds.add(visibleMessage.id);
   }
+  // Canonical-complete: the export can race the finished run — the terminal
+  // assistant reaches the canonical tree before it is merged into the flat
+  // list, so neither the export nor visibleMessagesBeforeStop carries it.
+  // Append every canonical terminal assistant whose parent landed in the
+  // repository; a still-running or orphaned node stays out.
+  for (const canonical of tree.messages) {
+    if (
+      canonical.role !== 'assistant' ||
+      canonical.status === 'queued' ||
+      canonical.status === 'running' ||
+      canonical.status === 'cancelling' ||
+      canonical.parentId === null ||
+      !currentMessageIds.has(canonical.parentId) ||
+      !canonicalMessages.has(canonical.parentId) ||
+      currentMessageIds.has(canonical.id)
+    ) {
+      continue;
+    }
+    messages.push({
+      parentId: canonical.parentId,
+      message: toCanonicalAssistantMessage(
+        fromThreadMessageLike(
+          { role: 'assistant', content: [] },
+          canonical.id,
+          { type: 'complete', reason: 'stop' },
+        ) as Extract<ThreadMessage, { role: 'assistant' }>,
+        canonical,
+      ),
+    });
+    currentMessageIds.add(canonical.id);
+  }
   const headId =
     preferredHeadId !== undefined &&
     preferredHeadId !== null &&

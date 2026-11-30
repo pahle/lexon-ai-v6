@@ -1515,6 +1515,10 @@ test('an expired proof cannot mutate after a replacement fence is claimed', asyn
     url: services.valkey.streamsUrl,
     prefix: services.queuePrefix,
     authority: claimAuthority(ai.database as TenantDatabase, steps),
+    // The held PREPARE eval parks inside the publish past the default 250 ms
+    // publication deadline; without headroom a slow pre-eval roundtrip can
+    // early-return 'unavailable' and `ready` would never resolve.
+    publicationDeadlineMs: 10_000,
   });
   const redis = new Redis(services.valkey.streamsUrl);
   let releasePrepare!: () => void;
@@ -1551,7 +1555,16 @@ test('an expired proof cannot mutate after a replacement fence is claimed', asyn
         id: 'expired-proof',
         delta: 'must not append',
       });
-      await ready;
+      // Fail fast with the publish result if it settles before the held eval
+      // instead of hanging on `ready` until the test timeout.
+      const reachedEval = await Promise.race([
+        ready.then(() => 'held' as const),
+        pending.then((result) => result),
+      ]);
+      if (reachedEval !== 'held')
+        throw new Error(
+          `publish settled before the held prepare eval: ${reachedEval}`,
+        );
       const remaining = oldClaim.leaseUntil.getTime() - Date.now();
       if (remaining > 0)
         await new Promise((resolve) => setTimeout(resolve, remaining + 5));
