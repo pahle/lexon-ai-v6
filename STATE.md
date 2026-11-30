@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-11-30 (Mac mini, re-verified against GitHub):** nothing moved since the 2026-11-27 handoff. main 328cbbea, f6-projects 0165fd62. Every check green on the heads of #92 (0165fd62), #111 (94c112e7, round 4), #112 (8c8782b0, MERGEABLE CLEAN), #113 (d707afae, draft, MERGEABLE CLEAN). #110 still carries the old red chat-sse-load (run 45949552031, superseded by #111). #114-#119 clutter still open. No workflow runs after 2026-11-27 11:36 UTC. The round-5 prompt in the handoff is still unsent. Local: the folder was carried over with the old implementer worktrees (lexon-f6-*); lexon-docs is on docs/f6-r18-amend.
+
 **READ FIRST (2026-11-27, owner switching devices): `handoff/2026-11-27-f6-device-switch.md`.** It has the verified F6 state, open PRs (#92, #110, #111, #112, #113), the ordered list of unfinished work, all owner rulings for task 12, the UNSENT round-5 implementer prompt, and new-device setup. Visual review helpers: `tools/visual-review/`. The dated sections at the end of this file are the detailed log.
 
 **2026-11-26 (F6 minors closed):** implementer logged all three batch-review notes in spec §23 "Deviation log" (b8904025, docs-only, verified). Invariant argument sound: ops persist only inside step-coordinator.commit()'s tx (step leaves 'claimed' in the same tx), so `s.sequence < input_sequence` is complete; decide/expire settle the whole run anyway (`o.id <> op_row.id`). Share-survives-owner-departure recorded as intended. DISTINCT dedupe accepted-not-applied. No code changes. Still open: #92 head red on compose-e2e 2/3 (chat-thread anchor-selection-after-reload) — batch 3 waits on triage.
