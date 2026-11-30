@@ -32,6 +32,8 @@ export type DataColumn<T> = {
   numeric?: boolean;
   muted?: boolean;
   sortable?: boolean;
+  /** Wrap instead of truncating (r18 `.dv-table td.wrap`); the row grows. */
+  wrap?: boolean;
   /** Header text is read by screen readers only (the row-menu column). */
   hideHeader?: boolean;
 };
@@ -256,7 +258,8 @@ export function DataTable<T>({
                     <TableCell
                       key={column.key}
                       className={cn(
-                        'h-12 truncate px-3 py-1.5',
+                        'h-12 px-3 py-1.5',
+                        column.wrap ? 'whitespace-normal' : 'truncate',
                         !selection && index === 0 && 'pl-5',
                         index === columns.length - 1 && 'pr-4',
                         column.numeric && 'text-right tabular-nums',

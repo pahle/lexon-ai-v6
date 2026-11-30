@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { UserPlusIcon, XIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -141,7 +141,7 @@ export function MembersDialog({
   const deniedRows = denies.data ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="leading-[normal]">
             Members of {project.name}
@@ -302,9 +302,11 @@ function AddMemberRow({
   onAdded: () => Promise<unknown>;
 }) {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<OrgMemberSummary | null>(null);
   const [role, setRole] = useState<'viewer' | 'editor'>('editor');
+  const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
   const results = useQuery({
     queryKey: ['matters', 'member-search', project.id, query],
@@ -318,6 +320,7 @@ function AddMemberRow({
     onSuccess: async () => {
       setPicked(null);
       setQuery('');
+      setMissing(false);
       setFailed(false);
       await onAdded();
     },
@@ -338,10 +341,15 @@ function AddMemberRow({
           ) : (
             <Input
               id={inputId}
+              ref={inputRef}
               value={query}
               placeholder="Add people by name or email"
-              onChange={(event) => setQuery(event.currentTarget.value)}
               className="max-md:basis-full"
+              aria-invalid={missing || undefined}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setMissing(false);
+              }}
             />
           )}
           <Select
@@ -368,10 +376,15 @@ function AddMemberRow({
           </Select>
           <Button
             type="button"
-            size="sm"
-            disabled={!picked || add.isPending}
+            className="h-9"
+            disabled={add.isPending}
             onClick={() => {
               setFailed(false);
+              if (!picked) {
+                setMissing(true);
+                inputRef.current?.focus();
+                return;
+              }
               add.mutate();
             }}
           >
@@ -379,6 +392,9 @@ function AddMemberRow({
             Add
           </Button>
         </div>
+        {missing ? (
+          <FieldError>Pick someone to add to this matter.</FieldError>
+        ) : null}
       </Field>
       {picked ? null : candidates.length && query.trim() ? (
         <ul

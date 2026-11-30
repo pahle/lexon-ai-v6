@@ -86,9 +86,11 @@ export function SettingsMatters({
     {
       key: 'name',
       header: 'Name',
+      wrap: true,
       cell: (item) => (
         <IdentityCell
           name={item.name}
+          clamp
           {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
           icon={<BriefcaseBusinessIcon className="size-3.5" />}
         />
@@ -98,6 +100,7 @@ export function SettingsMatters({
       key: 'practiceArea',
       header: 'Practice area',
       width: '128px',
+      wrap: true,
       cell: (item) => item.practiceArea ?? '—',
     },
     {

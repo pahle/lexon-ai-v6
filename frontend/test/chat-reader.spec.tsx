@@ -136,6 +136,13 @@ it('reader sees the "Shared by <name> · read-only" bar and no composer or decis
     expect(
       view.container.querySelector('[aria-label="Edit message"]'),
     ).toBeNull();
+    // Copy stays on the answer and on the user message (LEX-DS-001 §5.8).
+    expect(
+      view.container.querySelector('[aria-label="Copy answer"]'),
+    ).not.toBeNull();
+    expect(
+      view.container.querySelector('[aria-label="Copy message"]'),
+    ).not.toBeNull();
     expect(
       [...view.container.querySelectorAll('button')].filter((b) =>
         /^(Approve|Reject|Answer)$/.test(b.textContent ?? ''),

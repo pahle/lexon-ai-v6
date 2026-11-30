@@ -658,11 +658,13 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
       links.map((link) => (link as HTMLAnchorElement).getAttribute('href')),
     );
   // Assistant (links to New chat), its sub-items New chat and Chats, then the
-  // Matters group (no matters yet → its trigger links to "All matters").
+  // Matters group — open by default as in r18 — whose trigger and "All
+  // matters" sub-item both link to /matters while no matters exist.
   expect(primaryHrefs).toEqual([
     '/workspace',
     '/workspace',
     '/chats',
+    '/matters',
     '/matters',
   ]);
   const recentFollowsPrimary = await primary.evaluate((nav) => {
@@ -699,11 +701,18 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(chats).toHaveAttribute('aria-current', 'page');
   await chats.focus();
   await page.keyboard.press('Tab');
-  // The Matters group sits between Assistant and Recent chats.
+  // The Matters group sits between Assistant and Recent chats and stays open
+  // by default (r18), so its sub-items are tabbable before Recent.
   await expect(matters).toBeFocused();
   await expect(matters).toHaveAttribute('href', '/matters');
   await page.keyboard.press('Tab');
   await expect(mattersToggle).toBeFocused();
+  await page.keyboard.press('Tab');
+  const allMatters = primary.getByRole('link', {
+    name: 'All matters',
+    exact: true,
+  });
+  await expect(allMatters).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(recentLink).toBeFocused();
   await page.keyboard.press('Enter');

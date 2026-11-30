@@ -250,16 +250,11 @@ export const Thread: FC<ThreadProps> = ({
             ) : null}
           </div>
         </ThreadPrimitive.Viewport>
-        {access.access === 'reader' && !isEmpty ? (
+        {access.access === 'reader' ? (
           <div
             data-slot="aui_thread-readonly-footer"
             className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:pt-2.5 max-md:pb-3"
           >
-            <div
-              data-slot="aui_thread-fade"
-              aria-hidden="true"
-              className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
-            />
             <ReadOnlyBar view={access} />
           </div>
         ) : null}
@@ -553,12 +548,13 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
           className={cn(
             '-mt-1 flex min-h-7 items-center gap-0.5 opacity-100 transition-opacity group-hover/turn:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
             !branched && 'md:opacity-0',
-            // Readers keep the bar's space (the prototype's always-rendered
-            // .bar) but none of its mutation affordances.
-            reader && 'invisible',
           )}
         >
-          {reader ? null : (
+          {/* Readers keep Copy (LEX-DS-001 §5.8 "Only Copy remains"); Edit
+              and branching stay hidden. */}
+          {reader ? (
+            <UserReaderActions />
+          ) : (
             <>
               <BranchPicker />
               <UserEditAction />
@@ -876,6 +872,25 @@ const UserEditAction: FC = () => {
       >
         <PenIcon />
       </ActionBarPrimitive.Edit>
+    </ActionBarPrimitive.Root>
+  );
+};
+
+// Reader user messages keep only Copy (LEX-DS-001 §5.8).
+const UserReaderActions: FC = () => {
+  const aui = useAui();
+  return (
+    <ActionBarPrimitive.Root
+      hideWhenRunning
+      className="flex items-center gap-0.5"
+    >
+      <CopyAction
+        first
+        label="message"
+        getText={() => aui.message.getCopyText()}
+        className={USER_ACTION}
+        copiedClassName={ACTION_ON}
+      />
     </ActionBarPrimitive.Root>
   );
 };

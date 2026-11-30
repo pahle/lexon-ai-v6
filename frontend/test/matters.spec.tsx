@@ -158,7 +158,7 @@ it('Matters: empty state names the New matter action and opens the create dialog
   await settle();
   const dialog = document.body.querySelector('[role="dialog"]')!;
   expect(dialog.textContent).toContain('New matter');
-  expect(dialog.textContent).toContain('Matter number');
+  expect(dialog.textContent).toContain('Client/matter number');
   expect(dialog.textContent).toContain('Practice area');
   await view.unmount();
 });
@@ -247,6 +247,39 @@ it('Matter page: members dialog lists members with role controls and a restricte
     'Access restricted by your organization',
   );
   await view.unmount();
+});
+
+it('Matter page: Add stays enabled while the input is empty; an empty submit errors and keeps focus', async () => {
+  const addMember = vi.fn(async () => member({}));
+  const client = api({
+    listMembers: vi.fn(async () => [member({})]),
+    addMember,
+  });
+  const view = await render(
+    tree(<MatterPage client={client} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(() => button(view.container, 'Members') !== undefined);
+  await act(async () => button(view.container, 'Members')!.click());
+  await settleUntil(() =>
+    document.body
+      .querySelector('[role="dialog"]')!
+      .textContent!.includes('Amara Wijaya'),
+  );
+  try {
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const submit = button(dialog as HTMLElement, 'Add')!;
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[placeholder="Add people by name or email"]',
+    )!;
+    // r18 / pre-F6 convention: the action disables only while pending.
+    expect(submit.disabled).toBe(false);
+    await act(async () => submit.click());
+    expect(dialog.textContent).toContain('Pick someone to add to this matter.');
+    expect(document.activeElement).toBe(input);
+    expect(addMember).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
 });
 
 it('Matter page: delete confirm names the chat count', async () => {

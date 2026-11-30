@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   BriefcaseBusinessIcon,
   EyeIcon,
-  FolderPlusIcon,
   PlusIcon,
   TrashIcon,
 } from 'lucide-react';
@@ -239,6 +238,7 @@ export function MattersPage({
             getRowId={(m) => m.id}
             onOpen={open}
             openLabel={(m) => `Open ${m.name}`}
+            sort={{ key: 'activity', direction: 'descending' }}
             mobileRow={(m) => ({
               lead: (
                 <IdentityAvatar
@@ -259,6 +259,33 @@ export function MattersPage({
               trailing: rowMenu(m),
             })}
           />
+        ) : state === 'empty' || state === 'no-results' ? (
+          // r18: the column header stays above the empty state.
+          <>
+            <DataTable
+              columns={columns}
+              rows={[]}
+              getRowId={(m) => m.id}
+              sort={{ key: 'activity', direction: 'descending' }}
+            />
+            <DataStates
+              status={state}
+              pageSize={5}
+              onRetry={() => void list.refetch()}
+              onReset={resetFilters}
+              query={view.query}
+              thing="matters"
+              emptyTitle="No matters yet"
+              emptyIcon={BriefcaseBusinessIcon}
+              emptyText="Create a matter to keep its chats and instructions together."
+              emptyAction={
+                <Button type="button" onClick={() => setCreating(true)}>
+                  <PlusIcon aria-hidden="true" />
+                  New matter
+                </Button>
+              }
+            />
+          </>
         ) : (
           <DataStates
             status={state}
@@ -272,7 +299,7 @@ export function MattersPage({
             emptyText="Create a matter to keep its chats and instructions together."
             emptyAction={
               <Button type="button" onClick={() => setCreating(true)}>
-                <FolderPlusIcon aria-hidden="true" />
+                <PlusIcon aria-hidden="true" />
                 New matter
               </Button>
             }

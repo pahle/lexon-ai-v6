@@ -183,7 +183,7 @@ export function MatterPage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4 px-4 pt-5 pb-5 md:gap-5 md:px-6 md:pt-7 md:pb-10">
-      <header className="flex items-start justify-between gap-4 max-md:flex-col">
+      <header className="flex items-end justify-between gap-4 max-md:flex-col max-md:items-start">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em]">
             {detail.name}
@@ -472,7 +472,7 @@ function MatterComposer({
     <form
       aria-label={`Start a chat in ${matterName}`}
       onSubmit={send}
-      className={composerClasses.shell}
+      className={cn(composerClasses.shell, 'max-w-none')}
     >
       <Textarea
         value={text}
@@ -589,14 +589,17 @@ function InstructionsCard({
               value={value}
               rows={6}
               aria-label="Matter instructions"
+              autoFocus
               onChange={(event) => setValue(event.currentTarget.value)}
-              className="min-h-28 leading-[1.55]"
+              className="min-h-28 resize-none leading-[1.55]"
             />
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 text-[13px]">
               <MutedCell>
                 Lexon follows these in every chat in this matter.
               </MutedCell>
-              <MutedCell>{`${length.toLocaleString('en-US')} / 8,000`}</MutedCell>
+              <MutedCell>
+                <span className="block shrink-0 whitespace-nowrap">{`${length.toLocaleString('en-US')} / 8,000`}</span>
+              </MutedCell>
             </div>
             <div className="flex justify-end gap-2">
               <Button

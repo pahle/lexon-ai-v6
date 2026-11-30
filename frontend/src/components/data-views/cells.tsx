@@ -43,7 +43,9 @@ export const IdentityCell: FC<{
   icon?: ReactNode;
   shape?: Shape;
   badge?: ReactNode;
-}> = ({ name, secondary, initials, icon, shape = 'person', badge }) => (
+  /** r18 `.dv-table td.wrap .dv-id b`: the name clamps to two lines. */
+  clamp?: boolean;
+}> = ({ name, secondary, initials, icon, shape = 'person', badge, clamp }) => (
   <div className="flex min-w-0 items-center gap-2.5">
     <IdentityAvatar
       shape={shape}
@@ -51,8 +53,13 @@ export const IdentityCell: FC<{
       {...(icon ? { icon } : {})}
     />
     <span className="flex min-w-0 flex-col leading-[1.3]">
-      <b className="flex items-center gap-1.5 truncate font-medium">
-        <span className="truncate">{name}</span>
+      <b
+        className={cn(
+          'flex items-center gap-1.5 font-medium',
+          clamp ? 'whitespace-normal' : 'truncate',
+        )}
+      >
+        <span className={clamp ? 'line-clamp-2' : 'truncate'}>{name}</span>
         {badge}
       </b>
       {secondary ? (

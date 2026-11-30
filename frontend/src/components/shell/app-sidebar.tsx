@@ -79,6 +79,7 @@ function NavigationGroup({
   active,
   defaultOpen = active,
   collapsedMenu = false,
+  activeHref,
   destinations,
   onNavigate,
 }: {
@@ -87,6 +88,11 @@ function NavigationGroup({
   active: boolean;
   /** Open on first render. Defaults to open only while a destination is active. */
   defaultOpen?: boolean;
+  /**
+   * A destination that counts as current even though the pathname does not
+   * match it — e.g. the matter that owns the open chat (r18 highlights both).
+   */
+  activeHref?: string;
   /**
    * In the collapsed (icon) sidebar the sub-items are hidden. With this set,
    * the icon opens a menu with the same destinations, so they stay reachable
@@ -118,7 +124,9 @@ function NavigationGroup({
             {destinations.map(({ title: label, href }) => (
               <DropdownMenuItem
                 key={href}
-                aria-current={pathname === href ? 'page' : undefined}
+                aria-current={
+                  pathname === href || href === activeHref ? 'page' : undefined
+                }
                 render={
                   <Link
                     href={href}
@@ -176,7 +184,7 @@ function NavigationGroup({
       <CollapsibleContent>
         <SidebarMenuSub>
           {destinations.map(({ title: label, href, shortcutHint }) => {
-            const current = pathname === href;
+            const current = pathname === href || href === activeHref;
             return (
               <SidebarMenuSubItem key={href}>
                 <SidebarMenuSubButton
@@ -211,10 +219,13 @@ function NavigationGroup({
 function MattersNav({
   client,
   orgId,
+  openChatProjectId,
   onNavigate,
 }: {
   client: MattersApi;
   orgId: string;
+  /** The project that owns the open chat — its row highlights as current. */
+  openChatProjectId?: string;
   onNavigate: () => void;
 }) {
   const pathname = usePathname() ?? '';
@@ -238,6 +249,9 @@ function MattersNav({
       active={pathname.startsWith('/matters')}
       defaultOpen
       collapsedMenu
+      {...(openChatProjectId
+        ? { activeHref: `/matters/${openChatProjectId}` }
+        : {})}
       onNavigate={onNavigate}
       destinations={destinations}
     />
@@ -245,7 +259,7 @@ function MattersNav({
 }
 
 export function AppSidebar() {
-  const { identity } = useWorkspace();
+  const { identity, chatTitle } = useWorkspace();
   const router = useRouter();
   const { isMobile, setOpenMobile, state } = useSidebar();
   const mobileNavigation = useRef<{
@@ -264,6 +278,12 @@ export function AppSidebar() {
     ? { orgId: identity.organization.id, userId: identity.user.id }
     : null;
   const currentChatId = /^\/chats\/([0-9a-f-]{36})$/i.exec(pathname)?.[1];
+  // r18: while a project chat is open the sidebar highlights both the chat in
+  // Recent and the matter it belongs to in the Matters group.
+  const openChatProjectId =
+    currentChatId && chatTitle?.chatId === currentChatId
+      ? chatTitle.projectId
+      : undefined;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!shouldOpenNewChatShortcut(event)) return;
@@ -389,6 +409,7 @@ export function AppSidebar() {
                 <MattersNav
                   client={mattersClient}
                   orgId={chatScope.orgId}
+                  {...(openChatProjectId ? { openChatProjectId } : {})}
                   onNavigate={requestNavigationFocus}
                 />
               ) : null}

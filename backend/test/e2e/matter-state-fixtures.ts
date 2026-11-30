@@ -542,11 +542,14 @@ export async function installMatterFixtures(
     const rows = [
       {
         ...projectChatRows[0]!,
+        // The open matter-chat thread IS the first Recent row (r18): the id
+        // matches `openThread`'s chatId so the sidebar marks it current.
+        id: chatId,
         ownerUserId: reid(andi.userId),
         projectName: 'PT Sinar Abadi — wanprestasi' as const,
       },
       {
-        id: chatId,
+        id: '00000000-0000-4000-8000-000000000219',
         title: 'Due diligence checklist for PT acquisition',
         ownerUserId: reid(andi.userId),
         ownerName: andi.name,
