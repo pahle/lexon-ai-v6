@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-11-30 (cleanup):** owner approved; removed the 10 stale lexon-f6-* worktrees (all clean, nothing unpushed; branches kept until #92 merges) + `git worktree prune`; lexon-docs detached at origin/main 2f568002. Implementer already started round 5: PR #120 (f6-projects-main-merge, step 0) and worktree lexon-ai-v6-r18 (94c112e7). Note: the shared checkout lexon-ai-v6 is now on branch f6-projects-main-merge (implementer uses it), not detached.
+
 **2026-11-30 (later):** owner merged #113 (main 2f568002, prototype 18.1) and #112 (f6-projects 92236b49); closed #110 and #114-#119. Round-5 prompt (adapted: #112 done, main->f6-projects merge PR is the first step) given to owner. Next: review round-5 sheets.
 
 **2026-11-30 (Mac mini, re-verified against GitHub):** nothing moved since the 2026-11-27 handoff. main 328cbbea, f6-projects 0165fd62. Every check green on the heads of #92 (0165fd62), #111 (94c112e7, round 4), #112 (8c8782b0, MERGEABLE CLEAN), #113 (d707afae, draft, MERGEABLE CLEAN). #110 still carries the old red chat-sse-load (run 45949552031, superseded by #111). #114-#119 clutter still open. No workflow runs after 2026-11-27 11:36 UTC. The round-5 prompt in the handoff is still unsent. Local: the folder was carried over with the old implementer worktrees (lexon-f6-*); lexon-docs is on docs/f6-r18-amend.
