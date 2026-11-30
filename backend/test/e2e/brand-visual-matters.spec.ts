@@ -268,8 +268,18 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
   await gotoWorkspace(page, 'Andi');
   const frontend = stack().frontendUrl;
 
-  // chat-share: the Share dialog on a standalone team chat. Captured before
-  // the project-bound detail below, since project chats hide Share.
+  // chat-share: the Share dialog on a standalone team chat — r18 titles it
+  // "Due diligence checklist for PT acquisition". Captured before the
+  // project-bound detail below, since project chats hide Share.
+  await installChatDetail(
+    page,
+    ChatDetailSchema.parse({
+      ...chatTree('answer-complete'),
+      id: chatId,
+      title: 'Due diligence checklist for PT acquisition',
+      access: 'owner',
+    }),
+  );
   await captureBrandViews(page, 'chat-share', {
     open: async () => {
       env.state = 'answer-complete';
@@ -428,12 +438,15 @@ test('F6 organization settings Matters for the admin', async ({
       ).toBeVisible();
     },
     close: async (viewport) => {
-      await page.keyboard.press('Escape');
-      await page
-        .getByRole('dialog', { name: 'Settings' })
-        .getByRole('button', { name: 'Close settings' })
-        .click();
-      await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+      // Toggle the row menu off with its trigger — Escape also reaches the
+      // Settings dialog through the menu and detaches the close button.
+      await page.getByRole('button', { name: 'Row actions' }).first().click();
+      await expect(
+        page.getByRole('menuitem', { name: 'Restrict access' }),
+      ).toBeHidden();
+      const settings = page.getByRole('dialog', { name: 'Settings' });
+      await settings.getByRole('button', { name: 'Close settings' }).click();
+      await expect(settings).toBeHidden();
       await expectResting(page, viewport);
     },
   });
@@ -450,7 +463,10 @@ test('F6 organization settings Matters for the admin', async ({
       ).toBeVisible();
     },
     close: async (viewport) => {
-      await page.keyboard.press('Escape');
+      await page
+        .getByRole('dialog', { name: `Restrict access to ${matterName}` })
+        .getByRole('button', { name: 'Done' })
+        .click();
       const settings = page.getByRole('dialog', { name: 'Settings' });
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await settings.getByRole('button', { name: 'Close settings' }).click();

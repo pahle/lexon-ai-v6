@@ -1,6 +1,6 @@
 'use client';
 
-import { InboxIcon, SearchIcon, XIcon } from 'lucide-react';
+import { InboxIcon, SearchIcon, XIcon, type LucideIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
 import { ListFailure } from '@/components/states/list-failure';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ export const DataStates: FC<{
   emptyText: string;
   emptyTitle?: string;
   emptyAction?: ReactNode;
+  emptyIcon?: LucideIcon;
   query?: string;
   thing?: string;
 }> = ({
@@ -35,6 +36,7 @@ export const DataStates: FC<{
   emptyText,
   emptyTitle = 'Nothing here yet',
   emptyAction,
+  emptyIcon,
   query,
   thing = 'records',
 }) => {
@@ -66,7 +68,7 @@ export const DataStates: FC<{
       </div>
     );
   const noResults = status === 'no-results';
-  const Icon = noResults ? SearchIcon : InboxIcon;
+  const Icon = noResults ? SearchIcon : (emptyIcon ?? InboxIcon);
   return (
     // Prototype revision 16 `.dv-empty`.
     <Empty className="gap-1.5 rounded-none p-0 px-5 pt-10 pb-11">

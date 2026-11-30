@@ -268,7 +268,8 @@ export function MattersPage({
             query={view.query}
             thing="matters"
             emptyTitle="No matters yet"
-            emptyText="Create a matter to group the chats, documents and people for one client engagement."
+            emptyIcon={BriefcaseBusinessIcon}
+            emptyText="Create a matter to keep its chats and instructions together."
             emptyAction={
               <Button type="button" onClick={() => setCreating(true)}>
                 <FolderPlusIcon aria-hidden="true" />

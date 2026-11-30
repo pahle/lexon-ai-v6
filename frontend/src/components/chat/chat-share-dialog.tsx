@@ -212,9 +212,9 @@ function AddShareRow({
         <FieldLabel htmlFor={inputId} className="sr-only">
           Add people by name or email
         </FieldLabel>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           {picked ? (
-            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm">
+            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm max-md:w-full">
               {picked.name}
             </span>
           ) : (
@@ -222,6 +222,7 @@ function AddShareRow({
               id={inputId}
               value={query}
               placeholder="Add people by name or email"
+              className="max-md:basis-full"
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
           )}

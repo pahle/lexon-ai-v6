@@ -57,9 +57,9 @@ export function SettingsMatters({
   const headingId = useId();
   const queryClient = useQueryClient();
   const orgName =
-    queryClient.getQueryData<{ readonly name?: string }>([
-      'active-organization',
-    ])?.name ?? 'your organization';
+    queryClient.getQueryData<{
+      readonly organization?: { readonly name?: string };
+    }>(['identity'])?.organization?.name ?? 'your organization';
   const [restrictTarget, setRestrictTarget] =
     useState<OrgProjectSummary | null>(null);
   const [search, setSearch] = useState('');
@@ -245,9 +245,9 @@ function RestrictAccessDialog({
 }) {
   const queryClient = useQueryClient();
   const orgName =
-    queryClient.getQueryData<{ readonly name?: string }>([
-      'active-organization',
-    ])?.name ?? 'your organization';
+    queryClient.getQueryData<{
+      readonly organization?: { readonly name?: string };
+    }>(['identity'])?.organization?.name ?? 'your organization';
   const denies = useQuery({
     queryKey: ['org-matters', scope.orgId, project.id, 'denies'],
     queryFn: () => client.listDenies(project.id),
@@ -270,7 +270,7 @@ function RestrictAccessDialog({
   });
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="leading-[normal]">
             Restrict access to {project.name}

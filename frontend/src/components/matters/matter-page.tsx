@@ -185,7 +185,7 @@ export function MatterPage({
     <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4 px-4 pt-5 pb-5 md:gap-5 md:px-6 md:pt-7 md:pb-10">
       <header className="flex items-start justify-between gap-4 max-md:flex-col">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="min-w-0 font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.005em] md:text-[30px]">
+          <h1 className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em]">
             {detail.name}
           </h1>
           {meta ? <MutedCell>{meta}</MutedCell> : null}

@@ -5,6 +5,7 @@
 // /api/org/members/search, and /api/chats/:id/shares. The shell, auth, and
 // organization are real; only the F6 payloads are fixed.
 import { expect, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
+import { chatId } from './chat-state-fixtures.js';
 import { descriptor } from './runtime-support.js';
 import { prepareIdentity, sharedWorld } from './brand-visual-world.js';
 import { prototypeNow } from './prototype-fixtures.js';
@@ -535,27 +536,47 @@ export async function installMatterFixtures(
       url.searchParams.get('scope') === 'shared'
     )
       return route.fallback();
-    // The r18 sidebar Recent is CHATS0 in every state: the four Sinar matter
-    // chats plus the two standalone titles.
+    // The r18 sidebar Recent is CHATS0 in every state: the two Sinar matter
+    // chats that appear in it plus the four standalone titles, in CHATS0
+    // order.
     const rows = [
-      ...projectChatRows.map((row) => ({
-        ...row,
-        ownerUserId: reid(row.ownerUserId),
-        projectName: 'PT Sinar Abadi — wanprestasi' as const,
-      })),
       {
-        id: '00000000-0000-4000-8000-000000000217',
-        title: 'Review dokumen akuisisi PT',
+        ...projectChatRows[0]!,
+        ownerUserId: reid(andi.userId),
+        projectName: 'PT Sinar Abadi — wanprestasi' as const,
+      },
+      {
+        id: chatId,
+        title: 'Due diligence checklist for PT acquisition',
         ownerUserId: reid(andi.userId),
         ownerName: andi.name,
-        updatedAt: at(8 * DAY),
+        updatedAt: at(4 * HOUR),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000216',
+        title: 'PKWT vs PKWTT after the Job Creation Law',
+        ownerUserId: reid(andi.userId),
+        ownerName: andi.name,
+        updatedAt: at(6 * HOUR),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000217',
+        title: 'Force majeure clause, supply agreement',
+        ownerUserId: reid(andi.userId),
+        ownerName: andi.name,
+        updatedAt: at(8 * HOUR),
+      },
+      {
+        ...projectChatRows[1]!,
+        ownerUserId: reid(andi.userId),
+        projectName: 'PT Sinar Abadi — wanprestasi' as const,
       },
       {
         id: '00000000-0000-4000-8000-000000000218',
-        title: 'Risalah rapat pemegang saham',
+        title: 'Data transfer under UU PDP Article 56',
         ownerUserId: reid(andi.userId),
         ownerName: andi.name,
-        updatedAt: at(12 * DAY),
+        updatedAt: at(12 * HOUR),
       },
     ];
     return route.fulfill({
