@@ -236,6 +236,7 @@ function MattersNav({
       title="Matters"
       icon={Briefcase}
       active={pathname.startsWith('/matters')}
+      defaultOpen
       collapsedMenu
       onNavigate={onNavigate}
       destinations={destinations}

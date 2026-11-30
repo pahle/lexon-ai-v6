@@ -26,6 +26,8 @@ export const PagedFooter: FC<{
   /** Contract: also resets the page to 1 in the same update. */
   onPageSize: (pageSize: number) => void;
   noun?: string;
+  /** Prototype `.dv-foot` range form ("1–5 of 5") instead of "5 matters". */
+  range?: boolean;
   /** False while loading: an out-of-range page is only corrected on real data. */
   ready?: boolean;
 }> = ({
@@ -35,6 +37,7 @@ export const PagedFooter: FC<{
   onPage,
   onPageSize,
   noun = 'record',
+  range = false,
   ready = true,
 }) => {
   const last = Math.max(1, Math.ceil(total / pageSize));
@@ -64,7 +67,9 @@ export const PagedFooter: FC<{
       className="border-border text-muted-foreground flex items-center gap-4 border-t py-2.5 pr-3 pl-4 text-[13px] md:pr-4 md:pl-5"
     >
       <span className="flex-1">
-        {total} {total === 1 ? noun : `${noun}s`}
+        {range
+          ? `${total === 0 ? 0 : (page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total}`
+          : `${total} ${total === 1 ? noun : `${noun}s`}`}
       </span>
       <span className="hidden items-center gap-1.5 md:inline-flex">
         <span id="rows-per-page">Rows per page</span>

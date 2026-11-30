@@ -24,6 +24,7 @@ import {
   andi,
   budi,
   citra,
+  dueId,
   installAdilMemberCount,
   installChatDetail,
   installMatterFixtures,
@@ -60,10 +61,12 @@ test('F6 Matters list and page states for the matter owner', async ({
 }) => {
   test.setTimeout(300_000);
   const world = await adilWorld(page, playwright);
-  await signInAs(page, andi);
+  const andiId = await signInAs(page, andi);
   await installAdilMemberCount(page);
   const env = { stack: stack(), state: 'matters-list' };
-  await installMatterFixtures(page, () => env.state);
+  await installMatterFixtures(page, () => env.state, {
+    userIds: () => ({ [andi.userId]: andiId }),
+  });
   await gotoWorkspace(page, 'Andi');
 
   const openMatters = async () => {
@@ -157,7 +160,7 @@ test('F6 Matters list and page states for the matter owner', async ({
       await page.getByRole('button', { name: 'Matter actions' }).click();
       await page.getByRole('menuitem', { name: 'Delete matter' }).click();
       await expect(
-        page.getByRole('alertdialog', { name: `Delete ${matterName}?` }),
+        page.getByRole('alertdialog', { name: 'Delete this matter?' }),
       ).toBeVisible();
     },
     close: async () => {
@@ -212,7 +215,7 @@ test('F6 Matters list and page states for the matter owner', async ({
 test('F6 Matter page for a viewer', async ({ page, playwright }) => {
   test.setTimeout(120_000);
   await adilWorld(page, playwright);
-  await signInAs(page, citra);
+  const citraId = await signInAs(page, citra);
   await installAdilMemberCount(page);
   const env = { stack: stack(), state: 'matter-viewer' };
   await installMatterFixtures(page, () => env.state, {
@@ -220,6 +223,7 @@ test('F6 Matter page for a viewer', async ({ page, playwright }) => {
       matterList()
         .filter((row) => row.id === sinarId)
         .map((row) => ({ ...row, myRole: 'viewer' as const })),
+    userIds: () => ({ [citra.userId]: citraId }),
   });
   await gotoWorkspace(page, 'Citra');
 
@@ -238,7 +242,8 @@ test('F6 Matter page for a viewer', async ({ page, playwright }) => {
 test('F6 Matter and shared chats', async ({ page, playwright }) => {
   test.setTimeout(300_000);
   await adilWorld(page, playwright);
-  await signInAs(page, andi);
+  const userIds: Record<string, string> = {};
+  userIds[andi.userId] = await signInAs(page, andi);
   await installAdilMemberCount(page);
   const env = { stack: stack(), state: 'answer-complete' };
   // Citra and Rina see only the matters they belong to in the sidebar.
@@ -250,7 +255,10 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
       : env.state === 'rina'
         ? matterList().filter((row) => row.id === mergerId)
         : matterList();
-  await installMatterFixtures(page, () => env.state, { items: navItems });
+  await installMatterFixtures(page, () => env.state, {
+    items: navItems,
+    userIds: () => userIds,
+  });
   await installChatFixtures(
     page,
     () => env.state,
@@ -276,6 +284,9 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
         .click();
       await page.getByRole('menuitem', { name: 'Share' }).click();
       await expect(page.getByRole('dialog', { name: /share/i })).toBeVisible();
+      // r18: the owner sees "Rina Kusuma · Can view" — guards the fixture
+      // regression where the shares route fell through to the real backend.
+      await expect(page.getByText('Rina Kusuma')).toBeVisible();
     },
     close: async () => {
       await page.keyboard.press('Escape');
@@ -299,7 +310,10 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
   );
   // Re-register the matter fixtures after the chat fixtures so the own-scope
   // /api/chats list resolves to the matter chats for the Recent sidebar.
-  await installMatterFixtures(page, () => env.state, { items: navItems });
+  await installMatterFixtures(page, () => env.state, {
+    items: navItems,
+    userIds: () => userIds,
+  });
   await captureBrandViews(page, 'matter-chat', {
     open: async () => {
       env.state = 'answer-complete';
@@ -315,7 +329,7 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
 
   // matter-chat-readonly: Citra (matter viewer) opens Budi's chat.
   env.state = 'citra';
-  await signInAs(page, citra);
+  userIds[citra.userId] = await signInAs(page, citra);
   await installChatDetail(page, projectChatDetail());
   await captureBrandViews(page, 'matter-chat-readonly', {
     open: async () => {
@@ -332,7 +346,7 @@ test('F6 Matter and shared chats', async ({ page, playwright }) => {
 
   // Rina's shared-chat states: a shared standalone chat and the shared list.
   env.state = 'rina';
-  await signInAs(page, rina);
+  userIds[rina.userId] = await signInAs(page, rina);
   const sharedChat = ChatDetailSchema.parse({
     ...chatTree('answer-complete'),
     id: sharedChatRows()[0]!.id,
@@ -375,7 +389,10 @@ test('F6 organization settings Matters for the admin', async ({
   await adilWorld(page, playwright);
   await installAdilMemberCount(page);
   const env = { stack: stack(), state: 'answer-complete' };
-  await installMatterFixtures(page, () => env.state);
+  // r18: Dewi's sidebar lists only the matter she belongs to.
+  await installMatterFixtures(page, () => env.state, {
+    items: () => matterList().filter((row) => row.id === dueId),
+  });
   await installChatFixtures(
     page,
     () => env.state,
@@ -401,9 +418,17 @@ test('F6 organization settings Matters for the admin', async ({
     await expect(page.getByText(matterName).first()).toBeVisible();
   };
 
+  // r18: the section renders with the first row's ⋯ menu open.
   await captureBrandViews(page, 'settings-matters', {
-    open: openMattersSettings,
+    open: async (viewport) => {
+      await openMattersSettings(viewport);
+      await page.getByRole('button', { name: 'Row actions' }).first().click();
+      await expect(
+        page.getByRole('menuitem', { name: 'Restrict access' }),
+      ).toBeVisible();
+    },
     close: async (viewport) => {
+      await page.keyboard.press('Escape');
       await page
         .getByRole('dialog', { name: 'Settings' })
         .getByRole('button', { name: 'Close settings' })
@@ -416,8 +441,8 @@ test('F6 organization settings Matters for the admin', async ({
   await captureBrandViews(page, 'settings-matters-restrict', {
     open: async (viewport) => {
       await openMattersSettings(viewport);
-      const row = page.getByRole('row').filter({ hasText: matterName });
-      await row.getByRole('button', { name: 'Restrict access' }).click();
+      await page.getByRole('button', { name: 'Row actions' }).first().click();
+      await page.getByRole('menuitem', { name: 'Restrict access' }).click();
       await expect(
         page.getByRole('dialog', {
           name: `Restrict access to ${matterName}`,

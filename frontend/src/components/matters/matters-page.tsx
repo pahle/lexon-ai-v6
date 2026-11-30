@@ -24,7 +24,6 @@ import {
   MutedCell,
   NumberCell,
   RowMenu,
-  StatusBadge,
   useDataViewParams,
   type DataColumn,
   type RowMenuItem,
@@ -41,11 +40,6 @@ const ROLE_LABEL = {
   owner: 'Owner',
   editor: 'Editor',
   viewer: 'Viewer',
-} as const;
-const ROLE_TONE = {
-  owner: 'neutral',
-  editor: 'neutral',
-  viewer: 'inactive',
 } as const;
 
 const FILTERS = [
@@ -68,7 +62,7 @@ export function MattersPage({
   const view = useDataViewParams(['filter']);
   const filter = (view.facets.filter?.[0] ?? 'all') as
     'all' | 'owned' | 'shared';
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const sort = 'activity' as const;
   const list = useInfiniteQuery({
     queryKey: ['matters', scope.orgId, filter, sort, view.query],
@@ -135,38 +129,34 @@ export function MattersPage({
     {
       key: 'practiceArea',
       header: 'Practice area',
-      width: '180px',
+      width: '170px',
       muted: true,
       cell: (m) => m.practiceArea ?? '—',
     },
     {
       key: 'owner',
       header: 'Owner',
-      width: '180px',
+      width: '140px',
       muted: true,
       cell: (m) => m.owner.name,
     },
     {
       key: 'role',
       header: 'Your role',
-      width: '110px',
-      cell: (m) => (
-        <StatusBadge tone={ROLE_TONE[m.myRole]}>
-          {ROLE_LABEL[m.myRole]}
-        </StatusBadge>
-      ),
+      width: '100px',
+      cell: (m) => ROLE_LABEL[m.myRole],
     },
     {
       key: 'chats',
       header: 'Chats',
-      width: '80px',
+      width: '76px',
       numeric: true,
       cell: (m) => <NumberCell value={m.chatCount} />,
     },
     {
       key: 'activity',
       header: 'Last activity',
-      width: '124px',
+      width: '130px',
       muted: true,
       cell: (m) => formatActivityDate(m.lastActivityAt, { yesterday: true }),
     },
@@ -215,6 +205,7 @@ export function MattersPage({
               onPage={() => undefined}
               onPageSize={setPageSize}
               noun="matter"
+              range
             />
           ) : rows.length ? (
             <div className="border-border flex items-center justify-between border-t px-4 py-2.5 md:px-5">
@@ -255,12 +246,7 @@ export function MattersPage({
                 />
               ),
               title: m.name,
-              sub: m.matterNumber ?? m.owner.name,
-              badge: (
-                <StatusBadge tone={ROLE_TONE[m.myRole]}>
-                  {ROLE_LABEL[m.myRole]}
-                </StatusBadge>
-              ),
+              ...(m.matterNumber ? { sub: m.matterNumber } : {}),
               meta: (
                 <MutedCell>
                   {[
@@ -306,8 +292,12 @@ export function MattersPage({
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        title={`Delete ${deleting?.name ?? 'this matter'}?`}
-        description={`This deletes the matter and its ${deleting?.chatCount ?? 0} ${deleting?.chatCount === 1 ? 'chat' : 'chats'}. This cannot be undone.`}
+        title="Delete this matter?"
+        description={
+          deleting
+            ? `“${deleting.name}” and its ${deleting.chatCount} ${deleting.chatCount === 1 ? 'chat' : 'chats'} will be permanently deleted for everyone. This cannot be undone.`
+            : ''
+        }
         confirmLabel="Delete matter"
         icon={TrashIcon}
         destructive

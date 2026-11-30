@@ -537,15 +537,22 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
             onFeedback={onFeedback}
           />
         )
-      ) : answerBusy || reconnecting || reader ? null : (
+      ) : answerBusy || reconnecting ? null : (
         <div
           className={cn(
             '-mt-1 flex min-h-7 items-center gap-0.5 opacity-100 transition-opacity group-hover/turn:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
             !branched && 'md:opacity-0',
+            // Readers keep the bar's space (the prototype's always-rendered
+            // .bar) but none of its mutation affordances.
+            reader && 'invisible',
           )}
         >
-          <BranchPicker />
-          <UserEditAction />
+          {reader ? null : (
+            <>
+              <BranchPicker />
+              <UserEditAction />
+            </>
+          )}
         </div>
       )}
     </MessagePrimitive.Root>

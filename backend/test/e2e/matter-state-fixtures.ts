@@ -127,7 +127,7 @@ export const matterList = (myRole: 'owner' | 'editor' | 'viewer' = 'owner') => [
     5,
     3,
     3 * DAY,
-    'viewer',
+    'editor',
   ),
   matter(
     dueId,
@@ -147,7 +147,7 @@ export const personalMatter = () => [
     sewaId,
     'Kontrak sewa ruko Tebet',
     null,
-    null,
+    'Property',
     { userId: andi.userId, name: andi.name, email: andi.email },
     1,
     1,
@@ -285,17 +285,24 @@ export async function adilWorld(
   });
 }
 
-/** Signs an already-registered fixture user in through the page's context. */
+/**
+ * Signs an already-registered fixture user in through the page's context and
+ * resolves the real user id — fixture payloads need it for the ⋯ row menus and
+ * "(you)" suffixes that compare against the session.
+ */
 export async function signInAs(page: Page, user: { email: string }) {
   const stack = descriptor();
-  expect(
-    (
-      await page.request.post(stack.apiUrl + '/api/auth/sign-in/email', {
-        headers: { origin: stack.frontendUrl },
-        data: { email: user.email, password: worldPassword },
-      })
-    ).status(),
-  ).toBe(200);
+  const response = await page.request.post(
+    stack.apiUrl + '/api/auth/sign-in/email',
+    {
+      headers: { origin: stack.frontendUrl },
+      data: { email: user.email, password: worldPassword },
+    },
+  );
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { user?: { id?: string } };
+  expect(body.user?.id).toBeTruthy();
+  return body.user!.id!;
 }
 
 async function authenticateAs(
@@ -339,10 +346,17 @@ export async function installMatterFixtures(
   getState: () => string,
   options: {
     items?: (state: string) => ReturnType<typeof matterList>;
+    /** Maps the fixture user ids to the real signed-in ids (the ⋯ row menus
+     * and "(you)" suffixes compare `ownerUserId`/`userId` to the session). */
+    userIds?: () => Record<string, string>;
   } = {},
 ) {
+  const reid = (id: string) => options.userIds?.()[id] ?? id;
   const items = (state: string) =>
-    (options.items ?? (() => matterList()))(state);
+    (options.items ?? (() => matterList()))(state).map((row) => ({
+      ...row,
+      owner: { ...row.owner, userId: reid(row.owner.userId) },
+    }));
   const detail = (id: string) => {
     const state = getState();
     const row = (
@@ -351,14 +365,20 @@ export async function installMatterFixtures(
     if (!row) return undefined;
     return {
       ...row,
-      instructions: state === 'matter-personal' ? null : matterInstructions,
+      instructions: matterInstructions,
     };
   };
   const listBody = () => {
     const state = getState();
     if (state === 'matters-empty') return { items: [] };
     if (state === 'matter-personal')
-      return { items: personalMatter(), pageInfo: { nextCursor: null } };
+      return {
+        items: personalMatter().map((row) => ({
+          ...row,
+          owner: { ...row.owner, userId: reid(row.owner.userId) },
+        })),
+        pageInfo: { nextCursor: null },
+      };
     return { items: items(state), pageInfo: { nextCursor: null } };
   };
   await page.route(/\/api\/projects(?:\/|\?|$)/, async (route) => {
@@ -392,15 +412,17 @@ export async function installMatterFixtures(
     }
     if (method === 'GET' && rest === '/chats')
       return json(200, {
-        items: id === sewaId ? personalChatRows : projectChatRows,
+        items: (id === sewaId ? personalChatRows : projectChatRows).map(
+          (row) => ({ ...row, ownerUserId: reid(row.ownerUserId) }),
+        ),
       });
     if (method === 'GET' && rest === '/members')
       return json(200, {
         items: [
           {
             version: 1,
-            memberId: budi.userId,
-            userId: budi.userId,
+            memberId: reid(budi.userId),
+            userId: reid(budi.userId),
             name: budi.name,
             email: budi.email,
             role: 'editor',
@@ -408,8 +430,8 @@ export async function installMatterFixtures(
           },
           {
             version: 1,
-            memberId: citra.userId,
-            userId: citra.userId,
+            memberId: reid(citra.userId),
+            userId: reid(citra.userId),
             name: citra.name,
             email: citra.email,
             role: 'viewer',
@@ -443,7 +465,7 @@ export async function installMatterFixtures(
           name: row.name,
           matterNumber: row.matterNumber,
           practiceArea: row.practiceArea,
-          owner: row.owner,
+          owner: { ...row.owner, userId: reid(row.owner.userId) },
           memberCount: row.memberCount,
           chatCount: row.chatCount,
           restrictedCount: row.id === sinarId ? 1 : 0,
@@ -461,12 +483,13 @@ export async function installMatterFixtures(
           items: [
             {
               version: 1,
-              userId: eko.userId,
+              userId: reid(eko.userId),
               name: eko.name,
               email: eko.email,
-              setByUserId: dewi.userId,
+              setByUserId: reid(dewi.userId),
               setByName: dewi.name,
-              createdAt: at(20 * DAY),
+              // r18: "Restricted by Dewi Lestari · 25 Nov 2026".
+              createdAt: '2026-11-25T09:00:00.000Z',
             },
           ],
         });
@@ -512,13 +535,29 @@ export async function installMatterFixtures(
       url.searchParams.get('scope') === 'shared'
     )
       return route.fallback();
-    const state = getState();
-    const rows =
-      state === 'matter-personal' ? personalChatRows : projectChatRows;
-    const projectName =
-      state === 'matter-personal'
-        ? 'Kontrak sewa ruko Tebet'
-        : 'PT Sinar Abadi — wanprestasi';
+    // The r18 sidebar Recent is CHATS0 in every state: the four Sinar matter
+    // chats plus the two standalone titles.
+    const rows = [
+      ...projectChatRows.map((row) => ({
+        ...row,
+        ownerUserId: reid(row.ownerUserId),
+        projectName: 'PT Sinar Abadi — wanprestasi' as const,
+      })),
+      {
+        id: '00000000-0000-4000-8000-000000000217',
+        title: 'Review dokumen akuisisi PT',
+        ownerUserId: reid(andi.userId),
+        ownerName: andi.name,
+        updatedAt: at(8 * DAY),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000218',
+        title: 'Risalah rapat pemegang saham',
+        ownerUserId: reid(andi.userId),
+        ownerName: andi.name,
+        updatedAt: at(12 * DAY),
+      },
+    ];
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -529,7 +568,7 @@ export async function installMatterFixtures(
           updatedAt: row.updatedAt,
           lastMessageAt: row.updatedAt,
           awaitingUser: false,
-          projectName,
+          ...('projectName' in row ? { projectName: row.projectName } : {}),
         })),
         pageInfo: { nextCursor: null },
       }),
@@ -549,7 +588,7 @@ export async function installMatterFixtures(
               userId: rina.userId,
               name: rina.name,
               email: rina.email,
-              grantedByUserId: andi.userId,
+              grantedByUserId: reid(andi.userId),
               createdAt: at(2 * DAY),
             },
           ]),

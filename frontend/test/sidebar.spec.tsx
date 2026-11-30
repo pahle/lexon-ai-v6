@@ -133,6 +133,7 @@ test('sidebar shows only eligible Lexon navigation and safe user identity', asyn
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
     ['Matters', '/matters'],
+    ['All matters', '/matters'],
     ['Platform', '/platform/accounts'],
   ]);
   // LEX-DS-001 §5.5: the inset shell, no Tools label, and Assistant open by
@@ -229,6 +230,7 @@ test('sidebar shows only eligible Lexon navigation and safe user identity', asyn
   ).toEqual([
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
+    ['All matters', '/matters'],
     ['Accounts', '/platform/accounts'],
     ['Organizations', '/platform/organizations'],
   ]);
@@ -451,6 +453,7 @@ test('every active team role gets organization settings; only platform admins ge
       ['New chatCtrl Alt N', '/workspace'],
       ['Chats', '/chats'],
       ['Matters', '/matters'],
+      ['All matters', '/matters'],
       ['Platform', '/platform/accounts'],
     ]);
     expect(
@@ -501,6 +504,7 @@ test('every active team role gets organization settings; only platform admins ge
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
     ['Matters', '/matters'],
+    ['All matters', '/matters'],
   ]);
   expect(view.container.textContent).not.toContain('Organization settings');
   expect(view.container.textContent).not.toContain('Platform');

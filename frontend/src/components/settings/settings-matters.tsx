@@ -16,6 +16,7 @@ import type { MattersApi } from '@/lib/matters-api';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { formatDayMonthYear } from '@/lib/date-time';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
+import { BriefcaseBusinessIcon, LockIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -28,6 +29,17 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListFailure } from '@/components/states/list-failure';
 import { Spinner } from '@/components/ui/spinner';
+import { SettingsHeading } from './settings-section';
+import {
+  DataTable,
+  DataTableCard,
+  DataToolbar,
+  IdentityAvatar,
+  IdentityCell,
+  NumberCell,
+  RowMenu,
+  type DataColumn,
+} from '@/components/data-views';
 
 /**
  * F6 §10/§16 settings-matters: org owners/admins audit every matter in the
@@ -42,8 +54,15 @@ export function SettingsMatters({
   client: MattersApi;
   scope: ChatQueryScope;
 }) {
+  const headingId = useId();
+  const queryClient = useQueryClient();
+  const orgName =
+    queryClient.getQueryData<{ readonly name?: string }>([
+      'active-organization',
+    ])?.name ?? 'your organization';
   const [restrictTarget, setRestrictTarget] =
     useState<OrgProjectSummary | null>(null);
+  const [search, setSearch] = useState('');
   const query = useInfiniteQuery({
     queryKey: ['org-matters', scope.orgId],
     initialPageParam: undefined as string | undefined,
@@ -55,6 +74,76 @@ export function SettingsMatters({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const needle = search.trim().toLowerCase();
+  const visible = needle
+    ? items.filter(
+        (item) =>
+          item.name.toLowerCase().includes(needle) ||
+          (item.matterNumber ?? '').toLowerCase().includes(needle),
+      )
+    : items;
+  const columns: DataColumn<OrgProjectSummary>[] = [
+    {
+      key: 'name',
+      header: 'Name',
+      cell: (item) => (
+        <IdentityCell
+          name={item.name}
+          {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
+          icon={<BriefcaseBusinessIcon className="size-3.5" />}
+        />
+      ),
+    },
+    {
+      key: 'practiceArea',
+      header: 'Practice area',
+      width: '128px',
+      cell: (item) => item.practiceArea ?? '—',
+    },
+    {
+      key: 'owner',
+      header: 'Owner',
+      width: '110px',
+      muted: true,
+      cell: (item) => item.owner.name,
+    },
+    {
+      key: 'members',
+      header: 'Members',
+      width: '72px',
+      numeric: true,
+      cell: (item) => <NumberCell value={item.memberCount} />,
+    },
+    {
+      key: 'restricted',
+      header: 'Restricted',
+      width: '90px',
+      numeric: true,
+      cell: (item) =>
+        item.restrictedCount === 0 ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <NumberCell value={item.restrictedCount} />
+        ),
+    },
+    {
+      key: 'menu',
+      header: 'Actions',
+      hideHeader: true,
+      width: '48px',
+      cell: (item) => (
+        <RowMenu
+          items={[
+            {
+              label: 'Restrict access',
+              icon: LockIcon,
+              onSelect: () => setRestrictTarget(item),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
   if (query.isPending)
     return (
       <div
@@ -70,61 +159,50 @@ export function SettingsMatters({
   if (query.isError)
     return <ListFailure thing="matters" onRetry={() => void query.refetch()} />;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="border-border overflow-hidden rounded-xl border">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-border text-muted-foreground border-b text-xs">
-              <th className="px-3.5 py-2.5 font-medium">Matter</th>
-              <th className="px-3.5 py-2.5 font-medium max-md:hidden">
-                Practice area
-              </th>
-              <th className="px-3.5 py-2.5 font-medium max-md:hidden">Owner</th>
-              <th className="px-3.5 py-2.5 font-medium">Members</th>
-              <th className="px-3.5 py-2.5 font-medium">Restricted</th>
-              <th className="px-3.5 py-2.5" aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody className="divide-border divide-y">
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td className="px-3.5 py-2.5">
-                  <span className="block font-medium">{item.name}</span>
-                  <span className="text-muted-foreground block text-xs">
-                    {item.matterNumber}
-                  </span>
-                </td>
-                <td className="text-muted-foreground px-3.5 py-2.5 max-md:hidden">
-                  {item.practiceArea}
-                </td>
-                <td className="text-muted-foreground px-3.5 py-2.5 max-md:hidden">
-                  {item.owner.name}
-                </td>
-                <td className="text-muted-foreground px-3.5 py-2.5">
-                  {item.memberCount}
-                </td>
-                <td className="px-3.5 py-2.5">
-                  {item.restrictedCount === 0 ? (
-                    <span className="text-muted-foreground">—</span>
-                  ) : (
-                    item.restrictedCount
-                  )}
-                </td>
-                <td className="px-3.5 py-2.5 text-right">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setRestrictTarget(item)}
-                  >
-                    Restrict access
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <SettingsHeading
+        id={headingId}
+        title="Matters"
+        description={`Every matter in ${orgName}. You see names only, not chats or instructions.`}
+      />
+      <DataTableCard
+        toolbar={
+          <DataToolbar
+            query={search}
+            onQuery={setSearch}
+            onReset={() => setSearch('')}
+            hasFilters={false}
+            placeholder="Search matters"
+          />
+        }
+      >
+        <DataTable
+          columns={columns}
+          rows={visible}
+          getRowId={(item) => item.id}
+          mobileRow={(item) => ({
+            lead: (
+              <IdentityAvatar
+                icon={<BriefcaseBusinessIcon className="size-3.5" />}
+              />
+            ),
+            title: item.name,
+            ...(item.matterNumber ? { sub: item.matterNumber } : {}),
+            meta: `${item.practiceArea ?? '—'} · ${item.memberCount} members`,
+            trailing: (
+              <RowMenu
+                items={[
+                  {
+                    label: 'Restrict access',
+                    icon: LockIcon,
+                    onSelect: () => setRestrictTarget(item),
+                  },
+                ]}
+              />
+            ),
+          })}
+        />
+      </DataTableCard>
       {query.hasNextPage ? (
         <Button
           type="button"
@@ -150,7 +228,7 @@ export function SettingsMatters({
           onClose={() => setRestrictTarget(null)}
         />
       ) : null}
-    </div>
+    </section>
   );
 }
 

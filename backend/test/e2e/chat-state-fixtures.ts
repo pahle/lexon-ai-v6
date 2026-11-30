@@ -934,7 +934,10 @@ export async function installChatFixtures(
     }
     if (request.method() === 'PUT' && url.pathname.endsWith('/feedback'))
       return route.fulfill({ status: 204 });
-    return route.continue();
+    // Fall back so earlier-registered routes (e.g. the matter fixtures'
+    // /api/chats/:id/shares) still answer; continue() would skip them and hit
+    // the real backend for chats that exist only in fixtures.
+    return route.fallback();
   });
 }
 

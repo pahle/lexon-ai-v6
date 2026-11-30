@@ -183,14 +183,14 @@ export function MatterPage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-4 px-4 pt-5 pb-5 md:gap-5 md:px-6 md:pt-7 md:pb-10">
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex items-start justify-between gap-4 max-md:flex-col">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="min-w-0 font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.005em] md:text-[30px]">
             {detail.name}
           </h1>
           {meta ? <MutedCell>{meta}</MutedCell> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-md:mt-1">
           {isViewer ? (
             <span className="text-muted-foreground px-1 text-sm">Viewer</span>
           ) : (
@@ -231,7 +231,7 @@ export function MatterPage({
           onCreated={(chatId) => router.push(`/chats/${chatId}`)}
         />
       ) : (
-        <p className="border-border bg-muted/40 text-muted-foreground flex items-center gap-2 rounded-[12px] border px-4 py-3 text-sm">
+        <p className="text-muted-foreground flex items-center gap-1.5 text-[13px]">
           <LockIcon className="size-3.5 shrink-0" aria-hidden="true" />
           You can view this matter. Ask the owner for edit access to start
           chats.
@@ -297,8 +297,8 @@ export function MatterPage({
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${detail.name}?`}
-        description={`This deletes the matter and its ${detail.chatCount} ${detail.chatCount === 1 ? 'chat' : 'chats'}. This cannot be undone.`}
+        title="Delete this matter?"
+        description={`“${detail.name}” and its ${detail.chatCount} ${detail.chatCount === 1 ? 'chat' : 'chats'} will be permanently deleted for everyone. This cannot be undone.`}
         confirmLabel="Delete matter"
         icon={TrashIcon}
         destructive
@@ -560,10 +560,6 @@ function InstructionsCard({
   });
   const instructions = detail.instructions ?? '';
   const length = Array.from(value).length;
-  const clamped =
-    !expanded && Array.from(instructions).length > 320
-      ? `${Array.from(instructions).slice(0, 320).join('')}…`
-      : instructions;
 
   return (
     <DataTableCard
@@ -633,18 +629,25 @@ function InstructionsCard({
         ) : (
           <div className="flex flex-col items-start gap-3">
             {instructions ? (
-              <p className="text-sm leading-[1.6] whitespace-pre-wrap">
-                {clamped}
+              <p
+                className={cn(
+                  'text-sm leading-[1.6] whitespace-pre-wrap',
+                  // r18 .mclamp: the collapsed three-line view is mobile-only;
+                  // desktop always shows the full text.
+                  !expanded && 'max-md:line-clamp-3',
+                )}
+              >
+                {instructions}
               </p>
             ) : (
               <p className="text-muted-foreground text-[13px]">
                 No instructions yet.
               </p>
             )}
-            {Array.from(instructions).length > 320 ? (
+            {instructions ? (
               <button
                 type="button"
-                className="text-(--lexon-red-text) hover:underline text-[13px] font-medium"
+                className="text-(--lexon-red-text) hover:underline text-[13px] font-medium md:hidden"
                 onClick={() => setExpanded((on) => !on)}
               >
                 {expanded ? 'Show less' : 'Show more'}

@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { OrgProjectSummary, DenySummary } from '@lexon/contracts';
 import type { MattersApi } from '../src/lib/matters-api';
@@ -125,8 +126,14 @@ it('the Restrict access dialog lists deny rows with Lift and can add a member', 
     ),
   );
   await settleUntil(() => view.container.textContent!.includes('Prasetyo'));
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Row actions"]')!
+      .click(),
+  );
+  await settle();
   const restrict = [
-    ...view.container.querySelectorAll('[role="menuitem"], button, a'),
+    ...document.body.querySelectorAll('[role="menuitem"]'),
   ].find((el) => el.textContent?.includes('Restrict access'));
   expect(restrict).toBeDefined();
   restrict!.dispatchEvent(

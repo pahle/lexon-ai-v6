@@ -132,7 +132,7 @@ export function WorkspaceShell({
                         <Link
                           href={`/matters/${openChat.projectId}`}
                           data-slot="chat-header-matter-chip"
-                          className="border-border text-foreground hover:bg-accent inline-flex max-w-[300px] flex-none items-center gap-1.5 truncate rounded-full border px-2.5 py-[3px] text-[13px] no-underline"
+                          className="border-border text-foreground hover:bg-accent inline-flex max-w-[130px] flex-none items-center gap-1.5 truncate rounded-full border px-2.5 py-[3px] text-[13px] no-underline md:max-w-[300px]"
                         >
                           <span className="truncate">
                             {openChat.projectName}
