@@ -1,0 +1,582 @@
+{
+  "threshold": 1.5,
+  "over": 50,
+  "results": [
+    {
+      "id": "matter-members",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-members",
+      "percent": 10.97,
+      "status": "FAIL",
+      "sheet": "matter-members-m.png"
+    },
+    {
+      "id": "matter-members",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-members",
+      "percent": 10.31,
+      "status": "FAIL",
+      "sheet": "matter-members-m-dark.png"
+    },
+    {
+      "id": "matter-viewer",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-viewer",
+      "percent": 9.63,
+      "status": "FAIL",
+      "sheet": "matter-viewer-m-dark.png"
+    },
+    {
+      "id": "matter-viewer",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-viewer",
+      "percent": 9.24,
+      "status": "FAIL",
+      "sheet": "matter-viewer-m.png"
+    },
+    {
+      "id": "matter-owner",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-owner",
+      "percent": 9.14,
+      "status": "FAIL",
+      "sheet": "matter-owner-m-dark.png"
+    },
+    {
+      "id": "matter-owner",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-owner",
+      "percent": 8.89,
+      "status": "FAIL",
+      "sheet": "matter-owner-m.png"
+    },
+    {
+      "id": "matter-instructions-edit",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-instructions-edit",
+      "percent": 7.99,
+      "status": "FAIL",
+      "sheet": "matter-instructions-edit-m-dark.png"
+    },
+    {
+      "id": "matter-instructions-edit",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-instructions-edit",
+      "percent": 7.83,
+      "status": "FAIL",
+      "sheet": "matter-instructions-edit-m.png"
+    },
+    {
+      "id": "settings-matters-restrict",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "settings-matters-restrict",
+      "percent": 7.55,
+      "status": "FAIL",
+      "sheet": "settings-matters-restrict-m.png"
+    },
+    {
+      "id": "matter-personal",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-personal",
+      "percent": 7.53,
+      "status": "FAIL",
+      "sheet": "matter-personal-m-dark.png"
+    },
+    {
+      "id": "matter-personal",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-personal",
+      "percent": 7.31,
+      "status": "FAIL",
+      "sheet": "matter-personal-m.png"
+    },
+    {
+      "id": "settings-matters-restrict",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "settings-matters-restrict",
+      "percent": 7.02,
+      "status": "FAIL",
+      "sheet": "settings-matters-restrict-m-dark.png"
+    },
+    {
+      "id": "matters-list",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matters-list",
+      "percent": 6.56,
+      "status": "FAIL",
+      "sheet": "matters-list-m-dark.png"
+    },
+    {
+      "id": "matters-list",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matters-list",
+      "percent": 6.37,
+      "status": "FAIL",
+      "sheet": "matters-list-m.png"
+    },
+    {
+      "id": "matter-new",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-new",
+      "percent": 5.91,
+      "status": "FAIL",
+      "sheet": "matter-new-m-dark.png"
+    },
+    {
+      "id": "matter-new",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-new",
+      "percent": 5.78,
+      "status": "FAIL",
+      "sheet": "matter-new-m.png"
+    },
+    {
+      "id": "chat-share",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "chat-share",
+      "percent": 5.27,
+      "status": "FAIL",
+      "sheet": "chat-share-m-dark.png"
+    },
+    {
+      "id": "matter-delete",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-delete",
+      "percent": 5.14,
+      "status": "FAIL",
+      "sheet": "matter-delete-m.png"
+    },
+    {
+      "id": "matter-delete",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-delete",
+      "percent": 5.1,
+      "status": "FAIL",
+      "sheet": "matter-delete-m-dark.png"
+    },
+    {
+      "id": "chats-shared",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "chats-shared",
+      "percent": 5.02,
+      "status": "FAIL",
+      "sheet": "chats-shared-m-dark.png"
+    },
+    {
+      "id": "chat-share",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "chat-share",
+      "percent": 4.95,
+      "status": "FAIL",
+      "sheet": "chat-share-m.png"
+    },
+    {
+      "id": "chats-shared",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "chats-shared",
+      "percent": 4.87,
+      "status": "FAIL",
+      "sheet": "chats-shared-m.png"
+    },
+    {
+      "id": "matter-members",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-members",
+      "percent": 3.65,
+      "status": "FAIL",
+      "sheet": "matter-members-d.png"
+    },
+    {
+      "id": "matter-members",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-members",
+      "percent": 3.04,
+      "status": "FAIL",
+      "sheet": "matter-members-d-dark.png"
+    },
+    {
+      "id": "settings-matters",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "settings-matters",
+      "percent": 3.01,
+      "status": "FAIL",
+      "sheet": "settings-matters-m.png"
+    },
+    {
+      "id": "matter-new",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-new",
+      "percent": 2.8,
+      "status": "FAIL",
+      "sheet": "matter-new-d.png"
+    },
+    {
+      "id": "settings-matters",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "settings-matters",
+      "percent": 2.8,
+      "status": "FAIL",
+      "sheet": "settings-matters-m-dark.png"
+    },
+    {
+      "id": "matters-list",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matters-list",
+      "percent": 2.75,
+      "status": "FAIL",
+      "sheet": "matters-list-d-dark.png"
+    },
+    {
+      "id": "matter-viewer",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-viewer",
+      "percent": 2.74,
+      "status": "FAIL",
+      "sheet": "matter-viewer-d-dark.png"
+    },
+    {
+      "id": "matters-empty",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matters-empty",
+      "percent": 2.72,
+      "status": "FAIL",
+      "sheet": "matters-empty-m.png"
+    },
+    {
+      "id": "matters-empty",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matters-empty",
+      "percent": 2.72,
+      "status": "FAIL",
+      "sheet": "matters-empty-m-dark.png"
+    },
+    {
+      "id": "matter-new",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-new",
+      "percent": 2.72,
+      "status": "FAIL",
+      "sheet": "matter-new-d-dark.png"
+    },
+    {
+      "id": "matters-list",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matters-list",
+      "percent": 2.69,
+      "status": "FAIL",
+      "sheet": "matters-list-d.png"
+    },
+    {
+      "id": "matter-viewer",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-viewer",
+      "percent": 2.65,
+      "status": "FAIL",
+      "sheet": "matter-viewer-d.png"
+    },
+    {
+      "id": "matter-owner",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-owner",
+      "percent": 2.39,
+      "status": "FAIL",
+      "sheet": "matter-owner-d-dark.png"
+    },
+    {
+      "id": "matter-owner",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-owner",
+      "percent": 2.31,
+      "status": "FAIL",
+      "sheet": "matter-owner-d.png"
+    },
+    {
+      "id": "settings-matters-restrict",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "settings-matters-restrict",
+      "percent": 2.23,
+      "status": "FAIL",
+      "sheet": "settings-matters-restrict-d.png"
+    },
+    {
+      "id": "settings-matters-restrict",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "settings-matters-restrict",
+      "percent": 2.05,
+      "status": "FAIL",
+      "sheet": "settings-matters-restrict-d-dark.png"
+    },
+    {
+      "id": "matter-instructions-edit",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-instructions-edit",
+      "percent": 1.99,
+      "status": "FAIL",
+      "sheet": "matter-instructions-edit-d-dark.png"
+    },
+    {
+      "id": "matter-personal",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-personal",
+      "percent": 1.99,
+      "status": "FAIL",
+      "sheet": "matter-personal-d-dark.png"
+    },
+    {
+      "id": "matter-instructions-edit",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-instructions-edit",
+      "percent": 1.93,
+      "status": "FAIL",
+      "sheet": "matter-instructions-edit-d.png"
+    },
+    {
+      "id": "settings-matters",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "settings-matters",
+      "percent": 1.92,
+      "status": "FAIL",
+      "sheet": "settings-matters-d.png"
+    },
+    {
+      "id": "matter-personal",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-personal",
+      "percent": 1.91,
+      "status": "FAIL",
+      "sheet": "matter-personal-d.png"
+    },
+    {
+      "id": "settings-matters",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "settings-matters",
+      "percent": 1.86,
+      "status": "FAIL",
+      "sheet": "settings-matters-d-dark.png"
+    },
+    {
+      "id": "matter-delete",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-delete",
+      "percent": 1.83,
+      "status": "FAIL",
+      "sheet": "matter-delete-d.png"
+    },
+    {
+      "id": "chats-shared",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "chats-shared",
+      "percent": 1.68,
+      "status": "FAIL",
+      "sheet": "chats-shared-d-dark.png"
+    },
+    {
+      "id": "matter-delete",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-delete",
+      "percent": 1.67,
+      "status": "FAIL",
+      "sheet": "matter-delete-d-dark.png"
+    },
+    {
+      "id": "chat-share",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "chat-share",
+      "percent": 1.64,
+      "status": "FAIL",
+      "sheet": "chat-share-d.png"
+    },
+    {
+      "id": "chats-shared",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "chats-shared",
+      "percent": 1.64,
+      "status": "FAIL",
+      "sheet": "chats-shared-d.png"
+    },
+    {
+      "id": "chat-share",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "chat-share",
+      "percent": 1.63,
+      "status": "FAIL",
+      "sheet": "chat-share-d-dark.png"
+    },
+    {
+      "id": "chat-shared-readonly",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "chat-shared-readonly",
+      "percent": 1.35,
+      "status": "PASS",
+      "sheet": "chat-shared-readonly-m.png"
+    },
+    {
+      "id": "chat-shared-readonly",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "chat-shared-readonly",
+      "percent": 1.34,
+      "status": "PASS",
+      "sheet": "chat-shared-readonly-m-dark.png"
+    },
+    {
+      "id": "matters-empty",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matters-empty",
+      "percent": 1.32,
+      "status": "PASS",
+      "sheet": "matters-empty-d.png"
+    },
+    {
+      "id": "matters-empty",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matters-empty",
+      "percent": 1.31,
+      "status": "PASS",
+      "sheet": "matters-empty-d-dark.png"
+    },
+    {
+      "id": "matter-chat-readonly",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-chat-readonly",
+      "percent": 1.18,
+      "status": "PASS",
+      "sheet": "matter-chat-readonly-m.png"
+    },
+    {
+      "id": "matter-chat-readonly",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-chat-readonly",
+      "percent": 1.18,
+      "status": "PASS",
+      "sheet": "matter-chat-readonly-m-dark.png"
+    },
+    {
+      "id": "matter-chat",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "matter-chat",
+      "percent": 1.01,
+      "status": "PASS",
+      "sheet": "matter-chat-m-dark.png"
+    },
+    {
+      "id": "matter-chat",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "matter-chat",
+      "percent": 0.99,
+      "status": "PASS",
+      "sheet": "matter-chat-m.png"
+    },
+    {
+      "id": "chat-shared-readonly",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "chat-shared-readonly",
+      "percent": 0.54,
+      "status": "PASS",
+      "sheet": "chat-shared-readonly-d.png"
+    },
+    {
+      "id": "chat-shared-readonly",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "chat-shared-readonly",
+      "percent": 0.54,
+      "status": "PASS",
+      "sheet": "chat-shared-readonly-d-dark.png"
+    },
+    {
+      "id": "matter-chat",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-chat",
+      "percent": 0.52,
+      "status": "PASS",
+      "sheet": "matter-chat-d-dark.png"
+    },
+    {
+      "id": "matter-chat",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-chat",
+      "percent": 0.51,
+      "status": "PASS",
+      "sheet": "matter-chat-d.png"
+    },
+    {
+      "id": "matter-chat-readonly",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "matter-chat-readonly",
+      "percent": 0.51,
+      "status": "PASS",
+      "sheet": "matter-chat-readonly-d-dark.png"
+    },
+    {
+      "id": "matter-chat-readonly",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "matter-chat-readonly",
+      "percent": 0.5,
+      "status": "PASS",
+      "sheet": "matter-chat-readonly-d.png"
+    }
+  ]
+}
