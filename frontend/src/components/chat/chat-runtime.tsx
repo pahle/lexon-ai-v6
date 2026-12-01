@@ -38,6 +38,7 @@ import type {
 } from '@lexon/contracts';
 import { Button } from '@/components/ui/button';
 import { useTreePolling } from './use-tree-polling';
+import { stopWithBudget } from './stop-with-budget';
 import { createChatClient } from '@/lib/chat-client';
 import { LexonChatTransport, type ChatUIMessage } from '@/lib/chat-transport';
 import type { StreamOperationUpdate } from '@/lib/chat-stream';
@@ -70,6 +71,9 @@ export interface ChatOperationRecord {
   readonly output?: unknown;
   readonly denied?: boolean | undefined;
 }
+
+/** Bound on the SDK stop that precedes the terminal reconcile. */
+const STOP_BUDGET_MS = 2_000;
 
 const DECIDED_STATUSES: ReadonlySet<OperationStatus> = new Set([
   'approved',
@@ -438,7 +442,11 @@ function ChatRuntimeSession({
           visibleMessages: visibleMessagesBeforeStop?.length ?? null,
           selectedLeaf: selectedLeafBeforeStop,
         });
-        if (sdkRunIsActive) await chat.stop();
+        // A stuck or never-settling SDK stop must not gate the reconcile:
+        // the wire already says the run is done (run 46571385772 left the
+        // trace at `terminal` with nothing after for 10 s).
+        if (sdkRunIsActive)
+          await stopWithBudget(() => chat.stop(), STOP_BUDGET_MS);
         if (signal.aborted) {
           debugTreePoll('aborted', { stage: 'post-stop' });
           return;
