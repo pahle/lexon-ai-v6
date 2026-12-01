@@ -46,7 +46,14 @@ export function useTreePolling(options: TreePollingOptions): {
 
   useEffect(() => {
     if (!enabled) {
-      refreshNowRef.current = () => undefined;
+      // The loop is off, but explicit refreshes (stream events, the
+      // run-end transition) still expect a real fetch — a no-op here
+      // silently drops the one call that ends the flat-parentage window.
+      refreshNowRef.current = () =>
+        void optionsRef.current.fetchTree(
+          new AbortController().signal,
+          undefined,
+        );
       return;
     }
     let active = true;

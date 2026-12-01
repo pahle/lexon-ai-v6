@@ -2632,3 +2632,129 @@ it('reparents the streamed regenerate answer under the user turn while the run i
     repository.messages.find(({ message }) => message.id === answerA),
   );
 });
+
+{
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  // Server-selected leaf after the regenerate: POST .../regenerate creates
+  // a new assistant sibling, selected — the canonical viewedLeaf.
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  const repoWith = (
+    entries: Array<{ parentId: string | null; id: string }>,
+    headId: string,
+  ) =>
+    ExportedMessageRepository.fromBranchableArray(
+      entries.map(({ parentId, id }) => ({
+        parentId,
+        message: {
+          id,
+          role: parentId === null ? ('user' as const) : ('assistant' as const),
+          content: id,
+        },
+      })),
+      { headId },
+    );
+
+  it('lands on the canonical viewedLeaf when the UI leaf still points at the old answer', () => {
+    // Race order 1: the UI never switched — the repo still ends at the old
+    // answer. The server already selected the regenerated sibling; the
+    // repository head must not win over the canonical viewedLeaf.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+      ],
+      answerA,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      undefined,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerB);
+  });
+
+  it('lands on the canonical viewedLeaf when the UI already auto-switched to the new sibling', () => {
+    // Race order 2: the seeded assistant entry switched the leaf before the
+    // terminal snapshot — the reconcile must agree with the server's leaf.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+        { parentId: userId, id: answerB },
+      ],
+      answerB,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      undefined,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerB);
+  });
+
+  it('keeps the branch the user explicitly selected during the run', () => {
+    // The only case the repository head is honoured: the user navigated to
+    // the old branch while the run was in flight — their choice is kept.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+        { parentId: userId, id: answerB },
+      ],
+      answerA,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      answerA,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerA);
+  });
+}
