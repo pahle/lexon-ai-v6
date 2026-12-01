@@ -43,9 +43,9 @@ overrides:
   # GHSA-g3hv: @ts-morph/common 0.27.0 (ts-morph 26 via shadcn 4.23.0) accepts minimatch ^10.0.1; ts-morph's in-memory file globs route through its getPathMatchesPattern -> minimatch. Only the shadcn CLI loads it.
   # Guard: scripts/test/ts-morph-glob.spec.mjs — a getSourceFiles('a-*') in-memory glob returns only a-match.ts. Secondary: `pnpm why -r minimatch` resolves 11.0.8, nothing in 7.0.0–11.0.0.
   '@ts-morph/common>minimatch': 11.0.8
-  # GHSA-ghv9-86vm-4v8m: cross-spawn 7.0.6 (via ai, @modelcontextprotocol/client, eslint) is vulnerable to a RegExp DoS in argument escaping; 7.1.0 drops the affected path.
-  # Guard: `pnpm why -r cross-spawn` resolves nothing below 7.1.0.
-  cross-spawn: 7.1.0
+  # GHSA-ghv9-86vm-4v8m is allowlisted in osv-scanner.toml until 2026-12-07
+  # (Windows batch-file command injection; Lexon is Linux-only). On/after
+  # 2026-12-06 replace the allowlist entry with scoped overrides to 7.1.2.
   # GHSA-67mh: @esbuild-kit/core-utils 3.3.2 (@esbuild-kit/esm-loader via drizzle-kit 0.31.11) pins esbuild ~0.18.20.
   # Guard: `pnpm --filter @lexon/backend exec drizzle-kit check` exits 0 with unchanged output.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
