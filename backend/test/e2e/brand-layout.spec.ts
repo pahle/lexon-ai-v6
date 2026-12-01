@@ -601,7 +601,7 @@ test('read-only chat keeps the answer Copy control visible and uncovered on mobi
     .last();
   await expect(copyButton).toBeVisible();
   const geometry = await page.evaluate(() => {
-    const rect = (selector) =>
+    const rect = (selector: string) =>
       document.querySelector(selector)?.getBoundingClientRect();
     const viewport = rect('[data-slot="aui_thread-viewport"]');
     const bubble = rect('[data-role="user"]');

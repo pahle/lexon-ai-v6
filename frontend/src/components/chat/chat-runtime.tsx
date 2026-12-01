@@ -441,7 +441,6 @@ function ChatRuntimeSession({
         const sdkRunIsActive =
           chatStatusRef.current === 'submitted' ||
           chatStatusRef.current === 'streaming';
-        transport.invalidateActiveRunStream();
         debugTreePoll('terminal', {
           sdkRunIsActive,
           visibleMessages: visibleMessagesBeforeStop?.length ?? null,
@@ -450,20 +449,26 @@ function ChatRuntimeSession({
         // A never-settling SDK stop must not gate the reconcile: the wire
         // already says the run is done. `ai` 7.0.159 AbstractChat#stop
         // awaits the active response's completionPromise and the job
-        // executor — a stalled stream never settles. But the abort also
+        // executor — a stalled stream never settles. But killing the stream
         // drops a finish frame still in flight, so a healthy stream gets a
         // short settle grace first (chat-recovery:900 — the urgent cadence
         // now reaches this branch ~1 s after wire-terminal, inside the
-        // finish frame's own delivery window). A status-active run the wire
-        // never acknowledged and that produced no frames is a submission
-        // still in flight, not a stuck stream — polling keeps going but the
-        // send must not be aborted.
+        // finish frame's own delivery window) and the invalidation waits for
+        // that grace — invalidating first would cancel the very delivery the
+        // grace is meant to preserve (chat-recovery:1051 on run
+        // 46619898337). A status-active run the wire never acknowledged and
+        // that produced no frames is a submission still in flight, not a
+        // stuck stream — polling keeps going but the send must not be
+        // aborted.
         const wireRunPending =
           serverActiveRunId === undefined && !streamFrameSeenRef.current;
         if (sdkRunIsActive && !wireRunPending) {
           const stopStartedAt = Date.now();
           const stopOutcome = await stopStuckStream({
-            stop: () => chat.stop(),
+            stop: () => {
+              transport.invalidateActiveRunStream();
+              return chat.stop();
+            },
             isActive: () =>
               !signal.aborted &&
               (chatStatusRef.current === 'submitted' ||
@@ -476,6 +481,11 @@ function ChatRuntimeSession({
             durationMs: Date.now() - stopStartedAt,
           });
         }
+        // Post-grace cleanup for the paths that skipped the stop block (the
+        // stream settled on its own or was never the SDK's problem): stale
+        // stream objects are dropped here so a later send never resumes a
+        // dead stream. Idempotent — the stuck-stream path already ran it.
+        transport.invalidateActiveRunStream();
         if (signal.aborted) {
           debugTreePoll('aborted', { stage: 'post-stop' });
           return;
@@ -1187,10 +1197,41 @@ export function reconcileCanonicalTerminalMessages(
     if (parentId !== null && !currentMessageIds.has(parentId)) return entry;
     return parentId === entry.parentId ? entry : { ...entry, parentId };
   });
+  // Sibling order is canonical too: the stream can land a regenerated answer
+  // before the previous sibling it raced (the flat list drops the old leaf
+  // during reload), and a canonical re-append preserves that inverted entry
+  // order. Refill each parent's child slots with the same entries sorted by
+  // their position in tree.messages — a stable sort, so entries the tree
+  // does not echo keep their relative order inside the group.
+  const canonicalIndex = new Map(
+    tree.messages.map((message, index) => [message.id, index] as const),
+  );
+  const slotsByParent = new Map<string | null, number[]>();
+  reconciledMessages.forEach((entry, index) => {
+    const slots = slotsByParent.get(entry.parentId);
+    if (slots) {
+      slots.push(index);
+    } else {
+      slotsByParent.set(entry.parentId, [index]);
+    }
+  });
+  const orderedMessages = [...reconciledMessages];
+  for (const slots of slotsByParent.values()) {
+    const sorted = slots
+      .map((index) => reconciledMessages[index]!)
+      .sort(
+        (a, b) =>
+          (canonicalIndex.get(a.message.id) ?? Number.MAX_SAFE_INTEGER) -
+          (canonicalIndex.get(b.message.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+    slots.forEach((slot, position) => {
+      orderedMessages[slot] = sorted[position]!;
+    });
+  }
   return {
     ...repository,
     ...(headId !== undefined ? { headId } : {}),
-    messages: reconciledMessages,
+    messages: orderedMessages,
   };
 }
 
