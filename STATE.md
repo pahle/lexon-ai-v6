@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 (fade + S2):** #111 e6bb49fc read-only fade restored; 4 mobile sheets match r18 (0.92-1.15%), desktop unchanged (no pending needed). #126 (f6-sse-renewal-decouple 7f2320fd): S2 root cause = 5 s session revalidation inside the 1 s lease-renewal gate; saturated auth pool -> lease lapse -> evicted; fix detaches revalidation; reviewed OK; S2 green on fix head (46663335116). Unreported: unit-integration cancelled ~20 min on #111 + #126 (parallel), ai-hop-latency:255 new failure, #126 brand-visual-chat:1080 red. Prompt: goldens, sequential reruns, merge #111 -> #126 -> gh pr checks 92, delete tmp-s2-baseline-807eae84.
+
 **2026-12-01 (read-only fade):** owner spotted the missing fade above the read-only pill. r18 has `.cw:before` 40 px fade (hidden only on .home); my A12 note wrongly allowed dropping it. Prompt given: restore fade, one capture for the 4 ids (+desktop if changed), then goldens, merge #111, S2 root cause before #92, jsonl delete, remove 3 Created containers (owner-approved).
 
 **2026-12-01 (round 8):** #124 merged (f8a18e16) but f6-projects head RED on chat-thread:376 (run 46619786433); the completing fixes (sibling order + invalidate after grace) landed on #111 a0a40ba7 (all green, run 46625814709) instead of a separate PR. 4 read-only mobile sheets now match r18 (0.95-1.18%, unscrolled, Copy above bar); review page 8769. chat-sse-load S2 red 5x since 806021b4 (base, before #124; last green af013111/807eae84): ramp peak 434-466 with 307 server evictions -> needs root cause before #92. Orphan Created containers named <hash>_lexon-e2e-4d1d6d48c2f8d5fc-{postgres,seaweedfs,valkey}-1: owner decision.
