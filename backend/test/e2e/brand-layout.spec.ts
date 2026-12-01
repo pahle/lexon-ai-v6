@@ -600,6 +600,31 @@ test('read-only chat keeps the answer Copy control visible and uncovered on mobi
     .locator('[data-slot="aui_message-actions"] button')
     .last();
   await expect(copyButton).toBeVisible();
+  const geometry = await page.evaluate(() => {
+    const rect = (selector) =>
+      document.querySelector(selector)?.getBoundingClientRect();
+    const viewport = rect('[data-slot="aui_thread-viewport"]');
+    const bubble = rect('[data-role="user"]');
+    const actions = [
+      ...document.querySelectorAll(
+        '[data-role="assistant"] [data-slot="aui_message-actions"]',
+      ),
+    ].pop();
+    const bar = rect('[data-slot="aui_readonly-bar"]');
+    return {
+      scrollTop: document.querySelector('[data-slot="aui_thread-viewport"]')
+        ?.scrollTop,
+      viewportTop: viewport?.top,
+      bubbleTop: bubble?.top,
+      copyBottom: actions?.getBoundingClientRect().bottom,
+      barTop: bar?.top,
+    };
+  });
+  expect(geometry.scrollTop).toBe(0);
+  expect(geometry.bubbleTop).toBeGreaterThanOrEqual(
+    geometry.viewportTop ?? -Infinity,
+  );
+  expect(geometry.copyBottom).toBeLessThanOrEqual(geometry.barTop ?? Infinity);
   const uncovered = await copyButton.evaluate((button) => {
     const rect = button.getBoundingClientRect();
     const hit = document.elementFromPoint(

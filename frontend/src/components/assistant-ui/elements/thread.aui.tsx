@@ -174,7 +174,7 @@ export const Thread: FC<ThreadProps> = ({
   return (
     <EditFocusContext.Provider value={editFocus}>
       <ThreadPrimitive.Root
-        className="aui-root aui-thread-root bg-background @container flex min-h-0 min-w-0 flex-1 flex-col"
+        className="aui-root aui-thread-root bg-background @container relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={{
           ['--thread-max-width' as string]: '880px',
           ['--composer-radius' as string]: '20px',
@@ -257,7 +257,7 @@ export const Thread: FC<ThreadProps> = ({
         {access.access === 'reader' ? (
           <div
             data-slot="aui_thread-readonly-footer"
-            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:pt-2.5 max-md:pb-3"
+            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:bg-transparent max-md:pt-2.5 max-md:pb-3"
           >
             <ReadOnlyBar view={access} />
           </div>
@@ -1058,7 +1058,7 @@ const ReadOnlyBar: FC<{ view: ChatAccessView }> = ({ view }) => {
       ? `Shared by ${view.ownerName} · read-only`
       : 'Shared chat · read-only';
   return (
-    <div className={composerClasses.wrapper}>
+    <div className="relative mx-auto w-full max-w-[880px] px-6 pb-3.5 max-md:px-3.5 max-md:pt-0 max-md:pb-0">
       <div
         data-slot="aui_readonly-bar"
         className="bg-muted text-muted-foreground flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm"
