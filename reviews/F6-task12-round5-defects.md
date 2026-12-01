@@ -99,3 +99,37 @@ Still wrong:
     "bad" inside it. Test bug.
 14. #111 ran 4 Linux CI rounds after round 6 was approved "once" (e7f521f4,
     38e38164, 2b61393c, 1d67d46c; later three changed only tests/index/docs).
+
+## Round 7 review (2026-12-01, #111 2cbe519f; captures run 46573776987 @ 72a755b5, product = final)
+
+Verified fixed on full-res sheets: A1 mobile reader Copy visible, A2 settings
+table fits, A3 restrict date wraps, A4 Optional right-aligned, A5 add-row
+select, A6 fixed textarea, A7 Practice area color, A8 briefcase, A9 menu closed,
+B Chats tabs back under search. Sidebar packet complete: 224 diffed + 70
+no-baseline = 294 pending, all 184 #104 ids present, 0 missing.
+Lexon CI green on 2cbe519f (run 46576240871).
+
+Open:
+1. Mobile read-only (matter-chat-readonly-m, chat-shared-readonly-m, 17-18%):
+   reader bottom spacer (446cfeff, h-10) is larger than r18; the thread is
+   scrolled ~30 px and the user bubble is clipped under the top bar. Report
+   calls it "intentional"; not owner-approved. Owner decision.
+2. 10 "outside" ids (chats-history-*, chats-waiting-*, toast-success-desktop-*):
+   not glyph spill (bbox to x=1190): A15 top-aligned the date in EVERY Chats
+   list row, changing approved chats goldens. Owner decision.
+3. #124 stopWithBudget(2 s): mechanism contradicts the session's own finding
+   that chat.stop() is synchronous in @ai-sdk/react 4.0.163. The budget also
+   swallows throws, so a rejected stop is an equally likely cause. RED is a
+   unit test of the helper, not of the race. Ask: read the SDK stop at the
+   pinned version, log stop outcome (resolved/rejected/timed out) in the
+   trace, then decide. CI green on 230e2ec5 except osv.
+4. #125 cross-spawn 7.1.0 override violates LEX-TS-001 v1.14 rules: 7.1.0
+   published 2026-11-28 (< 7 days), override is unscoped (not parent>child),
+   comment misdescribes the advisory (it is Windows batch-file command
+   injection, critical, GHSA published 2026-12-01). Policy route: osv-scanner.toml
+   allowlist entry with reason + effectiveUntil until a 7.1.x is 7 days old
+   (7.1.0 eligible 2026-12-05), then the override. Owner decision.
+5. Process: #111 had 6 Linux CI runs this round (77e11978, c2a440e5, 446cfeff,
+   2a558a0f, 72a755b5, 2cbe519f), not one push.
+6. Cause column in the per-id table is invented for several ids (matter-owner
+   "A7 PA color + A8 briefcase": that page has neither; numbers identical to round 6).
