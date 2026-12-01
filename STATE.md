@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 (round 6 reviewed):** #121 merged (d945ab5b; C1 harness, C2, C3, D test fixes reviewed OK). f6-projects d945ab5b RED on chat-feedback = UUID contains 'bad' (test bug). #111 round 6: most A items fixed; 14 open items incl. mobile read-only Copy missing, settings table overflow, sidebar packet missing 142 ids, Chats tab order change undisclosed, chat-thread:363 organic residual. Details: reviews/F6-task12-round5-defects.md (Round 6 section). Owner decision needed: round 7 (unavoidable: final goldens need a Linux capture of the fixed code + the 142 missing sidebar ids) and the Chats tab order.
+
 **2026-12-01 (later):** gh fixed by owner (token in hosts.yml); e4fcb219 pushed. Implementer session checkpointed at context limit (A4 + A12 uncommitted in ../lexon-ai-v6-r18; ce6a158f local, unpushed on purpose). Final prompts given: step 1 = local commit + round6-handoff.md, no push; step 2 = fresh session A+B on #111 (one push = round 6, last); step 3 = separate session C+D on #121/f6-projects. A12 review notes: bar must show regardless of isEmpty, fade must not cover Copy, keep thread column width.
 
 **2026-12-01:** owner eye review of round 5 found real layout defects I missed. Full list (owner + my full-res pass, 20 items): reviews/F6-task12-round5-defects.md. Prompt for the implementer given (round 6 = last Linux round). Prototype fixes owed by me (docs PR, 18.2): focus ring in share/members/restrict, no ⋯ for readers, user-message Copy for readers.

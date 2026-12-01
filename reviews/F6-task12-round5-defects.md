@@ -66,3 +66,36 @@ Owner-found (O) and reviewer-found (R):
     instructions-edit (.inp.focus) but not in share/members/restrict.
     Keep the ring (WCAG 2.4.7, focus moves into the dialog); fix the
     prototype to show it consistently.
+
+## Round 6 review (2026-12-01, #111 1d67d46c; captures run 46491801581 @ e7f521f4, product code unchanged since)
+
+Fixed and verified on full-res sheets: composer full width, header row alignment,
+36 px input-row controls, no dialog X, Add/Share enabled, matters-empty header +
+sort + CTA icon, Last activity sort, matter-new labels/placeholder/+ icon,
+instructions helper size, restrict dialog fits mobile, matter-chat active
+states, chats-shared dates, Show more, user-message Copy for readers.
+
+Still wrong:
+1. Mobile read-only (matter-chat-readonly-m, chat-shared-readonly-m): the answer
+   Copy icon is gone entirely (report says PASS). Desktop OK.
+2. settings-matters desktop: table still overflows; a clipped column at the right edge.
+3. settings-matters-restrict mobile: "Restricted by Dewi Lestari · 25 …" truncated; r18 wraps.
+4. matter-new: "Optional" sits next to the label; r18 right-aligns it.
+5. matter-members mobile: add-row role select wider than r18.
+6. matter-instructions-edit: textarea grows to the full text; r18 fixed height.
+7. matters-list: Practice area text muted; r18 foreground.
+8. Matter icon glyph (list rows, empty state) differs from r18 briefcase.
+9. settings-matters mobile: Restrict access menu is open in the capture; r18 state has it closed.
+10. Chats page tabs moved above search (chats-empty, chats-history): changes
+    owner-approved task-10 goldens; matches r18 chats-shared but undisclosed and
+    labelled "text noise" (bbox spans to x=1203, not <=30 px).
+11. Sidebar packet incomplete: 80 diffed ids vs 184 sidebar ids in #104; 142
+    approved sidebar ids missing (Playwright stops at the first failed
+    screenshot per test, so later ids were never captured).
+12. chat-thread:363 organic race still occurs (run 46497047539); ledgered as flake: not accepted.
+13. f6-projects d945ab5b red on chat-feedback (run 46503531285), unreported.
+    Root cause (verified in log): the audit JSON contains UUID
+    dbad1d48-da3c-4c5c-846a-67fb099d02a4 and the assertion /good|bad|.../ matches
+    "bad" inside it. Test bug.
+14. #111 ran 4 Linux CI rounds after round 6 was approved "once" (e7f521f4,
+    38e38164, 2b61393c, 1d67d46c; later three changed only tests/index/docs).
