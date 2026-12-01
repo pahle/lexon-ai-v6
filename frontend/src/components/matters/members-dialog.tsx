@@ -358,7 +358,7 @@ function AddMemberRow({
           >
             <SelectTrigger
               aria-label="Role for the new member"
-              className="data-[size=default]:h-9 w-[110px] gap-1 px-2.5 text-[13px] [&>svg]:size-3.5!"
+              className="data-[size=default]:h-9 w-auto gap-1 px-2.5 text-[13px] [&>svg]:size-3.5!"
             >
               <SelectValue>
                 {role === 'editor' ? 'Editor' : 'Viewer'}

@@ -591,7 +591,7 @@ function InstructionsCard({
               aria-label="Matter instructions"
               autoFocus
               onChange={(event) => setValue(event.currentTarget.value)}
-              className="min-h-28 resize-none leading-[1.55]"
+              className="h-28 resize-none overflow-y-auto leading-[1.55] [field-sizing:fixed]"
             />
             <div className="flex items-center justify-between gap-3 text-[13px]">
               <MutedCell>

@@ -225,10 +225,14 @@ export const Thread: FC<ThreadProps> = ({
               </p>
             ) : null}
             <RunAnnouncer />
-            <OpenAtLastUserMessage />
+            {access.access === 'reader' ? (
+              <OpenAtAnswerActions />
+            ) : (
+              <OpenAtLastUserMessage />
+            )}
             <ScrollOnNewRun />
             {isEmpty ? null : (
-              <div aria-hidden="true" className="h-10 shrink-0 max-md:h-0" />
+              <div aria-hidden="true" className="h-10 shrink-0" />
             )}
 
             <BottomSentinel />
@@ -295,6 +299,38 @@ const OpenAtLastUserMessage: FC = () => {
       target.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       padding;
+    const previous = viewport.style.scrollBehavior;
+    viewport.style.scrollBehavior = 'auto';
+    viewport.scrollTop += delta;
+    viewport.style.scrollBehavior = previous;
+  }, [hasMessages]);
+  return <span ref={marker} hidden />;
+};
+
+/**
+ * Reader threads open so the last answer's action row clears the fold: on
+ * narrow viewports the read-only band trims the bottom of the viewport, and
+ * the Copy affordance must stay visible and clickable (F6 §10).
+ */
+const OpenAtAnswerActions: FC = () => {
+  const hasMessages = useAuiState((state) => state.thread.messages.length > 0);
+  const placed = useRef(false);
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!hasMessages || placed.current) return;
+    const viewport = marker.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const rows = viewport.querySelectorAll<HTMLElement>(
+      '[data-role="assistant"] [data-slot="aui_message-actions"]',
+    );
+    const target = rows[rows.length - 1];
+    if (!target) return;
+    placed.current = true;
+    const viewportBottom = viewport.getBoundingClientRect().bottom;
+    const delta = target.getBoundingClientRect().bottom - viewportBottom + 12;
+    if (delta <= 0) return;
     const previous = viewport.style.scrollBehavior;
     viewport.style.scrollBehavior = 'auto';
     viewport.scrollTop += delta;

@@ -3,12 +3,7 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import {
-  BriefcaseBusinessIcon,
-  EyeIcon,
-  PlusIcon,
-  TrashIcon,
-} from 'lucide-react';
+import { BriefcaseIcon, EyeIcon, PlusIcon, TrashIcon } from 'lucide-react';
 import type { ProjectSummary } from '@lexon/contracts';
 import type { MattersApi } from '@/lib/matters-api';
 import {
@@ -121,7 +116,7 @@ export function MattersPage({
         <IdentityCell
           name={m.name}
           {...(m.matterNumber ? { secondary: m.matterNumber } : {})}
-          icon={<BriefcaseBusinessIcon className="size-3.5" />}
+          icon={<BriefcaseIcon className="size-3.5" />}
         />
       ),
     },
@@ -129,7 +124,6 @@ export function MattersPage({
       key: 'practiceArea',
       header: 'Practice area',
       width: '170px',
-      muted: true,
       cell: (m) => m.practiceArea ?? '—',
     },
     {
@@ -241,9 +235,7 @@ export function MattersPage({
             sort={{ key: 'activity', direction: 'descending' }}
             mobileRow={(m) => ({
               lead: (
-                <IdentityAvatar
-                  icon={<BriefcaseBusinessIcon className="size-3.5" />}
-                />
+                <IdentityAvatar icon={<BriefcaseIcon className="size-3.5" />} />
               ),
               title: m.name,
               ...(m.matterNumber ? { sub: m.matterNumber } : {}),
@@ -276,7 +268,7 @@ export function MattersPage({
               query={view.query}
               thing="matters"
               emptyTitle="No matters yet"
-              emptyIcon={BriefcaseBusinessIcon}
+              emptyIcon={BriefcaseIcon}
               emptyText="Create a matter to keep its chats and instructions together."
               emptyAction={
                 <Button type="button" onClick={() => setCreating(true)}>
@@ -295,7 +287,7 @@ export function MattersPage({
             query={view.query}
             thing="matters"
             emptyTitle="No matters yet"
-            emptyIcon={BriefcaseBusinessIcon}
+            emptyIcon={BriefcaseIcon}
             emptyText="Create a matter to keep its chats and instructions together."
             emptyAction={
               <Button type="button" onClick={() => setCreating(true)}>

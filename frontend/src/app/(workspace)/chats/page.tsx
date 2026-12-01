@@ -80,14 +80,6 @@ export default function ChatsPage() {
           New chat
         </Button>
       </header>
-      <DataTabs
-        tabs={[
-          { value: 'own', label: 'All' },
-          { value: 'shared', label: 'Shared with me' },
-        ]}
-        value={tab}
-        onChange={(value) => setTab(value as 'own' | 'shared')}
-      />
       <ChatSearch
         key={scopeKey}
         client={client}
@@ -95,6 +87,14 @@ export default function ChatsPage() {
         scopeKey={scopeKey}
         onActiveSearchChange={setSearching}
         onOpenMatch={openSearchMatch}
+      />
+      <DataTabs
+        tabs={[
+          { value: 'own', label: 'All' },
+          { value: 'shared', label: 'Shared with me' },
+        ]}
+        value={tab}
+        onChange={(value) => setTab(value as 'own' | 'shared')}
       />
       {!searching ? (
         <ChatHistory client={client} scope={scope} listScope={tab} />

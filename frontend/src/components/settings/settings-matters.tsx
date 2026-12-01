@@ -16,7 +16,7 @@ import type { MattersApi } from '@/lib/matters-api';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { formatDayMonthYear } from '@/lib/date-time';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
-import { BriefcaseBusinessIcon, LockIcon } from 'lucide-react';
+import { BriefcaseIcon, LockIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -92,7 +92,7 @@ export function SettingsMatters({
           name={item.name}
           clamp
           {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
-          icon={<BriefcaseBusinessIcon className="size-3.5" />}
+          icon={<BriefcaseIcon className="size-3.5" />}
         />
       ),
     },
@@ -185,9 +185,7 @@ export function SettingsMatters({
           getRowId={(item) => item.id}
           mobileRow={(item) => ({
             lead: (
-              <IdentityAvatar
-                icon={<BriefcaseBusinessIcon className="size-3.5" />}
-              />
+              <IdentityAvatar icon={<BriefcaseIcon className="size-3.5" />} />
             ),
             title: item.name,
             ...(item.matterNumber ? { sub: item.matterNumber } : {}),
@@ -360,7 +358,7 @@ function DenyRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{deny.name}</p>
-        <p className="text-muted-foreground truncate text-[13px]">
+        <p className="text-muted-foreground text-[13px] md:truncate">
           {deny.setByName
             ? `Restricted by ${deny.setByName} · ${formatDayMonthYear(deny.createdAt)}`
             : 'Access restricted by your organization'}

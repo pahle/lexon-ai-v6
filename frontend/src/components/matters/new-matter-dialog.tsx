@@ -149,9 +149,9 @@ function NewMatterForm({
         ) : null}
       </Field>
       <Field>
-        <FieldLabel htmlFor={numberId}>
+        <FieldLabel htmlFor={numberId} className="w-full">
           Client/matter number{' '}
-          <span className="text-muted-foreground text-[13px] font-normal">
+          <span className="text-muted-foreground ml-auto text-[13px] font-normal">
             Optional
           </span>
         </FieldLabel>
@@ -170,9 +170,9 @@ function NewMatterForm({
         ) : null}
       </Field>
       <Field>
-        <FieldLabel htmlFor={areaId}>
+        <FieldLabel htmlFor={areaId} className="w-full">
           Practice area{' '}
-          <span className="text-muted-foreground text-[13px] font-normal">
+          <span className="text-muted-foreground ml-auto text-[13px] font-normal">
             Optional
           </span>
         </FieldLabel>

@@ -428,22 +428,27 @@ test('F6 organization settings Matters for the admin', async ({
     await expect(page.getByText(matterName).first()).toBeVisible();
   };
 
-  // r18: the section renders with the first row's ⋯ menu open.
+  // r18: the desktop section renders with the first row's ⋯ menu open;
+  // the mobile capture keeps it closed, matching the prototype.
   await captureBrandViews(page, 'settings-matters', {
     open: async (viewport) => {
       await openMattersSettings(viewport);
-      await page.getByRole('button', { name: 'Row actions' }).first().click();
-      await expect(
-        page.getByRole('menuitem', { name: 'Restrict access' }),
-      ).toBeVisible();
+      if (viewport === 'desktop') {
+        await page.getByRole('button', { name: 'Row actions' }).first().click();
+        await expect(
+          page.getByRole('menuitem', { name: 'Restrict access' }),
+        ).toBeVisible();
+      }
     },
     close: async (viewport) => {
       // Toggle the row menu off with its trigger — Escape also reaches the
       // Settings dialog through the menu and detaches the close button.
-      await page.getByRole('button', { name: 'Row actions' }).first().click();
-      await expect(
-        page.getByRole('menuitem', { name: 'Restrict access' }),
-      ).toBeHidden();
+      if (viewport === 'desktop') {
+        await page.getByRole('button', { name: 'Row actions' }).first().click();
+        await expect(
+          page.getByRole('menuitem', { name: 'Restrict access' }),
+        ).toBeHidden();
+      }
       const settings = page.getByRole('dialog', { name: 'Settings' });
       await settings.getByRole('button', { name: 'Close settings' }).click();
       await expect(settings).toBeHidden();

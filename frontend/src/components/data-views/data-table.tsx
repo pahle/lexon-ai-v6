@@ -259,7 +259,13 @@ export function DataTable<T>({
                       key={column.key}
                       className={cn(
                         'h-12 px-3 py-1.5',
-                        column.wrap ? 'whitespace-normal' : 'truncate',
+                        // r18 `.w-menu`: the row-menu column never truncates —
+                        // an ellipsis glyph would bleed at the card edge.
+                        column.hideHeader
+                          ? 'text-right overflow-visible text-clip'
+                          : column.wrap
+                            ? 'whitespace-normal'
+                            : 'truncate',
                         !selection && index === 0 && 'pl-5',
                         index === columns.length - 1 && 'pr-4',
                         column.numeric && 'text-right tabular-nums',
