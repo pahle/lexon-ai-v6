@@ -232,13 +232,7 @@ export const Thread: FC<ThreadProps> = ({
             )}
             <ScrollOnNewRun />
             {isEmpty ? null : (
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'h-10 shrink-0',
-                  access.access !== 'reader' && 'max-md:h-0',
-                )}
-              />
+              <div aria-hidden="true" className="h-10 shrink-0 max-md:h-0" />
             )}
 
             <BottomSentinel />

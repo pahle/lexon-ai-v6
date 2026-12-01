@@ -44,8 +44,16 @@ prototype renders (the same diff class accepted in rounds 1-6):
 - **`matter-members-m-*` (9.8–10.5%)** — the A5 fix (compact add-row select
   on mobile) plus text noise on names/emails/roles.
 - **`matter-viewer-*` / `matter-owner-*` / `matter-personal-*` (5.3–9.6%)** —
-  text noise on cards and table rows plus the A7/A8 fixes (practice-area
-  foreground color, briefcase glyph).
+  text-glyph rasterization on the members row, the Instructions card and the
+  Chats rows. These pages carry none of the round-7 fixes; control geometry
+  and layout match the prototype.
+- **`matters-list-*` (2.7–6.5%)** — the A7/A8 fixes (practice-area foreground
+  color, briefcase glyph in the row icon) plus text noise.
+- **`settings-matters-*` (1.9–2.7%)** — the A2 fix (menu cell uses
+  `text-overflow: clip` with right alignment) and A9 (menu closed by default)
+  plus text noise.
+- **`settings-matters-restrict-*` (2.0–6.4%)** — the A3 fix (restriction note
+  wraps under the control) plus text noise.
 - **`matter-instructions-edit-m-*` (8.0–8.2%)** — the A6 fix (fixed-height
   scrolling textarea matching the prototype's clip) plus text noise.
 - **`matter-new-*` (≈5.6%)** — the A4 fix (`Optional` right-aligned on the
@@ -67,11 +75,12 @@ capturing shard, and `insideSidebarRegion` per id for all 294 pending ids
   differing pixel sits inside the 256 px sidebar column (desktop) or the
   300 px sheet (mobile).
 - **10 outside** (0.36–1.16%, eyeballed on the sheets): `chats-history-*`
-  (4), `chats-waiting-*` (4), `toast-success-desktop-*` (2). Each is the
-  same sidebar shift plus marginal text-glyph rasterization on the
-  adjacent content (tab labels, list titles, dates, the `Waiting for you`
-  badge) that spills ≤ 30 px past the region limit — nothing structural
-  outside the sidebar.
+  (4), `chats-waiting-*` (4), `toast-success-desktop-*` (2). The cause is
+  the approved round-7 row change: every Chats list row now top-aligns its
+  date (`items-start` on the row, `chat-history.tsx`), so the changed-pixel
+  bounding box reaches x ≈ 1190 on desktop — past the 256 px sidebar
+  region limit. The top-aligned dates are owner-approved; nothing
+  structural sits outside the sidebar.
 - **70 no-baseline**: the 64 task-12 variants plus
   `chat-thinking-desktop-*` and `indicator-{mark,wander}-desktop-*` —
   first-time captures covered by the prototype compare above.
@@ -85,3 +94,19 @@ some shard` gate passed on run 46573776987.
    pending capture | diff overlay for the re-baseline ids.
 3. `sidebar-delta/contact/` — variant tiling with diff bounding boxes
    outlined.
+
+## Resolution (owner review, 2026-12-01)
+
+- **284 ids approved** — written back to `docs/references/F4.1-visual` by
+  `visual-promote-pending.mjs` (60 task-12 pixel variants minus the four
+  below, plus all 224 diffed sidebar-delta ids; the 10 outside ids are
+  approved under the top-aligned-date ruling).
+- **6 ids cleared without baselines** — `chat-thinking-desktop-*` and
+  `indicator-mark-desktop-*` (svg-snapshot lock) plus
+  `indicator-wander-desktop-*` (engine-tests lock): no pixel golden by
+  design, same rule as #104. The remaining 64 no-baseline ids were the
+  task-12 pixel variants, now approved.
+- **4 ids stay pending** — `chat-shared-readonly-mobile-{light,dark}` and
+  `matter-chat-readonly-mobile-{light,dark}`: the reader bottom spacer was
+  reduced so the Copy affordance sits just above the read-only bar at the
+  natural scroll end, matching r18 (one extra Linux capture approved).
