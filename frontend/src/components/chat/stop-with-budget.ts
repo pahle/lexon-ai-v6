@@ -4,7 +4,7 @@
  * shows no active run; waiting indefinitely for the SDK to agree leaves the
  * streamed flat parentage visible.
  *
- * The never-settling path is real, not synthetic — `ai` 4.0.163's
+ * The never-settling path is real, not synthetic — `ai` 7.0.159's
  * `AbstractChat#stop` (dist/index.js ~20703):
  *
  *   this.stop = async () => {
@@ -56,4 +56,28 @@ export async function stopWithBudget(
       setTimeout(() => resolve('budget-expired'), budgetMs),
     ),
   ]);
+}
+
+export type StuckStreamOutcome = StopOutcome | 'settled';
+
+/**
+ * `stop()` aborts the active response, which drops a finish frame the SDK
+ * has not yet consumed — so an immediate abort can kill a healthy stream
+ * whose wire state merely reached terminal first. When the wire says the
+ * run is done, give the SDK `settleGraceMs` to leave its active state on
+ * its own; a healthy stream settles and takes no abort at all, while a
+ * truly stuck stream still gets the bounded `stopWithBudget`.
+ */
+export async function stopStuckStream(options: {
+  stop: () => Promise<unknown> | unknown;
+  isActive: () => boolean;
+  settleGraceMs: number;
+  budgetMs: number;
+}): Promise<StuckStreamOutcome> {
+  const deadline = Date.now() + options.settleGraceMs;
+  while (options.isActive() && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  if (!options.isActive()) return 'settled';
+  return stopWithBudget(options.stop, options.budgetMs);
 }

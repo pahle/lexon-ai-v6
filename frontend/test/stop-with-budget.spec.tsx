@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stopWithBudget } from '../src/components/chat/stop-with-budget.js';
+import {
+  stopStuckStream,
+  stopWithBudget,
+} from '../src/components/chat/stop-with-budget.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -9,7 +12,7 @@ afterEach(() => {
 });
 
 /**
- * Mirrors `ai` 4.0.163 `AbstractChat#stop` (dist/index.js ~20703): abort the
+ * Mirrors `ai` 7.0.159 `AbstractChat#stop` (dist/index.js ~20703): abort the
  * in-flight controllers, then await the active response's completionPromise
  * and the job executor's idle. A stalled stream leaves completionPromise
  * pending — the real never-settling path this helper exists for.
@@ -81,5 +84,58 @@ describe('stopWithBudget', () => {
       throw new Error('not a promise');
     });
     expect(await stopWithBudget(stop, 2000)).toBe('thrown');
+  });
+});
+
+describe('stopStuckStream', () => {
+  // `stop()` aborts the active response, dropping a finish frame the SDK has
+  // not yet consumed. When the wire already says terminal, a healthy stream
+  // settles on its own inside a short grace — the abort must wait for that.
+  it('reports settled and never calls stop when the stream settles inside the grace', async () => {
+    const { stop } = sdkStop({ completionSettles: true });
+    const stopSpy = vi.fn(stop);
+    let active = true;
+    const outcome = stopStuckStream({
+      stop: stopSpy,
+      isActive: () => active,
+      settleGraceMs: 1000,
+      budgetMs: 2000,
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    active = false;
+    await vi.advanceTimersByTimeAsync(25);
+    expect(await outcome).toBe('settled');
+    expect(stopSpy).not.toHaveBeenCalled();
+  });
+
+  it('runs the bounded stop when the stream stays active through the grace (stuck)', async () => {
+    const { stop } = sdkStop({ completionSettles: true });
+    const stopSpy = vi.fn(stop);
+    const outcome = stopStuckStream({
+      stop: stopSpy,
+      isActive: () => true,
+      settleGraceMs: 1000,
+      budgetMs: 2000,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await outcome).toBe('resolved');
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates budget-expired when both the stream and the stop never settle', async () => {
+    const { stop } = sdkStop({ completionSettles: false });
+    let resolved: string | undefined;
+    void stopStuckStream({
+      stop,
+      isActive: () => true,
+      settleGraceMs: 500,
+      budgetMs: 2000,
+    }).then((o) => {
+      resolved = o;
+    });
+    await vi.advanceTimersByTimeAsync(500 + 2000 - 1);
+    expect(resolved).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resolved).toBe('budget-expired');
   });
 });

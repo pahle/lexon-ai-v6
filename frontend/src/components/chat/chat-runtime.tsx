@@ -38,7 +38,7 @@ import type {
 } from '@lexon/contracts';
 import { Button } from '@/components/ui/button';
 import { useTreePolling } from './use-tree-polling';
-import { stopWithBudget } from './stop-with-budget';
+import { stopStuckStream } from './stop-with-budget';
 import { createChatClient } from '@/lib/chat-client';
 import { LexonChatTransport, type ChatUIMessage } from '@/lib/chat-transport';
 import type { StreamOperationUpdate } from '@/lib/chat-stream';
@@ -74,6 +74,12 @@ export interface ChatOperationRecord {
 
 /** Bound on the SDK stop that precedes the terminal reconcile. */
 const STOP_BUDGET_MS = 2_000;
+
+/**
+ * Grace for the SDK to consume a finish frame still in flight before the
+ * stop's abort runs — the abort would drop the frame.
+ */
+const STREAM_SETTLE_GRACE_MS = 1_000;
 
 const DECIDED_STATUSES: ReadonlySet<OperationStatus> = new Set([
   'approved',
@@ -443,15 +449,24 @@ function ChatRuntimeSession({
           selectedLeaf: selectedLeafBeforeStop,
         });
         // A never-settling SDK stop must not gate the reconcile: the wire
-        // already says the run is done. `ai` 4.0.163 AbstractChat#stop
+        // already says the run is done. `ai` 7.0.159 AbstractChat#stop
         // awaits the active response's completionPromise and the job
-        // executor — a stalled stream never settles.
+        // executor — a stalled stream never settles. But the abort also
+        // drops a finish frame still in flight, so a healthy stream gets a
+        // short settle grace first (chat-recovery:900 — the urgent cadence
+        // now reaches this branch ~1 s after wire-terminal, inside the
+        // finish frame's own delivery window).
         if (sdkRunIsActive) {
           const stopStartedAt = Date.now();
-          const stopOutcome = await stopWithBudget(
-            () => chat.stop(),
-            STOP_BUDGET_MS,
-          );
+          const stopOutcome = await stopStuckStream({
+            stop: () => chat.stop(),
+            isActive: () =>
+              !signal.aborted &&
+              (chatStatusRef.current === 'submitted' ||
+                chatStatusRef.current === 'streaming'),
+            settleGraceMs: STREAM_SETTLE_GRACE_MS,
+            budgetMs: STOP_BUDGET_MS,
+          });
           debugTreePoll('stop', {
             outcome: stopOutcome,
             durationMs: Date.now() - stopStartedAt,
