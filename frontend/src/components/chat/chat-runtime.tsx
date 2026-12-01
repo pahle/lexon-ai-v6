@@ -38,6 +38,7 @@ import type {
 } from '@lexon/contracts';
 import { Button } from '@/components/ui/button';
 import { useTreePolling } from './use-tree-polling';
+import { stopStuckStream } from './stop-with-budget';
 import { createChatClient } from '@/lib/chat-client';
 import { LexonChatTransport, type ChatUIMessage } from '@/lib/chat-transport';
 import type { StreamOperationUpdate } from '@/lib/chat-stream';
@@ -70,6 +71,15 @@ export interface ChatOperationRecord {
   readonly output?: unknown;
   readonly denied?: boolean | undefined;
 }
+
+/** Bound on the SDK stop that precedes the terminal reconcile. */
+const STOP_BUDGET_MS = 2_000;
+
+/**
+ * Grace for the SDK to consume a finish frame still in flight before the
+ * stop's abort runs — the abort would drop the frame.
+ */
+const STREAM_SETTLE_GRACE_MS = 1_000;
 
 const DECIDED_STATUSES: ReadonlySet<OperationStatus> = new Set([
   'approved',
@@ -307,6 +317,22 @@ function ChatRuntimeSession({
   });
   const chatStatusRef = useRef(chat.status);
   chatStatusRef.current = chat.status;
+  const previousChatStatusRef = useRef(chat.status);
+  // The wire's active-run flag clears at run end; the canonical tree is
+  // authoritative from that instant. Waiting for the next poll tick (up to
+  // the 5 s calm interval, or never if the loop toggled off) leaves the
+  // streamed flat parentage — a regenerated sibling appended under the
+  // previous answer — visible with no branch navigator. Refresh at the
+  // moment the SDK run leaves submitted/streaming instead.
+  useEffect(() => {
+    const previous = previousChatStatusRef.current;
+    previousChatStatusRef.current = chat.status;
+    const runJustEnded =
+      (previous === 'submitted' || previous === 'streaming') &&
+      chat.status !== 'submitted' &&
+      chat.status !== 'streaming';
+    if (runJustEnded) refreshTreeNowRef.current();
+  }, [chat.status]);
   // Spec item 16: poll at 1 s until the first stream frame of the active run.
   if (chat.status === 'streaming') streamFrameSeenRef.current = true;
   const threadRuntimeRef = useRef<
@@ -411,7 +437,6 @@ function ChatRuntimeSession({
       } else {
         const threadRuntime = threadRuntimeRef.current;
         const visibleMessagesBeforeStop = threadRuntime?.getState().messages;
-        const visibleLeafBeforeStop = visibleMessagesBeforeStop?.at(-1)?.id;
         const selectedLeafBeforeStop = leafStore.getSelectedLeafId();
         const sdkRunIsActive =
           chatStatusRef.current === 'submitted' ||
@@ -422,7 +447,35 @@ function ChatRuntimeSession({
           visibleMessages: visibleMessagesBeforeStop?.length ?? null,
           selectedLeaf: selectedLeafBeforeStop,
         });
-        if (sdkRunIsActive) await chat.stop();
+        // A never-settling SDK stop must not gate the reconcile: the wire
+        // already says the run is done. `ai` 7.0.159 AbstractChat#stop
+        // awaits the active response's completionPromise and the job
+        // executor — a stalled stream never settles. But the abort also
+        // drops a finish frame still in flight, so a healthy stream gets a
+        // short settle grace first (chat-recovery:900 — the urgent cadence
+        // now reaches this branch ~1 s after wire-terminal, inside the
+        // finish frame's own delivery window). A status-active run the wire
+        // never acknowledged and that produced no frames is a submission
+        // still in flight, not a stuck stream — polling keeps going but the
+        // send must not be aborted.
+        const wireRunPending =
+          serverActiveRunId === undefined && !streamFrameSeenRef.current;
+        if (sdkRunIsActive && !wireRunPending) {
+          const stopStartedAt = Date.now();
+          const stopOutcome = await stopStuckStream({
+            stop: () => chat.stop(),
+            isActive: () =>
+              !signal.aborted &&
+              (chatStatusRef.current === 'submitted' ||
+                chatStatusRef.current === 'streaming'),
+            settleGraceMs: STREAM_SETTLE_GRACE_MS,
+            budgetMs: STOP_BUDGET_MS,
+          });
+          debugTreePoll('stop', {
+            outcome: stopOutcome,
+            durationMs: Date.now() - stopStartedAt,
+          });
+        }
         if (signal.aborted) {
           debugTreePoll('aborted', { stage: 'post-stop' });
           return;
@@ -435,9 +488,7 @@ function ChatRuntimeSession({
           const reconciled = reconcileCanonicalTerminalMessages(
             currentRepository,
             freshTree,
-            branchChangedDuringStop
-              ? currentRepository.headId
-              : visibleLeafBeforeStop,
+            branchChangedDuringStop ? currentRepository.headId : undefined,
             visibleMessagesBeforeStop,
           );
           debugTreePoll('reconcile', {
@@ -472,11 +523,27 @@ function ChatRuntimeSession({
     }
   };
   const { refreshNow: refreshTreeNow } = useTreePolling({
-    enabled: Boolean(serverActiveRunId && onTreeRefresh),
+    // The wire's run id is not the only active signal: the transport clears
+    // it on its terminal frame while the SDK status can still say streaming,
+    // and a fresh send is status-active before the wire ever reports a run.
+    // If enablement keys only on the wire id the loop dies mid-run and the
+    // terminal reconcile never runs (run-46612319701: the regenerate sibling
+    // landed with no branch navigator).
+    enabled: Boolean(
+      onTreeRefresh &&
+      (serverActiveRunId !== undefined ||
+        chat.status === 'submitted' ||
+        chat.status === 'streaming'),
+    ),
     fetchTree: refreshTree,
+    // Spec item 16 covers the pre-frame window; the run-46571385772 trace
+    // showed the terminal reconcile missing the assertion window because
+    // `streaming` polled at the 5 s calm cadence — the terminal
+    // observation must land at the 1 s cadence while a run is active.
     isUrgent: () =>
       streamReconnectingRef.current ||
       chatStatusRef.current === 'submitted' ||
+      chatStatusRef.current === 'streaming' ||
       !streamFrameSeenRef.current,
     onFailures: () => onStreamStateRef.current?.('reconnecting'),
     resetKey: chatId,
@@ -1002,7 +1069,7 @@ export function repairActiveRunParentage(
 export function reconcileCanonicalTerminalMessages(
   repository: ExportedMessageRepository,
   tree: ChatTree,
-  preferredHeadId?: string | null,
+  userSelectedHeadId?: string | null,
   visibleMessagesBeforeStop?: readonly ThreadMessage[],
 ): ExportedMessageRepository {
   const canonicalMessages = new Map(
@@ -1096,11 +1163,16 @@ export function reconcileCanonicalTerminalMessages(
     });
     currentMessageIds.add(canonical.id);
   }
+  // The canonical tree's viewedLeaf is authoritative: POST .../regenerate
+  // creates the new assistant sibling already selected server-side, so a
+  // finished run always lands on it regardless of which leaf the UI raced
+  // onto. The single override is a branch the user explicitly picked while
+  // the run was in flight — their navigation is kept.
+  const preferredHeadId = userSelectedHeadId ?? tree.viewedLeafId;
   const headId =
     preferredHeadId !== undefined &&
     preferredHeadId !== null &&
-    currentMessageIds.has(preferredHeadId) &&
-    canonicalMessages.has(preferredHeadId)
+    currentMessageIds.has(preferredHeadId)
       ? preferredHeadId
       : repository.headId;
   // The stream side can parent a message to a stale leaf (a regenerated
