@@ -749,6 +749,7 @@ async function remeasure(
     await pools.migrator.query<{ id: string; owner: string; project: string }>(
       `SELECT id,owner_user_id AS owner,project_id AS project FROM app.chats
        WHERE org_id=$1 AND owner_user_id<>$2 AND project_id IS NOT NULL
+         AND active_answer_run_id IS NULL
        ORDER BY last_activity_at DESC LIMIT 1`,
       [ctx.orgId, ctx.userId],
     )

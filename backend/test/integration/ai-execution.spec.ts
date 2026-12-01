@@ -5753,18 +5753,28 @@ test('a checkpoint after unavailable XADD persists text without a resumable curs
       },
       { timeout: 2500 },
     );
+    // The checkpoint spy observes the call; the withTenant write commits
+    // asynchronously in the executor. Poll the durable snapshot until the
+    // checkpoint row is visible instead of racing the commit.
+    let authorized:
+      Awaited<ReturnType<typeof h.runs.authorizedChatSnapshot>> | undefined;
+    await vi.waitFor(
+      async () => {
+        authorized = await ai.withTenant(0, (tx) =>
+          h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
+        );
+        expect(authorized?.snapshot.parts).toContainEqual(
+          expect.objectContaining({
+            type: 'text',
+            text: 'durable text without cursor',
+          }),
+        );
+      },
+      { timeout: 2500 },
+    );
     const durable = await ai.withTenant(0, (tx) => h.runs.find(tx, h.runId));
     // The harness auto-bound this run to a standalone chat (production
     // topology) — the snapshot read authorizes through that link.
-    const authorized = await ai.withTenant(0, (tx) =>
-      h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
-    );
-    expect(authorized?.snapshot.parts).toContainEqual(
-      expect.objectContaining({
-        type: 'text',
-        text: 'durable text without cursor',
-      }),
-    );
     expect(authorized?.snapshot).toMatchObject({
       eventId: null,
       generation: null,

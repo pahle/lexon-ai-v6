@@ -2487,6 +2487,104 @@ it('repairs a streamed regenerate sibling parented to the previous answer', () =
   expect(entry?.parentId).toBe(userSiblingB);
 });
 
+it('appends a canonical terminal assistant the export never merged (chat-thread flake 8/9)', () => {
+  // The CI recurrence at chat-thread.spec.ts:363: the terminal reconcile
+  // exports the repository before the finished regenerate is merged into
+  // the flat list, so neither the export nor visibleMessagesBeforeStop
+  // carries it — but the canonical tree does.
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  const answerC = '44444444-4444-4444-8444-444444444444';
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: 'Reviewed',
+        reasoningDurationMs: 1200,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+      // A still-running sibling stays out: only terminal entries append.
+      {
+        id: answerC,
+        role: 'assistant',
+        parentId: userId,
+        runId: '88888888-8888-4888-8888-888888888888',
+        text: '',
+        status: 'running',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:03.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:03.000Z',
+  };
+  // The raced export: the finished regenerate B was never merged, so the
+  // repository ends at the previous answer A.
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'revise this clause' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+    ],
+    { headId: answerA },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(
+    repository,
+    tree,
+    answerB,
+    [],
+  );
+  const appended = reconciled.messages.find(
+    ({ message }) => message.id === answerB,
+  );
+  expect(appended?.parentId).toBe(userId);
+  expect(
+    reconciled.messages.find(({ message }) => message.id === answerC),
+  ).toBeUndefined();
+  expect(reconciled.headId).toBe(answerB);
+});
+
 it('reparents the streamed regenerate answer under the user turn while the run is still active', () => {
   const userId = '22222222-2222-4222-8222-222222222222';
   const answerA = '33333333-3333-4333-8333-333333333333';
