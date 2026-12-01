@@ -2585,6 +2585,92 @@ it('appends a canonical terminal assistant the export never merged (chat-thread 
   expect(reconciled.headId).toBe(answerB);
 });
 
+it('orders siblings canonically when the stream landed the new answer before the old one', () => {
+  // The CI recurrence at chat-thread.spec.ts:496: aui's reload() drops the
+  // previous answer from the flat list during regenerate, the stream lands
+  // the new sibling under the user turn first, and the canonical reconcile
+  // re-appends the old one after it — children order [new, old] — so the
+  // selected new answer renders '1 / 2' instead of '2 / 2'.
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  // The raced repository: the stream appended the new sibling first and the
+  // old one was re-added after it — entry order [u2, a2b, a2a].
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'revise this clause' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerB, role: 'assistant', content: 'Answer B' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+    ],
+    { headId: answerB },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(
+    repository,
+    tree,
+    undefined,
+    [],
+  );
+  expect(reconciled.messages.map((entry) => entry.message.id)).toEqual([
+    userId,
+    answerA,
+    answerB,
+  ]);
+  expect(reconciled.headId).toBe(answerB);
+});
+
 it('reparents the streamed regenerate answer under the user turn while the run is still active', () => {
   const userId = '22222222-2222-4222-8222-222222222222';
   const answerA = '33333333-3333-4333-8333-333333333333';

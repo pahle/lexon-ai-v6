@@ -190,6 +190,88 @@ it('does not abort an in-flight send while the wire has not acknowledged the run
   await view.unmount();
 });
 
+it('keeps the in-flight events stream alive through the settle grace so a late finish frame survives', async () => {
+  // The terminal branch invalidated the transport's stream before the settle
+  // grace ran — a finish frame still in flight was dropped no matter how
+  // generous the grace was (chat-recovery.spec.ts:1051 on run 46619898337).
+  // The invalidation belongs after the grace, on the stuck-stream path only.
+  const requests: { url: unknown; init: RequestInit | undefined }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: unknown, init?: RequestInit) => {
+      requests.push({ url, init });
+      if (String(url).endsWith(`/runs/${runId}/events`)) {
+        // A live stream that delivered `start` (SDK reports streaming) and
+        // then stalls: the finish frame never arrives inside the test.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                `data: ${JSON.stringify({
+                  type: 'start',
+                  runId,
+                  messageId: assistantId,
+                })}\n\n`,
+              ),
+            );
+          },
+        });
+        return Promise.resolve(
+          new Response(body, {
+            status: 200,
+            headers: {
+              'content-type': 'text/event-stream',
+              'x-lexon-stream-recovery-result': 'snapshot',
+            },
+          }),
+        );
+      }
+      return new Promise<Response>(() => undefined);
+    }),
+  );
+  const onTreeRefresh = vi
+    .fn()
+    .mockResolvedValueOnce({
+      notModified: false as const,
+      tree: active,
+      etag: 'W/"v1.active"',
+    })
+    .mockResolvedValue({
+      notModified: false as const,
+      tree: idle,
+      etag: 'W/"v1.idle"',
+    });
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={active}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  // Mounting with an active run opens the run-events stream; the first poll
+  // acknowledges it on the wire.
+  await vi.advanceTimersByTimeAsync(1_000);
+  const events = requests.filter((request) =>
+    String(request.url).endsWith(`/runs/${runId}/events`),
+  );
+  expect(events).toHaveLength(1);
+  // The second poll observes the wire-terminal tree and enters the settle
+  // grace while the SDK still streams — inside it the events stream must
+  // stay open so a late finish can land.
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(events[0]!.init?.signal?.aborted).not.toBe(true);
+  await vi.advanceTimersByTimeAsync(800);
+  expect(events[0]!.init?.signal?.aborted).not.toBe(true);
+  // Once the grace expires the stream is wedged (finish never arrived): the
+  // stuck-stream path invalidates and aborts it.
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(events[0]!.init?.signal?.aborted).toBe(true);
+  await view.unmount();
+});
+
 it('unmounting during an in-flight poll aborts the tree fetch signal', async () => {
   const requests: { url: unknown; init: RequestInit | undefined }[] = [];
   vi.stubGlobal(

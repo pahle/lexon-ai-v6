@@ -89,17 +89,17 @@ export default function ChatsPage() {
         onOpenMatch={openSearchMatch}
       />
       {!searching ? (
-        <>
-          <DataTabs
-            tabs={[
-              { value: 'own', label: 'All' },
-              { value: 'shared', label: 'Shared with me' },
-            ]}
-            value={tab}
-            onChange={(value) => setTab(value as 'own' | 'shared')}
-          />
-          <ChatHistory client={client} scope={scope} listScope={tab} />
-        </>
+        <DataTabs
+          tabs={[
+            { value: 'own', label: 'All' },
+            { value: 'shared', label: 'Shared with me' },
+          ]}
+          value={tab}
+          onChange={(value) => setTab(value as 'own' | 'shared')}
+        />
+      ) : null}
+      {!searching ? (
+        <ChatHistory client={client} scope={scope} listScope={tab} />
       ) : null}
     </div>
   );

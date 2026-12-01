@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { UserPlusIcon, XIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   DenySummary,
@@ -15,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -63,20 +64,22 @@ function MemberRow({
   restricted,
 }: {
   name: string;
-  email?: string;
+  email?: string | undefined;
   roleControl?: React.ReactNode;
   restricted?: string;
 }) {
   return (
-    <li
-      className={cn(
-        'flex items-center gap-3 px-1 py-2',
-        restricted && 'opacity-55',
-      )}
-    >
+    <li className="flex items-center gap-3 px-1 py-2">
       <Avatar name={name} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{name}</p>
+        <p
+          className={cn(
+            'truncate text-sm font-medium',
+            restricted && 'text-muted-foreground',
+          )}
+        >
+          {name}
+        </p>
         <p className="text-muted-foreground truncate text-[13px]">
           {restricted ?? email}
         </p>
@@ -138,7 +141,7 @@ export function MembersDialog({
   const deniedRows = denies.data ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="leading-[normal]">
             Members of {project.name}
@@ -164,11 +167,14 @@ export function MembersDialog({
             aria-label="Matter members"
           >
             <MemberRow
-              name={project.owner.name}
+              name={
+                project.owner.userId === scope.userId
+                  ? `${project.owner.name} (you)`
+                  : project.owner.name
+              }
+              email={project.owner.email}
               roleControl={
-                <Badge variant="outline" className="border-input">
-                  Owner
-                </Badge>
+                <span className="text-muted-foreground text-[13px]">Owner</span>
               }
             />
             {items.map((m) => (
@@ -218,6 +224,15 @@ export function MembersDialog({
               We could not load the members of this matter.
             </p>
           ) : null}
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Done
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -263,12 +278,13 @@ function MemberRoleControl({
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
         disabled={disabled}
         aria-label={`Remove ${member.name}`}
+        className="text-muted-foreground size-8"
         onClick={onRemove}
       >
-        Remove
+        <XIcon aria-hidden="true" />
       </Button>
     </div>
   );
@@ -286,9 +302,11 @@ function AddMemberRow({
   onAdded: () => Promise<unknown>;
 }) {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<OrgMemberSummary | null>(null);
-  const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
+  const [role, setRole] = useState<'viewer' | 'editor'>('editor');
+  const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
   const results = useQuery({
     queryKey: ['matters', 'member-search', project.id, query],
@@ -302,6 +320,7 @@ function AddMemberRow({
     onSuccess: async () => {
       setPicked(null);
       setQuery('');
+      setMissing(false);
       setFailed(false);
       await onAdded();
     },
@@ -311,18 +330,26 @@ function AddMemberRow({
   return (
     <div className="flex flex-col gap-2">
       <Field>
-        <FieldLabel htmlFor={inputId}>Add member</FieldLabel>
-        <div className="flex items-center gap-2">
+        <FieldLabel htmlFor={inputId} className="sr-only">
+          Add people by name or email
+        </FieldLabel>
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           {picked ? (
-            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm">
+            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm max-md:w-full">
               {picked.name}
             </span>
           ) : (
             <Input
               id={inputId}
+              ref={inputRef}
               value={query}
-              placeholder="Search by name or email"
-              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Add people by name or email"
+              className="max-md:basis-full"
+              aria-invalid={missing || undefined}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setMissing(false);
+              }}
             />
           )}
           <Select
@@ -331,7 +358,7 @@ function AddMemberRow({
           >
             <SelectTrigger
               aria-label="Role for the new member"
-              className="data-[size=default]:h-9 w-[110px] gap-1 px-2.5 text-[13px] [&>svg]:size-3.5!"
+              className="data-[size=default]:h-9 w-auto gap-1 px-2.5 text-[13px] [&>svg]:size-3.5!"
             >
               <SelectValue>
                 {role === 'editor' ? 'Editor' : 'Viewer'}
@@ -349,15 +376,25 @@ function AddMemberRow({
           </Select>
           <Button
             type="button"
-            disabled={!picked || add.isPending}
+            className="h-9"
+            disabled={add.isPending}
             onClick={() => {
               setFailed(false);
+              if (!picked) {
+                setMissing(true);
+                inputRef.current?.focus();
+                return;
+              }
               add.mutate();
             }}
           >
+            <UserPlusIcon aria-hidden="true" />
             Add
           </Button>
         </div>
+        {missing ? (
+          <FieldError>Pick someone to add to this matter.</FieldError>
+        ) : null}
       </Field>
       {picked ? null : candidates.length && query.trim() ? (
         <ul

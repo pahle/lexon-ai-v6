@@ -176,7 +176,7 @@ export const Thread: FC<ThreadProps> = ({
   return (
     <EditFocusContext.Provider value={editFocus}>
       <ThreadPrimitive.Root
-        className="aui-root aui-thread-root bg-background @container flex min-h-0 min-w-0 flex-1 flex-col"
+        className="aui-root aui-thread-root bg-background @container relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={{
           ['--thread-max-width' as string]: '880px',
           ['--composer-radius' as string]: '20px',
@@ -227,33 +227,48 @@ export const Thread: FC<ThreadProps> = ({
               </p>
             ) : null}
             <RunAnnouncer />
-            <OpenAtLastUserMessage />
+            {access.access === 'reader' ? (
+              <OpenAtAnswerActions />
+            ) : (
+              <OpenAtLastUserMessage />
+            )}
             <ScrollOnNewRun />
             {isEmpty ? null : (
               <div aria-hidden="true" className="h-10 shrink-0 max-md:h-0" />
             )}
 
             <BottomSentinel />
-            <ThreadPrimitive.ViewportFooter
-              className={cn(
-                'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
-                !isEmpty &&
-                  'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-              )}
-            >
-              <div
-                data-slot="aui_thread-fade"
-                aria-hidden="true"
-                className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
-              />
-              {access.access === 'reader' ? (
-                <ReadOnlyBar view={access} />
-              ) : (
+            {access.access !== 'reader' ? (
+              <ThreadPrimitive.ViewportFooter
+                className={cn(
+                  'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
+                  !isEmpty &&
+                    'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
+                )}
+              >
+                <div
+                  data-slot="aui_thread-fade"
+                  aria-hidden="true"
+                  className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+                />
                 <Composer effort={effort} onEffortChange={onEffortChange} />
-              )}
-            </ThreadPrimitive.ViewportFooter>
+              </ThreadPrimitive.ViewportFooter>
+            ) : null}
           </div>
         </ThreadPrimitive.Viewport>
+        {access.access === 'reader' ? (
+          <div
+            data-slot="aui_thread-readonly-footer"
+            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:bg-transparent max-md:pt-2.5 max-md:pb-3"
+          >
+            <div
+              data-slot="aui_thread-fade"
+              aria-hidden="true"
+              className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+            />
+            <ReadOnlyBar view={access} />
+          </div>
+        ) : null}
       </ThreadPrimitive.Root>
     </EditFocusContext.Provider>
   );
@@ -291,6 +306,38 @@ const OpenAtLastUserMessage: FC = () => {
       target.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       padding;
+    const previous = viewport.style.scrollBehavior;
+    viewport.style.scrollBehavior = 'auto';
+    viewport.scrollTop += delta;
+    viewport.style.scrollBehavior = previous;
+  }, [hasMessages]);
+  return <span ref={marker} hidden />;
+};
+
+/**
+ * Reader threads open so the last answer's action row clears the fold: on
+ * narrow viewports the read-only band trims the bottom of the viewport, and
+ * the Copy affordance must stay visible and clickable (F6 §10).
+ */
+const OpenAtAnswerActions: FC = () => {
+  const hasMessages = useAuiState((state) => state.thread.messages.length > 0);
+  const placed = useRef(false);
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!hasMessages || placed.current) return;
+    const viewport = marker.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const rows = viewport.querySelectorAll<HTMLElement>(
+      '[data-role="assistant"] [data-slot="aui_message-actions"]',
+    );
+    const target = rows[rows.length - 1];
+    if (!target) return;
+    placed.current = true;
+    const viewportBottom = viewport.getBoundingClientRect().bottom;
+    const delta = target.getBoundingClientRect().bottom - viewportBottom + 12;
+    if (delta <= 0) return;
     const previous = viewport.style.scrollBehavior;
     viewport.style.scrollBehavior = 'auto';
     viewport.scrollTop += delta;
@@ -540,15 +587,23 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
             onFeedback={onFeedback}
           />
         )
-      ) : answerBusy || reconnecting || reader ? null : (
+      ) : answerBusy || reconnecting ? null : (
         <div
           className={cn(
             '-mt-1 flex min-h-7 items-center gap-0.5 opacity-100 transition-opacity group-hover/turn:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
             !branched && 'md:opacity-0',
           )}
         >
-          <BranchPicker />
-          <UserEditAction />
+          {/* Readers keep Copy (LEX-DS-001 §5.8 "Only Copy remains"); Edit
+              and branching stay hidden. */}
+          {reader ? (
+            <UserReaderActions />
+          ) : (
+            <>
+              <BranchPicker />
+              <UserEditAction />
+            </>
+          )}
         </div>
       )}
     </MessagePrimitive.Root>
@@ -865,6 +920,25 @@ const UserEditAction: FC = () => {
   );
 };
 
+// Reader user messages keep only Copy (LEX-DS-001 §5.8).
+const UserReaderActions: FC = () => {
+  const aui = useAui();
+  return (
+    <ActionBarPrimitive.Root
+      hideWhenRunning
+      className="flex items-center gap-0.5"
+    >
+      <CopyAction
+        first
+        label="message"
+        getText={() => aui.message.getCopyText()}
+        className={USER_ACTION}
+        copiedClassName={ACTION_ON}
+      />
+    </ActionBarPrimitive.Root>
+  );
+};
+
 const BranchPicker: FC<{ className?: string }> = ({ className }) => (
   <BranchPickerPrimitive.Root
     hideWhenSingleBranch
@@ -992,7 +1066,7 @@ const ReadOnlyBar: FC<{ view: ChatAccessView }> = ({ view }) => {
       ? `Shared by ${view.ownerName} · read-only`
       : 'Shared chat · read-only';
   return (
-    <div className={composerClasses.wrapper}>
+    <div className="relative mx-auto w-full max-w-[880px] px-6 pb-3.5 max-md:px-3.5 max-md:pt-0 max-md:pb-0">
       <div
         data-slot="aui_readonly-bar"
         className="bg-muted text-muted-foreground flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm"

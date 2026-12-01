@@ -147,6 +147,42 @@ it('an owner standalone chat in a team workspace offers Share; the dialog grants
   }
 });
 
+it('Share stays enabled while the input is empty; an empty submit errors and keeps focus', async () => {
+  const view = await render(tree(<ChatFloatingActions chat={open()} />));
+  try {
+    await menuItems(view);
+    const share = [...document.querySelectorAll('[role="menuitem"]')].find(
+      (el) => el.textContent?.trim() === 'Share',
+    )!;
+    share.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+    await settleUntil(() =>
+      document.body.textContent!.includes('can read this chat'),
+    );
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const submit = [...dialog.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Share',
+    )!;
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[placeholder="Add people by name or email"]',
+    )!;
+    // r18 / pre-F6 convention: the action disables only while pending.
+    expect(submit.disabled).toBe(false);
+    submit.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(dialog.textContent).toContain(
+      'Pick someone to share this chat with.',
+    );
+    expect(document.activeElement).toBe(input);
+    expect(clientState.addShares).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('Share is hidden on a project-bound chat, in a personal workspace, and for a reader', async () => {
   // Project-bound.
   let view = await render(

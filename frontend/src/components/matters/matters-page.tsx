@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { EyeIcon, FolderPlusIcon, PlusIcon, TrashIcon } from 'lucide-react';
+import { BriefcaseIcon, EyeIcon, PlusIcon, TrashIcon } from 'lucide-react';
 import type { ProjectSummary } from '@lexon/contracts';
 import type { MattersApi } from '@/lib/matters-api';
 import {
   DataListPage,
+  PagedFooter,
   DataStates,
   DataTable,
   DataTableCard,
@@ -17,7 +18,6 @@ import {
   MutedCell,
   NumberCell,
   RowMenu,
-  StatusBadge,
   useDataViewParams,
   type DataColumn,
   type RowMenuItem,
@@ -25,36 +25,15 @@ import {
 import { ConfirmDialog } from '../data-views';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select';
 import { formatActivityDate } from '@/lib/date-time';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
 import { NewMatterDialog } from './new-matter-dialog';
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((word) => word[0] ?? '')
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
 const ROLE_LABEL = {
   owner: 'Owner',
   editor: 'Editor',
   viewer: 'Viewer',
-} as const;
-const ROLE_TONE = {
-  owner: 'neutral',
-  editor: 'neutral',
-  viewer: 'inactive',
 } as const;
 
 const FILTERS = [
@@ -74,10 +53,11 @@ export function MattersPage({
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
-  const view = useDataViewParams(['filter', 'sort']);
+  const view = useDataViewParams(['filter']);
   const filter = (view.facets.filter?.[0] ?? 'all') as
     'all' | 'owned' | 'shared';
-  const sort = (view.facets.sort?.[0] ?? 'activity') as 'name' | 'activity';
+  const [pageSize, setPageSize] = useState(10);
+  const sort = 'activity' as const;
   const list = useInfiniteQuery({
     queryKey: ['matters', scope.orgId, filter, sort, view.query],
     initialPageParam: undefined as string | undefined,
@@ -87,7 +67,7 @@ export function MattersPage({
           ...(view.query ? { q: view.query } : {}),
           filter,
           sort,
-          limit: 25,
+          limit: pageSize,
           ...(pageParam ? { cursor: pageParam } : {}),
         },
         signal,
@@ -96,9 +76,7 @@ export function MattersPage({
     retry: false,
   });
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const filtered = Boolean(
-    view.query || filter !== 'all' || sort !== 'activity',
-  );
+  const filtered = Boolean(view.query || filter !== 'all');
   const state = list.isPending
     ? 'loading'
     : list.isError
@@ -138,45 +116,40 @@ export function MattersPage({
         <IdentityCell
           name={m.name}
           {...(m.matterNumber ? { secondary: m.matterNumber } : {})}
-          initials={initials(m.name)}
+          icon={<BriefcaseIcon className="size-3.5" />}
         />
       ),
     },
     {
       key: 'practiceArea',
       header: 'Practice area',
-      width: '180px',
-      muted: true,
+      width: '170px',
       cell: (m) => m.practiceArea ?? '—',
     },
     {
       key: 'owner',
       header: 'Owner',
-      width: '180px',
+      width: '140px',
       muted: true,
       cell: (m) => m.owner.name,
     },
     {
       key: 'role',
       header: 'Your role',
-      width: '110px',
-      cell: (m) => (
-        <StatusBadge tone={ROLE_TONE[m.myRole]}>
-          {ROLE_LABEL[m.myRole]}
-        </StatusBadge>
-      ),
+      width: '100px',
+      cell: (m) => ROLE_LABEL[m.myRole],
     },
     {
       key: 'chats',
       header: 'Chats',
-      width: '80px',
+      width: '76px',
       numeric: true,
       cell: (m) => <NumberCell value={m.chatCount} />,
     },
     {
       key: 'activity',
       header: 'Last activity',
-      width: '124px',
+      width: '130px',
       muted: true,
       cell: (m) => formatActivityDate(m.lastActivityAt, { yesterday: true }),
     },
@@ -189,13 +162,11 @@ export function MattersPage({
     },
   ];
 
-  const resetFilters = () =>
-    view.set({ query: '', facets: { filter: [], sort: [] } });
+  const resetFilters = () => view.set({ query: '', facets: { filter: [] } });
 
   return (
     <DataListPage
       title="Matters"
-      description="Matters group the chats, documents and people working on one client engagement."
       action={
         <Button type="button" onClick={() => setCreating(true)}>
           <PlusIcon aria-hidden="true" />
@@ -216,55 +187,40 @@ export function MattersPage({
             onReset={resetFilters}
             hasFilters={filtered}
             placeholder="Search matters"
-            facets={
-              <Select
-                value={sort}
-                onValueChange={(value) =>
-                  view.set({ facets: { sort: value ? [value] : [] } })
-                }
-              >
-                <SelectTrigger
-                  aria-label="Sort matters"
-                  className="data-[size=default]:h-8 w-auto gap-1.5 px-2.5 text-[13px] [&>svg]:size-3.5!"
-                >
-                  <SelectValue>
-                    {sort === 'name' ? 'Sort: Name' : 'Sort: Activity'}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="activity">Sort: Activity</SelectItem>
-                    <SelectItem value="name">Sort: Name</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            }
           />
         }
         footer={
-          rows.length ? (
+          rows.length && !list.hasNextPage ? (
+            <PagedFooter
+              page={1}
+              pageSize={pageSize}
+              total={rows.length}
+              onPage={() => undefined}
+              onPageSize={setPageSize}
+              noun="matter"
+              range
+            />
+          ) : rows.length ? (
             <div className="border-border flex items-center justify-between border-t px-4 py-2.5 md:px-5">
               <MutedCell>
                 {rows.length === 1 ? '1 matter' : `${rows.length} matters`}
               </MutedCell>
-              {list.hasNextPage ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={list.isFetchingNextPage}
-                  onClick={() => void list.fetchNextPage()}
-                >
-                  {list.isFetchingNextPage ? (
-                    <>
-                      <Spinner aria-hidden="true" />
-                      <span className="sr-only">Loading more</span>
-                    </>
-                  ) : (
-                    'Load more matters'
-                  )}
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+              >
+                {list.isFetchingNextPage ? (
+                  <>
+                    <Spinner aria-hidden="true" />
+                    <span className="sr-only">Loading more</span>
+                  </>
+                ) : (
+                  'Load more matters'
+                )}
+              </Button>
             </div>
           ) : null
         }
@@ -276,26 +232,52 @@ export function MattersPage({
             getRowId={(m) => m.id}
             onOpen={open}
             openLabel={(m) => `Open ${m.name}`}
+            sort={{ key: 'activity', direction: 'descending' }}
             mobileRow={(m) => ({
-              lead: <IdentityAvatar initials={initials(m.name)} />,
-              title: m.name,
-              sub: m.matterNumber ?? m.owner.name,
-              badge: (
-                <StatusBadge tone={ROLE_TONE[m.myRole]}>
-                  {ROLE_LABEL[m.myRole]}
-                </StatusBadge>
+              lead: (
+                <IdentityAvatar icon={<BriefcaseIcon className="size-3.5" />} />
               ),
+              title: m.name,
+              ...(m.matterNumber ? { sub: m.matterNumber } : {}),
               meta: (
                 <MutedCell>
-                  {`${m.chatCount} ${m.chatCount === 1 ? 'chat' : 'chats'} · `}
-                  {formatActivityDate(m.lastActivityAt, {
-                    yesterday: true,
-                  })}
+                  {[
+                    m.practiceArea ?? '—',
+                    m.owner.name,
+                    ROLE_LABEL[m.myRole],
+                  ].join(' · ')}
                 </MutedCell>
               ),
               trailing: rowMenu(m),
             })}
           />
+        ) : state === 'empty' || state === 'no-results' ? (
+          // r18: the column header stays above the empty state.
+          <>
+            <DataTable
+              columns={columns}
+              rows={[]}
+              getRowId={(m) => m.id}
+              sort={{ key: 'activity', direction: 'descending' }}
+            />
+            <DataStates
+              status={state}
+              pageSize={5}
+              onRetry={() => void list.refetch()}
+              onReset={resetFilters}
+              query={view.query}
+              thing="matters"
+              emptyTitle="No matters yet"
+              emptyIcon={BriefcaseIcon}
+              emptyText="Create a matter to keep its chats and instructions together."
+              emptyAction={
+                <Button type="button" onClick={() => setCreating(true)}>
+                  <PlusIcon aria-hidden="true" />
+                  New matter
+                </Button>
+              }
+            />
+          </>
         ) : (
           <DataStates
             status={state}
@@ -305,10 +287,11 @@ export function MattersPage({
             query={view.query}
             thing="matters"
             emptyTitle="No matters yet"
-            emptyText="Create a matter to group the chats, documents and people for one client engagement."
+            emptyIcon={BriefcaseIcon}
+            emptyText="Create a matter to keep its chats and instructions together."
             emptyAction={
               <Button type="button" onClick={() => setCreating(true)}>
-                <FolderPlusIcon aria-hidden="true" />
+                <PlusIcon aria-hidden="true" />
                 New matter
               </Button>
             }
@@ -329,8 +312,12 @@ export function MattersPage({
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        title={`Delete ${deleting?.name ?? 'this matter'}?`}
-        description={`This deletes the matter and its ${deleting?.chatCount ?? 0} ${deleting?.chatCount === 1 ? 'chat' : 'chats'}. This cannot be undone.`}
+        title="Delete this matter?"
+        description={
+          deleting
+            ? `“${deleting.name}” and its ${deleting.chatCount} ${deleting.chatCount === 1 ? 'chat' : 'chats'} will be permanently deleted for everyone. This cannot be undone.`
+            : ''
+        }
         confirmLabel="Delete matter"
         icon={TrashIcon}
         destructive

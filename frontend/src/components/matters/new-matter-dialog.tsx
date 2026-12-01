@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type RefObject,
 } from 'react';
+import { PlusIcon } from 'lucide-react';
 import type { MattersApi } from '@/lib/matters-api';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -129,7 +130,7 @@ function NewMatterForm({
   return (
     <form className="grid gap-4" onSubmit={save}>
       <Field>
-        <FieldLabel htmlFor={nameId}>Matter name</FieldLabel>
+        <FieldLabel htmlFor={nameId}>Name</FieldLabel>
         <Input
           id={nameId}
           ref={nameRef}
@@ -148,7 +149,12 @@ function NewMatterForm({
         ) : null}
       </Field>
       <Field>
-        <FieldLabel htmlFor={numberId}>Matter number</FieldLabel>
+        <FieldLabel htmlFor={numberId} className="w-full">
+          Client/matter number{' '}
+          <span className="text-muted-foreground ml-auto text-[13px] font-normal">
+            Optional
+          </span>
+        </FieldLabel>
         <Input
           id={numberId}
           value={matterNumber}
@@ -164,10 +170,16 @@ function NewMatterForm({
         ) : null}
       </Field>
       <Field>
-        <FieldLabel htmlFor={areaId}>Practice area</FieldLabel>
+        <FieldLabel htmlFor={areaId} className="w-full">
+          Practice area{' '}
+          <span className="text-muted-foreground ml-auto text-[13px] font-normal">
+            Optional
+          </span>
+        </FieldLabel>
         <Input
           id={areaId}
           value={practiceArea}
+          placeholder="e.g. Litigation"
           maxLength={120}
           disabled={busy}
           aria-invalid={tooLong(practiceArea, 120) || undefined}
@@ -187,6 +199,7 @@ function NewMatterForm({
           Cancel
         </Button>
         <Button type="submit" disabled={busy}>
+          <PlusIcon aria-hidden="true" />
           Create matter
         </Button>
       </DialogFooter>

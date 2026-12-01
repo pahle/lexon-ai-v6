@@ -161,19 +161,23 @@ export function ChatHistory({
         {deleteDialog}
       </div>
     );
-  const groups = groupChatsByDate(items);
+  const shared = listScope === 'shared';
+  // The shared scope is a flat list (r18 chatsShared) — no day-group headers.
+  const groups = shared ? [{ label: '', items }] : groupChatsByDate(items);
   return (
     <div className="contents">
       <div className="flex min-h-0 w-full flex-col gap-3.5">
         {groups.map((group) => (
           <section
-            key={group.label}
-            aria-label={group.label}
+            key={group.label || 'shared'}
+            {...(group.label ? { 'aria-label': group.label } : {})}
             className="flex flex-col gap-3.5"
           >
-            <h2 className="text-muted-foreground px-3 pt-2.5 text-xs leading-[normal] font-medium">
-              {group.label}
-            </h2>
+            {group.label ? (
+              <h2 className="text-muted-foreground px-3 pt-2.5 text-xs leading-[normal] font-medium">
+                {group.label}
+              </h2>
+            ) : null}
             <ul className="flex flex-col gap-3.5">
               {group.items.map((item) => (
                 <li key={item.id}>
@@ -182,7 +186,7 @@ export function ChatHistory({
                     client={client}
                     scope={scope}
                     current={item.id === currentChatId}
-                    shared={listScope === 'shared'}
+                    shared={shared}
                     onDelete={setDeleteTarget}
                   />
                 </li>
@@ -407,7 +411,7 @@ function ChatHistoryRow({
       : 'Shared chat'
     : item.projectName;
   return (
-    <div className="group/row relative flex min-w-0 items-center justify-between gap-4 rounded-[10px] border border-transparent p-3 text-sm leading-[normal] font-medium hover:bg-muted focus-within:bg-muted">
+    <div className="group/row relative flex min-w-0 items-start justify-between gap-4 rounded-[10px] border border-transparent p-3 text-sm leading-[normal] font-medium hover:bg-muted focus-within:bg-muted">
       <Link
         className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-[10px] focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
         href={`/chats/${item.id}`}
@@ -427,7 +431,10 @@ function ChatHistoryRow({
           />
         ) : null}
         <time className="text-muted-foreground text-xs font-normal whitespace-nowrap">
-          {formatActivityDate(item.updatedAt, { yesterday: true })}
+          {formatActivityDate(item.updatedAt, {
+            yesterday: true,
+            ...(shared ? { todayAs: 'label' as const } : {}),
+          })}
         </time>
       </span>
       {shared ? null : (

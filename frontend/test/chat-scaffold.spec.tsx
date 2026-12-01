@@ -1016,9 +1016,9 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
         )?.textContent,
       ).toContain('2 / 2');
     });
-    // The picker shows 2 / 2 while the run is still open, but switching is
+    // The picker shows 2 / 2 while the run is still open — switching is
     // disabled until the held terminal refresh ends it.
-    expect(previousBranch()?.disabled).toBe(true);
+    await vi.waitFor(() => expect(previousBranch()?.disabled).toBe(true));
     releaseRegeneratedRefresh();
     await vi.waitFor(() => expect(previousBranch()?.disabled).toBe(false));
 
@@ -1473,7 +1473,14 @@ it('reconciles a viewed active answer from canonical terminal state while SSE st
     await vi.waitFor(() => expect(terminalRefreshes).toBeGreaterThan(0), {
       timeout: 2500,
     });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    // The stream delivered no finish frame, so the terminal branch waits out
+    // the settle grace (~1 s) before invalidating the stream and reconciling
+    // — the canonical text gates the assertions instead of a fixed sleep.
+    await vi.waitFor(
+      () =>
+        expect(view.container.textContent).toContain('Canonical final answer'),
+      { timeout: 3000 },
+    );
 
     expect.soft(view.container.textContent).toContain('Canonical final answer');
     expect
@@ -1710,7 +1717,14 @@ it('plays the indicator finish and announces Answer complete once through the te
     await vi.waitFor(() => expect(terminalRefreshes).toBeGreaterThan(0), {
       timeout: 2500,
     });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    // The stream delivered no finish frame, so the terminal branch waits out
+    // the settle grace (~1 s) before invalidating the stream and reconciling
+    // — the canonical text gates the assertions instead of a fixed sleep.
+    await vi.waitFor(
+      () =>
+        expect(view.container.textContent).toContain('Canonical final answer'),
+      { timeout: 3000 },
+    );
 
     expect.soft(view.container.textContent).toContain('Canonical final answer');
     expect(announcers()).toHaveLength(1);

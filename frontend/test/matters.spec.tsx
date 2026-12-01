@@ -129,9 +129,9 @@ it('Matters: list renders matter, number, practice area, owner, role, chats and 
   await view.unmount();
 });
 
-it('Matters: filter tabs and sort control render; the shared filter reaches the API', async () => {
+it('Matters: filter tabs render; the shared filter reaches the API', async () => {
   const list = vi.fn(async () => page([owned]));
-  nav.search = 'filter=shared&sort=name';
+  nav.search = 'filter=shared';
   const view = await render(
     tree(<MattersPage client={api({ list })} scope={scope} />),
   );
@@ -139,9 +139,9 @@ it('Matters: filter tabs and sort control render; the shared filter reaches the 
   expect(view.container.textContent).toContain('All');
   expect(view.container.textContent).toContain('Owned by me');
   expect(view.container.textContent).toContain('Shared with me');
-  expect(view.container.textContent).toContain('Sort');
+  expect(view.container.textContent).not.toContain('Sort');
   expect(list).toHaveBeenCalledWith(
-    expect.objectContaining({ filter: 'shared', sort: 'name' }),
+    expect.objectContaining({ filter: 'shared' }),
     expect.anything(),
   );
   nav.search = '';
@@ -158,7 +158,7 @@ it('Matters: empty state names the New matter action and opens the create dialog
   await settle();
   const dialog = document.body.querySelector('[role="dialog"]')!;
   expect(dialog.textContent).toContain('New matter');
-  expect(dialog.textContent).toContain('Matter number');
+  expect(dialog.textContent).toContain('Client/matter number');
   expect(dialog.textContent).toContain('Practice area');
   await view.unmount();
 });
@@ -169,6 +169,8 @@ it('Matter page: owner sees the composer and editor controls; instructions rende
       {
         id: '00000000-0000-4000-8000-000000000201',
         title: 'Draft SPA review',
+        ownerUserId: '00000000-0000-4000-8000-0000000000aa',
+        ownerName: 'Amara Wijaya',
         updatedAt: '2026-11-19T09:00:00.000Z',
       },
     ]),
@@ -184,7 +186,7 @@ it('Matter page: owner sees the composer and editor controls; instructions rende
   expect(text).toContain('M-2026-014');
   expect(text).toContain('Chats');
   expect(text).toContain('Draft SPA review');
-  expect(text).toContain('Matter instructions');
+  expect(text).toContain('Instructions');
   expect(text).toContain('Prefer Indonesian law.');
   expect(view.container.querySelector('textarea')).not.toBeNull();
   expect(button(view.container, 'Members')).toBeDefined();
@@ -245,6 +247,39 @@ it('Matter page: members dialog lists members with role controls and a restricte
     'Access restricted by your organization',
   );
   await view.unmount();
+});
+
+it('Matter page: Add stays enabled while the input is empty; an empty submit errors and keeps focus', async () => {
+  const addMember = vi.fn(async () => member({}));
+  const client = api({
+    listMembers: vi.fn(async () => [member({})]),
+    addMember,
+  });
+  const view = await render(
+    tree(<MatterPage client={client} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(() => button(view.container, 'Members') !== undefined);
+  await act(async () => button(view.container, 'Members')!.click());
+  await settleUntil(() =>
+    document.body
+      .querySelector('[role="dialog"]')!
+      .textContent!.includes('Amara Wijaya'),
+  );
+  try {
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const submit = button(dialog as HTMLElement, 'Add')!;
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[placeholder="Add people by name or email"]',
+    )!;
+    // r18 / pre-F6 convention: the action disables only while pending.
+    expect(submit.disabled).toBe(false);
+    await act(async () => submit.click());
+    expect(dialog.textContent).toContain('Pick someone to add to this matter.');
+    expect(document.activeElement).toBe(input);
+    expect(addMember).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
 });
 
 it('Matter page: delete confirm names the chat count', async () => {

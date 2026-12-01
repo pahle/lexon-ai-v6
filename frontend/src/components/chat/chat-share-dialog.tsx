@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ChatApi,
@@ -17,10 +17,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { XIcon } from 'lucide-react';
+import { UserPlusIcon, XIcon } from 'lucide-react';
 
 const initials = (name: string) =>
   name
@@ -82,14 +82,14 @@ export function ChatShareDialog({
   const items = shares.data ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="leading-[normal]">Share chat</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <p className="text-muted-foreground text-[13px] leading-[1.6]">
-            People you share &ldquo;{chat.title}&rdquo; with can read this chat.
-            They can&rsquo;t reply, edit or delete it.
+            People you share with can read this chat. They can&rsquo;t reply,
+            edit or delete it.
           </p>
           <AddShareRow
             client={client}
@@ -127,6 +127,15 @@ export function ChatShareDialog({
               We could not load who can see this chat.
             </p>
           ) : null}
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Done
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -177,8 +186,10 @@ function AddShareRow({
   onAdded: () => Promise<unknown>;
 }) {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<OrgMemberSummary | null>(null);
+  const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
   const results = useQuery({
     queryKey: ['matters', 'member-search', 'chat-share', chatId, query],
@@ -191,6 +202,7 @@ function AddShareRow({
     onSuccess: async () => {
       setPicked(null);
       setQuery('');
+      setMissing(false);
       setFailed(false);
       await onAdded();
     },
@@ -200,31 +212,49 @@ function AddShareRow({
   return (
     <div className="flex flex-col gap-2">
       <Field>
-        <FieldLabel htmlFor={inputId}>Share with</FieldLabel>
-        <div className="flex items-center gap-2">
+        <FieldLabel htmlFor={inputId} className="sr-only">
+          Add people by name or email
+        </FieldLabel>
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           {picked ? (
-            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm">
+            <span className="bg-muted flex h-9 items-center rounded-lg px-3 text-sm max-md:w-full">
               {picked.name}
             </span>
           ) : (
             <Input
               id={inputId}
+              ref={inputRef}
               value={query}
-              placeholder="Search by name or email"
-              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Add people by name or email"
+              className="max-md:basis-full"
+              aria-invalid={missing || undefined}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setMissing(false);
+              }}
             />
           )}
           <Button
             type="button"
-            disabled={!picked || add.isPending}
+            className="h-9"
+            disabled={add.isPending}
             onClick={() => {
               setFailed(false);
+              if (!picked) {
+                setMissing(true);
+                inputRef.current?.focus();
+                return;
+              }
               add.mutate();
             }}
           >
+            <UserPlusIcon aria-hidden="true" />
             Share
           </Button>
         </div>
+        {missing ? (
+          <FieldError>Pick someone to share this chat with.</FieldError>
+        ) : null}
       </Field>
       {picked ? null : candidates.length && query.trim() ? (
         <ul
