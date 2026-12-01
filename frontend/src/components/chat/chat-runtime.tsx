@@ -307,6 +307,22 @@ function ChatRuntimeSession({
   });
   const chatStatusRef = useRef(chat.status);
   chatStatusRef.current = chat.status;
+  const previousChatStatusRef = useRef(chat.status);
+  // The wire's active-run flag clears at run end; the canonical tree is
+  // authoritative from that instant. Waiting for the next poll tick (up to
+  // the 5 s calm interval, or never if the loop toggled off) leaves the
+  // streamed flat parentage — a regenerated sibling appended under the
+  // previous answer — visible with no branch navigator. Refresh at the
+  // moment the SDK run leaves submitted/streaming instead.
+  useEffect(() => {
+    const previous = previousChatStatusRef.current;
+    previousChatStatusRef.current = chat.status;
+    const runJustEnded =
+      (previous === 'submitted' || previous === 'streaming') &&
+      chat.status !== 'submitted' &&
+      chat.status !== 'streaming';
+    if (runJustEnded) refreshTreeNowRef.current();
+  }, [chat.status]);
   // Spec item 16: poll at 1 s until the first stream frame of the active run.
   if (chat.status === 'streaming') streamFrameSeenRef.current = true;
   const threadRuntimeRef = useRef<
