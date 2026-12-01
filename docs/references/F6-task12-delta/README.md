@@ -1,22 +1,22 @@
-# F6 task-12 visual delta review packet — Linux UI round 6 of 6 (final)
+# F6 task-12 visual delta review packet — Linux UI round 7
 
-Review surface for the **144 pending view ids** on `f6-r18-matters` (PR #111):
+Review surface for the **294 pending view ids** on `f6-r18-matters` (PR #111):
 
-1. **64 task-12 ids** (`matters-*`, `matter-*`, `settings-matters-*`,
-   `chat-share*`, `chat-shared-readonly-*`, `chats-shared-*`,
-   `matter-personal-*`) — first-time captures, no approved baseline by
-   design. Compared against the **r18.1 prototype** reference by the CI
-   `visual-compare-prototype.mjs --pending` step (`results-prototype.json`,
-   threshold 1.5%). Sheets: `sheets/<id>-<variant>.png` —
-   prototype | pending capture | diff overlay.
-2. **80 approved-golden ids** (all four variants of the 20
-   `desktop-light` ids that failed in run 46491801581) — the Matters
-   sidebar group is now open by default (r18 ruling), so every
-   sidebar-bearing view shifts inside the sidebar region. Compared
-   against the **approved golden** by
-   `scripts/visual-compare-sidebar-delta.mjs` (`results-sidebar.json`),
-   which also verifies every diff bounding box stays inside the sidebar
-   column (desktop) / sheet (mobile).
+1. **64 task-12 variants** (16 ids × 4 variants: `matters-*`, `matter-*`,
+   `settings-matters-*`, `chat-share*`, `chat-shared-readonly-*`,
+   `chats-shared-*`, `matter-personal-*`) — first-time captures, no approved
+   baseline by design. Compared against the **r18.1 prototype** reference by
+   the CI `visual-compare-prototype.mjs --pending` step
+   (`results-prototype.json`, threshold 1.5%). Sheets:
+   `sheets/<id>-<variant>.png` — prototype | pending capture | diff overlay.
+2. **224 approved-golden variants** — every pending id that has an approved
+   baseline (the Matters sidebar group is now open by default per the r18
+   ruling, so every sidebar-bearing view shifts inside the sidebar region;
+   round-7 part C also marks all remaining sidebar-bearing approved ids).
+   Compared against the **approved golden** by
+   `scripts/visual-compare-sidebar-delta.mjs` (`sidebar-delta/results.json`),
+   which verifies every diff bounding box stays inside the sidebar column
+   (desktop) / sheet (mobile).
 
 Nothing in this directory is approved or written back. The owner approves
 by eye; only then are the listed ids re-golden'd / promoted and cleared
@@ -24,22 +24,34 @@ from `pending`.
 
 ## Sources
 
-| Item                     | Value                                                                                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task-12 pending captures | CI run [46491801581](https://github.com/pahle/lexon-ai-v6/actions/runs/46491801581) @ `e7f521f4`, artifact `visual-pending-46491801581-shard-2` (Linux/Chromium) |
-| Re-baseline captures     | CI run 46497733507 @ `2b61393c`, artifacts `visual-pending-46497733507-shard-{1,2,3}`                                                                            |
-| Prototype compare        | `node scripts/visual-compare-prototype.mjs --pending` (CI step output)                                                                                           |
-| Sidebar containment      | `node scripts/visual-compare-sidebar-delta.mjs --capture-root .cache/pending-shards --run 46497733507`                                                           |
+| Item                | Value                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pending captures    | CI run [46573776987](https://github.com/pahle/lexon-ai-v6/actions/runs/46573776987) @ `72a755b5`, artifacts `visual-pending-46573776987-shard-{1,2,3}` (Linux/Chromium) |
+| Prototype compare   | `node scripts/visual-compare-prototype.mjs --pending` (CI step output, shard-2 `pending-compare/results.json` filtered to task-12 ids)                                  |
+| Sidebar containment | `node scripts/visual-compare-sidebar-delta.mjs --capture-root /tmp/pending-46573776987 --run 46573776987 --mode sidebar`                                                |
 
-## Task-12 ids vs prototype — 14 PASS / 50 over 1.5%
+## Task-12 ids vs prototype — 10 PASS / 54 over 1.5%
 
-Every id over 1.5% was reviewed on its sheet: the differing pixels are
-text-glyph rasterization between Linux Chromium and the prototype
-renders (the same class of diff accepted in rounds 1-5). Layout,
-control geometry, dialog placement, row heights, icons and states match
-the prototype on all 64 sheets; nothing structural differs. The two
-highest-diff states (`matter-members-*-mobile-*`, 10.31-10.97%) are pure
-text noise — the members dialog rows and footer are pixel-aligned.
+The 54 over-threshold variants break down into the intentional round-7
+changes plus text-glyph rasterization between Linux Chromium and the
+prototype renders (the same diff class accepted in rounds 1-6):
+
+- **`chat-shared-readonly-m-*` / `matter-chat-readonly-m-*` (17.0–18.5%)** —
+  the round-7 A1 fix: on mobile the read-only thread now scrolls the last
+  assistant message's action row into view above the read-only band (the
+  Copy affordance previously sat under the fold). The whole answer block
+  shifts up; layout and controls are identical.
+- **`matter-members-m-*` (9.8–10.5%)** — the A5 fix (compact add-row select
+  on mobile) plus text noise on names/emails/roles.
+- **`matter-viewer-*` / `matter-owner-*` / `matter-personal-*` (5.3–9.6%)** —
+  text noise on cards and table rows plus the A7/A8 fixes (practice-area
+  foreground color, briefcase glyph).
+- **`matter-instructions-edit-m-*` (8.0–8.2%)** — the A6 fix (fixed-height
+  scrolling textarea matching the prototype's clip) plus text noise.
+- **`matter-new-*` (≈5.6%)** — the A4 fix (`Optional` right-aligned on the
+  label row) plus text noise.
+- **remaining ids (≤ ~5.3%)** — text-glyph rasterization; control geometry,
+  dialog placement, row heights, icons and states match the prototype.
 
 Per-id numbers are in `results-prototype.json` (`results[].percent`,
 `status`).
@@ -47,21 +59,24 @@ Per-id numbers are in `results-prototype.json` (`results[].percent`,
 ## Approved-golden ids vs baseline — sidebar containment
 
 `sidebar-delta/results.json` records the changed-pixel bounding box, the
-capturing shard, and `insideSidebarRegion` per id for the **80
-re-baseline ids** against their approved goldens (run 46497733507):
+capturing shard, and `insideSidebarRegion` per id for all 294 pending ids
+(run 46573776987):
 
-- **70 inside** the sidebar region (0–1.07% changed): the expanded
-  Matters group inserts the `All matters` row and pushes the Recent
-  section down — every differing pixel sits inside the 256 px sidebar
-  column (desktop) or the 300 px sheet (mobile).
-- **10 outside** (0.48–1.51%, eyeballed on the sheets): `chats-empty-*`
-  (4), `chats-history-*` (4), `toast-success-*` (2). Each is the same
-  sidebar shift plus marginal text-glyph rasterization on the adjacent
-  content (tab labels, list titles, dates) that spills ≤ 30 px past the
-  region limit — nothing structural outside the sidebar.
-- **64 no-baseline**: the new task-12 views (no approved golden by
-  design); they are covered by the prototype compare above.
-- **0 missing captures**.
+- **214 inside** the sidebar region: the expanded Matters group inserts
+  the `All matters` row and pushes the Recent section down — every
+  differing pixel sits inside the 256 px sidebar column (desktop) or the
+  300 px sheet (mobile).
+- **10 outside** (0.36–1.16%, eyeballed on the sheets): `chats-history-*`
+  (4), `chats-waiting-*` (4), `toast-success-desktop-*` (2). Each is the
+  same sidebar shift plus marginal text-glyph rasterization on the
+  adjacent content (tab labels, list titles, dates, the `Waiting for you`
+  badge) that spills ≤ 30 px past the region limit — nothing structural
+  outside the sidebar.
+- **70 no-baseline**: the 64 task-12 variants plus
+  `chat-thinking-desktop-*` and `indicator-{mark,wander}-desktop-*` —
+  first-time captures covered by the prototype compare above.
+- **0 missing captures** — merge-e2e's `Every pending view was captured by
+some shard` gate passed on run 46573776987.
 
 ## How to review
 
@@ -69,4 +84,4 @@ re-baseline ids** against their approved goldens (run 46497733507):
 2. `sidebar-delta/sheets/<id>-<variant>.png` — per-id approved golden |
    pending capture | diff overlay for the re-baseline ids.
 3. `sidebar-delta/contact/` — variant tiling with diff bounding boxes
-   outlined; `contact/` — task-12 prototype contact sheets.
+   outlined.

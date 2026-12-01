@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-11-30T20:01:56.290Z",
+  "generatedAt": "2026-12-01T04:28:08.758Z",
   "sourceRun": 45807656646,
   "sourceSha": "0accec6c",
-  "pendingIds": 144,
+  "pendingIds": 294,
   "region": {
     "desktopXLimit": 260,
     "mobileXLimit": 304
   },
   "verdict": {
-    "insideRegion": 70,
+    "insideRegion": 214,
     "outsideRegion": [
-      "chats-empty-desktop-dark",
-      "chats-empty-desktop-light",
-      "chats-empty-mobile-dark",
-      "chats-empty-mobile-light",
       "chats-history-desktop-dark",
       "chats-history-desktop-light",
       "chats-history-mobile-dark",
       "chats-history-mobile-light",
+      "chats-waiting-desktop-dark",
+      "chats-waiting-desktop-light",
+      "chats-waiting-mobile-dark",
+      "chats-waiting-mobile-light",
       "toast-success-desktop-dark",
       "toast-success-desktop-light"
     ],
@@ -30,10 +30,16 @@
       "chat-shared-readonly-desktop-light",
       "chat-shared-readonly-mobile-dark",
       "chat-shared-readonly-mobile-light",
+      "chat-thinking-desktop-dark",
+      "chat-thinking-desktop-light",
       "chats-shared-desktop-dark",
       "chats-shared-desktop-light",
       "chats-shared-mobile-dark",
       "chats-shared-mobile-light",
+      "indicator-mark-desktop-dark",
+      "indicator-mark-desktop-light",
+      "indicator-wander-desktop-dark",
+      "indicator-wander-desktop-light",
       "matter-chat-desktop-dark",
       "matter-chat-desktop-light",
       "matter-chat-mobile-dark",
@@ -90,6 +96,286 @@
     "missingCapture": []
   },
   "results": [
+    {
+      "id": "chat-answer-actions-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-answer-actions-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-approved-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12707,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-approved-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.95,
+      "differing": 12280,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13382,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1,
+      "differing": 12929,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-expired-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13308,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-expired-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.99,
+      "differing": 12855,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-rejected-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13308,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-approval-rejected-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.99,
+      "differing": 12855,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-branch-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-branch-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-composer-running-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-composer-running-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.02,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
     {
       "id": "chat-copied-desktop-dark",
       "status": "diffed",
@@ -158,6 +444,246 @@
       "differing": 0,
       "bbox": null,
       "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-copy-failed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-copy-failed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-deep-thinking-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.07,
+      "differing": 13821,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-deep-thinking-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13329,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-delete-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.86,
+      "differing": 11124,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-delete-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10606,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-edit-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.09,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-edit-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-error-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-error-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-feedback-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-feedback-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
       "insideSidebarRegion": true
     },
     {
@@ -301,6 +827,246 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "chat-question-answered-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13129,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-answered-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12681,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.02,
+      "differing": 13195,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12748,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-dismissed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13129,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-dismissed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12681,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-multi-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.02,
+      "differing": 13195,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-multi-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12748,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-select-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.99,
+      "differing": 12810,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-select-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.96,
+      "differing": 12399,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-text-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 12810,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-question-text-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12399,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "chat-reasoning-collapsed-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -371,6 +1137,126 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "chat-reasoning-open-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-reasoning-open-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-reconnecting-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-reconnecting-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-rename-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.87,
+      "differing": 11124,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-rename-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.83,
+      "differing": 10606,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "chat-share-desktop-dark",
       "status": "no-baseline",
       "viewport": "desktop",
@@ -425,6 +1311,86 @@
       "viewport": "mobile",
       "theme": "light",
       "capture": "chat-shared-readonly-mobile-light.png"
+    },
+    {
+      "id": "chat-starter-pill-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.07,
+      "differing": 13821,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-starter-pill-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13329,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-stopped-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-stopped-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
     },
     {
       "id": "chat-streaming-scroll-desktop-dark",
@@ -494,6 +1460,60 @@
       "differing": 0,
       "bbox": null,
       "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-thinking-desktop-dark",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "capture": "chat-thinking-desktop-dark.png"
+    },
+    {
+      "id": "chat-thinking-desktop-light",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "capture": "chat-thinking-desktop-light.png"
+    },
+    {
+      "id": "chat-thread-loading-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-thread-loading-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
       "insideSidebarRegion": true
     },
     {
@@ -567,6 +1587,126 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "chat-tool-expanded-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13092,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-tool-expanded-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.97,
+      "differing": 12622,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-tool-failed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13092,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-tool-failed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.97,
+      "differing": 12622,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-tool-running-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13092,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chat-tool-running-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.98,
+      "differing": 12622,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "chats-empty-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -575,16 +1715,16 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 0.48,
-      "differing": 6247,
+      "percent": 0.11,
+      "differing": 1387,
       "bbox": {
         "x0": 17,
-        "y0": 144,
-        "x1": 1203,
+        "y0": 180,
+        "x1": 240,
         "y1": 296
       },
       "regionLimitX": 260,
-      "insideSidebarRegion": false
+      "insideSidebarRegion": true
     },
     {
       "id": "chats-empty-desktop-light",
@@ -595,16 +1735,16 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 0.48,
-      "differing": 6183,
+      "percent": 0.11,
+      "differing": 1375,
       "bbox": {
         "x0": 17,
-        "y0": 144,
-        "x1": 1203,
+        "y0": 180,
+        "x1": 240,
         "y1": 296
       },
       "regionLimitX": 260,
-      "insideSidebarRegion": false
+      "insideSidebarRegion": true
     },
     {
       "id": "chats-empty-mobile-dark",
@@ -612,19 +1752,14 @@
       "viewport": "mobile",
       "theme": "dark",
       "captureShard": "shard-3",
-      "identicalToBaseline": false,
-      "identicalToCheckedIn": false,
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
       "staleReviewDrift": false,
-      "percent": 1.04,
-      "differing": 3410,
-      "bbox": {
-        "x0": 16,
-        "y0": 132,
-        "x1": 373,
-        "y1": 221
-      },
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
       "regionLimitX": 304,
-      "insideSidebarRegion": false
+      "insideSidebarRegion": true
     },
     {
       "id": "chats-empty-mobile-light",
@@ -632,19 +1767,14 @@
       "viewport": "mobile",
       "theme": "light",
       "captureShard": "shard-3",
-      "identicalToBaseline": false,
-      "identicalToCheckedIn": false,
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
       "staleReviewDrift": false,
-      "percent": 1.02,
-      "differing": 3372,
-      "bbox": {
-        "x0": 16,
-        "y0": 132,
-        "x1": 373,
-        "y1": 221
-      },
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
       "regionLimitX": 304,
-      "insideSidebarRegion": false
+      "insideSidebarRegion": true
     },
     {
       "id": "chats-history-desktop-dark",
@@ -655,12 +1785,12 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 1.51,
-      "differing": 19613,
+      "percent": 1.14,
+      "differing": 14753,
       "bbox": {
         "x0": 16,
-        "y0": 144,
-        "x1": 1203,
+        "y0": 180,
+        "x1": 1190,
         "y1": 671
       },
       "regionLimitX": 260,
@@ -675,12 +1805,12 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 1.47,
-      "differing": 19089,
+      "percent": 1.1,
+      "differing": 14281,
       "bbox": {
         "x0": 16,
-        "y0": 144,
-        "x1": 1203,
+        "y0": 180,
+        "x1": 1190,
         "y1": 671
       },
       "regionLimitX": 260,
@@ -695,12 +1825,12 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 1.4,
-      "differing": 4601,
+      "percent": 0.36,
+      "differing": 1191,
       "bbox": {
-        "x0": 16,
-        "y0": 132,
-        "x1": 373,
+        "x0": 304,
+        "y0": 287,
+        "x1": 360,
         "y1": 676
       },
       "regionLimitX": 304,
@@ -715,16 +1845,176 @@
       "identicalToBaseline": false,
       "identicalToCheckedIn": false,
       "staleReviewDrift": false,
-      "percent": 1.39,
-      "differing": 4582,
+      "percent": 0.37,
+      "differing": 1210,
       "bbox": {
-        "x0": 16,
-        "y0": 132,
-        "x1": 373,
+        "x0": 304,
+        "y0": 287,
+        "x1": 360,
         "y1": 676
       },
       "regionLimitX": 304,
       "insideSidebarRegion": false
+    },
+    {
+      "id": "chats-load-failed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.24,
+      "differing": 3120,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 316
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-load-failed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.24,
+      "differing": 3094,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 316
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-loading-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.13,
+      "differing": 1710,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 430
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-loading-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.13,
+      "differing": 1716,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 430
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-no-results-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.09,
+      "differing": 13821,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-no-results-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13329,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-search-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.09,
+      "differing": 13821,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "chats-search-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13329,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
     },
     {
       "id": "chats-shared-desktop-dark",
@@ -753,6 +2043,86 @@
       "viewport": "mobile",
       "theme": "light",
       "capture": "chats-shared-mobile-light.png"
+    },
+    {
+      "id": "chats-waiting-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.16,
+      "differing": 15075,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 1190,
+        "y1": 678
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": false
+    },
+    {
+      "id": "chats-waiting-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.13,
+      "differing": 14624,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 1190,
+        "y1": 678
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": false
+    },
+    {
+      "id": "chats-waiting-mobile-dark",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.7,
+      "differing": 2310,
+      "bbox": {
+        "x0": 29,
+        "y0": 287,
+        "x1": 360,
+        "y1": 683
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": false
+    },
+    {
+      "id": "chats-waiting-mobile-light",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.69,
+      "differing": 2287,
+      "bbox": {
+        "x0": 30,
+        "y0": 287,
+        "x1": 360,
+        "y1": 683
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": false
     },
     {
       "id": "indicator-finished-desktop-dark",
@@ -823,6 +2193,34 @@
       "bbox": null,
       "regionLimitX": 304,
       "insideSidebarRegion": true
+    },
+    {
+      "id": "indicator-mark-desktop-dark",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "capture": "indicator-mark-desktop-dark.png"
+    },
+    {
+      "id": "indicator-mark-desktop-light",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "capture": "indicator-mark-desktop-light.png"
+    },
+    {
+      "id": "indicator-wander-desktop-dark",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "capture": "indicator-wander-desktop-dark.png"
+    },
+    {
+      "id": "indicator-wander-desktop-light",
+      "status": "no-baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "capture": "indicator-wander-desktop-light.png"
     },
     {
       "id": "matter-chat-desktop-dark",
@@ -1133,6 +2531,326 @@
       "capture": "matters-list-mobile-light.png"
     },
     {
+      "id": "mobile-sheet-open-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "mobile-sheet-open-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "mobile-sheet-open-mobile-dark",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 4.24,
+      "differing": 13924,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 283,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "mobile-sheet-open-mobile-light",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 4.08,
+      "differing": 13408,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 283,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "not-found-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "not-found-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-2",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-2",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-invitations-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-2",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-invitations-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-2",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-team-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-2",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "onboarding-team-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-2",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organization-switcher-open-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organization-switcher-open-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organization-switcher-open-mobile-dark",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 4.07,
+      "differing": 13369,
+      "bbox": {
+        "x0": 16,
+        "y0": 229,
+        "x1": 282,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organization-switcher-open-mobile-light",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 3.91,
+      "differing": 12866,
+      "bbox": {
+        "x0": 16,
+        "y0": 229,
+        "x1": 282,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organizations-not-found-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.07,
+      "differing": 13821,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "organizations-not-found-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.03,
+      "differing": 13329,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "platform-account-detail-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -1200,6 +2918,326 @@
       "differing": 0,
       "bbox": null,
       "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-disable-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.23,
+      "differing": 2978,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-disable-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.22,
+      "differing": 2894,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-disabled-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3635,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-disabled-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3551,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-invite-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.23,
+      "differing": 2991,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-invite-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.23,
+      "differing": 2929,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-sign-out-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.23,
+      "differing": 2978,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-sign-out-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.22,
+      "differing": 2894,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-unverified-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3635,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-account-unverified-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3551,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3641,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3553,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-error-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3641,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-error-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3553,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-filtered-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3640,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-filtered-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3552,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
       "insideSidebarRegion": true
     },
     {
@@ -1273,6 +3311,166 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "platform-accounts-loading-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3641,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-loading-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3553,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-no-results-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3641,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-no-results-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3553,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-row-menu-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3640,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-row-menu-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3552,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-search-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3641,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-accounts-search-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3553,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "platform-no-access-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -1340,6 +3538,46 @@
       "differing": 0,
       "bbox": null,
       "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organization-active-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3635,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organization-active-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3551,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
       "insideSidebarRegion": true
     },
     {
@@ -1413,6 +3651,46 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "platform-organization-provisioning-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3635,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organization-provisioning-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.27,
+      "differing": 3551,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "platform-organizations-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -1453,6 +3731,126 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "platform-organizations-empty-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.29,
+      "differing": 3769,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organizations-empty-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3653,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organizations-error-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.29,
+      "differing": 3769,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organizations-error-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3653,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organizations-loading-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.29,
+      "differing": 3769,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "platform-organizations-loading-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.28,
+      "differing": 3653,
+      "bbox": {
+        "x0": 17,
+        "y0": 180,
+        "x1": 240,
+        "y1": 393
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "platform-organizations-mobile-dark",
       "status": "diffed",
       "viewport": "mobile",
@@ -1473,8 +3871,8 @@
       "viewport": "mobile",
       "theme": "light",
       "captureShard": "shard-1",
-      "identicalToBaseline": false,
-      "identicalToCheckedIn": false,
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
       "staleReviewDrift": false,
       "percent": 0,
       "differing": 0,
@@ -1563,6 +3961,206 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "recent-menu-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.95,
+      "differing": 12296,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "recent-menu-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.99,
+      "differing": 12812,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 250,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "recent-menu-mobile-dark",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "dark",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 3.84,
+      "differing": 12640,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 283,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "recent-menu-mobile-light",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "light",
+      "captureShard": "shard-1",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 3.98,
+      "differing": 13086,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 293,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-appearance-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-appearance-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-general-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-general-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-invitations-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-invitations-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "settings-matters-desktop-dark",
       "status": "no-baseline",
       "viewport": "desktop",
@@ -1617,6 +4215,86 @@
       "viewport": "mobile",
       "theme": "light",
       "capture": "settings-matters-restrict-mobile-light.png"
+    },
+    {
+      "id": "settings-members-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-members-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-members-load-failed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-members-load-failed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
     },
     {
       "id": "settings-profile-desktop-dark",
@@ -1686,6 +4364,86 @@
       "differing": 0,
       "bbox": null,
       "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-profile-save-failed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-profile-save-failed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-security-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.82,
+      "differing": 10650,
+      "bbox": {
+        "x0": 16,
+        "y0": 214,
+        "x1": 218,
+        "y1": 513
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "settings-security-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 0.79,
+      "differing": 10209,
+      "bbox": {
+        "x0": 16,
+        "y0": 215,
+        "x1": 219,
+        "y1": 513
+      },
+      "regionLimitX": 260,
       "insideSidebarRegion": true
     },
     {
@@ -1829,6 +4587,36 @@
       "insideSidebarRegion": true
     },
     {
+      "id": "sidebar-collapsed-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "sidebar-collapsed-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": true,
+      "identicalToCheckedIn": true,
+      "staleReviewDrift": false,
+      "percent": 0,
+      "differing": 0,
+      "bbox": null,
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
       "id": "toast-success-desktop-dark",
       "status": "diffed",
       "viewport": "desktop",
@@ -1895,6 +4683,86 @@
       "percent": 0,
       "differing": 0,
       "bbox": null,
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "user-menu-open-desktop-dark",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.05,
+      "differing": 13631,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "user-menu-open-desktop-light",
+      "status": "diffed",
+      "viewport": "desktop",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 1.01,
+      "differing": 13149,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 240,
+        "y1": 514
+      },
+      "regionLimitX": 260,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "user-menu-open-mobile-dark",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "dark",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 4.24,
+      "differing": 13924,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 283,
+        "y1": 514
+      },
+      "regionLimitX": 304,
+      "insideSidebarRegion": true
+    },
+    {
+      "id": "user-menu-open-mobile-light",
+      "status": "diffed",
+      "viewport": "mobile",
+      "theme": "light",
+      "captureShard": "shard-3",
+      "identicalToBaseline": false,
+      "identicalToCheckedIn": false,
+      "staleReviewDrift": false,
+      "percent": 4.08,
+      "differing": 13408,
+      "bbox": {
+        "x0": 16,
+        "y0": 180,
+        "x1": 283,
+        "y1": 514
+      },
       "regionLimitX": 304,
       "insideSidebarRegion": true
     },
