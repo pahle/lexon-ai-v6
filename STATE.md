@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 (round 8):** #124 merged (f8a18e16) but f6-projects head RED on chat-thread:376 (run 46619786433); the completing fixes (sibling order + invalidate after grace) landed on #111 a0a40ba7 (all green, run 46625814709) instead of a separate PR. 4 read-only mobile sheets now match r18 (0.95-1.18%, unscrolled, Copy above bar); review page 8769. chat-sse-load S2 red 5x since 806021b4 (base, before #124; last green af013111/807eae84): ramp peak 434-466 with 307 server evictions -> needs root cause before #92. Orphan Created containers named <hash>_lexon-e2e-4d1d6d48c2f8d5fc-{postgres,seaweedfs,valkey}-1: owner decision.
+
 **2026-12-01 (#124 v4):** #125 merged (806021b4). #124 v4 e0372423 red on shard 2: harness '1/2' expectation is wrong per F4 spec (regenerate = new sibling selected) -> product must select viewedLeafId unless user navigated during run; :376 = real a11y bug (focus restore effect lacks serverActive dep). Prompt given: fix both with RED, 20x, S2 rerun on final head (v4 settle grace unreviewed by load), measured tree rate. Then #111 b536b621 push (4 read-only mobile ids).
 
 **2026-12-01 (round 7 executed):** 284 approved goldens written (239 files changed, 45 identical); pending = 4 read-only mobile ids, still ~20 px scrolled -> owner: fix once more (one capture). #124 mechanism OK but 1 s polling during streaming needs chat-sse-load + spec deviation. #125 allowlist OK (until 2026-12-07; 7.1.2 eligible 2026-12-06). Merge order: #125 -> #124 -> #111.
