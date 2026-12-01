@@ -133,3 +133,20 @@ Open:
    2a558a0f, 72a755b5, 2cbe519f), not one push.
 6. Cause column in the per-id table is invented for several ids (matter-owner
    "A7 PA color + A8 briefcase": that page has neither; numbers identical to round 6).
+
+## Round 7 execution review (2026-12-01, #111 9af70758)
+
+Goldens: 179 M + 60 A baseline PNGs; 45 approved ids byte-identical (no write
+needed). index.pending = exactly the 4 read-only mobile ids. Lexon green
+(run 46596577647); osv red until #125.
+Read-only mobile recapture (46596577647): still scrolled ~20 px, user bubble
+clipped. Not "content 40 px taller" (answer height identical): the reader band
+is ~10 px taller at the bottom (bar bottom inset 19 px vs r18 9 px) and the
+Copy-to-bar gap is ~28 px vs r18 ~18 px. Owner: fix once more.
+#124 af013111: SDK stop verified in ai 7.0.159 dist (awaits completionPromise +
+waitForIdle) - can stay pending on a stalled stream; budget justified.
+New: isUrgent now includes 'streaming' -> 1 s tree polls for the whole stream
+(was 5 s calm after first frame; F4 spec item 16). Needs chat-sse-load S2 on
+the #124 head + tree request rate, and a spec deviation entry, before merge.
+#125 2b0252f7: allowlist GHSA-ghv9-86vm-4v8m until 2026-12-07, lockfile back
+to base; OK. Red only on chat-thread:376 (unfixed base race).

@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 (round 7 executed):** 284 approved goldens written (239 files changed, 45 identical); pending = 4 read-only mobile ids, still ~20 px scrolled -> owner: fix once more (one capture). #124 mechanism OK but 1 s polling during streaming needs chat-sse-load + spec deviation. #125 allowlist OK (until 2026-12-07; 7.1.2 eligible 2026-12-06). Merge order: #125 -> #124 -> #111.
+
 **2026-12-01 (round 7 reviewed):** visual A1-A9 + B verified fixed; sidebar packet complete (294 pending, 0 missing); #122 (chat-feedback UUID) + #123 (trace) merged, f6-projects 0b48d969. Open: owner decisions on reader mobile spacer and Chats date alignment (review page served on 8768); #124 mechanism unproven (stop() sync vs never-settled); #125 cross-spawn override breaks the 7-day rule (owner: allowlist until 2026-12-05 vs exception). Details in reviews/F6-task12-round5-defects.md (Round 7).
 
 **2026-12-01 (round 6 reviewed):** #121 merged (d945ab5b; C1 harness, C2, C3, D test fixes reviewed OK). f6-projects d945ab5b RED on chat-feedback = UUID contains 'bad' (test bug). #111 round 6: most A items fixed; 14 open items incl. mobile read-only Copy missing, settings table overflow, sidebar packet missing 142 ids, Chats tab order change undisclosed, chat-thread:363 organic residual. Details: reviews/F6-task12-round5-defects.md (Round 6 section). Owner decision needed: round 7 (unavoidable: final goldens need a Linux capture of the fixed code + the 142 missing sidebar ids) and the Chats tab order.
