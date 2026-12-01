@@ -437,7 +437,6 @@ function ChatRuntimeSession({
       } else {
         const threadRuntime = threadRuntimeRef.current;
         const visibleMessagesBeforeStop = threadRuntime?.getState().messages;
-        const visibleLeafBeforeStop = visibleMessagesBeforeStop?.at(-1)?.id;
         const selectedLeafBeforeStop = leafStore.getSelectedLeafId();
         const sdkRunIsActive =
           chatStatusRef.current === 'submitted' ||
@@ -484,9 +483,7 @@ function ChatRuntimeSession({
           const reconciled = reconcileCanonicalTerminalMessages(
             currentRepository,
             freshTree,
-            branchChangedDuringStop
-              ? currentRepository.headId
-              : visibleLeafBeforeStop,
+            branchChangedDuringStop ? currentRepository.headId : undefined,
             visibleMessagesBeforeStop,
           );
           debugTreePoll('reconcile', {
@@ -1056,7 +1053,7 @@ export function repairActiveRunParentage(
 export function reconcileCanonicalTerminalMessages(
   repository: ExportedMessageRepository,
   tree: ChatTree,
-  preferredHeadId?: string | null,
+  userSelectedHeadId?: string | null,
   visibleMessagesBeforeStop?: readonly ThreadMessage[],
 ): ExportedMessageRepository {
   const canonicalMessages = new Map(
@@ -1150,11 +1147,16 @@ export function reconcileCanonicalTerminalMessages(
     });
     currentMessageIds.add(canonical.id);
   }
+  // The canonical tree's viewedLeaf is authoritative: POST .../regenerate
+  // creates the new assistant sibling already selected server-side, so a
+  // finished run always lands on it regardless of which leaf the UI raced
+  // onto. The single override is a branch the user explicitly picked while
+  // the run was in flight — their navigation is kept.
+  const preferredHeadId = userSelectedHeadId ?? tree.viewedLeafId;
   const headId =
     preferredHeadId !== undefined &&
     preferredHeadId !== null &&
-    currentMessageIds.has(preferredHeadId) &&
-    canonicalMessages.has(preferredHeadId)
+    currentMessageIds.has(preferredHeadId)
       ? preferredHeadId
       : repository.headId;
   // The stream side can parent a message to a stale leaf (a regenerated

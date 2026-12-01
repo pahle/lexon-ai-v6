@@ -57,31 +57,42 @@ test('a stalled regenerate stream still lands the canonical assistant sibling', 
   // lacks the new sibling. The request stays open until teardown.
   await page.route('**/api/runs/*/events', () => {});
 
+  const previousAnswerText = await assistantMessage
+    .locator('.aui-md')
+    .innerText();
   await page.getByRole('button', { name: 'Regenerate answer' }).click();
-  // The canonical reconcile keeps both siblings: the stalled run's answer
-  // lands as branch 2 while the visible leaf stays on the answer that was
-  // on screen when the run ended ("1 / 2" — the flat list never received
-  // the new sibling's frames). Without the fix the sibling is dropped and
-  // the branch picker never renders.
+  // POST .../regenerate creates the new sibling already selected server-side
+  // (F4 spec): the canonical reconcile lands on the tree's viewedLeaf, so the
+  // new answer shows deterministically — "2 / 2", never the old "1 / 2" the
+  // earlier reconciliation raced onto.
   await expect(
     assistantMessage.getByRole('button', { name: 'Previous branch' }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    assistantMessage.getByText('1 / 2', { exact: true }),
+    assistantMessage.getByText('2 / 2', { exact: true }),
   ).toBeVisible();
   await expect(
     assistantMessage.getByRole('button', { name: 'Next branch' }),
+  ).toBeDisabled();
+  await expect(
+    assistantMessage
+      .locator('.aui-md')
+      .getByText(/^Edited answer-[0-9a-f-]+\.$/),
   ).toBeVisible();
-  await assistantMessage.getByRole('button', { name: 'Next branch' }).click();
+  await expect(assistantMessage.locator('.aui-md')).not.toHaveText(
+    previousAnswerText,
+  );
+  // The old answer stays one branch back — the reconcile keeps both siblings.
+  await assistantMessage
+    .getByRole('button', { name: 'Previous branch' })
+    .click();
   await expect(
     page
       .locator('[data-role="assistant"]')
       .last()
-      .getByText('2 / 2', { exact: true }),
+      .getByText('1 / 2', { exact: true }),
   ).toBeVisible();
   await expect(
-    page
-      .locator('[data-role="assistant"] .aui-md')
-      .getByText(/^Edited answer-[0-9a-f-]+\.$/),
-  ).toBeVisible();
+    page.locator('[data-role="assistant"] .aui-md').last(),
+  ).toHaveText(previousAnswerText);
 });

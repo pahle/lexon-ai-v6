@@ -66,8 +66,10 @@ import {
   ThumbsUpIcon,
   WifiIcon,
 } from 'lucide-react';
+import { useEditFocusRestore } from './use-edit-focus-restore';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -367,33 +369,34 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
   const parentId = useAuiState((state) => state.message.parentId);
   const threadRunning = useAuiState((state) => state.thread.isRunning);
   const editFocus = useContext(EditFocusContext);
-  useEffect(() => {
-    if (
-      editing ||
-      threadRunning ||
-      role !== 'user' ||
-      messagePosition < 0 ||
-      editFocus.target?.parentId !== parentId ||
-      editFocus.target.waitForReplacement ===
-        (editFocus.target.sourceId === messageId)
-    )
-      return;
-    requestAnimationFrame(() => {
-      const button = document.querySelector<HTMLButtonElement>(
+  const findEditButton = useCallback(
+    () =>
+      document.querySelector<HTMLButtonElement>(
         `[data-message-id="${messageId}"] [aria-label="Edit message"]`,
-      );
-      button?.focus();
-      if (button === document.activeElement) editFocus.setTarget(null);
-    });
-  }, [
-    editFocus,
-    editing,
-    messageId,
-    messagePosition,
-    parentId,
-    role,
-    threadRunning,
-  ]);
+      ),
+    [messageId],
+  );
+  const disarmEditFocus = useCallback(
+    () => editFocus.setTarget(null),
+    [editFocus],
+  );
+  useEditFocusRestore({
+    armed: Boolean(
+      !editing &&
+      !threadRunning &&
+      role === 'user' &&
+      messagePosition >= 0 &&
+      editFocus.target?.parentId === parentId &&
+      editFocus.target.waitForReplacement !==
+        (editFocus.target.sourceId === messageId),
+    ),
+    // The Edit button renders disabled while a run is active on the wire —
+    // focusing it then is a silent no-op, so the armed target must wait for
+    // serverActive to clear instead of firing once and dying.
+    canFocus: !serverActive,
+    findButton: findEditButton,
+    disarm: disarmEditFocus,
+  });
   const metadata = useAuiState((state) => {
     const custom = (state.message.metadata as { custom?: unknown } | undefined)
       ?.custom;
