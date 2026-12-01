@@ -4743,7 +4743,7 @@
     {
       "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
-      "sourceSha": "72a755b5",
+      "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
         "chat-answer-actions-desktop-dark",
         "chat-answer-actions-desktop-light",
