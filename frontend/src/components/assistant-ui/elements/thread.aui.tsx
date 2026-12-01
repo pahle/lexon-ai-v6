@@ -261,6 +261,11 @@ export const Thread: FC<ThreadProps> = ({
             data-slot="aui_thread-readonly-footer"
             className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:bg-transparent max-md:pt-2.5 max-md:pb-3"
           >
+            <div
+              data-slot="aui_thread-fade"
+              aria-hidden="true"
+              className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+            />
             <ReadOnlyBar view={access} />
           </div>
         ) : null}

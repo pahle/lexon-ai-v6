@@ -552,3 +552,12 @@ the identical burst profile passes clean at other times, e.g. run
 [46443197540](https://github.com/pahle/lexon-ai-v6/actions/runs/46443197540)).
 The follow-up is pool headroom for the e2e signup burst (queue pacing or
 pool sizing), not a product change.
+
+**ai-worker streamInspector reconnect follow-up (test-control only):**
+`chat-worker-main.mjs:18` creates the `streamInspector` ioredis client with
+`retryStrategy: () => null` + `enableOfflineQueue: false`, so after any
+valkey restart the socket `expire`/`trim`/`cursor` ops throw and return
+literal `null` to `workerControl` forever (observed locally: all `expire`
+calls null until `docker restart ai-worker`). Test-control only — product
+workers reconnect via BullMQ's own clients — but any e2e run that restarts
+valkey mid-suite permanently loses the worker-control valkey commands.
