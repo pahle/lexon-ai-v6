@@ -454,8 +454,13 @@ function ChatRuntimeSession({
         // drops a finish frame still in flight, so a healthy stream gets a
         // short settle grace first (chat-recovery:900 — the urgent cadence
         // now reaches this branch ~1 s after wire-terminal, inside the
-        // finish frame's own delivery window).
-        if (sdkRunIsActive) {
+        // finish frame's own delivery window). A status-active run the wire
+        // never acknowledged and that produced no frames is a submission
+        // still in flight, not a stuck stream — polling keeps going but the
+        // send must not be aborted.
+        const wireRunPending =
+          serverActiveRunId === undefined && !streamFrameSeenRef.current;
+        if (sdkRunIsActive && !wireRunPending) {
           const stopStartedAt = Date.now();
           const stopOutcome = await stopStuckStream({
             stop: () => chat.stop(),
@@ -518,7 +523,18 @@ function ChatRuntimeSession({
     }
   };
   const { refreshNow: refreshTreeNow } = useTreePolling({
-    enabled: Boolean(serverActiveRunId && onTreeRefresh),
+    // The wire's run id is not the only active signal: the transport clears
+    // it on its terminal frame while the SDK status can still say streaming,
+    // and a fresh send is status-active before the wire ever reports a run.
+    // If enablement keys only on the wire id the loop dies mid-run and the
+    // terminal reconcile never runs (run-46612319701: the regenerate sibling
+    // landed with no branch navigator).
+    enabled: Boolean(
+      onTreeRefresh &&
+      (serverActiveRunId !== undefined ||
+        chat.status === 'submitted' ||
+        chat.status === 'streaming'),
+    ),
     fetchTree: refreshTree,
     // Spec item 16 covers the pre-frame window; the run-46571385772 trace
     // showed the terminal reconcile missing the assertion window because

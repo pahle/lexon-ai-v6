@@ -1,5 +1,6 @@
-import { ThreadPrimitive } from '@assistant-ui/react';
+import { ThreadPrimitive, useAui } from '@assistant-ui/react';
 import type { ChatDetail } from '@lexon/contracts';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChatRuntime } from '../src/components/chat/chat-runtime.js';
 import { createChatClient } from '../src/lib/chat-client.js';
@@ -101,6 +102,91 @@ it('a 304 stores the tag for the next poll and updates no state', async () => {
   expect(seen).toEqual([undefined, 'W/"v1.unmodified"']);
   // A 304 keeps the canonical tree object: nothing was applied.
   expect(onTreeUpdate).not.toHaveBeenCalled();
+  await view.unmount();
+});
+
+const idle = {
+  ...active,
+  messages: active.messages.map((message) =>
+    message.role === 'assistant'
+      ? { ...message, runId: undefined, status: 'completed' }
+      : message,
+  ),
+} as ChatDetail;
+
+let sendNow: (() => void) | undefined;
+function SendControl() {
+  const aui = useAui();
+  sendNow = () => {
+    const composer = aui.thread.composer();
+    composer.setText('In-flight prompt');
+    void composer.send();
+  };
+  return null;
+}
+
+it('keeps polling while the SDK reports an active run before the wire has a run id', async () => {
+  // The transport's terminal event clears serverActiveRunId while the SDK
+  // status can still say submitted/streaming; if enablement keys only on the
+  // wire id the loop dies mid-run and the terminal reconcile never runs
+  // (run-46612319701: regenerate sibling landed with no branch navigator).
+  const onTreeRefresh = vi.fn(async () => ({
+    notModified: false as const,
+    tree: idle,
+    etag: 'W/"v1.idle"',
+  }));
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={idle}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <SendControl />
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  await act(async () => sendNow?.());
+  await vi.advanceTimersByTimeAsync(2_500);
+  expect(onTreeRefresh).toHaveBeenCalled();
+  await view.unmount();
+});
+
+it('does not abort an in-flight send while the wire has not acknowledged the run', async () => {
+  // The converse: a submitted send whose run has not materialized on the wire
+  // yet is not a stuck stream — the terminal branch must not call chat.stop()
+  // on it.
+  const requests: { url: unknown; init: RequestInit | undefined }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: unknown, init?: RequestInit) => {
+      requests.push({ url, init });
+      return new Promise<Response>(() => undefined);
+    }),
+  );
+  const onTreeRefresh = vi.fn(async () => ({
+    notModified: false as const,
+    tree: idle,
+    etag: 'W/"v1.idle"',
+  }));
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={idle}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <SendControl />
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  await act(async () => sendNow?.());
+  await vi.advanceTimersByTimeAsync(5_000);
+  const sends = requests.filter((request) =>
+    String(request.url).endsWith('/messages'),
+  );
+  expect(sends).toHaveLength(1);
+  expect(sends[0]!.init?.signal?.aborted).not.toBe(true);
   await view.unmount();
 });
 
