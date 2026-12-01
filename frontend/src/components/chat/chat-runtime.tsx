@@ -442,11 +442,21 @@ function ChatRuntimeSession({
           visibleMessages: visibleMessagesBeforeStop?.length ?? null,
           selectedLeaf: selectedLeafBeforeStop,
         });
-        // A stuck or never-settling SDK stop must not gate the reconcile:
-        // the wire already says the run is done (run 46571385772 left the
-        // trace at `terminal` with nothing after for 10 s).
-        if (sdkRunIsActive)
-          await stopWithBudget(() => chat.stop(), STOP_BUDGET_MS);
+        // A never-settling SDK stop must not gate the reconcile: the wire
+        // already says the run is done. `ai` 4.0.163 AbstractChat#stop
+        // awaits the active response's completionPromise and the job
+        // executor — a stalled stream never settles.
+        if (sdkRunIsActive) {
+          const stopStartedAt = Date.now();
+          const stopOutcome = await stopWithBudget(
+            () => chat.stop(),
+            STOP_BUDGET_MS,
+          );
+          debugTreePoll('stop', {
+            outcome: stopOutcome,
+            durationMs: Date.now() - stopStartedAt,
+          });
+        }
         if (signal.aborted) {
           debugTreePoll('aborted', { stage: 'post-stop' });
           return;
@@ -498,9 +508,14 @@ function ChatRuntimeSession({
   const { refreshNow: refreshTreeNow } = useTreePolling({
     enabled: Boolean(serverActiveRunId && onTreeRefresh),
     fetchTree: refreshTree,
+    // Spec item 16 covers the pre-frame window; the run-46571385772 trace
+    // showed the terminal reconcile missing the assertion window because
+    // `streaming` polled at the 5 s calm cadence — the terminal
+    // observation must land at the 1 s cadence while a run is active.
     isUrgent: () =>
       streamReconnectingRef.current ||
       chatStatusRef.current === 'submitted' ||
+      chatStatusRef.current === 'streaming' ||
       !streamFrameSeenRef.current,
     onFailures: () => onStreamStateRef.current?.('reconnecting'),
     resetKey: chatId,
