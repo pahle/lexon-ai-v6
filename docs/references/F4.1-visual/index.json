@@ -3962,11 +3962,5 @@
       "replaces": []
     }
   },
-  "pending": [
-    "chat-shared-readonly-mobile-dark",
-    "chat-shared-readonly-mobile-light",
-    "matter-chat-readonly-mobile-dark",
-    "matter-chat-readonly-mobile-light"
-  ],
   "planned": []
 }

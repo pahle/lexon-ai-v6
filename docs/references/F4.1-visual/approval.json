@@ -4200,6 +4200,34 @@
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
+    },
+    "matter-chat-readonly-mobile-light": {
+      "path": "review/matter-chat-readonly-mobile-light.png",
+      "sha256": "4c179f2ea643dbb2c78a025dc749ef047310353db041c226cfd5f0d37e90304a",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "matter-chat-readonly-mobile-dark": {
+      "path": "review/matter-chat-readonly-mobile-dark.png",
+      "sha256": "6883fcab241c8cc4acf24a58777b94f34b9d4d7ef57a4bffbe56746cf0907520",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-shared-readonly-mobile-light": {
+      "path": "review/chat-shared-readonly-mobile-light.png",
+      "sha256": "0b789bcd372216d16cdd40f0240961dd7700c88717b7888009ee91d50cd3bb31",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-shared-readonly-mobile-dark": {
+      "path": "review/chat-shared-readonly-mobile-dark.png",
+      "sha256": "d06b70dd0916bf59e2ed7e59bfcc042fec22efb4cad34d733d9882c68da2bb69",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
     }
   },
   "reapproved": [
@@ -5029,6 +5057,17 @@
         "workspace-error-desktop-light",
         "workspace-error-mobile-dark",
         "workspace-error-mobile-light"
+      ]
+    },
+    {
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
+      "date": "2026-12-01",
+      "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
+      "viewIds": [
+        "matter-chat-readonly-mobile-light",
+        "matter-chat-readonly-mobile-dark",
+        "chat-shared-readonly-mobile-light",
+        "chat-shared-readonly-mobile-dark"
       ]
     }
   ]
