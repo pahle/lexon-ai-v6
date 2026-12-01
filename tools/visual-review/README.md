@@ -32,3 +32,6 @@ index.html that crops the region of interest at 2x.
   header rows of empty tables, sort indicators, link styles, active states,
   overflow off-screen, truncation vs wrap. A low diff percent does not mean
   "only fonts" (round-5 lesson, 2026-12-01).
+- Read the prototype CSS for the CONTAINER, not only the element: pseudo-
+  elements (`:before` fades) live on parents like `.cw` (2026-12-01 lesson,
+  read-only fade dropped because only `.robar` was checked).
