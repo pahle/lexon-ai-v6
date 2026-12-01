@@ -1,3 +1,13 @@
 # OSV-Scanner allowlist for pnpm-lock.yaml (read by .github/workflows/supply-chain.yml).
 # Every entry needs an id, a reason, and an effectiveUntil expiry date; after the
 # expiry the vulnerability fails the gate again. Ignore by vulnerability id only.
+
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+# cross-spawn 7.0.6 (transitive via ai, @modelcontextprotocol/client, eslint):
+# command injection when spawning Windows batch files. Lexon builds and runs on
+# Linux only and no code path spawns .bat/.cmd, so the advisory does not apply.
+# The fix release 7.1.2 (2026-11-29) becomes eligible under the 7-day minimum-age
+# rule on 2026-12-06; replace this entry with scoped pnpm overrides then.
+reason = "Windows-only batch-file command injection; Lexon is Linux-only and spawns no .bat/.cmd. Superseded by the cross-spawn 7.1.2 override once it passes the 7-day rule (2026-12-06)."
+effectiveUntil = 2026-12-07
