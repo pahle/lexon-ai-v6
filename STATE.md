@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 (#124 v4):** #125 merged (806021b4). #124 v4 e0372423 red on shard 2: harness '1/2' expectation is wrong per F4 spec (regenerate = new sibling selected) -> product must select viewedLeafId unless user navigated during run; :376 = real a11y bug (focus restore effect lacks serverActive dep). Prompt given: fix both with RED, 20x, S2 rerun on final head (v4 settle grace unreviewed by load), measured tree rate. Then #111 b536b621 push (4 read-only mobile ids).
+
 **2026-12-01 (round 7 executed):** 284 approved goldens written (239 files changed, 45 identical); pending = 4 read-only mobile ids, still ~20 px scrolled -> owner: fix once more (one capture). #124 mechanism OK but 1 s polling during streaming needs chat-sse-load + spec deviation. #125 allowlist OK (until 2026-12-07; 7.1.2 eligible 2026-12-06). Merge order: #125 -> #124 -> #111.
 
 **2026-12-01 (round 7 reviewed):** visual A1-A9 + B verified fixed; sidebar packet complete (294 pending, 0 missing); #122 (chat-feedback UUID) + #123 (trace) merged, f6-projects 0b48d969. Open: owner decisions on reader mobile spacer and Chats date alignment (review page served on 8768); #124 mechanism unproven (stop() sync vs never-settled); #125 cross-spawn override breaks the 7-day rule (owner: allowlist until 2026-12-05 vs exception). Details in reviews/F6-task12-round5-defects.md (Round 7).
