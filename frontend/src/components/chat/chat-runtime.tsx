@@ -348,17 +348,35 @@ function ChatRuntimeSession({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed to the run id only; activeRun is rebuilt from the tree each render
   }, [activeRun?.runId, transport]);
 
+  const debugTreePoll = (event: string, detail: Record<string, unknown>) => {
+    // CI-only forensic hook for the edit/regenerate terminal race: e2e specs
+    // enable it through localStorage and scrape console output into the test
+    // artifacts on failure. Silent everywhere else.
+    try {
+      if (window.localStorage.getItem('lexon:debugTreePoll') !== '1') return;
+      console.log(`[lexon:tree-poll] ${event} ${JSON.stringify(detail)}`);
+    } catch {
+      // Never let diagnostics break the runtime.
+    }
+  };
   const refreshTree = async (
     signal: AbortSignal,
     ifNoneMatch: string | undefined,
   ) => {
     if (!onTreeRefresh) return;
+    debugTreePoll('poll', { ifNoneMatch: ifNoneMatch ?? null });
     try {
       const result = await onTreeRefresh(signal, ifNoneMatch);
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        debugTreePoll('aborted', { stage: 'post-fetch' });
+        return;
+      }
       // A 304 keeps the current tree object untouched: no leaf sync, no
       // onTreeUpdate, no state update.
-      if (result.notModified) return { etag: result.etag };
+      if (result.notModified) {
+        debugTreePoll('notModified', { etag: result.etag ?? null });
+        return { etag: result.etag };
+      }
       const freshTree = result.tree;
       leafStore.syncFromTree(freshTree);
       const selectedLeafId = leafStore.getSelectedLeafId();
@@ -368,6 +386,11 @@ function ChatRuntimeSession({
           : freshTree;
       onTreeUpdate?.(refreshedTree);
       const freshRun = findActiveRun(freshTree);
+      debugTreePoll('tree', {
+        freshRun: freshRun?.runId ?? null,
+        messages: freshTree.messages.length,
+        viewedLeaf: freshTree.viewedLeafId ?? null,
+      });
       if (freshRun) {
         setServerActiveRunId(freshRun.runId);
         setRunId(freshRun.runId);
@@ -394,25 +417,43 @@ function ChatRuntimeSession({
           chatStatusRef.current === 'submitted' ||
           chatStatusRef.current === 'streaming';
         transport.invalidateActiveRunStream();
+        debugTreePoll('terminal', {
+          sdkRunIsActive,
+          visibleMessages: visibleMessagesBeforeStop?.length ?? null,
+          selectedLeaf: selectedLeafBeforeStop,
+        });
         if (sdkRunIsActive) await chat.stop();
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          debugTreePoll('aborted', { stage: 'post-stop' });
+          return;
+        }
         const currentThreadRuntime = threadRuntimeRef.current;
         if (currentThreadRuntime) {
           const currentRepository = currentThreadRuntime.export();
           const branchChangedDuringStop =
             leafStore.getSelectedLeafId() !== selectedLeafBeforeStop;
+          const reconciled = reconcileCanonicalTerminalMessages(
+            currentRepository,
+            freshTree,
+            branchChangedDuringStop
+              ? currentRepository.headId
+              : visibleLeafBeforeStop,
+            visibleMessagesBeforeStop,
+          );
+          debugTreePoll('reconcile', {
+            before: currentRepository.messages.length,
+            after: reconciled.messages.length,
+            headBefore: currentRepository.headId ?? null,
+            headAfter: reconciled.headId ?? null,
+            branchChangedDuringStop,
+          });
           importCanonicalTerminalRepository(
             currentThreadRuntime,
-            reconcileCanonicalTerminalMessages(
-              currentRepository,
-              freshTree,
-              branchChangedDuringStop
-                ? currentRepository.headId
-                : visibleLeafBeforeStop,
-              visibleMessagesBeforeStop,
-            ),
+            reconciled,
             chat.setMessages,
           );
+        } else {
+          debugTreePoll('noThreadRuntime', {});
         }
         setServerActiveRunId(undefined);
         setRunId(undefined);
@@ -422,6 +463,10 @@ function ChatRuntimeSession({
     } catch (error) {
       // Keep controls locked until an authoritative refresh succeeds; the
       // polling hook counts the failure and keeps going.
+      debugTreePoll('error', {
+        message: error instanceof Error ? error.message : String(error),
+        aborted: signal.aborted,
+      });
       if (signal.aborted) return;
       throw error;
     }
