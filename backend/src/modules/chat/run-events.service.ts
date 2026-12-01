@@ -326,8 +326,26 @@ export class RunEventsService {
       heartbeat.unref();
       // Lease renewal every 1 s; session revalidation every 5 s. Only a 401 or
       // 403 (revoked session) closes the stream: an outage keeps it open and
-      // the next 5 s attempt decides.
+      // the next 5 s attempt decides. Revalidation runs outside the lease gate:
+      // a slow session assert (e.g. a saturated auth pool) must not starve the
+      // 1 s renewals — the 3 s lease would lapse and close a healthy stream.
       let lastRevalidation = Date.now();
+      let revalidating = false;
+      const revalidateSession = () => {
+        if (closed || revalidating) return;
+        revalidating = true;
+        void (async () => {
+          try {
+            await this.#revalidate(identity, orgId);
+          } catch (error) {
+            if (closesStream(error)) return close('revoked');
+          }
+        })()
+          .catch(() => undefined)
+          .finally(() => {
+            revalidating = false;
+          });
+      };
       renewal = setInterval(() => {
         if (closed || !lease || checkingLease) return;
         checkingLease = true;
@@ -337,11 +355,7 @@ export class RunEventsService {
           lease = current;
           if (Date.now() - lastRevalidation < REVALIDATION_INTERVAL_MS) return;
           lastRevalidation = Date.now();
-          try {
-            await this.#revalidate(identity, orgId);
-          } catch (error) {
-            if (closesStream(error)) return close('revoked');
-          }
+          revalidateSession();
         })()
           .catch(() => close('revoked'))
           .finally(() => {

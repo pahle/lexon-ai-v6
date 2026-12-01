@@ -95,6 +95,27 @@ test('lease renewal stays at 1 s while revalidation runs every 5 s', async () =>
   expect(assert.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
+test('a slow session revalidation does not starve lease renewal', async () => {
+  let resolveAssert: (() => void) | undefined;
+  const assert = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        resolveAssert = resolve;
+      }),
+  );
+  const { connect, registry } = setup(assert);
+  const close = await connect();
+  await vi.advanceTimersByTimeAsync(6_000);
+  const renewsBeforeBlock = registry.renew.mock.calls.length;
+  expect(assert).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(4_000);
+  expect(registry.renew.mock.calls.length).toBeGreaterThan(
+    renewsBeforeBlock + 2,
+  );
+  expect(close).not.toHaveBeenCalledWith('evicted');
+  resolveAssert?.();
+});
+
 test('revoked -> closed within 5 s + 1 tick', async () => {
   const assert = vi.fn(async () => {
     throw revoked();
