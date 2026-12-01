@@ -24,12 +24,12 @@ from `pending`.
 
 ## Sources
 
-| Item | Value |
-| --- | --- |
+| Item                     | Value                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Task-12 pending captures | CI run [46491801581](https://github.com/pahle/lexon-ai-v6/actions/runs/46491801581) @ `e7f521f4`, artifact `visual-pending-46491801581-shard-2` (Linux/Chromium) |
-| Re-baseline captures | CI run 46497733507 @ `2b61393c`, artifacts `visual-pending-46497733507-shard-{1,2,3}` |
-| Prototype compare | `node scripts/visual-compare-prototype.mjs --pending` (CI step output) |
-| Sidebar containment | `node scripts/visual-compare-sidebar-delta.mjs --capture-root .cache/pending-shards --run 46497733507` |
+| Re-baseline captures     | CI run 46497733507 @ `2b61393c`, artifacts `visual-pending-46497733507-shard-{1,2,3}`                                                                            |
+| Prototype compare        | `node scripts/visual-compare-prototype.mjs --pending` (CI step output)                                                                                           |
+| Sidebar containment      | `node scripts/visual-compare-sidebar-delta.mjs --capture-root .cache/pending-shards --run 46497733507`                                                           |
 
 ## Task-12 ids vs prototype — 14 PASS / 50 over 1.5%
 
