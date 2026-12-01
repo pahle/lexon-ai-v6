@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-01 late:** #111 merged (f6-projects 18e37975); 4 read-only goldens written, pending empty. #126 S2 fix holds at 4x pool pressure (0 evictions). Blocked by slow hosted-runner window: unit-integration 10-14 min all day until 14:16 UTC, then 17-20+ min on unrelated heads (cap 20). Recommendation given: no cap raise, rerun after 00:00 UTC; approve :1080 clock hardening (test-only, goldens unchanged); ai-operation-kinds index drop/recreate = test isolation defect -> fix; #126 rerun off-peak, auth-pool capacity to owner only if :415 fails in a normal window. Then gh pr checks 92 + delete tmp-s2-baseline-807eae84.
+
 **2026-12-01 (fade + S2):** #111 e6bb49fc read-only fade restored; 4 mobile sheets match r18 (0.92-1.15%), desktop unchanged (no pending needed). #126 (f6-sse-renewal-decouple 7f2320fd): S2 root cause = 5 s session revalidation inside the 1 s lease-renewal gate; saturated auth pool -> lease lapse -> evicted; fix detaches revalidation; reviewed OK; S2 green on fix head (46663335116). Unreported: unit-integration cancelled ~20 min on #111 + #126 (parallel), ai-hop-latency:255 new failure, #126 brand-visual-chat:1080 red. Prompt: goldens, sequential reruns, merge #111 -> #126 -> gh pr checks 92, delete tmp-s2-baseline-807eae84.
 
 **2026-12-01 (read-only fade):** owner spotted the missing fade above the read-only pill. r18 has `.cw:before` 40 px fade (hidden only on .home); my A12 note wrongly allowed dropping it. Prompt given: restore fade, one capture for the 4 ids (+desktop if changed), then goldens, merge #111, S2 root cause before #92, jsonl delete, remove 3 Created containers (owner-approved).
