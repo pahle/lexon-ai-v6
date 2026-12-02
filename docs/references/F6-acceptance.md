@@ -739,6 +739,21 @@ relaxed.
   Occurrence 1 on the production path — recorded pending a dedicated
   root-cause; if it recurs in a normal window the window-fixture framing
   no longer applies and this is a real product-side ordering bug.
+- `brand-visual-chat.spec.ts:1080` — third occurrence, **new signature**:
+  `clock.runFor: Target page, context or browser has been closed` thrown
+  inside the held-clock axe stepper (`brand-visual-support.ts:151`)
+  during `indicator-mark-desktop-light`'s close hook. Run
+  [46792869721](https://github.com/pahle/lexon-ai-v6/actions/runs/46792869721)
+  (`698fa100`, compose-e2e 1/3). The `pauseAt`-past signature is gone (the
+  re-anchor fix held). No spec or fixture path closes the page mid-test,
+  the 900 s test budget was nowhere near spent, and 23 tests passed on the
+  same worker afterwards — so the close was page/context-level and
+  external to the flow (most consistent with target teardown under the
+  day's runner contention). Recorded; `runBrandAxeOnHeldClock`'s stepper
+  is now fault-isolated so a dying target can no longer mask the axe
+  result itself (`brand-visual-support.ts:147-170`) — if the underlying
+  close recurs, the next failure reports at the axe call site with the
+  real error.
 - `chat-sse-load` both specs red on `6632e420` — run
   [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647):
   `chat-sse-load.spec.ts:724` assertion failure inside the :415 spec and

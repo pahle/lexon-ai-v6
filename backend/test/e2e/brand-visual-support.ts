@@ -146,9 +146,17 @@ export async function runBrandAxe(page: Page, id: string) {
  */
 export async function runBrandAxeOnHeldClock(page: Page, id: string) {
   let axing = true;
+  let stepperError: unknown;
   const stepper = (async () => {
     while (axing) {
-      await page.clock.runFor(1);
+      try {
+        await page.clock.runFor(1);
+      } catch (error) {
+        // A closed or crashed target must not replace the axe result: the
+        // stepper exists only to feed page timers while the clock is paused.
+        stepperError = error;
+        return;
+      }
       await new Promise((done) => setTimeout(done, 5));
     }
   })();
@@ -158,6 +166,7 @@ export async function runBrandAxeOnHeldClock(page: Page, id: string) {
     axing = false;
     await stepper;
   }
+  if (stepperError && !page.isClosed()) throw stepperError;
 }
 
 /**
