@@ -889,6 +889,372 @@ it('sends through the external runtime, streams chunks, then replaces its overla
   vi.unstubAllGlobals();
 });
 
+it('CONTROL sends through the external runtime, streams chunks, then replaces its overlay with the canonical server tree', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [],
+    viewedLeafId: null,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:00.000Z',
+  };
+  let sendPrompt: (() => Promise<void>) | undefined;
+  const frames = [
+    { version: 1, type: 'start', runId, messageId: assistantId },
+    { version: 1, type: 'text-start', runId, id: 'attempt-1-text' },
+    {
+      version: 1,
+      type: 'text-delta',
+      runId,
+      id: 'attempt-1-text',
+      delta: 'Scripted external answer',
+    },
+    { version: 1, type: 'text-end', runId, id: 'attempt-1-text' },
+    { version: 1, type: 'status', runId, status: 'completed' },
+    { version: 1, type: 'finish', runId },
+  ];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/messages') && init?.method === 'POST') {
+      const request = JSON.parse(String(init.body)) as {
+        userMessageId: string;
+        parentMessageId: string | null;
+        text: string;
+        effort: 'high' | 'max';
+      };
+      serverTree = {
+        ...serverTree,
+        messages: [
+          {
+            id: request.userMessageId,
+            role: 'user',
+            parentId: request.parentMessageId,
+            text: request.text,
+            effort: request.effort,
+            createdAt: '2026-11-11T00:00:00.000Z',
+          },
+          {
+            id: assistantId,
+            role: 'assistant',
+            parentId: request.userMessageId,
+            runId,
+            text: 'Scripted external answer',
+            status: 'completed',
+            reasoningSummary: null,
+            reasoningDurationMs: null,
+            feedback: null,
+            operations: [],
+            createdAt: '2026-11-11T00:00:01.000Z',
+          },
+        ],
+        viewedLeafId: assistantId,
+        updatedAt: '2026-11-11T00:00:01.000Z',
+      };
+      return Response.json(
+        {
+          chatId,
+          userMessageId: request.userMessageId,
+          assistantMessageId: assistantId,
+          runId,
+        },
+        { status: 201 },
+      );
+    }
+    if (path.endsWith('/events'))
+      return new Response(
+        frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
+        {
+          headers: {
+            'content-type': 'text/event-stream',
+            'x-lexon-stream-recovery-result': 'snapshot',
+          },
+        },
+      );
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  function ComposerProbe() {
+    const aui = useAui();
+    const composer = aui.thread.composer();
+    sendPrompt = async () => {
+      composer.setText('external store prompt');
+      const state = (composer as unknown as { getState?: () => unknown }).getState?.();
+      console.log('CTRLCOMPOSER:' + JSON.stringify(state));
+      await composer.send();
+      console.log('CTRL-SEND-RESOLVED');
+    };
+    return null;
+  }
+  const initialTree: ChatTree = { ...serverTree };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={initialTree}
+      >
+        <ComposerProbe />
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  await act(async () => {
+    await sendPrompt!();
+  });
+
+  expect(
+    fetch.mock.calls.some(([input]) => String(input).endsWith('/events')),
+  ).toBe(true);
+  expect(container.textContent).toContain('Scripted external answer');
+  const mutationCall = fetch.mock.calls.find(
+    ([input, init]) =>
+      String(input).endsWith('/messages') && init?.method === 'POST',
+  );
+  const mutation = JSON.parse(String(mutationCall?.[1]?.body)) as Record<
+    string,
+    unknown
+  >;
+  expect(mutation).toMatchObject({
+    parentMessageId: null,
+    text: 'external store prompt',
+  });
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});
+
+it('does not clobber an un-armed submission racing the canonical terminal import', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [],
+    viewedLeafId: null,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:00.000Z',
+  };
+  let editFirst: (() => Promise<void>) | undefined;
+  let sendFirst: (() => Promise<void>) | undefined;
+  let firstUserMessageId: string | undefined;
+  // The edit POST hangs so its run never arms before the terminal pass
+  // completes — reproducing the CI clobber window.
+  let releaseEditPost: (() => void) | undefined;
+  const editPostGate = new Promise<void>((resolve) => {
+    releaseEditPost = resolve;
+  });
+  let firstPostSeen = false;
+  const frames = [
+    { version: 1, type: 'start', runId, messageId: assistantId },
+    { version: 1, type: 'text-start', runId, id: 'attempt-1-text' },
+    {
+      version: 1,
+      type: 'text-delta',
+      runId,
+      id: 'attempt-1-text',
+      delta: 'First answer',
+    },
+    { version: 1, type: 'text-end', runId, id: 'attempt-1-text' },
+  ];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/edit') && init?.method === 'POST') {
+      // Edit submission: hang until released so its run never arms before
+      // the terminal pass completes — the CI clobber window.
+      await editPostGate;
+      return Response.json(
+        {
+          chatId,
+          runId: '55555555-5555-4555-8555-555555555555',
+          assistantMessageId: '66666666-6666-4666-8666-666666666666',
+        },
+        { status: 201 },
+      );
+    }
+    if (path.endsWith('/messages') && init?.method === 'POST') {
+      const request = JSON.parse(String(init.body)) as {
+        userMessageId?: string;
+        parentMessageId?: string | null;
+        text?: string;
+        effort?: 'high' | 'max';
+        editedMessageId?: string;
+      };
+      if (!firstPostSeen) {
+        firstPostSeen = true;
+        firstUserMessageId = request.userMessageId;
+        serverTree = {
+          ...serverTree,
+          messages: [
+            {
+              id: request.userMessageId!,
+              role: 'user',
+              parentId: null,
+              text: request.text!,
+              effort: request.effort!,
+              createdAt: '2026-11-11T00:00:00.000Z',
+            },
+            {
+              id: assistantId,
+              role: 'assistant',
+              parentId: request.userMessageId!,
+              runId,
+              text: 'First answer',
+              status: 'completed',
+              reasoningSummary: null,
+              reasoningDurationMs: null,
+              feedback: null,
+              operations: [],
+              createdAt: '2026-11-11T00:00:01.000Z',
+            },
+          ],
+          viewedLeafId: assistantId,
+          updatedAt: '2026-11-11T00:00:01.000Z',
+        };
+        return Response.json(
+          {
+            chatId,
+            userMessageId: request.userMessageId,
+            assistantMessageId: assistantId,
+            runId,
+          },
+          { status: 201 },
+        );
+      }
+      // Edit submission: hang until released so its run never arms.
+      await editPostGate;
+      return Response.json({ chatId }, { status: 201 });
+    }
+    if (path.endsWith('/events')) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const frame of frames) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+            );
+          }
+          // Never close: the SDK stays streaming while the wire tree is
+          // already terminal — the decoupling that opens the stop grace.
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'live',
+        },
+      });
+    }
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  localStorage.setItem('lexon:debugTreePoll', '1');
+  const probeLines: string[] = [];
+  const originalLog = console.log;
+  vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+    const line = args.map(String).join(' ');
+    if (line.includes('[lexon:')) probeLines.push(line);
+    else originalLog(...args);
+  });
+  function ComposerProbe() {
+    const aui = useAui();
+    const composer = aui.thread.composer();
+    editFirst = async () => {
+      if (!firstUserMessageId) throw new Error('no user message yet');
+      const editComposer = aui.thread
+        .message({ id: firstUserMessageId })
+        .composer();
+      editComposer.beginEdit();
+      editComposer.setText('revised question');
+      await editComposer.send();
+    };
+    sendFirst = async () => {
+      composer.setText('first question');
+      const state = (composer as unknown as { getState?: () => unknown }).getState?.();
+      probeLines.push('COMPOSER:' + JSON.stringify(state));
+      await composer.send();
+      probeLines.push('SEND-RESOLVED');
+    };
+    return null;
+  }
+  const initialTree: ChatTree = { ...serverTree };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={initialTree}
+        onTreeRefresh={async () => ({ tree: serverTree, notModified: false })}
+      >
+        <ComposerProbe />
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  // Fire without awaiting: the never-closing stream keeps the SDK active
+  // so send() cannot settle. The wire tree turns terminal immediately,
+  // the next poll (~1s) starts the terminal pass and its 1s stop grace.
+  await act(async () => {
+    await sendFirst!();
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1400));
+  });
+  // Race the pass: edit the user message mid-grace. The edit POST hangs,
+  // so the run never arms and the supersede guard cannot see it.
+  let domMidEdit = '';
+  await act(async () => {
+    void editFirst!().catch((error: Error) => probeLines.push('EDITERR:' + error.message));
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  await act(async () => {
+    domMidEdit = container.textContent ?? '';
+  });
+  // Let the pass complete: grace expiry, stop, export, canonical import.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+  });
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(
+    '/tmp/red-probes.txt',
+    probeLines.join('\n') +
+      '\nFETCHES:' +
+      fetch.mock.calls
+        .map(
+          ([input, init]) =>
+            `${String(input).split('?')[0].slice(-30)} ${init?.method ?? 'GET'}`,
+        )
+        .join(' | ') +
+      '\nDOM-MID-EDIT:' +
+      domMidEdit +
+      '\nDOM:' +
+      container.textContent,
+  );
+  // The edit must survive any terminal import completing before its run
+  // arms. RED: the import replaces the whole host array with the
+  // canonical pre-edit path and erases the edit.
+  expect(container.textContent).toContain('revised question');
+  releaseEditPost!();
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+}, 15000);
+
 it('keeps server-created regenerate siblings in the public runtime repository without reloading', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const firstAssistantId = '33333333-3333-4333-8333-333333333333';

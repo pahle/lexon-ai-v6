@@ -1449,6 +1449,180 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 18 (~20:05Z) — CRITICAL: read before continuing RED work
+
+KEY SDK DISCOVERY: useChat returns object literals with messages
+destructured from a render-time SNAPSHOT (node_modules/@ai-sdk/react/
+dist/index.js readChatSnapshot) — `chat.messages` inside an async
+closure is FROZEN at its render. Fix applied: chatMessagesRef synced at
+render next to chatStatusRef (line ~370); guards use the ref.
+
+CURRENT PRODUCT STATE (uncommitted, chat-runtime.tsx): three additions —
+(1) chatMessagesRef; (2) inFlightSubmission import guard after
+armedRunSuperseded bail — CONFIRMED FIRES (t30341 probe); (3) tail-change
+guard inside the stop callback — skips stop+invalidate when host tail
+id changed since pass entry. Monkey-patch gate split to
+'lexon:debugSetMessages' (jsdom probes work now, flag 'lexon:debugTreePoll'
+alone no longer breaks unit-test sends — THE WRAPPER was the breaker).
+
+LATEST PROBE SEQUENCE: edit t29731 mid-grace → stop RESOLVED 1019ms (not
+budget-expired — tail guard plausibly skipped the stop) →
+inFlightSubmission guard bailed pass t30341 → BUT edit STILL died:
+status submitted→error t33558 with NO stop line in between — the
+assassin is NOT chat.stop in this run. Next pass (status:error) imports
+anyway → clobber. OPEN QUESTION: what errors the edit? Candidates:
+(a) SDK regenerate/send while the never-closing first stream is still
+active — harness artifact, CI edits happen when UI idle; (b) abort
+signal on the hung edit fetch; (c) some invalidate path. DIAGNOSTIC
+NEXT: capture the SDK error object (chat.error probe or test-side),
+and reconsider whether the repro must let the first stream FINISH
+(frames+finish+close) with the pass delayed by poll timing instead —
+the wire-terminal-while-sdk-streaming decoupling may be constructible
+by making the tree terminal BEFORE the stream finishes naturally.
+
+TEST/PRODUCT files uncommitted. Ledger commits unpushed: 185d7bec +
+checkpoints 13-17 committed? — NO — checkpoints 13+14 committed in
+185d7bec; 15-18 are in WORKING TREE only (staged). Commit everything
+as WIP before context fills: git commit the ledger+product+test as
+work-in-progress (safe, reversible, no push).
+
+### Checkpoint 17 (~19:50Z) — RED reproduces, guard fires, second mechanism found
+
+PRODUCT CHANGES (uncommitted): (1) inFlightSubmission guard added in
+chat-runtime.tsx after the armedRunSuperseded bail — bails the terminal
+pass when chatStatusRef is submitted/streaming, self-healing via next
+poll. (2) monkey-patch gate split: setMessages wrapper now keys on
+'lexon:debugSetMessages' instead of 'lexon:debugTreePoll' — THE WRAPPER
+WAS WHAT BROKE jsdom sends; with the split, probes work in unit tests.
+NOTE: the wrapper mutation evaporates each render anyway (useChat
+returns fresh object literals with the original useCallback closure) —
+question its value even in CI.
+
+RED TEST REPRODUCES THE CLOBBER — probe sequence (timestamps ms%100000):
+t4071 terminal pass starts (sdkRunIsActive true, never-closing stream)
+t4479 edit transport-send op:edit fires mid-grace
+t7097 stop budget-expired 3026ms
+t7097 inFlightSubmission GUARD FIRED status:submitted — first pass bailed
+t8303 status submitted→error — THE STOP'S ABORT KILLED THE EDIT:
+chat.stop() aborts pendingMessagePreparations (ai SDK stop internals) —
+the hung edit mutation is one — SECOND assassination mechanism,
+independent of the import clobber
+t8311 next pass status:error → guard passes → reconcile before:3
+headBefore:__error__O55IcaM → import hostCount:1 → CLOBBER anyway
+
+KEY CI CONTRAST: run 46935547519 write sequence showed status:submitted
+in the post-reconcile writes, NOT error — so in CI the edit was NOT
+aborted — meaning the stop-abort did not hit it there (mutation resolved
+fast, or timing differed). The CI mechanism is plausibly the pure
+import-clobber. The repro currently exercises BOTH mechanisms.
+
+FIX SHAPE NOW NEEDED — two independent protections:
+
+1. import guard (done, fires) — but insufficient alone since the
+   errored submission leaves status:error and the next pass clobbers
+2. the stop must not assassinate in-flight submissions — OR the pass
+   must not stop/invalidate when a submission is in flight. Consider:
+   checking in-flight status BEFORE stopStuckStream too, or making the
+   stop skip aborting pendingMessagePreparations (cannot — SDK internal).
+   ALTERNATIVE: bail the whole pass early when status flips active
+   mid-window (before even stopping). The stop itself is the assassin.
+   THEN: the test must also let the edit mutation eventually resolve
+   (releaseEditPost) so the edit run arms/streams — and serverTree mock
+   must reflect the edit for a full green end-state. Simplify assertions:
+   core invariant = 'revised question' survives.
+
+### Checkpoint 16 (~19:35Z) — RED harness: pass runs, but mechanism question
+
+HARNESS NOW WORKS (uncommitted): onTreeRefresh wired (required prop —
+without it the poll loop never runs; signature (signal, ifNoneMatch) =>
+Promise<{tree, notModified}>; the test impl just returns {tree: serverTree,
+notModified: false} — no fetch needed). Never-closing stream restored.
+/edit POST branch hangs on editPostGate. Mid-edit DOM sampling added.
+
+LATEST RUN EVIDENCE:
+
+- FETCHES: /messages POST, events GET x2, /edit POST (hung), events GET
+- DOM-MID-EDIT (+300ms after edit fired): 'first question ●Try again' —
+  the edit is NOT visible 300ms after firing (no truncation visible)
+- DOM final: 'first question First answer Try again' — canonical import
+  LANDED between mid-edit and end (answer came via terminal pass since
+  stream never finished). Edit never visible at any point.
+
+OPEN MECHANISM QUESTION: does the SDK edit truncate the host array
+SYNCHRONOUSLY at send() (before mutation resolves)? Evidence suggests NO
+truncation visible pre-resolution — meaning the hanging-mutation repro
+may NOT exercise the clobber at all: there is no host divergence to
+clobber if the edit never entered the host array. CRITICAL CI CONTRAST:
+in run 46935547519 the backend logs suggested the edit mutation DID
+resolve server-side — so the real mechanism may be post-resolution
+clobber, not the un-armed race. NEXT STEP: read the aui external-store
+edit/regenerate path to determine exactly when the host array truncates
+in an edit flow (node_modules/@assistant-ui/react + ai SDK regenerate:
+'regenerate() SLICES state.messages at target' was verified for the
+reload path — check whether composer edit goes through the same path or
+through aui's own edit composer machinery). THEN adjust the repro so the
+edit truncation is confirmed visible BEFORE the import lands (sample DOM
+mid-pass), making the test a true clobber RED.
+
+ALSO STILL PENDING: delete CONTROL test + CTRLCOMPOSER instrumentation
+before any commit; ledger commits 185d7bec+checkpoints unpushed.
+
+### Checkpoint 15 (~19:20Z) — READ FIRST: RED harness breakthroughs
+
+CRITICAL FINDING 1: `localStorage['lexon:debugTreePoll']='1'` BREAKS
+composer.send() in jsdom unit tests — zero fetches fire, send resolves
+silently. In real browsers (CI e2e) the flag is fine, but NEVER enable it
+in chat-runtime.spec.tsx tests. Suspect: the setMessages monkey-patch
+installation. Consequence for CI forensics: patch interference in
+jsdom-only, browser evidence still trustworthy-ish, but keep in mind.
+
+CRITICAL FINDING 2: with the flag OFF the RED harness flow RUNS: first
+POST fires, events stream, EDIT post fires. Key facts learned:
+
+- The edit mutation endpoint is POST /chats/{chatId}/messages/{messageId}/edit
+  (path ends '/edit'), NOT '/messages' — the mock must handle it
+  explicitly with the hanging gate; the default branch otherwise swallows it.
+- composer state probe: canSend:true isEditing:true type:thread is NORMAL
+  even in passing control test — not a discriminator.
+- Control test = verbatim copy of template, passes; use stepwise mutation.
+
+CURRENT TEST STATE (uncommitted, in chat-runtime.spec.tsx ~line 892):
+
+- closing-stream TEMP-DEBUG mutation still in place (controller.close() +
+  comment) — MUST be reverted to never-closing for the race repro.
+- debug flag line removed (keep it out!).
+- probeLines spy + /tmp/red-probes.txt dump (delete file before each run).
+- CONTROL copy of template test exists ('CONTROL sends through...') with
+  CTRLCOMPOSER instrumentation — delete both temp artifacts before commit.
+- DOM on last run: 'revised question' + 'Try again' — edit applied but
+  stream errors because frames lack finish/status-completion handling.
+- test timeout 15000 set.
+
+NEXT: (1) restore never-closing stream; (2) add /edit POST branch with
+editPostGate hang + correct response shape (read chat-transport.ts edit
+op handling); (3) rerun — RED = 'revised question' clobbered from DOM by
+the terminal import; (4) then implement fix TDD.
+
+### Checkpoint 14 (~19:05Z) — RED harness WIP state
+
+RED test exists in frontend/test/chat-runtime.spec.tsx ('does not clobber
+an un-armed submission racing the canonical terminal import', ~line 892,
+local only, UNCOMMITTED). Ledger commit 185d7bec (checkpoint 13) is
+committed but UNPUSHED.
+
+HARNESS DEBUG STATE: test infrastructure broken — composer.send() for the
+first message resolves WITHOUT error and WITHOUT firing the mutation POST
+(zero fetches at all, no SENDERR). Template test :753 ('sends through the
+external runtime') PASSES in the same file/environment. Deltas from
+template: never-closing SSE stream, localStorage debugTreePoll flag,
+console.log spy collecting to probeLines (writes /tmp/red-probes.txt),
+`void send()` instead of await, edit-composer race vehicle. EDITERR 'no
+user message yet' confirms first POST never happened. NEXT DEBUG STEP:
+copy template verbatim, mutate one delta at a time toward the race
+scenario; first suspect the void-vs-await inside act() then the stream
+construction. Test timeout already raised to 15000. The dump file
+/tmp/red-probes.txt must be deleted before each run (stale confusion).
+
 ### Checkpoint 13 (~18:55Z) — READ FIRST after compaction
 
 BRANCH: f6-flake-trio @ 1273ba60 PUSHED (augmented probes: timestamps

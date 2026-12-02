@@ -369,6 +369,11 @@ function ChatRuntimeSession({
   });
   const chatStatusRef = useRef(chat.status);
   chatStatusRef.current = chat.status;
+  // useChat destructures a render-time snapshot, so `chat.messages` inside
+  // an async closure is frozen at its own render; the ref trails the
+  // latest render instead — the freshest view this architecture offers.
+  const chatMessagesRef = useRef(chat.messages);
+  chatMessagesRef.current = chat.messages;
   const previousChatStatusRef = useRef(chat.status);
   // The wire's active-run flag clears at run end; the canonical tree is
   // authoritative from that instant. Waiting for the next poll tick (up to
@@ -393,7 +398,7 @@ function ChatRuntimeSession({
   // path. Intercept at the SDK instance — diagnostic-only, flag-gated.
   useEffect(() => {
     try {
-      if (window.localStorage.getItem('lexon:debugTreePoll') !== '1') return;
+      if (window.localStorage.getItem('lexon:debugSetMessages') !== '1') return;
       const instance = chat as unknown as {
         setMessages: (messages: readonly { id: string }[]) => void;
       };
@@ -533,6 +538,7 @@ function ChatRuntimeSession({
         const threadRuntime = threadRuntimeRef.current;
         const visibleMessagesBeforeStop = threadRuntime?.getState().messages;
         const selectedLeafBeforeStop = leafStore.getSelectedLeafId();
+        const hostTailBeforeStop = chatMessagesRef.current.at(-1)?.id;
         const sdkRunIsActive =
           chatStatusRef.current === 'submitted' ||
           chatStatusRef.current === 'streaming';
@@ -593,6 +599,19 @@ function ChatRuntimeSession({
           const stopOutcome = await stopStuckStream({
             stop: () => {
               if (armedRunSuperseded()) return;
+              // A submission whose mutation has not resolved yet arms no
+              // run, but it has already truncated or extended the host
+              // array — and `chat.stop()` aborts the SDK's pending message
+              // preparations, assassinating it mid-flight (the edit then
+              // dies into status:error and the next pass imports the
+              // pre-edit canonical path over it — chat-thread:452 on run
+              // 46935547519). Stream settlement rewrites the streaming
+              // assistant in place, so a changed tail means the host array
+              // was structurally altered by something this pass cannot
+              // reconcile: skip the stop and let the in-flight-submission
+              // bail below abandon the pass.
+              if (chatMessagesRef.current.at(-1)?.id !== hostTailBeforeStop)
+                return;
               transport.invalidateActiveRunStream();
               return chat.stop();
             },
@@ -618,6 +637,25 @@ function ChatRuntimeSession({
           debugTreePoll('superseded', {
             terminalRunId: terminalRunId ?? null,
             armed: serverActiveRunIdRef.current ?? null,
+          });
+          return { etag: result.etag };
+        }
+        // An edit, send, or regenerate whose mutation has not resolved yet
+        // arms no run, so the supersede guard above cannot see it — but it
+        // has already truncated or extended the host array, and importing
+        // this pass's canonical path erases it wholesale (chat-thread:452
+        // on run 46935547519: the edit never rendered). The status alone
+        // attests the in-flight submission. Bailing is self-healing: the
+        // submission's own terminal pass reconciles once it arms, and a
+        // stuck stream only costs one retry because the next poll reruns
+        // this pass after the abort propagates.
+        if (
+          chatStatusRef.current === 'submitted' ||
+          chatStatusRef.current === 'streaming'
+        ) {
+          debugTreePoll('inFlightSubmission', {
+            status: chatStatusRef.current,
+            terminalRunId: terminalRunId ?? null,
           });
           return { etag: result.etag };
         }
