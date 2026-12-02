@@ -43,6 +43,9 @@ overrides:
   # GHSA-g3hv: @ts-morph/common 0.27.0 (ts-morph 26 via shadcn 4.23.0) accepts minimatch ^10.0.1; ts-morph's in-memory file globs route through its getPathMatchesPattern -> minimatch. Only the shadcn CLI loads it.
   # Guard: scripts/test/ts-morph-glob.spec.mjs — a getSourceFiles('a-*') in-memory glob returns only a-match.ts. Secondary: `pnpm why -r minimatch` resolves 11.0.8, nothing in 7.0.0–11.0.0.
   '@ts-morph/common>minimatch': 11.0.8
+  # GHSA-g3hv: @nestjs/cli 12.0.13 (backend devDep) resolves minimatch 11.0.5; its glob use is schematic/source enumeration at CLI time, never on the server path.
+  # Guard: `pnpm why -r minimatch` resolves only 11.0.8; `pnpm --filter @lexon/backend exec nest --version` exits 0.
+  '@nestjs/cli>minimatch': 11.0.8
   # GHSA-ghv9-86vm-4v8m is allowlisted in osv-scanner.toml until 2026-12-07
   # (Windows batch-file command injection; Lexon is Linux-only). On/after
   # 2026-12-06 replace the allowlist entry with scoped overrides to 7.1.2.
