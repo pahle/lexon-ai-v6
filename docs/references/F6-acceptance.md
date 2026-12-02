@@ -1281,14 +1281,15 @@ EXCEPTED red: chat-sse-load 35s (run 46894960797 — env boot failure,
 pre-existing on every branch; the S2 hardening track fixes it).
 
 S2 paired-run table (pre-merge evidence, all on compose limits):
-| run | head | result | note |
-|-----|------|--------|------|
-| 46849853547 | 13369c80 pre-rebase | failure | caddy oomKilled exit 137 |
-| 46860678954 | base | failure | admission 315/500 |
-| 46863201743 | PR | failure | admission 314/500 |
-| 46894960797 | 7f1a5132 | failure 35s | env boot, not load |
-| 46896369785 | e2d77cca | failure | tests 2/2 pass; validator rejected closeReasons field 13!=12 |
-| 46900672582 | f270d11e | failure | z-burst:552 ramp peak 458<500 (caddy 128m held) |
+
+| run                                                    | head                | result      | note                                                         |
+| ------------------------------------------------------ | ------------------- | ----------- | ------------------------------------------------------------ |
+| 46849853547                                            | 13369c80 pre-rebase | failure     | caddy oomKilled exit 137                                     |
+| 46860678954                                            | base                | failure     | admission 315/500                                            |
+| 46863201743                                            | PR                  | failure     | admission 314/500                                            |
+| 46894960797                                            | 7f1a5132            | failure 35s | env boot, not load                                           |
+| 46896369785                                            | e2d77cca            | failure     | tests 2/2 pass; validator rejected closeReasons field 13!=12 |
+| 46900672582                                            | f270d11e            | failure     | z-burst:552 ramp peak 458<500 (caddy 128m held)              |
 | https://github.com/pahle/lexon-ai-v6/actions/runs/{id} |
 
 ### ai-hop-latency:104 fixed (commit f3432bb1 on #130)
@@ -1317,6 +1318,7 @@ post-measurement). commit f3432bb1; ledger commit 17dc91fc.
 ### S2 admission breakdown (b) — run 46900672582 artifacts
 
 Chain at the failing moment (ramp window, 500 clients over 30s+25s):
+
 - k6→Caddy accept, Caddy→API: not separately instrumented; caddy
   healthy at 128m, no OOM.
 - API auth-pool wait = THE bottleneck: pg pool max:10 session
@@ -1341,9 +1343,54 @@ F4.2-burst.json carries caddyPeakMemoryBytes. Committed
 f6-s2-hardening f0194043 — UNPUSHED (owner hold on S2 dispatches
 until this breakdown is reported).
 
-OUTSTANDING: report (b) to owner → stop for decision; #130 CI on
-f3432bb1+17dc91fc in flight; after decision → push f0194043 → 3
-consecutive green chat-sse-load on the instrumented head (also yields
-the amd64 caddyPeakMemoryBytes for the 1.5x headroom verdict); then
-f6-projects green head → gh pr checks 92 → benchmark on #92 head →
-delete tmp-s2-baseline-807eae84 (local+remote).
+### Owner verification 2026-12-02T17:10Z + current state (checkpoint 9)
+
+Run 46927463867 on 7eb987fc (16:38-16:58Z) DID run despite the GitHub
+outage — FAILED:
+
+- unit-integration: prettier --check on THIS FILE (2nd time) → gate is
+  `pnpm format:check` exit code before every push.
+- compose-e2e 2/3: chat-thread:376 AGAIN — NEW signature (progress):
+  picker NOW MOUNTS at '2 / 2' (mechanism-2 superseded bail worked —
+  trace shows `superseded {armed:322394f9}` then regen streamed,
+  reconcile head→322394f9). Failure moved to :506 — '1 / 2' never
+  visible after Previous-branch click; ZERO poll lines post-click.
+- compose-e2e 1/3: brand-visual-chat:438 clock.runFor "page closed"
+  in stepping loop :399 — same class as 4b15eb32; fix ALL clock loops
+  in brand-visual specs, not one test.
+
+Owner S2 verdict: renewal-starvation loop in the (b) breakdown is the
+bug #126 FIXED — S2 passed on f6-projects post-#126. No API change.
+Auth-pool numbers → recorded as backlog info (B-02/F20). Actions:
+rebase f6-s2-hardening on 01fb255c + push instrumentation + run S2;
+exit = 3 consecutive green + amd64 caddyPeak ≥1.5x of 128m.
+
+chat-thread:376 mechanism-3 investigation state:
+
+- aui ExternalStoreThreadRuntimeCore.switchToBranch silently returns
+  when _getEffectiveIsRunning (chat.status submitted|streaming or
+  executing tools); last CI terminal logged sdkRunIsActive:false but
+  ~500ms predates the click — gate unproven either way.
+- leafStore anomaly in CI trace: selectedLeaf:c3436105 at final
+  terminal — syncFromTree resets selected→viewedLeafId when the regen's
+  pre-commit setSelectedLeafId(322394f9) isn't yet in a fetched tree.
+- Local (arm64, fast): branchChange fires headId=edit-answer,
+  status=ready, '1 / 2' renders, test passes 10.6s.
+- Added (UNCOMMITTED, diagnostic): branchChange debugTreePoll line in
+  unstable_onBranchChange; pageerror+console capture + LEXON_TREE_POLL_DUMP
+  in chat-thread.spec.ts. Stack kept up via LEXON_E2E_KEEP=1
+  (project lexon-e2e-d4e5dda737199846; descriptor at
+  .cache/visual-capture-stack/descriptor.json; direct playwright:
+  `LEXON_E2E_DESCRIPTOR="$(cat .../descriptor.json)" pnpm exec playwright
+test backend/test/e2e/chat-thread.spec.ts -g 'restores branch
+selection' --project=chat-browser`).
+
+OUTSTANDING: (1) chat-thread:376 reproduce the click-noop signature
+under CI-like timing → identify gate vs revert → RED → product fix
+(TDD) → 20x; (2) brand-visual clock loops teardown-safe everywhere;
+(3) S2: rebase f6-s2-hardening on 01fb255c, push instrumentation,
+3 consecutive green + amd64 caddyPeak ≥1.5x; (4) merge #130+#131 when
+green → confirm f6-projects final head green → gh pr checks 92 once →
+delete tmp-s2-baseline-807eae84 (local+remote). Canary 7eb987fc stays
+in history (no force-push). GitHub Actions outage may delay runs —
+wait, don't spam.

@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -81,6 +81,8 @@ async function latestRunId(
 const treePollLog: string[] = [];
 test.afterEach(async () => {
   if (treePollLog.length === 0) return;
+  if (process.env.LEXON_TREE_POLL_DUMP)
+    await writeFile(process.env.LEXON_TREE_POLL_DUMP, treePollLog.join('\n'));
   await test.info().attach('tree-poll-log', {
     body: treePollLog.join('\n'),
     contentType: 'text/plain',
@@ -383,6 +385,11 @@ test('edits a user turn, regenerates an assistant sibling, and restores branch s
   page.on('console', (message) => {
     const text = message.text();
     if (text.startsWith('[lexon:tree-poll]')) treePollLog.push(text);
+    else if (process.env.LEXON_TREE_POLL_DUMP)
+      treePollLog.push(`[console:${message.type()}] ${text.slice(0, 300)}`);
+  });
+  page.on('pageerror', (error) => {
+    treePollLog.push(`[pageerror] ${String(error).slice(0, 500)}`);
   });
   await page.addInitScript(() => {
     window.localStorage.setItem('lexon:debugTreePoll', '1');
