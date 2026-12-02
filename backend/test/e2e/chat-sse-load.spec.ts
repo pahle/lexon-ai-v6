@@ -750,6 +750,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
         loadToolMemoryBytes: loadResources.memoryBytes,
         loadToolCpuMicros: loadResources.cpuMicros,
         valkeyClientsByPurpose: current.valkeyClientsByPurpose,
+        closeReasons: current.closeReasons,
       });
     };
     await appendSample();
@@ -771,10 +772,19 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
     expect(sequenceAfter[0]).toBeGreaterThan(sequenceBefore[0]!);
     expect(sequenceAfter[1]).toBeGreaterThan(sequenceBefore[1]!);
 
+    const closeReasonsAtPlateauStart = plateauSamples.at(-1)
+      ?.closeReasons as ControlSnapshot['closeReasons'];
     while (Date.now() - plateauStart < 32_000) {
       await delay(1000);
       await appendSample();
     }
+    // The hold property is "no load stream closed before close-runs": the
+    // close counters must be identical at plateau end. (The previous
+    // minRequestDurationMs >= 30000 assert measured k6 VU start skew —
+    // late-scheduled VUs shorten the minimum without any stream closing.)
+    expect(plateauSamples.at(-1)?.closeReasons).toEqual(
+      closeReasonsAtPlateauStart,
+    );
     await apiControl(api, {
       op: 'close-runs',
       runIds: heldRuns.map((run) => run.runId),
@@ -813,7 +823,6 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
       maxRequestsPerVu: 1,
       reconnects: 0,
     });
-    expect(k6.minRequestDurationMs).toBeGreaterThanOrEqual(30000);
     await expect
       .poll(
         async () => {
