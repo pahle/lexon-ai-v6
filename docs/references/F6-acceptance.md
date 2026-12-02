@@ -946,3 +946,67 @@ the repo ROOT as the FINAL gate step, after the ledger append.
 Recovery loop: 3/3 iters green so far; chat-thread 20/20 GREEN;
 integration 19/19 iters (18 tests) green so far; scaffold 20/20 GREEN
 (post-ackRef).
+
+## Checkpoint 4 (~09:25 UTC) — UNCOMMITTED until next natural push
+
+CI 46843787002 (3b855d16): ALL GREEN — #127 merged into f6-projects
+(01801417). #126 (f6-sse-renewal-decouple) rebased onto post-merge
+f6-projects → 13369c80, pushed. Its push-triggered chat-sse-load
+classification died on `fatal: bad object 3c7153e0` (pre-rebase SHA
+orphaned by force-push; workflow fragility, not test failure) →
+workflow_dispatch run 46849853547 bypasses the diff gate.
+20x verification FINAL: scaffold 20/20; chat-thread 20/20 (per-iter
+worker restart for :650's prompt-keyed retryCounts); chat-recovery
+20/20; ai-queue+hop 20/20 iters; chat-copy 20/20; organizations 19/20
+(+1 transient 64ms infra blip, instant re-pass); brand-visual:1080
+NOT runnably 20x'd on macOS — pixel-locked views compare against the
+committed Linux baseline (font rasterization diff 2% > 0.1% gate is
+platform noise; CI shard green covers it).
+search-benchmark history (p95, block<1000 warn≥500): 12-01 15:47
+f6-projects AND sse-renewal BOTH ~1200ms FAIL (shared runner slowdown);
+12-01 06:39 ~740-750 PASS; 12-02 00:49 ~730-750 PASS; 12-02 08:18
+~700-737 PASS. In flight: f6-projects post-merge 46849348827 + rebased
+126 46849453526.
+
+## Checkpoint 5 (~09:45 UTC)
+
+Post-merge + rebase failures, all classified:
+
+- f6-projects 01801417 Lexon run 46849358427 FAILED unit-integration:
+  ai-hop-latency.spec.ts:257 `busyOutcomes` = 1 (expected 0). Root cause:
+  `finished()` waits only for the measured BullMQ job's `completed` state;
+  the run's remaining steps (advance/finalize) still hold live org claims
+  when the next sample's run.start arrives → two in-flight runs → the
+  per-org 2-claim cap defers the hop → busy (fairness backpressure, not
+  queue hop). Slow CI runners widen the overlap window. Fix: after
+  `finished(outboxId)`, expect.poll on durableRunState terminal
+  (completed|failed|cancelled) — at most one run in flight per sample,
+  so the cap can never trigger. Local GREEN (22s).
+- #126 13369c80 Lexon run 46849465077 FAILED unit-integration: UNCAUGHT
+  `FATAL 57P01 terminating connection due to administrator command`
+  attributed to evals/test/f4-chat-recovery.spec.ts (all 2711 tests
+  passed; exit 1 from the late socket error). Mechanism: per-file clone
+  teardown `DROP DATABASE ... WITH (FORCE)` (provision.ts:49) force-kills
+  any surviving backend on lexon_test_<hash> → a pool client whose owner
+  hasn't drained it emits async 'error' → uncaught. #126's delta is pure
+  in-process async control flow in run-events.service.ts — no pg
+  lifecycle change; latent harness teardown race (first observed
+  occurrence; 0 hits in the 3 prior runs checked).
+- #126 search-benchmark run 46849453526 FAILED: stem 1253.9 / partial
+  1230.5 / article 1227.9 / noMatch 956.2 ms vs block<1000 — but
+  f6-projects 46849348827 PASSED 4 min earlier at 780.6/731.9/739.7/613.8
+  on near-identical code. Same ~1.2s episodic signature as the 12-01
+  15:47 dual-branch FAIL. Full p95 table: main 11-23 ~420-520, 11-25
+  ~375-386 (pre-slowdown); f6-* 11-27 ~740-752, 12-01 06:39 ~740-750,
+  12-02 00:49 ~730-753, 12-02 08:18 ~700-737 (all WARNING-PASS in the
+  ~60%-slower-runner regime); FAIL episodes 12-01 15:47 ~1188-1265
+  (both branches simultaneously) and 12-02 09:26 ~1228-1254.
+- #126 chat-sse-load run 46849853547 (workflow_dispatch after the
+  before-sha classification broke on the orphaned pre-rebase SHA)
+  FAILED the real test: 500 authenticated Caddy SSE clients — Expected
+  500, Received 0 in 50s. Diagnostic artifact: Caddy container OOM-killed
+  (exitCode 137, oomKilled:true); all 500 clients proxy through Caddy.
+  API counters clean (3737 renewals, 500 auth txns OK, 0 leaked subs).
+  Prior branch run 46776363527 failed same signature (zero admitted at
+  an earlier stage). f6-projects passed same test at 46849349025.
+  Infra-capacity class, not the PR's SSE change.

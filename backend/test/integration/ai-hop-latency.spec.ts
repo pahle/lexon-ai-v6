@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
+import { durableRunState } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
   AiCapacityRepository,
   OutboxRepository,
@@ -234,6 +235,25 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
               );
             // Let the measured step finish and release its permit before the next sample.
             await finished(outboxId);
+            // The BullMQ job completes before its run terminalizes; the run's
+            // remaining steps still count toward the two-claim organization
+            // cap, so a next sample started now can be refused (busy). Wait
+            // on the durable run state — at most one run in flight per sample.
+            await expect
+              .poll(
+                async () => {
+                  const state = await durableRunState(
+                    services.migratorUrl,
+                    run.runId,
+                  );
+                  return (
+                    state !== null &&
+                    ['completed', 'failed', 'cancelled'].includes(state.status)
+                  );
+                },
+                { interval: 100, timeout: 10_000 },
+              )
+              .toBe(true);
           }
           return samples;
         },
