@@ -599,6 +599,14 @@ function ChatRuntimeSession({
           const stopOutcome = await stopStuckStream({
             stop: () => {
               if (armedRunSuperseded()) return;
+              // `chat.stop()` aborts the SDK's pending message
+              // preparations — an un-armed submission in flight is one,
+              // and stopping here assassinates it (it dies into
+              // status:error and the next pass imports the pre-edit
+              // canonical path over it — chat-thread:452, run
+              // 46935547519). The transport tracks the window precisely:
+              // sendMessages entered, run not yet armed.
+              if (transport.hasInFlightSubmission) return;
               // A submission whose mutation has not resolved yet arms no
               // run, but it has already truncated or extended the host
               // array — and `chat.stop()` aborts the SDK's pending message
@@ -650,11 +658,13 @@ function ChatRuntimeSession({
         // stuck stream only costs one retry because the next poll reruns
         // this pass after the abort propagates.
         if (
+          transport.hasInFlightSubmission ||
           chatStatusRef.current === 'submitted' ||
           chatStatusRef.current === 'streaming'
         ) {
           debugTreePoll('inFlightSubmission', {
             status: chatStatusRef.current,
+            unarmedInFlight: transport.hasInFlightSubmission,
             terminalRunId: terminalRunId ?? null,
           });
           return { etag: result.etag };

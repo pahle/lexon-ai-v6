@@ -1449,6 +1449,56 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 20 (~20:35Z) — FIX COMPLETE, verified, pushing
+
+VERIFICATION: full chat-runtime.spec.tsx 27/27 pass (CONTROL copy +
+fs-dump scaffolding removed; mid-edit visibility is now a real
+assertion — the edit must be visible mid-pass or the test proves
+nothing). eslint exit:0, tsc clean, format:check exit:0.
+S2 ALERT: run 2 (46942679842) FAILED — analysis pending; owner
+directive: report breakdown from that run and stop the S2 track.
+TODO ORDER NOW: commit+push fix → analyze S2 failure → report file +
+tmux notify (BOTH the fix milestone AND the S2 failure) → CI validation
+→ 20x CI-like chat-thread runs → remaining merge steps.
+
+### Checkpoint 19 (~20:20Z) — FIX GREEN: edit survives the terminal pass race
+
+TDD CYCLE COMPLETE locally: RED reproduced clobber (edit visible mid-pass,
+erased post-import) → fix → GREEN (DOM final keeps 'revised question';
+passes bail cleanly with inFlightSubmission unarmedInFlight:true, no
+status:error, no clobber).
+
+FINAL FIX SHAPE (uncommitted in working tree; WIP commit 3 files earlier):
+
+1. chat-transport.ts: inFlightSubmissions counter + hasInFlightSubmission
+   getter — incremented in sendMessages, cleared in finally right after
+   the run arms (or dies); openLogicalStream returns the stream handle
+   promptly so it is outside the window. sendMessages restructured: the
+   mutation section is inside try/finally, prefixProven/recoveryMode/
+   openLogicalStream moved after it.
+2. chat-runtime.tsx: (a) chatMessagesRef render-synced (useChat snapshot
+   arrays are frozen per render); (b) stop callback skips when
+   transport.hasInFlightSubmission — chat.stop() aborts the SDK's
+   pendingMessagePreparations = assassination; (c) tail-change skip in
+   stop callback (belt+suspenders for non-submission structural changes);
+   (d) import-time bail when hasInFlightSubmission OR status submitted/
+   streaming — self-healing since the next poll reruns the pass.
+3. monkey-patch gate split to lexon:debugSetMessages (jsdom probes work).
+
+REMAINING WORK in order: (1) run FULL chat-runtime.spec.tsx suite for
+regressions — esp. stop/terminal tests; (2) clean test file: delete
+CONTROL copy + CTRLCOMPOSER/COMPOSER instrumentation lines + decide
+final assertion shape for the RED test (keep mid-edit sampling?);
+(3) verify the fix does not break the stuck-stream path — a budget-
+expired stop with no real submission must still import (reviewer will
+ask); (4) lint+format+tsc, commit properly, push (format:check first,
+quote exit code); (5) CI validation + 20x CI-like chat-thread runs per
+owner; (6) report file + tmux notify; (7) S2 run 3 (check 46942679842!).
+(8) remember: remove setMessages monkey-patch before #130 merges.
+CAUTION: CI evidence showed status:submitted NOT error in the real race —
+the harness reproduces a slightly stronger version; the fix mechanism
+(transport flag) is timing-independent so it covers both.
+
 ### Checkpoint 18 (~20:05Z) — CRITICAL: read before continuing RED work
 
 KEY SDK DISCOVERY: useChat returns object literals with messages

@@ -889,148 +889,6 @@ it('sends through the external runtime, streams chunks, then replaces its overla
   vi.unstubAllGlobals();
 });
 
-it('CONTROL sends through the external runtime, streams chunks, then replaces its overlay with the canonical server tree', async () => {
-  const chatId = '11111111-1111-4111-8111-111111111111';
-  const assistantId = '33333333-3333-4333-8333-333333333333';
-  const runId = '44444444-4444-4444-8444-444444444444';
-  let serverTree: ChatTree = {
-    id: chatId,
-    title: 'Runtime proof',
-    messages: [],
-    viewedLeafId: null,
-    createdAt: '2026-11-11T00:00:00.000Z',
-    updatedAt: '2026-11-11T00:00:00.000Z',
-  };
-  let sendPrompt: (() => Promise<void>) | undefined;
-  const frames = [
-    { version: 1, type: 'start', runId, messageId: assistantId },
-    { version: 1, type: 'text-start', runId, id: 'attempt-1-text' },
-    {
-      version: 1,
-      type: 'text-delta',
-      runId,
-      id: 'attempt-1-text',
-      delta: 'Scripted external answer',
-    },
-    { version: 1, type: 'text-end', runId, id: 'attempt-1-text' },
-    { version: 1, type: 'status', runId, status: 'completed' },
-    { version: 1, type: 'finish', runId },
-  ];
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = String(input);
-    if (path.endsWith('/messages') && init?.method === 'POST') {
-      const request = JSON.parse(String(init.body)) as {
-        userMessageId: string;
-        parentMessageId: string | null;
-        text: string;
-        effort: 'high' | 'max';
-      };
-      serverTree = {
-        ...serverTree,
-        messages: [
-          {
-            id: request.userMessageId,
-            role: 'user',
-            parentId: request.parentMessageId,
-            text: request.text,
-            effort: request.effort,
-            createdAt: '2026-11-11T00:00:00.000Z',
-          },
-          {
-            id: assistantId,
-            role: 'assistant',
-            parentId: request.userMessageId,
-            runId,
-            text: 'Scripted external answer',
-            status: 'completed',
-            reasoningSummary: null,
-            reasoningDurationMs: null,
-            feedback: null,
-            operations: [],
-            createdAt: '2026-11-11T00:00:01.000Z',
-          },
-        ],
-        viewedLeafId: assistantId,
-        updatedAt: '2026-11-11T00:00:01.000Z',
-      };
-      return Response.json(
-        {
-          chatId,
-          userMessageId: request.userMessageId,
-          assistantMessageId: assistantId,
-          runId,
-        },
-        { status: 201 },
-      );
-    }
-    if (path.endsWith('/events'))
-      return new Response(
-        frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
-        {
-          headers: {
-            'content-type': 'text/event-stream',
-            'x-lexon-stream-recovery-result': 'snapshot',
-          },
-        },
-      );
-    return Response.json(serverTree);
-  });
-  vi.stubGlobal('fetch', fetch);
-  function ComposerProbe() {
-    const aui = useAui();
-    const composer = aui.thread.composer();
-    sendPrompt = async () => {
-      composer.setText('external store prompt');
-      const state = (composer as unknown as { getState?: () => unknown }).getState?.();
-      console.log('CTRLCOMPOSER:' + JSON.stringify(state));
-      await composer.send();
-      console.log('CTRL-SEND-RESOLVED');
-    };
-    return null;
-  }
-  const initialTree: ChatTree = { ...serverTree };
-  const container = document.createElement('div');
-  const root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <ChatRuntime
-        actorScope="tenant-1:user-1"
-        chatId={chatId}
-        tree={initialTree}
-      >
-        <ComposerProbe />
-        <ThreadPrimitive.Root>
-          <ThreadPrimitive.Messages>
-            {() => <ProofMessage />}
-          </ThreadPrimitive.Messages>
-        </ThreadPrimitive.Root>
-      </ChatRuntime>,
-    ),
-  );
-  await act(async () => {
-    await sendPrompt!();
-  });
-
-  expect(
-    fetch.mock.calls.some(([input]) => String(input).endsWith('/events')),
-  ).toBe(true);
-  expect(container.textContent).toContain('Scripted external answer');
-  const mutationCall = fetch.mock.calls.find(
-    ([input, init]) =>
-      String(input).endsWith('/messages') && init?.method === 'POST',
-  );
-  const mutation = JSON.parse(String(mutationCall?.[1]?.body)) as Record<
-    string,
-    unknown
-  >;
-  expect(mutation).toMatchObject({
-    parentMessageId: null,
-    text: 'external store prompt',
-  });
-  await act(async () => root.unmount());
-  vi.unstubAllGlobals();
-});
-
 it('does not clobber an un-armed submission racing the canonical terminal import', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const assistantId = '33333333-3333-4333-8333-333333333333';
@@ -1156,14 +1014,6 @@ it('does not clobber an un-armed submission racing the canonical terminal import
     return Response.json(serverTree);
   });
   vi.stubGlobal('fetch', fetch);
-  localStorage.setItem('lexon:debugTreePoll', '1');
-  const probeLines: string[] = [];
-  const originalLog = console.log;
-  vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
-    const line = args.map(String).join(' ');
-    if (line.includes('[lexon:')) probeLines.push(line);
-    else originalLog(...args);
-  });
   function ComposerProbe() {
     const aui = useAui();
     const composer = aui.thread.composer();
@@ -1178,10 +1028,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
     };
     sendFirst = async () => {
       composer.setText('first question');
-      const state = (composer as unknown as { getState?: () => unknown }).getState?.();
-      probeLines.push('COMPOSER:' + JSON.stringify(state));
       await composer.send();
-      probeLines.push('SEND-RESOLVED');
     };
     return null;
   }
@@ -1194,7 +1041,9 @@ it('does not clobber an un-armed submission racing the canonical terminal import
         actorScope="tenant-1:user-1"
         chatId={chatId}
         tree={initialTree}
-        onTreeRefresh={async () => ({ tree: serverTree, notModified: false })}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
       >
         <ComposerProbe />
         <ThreadPrimitive.Root>
@@ -1218,7 +1067,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   // so the run never arms and the supersede guard cannot see it.
   let domMidEdit = '';
   await act(async () => {
-    void editFirst!().catch((error: Error) => probeLines.push('EDITERR:' + error.message));
+    void editFirst!().catch(() => undefined);
   });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -1230,25 +1079,12 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 3500));
   });
-  const { writeFileSync } = await import('node:fs');
-  writeFileSync(
-    '/tmp/red-probes.txt',
-    probeLines.join('\n') +
-      '\nFETCHES:' +
-      fetch.mock.calls
-        .map(
-          ([input, init]) =>
-            `${String(input).split('?')[0].slice(-30)} ${init?.method ?? 'GET'}`,
-        )
-        .join(' | ') +
-      '\nDOM-MID-EDIT:' +
-      domMidEdit +
-      '\nDOM:' +
-      container.textContent,
-  );
-  // The edit must survive any terminal import completing before its run
-  // arms. RED: the import replaces the whole host array with the
-  // canonical pre-edit path and erases the edit.
+  // The edit must have applied visibly before the pass completed —
+  // otherwise the test proves nothing about the race.
+  expect(domMidEdit).toContain('revised question');
+  // And it must survive the terminal import: pre-fix, the import
+  // replaced the whole host array with the canonical pre-edit path and
+  // erased it (chat-thread:452 on run 46935547519).
   expect(container.textContent).toContain('revised question');
   releaseEditPost!();
   await act(async () => root.unmount());

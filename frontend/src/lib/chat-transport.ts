@@ -148,6 +148,18 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
     this.recoveryMode = 'snapshot';
   }
 
+  /**
+   * Mutations in flight: sendMessages entered, run not yet armed. The
+   * terminal pass keys on this — an un-armed submission is invisible to
+   * the wire-run guards, and both `chat.stop()` (which aborts the SDK's
+   * pending message preparations) and the canonical import destroy it.
+   */
+  private inFlightSubmissions = 0;
+
+  get hasInFlightSubmission(): boolean {
+    return this.inFlightSubmissions > 0;
+  }
+
   invalidateActiveRunStream(): void {
     if (this.closed) return;
     this.generation += 1;
@@ -172,68 +184,78 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
     const generation = this.generation;
     const headers = mergeHeaders(request.headers);
     let result: { runId: string };
-    const lastUser = [...request.messages]
-      .reverse()
-      .find((message) => message.role === 'user');
-    debugTransport('send', {
-      trigger: request.trigger,
-      messageCount: request.messages.length,
-      tail: request.messages.at(-1)?.id?.slice(0, 8) ?? null,
-      op: lastUser?.metadata?.chatOperation?.type ?? null,
-    });
-
-    if (request.trigger === 'regenerate-message') {
-      const selectedLeafId = await this.waitForSelection();
-      const messageId = request.messageId ?? selectedLeafId;
-      if (!messageId) throw new Error('The selected server answer is missing.');
-      const mutation = await this.client.regenerate(request.chatId, {
-        messageId: UuidSchema.parse(messageId),
-        requestId: crypto.randomUUID(),
-      });
-      result = { runId: mutation.runId };
-      this.options.setSelectedLeafId?.(mutation.assistantMessageId);
-    } else {
-      const user = [...request.messages]
+    this.inFlightSubmissions += 1;
+    try {
+      const lastUser = [...request.messages]
         .reverse()
         .find((message) => message.role === 'user');
-      if (!user) throw new Error('A user message is required.');
-      const text = user.parts
-        .filter(
-          (
-            part,
-          ): part is Extract<(typeof user.parts)[number], { type: 'text' }> =>
-            part.type === 'text',
-        )
-        .map((part) => part.text)
-        .join('');
-      const edit = user.metadata?.chatOperation;
-      const parentMessageId = await this.waitForSelection();
-      const mutation =
-        edit?.type === 'edit'
-          ? await this.client.edit(request.chatId, {
-              messageId: UuidSchema.parse(edit.sourceId),
-              newMessageId: UuidSchema.parse(user.id),
-              text,
-              effort: this.effort,
-            })
-          : await (async () => {
-              return this.client.send(request.chatId, {
-                userMessageId: UuidSchema.parse(user.id),
-                parentMessageId,
+      debugTransport('send', {
+        trigger: request.trigger,
+        messageCount: request.messages.length,
+        tail: request.messages.at(-1)?.id?.slice(0, 8) ?? null,
+        op: lastUser?.metadata?.chatOperation?.type ?? null,
+      });
+
+      if (request.trigger === 'regenerate-message') {
+        const selectedLeafId = await this.waitForSelection();
+        const messageId = request.messageId ?? selectedLeafId;
+        if (!messageId)
+          throw new Error('The selected server answer is missing.');
+        const mutation = await this.client.regenerate(request.chatId, {
+          messageId: UuidSchema.parse(messageId),
+          requestId: crypto.randomUUID(),
+        });
+        result = { runId: mutation.runId };
+        this.options.setSelectedLeafId?.(mutation.assistantMessageId);
+      } else {
+        const user = [...request.messages]
+          .reverse()
+          .find((message) => message.role === 'user');
+        if (!user) throw new Error('A user message is required.');
+        const text = user.parts
+          .filter(
+            (
+              part,
+            ): part is Extract<(typeof user.parts)[number], { type: 'text' }> =>
+              part.type === 'text',
+          )
+          .map((part) => part.text)
+          .join('');
+        const edit = user.metadata?.chatOperation;
+        const parentMessageId = await this.waitForSelection();
+        const mutation =
+          edit?.type === 'edit'
+            ? await this.client.edit(request.chatId, {
+                messageId: UuidSchema.parse(edit.sourceId),
+                newMessageId: UuidSchema.parse(user.id),
                 text,
                 effort: this.effort,
-              });
-            })();
-      result = { runId: mutation.runId };
-      this.options.setSelectedLeafId?.(mutation.assistantMessageId);
-    }
+              })
+            : await (async () => {
+                return this.client.send(request.chatId, {
+                  userMessageId: UuidSchema.parse(user.id),
+                  parentMessageId,
+                  text,
+                  effort: this.effort,
+                });
+              })();
+        result = { runId: mutation.runId };
+        this.options.setSelectedLeafId?.(mutation.assistantMessageId);
+      }
 
-    if (generation !== this.generation)
-      throw new Error(
-        'This conversation changed while the request was starting.',
-      );
-    debugTransport('armed', { runId: result.runId.slice(0, 8), generation });
-    this.setRunId(result.runId);
+      if (generation !== this.generation)
+        throw new Error(
+          'This conversation changed while the request was starting.',
+        );
+      debugTransport('armed', { runId: result.runId.slice(0, 8), generation });
+      this.setRunId(result.runId);
+    } finally {
+      // The danger window closes the moment the run arms (or the
+      // submission dies): armed runs are visible to the terminal pass's
+      // supersede guards, so the stream opening below must not hold the
+      // flag.
+      this.inFlightSubmissions -= 1;
+    }
     this.prefixProven = false;
     this.recoveryMode = 'snapshot';
     headers.set(CHAT_STREAM_RECOVERY_HEADER, 'snapshot');
