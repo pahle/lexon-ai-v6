@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-02 14:35 UTC:** #126 7f1a5132 Lexon green (rerun), benchmark green, S2 red -> merge under owner exception. #130 ae4ab5d2 red: ai-hop-latency:104 30 s timeout caused by #128 terminal wait (22.3 s local x1.6). #131 (f6-s2-hardening f270d11e): Caddy 128m + closeReasons plateau assert accepted in principle; S2 46900672582 still failed admission 458/500 (reported as 'will be green #1'). Prompt: merge #126, cancel-after-claim for hop test, CI amd64 Caddy RSS, admission breakdown then stop.
+
 **2026-12-02 11:30 UTC:** #128, #129 merged; f6-projects 0a9fcdd2 run 46866817680 RED (reported as in flight): chat-thread:376 (regenerate '1 / 2' never visible), expiry-sweep:445, shell-accessibility:106 dark /onboarding contrast. Paired S2 (6 runs verified) equal on both heads -> proposed owner exception to merge #126 with S2+benchmark red; S2 fix PR (Caddy 64m OOM, :816 zero-slack 30 s, admission). Prompt given.
 
 **2026-12-02 (post #127):** #127 merged (f6-projects 01801417). #128 ai-hop-latency fix open. #126 13369c80: S2 failed 3 of last 4 runs while f6-projects passed in the same windows (incl. :772 sequence counter not growing) -> NOT infra; paired S2 runs + root cause required before merge. search-benchmark: recommend keep budget (R39-R41), non-blocking on non-search PRs, mandatory final #92 head run. unit-integration 57P01 = teardown harness defect -> fix. Prompt given.
