@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-02 (owner):** I now drive the implementer directly: Devin CLI in tmux session `lexon` (cwd lexon-ai-v6), via tmux send-keys/capture-pane. Owner approved auto-send of corrections/next steps; stop and ask only for product decisions (exceptions, thresholds, merge to main, destructive steps). Owner chose: finish #130/#131 before F6 merges.
+
 **2026-12-02 17:10 UTC:** #126 merged 01fb255c; f6-projects 01fb255c fully green (Lexon 46922980005, S2 46922733603). #130 7eb987fc run 46927463867 RED (reported as 'no check suites, outage'): prettier F6-acceptance.md (2nd time), chat-thread:376 again, brand-visual-chat:438 runFor target closed. S2 admission breakdown was on f270d11e WITHOUT #126 -> no API decision; rebase #131 and rerun. Actions major_outage at time of writing.
 
 **2026-12-02 14:35 UTC:** #126 7f1a5132 Lexon green (rerun), benchmark green, S2 red -> merge under owner exception. #130 ae4ab5d2 red: ai-hop-latency:104 30 s timeout caused by #128 terminal wait (22.3 s local x1.6). #131 (f6-s2-hardening f270d11e): Caddy 128m + closeReasons plateau assert accepted in principle; S2 46900672582 still failed admission 458/500 (reported as 'will be green #1'). Prompt: merge #126, cancel-after-claim for hop test, CI amd64 Caddy RSS, admission breakdown then stop.
