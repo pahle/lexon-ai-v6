@@ -19,6 +19,20 @@ const STREAM_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 5_000] as const;
 const STREAM_INTERRUPTED_MESSAGE =
   'Chat stream was interrupted. Reconnect to continue.';
 
+// CI-only forensic hook shared with chat-runtime's tree-poll probes: the
+// submission lifecycle (trigger, mutation outcome) is what sequences host
+// writes against user actions in the e2e failure artifacts.
+const debugTransport = (event: string, detail: Record<string, unknown>) => {
+  try {
+    if (window.localStorage.getItem('lexon:debugTreePoll') !== '1') return;
+    console.log(
+      `[lexon:tree-poll] transport-${event} ${JSON.stringify({ t: Date.now() % 100000, ...detail })}`,
+    );
+  } catch {
+    // Never let diagnostics break the transport.
+  }
+};
+
 interface StreamRetryState {
   retries: number;
 }
@@ -158,6 +172,15 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
     const generation = this.generation;
     const headers = mergeHeaders(request.headers);
     let result: { runId: string };
+    const lastUser = [...request.messages]
+      .reverse()
+      .find((message) => message.role === 'user');
+    debugTransport('send', {
+      trigger: request.trigger,
+      messageCount: request.messages.length,
+      tail: request.messages.at(-1)?.id?.slice(0, 8) ?? null,
+      op: lastUser?.metadata?.chatOperation?.type ?? null,
+    });
 
     if (request.trigger === 'regenerate-message') {
       const selectedLeafId = await this.waitForSelection();
@@ -209,6 +232,7 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
       throw new Error(
         'This conversation changed while the request was starting.',
       );
+    debugTransport('armed', { runId: result.runId.slice(0, 8), generation });
     this.setRunId(result.runId);
     this.prefixProven = false;
     this.recoveryMode = 'snapshot';

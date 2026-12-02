@@ -1402,3 +1402,156 @@ green → confirm f6-projects final head green → gh pr checks 92 once →
 delete tmp-s2-baseline-807eae84 (local+remote). Canary 7eb987fc stays
 in history (no force-push). GitHub Actions outage may delay runs —
 wait, don't spam.
+
+### Checkpoint 10 (~17:55Z) — corrections + positioning during the outage
+
+CORRECTION to checkpoint 9's analysis: `debugTreePoll('branchChange')`
+did NOT exist in 7eb987fc (added later in ce719e50) — its absence in
+the 46927463867 trace proves NOTHING. The "switch never completed"
+deduction is retracted; all four candidates are open: (a) isRunning
+gate, (b) aui-internal throw, (c) undelivered click, (d) applied-then-
+reverted via a silent host setMessages write. The deployed probes
+(ce719e50) discriminate all four on the NEXT organic failure:
+gate → status flicker lines, no pageerror; throw → pageerror;
+undelivered → total silence; revert → branchChange + setMessages lines.
+Reviewer directive: the setMessages monkey-patch is temporary —
+remove it in the product-fix commit before #130 merges.
+
+aui facts verified in the exact installed versions
+(@assistant-ui/core 0.3.33, ai-sdk adapter 0.0.16):
+
+- useExternalStoreRuntime runs runtime.setAdapter(adaptedStore) after
+  EVERY render (no deps); the store object is a fresh literal each
+  render so _updateStoreSnapshot always runs.
+- The early-return guard needs same messages array reference AND same
+  isRunning AND previousIsRunning unchanged — any SDK state write
+  re-runs the full path ending in repository.resetHead(host tail).
+- switchToBranch: silent return when effective isRunning; notify
+  fires synchronously post-updateMessages (de-duped when the canonical
+  head is unchanged); repository.switchToBranch throws "Branch not
+  found" when the target id is absent.
+- providerIsRunning = chat.status submitted|streaming exactly.
+
+DONE in this window: brand-visual class fix 39e1a0e4 pushed (all 3
+stepping loops share startHeldClockStepper; rethrow only when the
+page is open, after the measurement); backlog B-02/F20 auth-pool
+numbers recorded; S2 rebased on 01fb255c in worktree + VERIFIED
+(run-events revalidation specs pass, chat-load-evidence validator
+55/55) + force-with-lease pushed → #131 head 3e83aa64 (reviewer:
+LAST force-push — merge commits from now on). 15 local repro attempts
+(10 plain + 5 at 6x CPU throttle) all pass — CPU throttle doesn't move
+timing (server-wait dominated). format:check exit 0 before each push.
+
+WAITING on Actions recovery (major_outage since ~16:2xZ; fix rolling
+out per status page 17:38Z). When green: (1) #130 CI on 39e1a0e4 —
+organic repro now carries discriminating forensics; (2) S2 dispatch
+series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
+≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
+merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
+
+### Checkpoint 12 (~18:25Z) — ROOT-CAUSE THEORY COMPLETE (zombie write jobs), unverified by RED
+
+THE MECHANISM (statically verified end-to-end in exact installed
+versions, ai@7.0.159 + @assistant-ui/core 0.3.33):
+
+1. SDK `chat.stop()` is the ONLY zombie-killer: it aborts the
+   response's abortController (making queued write jobs no-op via the
+   `signal.aborted` guard in runUpdateMessageJob) AND awaits
+   `jobExecutor.waitForIdle()`. In the CI failure chat.stop() was
+   NEVER called for either stream: the edit pass skipped it
+   (armedRunSuperseded no-op, by design) and the regen pass skipped it
+   (sdkRunIsActive false — the stop block is gated on it).
+2. SerialJobExecutor queues every stream-chunk write; jobs can outlive
+   consumeStream resolution and status-ready by arbitrary time under
+   event-loop starvation (CI load). Unguarded because the response
+   controller is never aborted.
+3. The write: findLastIndex(response.state.message.id) — if the
+   message was TRUNCATED out of the array (regenerate() slices
+   state.messages!), the job falls to pushMessage — re-appending the
+   stale message AT THE TAIL.
+4. Every render re-applies setAdapter → resetHead(host tail) — the
+   aui repo head is continuously pinned to the host array tail.
+5. THE KILL: post-click host = [user2, c3436105]; a late regen zombie
+   job fires → pushMessage(regen) → tail=regen → resetHead snaps the
+   head back to 2/2 — the user's switch reverts within a render or
+   two. Zero console noise (host writes are silent in the old trace),
+   no pageerror, no gate — exact CI signature. branchChange WOULD
+   fire in this theory (click executed then reverted) — the probes
+   still discriminate vs the gate theory.
+6. Also explains headBefore:c3436105 at the export: an edit-stream
+   zombie re-pushed c3436105 after the regen truncate, making it the
+   tail going into the terminal pass.
+
+UPSTREAM: aui core 0.3.33 → 0.3.38 heavily reworked exactly this
+subsystem (import atomicity w/ snapshot-restore, assertImportable,
+_completedHostSnapshots reentrancy guard, pendingDeleteEvictions) —
+react 0.15.33→0.15.38 peripheral. Installed is behind; upgrade may be
+part of the fix but the owner requires RED first regardless.
+
+NEXT ACTIONS (in order):
+a. CI run on 39e1a0e4 IN PROGRESS as of 18:15Z (compose-e2e ~20min) —
+if chat-thread:376 fails, the forensic signature for zombie-revert:
+branchChange fires + setMessages interceptor shows a post-click
+write whose tail is the regen id; no status flicker. Gate theory:
+status flicker + no branchChange. Extract attachment base64 from
+blob-N report.jsonl (python decode pattern already used twice).
+b. BUILD THE RED in frontend/test/chat-runtime.spec.tsx — controlled
+transport delays the final write job past a simulated branch click;
+assert head reverts (RED) — then fix GREEN. FIX DIRECTION: in the
+terminal pass drain the job executor before export/import — e.g.
+unconditional `await chat.stop()` ONLY when nothing newer is armed
+(stop() aborts activeResponse — would kill an armed successor's
+stream — the supersede-bail path must stay protected). Design the
+fix carefully around that constraint.
+c. S2 run 46937730218 dispatched 18:16Z on f6-s2-hardening (queued).
+d. Ledger checkpoints 10-12 uncommitted — commit with next push;
+format:check first.
+
+### Checkpoint 11 (~18:10Z) — mid-analysis state (read first after compaction)
+
+LIVE ANALYSIS THREAD — the leading revert mechanism, mid-verification:
+
+1. Full CI trace (decoded to /tmp/ci-tree-poll-full.txt): the solid
+   anomaly is `reconcile headBefore:c3436105` — the aui repo head sat
+   at the EDIT answer even though the regen streamed visibly. Means
+   the regen likely never entered the SDK host messages during
+   streaming (stream invalidated at the edit's terminal pass), so
+   host array stayed [user', editAnswer] and every-render
+   resetHead(host tail) pinned the repo head to c3436105.
+2. The merge path: reconcileCanonicalTerminalMessages carries the
+   regen into the repo via visibleMessagesBeforeStop (gated on
+   metadata.runId === canonical.runId) or the canonical-complete
+   fallback loop which FABRICATES entries via
+   fromThreadMessageLike({role:'assistant',content:[]}, canonical.id)
+   — content EMPTY and possibly NO bindExternalStoreMessage.
+3. CLOSED — binding is intact: toCanonicalAssistantMessage DOES call
+   bindExternalStoreMessage(reconciled, toUIMessage(canonical)) at its
+   tail, and getVercelAIMessages === getExternalStoreMessages (same
+   channel — ai-sdk adapter utils/getVercelAIMessages.js is a direct
+   re-export). Fabricated canonical entries carry vercel backing; the
+   host write cannot drop them. The drop theory is DEAD. Post-
+   reconcile state is therefore sound: host=[user',regen], repo
+   canonical, head=regen, picker 2/2 — the click write
+   [userVercel,editVercel] should hold. REMAINING candidates unchanged:
+   gate / throw / undelivered click / revert-by-unidentified-writer —
+   the ce719e50 probes discriminate all four on the next organic CI
+   failure. Do NOT reopen the binding thread.
+4. p6-5 local parallel failure was LOAD NOISE (server-side AI-gateway
+   500 under 6-way parallelism, picker never mounted = :493 flavor),
+   NOT the target signature. 4-way parallel: timing doubles (24s vs
+   12s) but no repro in one round. CI remains the repro environment.
+5. No commits since 39e1a0e4; ledger edits since then are UNCOMMITTED
+   (this checkpoint + checkpoint 10). Verify with git status after
+   compaction; run pnpm format:check before the next push.
+6. Reviewer directives in effect: remove the setMessages monkey-patch
+   in the product-fix commit before #130 merges; NEVER force-push
+   again (merge commits); report file + tmux notify at each milestone
+   (CI result, root cause found, PR ready); proceed without waiting
+   unless product decision or blocker.
+
+CURRENT BRANCH: f6-flake-trio @ 39e1a0e4 (pushed, clean except ledger
+edit + chat-thread spec LEXON_THROTTLE hook already committed).
+Kept e2e stack: lexon-e2e-d4e5dda737199846 still up (descriptor at
+.cache/visual-capture-stack/descriptor.json) — frontend image STALE
+(has only branchChange probe, not status/setMessages probes).
+/tmp/s2-rebase worktree exists with the rebased S2 branch (pushed).

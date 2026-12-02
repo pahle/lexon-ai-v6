@@ -471,7 +471,9 @@ function ChatRuntimeSession({
     // artifacts on failure. Silent everywhere else.
     try {
       if (window.localStorage.getItem('lexon:debugTreePoll') !== '1') return;
-      console.log(`[lexon:tree-poll] ${event} ${JSON.stringify(detail)}`);
+      console.log(
+        `[lexon:tree-poll] ${event} ${JSON.stringify({ t: Date.now() % 100000, ...detail })}`,
+      );
     } catch {
       // Never let diagnostics break the runtime.
     }
@@ -655,6 +657,11 @@ function ChatRuntimeSession({
             headBefore: currentRepository.headId ?? null,
             headAfter: reconciled.headId ?? null,
             branchChangedDuringStop,
+          });
+          debugTreePoll('import', {
+            hostTail: chat.messages.at(-1)?.id?.slice(0, 8) ?? null,
+            hostCount: chat.messages.length,
+            status: chatStatusRef.current,
           });
           importCanonicalTerminalRepository(
             currentThreadRuntime,
