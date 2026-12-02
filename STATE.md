@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**STANDING OWNER INSTRUCTION (2026-12-02):** Run continuously: finish F6, then F7, F8, ... in roadmap order without stopping for owner approval; the owner reviews as work proceeds. The brief generator: drives the implementer (tmux `lexon`), reviews every report against git/gh evidence, merges PRs (squash) when every required check is green, writes the next brief, answers implementer questions, and takes open product decisions itself with the safest default, recording each one in the brief's decision table and in a 'Decisions taken without the owner' list here for later override. Still never: destructive operations, Docker outside lexon-e2e-*, prune, relaxing thresholds/assertions, changing LEX-TS-001 technology choices without a recorded revision, copying reference code (clean room).
+
 **2026-12-02 (owner):** I now drive the implementer directly: Devin CLI in tmux session `lexon` (cwd lexon-ai-v6), via tmux send-keys/capture-pane. Owner approved auto-send of corrections/next steps; stop and ask only for product decisions (exceptions, thresholds, merge to main, destructive steps). Owner chose: finish #130/#131 before F6 merges.
 
 **2026-12-02 17:10 UTC:** #126 merged 01fb255c; f6-projects 01fb255c fully green (Lexon 46922980005, S2 46922733603). #130 7eb987fc run 46927463867 RED (reported as 'no check suites, outage'): prettier F6-acceptance.md (2nd time), chat-thread:376 again, brand-visual-chat:438 runFor target closed. S2 admission breakdown was on f270d11e WITHOUT #126 -> no API decision; rebase #131 and rerun. Actions major_outage at time of writing.
