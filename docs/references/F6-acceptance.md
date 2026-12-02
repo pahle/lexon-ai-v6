@@ -711,6 +711,18 @@ relaxed.
   in the spec (`:373`, `:418`, `:700`, `:991`) now poll the persisted
   record with the same `toMatch` assertion; if the stream is truly dead
   the poll still fails on timeout.
+- `unit-integration` cancelled at the 20-min job cap a second time — run
+  [46796675278](https://github.com/pahle/lexon-ai-v6/actions/runs/46796675278)
+  (`4b15eb32`, 02:39:35→02:59:54 UTC, ~6 min setup before the first test).
+  Per-project: backend-integration 123 files 02:45:32→02:54:17,
+  backend-unit 91, evals 10, contracts 13 — all finished; frontend killed
+  at **99/104** files (02:56:45→02:59:47). `ai-hop-latency` passed clean
+  (8399 ms, zero busy outcomes — the :102 timeout did not recur);
+  `ai-execution` 120871 ms still +43% vs the mid-window 84658 ms. Two
+  consecutive cap-brushes with the tail >95% done means the cap is now
+  systematically binding on this runner class — headroom of ~1 min would
+  have passed both times; the fix (widen the job timeout or split the
+  frontend tail) is the deferred owner decision.
 - `ai-hop-latency.spec.ts:102` — third occurrence, now as a 30 s
   `testTimeout` expiry rather than the earlier `busyOutcomes=1` assertion.
   Run
