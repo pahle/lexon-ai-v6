@@ -1,4 +1,4 @@
-import { Client } from 'pg';
+import { Client, type Pool } from 'pg';
 import { readFile } from 'node:fs/promises';
 export {
   bootstrapDatabase,
@@ -46,10 +46,51 @@ export async function dropDatabase(
   const client = new Client({ connectionString: adminUrl });
   try {
     await client.connect();
+    // Pool.end() counts a client released while its socket close is still in
+    // flight, so a forced drop reaches the backend first and delivers FATAL
+    // 57P01 to that half-closed client as an uncaught socket error. Give
+    // surviving backends a bounded window to exit on their own; a genuinely
+    // leaked session is still removed by the forced drop below.
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const { rows } = await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname=$1 AND pid<>pg_backend_pid()`,
+        [database],
+      );
+      if (rows[0]!.n === 0 || Date.now() >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     await client.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
   } finally {
     await client.end();
   }
+}
+
+/** A pool whose database is dropped during teardown must not crash the
+ * process when a force-killed backend delivers FATAL 57P01 to a
+ * half-closed client socket. Only the termination code is ignored; every
+ * other client error still throws. */
+export function ignoreTeardownTermination(pool: Pool): void {
+  pool.on('connect', (client) => {
+    client.on('error', (error: Error & { code?: string }) => {
+      if (error.code !== '57P01') throw error;
+    });
+  });
+}
+
+/** A raw client held open across a drop, e.g. to assert the forced drop
+ * drains its backend. Carries the same 57P01-tolerant socket handler as
+ * pooled clients; a kill still surfaces as a query rejection. */
+export async function openBackendClient(
+  connectionString: string,
+): Promise<Client> {
+  const client = new Client({ connectionString });
+  client.on('error', (error: Error & { code?: string }) => {
+    if (error.code !== '57P01') throw error;
+  });
+  await client.connect();
+  return client;
 }
 
 // Diagnostics on lock wait: a claim-lane writer stalled client-side leaves its
