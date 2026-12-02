@@ -139,34 +139,59 @@ export async function runBrandAxe(page: Page, id: string) {
 }
 
 /**
+ * A background 1 ms clock stepper for paused fake clocks. Stepping is
+ * auxiliary machinery that only feeds page timers, so a closed or crashed
+ * target must never let its runFor failure replace the measurement's own
+ * error: the stop is teardown-safe and rethrows the stepper error only when
+ * the page is still open (a real clock fault, not teardown).
+ */
+export function startHeldClockStepper(page: Page) {
+  let stepping = true;
+  let steps = 0;
+  let stepperError: unknown;
+  const loop = (async () => {
+    while (stepping) {
+      try {
+        await page.clock.runFor(1);
+      } catch (error) {
+        stepperError = error;
+        return;
+      }
+      steps++;
+      await new Promise((done) => setTimeout(done, 5));
+    }
+  })();
+  return {
+    steps: () => steps,
+    /** Ends the loop and returns the stored stepper error, if any. */
+    async stop(): Promise<unknown> {
+      stepping = false;
+      await loop;
+      return stepperError;
+    },
+  };
+}
+
+/** Rethrows a stepper error unless the target died — teardown is not a clock fault. */
+export function rethrowLiveStepperError(page: Page, error: unknown) {
+  if (error && !page.isClosed()) throw error;
+}
+
+/**
  * Runs axe on a page whose fake clock is paused (the held thinking-indicator
  * frames). Axe waits on page timers, which never fire on a paused clock, so
  * the clock is stepped by 1 ms in the background while axe runs. Stepping
  * moves the frame, so call it after the capture and the byte checks.
  */
 export async function runBrandAxeOnHeldClock(page: Page, id: string) {
-  let axing = true;
+  const stepper = startHeldClockStepper(page);
   let stepperError: unknown;
-  const stepper = (async () => {
-    while (axing) {
-      try {
-        await page.clock.runFor(1);
-      } catch (error) {
-        // A closed or crashed target must not replace the axe result: the
-        // stepper exists only to feed page timers while the clock is paused.
-        stepperError = error;
-        return;
-      }
-      await new Promise((done) => setTimeout(done, 5));
-    }
-  })();
   try {
     await runBrandAxe(page, id);
   } finally {
-    axing = false;
-    await stepper;
+    stepperError = await stepper.stop();
   }
-  if (stepperError && !page.isClosed()) throw stepperError;
+  rethrowLiveStepperError(page, stepperError);
 }
 
 /**

@@ -1343,6 +1343,14 @@ F4.2-burst.json carries caddyPeakMemoryBytes. Committed
 f6-s2-hardening f0194043 — UNPUSHED (owner hold on S2 dispatches
 until this breakdown is reported).
 
+Owner verdict 2026-12-02T17:10Z: the renewal-starvation → eviction
+loop above is the bug #126 fixed — S2 passed on f6-projects after
+#126 (run 46922733603, 12m23s, NO 128m bump). No API-side change
+needed now. The auth-pool wait numbers (poolWaitingMax 217/474,
+waitP95 2209/5976ms on the 0.5-CPU API) are recorded here as
+INFORMATION for backlog B-02/F20 only — they characterize the
+pre-#126 failure mechanism, not a current defect.
+
 ### Owner verification 2026-12-02T17:10Z + current state (checkpoint 9)
 
 Run 46927463867 on 7eb987fc (16:38-16:58Z) DID run despite the GitHub

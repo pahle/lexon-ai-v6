@@ -394,6 +394,12 @@ test('edits a user turn, regenerates an assistant sibling, and restores branch s
   await page.addInitScript(() => {
     window.localStorage.setItem('lexon:debugTreePoll', '1');
   });
+  if (process.env.LEXON_THROTTLE) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', {
+      rate: Number(process.env.LEXON_THROTTLE),
+    });
+  }
   const stack = descriptor();
   const headers = await authenticateApi(page.request, {
     name: 'Task 14 Branch Preview',
