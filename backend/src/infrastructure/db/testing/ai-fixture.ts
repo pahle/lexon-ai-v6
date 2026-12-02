@@ -13,6 +13,7 @@ import {
 } from '../tenant-session.js';
 import { readAiConfig } from '../../../config/ai-config.js';
 import type { AttemptRecord, StepClaim } from '../ai-records.js';
+import { ignoreTeardownTermination } from './provision.js';
 
 interface Services {
   readonly appUrl: string;
@@ -102,6 +103,7 @@ function makeAttempt(claim: StepClaim, ordinal: number): AttemptRecord {
 
 export async function createAiFixture(services: Services) {
   const migrator = new Pool({ connectionString: services.migratorUrl, max: 2 });
+  ignoreTeardownTermination(migrator);
   const tenants: TenantFixture[] = [];
   try {
     for (let index = 0; index < 6; index++) {

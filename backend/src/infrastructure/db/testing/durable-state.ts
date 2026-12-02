@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { ignoreTeardownTermination } from './provision.js';
 
 /**
  * Post-access-loss durable state read. Once the initiator's membership is
@@ -10,6 +11,7 @@ export async function durableRunState(
   runId: string,
 ): Promise<{ status: string; errorCode: string | null } | null> {
   const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  ignoreTeardownTermination(pool);
   try {
     const row = (
       await pool.query<{ status: string; error_code: string | null }>(
@@ -29,6 +31,7 @@ export async function durableOperationState(
   operationId: string,
 ): Promise<{ status: string; errorCode: string | null } | null> {
   const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  ignoreTeardownTermination(pool);
   try {
     const row = (
       await pool.query<{ status: string; error_code: string | null }>(
@@ -57,6 +60,7 @@ export async function durableOperationsForRun(
   }[]
 > {
   const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  ignoreTeardownTermination(pool);
   try {
     const rows = (
       await pool.query<{
@@ -100,6 +104,7 @@ export async function withOrgClaimLane<T>(
   fn: (otherClients: () => Promise<number>) => Promise<T>,
 ): Promise<T> {
   const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  ignoreTeardownTermination(pool);
   const key = `lexon.ai_step_claim:${orgId}`;
   try {
     await pool.query(`SELECT pg_advisory_lock(hashtextextended($1::text, 0))`, [
@@ -139,6 +144,7 @@ export async function durableStepState(
   sequence: number,
 ): Promise<{ state: string; leaseUntil: Date | null } | null> {
   const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  ignoreTeardownTermination(pool);
   try {
     const row = (
       await pool.query<{ state: string; lease_until: Date | null }>(
