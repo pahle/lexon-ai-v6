@@ -275,6 +275,17 @@ test('onboarding and organization switches preserve Personal and last owner', as
   await expect(
     page.getByRole('link', { name: 'Organization settings', exact: true }),
   ).toHaveCount(0);
+  // The greeting heading renders empty until its post-mount effect fills it;
+  // scanning before the text lands reports a false empty-heading violation.
+  await expect
+    .poll(async () =>
+      page
+        .locator('h2')
+        .evaluateAll((els) =>
+          els.every((el) => (el.textContent ?? '').trim().length > 0),
+        ),
+    )
+    .toBe(true);
   const accessibility = await new AxeBuilder({ page }).analyze();
   if (accessibility.violations.length > 0) {
     const trigger = await page

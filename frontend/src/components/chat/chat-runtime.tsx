@@ -240,6 +240,13 @@ function ChatRuntimeSession({
   const onStopReadyRef = useRef(onStopReady);
   const streamReconnectingRef = useRef(false);
   const streamFrameSeenRef = useRef(false);
+  // The runId most recently attested by a fetched tree (as the tree's active
+  // run or as a message stamped with it). Only an unattested send-side runId
+  // can be a pre-commit stale view; a wire-acknowledged run's terminal tree
+  // is authoritative.
+  const wireAckedRunIdRef = useRef<string | undefined>(
+    findActiveRun(tree)?.runId,
+  );
   useEffect(() => {
     onRunIdRef.current = onRunId;
   }, [onRunId]);
@@ -294,6 +301,9 @@ function ChatRuntimeSession({
         },
         onOperation: (operation) => mergeOperation(operation),
         onOperationSummaryMissing: () => refreshTreeNowRef.current(),
+        onStreamFrame: () => {
+          streamFrameSeenRef.current = true;
+        },
         ...(activeRun ? { initialRunId: activeRun.runId } : {}),
         onRunId: handleRunId,
       }),
@@ -334,7 +344,9 @@ function ChatRuntimeSession({
     if (runJustEnded) refreshTreeNowRef.current();
   }, [chat.status]);
   // Spec item 16: poll at 1 s until the first stream frame of the active run.
-  if (chat.status === 'streaming') streamFrameSeenRef.current = true;
+  // streamFrameSeenRef is set by the transport when a chunk is delivered —
+  // the SDK's `streaming` status only means a response opened, not that a
+  // frame arrived.
   const threadRuntimeRef = useRef<
     ReturnType<typeof useAISDKRuntime>['thread'] | undefined
   >(undefined);
@@ -368,6 +380,7 @@ function ChatRuntimeSession({
     streamFrameSeenRef.current = false;
     transport.syncActiveRun(activeRun?.runId);
     if (activeRun) {
+      wireAckedRunIdRef.current = activeRun.runId;
       setServerActiveRunId(activeRun.runId);
       setRunId(activeRun.runId);
     }
@@ -418,6 +431,7 @@ function ChatRuntimeSession({
         viewedLeaf: freshTree.viewedLeafId ?? null,
       });
       if (freshRun) {
+        wireAckedRunIdRef.current = freshRun.runId;
         setServerActiveRunId(freshRun.runId);
         setRunId(freshRun.runId);
         transport.syncActiveRun(freshRun.runId);
@@ -456,13 +470,36 @@ function ChatRuntimeSession({
         // finish frame's own delivery window) and the invalidation waits for
         // that grace — invalidating first would cancel the very delivery the
         // grace is meant to preserve (chat-recovery:1051 on run
-        // 46619898337). A status-active run the wire never acknowledged and
-        // that produced no frames is a submission still in flight, not a
-        // stuck stream — polling keeps going but the send must not be
-        // aborted.
+        // 46619898337). A status-active send is still in flight — not a
+        // stuck stream — while the wire cannot have evaluated it: either the
+        // response is open but no data frame and no run id have arrived yet,
+        // or the tree carries no message produced by the send's run — the
+        // selected leaf still points at the pre-send leaf in that window —
+        // (a freshRun:null response evaluated before the regenerate commit,
+        // chat-thread:493 on run 46789679526). Nothing a stale view says is
+        // authoritative: not the stop, and not the reconcile either —
+        // importing it ends the run client-side and the poll loop dies
+        // before the wire catches up. A pre-commit tree cannot contain a
+        // message our run produced, so once the tree carries an assistant
+        // message stamped with serverActiveRunId the terminal view is
+        // authoritative again.
         const wireRunPending =
-          serverActiveRunId === undefined && !streamFrameSeenRef.current;
-        if (sdkRunIsActive && !wireRunPending) {
+          (serverActiveRunId === undefined && !streamFrameSeenRef.current) ||
+          (serverActiveRunId !== undefined &&
+            serverActiveRunId !== wireAckedRunIdRef.current &&
+            !freshTree.messages.some(
+              (message) =>
+                message.role === 'assistant' &&
+                message.runId === serverActiveRunId,
+            ));
+        if (sdkRunIsActive && wireRunPending) {
+          debugTreePoll('pending', {
+            leaf: selectedLeafBeforeStop,
+            serverActiveRunId: serverActiveRunId ?? null,
+          });
+          return { etag: result.etag };
+        }
+        if (sdkRunIsActive) {
           const stopStartedAt = Date.now();
           const stopOutcome = await stopStuckStream({
             stop: () => {
@@ -485,7 +522,17 @@ function ChatRuntimeSession({
         // stream settled on its own or was never the SDK's problem): stale
         // stream objects are dropped here so a later send never resumes a
         // dead stream. Idempotent — the stuck-stream path already ran it.
-        transport.invalidateActiveRunStream();
+        // A wire-unacknowledged submission keeps its stream: invalidating
+        // here would abort the send the pending branch is meant to protect.
+        if (!(sdkRunIsActive && wireRunPending))
+          transport.invalidateActiveRunStream();
+        // The wire said terminal — the acknowledged run id is stale for the
+        // next pass even when this refresh is superseded mid-stop, so the
+        // cleanup cannot wait for the reconcile.
+        wireAckedRunIdRef.current = undefined;
+        setServerActiveRunId(undefined);
+        setRunId(undefined);
+        transport.syncActiveRun(undefined);
         if (signal.aborted) {
           debugTreePoll('aborted', { stage: 'post-stop' });
           return;
@@ -516,9 +563,6 @@ function ChatRuntimeSession({
         } else {
           debugTreePoll('noThreadRuntime', {});
         }
-        setServerActiveRunId(undefined);
-        setRunId(undefined);
-        transport.syncActiveRun(undefined);
       }
       return { etag: result.etag };
     } catch (error) {

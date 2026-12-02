@@ -370,13 +370,21 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
     if (!actorScope)
       throw new Error('The proof page did not expose its actor scope');
     const recoveryKey = `lexon-chat-recovery:${actorScope}:${chatId}`;
-    const firstCursor = await page.evaluate((key) => {
-      const stored = sessionStorage.getItem(key);
-      return stored
-        ? (JSON.parse(stored) as { cursor?: string }).cursor
-        : undefined;
-    }, recoveryKey);
-    expect(firstCursor).toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    let firstCursor: string | undefined;
+    await expect
+      .poll(
+        async () => {
+          firstCursor = await page.evaluate((key) => {
+            const stored = sessionStorage.getItem(key);
+            return stored
+              ? (JSON.parse(stored) as { cursor?: string }).cursor
+              : undefined;
+          }, recoveryKey);
+          return firstCursor;
+        },
+        { timeout: 30_000 },
+      )
+      .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
 
     workerContainerId = await containerId('ai-worker');
     await docker(['kill', '--signal=SIGKILL', workerContainerId]);
@@ -415,13 +423,21 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
       })
       .toMatchObject({ prefixBlocked: true });
 
-    const recoveryCursor = await page.evaluate((key) => {
-      const stored = sessionStorage.getItem(key);
-      return stored
-        ? (JSON.parse(stored) as { cursor?: string }).cursor
-        : undefined;
-    }, recoveryKey);
-    expect(recoveryCursor).toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    let recoveryCursor: string | undefined;
+    await expect
+      .poll(
+        async () => {
+          recoveryCursor = await page.evaluate((key) => {
+            const stored = sessionStorage.getItem(key);
+            return stored
+              ? (JSON.parse(stored) as { cursor?: string }).cursor
+              : undefined;
+          }, recoveryKey);
+          return recoveryCursor;
+        },
+        { timeout: 30_000 },
+      )
+      .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
     const recoveryCheckpointResponse = await page.request.get(
       `${stack.apiUrl}/api/chats/${chatId}`,
       { headers: authHeaders },
@@ -691,13 +707,25 @@ test('recovers a held answer through Caddy after Backend API restart', async ({
     if (!actorScope)
       throw new Error('The proof page did not expose its actor scope');
     const recoveryKey = `lexon-chat-recovery:${actorScope}:${chatId}`;
-    const recoveryCursor = await page.evaluate((key) => {
-      const stored = sessionStorage.getItem(key);
-      return stored
-        ? (JSON.parse(stored) as { cursor?: string }).cursor
-        : undefined;
-    }, recoveryKey);
-    expect(recoveryCursor).toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    // The cursor is written by the SSE stream's onCursor on the first parsed
+    // frame; the assistant text above can also arrive via a canonical tree
+    // poll, so a one-shot sessionStorage read races stream delivery. Poll for
+    // the persisted record instead of assuming it is already written.
+    let recoveryCursor: string | undefined;
+    await expect
+      .poll(
+        async () => {
+          recoveryCursor = await page.evaluate((key) => {
+            const stored = sessionStorage.getItem(key);
+            return stored
+              ? (JSON.parse(stored) as { cursor?: string }).cursor
+              : undefined;
+          }, recoveryKey);
+          return recoveryCursor;
+        },
+        { timeout: 30_000 },
+      )
+      .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
 
     apiContainerId = await containerId('api');
     const apiStartedAtBefore = await docker([
@@ -979,13 +1007,21 @@ test('recovers a completed answer from PostgreSQL after terminal stream expiry',
   const prefixState = await workerControl('status', activeRunId);
   expect(prefixState).toMatchObject({ blocked: true, released: false });
   const recoveryKey = `lexon-chat-recovery:${actorScope}:${chatId}`;
-  const retainedCursor = await page.evaluate((key) => {
-    const stored = sessionStorage.getItem(key);
-    return stored
-      ? (JSON.parse(stored) as { cursor?: string }).cursor
-      : undefined;
-  }, recoveryKey);
-  expect(retainedCursor).toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+  let retainedCursor: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        retainedCursor = await page.evaluate((key) => {
+          const stored = sessionStorage.getItem(key);
+          return stored
+            ? (JSON.parse(stored) as { cursor?: string }).cursor
+            : undefined;
+        }, recoveryKey);
+        return retainedCursor;
+      },
+      { timeout: 30_000 },
+    )
+    .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
 
   const releaseState = await workerControl('release', activeRunId);
   expect(releaseState?.released).toBe(true);

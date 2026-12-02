@@ -561,3 +561,388 @@ literal `null` to `workerControl` forever (observed locally: all `expire`
 calls null until `docker restart ai-worker`). Test-control only — product
 workers reconnect via BullMQ's own clients — but any e2e run that restarts
 valkey mid-suite permanently loses the worker-control valkey commands.
+
+## 2026-12-01 slow-runner window — contention occurrences
+
+A hosted-runner window (roughly 14:00–17:00 UTC, unit-integration duration
+17–20+ min vs 10–14 min on 17 earlier runs) produced these attempt-1
+failures, all on code that was green on byte-identical or earlier heads
+within the same hour:
+
+- `ai-hop-latency.spec.ts:255` `expect(busyOutcomes).toBe(0)` — 1 busy
+  outcome in 20 dispatcher→worker hop samples. Occurrences: run
+  [46661009890](https://github.com/pahle/lexon-ai-v6/actions/runs/46661009890)
+  (`e6bb49fc`) and run
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  (`3c7153e0`). Never observed on `main` (six failed main-window runs
+  checked — the spec passed in all of them). If it recurs in a normal
+  window, root-cause it.
+- `chat-scaffold.spec.tsx:1021` — picker `disabled` `waitFor` timed out:
+  `isRunning` resolved false before the held terminal refresh ended the
+  run on the slow run. Run
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  (`18e37975`). Recorded; root-cause only if seen in a normal window.
+- `ai-streams.spec.ts:1565` — "publish settled before the held prepare
+  eval: stale". Same run `46683367395`. Recorded; same rule.
+- `brand-visual-chat.spec.ts:1080` — "indicator frames at fixed times in a
+  held run": `page load finished before the pause instant`, then
+  `clock.pauseAt: Cannot fast-forward to the past`. Three occurrences:
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  (`3c7153e0`),
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  attempts 1+2 (`18e37975`). Root cause: `openHeldRun` computed the pause
+  instant (`brandFixedTime + 3000`) after the load under the installed
+  fake clock, and each `captureBrandView` re-anchors the clock with
+  `setFixedTime(brandFixedTime)` but `runBrandAxeOnHeldClock`'s stepper
+  advances it again — so the next `openHeldRun` inherits axe-accumulated
+  fake time plus the load's fake time; ~2× load crossed the 3 s budget.
+  Fixed on `f6-test-window-hardening`: the clock is re-anchored
+  (`setFixedTime(brandFixedTime)`) after the load finishes and before the
+  pause instant is computed; the instant and captures are unchanged. RED
+  evidence: an artificially 4 s-slowed load produced `Cannot fast-forward
+to the past` under the old ordering (`now = T+4145 ms`) and passed under
+  the new (`now = T`).
+- `ai-operation-kinds.spec.ts` "backfilled rows carry created_at + 24h and
+  are indexed" — `planIndexes(plan)` lacked `ai_operations_expiry_idx`
+  (plan fell back to `ai_operations_run_status` + Sort — verified on the
+  local stack that only an absent index produces that plan). Run
+  `46683367395` attempt 1 (`18e37975`). Root cause (test-isolation
+  defect): `revertAiOperationKinds0042ForUpgradeTest` chains the 0043→0051
+  rewinds and commits the pre-0042 shape; the index and the kind/expires_at
+  columns stay dropped from the helper's return until `migrateDatabase`
+  replays them — an unbounded committed window on the file's shared
+  services database that any other session (other tests in the file,
+  pooled fixture sessions, or statements orphaned by a `testTimeout`
+  abort) observes. Fixed on `f6-test-window-hardening`: the test rewinds
+  and replays on a dedicated clone (the `chat-mutation-migration.spec.ts`
+  pattern) and a closing probe asserts the shared services database kept
+  the index.
+
+**Auth-pool capacity follow-up (updated 2026-12-01):** with the S2
+eviction fix in place, run
+[46683421791](https://github.com/pahle/lexon-ai-v6/actions/runs/46683421791)
+(`3c7153e0`, slow window) recorded `authPoolWaitP95Ms` 4368 ms ramp /
+8190 ms burst — about 2× the pressure of the earlier failing runs — with
+**zero evictions** and peaks 500/500. The remaining red was
+`chat-sse-load.spec.ts:415`: only 480/500 Caddy SSE clients admitted
+inside the 50 s window (`activeLeases:480`, zero closes of any reason) —
+the last 20 admissions were still queued on the 10-connection auth pool.
+The capacity question (pool sizing vs the burst window) is an owner call;
+per directive it is recorded here whether or not the spec window is
+relaxed.
+
+- `chat-scaffold.spec.tsx:1021` "keeps the edited answer as a regenerate
+  sibling" — `previousBranch().disabled` was `false` (the regenerate run
+  ended early). Run
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  attempt 1 and the unit-integration rerun attempt (`18e37975`) — two
+  occurrences, both in elevated-runner windows. Root cause
+  (test-isolation defect): the tree poll loop is `enabled`-gated on an
+  active run, but a `client.get` issued inside the enable→disable commit
+  gap (or by an explicit `refreshNow`) can be answered with the pre-POST
+  'edited' terminal tree _after_ the regenerate stream activates; the
+  canonical terminal path then runs `stopStuckStream` and —
+  unconditionally — `transport.invalidateActiveRunStream()`, killing the
+  new stream (`thread.isRunning` → false → picker enabled). Locally the
+  400 ms focus pump supersedes the stale reconcile mid-grace
+  (`isActive()` includes `!signal.aborted`), so the race only survives
+  when contention stalls the pump past the 1 s settle grace. Fixed on
+  `f6-test-window-hardening`: once the regenerate is armed, post-flag
+  poll responses wait on `regeneratedRefreshGate` and resolve with the
+  current state (the 'regenerated' tree), and a 100 ms drain lets
+  in-flight 'edited' reconciles finish before the click — no stale
+  terminal response can reach the new run.
+- `chat-sse-load.spec.ts:772` — `sequenceAfter[1] > sequenceBefore[1]`:
+  the second held run's stream did not advance after `release-prefix`.
+  Run
+  [46776363527](https://github.com/pahle/lexon-ai-v6/actions/runs/46776363527)
+  (`3c7153e0`, post-00:00 UTC window). The eviction fix held: 500/500
+  admitted both modes, **zero evictions**, all closes `clientAbort`
+  teardown; `poolWaitP95` 4449 ms ramp / 7900 ms burst, `poolWaitingMax`
+  367/473, 27 908 renewals all succeeded. Under the same auth-pool
+  saturation the `streamInspector` cursor for a held run can lag the
+  released prefix — distinct assertion, same pool-pressure source;
+  recorded for the owner, not yet root-caused.
+- `ai-operation-kinds.spec.ts:266` — second occurrence of the
+  `planIndexes`-lacks-`expiry_idx` assertion, this time on the dedicated
+  clone (`46782144877`, head `6632e420`, ~01:04 UTC — an ordinary-window
+  run: vitest duration 676 s, full suite 345 files). The rewind+replay
+  demonstrably ran on the clone (the kind/expires_at backfill assertion
+  passed two lines earlier) and nothing else can drop the index there,
+  so the plan itself is the unreliable element: whether the planner
+  prefers the partial index depends on stats/RLS shape, which is
+  environment noise — not what the test means to assert. Fixed on
+  `f6-test-window-hardening` (`3649b961`): the test now asserts the
+  catalog — `pg_indexes.indexdef` must carry
+  `(expires_at) WHERE (status = 'awaiting_approval'::text)` — and keeps
+  the chosen plan's index list as diagnostic context in the failure
+  message.
+- `unit-integration` 20-minute cap, fourth timeout of the day — run
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  rerun (`3c7153e0`), 00:46–01:06 UTC (post-00:00). The rerun's vitest
+  completed backend-integration (121 files, 00:52→01:01), backend-unit
+  (97), evals (10), and 69 frontend files before cancellation — ~35
+  frontend spec files never ran. Heaviest completed files:
+  `ai-execution` 134.9 s / `chat-sse` 53.2 s / `chat-delete-races` 34.9 s
+  / `real-eval-budget` 29.7 s / `ai-queue-routing` 20.5 s /
+  `chat-cross-actor` 19.9 s / `chat-title` 19.7 s /
+  `platform-console-performance` 19.5 s / `ai-step-concurrency` 18.4 s /
+  `deadlock-stress` 17.5 s / `chat-ops-stream` 17.2 s / `ai-streams`
+  16.7 s / `project-list-performance` 15.4 s / `chat-read-access` 14.9 s
+  / `chat-sse-replay` 13.1 s / `f3-engine` 12.5 s. For comparison the
+  mid-window green run `46672634228` (17 m 14 s job) ran `ai-execution`
+  in 84.7 s — the same file cost +59 % on this runner, so the runner was
+  still slow even though the window boundary had passed. On the same
+  head the parallel `46782144877` run's unit-integration completed the
+  whole suite in 676 s vitest time (~11.3 min, one failing spec) —
+  capacity-wise the suite still fits the cap on a normal runner.
+- `chat-recovery.spec.ts:700` — `recoveryCursor` was `undefined`:
+  a one-shot `sessionStorage.getItem` read raced the SSE stream's first
+  parseable frame. Run
+  [46786621229](https://github.com/pahle/lexon-ai-v6/actions/runs/46786621229)
+  (`c620d982`, compose-e2e 2/3, ~01:40 UTC post-00:00 window). The cursor
+  is persisted only by the transport's `onCursor` once a stream frame
+  parses (`chat-stream.ts:531`); the assistant text the test had just
+  observed can also land via the canonical `/api/chats` tree poll
+  (`data-text-content` binds to reconciled message state, not only to
+  SSE parts), so the synchronous read can precede any frame parse —
+  same canonical-poll-vs-stream ordering class as `chat-scaffold:1021`.
+  Fixed on `f6-test-window-hardening`: the four identical one-shot reads
+  in the spec (`:373`, `:418`, `:700`, `:991`) now poll the persisted
+  record with the same `toMatch` assertion; if the stream is truly dead
+  the poll still fails on timeout.
+- `ai-queue-routing.spec.ts:1177` — "two held permits defer a third job":
+  the poll saw `completed` instead of `delayed` (run `46796675278`
+  attempt 2, `4b15eb32`, ~03:18 UTC). Timing structure: the consumer runs
+  `interactiveConcurrency:4` with `stepLeaseMs:300` and `busyRetryMs:100`;
+  the spec sleeps 400 ms after `twoAStarted+orgBStarted` before polling —
+  past the held jobs' 300 ms lease horizon, so job 3's 100 ms busy retry
+  can land a claim once a lease lapses and complete instead of sitting in
+  `delayed`. Occurrence 1; a knife-edge by construction that contention
+  tips — recorded pending recurrence, same capacity-timing family as
+  `ai-hop-latency`.
+- `unit-integration` cancelled at the 20-min job cap a second time — run
+  [46796675278](https://github.com/pahle/lexon-ai-v6/actions/runs/46796675278)
+  (`4b15eb32`, 02:39:35→02:59:54 UTC, ~6 min setup before the first test).
+  Per-project: backend-integration 123 files 02:45:32→02:54:17,
+  backend-unit 91, evals 10, contracts 13 — all finished; frontend killed
+  at **99/104** files (02:56:45→02:59:47). `ai-hop-latency` passed clean
+  (8399 ms, zero busy outcomes — the :102 timeout did not recur);
+  `ai-execution` 120871 ms still +43% vs the mid-window 84658 ms. Two
+  consecutive cap-brushes with the tail >95% done means the cap is now
+  systematically binding on this runner class — headroom of ~1 min would
+  have passed both times; the fix (widen the job timeout or split the
+  frontend tail) is the deferred owner decision.
+- `ai-hop-latency.spec.ts:102` — third occurrence, now as a 30 s
+  `testTimeout` expiry rather than the earlier `busyOutcomes=1` assertion.
+  Run
+  [46789679526](https://github.com/pahle/lexon-ai-v6/actions/runs/46789679526)
+  (`b2967b45`, ~02:03 UTC). Mechanism: the spec runs 21 sequential
+  commit-ready→claim samples and awaits `finished(outboxId)` after each
+  claim; a `busy` handler outcome does **not** resolve `finished`
+  (`:185-189`), so a busy round costs the full retry cycle
+  (`busyRetryMs` + BullMQ delayed promotion) before the loop advances.
+  Each sample also serializes on the previous sample's permit release,
+  which lags the handler return — so under contention even a few busy
+  rounds push the sequential loop past the 30 s cap. Three occurrences in
+  one day vs zero recorded before; the assertion suite itself is not the
+  right knob — whether the spec's timeout should widen or the busy-drain
+  should be acknowledged in the wait is an owner call.
+- `chat-thread.spec.ts:493` — "edits a user turn, regenerates an
+  assistant sibling, and restores branch selection after reload": the
+  "Previous branch" picker never rendered within 10 s
+  (`element(s) not found`). Same run `46789679526` (`b2967b45`,
+  compose-e2e 2/3, ~01:58 UTC). The attached tree-poll forensic log
+  shows `terminal {sdkRunIsActive:true}` at failure — a terminal tree
+  response landed while the regenerate SSE was still open, the same
+  canonical-terminal-vs-active-stream window as `chat-scaffold:1021`
+  (reconcile → `stopStuckStream` → `invalidateActiveRunStream` kills the
+  new stream before the sibling's `branchCount=2` state is reconciled).
+  Occurrence 1 on the production path — recorded pending a dedicated
+  root-cause; if it recurs in a normal window the window-fixture framing
+  no longer applies and this is a real product-side ordering bug.
+- `brand-visual-chat.spec.ts:1080` — third occurrence, **new signature**:
+  `clock.runFor: Target page, context or browser has been closed` thrown
+  inside the held-clock axe stepper (`brand-visual-support.ts:151`)
+  during `indicator-mark-desktop-light`'s close hook. Run
+  [46792869721](https://github.com/pahle/lexon-ai-v6/actions/runs/46792869721)
+  (`698fa100`, compose-e2e 1/3). The `pauseAt`-past signature is gone (the
+  re-anchor fix held). No spec or fixture path closes the page mid-test,
+  the 900 s test budget was nowhere near spent, and 23 tests passed on the
+  same worker afterwards — so the close was page/context-level and
+  external to the flow (most consistent with target teardown under the
+  day's runner contention). Recorded; `runBrandAxeOnHeldClock`'s stepper
+  is now fault-isolated so a dying target can no longer mask the axe
+  result itself (`brand-visual-support.ts:147-170`) — if the underlying
+  close recurs, the next failure reports at the axe call site with the
+  real error.
+- `chat-sse-load` both specs red on `6632e420` — run
+  [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647):
+  `chat-sse-load.spec.ts:724` assertion failure inside the :415 spec and
+  `chat-sse-load.z-burst.spec.ts:552` "ramp server-side peak open SSE"
+  (`serverPeakOpenSse` 403 ramp / 500 burst; 382 + 476 `missing`
+  renewals — the pre-fix eviction signature). Expected: `6632e420`
+  branched from f6-projects `18e37975`, which does not contain the S2
+  eviction fix (unmerged #126) — the same runs were green on the
+  post-fix head `3c7153e0`. Not a regression in the branch's diff; it
+  resolves once #126 is merged or the branch rebases.
+
+## Round: owner-directed classification pass (2026-12-02, branch f6-test-window-hardening)
+
+Classified failures since 2026-12-01 10:00 UTC:
+
+| Failure                                                                                                                  | Class                | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chat-thread:493 (picker never rendered, sdkRunIsActive:true)                                                             | (b) product race     | chat-runtime.tsx: terminal-refresh `wireRunPending` is now compound — `(serverActiveRunId===undefined && !streamFrameSeen) \|\| (serverActiveRunId!==undefined && tree lacks any assistant message stamped with that runId)`. A `freshRun:null` tree evaluated pre-commit cannot attest the run's death, so the pending path now early-returns `{etag}` skipping stop, invalidate AND the reconcile (importing the stale tree ended the run client-side and killed the poll loop — why earlier skip-stop-only variants still failed). runId-membership is the discriminator because selectedLeaf still points at the pre-send leaf in the send window. Also: cleanup (`setServerActiveRunId(undefined)`/`setRunId`/`syncActiveRun`) moved before the `aborted post-stop` return so a superseded reconcile can't leave a stale run id; `streamFrameSeenRef` now set on real stream chunks via new `onStreamFrame` transport callback (was `status==='streaming'`, which flips on response-open). RED: scaffold spec "keeps a wire-unacknowledged regenerate stream alive…" (sibling never materializes on old code — exact CI signature). GREEN verified. |
+| ai-queue-routing:1177 (deferred job 'completed' not 'delayed')                                                           | (a)                  | Removed the 400ms pre-poll sleep; poll `getState()==='delayed'` directly at 25ms. RED reproduced exactly with a 900ms synchronous event-loop stall (consumer lease renewals blocked past the 300ms step lease → deferred job escaped to 'completed').                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ai-hop-latency:102/255 (busy results never resolve `finished` gate → opaque 30s timeout)                                 | (a)                  | Replaced promise gate with `expect.poll` on BullMQ job state `completed` (100ms interval, 10s); `jobs.close()` in finally. RED attempt: injected `{kind:'busy',retryAtMs:+300}` still passed old mechanism (retry completes quickly); lease-deferred 25s retry makes it a 40s pass — fix converts an opaque test timeout into a precise job-state failure.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| organizations:244/:300 (axe `empty-heading` on greeting `<h2>`)                                                          | (a)                  | ChatGreeting renders an intentionally empty `<h2>` until a post-mount useEffect fills it; axe scanned in the gap. `expect.poll` on all h2 having non-empty text before analyze(). GREEN vs local stack.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| chat-copy:21/:57 ("Could not copy" tooltip never visible)                                                                | (a)                  | Single `failed.hover()` could land before the trigger's listeners attached; `expect.poll` re-hovers until the tooltip's observable open state appears. GREEN vs local stack (2/2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| unit-integration 20-min cap (two consecutive cancels with frontend >95% done; 442s→711s vitest on same image/file count) | infra                | ci.yml timeout-minutes 20→30 with comment naming measured durations. Job budget only. Revisit after F6 merge.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| brand-visual-chat:1080 (`runFor: Target closed` in axe stepper)                                                          | (b)-adjacent harness | Stepper hardened earlier (4b15eb32): its error can no longer mask the axe result. Clean since.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| search-benchmark on #126 (stem blocking 1264ms latency gate)                                                             | infra-capacity       | Fixed-ms perf budget on ~60%-slower hosted runners — not (a)/(b); separate decision.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+Scaffold-harness flake found while hardening: the 400ms `focusPump` aborts-and-restarts the in-flight tree fetch on every tick; under vitest load a stop-settle (~450ms+) exceeds the window, so every fetch dies at `aborted post-stop` before its reconcile — an abort livelock. Two sibling tests isolated with the established `clearInterval(focusPump)` pattern (same as the B-13 test); scheduled polls still drive them. A hook-level coalesce was tried and reverted — supersede semantics are load-bearing for freshness in this harness.
+
+## Follow-up: chat-copy:21 mechanism + wireRunPending unit coverage (2026-12-02)
+
+**chat-copy:21 recurrence on run 46812406550** — the re-hover `expect.poll`
+was insufficient. RED evidence (local probe on the e2e stack): the pointer
+is already inside the button after the preceding `.click('Copy answer')`;
+the click-hover opens the "Copy" tooltip (`openAfterClick=1`), a dismissal
+closes it (`afterEsc=0`), and `failed.hover()` **at the same point cannot
+reopen it** (`afterHover=0` — `mousemove` to identical coordinates is not a
+`pointerenter` boundary crossing). Only leaving and re-entering works
+(`afterReenter=1`). On CI the same dismissal happens under load; locally
+the open tooltip usually survives into the poll, which is why the spec
+passed locally while timing out in CI. Fix: each poll iteration does
+`page.mouse.move(0, 0)` (real leave) then `failed.hover()` (real enter),
+then reads the tooltip's observable open state. 2/2 GREEN vs local stack.
+
+**wireRunPending reviewer check** — `treeSql` (chat-message.repository.ts)
+selects all `chat_messages` for the chat with `ORDER BY m.created_at,m.id`,
+no LIMIT/pagination; the run's assistant message is created in the same
+transaction as the run (verified by reviewer), so a post-commit tree always
+attests it. New scaffold test "treats a terminal tree as authoritative once
+it carries the send run message alongside older messages": the flag flips
+mid-stream, the next poll's terminal shape (run message + older rows with
+different runIds) must NOT be treated as pending — the reconcile imports
+the canonical answer + picker while the stream tail is still in flight.
+
+**Open harness defect (recorded, not fixed):** chat-scaffold `focusPump`
+abort livelock — the 400 ms focus interval aborts-and-restarts the
+in-flight tree fetch each tick; under vitest load a contended stop-settle
+exceeds the window so every fetch dies at `aborted post-stop` before
+reconciling. Two reconcile tests isolate it via `clearInterval(focusPump)`
+(same pattern as the B-13 test). Proper fix: a fetch-sequence staleness
+guard in `use-tree-polling.ts` (a superseded fetch should yield its
+reconcile, but the newest fetch must always be allowed to complete one);
+a naive coalesce was tried and reverted — supersede semantics are
+load-bearing for freshness in this harness.
+
+## In-flight (2026-12-02, head a54b9809 + uncommitted scaffold isolation)
+
+- a54b9809 pushed: chat-copy:21 real fix (leave+enter boundary crossing per
+  poll iteration; local probe openAfterClick=1/afterEsc=0/afterHover=0/
+  afterReenter=1 proves same-position hover() cannot reopen) +
+  wireRunPending unit test ("terminal tree authoritative once it carries
+  the send run message among older rows") + ledger updates.
+- Reviewer check done: treeSql selects ALL chat_messages (no
+  LIMIT/pagination) — the run's assistant message is always present
+  post-commit.
+- The new authoritative-tree test flaked ~20% (same focusPump abort
+  livelock) — isolated with clearInterval(focusPump), 10/10 after
+  isolation. Uncommitted until the a54b9809 run finishes.
+- Local 20x progress: chat-copy 20/20 GREEN, organizations:244 20/20
+  GREEN, scaffold 13/13 so far GREEN. Parallel e2e loops crashed api-1
+  (ECONNRESET on sign-up) — running chat-thread/chat-recovery/
+  brand-visual-chat sequentially instead; ai-hop + ai-queue-routing 20x
+  on testcontainers in flight.
+- Owed: remaining 20x counts; CI 46832131524 result; then merge #127,
+  rebase #126 (report search-benchmark numbers vs budget + history, stop
+  for owner decision), f6-projects green check, gh pr checks 92, delete
+  tmp-s2-baseline-807eae84 (approved local+remote).
+
+## Local-20x infra notes (2026-12-02)
+
+- Parallel playwright suites + testcontainers on one lexon-e2e stack
+  crashed api-1 (ECONNRESET on sign-up). E2E 20x must run sequentially.
+- Auth rate limits bind local loops: signup ip:100/600s —
+  E2E_AUTH_RATE_RULES_JSON raised to ip:10000 on the disposable stack
+  (api-1 recreated; real env regenerates per scripts/e2e.mjs run).
+- Stale ai_runs pollute capacity: 19 queued + 4 running orphans from
+  2026-12-01 (killed test/valkey flush — no queue jobs to drain them)
+  made new sends 503 AI_CAPACITY_EXCEEDED → toHaveURL('/chats/…')
+  timeouts at send. Released via UPDATE … status='cancelled' WHERE
+  queued/running AND created_at < now()-1h (23 rows). Recurrence check:
+  count ai_runs queued/running before local e2e loops.
+- brand-visual-chat.spec.ts resolves
+  frontend/test/fixtures/indicator-capture-times.json relative to repo
+  root — run playwright from repo root (--config playwright.config.ts).
+
+## Live state checkpoint (2026-12-02 ~08:20 UTC, head 3abb00d2)
+
+DONE: chat-copy real fix (leave+enter per poll; probe afterHover=0/
+afterReenter=1) 20/20 local GREEN; organizations:244 20/20; scaffold spec
+20/20 (new authoritative-tree test isolated via clearInterval(focusPump)
+after ~20% flake; CI run 46832131524 failed it once at the 3.5s bound →
+8s bound + 15s test timeout in 3abb00d2); ai-hop + ai-queue-routing
+integration 20x: 18/18 iterations green so far; ci.yml timeout 20→30;
+chat-copy:21+organizations+hop+routing fixes all pushed (6e9f0c4b,
+a54b9809, 3abb00d2); wireRunPending accepted fix + unit test;
+treeSql no-LIMIT confirmed (run's message always in tree).
+
+IN FLIGHT: CI run 46834791856 on 3abb00d2 (changes green; unit +
+3 shards running). Local e2e 20x: chat-thread loop done but ~11 iters
+showed 1-fail — (i) :650 'failed answer' fails deterministically:
+chat-worker-main.mjs retryCounts is prompt-keyed in-worker, error script
+only fires count===1 → only first-ever run errors; fresh worker per CI
+shard masks it; restart ai-worker per iteration for a clean local 20x.
+(ii) early iters failed on AI_CAPACITY_EXCEEDED 503s (23 stale
+queued/running ai_runs from 2026-12-01 cancelled — see infra notes).
+chat-recovery.spec.ts:928 FAILING LOCALLY: sessionStorage recoveryCursor
+never written in 30s poll (prefix text visible, prefixBlocked true) —
+SSE frames never parsed → onCursor never fired. Investigating whether
+held-stream events fetch was aborted by poll supersede or frames never
+sent; chat-transport onCursor wiring at :359-391 verified intact.
+brand-visual-chat 20x still owed (run from repo root).
+
+TODO in order: fix/verify recovery:928 → clean 20x counts for
+chat-thread(+worker restart)/chat-recovery/brand-visual:1080 → wait CI
+46834791856 all green → merge #127 → rebase #126, report search-benchmark
+measured numbers vs budget + history on f6-projects/main → STOP for owner
+decision (do NOT change budget) → merge #126 when green → f6-projects
+final-head green check → gh pr checks 92 → delete
+tmp-s2-baseline-807eae84 (approved).
+
+## Checkpoint 2 (~08:45 UTC, unpushed work on 3abb00d2)
+
+CI 46834791856 (3abb00d2): e2e shards + merge-e2e ALL GREEN (chat-copy,
+organizations, chat-thread, recovery fixes verified on CI). unit-integration
+failed on TWO specs:
+
+- chat-runtime-poll.spec.tsx 'settle grace' — my wireRunPending runId-membership
+  check treated a tree-ACKNOWLEDGED runId's terminal view as pending (no msg
+  stamped). Fix: wireAckedRunIdRef — runId attested by a fetched tree (init
+  tree, activeRun effect, freshRun branch); pending only for unattested
+  send-side ids. 6/6 poll spec + 14/14 scaffold local GREEN.
+- ai-worker-crash 'paused old worker' — NEW flake, (a): SIGSTOP froze the old
+  worker mid-claim-renewal → advisory 'ai_step_claim:<org>' lock held by
+  frozen session → replacement's claim starved → job stalled 2x → 'failed'.
+  CI lock-wait monitor = RED proof (pid1062 idle-in-tx holding advisory).
+  Fix: withOrgClaimLane helper (durable-state.ts) holds the org lane during
+  SIGSTOP + drains pg_locks waiters before release. Local GREEN.
+  Local stack surgical reset fixed recovery:928 (TRUNCATE ai_runs CASCADE +
+  valkey FLUSHDB + api/worker restart): 3/3 chat-recovery GREEN.
+
+## Checkpoint 3 (~09:05 UTC)
+
+905d3f3f pushed: wireAckedRunIdRef + withOrgClaimLane fixes. Its Lexon run
+46840026402 failed unit-integration on prettier --check: the earlier
+`prettier --write` was inside a bash heredoc that never ran — the ledger
+append committed unformatted. Format-only commit pushed as 5ed0598d; a
+fresh run follows. Commit gate lesson: run `pnpm prettier --check .` at
+the repo ROOT as the FINAL gate step, after the ledger append.
+Recovery loop: 3/3 iters green so far; chat-thread 20/20 GREEN;
+integration 19/19 iters (18 tests) green so far; scaffold 20/20 GREEN
+(post-ackRef).

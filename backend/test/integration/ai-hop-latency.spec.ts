@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { Queue } from 'bullmq';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
@@ -166,30 +167,31 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
   // hop: a run started while two earlier runs of the same organization still
   // execute is deferred by the two-slot organization permit (busyRetryMs plus
   // BullMQ delayed promotion), which is fairness backpressure, not queue hop.
-  const settled = new Map<string, Promise<void>>();
-  const settle = new Map<string, () => void>();
   let busyOutcomes = 0;
-  const finished = (outboxId: string) => {
-    let promise = settled.get(outboxId);
-    if (!promise) {
-      promise = new Promise<void>((resolve) => settle.set(outboxId, resolve));
-      settled.set(outboxId, promise);
-    }
-    return promise;
-  };
   for (const type of ['run.start.v1', 'run.advance.v1', 'run.resume.v1'])
     registry.register(type, {
       strategy: 'durable-step',
       handle: async (job, context) => {
         const result = await harness.execute(job, context);
         if (result.kind === 'busy') busyOutcomes++;
-        else {
-          finished(job.outboxId);
-          settle.get(job.outboxId)?.();
-        }
         return result;
       },
     });
+  // Wait on the job's observable BullMQ state, not a handler callback: a busy
+  // outcome re-delays the job (possibly until the step lease lapses) without
+  // ever resolving a per-job promise.
+  const jobs = new Queue('ai-interactive', {
+    connection: { url: services.valkey.queueUrl },
+    prefix,
+  });
+  const finished = async (outboxId: string) => {
+    await expect
+      .poll(async () => (await jobs.getJob(outboxId))?.getState(), {
+        interval: 100,
+        timeout: 10_000,
+      })
+      .toBe('completed');
+  };
   const dispatcher = new OutboxDispatcher(
     new OutboxRepository(database),
     new DispatcherSession(services.appUrl),
@@ -267,6 +269,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     abort.abort();
     await dispatcherTask;
     await consumer.close();
+    await jobs.close();
     await producer.close();
     await ai.close();
   }

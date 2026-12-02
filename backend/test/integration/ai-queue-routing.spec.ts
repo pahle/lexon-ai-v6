@@ -1171,9 +1171,14 @@ test('two held permits defer a third job for one organization while another orga
       ),
     );
     await Promise.all([twoAStarted, orgBStarted]);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // The deferred state is observable directly: poll the job while the held
+    // jobs' step leases are still live. A fixed sleep here can outlast a lease
+    // renewal stall and let the deferred job escape to 'completed' before the
+    // first poll runs.
     await expect
-      .poll(async () => (await queues[0]!.getJob(ids[2]!))?.getState())
+      .poll(async () => (await queues[0]!.getJob(ids[2]!))?.getState(), {
+        interval: 25,
+      })
       .toBe('delayed');
     expect(heldA).toBe(2);
     expect(thirdA).toBe(0);

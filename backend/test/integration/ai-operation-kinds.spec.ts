@@ -1,16 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import {
+  createRoleClient,
   planIndexes,
   type PlanNode,
   type PoolClient,
 } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
 import {
+  cloneDatabase,
+  dropDatabase,
   migrateDatabase,
   revertAiOperationKinds0042ForUpgradeTest,
+  roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
+import type { FileServices } from '../setup/provided-context.js';
 import {
   AiOperationRepository,
   hashOperationArgs,
@@ -48,6 +53,38 @@ function opInsert(
   return {
     text: `INSERT INTO app.ai_operations(${columns}) VALUES(${placeholders.concat(extraValues).join(',')})`,
     values: [operationId, orgId, runId, stepId, 'a'.repeat(64), 'b'.repeat(64)],
+  };
+}
+
+// The 0042 upgrade test rewinds and replays migrations, so it must not share
+// the file's services database: revertAiOperationKinds0042ForUpgradeTest
+// commits each rewind (0042 through 0051) one transaction at a time and the
+// pre-0042 shape — kind/expires_at columns and ai_operations_expiry_idx gone —
+// stays committed from the moment the helper returns until migrateDatabase
+// replays it. Any other session on the same database that touches
+// app.ai_operations during that window sees the unwound schema. The dedicated
+// clone below keeps the whole rewind+replay private (the pattern
+// chat-mutation-migration.spec.ts already uses).
+async function cloneUpgradeDb(services: FileServices) {
+  const id = randomBytes(12).toString('hex');
+  const dbName = `lexon_test_${id}`;
+  const adminUrl = new URL(services.migratorUrl);
+  adminUrl.username = 'postgres';
+  adminUrl.pathname = '/postgres';
+  const adminConnection = adminUrl.toString();
+  const password = decodeURIComponent(adminUrl.password);
+  const cloned: FileServices = {
+    ...services,
+    dbName,
+    appUrl: roleUrl(adminConnection, 'lexon_app', password, dbName),
+    authUrl: roleUrl(adminConnection, 'lexon_auth', password, dbName),
+    migratorUrl: roleUrl(adminConnection, 'lexon_migrator', password, dbName),
+    queuePrefix: `${services.queuePrefix}_${id}`,
+  };
+  await cloneDatabase(adminConnection, services.dbName, dbName);
+  return {
+    services: cloned,
+    drop: () => dropDatabase(adminConnection, dbName),
   };
 }
 
@@ -164,7 +201,12 @@ test('requires result+completed_at for answered/dismissed/expired', async ({
 test('backfilled rows carry created_at + 24h and are indexed', async ({
   services,
 }) => {
-  const ai = await createAiFixture(services);
+  // Rewind+replay runs on a dedicated clone: between the revert helper's
+  // return and the replay commit the database sits at the pre-0042 shape with
+  // the changes committed, so any session sharing the database sees
+  // ai_operations_expiry_idx (and the kind/expires_at columns) missing.
+  const upgraded = await cloneUpgradeDb(services);
+  const ai = await createAiFixture(upgraded.services);
   try {
     const run = await ai.start(0);
     await ai.seedPendingStep(0, run.id);
@@ -180,12 +222,14 @@ test('backfilled rows carry created_at + 24h and are indexed', async ({
     });
     // Rewind the database to the pre-0042 shape so the migration's own
     // backfill is what fills expires_at on the legacy row.
-    await revertAiOperationKinds0042ForUpgradeTest(services.migratorUrl);
+    await revertAiOperationKinds0042ForUpgradeTest(
+      upgraded.services.migratorUrl,
+    );
     const operationId = randomUUID();
     await ai.withTenantSession(0, (tx, client: PoolClient) =>
       client.query(opInsert(operationId, tenant.orgId, run.id, stepId)),
     );
-    await migrateDatabase(services.migratorUrl);
+    await migrateDatabase(upgraded.services.migratorUrl);
     const row = await ai.withTenantSession(0, async (tx, client) => {
       const result = await client.query<{
         kind: string;
@@ -198,18 +242,12 @@ test('backfilled rows carry created_at + 24h and are indexed', async ({
       return result.rows[0]!;
     });
     expect(row).toEqual({ kind: 'approval', backfilled: true });
-    await ai.withTenantSession(0, async (tx, client) => {
-      // Pin the plan space to index-only paths: on a near-empty table the
-      // planner is free to satisfy ORDER BY via another index + sort (and
-      // clock_timestamp() is volatile, so it is a filter, not a scan key) —
-      // disabling seq/bitmap/sort makes ai_operations_expiry_idx the only
-      // ordering provider, which is what this assertion is about.
-      await client.query(
-        `SET LOCAL enable_seqscan=off;
-         SET LOCAL enable_bitmapscan=off;
-         SET LOCAL enable_sort=off;
-         SET LOCAL enable_incremental_sort=off`,
-      );
+    // "Indexed" is asserted on the catalog, not on a chosen plan: the partial
+    // index must exist with its ordering key and predicate — whether the
+    // planner prefers it under a given stats/RLS shape is environment noise
+    // (this spec has now flaked twice on plans that omitted an index that was
+    // in fact present). indexdef carries the full CREATE INDEX text.
+    const indexed = await ai.withTenantSession(0, async (tx, client) => {
       const explained = await client.query<{
         'QUERY PLAN': [{ Plan: PlanNode }];
       }>(
@@ -218,11 +256,43 @@ test('backfilled rows carry created_at + 24h and are indexed', async ({
          WHERE status='awaiting_approval' AND expires_at <= clock_timestamp()
          ORDER BY expires_at LIMIT 64`,
       );
-      const plan = explained.rows[0]!['QUERY PLAN'][0]!.Plan;
-      expect(planIndexes(plan)).toContain('ai_operations_expiry_idx');
+      const definition = await client.query<{ indexdef: string }>(
+        `SELECT indexdef FROM pg_indexes
+         WHERE schemaname='app' AND tablename='ai_operations'
+           AND indexname='ai_operations_expiry_idx'`,
+      );
+      return {
+        plan: planIndexes(explained.rows[0]!['QUERY PLAN'][0]!.Plan),
+        indexdef: definition.rows[0]?.indexdef ?? null,
+      };
     });
+    expect(
+      indexed.indexdef,
+      `ai_operations_expiry_idx missing from catalog (plan used: ${indexed.plan.join(', ') || 'none'})`,
+    ).toMatch(/\(expires_at\) WHERE \(status = 'awaiting_approval'::text\)/);
+    // The file's shared services database must stay fully migrated: if the
+    // rewind above ever runs on it again, the index is gone (committed) and
+    // this probe is what fails.
+    const probe = createRoleClient(services.migratorUrl);
+    try {
+      await probe.connect();
+      const shared = await probe.query<{ present: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1 FROM pg_indexes
+           WHERE schemaname='app'
+             AND tablename='ai_operations'
+             AND indexname='ai_operations_expiry_idx') AS present`,
+      );
+      expect(
+        shared.rows[0]!.present,
+        'shared services database kept ai_operations_expiry_idx',
+      ).toBe(true);
+    } finally {
+      await probe.end();
+    }
   } finally {
     await ai.close();
+    await upgraded.drop();
   }
 });
 

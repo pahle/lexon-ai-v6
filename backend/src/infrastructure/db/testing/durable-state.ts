@@ -86,6 +86,52 @@ export async function durableOperationsForRun(
   }
 }
 
+/**
+ * Runs `fn` while holding the org's `ai_step_claim` advisory lane lock.
+ * Freezing a worker (SIGSTOP) mid claim transaction would leave the lane held
+ * by a dead session and starve every other worker's claim; holding the lane
+ * first forces quiescence, and `otherClients` reports sessions still holding
+ * or requesting the key so the caller can drain queued renewals before the
+ * lock is released.
+ */
+export async function withOrgClaimLane<T>(
+  migratorUrl: string,
+  orgId: string,
+  fn: (otherClients: () => Promise<number>) => Promise<T>,
+): Promise<T> {
+  const pool = new Pool({ connectionString: migratorUrl, max: 1 });
+  const key = `lexon.ai_step_claim:${orgId}`;
+  try {
+    await pool.query(`SELECT pg_advisory_lock(hashtextextended($1::text, 0))`, [
+      key,
+    ]);
+    try {
+      return await fn(async () => {
+        const { rows } = await pool.query<{ n: number }>(
+          `SELECT count(*)::int AS n
+             FROM pg_locks l
+            WHERE l.locktype = 'advisory'
+              AND l.objsubid = 1
+              AND ((l.classid::bigint << 32) | l.objid::bigint)
+                  = hashtextextended($1::text, 0)
+              AND l.pid <> pg_backend_pid()
+              AND l.database = (
+                SELECT oid FROM pg_database WHERE datname = current_database())`,
+          [key],
+        );
+        return rows[0]!.n;
+      });
+    } finally {
+      await pool.query(
+        `SELECT pg_advisory_unlock(hashtextextended($1::text, 0))`,
+        [key],
+      );
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
 /** Same read for an ai_steps row under the initiator-invisible chain. */
 export async function durableStepState(
   migratorUrl: string,
