@@ -711,6 +711,34 @@ relaxed.
   in the spec (`:373`, `:418`, `:700`, `:991`) now poll the persisted
   record with the same `toMatch` assertion; if the stream is truly dead
   the poll still fails on timeout.
+- `ai-hop-latency.spec.ts:102` — third occurrence, now as a 30 s
+  `testTimeout` expiry rather than the earlier `busyOutcomes=1` assertion.
+  Run
+  [46789679526](https://github.com/pahle/lexon-ai-v6/actions/runs/46789679526)
+  (`b2967b45`, ~02:03 UTC). Mechanism: the spec runs 21 sequential
+  commit-ready→claim samples and awaits `finished(outboxId)` after each
+  claim; a `busy` handler outcome does **not** resolve `finished`
+  (`:185-189`), so a busy round costs the full retry cycle
+  (`busyRetryMs` + BullMQ delayed promotion) before the loop advances.
+  Each sample also serializes on the previous sample's permit release,
+  which lags the handler return — so under contention even a few busy
+  rounds push the sequential loop past the 30 s cap. Three occurrences in
+  one day vs zero recorded before; the assertion suite itself is not the
+  right knob — whether the spec's timeout should widen or the busy-drain
+  should be acknowledged in the wait is an owner call.
+- `chat-thread.spec.ts:493` — "edits a user turn, regenerates an
+  assistant sibling, and restores branch selection after reload": the
+  "Previous branch" picker never rendered within 10 s
+  (`element(s) not found`). Same run `46789679526` (`b2967b45`,
+  compose-e2e 2/3, ~01:58 UTC). The attached tree-poll forensic log
+  shows `terminal {sdkRunIsActive:true}` at failure — a terminal tree
+  response landed while the regenerate SSE was still open, the same
+  canonical-terminal-vs-active-stream window as `chat-scaffold:1021`
+  (reconcile → `stopStuckStream` → `invalidateActiveRunStream` kills the
+  new stream before the sibling's `branchCount=2` state is reconciled).
+  Occurrence 1 on the production path — recorded pending a dedicated
+  root-cause; if it recurs in a normal window the window-fixture framing
+  no longer applies and this is a real product-side ordering bug.
 - `chat-sse-load` both specs red on `6632e420` — run
   [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647):
   `chat-sse-load.spec.ts:724` assertion failure inside the :415 spec and
