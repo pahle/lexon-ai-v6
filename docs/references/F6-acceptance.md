@@ -1010,3 +1010,30 @@ Post-merge + rebase failures, all classified:
   Prior branch run 46776363527 failed same signature (zero admitted at
   an earlier stage). f6-projects passed same test at 46849349025.
   Infra-capacity class, not the PR's SSE change.
+
+## Checkpoint 6 (~10:20 UTC)
+
+Owner decisions applied:
+
+- search-benchmark budget UNCHANGED (block<1000, warn>=500, F4 R39-R41);
+  isolated evidence layer — failure does not block #126. Mandatory run:
+  one on the final #92 head; if that fails, stop for owner.
+- #128 (ai-hop-latency durable-run wait) MERGED to f6-projects (bfc40ac1).
+- #126 S2 is NOT infra-class yet: failed 3 of last 4 (46683421791 480/500;
+  46776363527 :772 sequenceAfter[1] silent held stream; 46849853547 0/500
+  Caddy OOM exit 137 / mem_limit 64m) while f6-projects passed S2 in the
+  same windows. Caddy OOM evidence: diagnostic.json containers.caddy
+  {running:false, oomKilled:true, exitCode:137}; API counters clean
+  (3737+3718 renewals, 500 auth txns, 500 normal closes, 0 evicted).
+  Paired S2 dispatches in flight: pair1 base 46860652127 / pr 46860659345,
+  pair3 46860678954 / 46860685598 queued (pair2 cancelled by queue
+  supersede); +1 pair to dispatch after pair1. Report admitted, peak,
+  close reasons, renewals, :772 sequence counters per run.
+- 57P01 teardown defect fixed on branch f6-drop-teardown-drain (PR #129):
+  dropDatabase polls pg_stat_activity ≤10s for surviving backends before
+  DROP WITH (FORCE); ignoreTeardownTermination(pool) attaches a
+  57P01-only-tolerant per-client error handler (ai-fixture migrator pool +
+  durable-state pools). RED: drop-database.spec.ts holds a client open —
+  old code kills it (57P01 flag + 'Connection terminated unexpectedly'
+  uncaught, matching CI); new code drains then drops. Local GREEN;
+  consumers ai-worker-crash + ai-hop-latency 7/7 green.
