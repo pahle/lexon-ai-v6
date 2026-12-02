@@ -12,7 +12,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { authenticateApi } from './identity-support.js';
-import { containerId, descriptor, docker } from './runtime-support.js';
+import {
+  cgroupPeakMemoryBytes,
+  containerId,
+  descriptor,
+  docker,
+} from './runtime-support.js';
 import {
   buildBurstResult,
   classifySlots,
@@ -212,6 +217,7 @@ test('S2 burst: 500 distinct users are all admitted at the Compose limits', asyn
   const api = await containerId('api');
   const worker = await containerId('ai-worker');
   const postgres = await containerId('postgres');
+  const caddy = await containerId('caddy').catch(() => undefined);
   await expect
     .poll(() => control(api, { op: 'ready' }).catch(() => null), {
       timeout: 30000,
@@ -401,6 +407,9 @@ test('S2 burst: 500 distinct users are all admitted at the Compose limits', asyn
       closeSums,
       replay: { attaches: 0, drainSeconds: null as number | null, note: '' },
       results,
+      // cgroup memory.peak — the kernel high-water mark for the proxy; the
+      // amd64 headroom verdict for the 128m limit reads this, not a sampler.
+      caddyPeakMemoryBytes: null as number | null,
     };
     const writeEvidence = () =>
       writeFile(
@@ -543,6 +552,8 @@ test('S2 burst: 500 distinct users are all admitted at the Compose limits', asyn
     }
 
     // The measured numbers are final here; record them before the replay.
+    if (caddy !== undefined)
+      evidence.caddyPeakMemoryBytes = await cgroupPeakMemoryBytes(caddy);
     await writeEvidence();
     for (const result of results) {
       expect(result.admitted, `${result.mode} admitted`).toBe(options.clients);

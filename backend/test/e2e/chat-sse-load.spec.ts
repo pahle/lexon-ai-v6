@@ -15,7 +15,12 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { readContainerImages } from '../../../scripts/container-images.mjs';
 import { authenticateApi } from './identity-support.js';
-import { containerId, descriptor, docker } from './runtime-support.js';
+import {
+  cgroupPeakMemoryBytes,
+  containerId,
+  descriptor,
+  docker,
+} from './runtime-support.js';
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
@@ -350,11 +355,14 @@ async function dockerState(container: string) {
       !Number.isSafeInteger(Number(restartCount))
     )
       return { available: false };
+    const peakMemoryBytes =
+      running === 'true' ? await cgroupPeakMemoryBytes(container) : null;
     return {
       running: running === 'true',
       oomKilled: oomKilled === 'true',
       exitCode: Number(exitCode),
       restartCount: Number(restartCount),
+      peakMemoryBytes,
     };
   } catch {
     return { available: false };
