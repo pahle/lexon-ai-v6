@@ -312,6 +312,7 @@ function validateAndBuild(observations) {
         'loadToolMemoryBytes',
         'loadToolCpuMicros',
         'valkeyClientsByPurpose',
+        'closeReasons',
       ],
       bound,
     );
@@ -359,6 +360,22 @@ function validateAndBuild(observations) {
       oneSubscriberBaseline.readerConnections,
       `${bound}.valkeyClientsByPurpose`,
     );
+    // The plateau holds every admitted stream until close-runs — any close
+    // counter change during it means a shed, the property the old
+    // minRequestDurationMs proxy tried (and failed) to measure.
+    const closeReasons = record(
+      sample.closeReasons,
+      ['evicted', 'revoked', 'slowClient', 'shutdown', 'normal'],
+      `${bound}.closeReasons`,
+    );
+    for (const reason of Object.keys(closeReasons)) {
+      integer(closeReasons[reason], 0, `${bound}.closeReasons.${reason}`);
+      equal(
+        closeReasons[reason],
+        plateauSamples[0].closeReasons[reason],
+        `${bound}.closeReasons.${reason}`,
+      );
+    }
   }
   const plateauDurationMs =
     plateauSamples.at(-1).elapsedMs - plateauSamples[0].elapsedMs;
@@ -501,6 +518,7 @@ function validateAndBuild(observations) {
     plateauSamples: plateauSamples.map((sample) => ({
       ...sample,
       valkeyClientsByPurpose: { ...sample.valkeyClientsByPurpose },
+      closeReasons: { ...sample.closeReasons },
     })),
     k6: { ...k6 },
     worker: {

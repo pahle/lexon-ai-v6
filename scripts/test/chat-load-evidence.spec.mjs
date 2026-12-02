@@ -153,6 +153,12 @@ test('invalid load observations reject and still tear down the owned stack', asy
       },
     ],
     [
+      'a stream shed during the plateau',
+      (value) => {
+        value.plateauSamples[4].closeReasons.revoked = 1;
+      },
+    ],
+    [
       'growth in an additional fixed Valkey purpose',
       (value) => {
         addAdditionalPurposeCounts(value);

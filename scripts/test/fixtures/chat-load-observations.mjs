@@ -63,6 +63,13 @@ export const SYNTHETIC_OBSERVATIONS = {
       limiter: 1,
       control: 1,
     },
+    closeReasons: {
+      evicted: 0,
+      revoked: 0,
+      slowClient: 0,
+      shutdown: 0,
+      normal: 0,
+    },
   })),
   k6: {
     vus: 500,
