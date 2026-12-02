@@ -711,6 +711,16 @@ relaxed.
   in the spec (`:373`, `:418`, `:700`, `:991`) now poll the persisted
   record with the same `toMatch` assertion; if the stream is truly dead
   the poll still fails on timeout.
+- `ai-queue-routing.spec.ts:1177` — "two held permits defer a third job":
+  the poll saw `completed` instead of `delayed` (run `46796675278`
+  attempt 2, `4b15eb32`, ~03:18 UTC). Timing structure: the consumer runs
+  `interactiveConcurrency:4` with `stepLeaseMs:300` and `busyRetryMs:100`;
+  the spec sleeps 400 ms after `twoAStarted+orgBStarted` before polling —
+  past the held jobs' 300 ms lease horizon, so job 3's 100 ms busy retry
+  can land a claim once a lease lapses and complete instead of sitting in
+  `delayed`. Occurrence 1; a knife-edge by construction that contention
+  tips — recorded pending recurrence, same capacity-timing family as
+  `ai-hop-latency`.
 - `unit-integration` cancelled at the 20-min job cap a second time — run
   [46796675278](https://github.com/pahle/lexon-ai-v6/actions/runs/46796675278)
   (`4b15eb32`, 02:39:35→02:59:54 UTC, ~6 min setup before the first test).
