@@ -1212,3 +1212,68 @@ assertion, no sleep.
 
 All three root causes land in one PR into f6-projects; ledger
 checkpoint 7 commits inside it.
+
+### chat-thread:493 mechanism 2 (run 46894389965, #130 head 1cff0909)
+
+compose-e2e 2/3 on the fix head FAILED the same spec at :493
+('Previous branch' never visible). Tree-poll trace: poll loop SURVIVED
+(fix verified — fetch continued), terminal tree landed, reconcile ran
+(before:4 after:4, branchChangedDuringStop:true). Mechanism: the
+regenerate POST raced the edit run's ~1s settle/stop window —
+`chat.stop()` aborted the REGENERATE's in-flight send (SDK activeResponse),
+`invalidateActiveRunStream` killed its stream, and the unconditional
+`setServerActiveRunId(undefined)`/`syncActiveRun(undefined)` clears
+dropped its arm → DOM showed the streamed sibling briefly (:484-491
+asserts passed) then reverted to the 4-message tree, and no poll line
+ever fired for it. The `wireRunPending` guard evaluates once at entry
+on the stale closure id — it cannot see a mid-window arm.
+
+Fix (commit 6e2bdb1e): `serverActiveRunIdRef` mirrors the armed id at
+every arm site (handleRunId, activeRun effect, refreshTree re-arm);
+the terminal pass captures `terminalRunId` and `armedRunSuperseded()`
+gates `isActive` + the invalidate+stop inside `stop:`, and bails before
+post-stop cleanup + reconcile when superseded — the new run's own
+terminal pass reconciles later. Residual window: a send whose POST has
+not yet armed (mutation not returned) is indistinguishable from a
+stuck old stream — narrower than the observed window.
+
+RED evidence: the CI trace itself (branchChangedDuringStop:true + DOM
+revert + zero post-click polls). Local 20/20 GREEN was BEFORE the
+second mechanism surfaced; CI provided the discriminating venue.
+
+### S2 hardening findings (checkpoint 8a, PR #131 head e2d77cca)
+
+(a) Caddy RSS: measured on a passing LOCAL run of the 500-conn hub
+test (lexon-e2e-373f44bb84d3bbba, full ramp + 32s plateau, docker
+stats every 2s): peak 60.35MiB. The 64m limit (67.1MiB) left 9.7% —
+amd64 CI + variance OOMed it (46849853547: oomKilled, exit 137).
+Set 128m = 2.1x measured peak. docker-compose.yml is the LOCAL dev
+stack (LEX-ARC-001 §3.4) — no production compose affected.
+
+(b) :816 reasoning: NOTHING defines 30s. k6 ramps 500 VUs over 30s;
+the plateau holds ~32s from observed-admission; close-runs ends every
+stream. minRequestDurationMs <30s proves only late VU starts (k6
+scheduler skew; pass run min 33.44s vs fails 29.34s/29.47s). Fix: drop
+the duration assert; assert plateau closeReasons unchanged
+(per-sample capture) — the intended property (zero closes before
+close-runs) directly.
+
+(c) Admission breakdown (46860678954 base 315/500; 46863201743 PR
+314/500): authTransactions 500/500 OK, 94%+ <500ms — auth NOT the
+bottleneck. connect.entered=500. preServiceGetEvents OtherError → 5xx
+(66 / 27; tenantTransaction.otherErrors 67 / 29, zero timeouts).
+Post-admission sheds: closeReasons.revoked 119 / 159. ~180 requests
+in-flight at the 50s horizon. safeErrorCategory drops the underlying
+error message for OtherError — diagnosability gap. Count/window NOT
+relaxed.
+
+20x chat-thread:376/:493 LOCAL: 20/20 GREEN (3.8m, sequential,
+one-worker, full compose stack).
+
+OUTSTANDING: #130 CI re-verification on 6e2bdb1e (in flight);
+#126 needs unit-integration+compose green on 7f1a5132 then merge
+(exception: chat-sse-load + search-benchmark may stay red);
+S2 #131 dispatches — run 1 (push-triggered 46896369785) + queued
+46896471378, then 1 more serial dispatch → need 3 consecutive green;
+then f6-projects green head → gh pr checks 92 → benchmark on #92 head
+→ delete tmp-s2-baseline-807eae84 (local+remote).
