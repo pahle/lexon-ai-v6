@@ -630,3 +630,36 @@ the last 20 admissions were still queued on the 10-connection auth pool.
 The capacity question (pool sizing vs the burst window) is an owner call;
 per directive it is recorded here whether or not the spec window is
 relaxed.
+
+- `chat-scaffold.spec.tsx:1021` "keeps the edited answer as a regenerate
+  sibling" — `previousBranch().disabled` was `false` (the regenerate run
+  ended early). Run
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  attempt 1 and the unit-integration rerun attempt (`18e37975`) — two
+  occurrences, both in elevated-runner windows. Root cause
+  (test-isolation defect): the tree poll loop is `enabled`-gated on an
+  active run, but a `client.get` issued inside the enable→disable commit
+  gap (or by an explicit `refreshNow`) can be answered with the pre-POST
+  'edited' terminal tree _after_ the regenerate stream activates; the
+  canonical terminal path then runs `stopStuckStream` and —
+  unconditionally — `transport.invalidateActiveRunStream()`, killing the
+  new stream (`thread.isRunning` → false → picker enabled). Locally the
+  400 ms focus pump supersedes the stale reconcile mid-grace
+  (`isActive()` includes `!signal.aborted`), so the race only survives
+  when contention stalls the pump past the 1 s settle grace. Fixed on
+  `f6-test-window-hardening`: once the regenerate is armed, post-flag
+  poll responses wait on `regeneratedRefreshGate` and resolve with the
+  current state (the 'regenerated' tree), and a 100 ms drain lets
+  in-flight 'edited' reconciles finish before the click — no stale
+  terminal response can reach the new run.
+- `chat-sse-load.spec.ts:772` — `sequenceAfter[1] > sequenceBefore[1]`:
+  the second held run's stream did not advance after `release-prefix`.
+  Run
+  [46776363527](https://github.com/pahle/lexon-ai-v6/actions/runs/46776363527)
+  (`3c7153e0`, post-00:00 UTC window). The eviction fix held: 500/500
+  admitted both modes, **zero evictions**, all closes `clientAbort`
+  teardown; `poolWaitP95` 4449 ms ramp / 7900 ms burst, `poolWaitingMax`
+  367/473, 27 908 renewals all succeeded. Under the same auth-pool
+  saturation the `streamInspector` cursor for a held run can lag the
+  released prefix — distinct assertion, same pool-pressure source;
+  recorded for the owner, not yet root-caused.

@@ -847,6 +847,7 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
   const regeneratedRefreshGate = new Promise<void>((resolve) => {
     releaseRegeneratedRefresh = resolve;
   });
+  let holdEditedGets = false;
   let editStarted = false;
   let regenerationStarted = false;
   let editTerminalRefreshes = 0;
@@ -856,7 +857,14 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
       if (!editStarted) return makeTree('initial');
       if (!regenerationStarted) {
         editTerminalRefreshes += 1;
-        return makeTree('edited');
+        // Once the regenerate is armed, a poll answered with the pre-POST
+        // 'edited' tree must not reach the runtime: a canonical terminal
+        // reconcile landing while the new run is streaming ends it early
+        // (the :1021 picker-disabled assertion on runs 46683367395 and the
+        // f6-projects rerun of 18e37975). Held polls resolve with the state
+        // current at release — the regenerated terminal tree.
+        if (holdEditedGets) await regeneratedRefreshGate;
+        return makeTree(regenerationStarted ? 'regenerated' : 'edited');
       }
       regeneratedTerminalRefreshes += 1;
       await regeneratedRefreshGate;
@@ -994,6 +1002,13 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
       );
     await vi.waitFor(() => expect(regenerate()?.disabled).toBe(false), {
       timeout: 2500,
+    });
+    // Gate every later poll response on the refresh gate and let any 'edited'
+    // reconcile already in flight finish before the click, so no stale
+    // terminal tree can reach the new run.
+    holdEditedGets = true;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
     });
     await act(async () => regenerate()!.click());
     await vi.waitFor(
