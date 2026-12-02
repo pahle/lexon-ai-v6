@@ -1449,6 +1449,20 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 22 (~20:55Z) — stack boot in progress
+
+Fresh e2e stack booting in background shell 'stackboot' (log
+/tmp/f6-stack-boot.log): `cd backend && LEXON_E2E_KEEP=1 node
+../scripts/e2e.mjs --package backend test/e2e/chat-thread.spec.ts -g
+'restores branch selection' --project=chat-browser`. Old stale stack
+containers removed (explicit lexon-e2e-d4e5dda737199846 name filter,
+within owner docker rules). Once up: run chat-thread:376/:493 20x via
+direct playwright against the kept stack under parallel load; report
+counts. CI Lexon run 46955776776 on 7ab2bbd5 in progress — check
+`gh run view 46955776776`. Checkpoint 21 committed (f72-locale head =
+7ab2bbd5 + ledger commit on top, unpushed ledger-only commit — push
+with next code change or ammend-free as-is).
+
 ### Checkpoint 21 (~20:50Z) — report sent, state of all tracks
 
 REPORT SENT: /tmp/lexon-impl/report-20261202T194735Z.md (tmux notified).
