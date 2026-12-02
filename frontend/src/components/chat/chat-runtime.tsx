@@ -261,6 +261,17 @@ function ChatRuntimeSession({
   const [wireRunAttested, setWireRunAttested] = useState(
     () => findActiveRun(tree) !== undefined,
   );
+  // The armed run's identity mirrored synchronously: a send or regenerate
+  // can arm a new run inside the terminal stop/settle window, where the
+  // closure's state snapshot still holds the terminalized run — clearing
+  // or invalidating on that stale view kills the new run's stream and
+  // drops its arm (chat-thread:493 on run 46894389965 — the streamed
+  // regenerate sibling vanished mid-stop and the poll loop died).
+  const serverActiveRunIdRef = useRef<string | undefined>(serverActiveRunId);
+  const armServerActiveRunId = useCallback((next: string | undefined) => {
+    serverActiveRunIdRef.current = next;
+    setServerActiveRunId(next);
+  }, []);
   const [selectionSaveFailed, setSelectionSaveFailed] = useState(false);
   const [leafStore] = useState(() => createLeafStore(tree.viewedLeafId));
   const onRunIdRef = useRef(onRunId);
@@ -285,11 +296,14 @@ function ChatRuntimeSession({
     onStopReadyRef.current = onStopReady;
   }, [onStopReady]);
 
-  const handleRunId = useCallback((nextRunId: string | undefined) => {
-    setRunId(nextRunId);
-    setServerActiveRunId(nextRunId);
-    onRunIdRef.current?.(nextRunId);
-  }, []);
+  const handleRunId = useCallback(
+    (nextRunId: string | undefined) => {
+      setRunId(nextRunId);
+      armServerActiveRunId(nextRunId);
+      onRunIdRef.current?.(nextRunId);
+    },
+    [armServerActiveRunId],
+  );
   const client = useMemo(() => createChatClient({ baseUrl: '/api' }), []);
   const activeRun = findActiveRun(tree);
   // The operation store merges wire events, snapshot/operation summaries,
@@ -409,7 +423,7 @@ function ChatRuntimeSession({
     transport.syncActiveRun(activeRun?.runId);
     if (activeRun) {
       wireAckedRunIdRef.current = activeRun.runId;
-      setServerActiveRunId(activeRun.runId);
+      armServerActiveRunId(activeRun.runId);
       setRunId(activeRun.runId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed to the run id only; activeRun is rebuilt from the tree each render
@@ -461,7 +475,7 @@ function ChatRuntimeSession({
       });
       if (freshRun) {
         wireAckedRunIdRef.current = freshRun.runId;
-        setServerActiveRunId(freshRun.runId);
+        armServerActiveRunId(freshRun.runId);
         setRunId(freshRun.runId);
         transport.syncActiveRun(freshRun.runId);
         // A regenerate racing the leaf switch leaves the streamed answer
@@ -528,15 +542,25 @@ function ChatRuntimeSession({
           });
           return { etag: result.etag };
         }
+        // The run this terminal pass is processing. A send or regenerate
+        // can arm a different run inside the settle grace / stop window —
+        // the pending guard evaluated once at entry cannot see it — and
+        // every step below (stop, invalidate, clears, the reconcile import)
+        // must stay scoped to the run that actually terminalized.
+        const terminalRunId = serverActiveRunId;
+        const armedRunSuperseded = () =>
+          serverActiveRunIdRef.current !== terminalRunId;
         if (sdkRunIsActive) {
           const stopStartedAt = Date.now();
           const stopOutcome = await stopStuckStream({
             stop: () => {
+              if (armedRunSuperseded()) return;
               transport.invalidateActiveRunStream();
               return chat.stop();
             },
             isActive: () =>
               !signal.aborted &&
+              !armedRunSuperseded() &&
               (chatStatusRef.current === 'submitted' ||
                 chatStatusRef.current === 'streaming'),
             settleGraceMs: STREAM_SETTLE_GRACE_MS,
@@ -546,6 +570,18 @@ function ChatRuntimeSession({
             outcome: stopOutcome,
             durationMs: Date.now() - stopStartedAt,
           });
+        }
+        // A send armed a new run mid-stop: this pass's tree is not
+        // authoritative for it — invalidating kills its stream, clearing
+        // drops its arm so the poll loop dies, and importing the stale
+        // reconcile evicts its streamed sibling (chat-thread:493 on run
+        // 46894389965). The new run's own terminal pass reconciles later.
+        if (armedRunSuperseded()) {
+          debugTreePoll('superseded', {
+            terminalRunId: terminalRunId ?? null,
+            armed: serverActiveRunIdRef.current ?? null,
+          });
+          return { etag: result.etag };
         }
         // Post-grace cleanup for the paths that skipped the stop block (the
         // stream settled on its own or was never the SDK's problem): stale
@@ -559,7 +595,7 @@ function ChatRuntimeSession({
         // next pass even when this refresh is superseded mid-stop, so the
         // cleanup cannot wait for the reconcile.
         wireAckedRunIdRef.current = undefined;
-        setServerActiveRunId(undefined);
+        armServerActiveRunId(undefined);
         setRunId(undefined);
         transport.syncActiveRun(undefined);
         if (signal.aborted) {
