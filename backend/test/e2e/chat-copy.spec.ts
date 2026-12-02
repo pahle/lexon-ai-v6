@@ -49,13 +49,17 @@ test('copy failure shows the alert state, then the next click recovers', async (
     name: 'Could not copy. Try again',
   });
   await expect(failed).toBeVisible();
-  // A single hover can land before the tooltip trigger's listeners are ready;
-  // re-hover until the open state is observable instead of waiting once.
+  // The pointer is already inside the button after the click above, so
+  // hover() alone cannot re-fire pointerenter once the click-hover's
+  // tooltip has closed (chat-copy:21/:57 on run 46812406550: ten seconds of
+  // hover() at the same point produced no open). Leave the trigger first so
+  // each iteration is a real boundary crossing, then read the open state.
   const tooltip = page
     .locator('[data-slot="tooltip-content"]')
     .getByText('Could not copy', { exact: true });
   await expect
     .poll(async () => {
+      await page.mouse.move(0, 0);
       await failed.hover();
       return tooltip.isVisible();
     })

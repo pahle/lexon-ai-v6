@@ -1135,6 +1135,352 @@ it(
   },
 );
 
+it('treats a terminal tree as authoritative once it carries the send run message alongside older messages', async () => {
+  // The pending guard asks the tree for an assistant message stamped with
+  // serverActiveRunId; older sibling/parent rows carry different run ids, so
+  // only the post-commit shape ends the pending state and lets the terminal
+  // reconcile run while the stream is still open.
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const rootUserId = '22222222-2222-4222-8222-222222222222';
+  const originalAnswerId = '33333333-3333-4333-8333-333333333333';
+  const editedAnswerId = '55555555-5555-4555-8555-555555555555';
+  const regeneratedAnswerId = '66666666-6666-4666-8666-666666666666';
+  const editedRunId = '99999999-9999-4999-8999-999999999999';
+  const regeneratedRunId = '77777777-7777-4777-8777-777777777777';
+  let editedUserId: string | undefined;
+  const makeTree = (state: 'initial' | 'edited' | 'terminal'): ChatTree => ({
+    id: chatId,
+    title: 'Wire pending fixture',
+    messages: [
+      {
+        id: rootUserId,
+        role: 'user' as const,
+        parentId: null,
+        text: 'Original question',
+        effort: 'high' as const,
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: originalAnswerId,
+        role: 'assistant' as const,
+        parentId: rootUserId,
+        runId: '88888888-8888-4888-8888-888888888888',
+        text: 'Original answer',
+        status: 'completed' as const,
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      ...(state === 'initial'
+        ? []
+        : (() => {
+            if (!editedUserId)
+              throw new Error('The edited user message ID is missing.');
+            return [
+              {
+                id: editedUserId,
+                role: 'user' as const,
+                parentId: null,
+                text: 'Edited question',
+                effort: 'high' as const,
+                createdAt: '2026-11-11T00:00:02.000Z',
+              },
+              {
+                id: editedAnswerId,
+                role: 'assistant' as const,
+                parentId: editedUserId,
+                runId: editedRunId,
+                text: 'Edited answer',
+                status: 'completed' as const,
+                reasoningSummary: null,
+                reasoningDurationMs: null,
+                feedback: null,
+                operations: [],
+                createdAt: '2026-11-11T00:00:03.000Z',
+              },
+            ];
+          })()),
+      ...(state !== 'terminal'
+        ? []
+        : (() => {
+            if (!editedUserId)
+              throw new Error('The edited user message ID is missing.');
+            return [
+              {
+                id: regeneratedAnswerId,
+                role: 'assistant' as const,
+                parentId: editedUserId,
+                runId: regeneratedRunId,
+                text: 'Regenerated answer',
+                status: 'completed' as const,
+                reasoningSummary: null,
+                reasoningDurationMs: null,
+                feedback: null,
+                operations: [],
+                createdAt: '2026-11-11T00:00:04.000Z',
+              },
+            ];
+          })()),
+    ],
+    viewedLeafId:
+      state === 'initial'
+        ? originalAnswerId
+        : state === 'terminal'
+          ? regeneratedAnswerId
+          : editedAnswerId,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:04.000Z',
+  });
+  let editStarted = false;
+  let regenerationStarted = false;
+  // Unlike the pre-commit test the wire commits mid-stream: the flag flips
+  // while the regenerate response is still open, so the next poll returns
+  // the run's own message among the older rows.
+  let runVisibleInTree = false;
+  const client = {
+    get: vi.fn(async () => {
+      if (!editStarted) return makeTree('initial');
+      if (!regenerationStarted || !runVisibleInTree) return makeTree('edited');
+      return makeTree('terminal');
+    }),
+  };
+  const encoder = new TextEncoder();
+  const originalFetch = globalThis.fetch;
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (
+      url.endsWith(`/messages/${rootUserId}/edit`) &&
+      init?.method === 'POST'
+    ) {
+      const request = JSON.parse(String(init.body)) as {
+        readonly newMessageId: string;
+      };
+      editedUserId = request.newMessageId;
+      editStarted = true;
+      return Response.json(
+        {
+          chatId,
+          userMessageId: editedUserId,
+          assistantMessageId: editedAnswerId,
+          runId: editedRunId,
+        },
+        { status: 201 },
+      );
+    }
+    if (
+      url.endsWith(`/messages/${editedAnswerId}/regenerate`) &&
+      init?.method === 'POST'
+    ) {
+      regenerationStarted = true;
+      return Response.json(
+        {
+          chatId,
+          userMessageId: editedUserId,
+          assistantMessageId: regeneratedAnswerId,
+          runId: regeneratedRunId,
+        },
+        { status: 201 },
+      );
+    }
+    if (url.endsWith(`/runs/${editedRunId}/events`)) {
+      const frames = [
+        {
+          version: 1,
+          type: 'start',
+          runId: editedRunId,
+          messageId: editedAnswerId,
+        },
+        {
+          version: 1,
+          type: 'text-start',
+          runId: editedRunId,
+          id: 'edited-answer-text',
+        },
+        {
+          version: 1,
+          type: 'text-delta',
+          runId: editedRunId,
+          id: 'edited-answer-text',
+          delta: 'Edited answer',
+        },
+        {
+          version: 1,
+          type: 'text-end',
+          runId: editedRunId,
+          id: 'edited-answer-text',
+        },
+        {
+          version: 1,
+          type: 'status',
+          runId: editedRunId,
+          status: 'completed',
+        },
+        { version: 1, type: 'finish', runId: editedRunId },
+      ];
+      return new Response(
+        frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
+        {
+          headers: {
+            'content-type': 'text/event-stream',
+            'x-lexon-stream-recovery-result': 'snapshot',
+          },
+        },
+      );
+    }
+    if (url.endsWith(`/runs/${regeneratedRunId}/events`)) {
+      const prefixFrames = [
+        {
+          version: 1,
+          type: 'start',
+          runId: regeneratedRunId,
+          messageId: regeneratedAnswerId,
+        },
+        {
+          version: 1,
+          type: 'text-start',
+          runId: regeneratedRunId,
+          id: 'regenerated-answer-text',
+        },
+        {
+          version: 1,
+          type: 'text-delta',
+          runId: regeneratedRunId,
+          id: 'regenerated-answer-text',
+          delta: 'Regenerated draft',
+        },
+      ];
+      const tailFrames = [
+        {
+          version: 1,
+          type: 'text-end',
+          runId: regeneratedRunId,
+          id: 'regenerated-answer-text',
+        },
+        {
+          version: 1,
+          type: 'status',
+          runId: regeneratedRunId,
+          status: 'completed',
+        },
+        { version: 1, type: 'finish', runId: regeneratedRunId },
+      ];
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const frame of prefixFrames)
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+            );
+          // The run commits well before its stream finishes: the ~1 s poll
+          // then serves 'terminal', and the settle+reconcile must import the
+          // canonical answer while the tail is still in flight.
+          setTimeout(() => {
+            runVisibleInTree = true;
+          }, 1200);
+          setTimeout(() => {
+            try {
+              for (const frame of tailFrames)
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+                );
+              controller.close();
+            } catch {
+              // The stream was cancelled mid-hold.
+            }
+          }, 4000);
+        },
+      });
+      return new Response(body, {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'snapshot',
+        },
+      });
+    }
+    if (url.endsWith('/viewed-leaf') && init?.method === 'PUT')
+      return new Response(null, { status: 204 });
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  vi.stubGlobal('fetch', fetch);
+  const view = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChatView
+        chatId={chatId}
+        client={chatGetEnvelope(client) as never}
+        actorScope="tenant-1:user-1"
+        displayName="Ada"
+        orgId="tenant-1"
+        userId="user-1"
+      />
+    </QueryClientProvider>,
+  );
+
+  try {
+    await vi.waitFor(() =>
+      expect(view.container.textContent).toContain('Original answer'),
+    );
+
+    const originalUser = view.container.querySelector(
+      `[data-message-id="${rootUserId}"]`,
+    );
+    const editButton = originalUser?.querySelector<HTMLButtonElement>(
+      '[aria-label="Edit message"]',
+    );
+    if (!editButton)
+      throw new Error('The original user edit control is missing.');
+    await act(async () => editButton.click());
+    const editInput = view.container.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Edit message input"]',
+    );
+    if (!editInput) throw new Error('The edit message input is missing.');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(editInput, 'Edited question');
+      editInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const sendEdit = view.container.querySelector<HTMLButtonElement>(
+      '[aria-label="Save"]',
+    );
+    if (!sendEdit) throw new Error('The send edit control is missing.');
+    await act(async () => sendEdit.click());
+    await vi.waitFor(() =>
+      expect(view.container.textContent).toContain('Edited answer'),
+    );
+
+    const regenerate = view.container
+      .querySelector(`[data-message-id="${editedAnswerId}"]`)
+      ?.querySelector<HTMLButtonElement>('[aria-label="Regenerate answer"]');
+    if (!regenerate)
+      throw new Error('The edited branch regenerate control is missing.');
+    await vi.waitFor(() => expect(regenerate.disabled).toBe(false), {
+      timeout: 2500,
+    });
+    await act(async () => regenerate.click());
+    // The terminal reconcile (not the finish frame at 4 s) lands the
+    // canonical answer and the sibling picker while the stream is open.
+    await vi.waitFor(
+      () => {
+        const regeneratedMessage = view.container.querySelector(
+          `[data-message-id="${regeneratedAnswerId}"]`,
+        );
+        expect(regeneratedMessage).not.toBeNull();
+        expect(regeneratedMessage?.textContent).toContain('Regenerated answer');
+        expect(
+          regeneratedMessage?.querySelector('[aria-label="Previous branch"]'),
+        ).not.toBeNull();
+        expect(regeneratedMessage?.textContent).toContain('2 / 2');
+      },
+      { timeout: 3500 },
+    );
+  } finally {
+    await view.unmount();
+    vi.stubGlobal('fetch', originalFetch);
+  }
+});
+
 it('keeps the edited answer as a regenerate sibling after the edit run ends through canonical terminal refresh', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const rootUserId = '22222222-2222-4222-8222-222222222222';
