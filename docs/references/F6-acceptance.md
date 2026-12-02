@@ -696,6 +696,21 @@ relaxed.
   head the parallel `46782144877` run's unit-integration completed the
   whole suite in 676 s vitest time (~11.3 min, one failing spec) —
   capacity-wise the suite still fits the cap on a normal runner.
+- `chat-recovery.spec.ts:700` — `recoveryCursor` was `undefined`:
+  a one-shot `sessionStorage.getItem` read raced the SSE stream's first
+  parseable frame. Run
+  [46786621229](https://github.com/pahle/lexon-ai-v6/actions/runs/46786621229)
+  (`c620d982`, compose-e2e 2/3, ~01:40 UTC post-00:00 window). The cursor
+  is persisted only by the transport's `onCursor` once a stream frame
+  parses (`chat-stream.ts:531`); the assistant text the test had just
+  observed can also land via the canonical `/api/chats` tree poll
+  (`data-text-content` binds to reconciled message state, not only to
+  SSE parts), so the synchronous read can precede any frame parse —
+  same canonical-poll-vs-stream ordering class as `chat-scaffold:1021`.
+  Fixed on `f6-test-window-hardening`: the four identical one-shot reads
+  in the spec (`:373`, `:418`, `:700`, `:991`) now poll the persisted
+  record with the same `toMatch` assertion; if the stream is truly dead
+  the poll still fails on timeout.
 - `chat-sse-load` both specs red on `6632e420` — run
   [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647):
   `chat-sse-load.spec.ts:724` assertion failure inside the :415 spec and
