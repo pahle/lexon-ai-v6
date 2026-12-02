@@ -663,3 +663,46 @@ relaxed.
   saturation the `streamInspector` cursor for a held run can lag the
   released prefix — distinct assertion, same pool-pressure source;
   recorded for the owner, not yet root-caused.
+- `ai-operation-kinds.spec.ts:266` — second occurrence of the
+  `planIndexes`-lacks-`expiry_idx` assertion, this time on the dedicated
+  clone (`46782144877`, head `6632e420`, ~01:04 UTC — an ordinary-window
+  run: vitest duration 676 s, full suite 345 files). The rewind+replay
+  demonstrably ran on the clone (the kind/expires_at backfill assertion
+  passed two lines earlier) and nothing else can drop the index there,
+  so the plan itself is the unreliable element: whether the planner
+  prefers the partial index depends on stats/RLS shape, which is
+  environment noise — not what the test means to assert. Fixed on
+  `f6-test-window-hardening` (`3649b961`): the test now asserts the
+  catalog — `pg_indexes.indexdef` must carry
+  `(expires_at) WHERE (status = 'awaiting_approval'::text)` — and keeps
+  the chosen plan's index list as diagnostic context in the failure
+  message.
+- `unit-integration` 20-minute cap, fourth timeout of the day — run
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  rerun (`3c7153e0`), 00:46–01:06 UTC (post-00:00). The rerun's vitest
+  completed backend-integration (121 files, 00:52→01:01), backend-unit
+  (97), evals (10), and 69 frontend files before cancellation — ~35
+  frontend spec files never ran. Heaviest completed files:
+  `ai-execution` 134.9 s / `chat-sse` 53.2 s / `chat-delete-races` 34.9 s
+  / `real-eval-budget` 29.7 s / `ai-queue-routing` 20.5 s /
+  `chat-cross-actor` 19.9 s / `chat-title` 19.7 s /
+  `platform-console-performance` 19.5 s / `ai-step-concurrency` 18.4 s /
+  `deadlock-stress` 17.5 s / `chat-ops-stream` 17.2 s / `ai-streams`
+  16.7 s / `project-list-performance` 15.4 s / `chat-read-access` 14.9 s
+  / `chat-sse-replay` 13.1 s / `f3-engine` 12.5 s. For comparison the
+  mid-window green run `46672634228` (17 m 14 s job) ran `ai-execution`
+  in 84.7 s — the same file cost +59 % on this runner, so the runner was
+  still slow even though the window boundary had passed. On the same
+  head the parallel `46782144877` run's unit-integration completed the
+  whole suite in 676 s vitest time (~11.3 min, one failing spec) —
+  capacity-wise the suite still fits the cap on a normal runner.
+- `chat-sse-load` both specs red on `6632e420` — run
+  [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647):
+  `chat-sse-load.spec.ts:724` assertion failure inside the :415 spec and
+  `chat-sse-load.z-burst.spec.ts:552` "ramp server-side peak open SSE"
+  (`serverPeakOpenSse` 403 ramp / 500 burst; 382 + 476 `missing`
+  renewals — the pre-fix eviction signature). Expected: `6632e420`
+  branched from f6-projects `18e37975`, which does not contain the S2
+  eviction fix (unmerged #126) — the same runs were green on the
+  post-fix head `3c7153e0`. Not a regression in the branch's diff; it
+  resolves once #126 is merged or the branch rebases.
