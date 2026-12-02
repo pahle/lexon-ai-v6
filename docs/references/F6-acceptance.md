@@ -934,3 +934,15 @@ failed on TWO specs:
   SIGSTOP + drains pg_locks waiters before release. Local GREEN.
   Local stack surgical reset fixed recovery:928 (TRUNCATE ai_runs CASCADE +
   valkey FLUSHDB + api/worker restart): 3/3 chat-recovery GREEN.
+
+## Checkpoint 3 (~09:05 UTC)
+
+905d3f3f pushed: wireAckedRunIdRef + withOrgClaimLane fixes. Its Lexon run
+46840026402 failed unit-integration on prettier --check: the earlier
+`prettier --write` was inside a bash heredoc that never ran — the ledger
+append committed unformatted. Format-only commit pushed as 5ed0598d; a
+fresh run follows. Commit gate lesson: run `pnpm prettier --check .` at
+the repo ROOT as the FINAL gate step, after the ledger append.
+Recovery loop: 3/3 iters green so far; chat-thread 20/20 GREEN;
+integration 19/19 iters (18 tests) green so far; scaffold 20/20 GREEN
+(post-ackRef).
