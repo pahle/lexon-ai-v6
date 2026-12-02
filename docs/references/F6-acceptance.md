@@ -1291,13 +1291,59 @@ S2 paired-run table (pre-merge evidence, all on compose limits):
 | 46900672582 | f270d11e | failure | z-burst:552 ramp peak 458<500 (caddy 128m held) |
 | https://github.com/pahle/lexon-ai-v6/actions/runs/{id} |
 
-OUTSTANDING: ai-hop-latency:104 on #130 head ae4ab5d2 (unit-integration
-timeout 30s on 46900262253 — #128's wait-all-terminal costs ~36s on
-slow runners; fix = cancel via product cancel path after the measured
-hop, wait 'cancelled'; RED under 1.6x slowdown); S2a measure caddy
-amd64 RSS from CI artifacts (46900672582) confirm 128m ≥1.5x headroom;
-S2b admission breakdown from artifacts (k6→caddy→api→auth-pool→hub
-per-client timing) then STOP for owner decision — NO S2 dispatches
-until reported; then f6-projects green head → gh pr checks 92 →
-benchmark on #92 head → delete tmp-s2-baseline-807eae84
-(local+remote).
+### ai-hop-latency:104 fixed (commit f3432bb1 on #130)
+
+Root cause per owner: #128's wait-every-run-terminal ≈1s/sample → ~36s
+on ~1.6x-slower CI > 30s testTimeout. Local truth (verbose reporter):
+the test callback reported 3885ms — the "tests" vitest bucket (~19s)
+is worker+fixture overhead OUTSIDE testTimeout; fixture body itself
+(clone+bucket+teardown) is ~0.5s.
+
+Fix: after each sample's durable claim, cancel via product path —
+CancelService.cancel + wait durable 'cancelled'. Required wiring:
+CancelSignals into createAiHarness ({cancelSignals}) + into
+CancelService (signals param) — the subscriber's poll catches
+'cancelling' even when the in-flight step started before subscribe;
+worker aborts → coordinator.commitCancellation → 'cancelled'.
+Scripted outcome 'stop'→'length' so step-1 commits non-terminal and
+cancel deterministically wins. jobs-Queue/finished() removed.
+
+RED: HEAD spec + stalled model gateway (1.5s abort-aware delay) →
+timed out 30000ms at :104 — identical CI signature.
+GREEN: same stall → callback 3721ms (<15s = 50% of timeout).
+Clean run: 3722ms, samples median ~15ms unchanged (cancel lands
+post-measurement). commit f3432bb1; ledger commit 17dc91fc.
+
+### S2 admission breakdown (b) — run 46900672582 artifacts
+
+Chain at the failing moment (ramp window, 500 clients over 30s+25s):
+- k6→Caddy accept, Caddy→API: not separately instrumented; caddy
+  healthy at 128m, no OOM.
+- API auth-pool wait = THE bottleneck: pg pool max:10 session
+  validation; poolWaitingMax 217 (ramp) / 474 (burst);
+  waitP95 2209ms / 5976ms ≈ p95FirstFrameMs 2232ms — first-frame
+  latency is almost entirely the auth-pool queue.
+- Hub admission: openedTotal=500 every stream opened; peak=458 — the
+  shortfall is stragglers still queued at peak-sampling + mid-window
+  sheds, NOT connect rejections.
+- Post-admission sheds: invalidation evicted 383 (ramp)/117 (burst)
+  == renewal.missing 383/117 exactly — lease keys (TTL = leaseMs*3 =
+  9s) expire because the 1s renewal loop starves on the same 0.5-CPU
+  API event loop; 93 clientAbort ≥55s are streams that gave up
+  queued. Self-reinforcing: auth-queue → renewal starvation →
+  evictions → reconnects → deeper auth-queue.
+- burst window: admitted 500 + peak 500 but waitingMax 474, p95 6s.
+
+S2a: no caddy RSS in existing artifacts — added cgroup memory.peak
+capture (kernel high-water): shared cgroupPeakMemoryBytes in
+runtime-support.ts; dockerState carries peakMemoryBytes;
+F4.2-burst.json carries caddyPeakMemoryBytes. Committed
+f6-s2-hardening f0194043 — UNPUSHED (owner hold on S2 dispatches
+until this breakdown is reported).
+
+OUTSTANDING: report (b) to owner → stop for decision; #130 CI on
+f3432bb1+17dc91fc in flight; after decision → push f0194043 → 3
+consecutive green chat-sse-load on the instrumented head (also yields
+the amd64 caddyPeakMemoryBytes for the 1.5x headroom verdict); then
+f6-projects green head → gh pr checks 92 → benchmark on #92 head →
+delete tmp-s2-baseline-807eae84 (local+remote).
