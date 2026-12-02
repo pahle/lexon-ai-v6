@@ -920,6 +920,7 @@ tmp-s2-baseline-807eae84 (approved).
 CI 46834791856 (3abb00d2): e2e shards + merge-e2e ALL GREEN (chat-copy,
 organizations, chat-thread, recovery fixes verified on CI). unit-integration
 failed on TWO specs:
+
 - chat-runtime-poll.spec.tsx 'settle grace' — my wireRunPending runId-membership
   check treated a tree-ACKNOWLEDGED runId's terminal view as pending (no msg
   stamped). Fix: wireAckedRunIdRef — runId attested by a fetched tree (init
@@ -931,5 +932,5 @@ failed on TWO specs:
   CI lock-wait monitor = RED proof (pid1062 idle-in-tx holding advisory).
   Fix: withOrgClaimLane helper (durable-state.ts) holds the org lane during
   SIGSTOP + drains pg_locks waiters before release. Local GREEN.
-Local stack surgical reset fixed recovery:928 (TRUNCATE ai_runs CASCADE +
-valkey FLUSHDB + api/worker restart): 3/3 chat-recovery GREEN.
+  Local stack surgical reset fixed recovery:928 (TRUNCATE ai_runs CASCADE +
+  valkey FLUSHDB + api/worker restart): 3/3 chat-recovery GREEN.
