@@ -1235,6 +1235,11 @@ test('indicator frames at fixed times in a held run', async ({
     // clock is paused). Then release the tree; no fake time passes while the
     // indicator registers the run, so its start is the same performance.now()
     // value in every run and every later frame is a pure function of runFor().
+    // The clock is re-anchored after the load so that load time (and any fake
+    // time an earlier held-clock axe stepped) cannot push the pause instant
+    // into the past: the instant itself stays fixed and captures are
+    // unchanged.
+    await page.clock.setFixedTime(brandFixedTime);
     const pauseTarget = Date.parse(brandFixedTime) + holdOffsetMs;
     const now = await page.evaluate(() => Date.now());
     expect(now, 'page load finished before the pause instant').toBeLessThan(

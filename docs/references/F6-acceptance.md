@@ -561,3 +561,72 @@ literal `null` to `workerControl` forever (observed locally: all `expire`
 calls null until `docker restart ai-worker`). Test-control only — product
 workers reconnect via BullMQ's own clients — but any e2e run that restarts
 valkey mid-suite permanently loses the worker-control valkey commands.
+
+## 2026-12-01 slow-runner window — contention occurrences
+
+A hosted-runner window (roughly 14:00–17:00 UTC, unit-integration duration
+17–20+ min vs 10–14 min on 17 earlier runs) produced these attempt-1
+failures, all on code that was green on byte-identical or earlier heads
+within the same hour:
+
+- `ai-hop-latency.spec.ts:255` `expect(busyOutcomes).toBe(0)` — 1 busy
+  outcome in 20 dispatcher→worker hop samples. Occurrences: run
+  [46661009890](https://github.com/pahle/lexon-ai-v6/actions/runs/46661009890)
+  (`e6bb49fc`) and run
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  (`3c7153e0`). Never observed on `main` (six failed main-window runs
+  checked — the spec passed in all of them). If it recurs in a normal
+  window, root-cause it.
+- `chat-scaffold.spec.tsx:1021` — picker `disabled` `waitFor` timed out:
+  `isRunning` resolved false before the held terminal refresh ended the
+  run on the slow run. Run
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  (`18e37975`). Recorded; root-cause only if seen in a normal window.
+- `ai-streams.spec.ts:1565` — "publish settled before the held prepare
+  eval: stale". Same run `46683367395`. Recorded; same rule.
+- `brand-visual-chat.spec.ts:1080` — "indicator frames at fixed times in a
+  held run": `page load finished before the pause instant`, then
+  `clock.pauseAt: Cannot fast-forward to the past`. Three occurrences:
+  [46683439468](https://github.com/pahle/lexon-ai-v6/actions/runs/46683439468)
+  (`3c7153e0`),
+  [46683367395](https://github.com/pahle/lexon-ai-v6/actions/runs/46683367395)
+  attempts 1+2 (`18e37975`). Root cause: `openHeldRun` computed the pause
+  instant (`brandFixedTime + 3000`) after the load under the installed
+  fake clock, and each `captureBrandView` re-anchors the clock with
+  `setFixedTime(brandFixedTime)` but `runBrandAxeOnHeldClock`'s stepper
+  advances it again — so the next `openHeldRun` inherits axe-accumulated
+  fake time plus the load's fake time; ~2× load crossed the 3 s budget.
+  Fixed on `f6-test-window-hardening`: the clock is re-anchored
+  (`setFixedTime(brandFixedTime)`) after the load finishes and before the
+  pause instant is computed; the instant and captures are unchanged. RED
+  evidence: an artificially 4 s-slowed load produced `Cannot fast-forward
+to the past` under the old ordering (`now = T+4145 ms`) and passed under
+  the new (`now = T`).
+- `ai-operation-kinds.spec.ts` "backfilled rows carry created_at + 24h and
+  are indexed" — `planIndexes(plan)` lacked `ai_operations_expiry_idx`
+  (plan fell back to `ai_operations_run_status` + Sort — verified on the
+  local stack that only an absent index produces that plan). Run
+  `46683367395` attempt 1 (`18e37975`). Root cause (test-isolation
+  defect): `revertAiOperationKinds0042ForUpgradeTest` chains the 0043→0051
+  rewinds and commits the pre-0042 shape; the index and the kind/expires_at
+  columns stay dropped from the helper's return until `migrateDatabase`
+  replays them — an unbounded committed window on the file's shared
+  services database that any other session (other tests in the file,
+  pooled fixture sessions, or statements orphaned by a `testTimeout`
+  abort) observes. Fixed on `f6-test-window-hardening`: the test rewinds
+  and replays on a dedicated clone (the `chat-mutation-migration.spec.ts`
+  pattern) and a closing probe asserts the shared services database kept
+  the index.
+
+**Auth-pool capacity follow-up (updated 2026-12-01):** with the S2
+eviction fix in place, run
+[46683421791](https://github.com/pahle/lexon-ai-v6/actions/runs/46683421791)
+(`3c7153e0`, slow window) recorded `authPoolWaitP95Ms` 4368 ms ramp /
+8190 ms burst — about 2× the pressure of the earlier failing runs — with
+**zero evictions** and peaks 500/500. The remaining red was
+`chat-sse-load.spec.ts:415`: only 480/500 Caddy SSE clients admitted
+inside the 50 s window (`activeLeases:480`, zero closes of any reason) —
+the last 20 admissions were still queued on the 10-connection auth pool.
+The capacity question (pool sizing vs the burst window) is an owner call;
+per directive it is recorded here whether or not the spec window is
+relaxed.
