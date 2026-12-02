@@ -54,7 +54,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Hosted runners are ~60% slower than when this budget was set: the same
+    # 346 test files on the same ubuntu-24.04 image (20261122.23.1) went from
+    # 442 s vitest time (run 46625814709) to 711 s (run 46802100516), and the
+    # job twice died at the 20 min cap with the frontend tail >95% done.
+    # Revisit after the F6 merge (see F6-acceptance.md).
+    timeout-minutes: 30
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1

@@ -786,3 +786,20 @@ relaxed.
   eviction fix (unmerged #126) — the same runs were green on the
   post-fix head `3c7153e0`. Not a regression in the branch's diff; it
   resolves once #126 is merged or the branch rebases.
+
+## Round: owner-directed classification pass (2026-12-02, branch f6-test-window-hardening)
+
+Classified failures since 2026-12-01 10:00 UTC:
+
+| Failure | Class | Fix |
+|---|---|---|
+| chat-thread:493 (picker never rendered, sdkRunIsActive:true) | (b) product race | chat-runtime.tsx: terminal-refresh `wireRunPending` is now compound — `(serverActiveRunId===undefined && !streamFrameSeen) \|\| (serverActiveRunId!==undefined && tree lacks any assistant message stamped with that runId)`. A `freshRun:null` tree evaluated pre-commit cannot attest the run's death, so the pending path now early-returns `{etag}` skipping stop, invalidate AND the reconcile (importing the stale tree ended the run client-side and killed the poll loop — why earlier skip-stop-only variants still failed). runId-membership is the discriminator because selectedLeaf still points at the pre-send leaf in the send window. Also: cleanup (`setServerActiveRunId(undefined)`/`setRunId`/`syncActiveRun`) moved before the `aborted post-stop` return so a superseded reconcile can't leave a stale run id; `streamFrameSeenRef` now set on real stream chunks via new `onStreamFrame` transport callback (was `status==='streaming'`, which flips on response-open). RED: scaffold spec "keeps a wire-unacknowledged regenerate stream alive…" (sibling never materializes on old code — exact CI signature). GREEN verified. |
+| ai-queue-routing:1177 (deferred job 'completed' not 'delayed') | (a) | Removed the 400ms pre-poll sleep; poll `getState()==='delayed'` directly at 25ms. RED reproduced exactly with a 900ms synchronous event-loop stall (consumer lease renewals blocked past the 300ms step lease → deferred job escaped to 'completed'). |
+| ai-hop-latency:102/255 (busy results never resolve `finished` gate → opaque 30s timeout) | (a) | Replaced promise gate with `expect.poll` on BullMQ job state `completed` (100ms interval, 10s); `jobs.close()` in finally. RED attempt: injected `{kind:'busy',retryAtMs:+300}` still passed old mechanism (retry completes quickly); lease-deferred 25s retry makes it a 40s pass — fix converts an opaque test timeout into a precise job-state failure. |
+| organizations:244/:300 (axe `empty-heading` on greeting `<h2>`) | (a) | ChatGreeting renders an intentionally empty `<h2>` until a post-mount useEffect fills it; axe scanned in the gap. `expect.poll` on all h2 having non-empty text before analyze(). GREEN vs local stack. |
+| chat-copy:21/:57 ("Could not copy" tooltip never visible) | (a) | Single `failed.hover()` could land before the trigger's listeners attached; `expect.poll` re-hovers until the tooltip's observable open state appears. GREEN vs local stack (2/2). |
+| unit-integration 20-min cap (two consecutive cancels with frontend >95% done; 442s→711s vitest on same image/file count) | infra | ci.yml timeout-minutes 20→30 with comment naming measured durations. Job budget only. Revisit after F6 merge. |
+| brand-visual-chat:1080 (`runFor: Target closed` in axe stepper) | (b)-adjacent harness | Stepper hardened earlier (4b15eb32): its error can no longer mask the axe result. Clean since. |
+| search-benchmark on #126 (stem blocking 1264ms latency gate) | infra-capacity | Fixed-ms perf budget on ~60%-slower hosted runners — not (a)/(b); separate decision. |
+
+Scaffold-harness flake found while hardening: the 400ms `focusPump` aborts-and-restarts the in-flight tree fetch on every tick; under vitest load a stop-settle (~450ms+) exceeds the window, so every fetch dies at `aborted post-stop` before its reconcile — an abort livelock. Two sibling tests isolated with the established `clearInterval(focusPump)` pattern (same as the B-13 test); scheduled polls still drive them. A hook-level coalesce was tried and reverted — supersede semantics are load-bearing for freshness in this harness.

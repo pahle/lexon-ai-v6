@@ -39,6 +39,8 @@ export interface LexonChatTransportOptions {
   readonly onOperation?: (operation: StreamOperationUpdate) => void;
   /** A §9-capped frame dropped the detail; the runtime refetches the tree. */
   readonly onOperationSummaryMissing?: (operationId: string) => void;
+  /** A stream chunk was delivered to the SDK (the run produced a frame). */
+  readonly onStreamFrame?: () => void;
 }
 
 export interface ChatMessageMetadata {
@@ -609,6 +611,7 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           }
 
           controller.enqueue(result.value);
+          this.options.onStreamFrame?.();
           if (result.value.type === 'finish') {
             releaseReader(reader);
             outputClosed = true;

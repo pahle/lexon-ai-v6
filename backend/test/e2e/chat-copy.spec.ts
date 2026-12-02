@@ -49,12 +49,17 @@ test('copy failure shows the alert state, then the next click recovers', async (
     name: 'Could not copy. Try again',
   });
   await expect(failed).toBeVisible();
-  await failed.hover();
-  await expect(
-    page
-      .locator('[data-slot="tooltip-content"]')
-      .getByText('Could not copy', { exact: true }),
-  ).toBeVisible();
+  // A single hover can land before the tooltip trigger's listeners are ready;
+  // re-hover until the open state is observable instead of waiting once.
+  const tooltip = page
+    .locator('[data-slot="tooltip-content"]')
+    .getByText('Could not copy', { exact: true });
+  await expect
+    .poll(async () => {
+      await failed.hover();
+      return tooltip.isVisible();
+    })
+    .toBe(true);
   await page.evaluate(() => {
     (window as unknown as { __copyFails: boolean }).__copyFails = false;
   });
