@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-02 (post #127):** #127 merged (f6-projects 01801417). #128 ai-hop-latency fix open. #126 13369c80: S2 failed 3 of last 4 runs while f6-projects passed in the same windows (incl. :772 sequence counter not growing) -> NOT infra; paired S2 runs + root cause required before merge. search-benchmark: recommend keep budget (R39-R41), non-blocking on non-search PRs, mandatory final #92 head run. unit-integration 57P01 = teardown harness defect -> fix. Prompt given.
+
 **2026-12-02 (#127 6e9f0c4b):** classification pass pushed; Lexon run 46812406550 RED (unreported): unit-integration prettier fail on F6-acceptance.md (commit gate not repo-wide), chat-copy:21 recurred. chat-thread:493 fix reviewed OK (assistant message id=runId created in the run's tx -> pending ends at commit; ask to confirm tree never drops it). focusPump livelock = open harness defect. Fresh-session prompt given: fix prettier + chat-copy root cause, 20x touched specs, merge #127, rebase #126 (search-benchmark budget -> owner decision with numbers), gh pr checks 92, delete tmp branch.
 
 **2026-12-02:** my 'off-peak runner window' call was wrong: off-peak runs (00:09-03:22 UTC) still 14-19 min; same image + 346 files, vitest 442 s -> 711 s. Hosted runners ~60% slower, persistent. Unreported: 46802100516 red (chat-copy:21, organizations:244); #126 red (ui cancelled, search-benchmark). Recommendation given: unit-integration cap 20 -> 30 (job budget, recorded), batch-classify all timing failures since 12-01 10:00 UTC (state-based sync, no semantic change), root-cause chat-thread:493 now (trace in 46789679526), one push, then #126, gh pr checks 92.
