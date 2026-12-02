@@ -240,6 +240,13 @@ function ChatRuntimeSession({
   const onStopReadyRef = useRef(onStopReady);
   const streamReconnectingRef = useRef(false);
   const streamFrameSeenRef = useRef(false);
+  // The runId most recently attested by a fetched tree (as the tree's active
+  // run or as a message stamped with it). Only an unattested send-side runId
+  // can be a pre-commit stale view; a wire-acknowledged run's terminal tree
+  // is authoritative.
+  const wireAckedRunIdRef = useRef<string | undefined>(
+    findActiveRun(tree)?.runId,
+  );
   useEffect(() => {
     onRunIdRef.current = onRunId;
   }, [onRunId]);
@@ -373,6 +380,7 @@ function ChatRuntimeSession({
     streamFrameSeenRef.current = false;
     transport.syncActiveRun(activeRun?.runId);
     if (activeRun) {
+      wireAckedRunIdRef.current = activeRun.runId;
       setServerActiveRunId(activeRun.runId);
       setRunId(activeRun.runId);
     }
@@ -423,6 +431,7 @@ function ChatRuntimeSession({
         viewedLeaf: freshTree.viewedLeafId ?? null,
       });
       if (freshRun) {
+        wireAckedRunIdRef.current = freshRun.runId;
         setServerActiveRunId(freshRun.runId);
         setRunId(freshRun.runId);
         transport.syncActiveRun(freshRun.runId);
@@ -477,6 +486,7 @@ function ChatRuntimeSession({
         const wireRunPending =
           (serverActiveRunId === undefined && !streamFrameSeenRef.current) ||
           (serverActiveRunId !== undefined &&
+            serverActiveRunId !== wireAckedRunIdRef.current &&
             !freshTree.messages.some(
               (message) =>
                 message.role === 'assistant' &&
@@ -519,6 +529,7 @@ function ChatRuntimeSession({
         // The wire said terminal — the acknowledged run id is stale for the
         // next pass even when this refresh is superseded mid-stop, so the
         // cleanup cannot wait for the reconcile.
+        wireAckedRunIdRef.current = undefined;
         setServerActiveRunId(undefined);
         setRunId(undefined);
         transport.syncActiveRun(undefined);

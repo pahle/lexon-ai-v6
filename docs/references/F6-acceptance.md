@@ -862,3 +862,74 @@ load-bearing for freshness in this harness.
   rebase #126 (report search-benchmark numbers vs budget + history, stop
   for owner decision), f6-projects green check, gh pr checks 92, delete
   tmp-s2-baseline-807eae84 (approved local+remote).
+
+## Local-20x infra notes (2026-12-02)
+
+- Parallel playwright suites + testcontainers on one lexon-e2e stack
+  crashed api-1 (ECONNRESET on sign-up). E2E 20x must run sequentially.
+- Auth rate limits bind local loops: signup ip:100/600s —
+  E2E_AUTH_RATE_RULES_JSON raised to ip:10000 on the disposable stack
+  (api-1 recreated; real env regenerates per scripts/e2e.mjs run).
+- Stale ai_runs pollute capacity: 19 queued + 4 running orphans from
+  2026-12-01 (killed test/valkey flush — no queue jobs to drain them)
+  made new sends 503 AI_CAPACITY_EXCEEDED → toHaveURL('/chats/…')
+  timeouts at send. Released via UPDATE … status='cancelled' WHERE
+  queued/running AND created_at < now()-1h (23 rows). Recurrence check:
+  count ai_runs queued/running before local e2e loops.
+- brand-visual-chat.spec.ts resolves
+  frontend/test/fixtures/indicator-capture-times.json relative to repo
+  root — run playwright from repo root (--config playwright.config.ts).
+
+## Live state checkpoint (2026-12-02 ~08:20 UTC, head 3abb00d2)
+
+DONE: chat-copy real fix (leave+enter per poll; probe afterHover=0/
+afterReenter=1) 20/20 local GREEN; organizations:244 20/20; scaffold spec
+20/20 (new authoritative-tree test isolated via clearInterval(focusPump)
+after ~20% flake; CI run 46832131524 failed it once at the 3.5s bound →
+8s bound + 15s test timeout in 3abb00d2); ai-hop + ai-queue-routing
+integration 20x: 18/18 iterations green so far; ci.yml timeout 20→30;
+chat-copy:21+organizations+hop+routing fixes all pushed (6e9f0c4b,
+a54b9809, 3abb00d2); wireRunPending accepted fix + unit test;
+treeSql no-LIMIT confirmed (run's message always in tree).
+
+IN FLIGHT: CI run 46834791856 on 3abb00d2 (changes green; unit +
+3 shards running). Local e2e 20x: chat-thread loop done but ~11 iters
+showed 1-fail — (i) :650 'failed answer' fails deterministically:
+chat-worker-main.mjs retryCounts is prompt-keyed in-worker, error script
+only fires count===1 → only first-ever run errors; fresh worker per CI
+shard masks it; restart ai-worker per iteration for a clean local 20x.
+(ii) early iters failed on AI_CAPACITY_EXCEEDED 503s (23 stale
+queued/running ai_runs from 2026-12-01 cancelled — see infra notes).
+chat-recovery.spec.ts:928 FAILING LOCALLY: sessionStorage recoveryCursor
+never written in 30s poll (prefix text visible, prefixBlocked true) —
+SSE frames never parsed → onCursor never fired. Investigating whether
+held-stream events fetch was aborted by poll supersede or frames never
+sent; chat-transport onCursor wiring at :359-391 verified intact.
+brand-visual-chat 20x still owed (run from repo root).
+
+TODO in order: fix/verify recovery:928 → clean 20x counts for
+chat-thread(+worker restart)/chat-recovery/brand-visual:1080 → wait CI
+46834791856 all green → merge #127 → rebase #126, report search-benchmark
+measured numbers vs budget + history on f6-projects/main → STOP for owner
+decision (do NOT change budget) → merge #126 when green → f6-projects
+final-head green check → gh pr checks 92 → delete
+tmp-s2-baseline-807eae84 (approved).
+
+## Checkpoint 2 (~08:45 UTC, unpushed work on 3abb00d2)
+
+CI 46834791856 (3abb00d2): e2e shards + merge-e2e ALL GREEN (chat-copy,
+organizations, chat-thread, recovery fixes verified on CI). unit-integration
+failed on TWO specs:
+- chat-runtime-poll.spec.tsx 'settle grace' — my wireRunPending runId-membership
+  check treated a tree-ACKNOWLEDGED runId's terminal view as pending (no msg
+  stamped). Fix: wireAckedRunIdRef — runId attested by a fetched tree (init
+  tree, activeRun effect, freshRun branch); pending only for unattested
+  send-side ids. 6/6 poll spec + 14/14 scaffold local GREEN.
+- ai-worker-crash 'paused old worker' — NEW flake, (a): SIGSTOP froze the old
+  worker mid-claim-renewal → advisory 'ai_step_claim:<org>' lock held by
+  frozen session → replacement's claim starved → job stalled 2x → 'failed'.
+  CI lock-wait monitor = RED proof (pid1062 idle-in-tx holding advisory).
+  Fix: withOrgClaimLane helper (durable-state.ts) holds the org lane during
+  SIGSTOP + drains pg_locks waiters before release. Local GREEN.
+Local stack surgical reset fixed recovery:928 (TRUNCATE ai_runs CASCADE +
+valkey FLUSHDB + api/worker restart): 3/3 chat-recovery GREEN.
