@@ -1449,6 +1449,75 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 13 (~18:55Z) — READ FIRST after compaction
+
+BRANCH: f6-flake-trio @ 1273ba60 PUSHED (augmented probes: timestamps
+t=Date.now()%100000 in every probe line, transport-send/armed probes w/
+trigger+op type+tail, import-time probe w/ host array state). CI running.
+format:check exit 0 at push. eslint/tsc clean.
+
+S2 STATE: run 1 of 3 GREEN (46937730218) — caddyPeakMemoryBytes 78123008
+(74.5MiB) = 1.72x headroom under 128m — MEETS >=1.5x criterion, confirms
+64m was insufficient. Run 2 of 3 dispatched: 46942679842. Run 3 after.
+
+RUN 46935547519 ANALYSIS (report-20261202T183310Z.md sent): chat-thread
+failed at NEW step :452 — edit submission erased ('revise this clause'
+never visible). NOT the click-noop. Key evidence: reconcile before:1 —
+streamed first answer NEVER entered host array; write sequence shows
+count-1 (tail 98d10660) then count-2 (tail f95e50b3) post-reconcile, both
+status:submitted. Instrumentation verified non-interfering.
+
+CONVERGING ROOT CAUSE — terminal-pass clobber race: the terminal pass
+import writes `setMessages(canonicalPath)` UNCONDITIONALLY, replacing the
+whole host array. A user submission (edit/send) racing the pass — after
+its supersede window but before its mutation POST arms the run — gets
+ERASED: the canonical tree lacks the un-armed edit; import overwrites the
+truncated array; resetHead pins repo head back. Guards exist for ARMED
+runs (armedRunSuperseded) and leaf selection (branchChangedDuringStop)
+but NOT for un-armed in-flight submissions. Hole confirmed statically.
+
+FIX DIRECTION (for TDD): capture host array reference at export; before
+the import setMessages write, bail if chat.messages reference diverged —
+the next pass reconciles once the submission arms (safe: import is what
+makes canonical answers visible, but a later pass redoes it).
+
+RED TEST PLAN (frontend/test/chat-runtime.spec.tsx, template :753/:892):
+
+1. mock fetch like :892 — /messages POST sets serverTree completed,
+   /events returns frames then KEEPS STREAM OPEN (no finish) so SDK
+   stays streaming (wire/SDK decoupling — tree says terminal, sdk active)
+2. poll fetches terminal tree → terminal pass starts → stopStuckStream
+   grace 1000ms ticks (stop-with-budget.ts: settleGraceMs 1000, budget
+   2000, outcomes resolved/rejected/thrown/budget-expired/settled)
+3. mid-grace: composer.setText+send a follow-up with mutation POST that
+   HANGS (deferred promise) — arm never lands — supersede never trips
+4. pass completes stop → export → reconcile → import writes canonical
+   pre-send array → CLOBBER
+5. ASSERT follow-up user message survives in host array/DOM — RED today
+6. resolve the hanging POST for cleanup
+
+KEY SDK/aui FACTS verified: useChat setMessages = useCallback closure
+chat.messages=arr (plain passthrough setter, no dedupe); chat.stop()
+aborts activeResponse controller + jobExecutor.waitForIdle (the zombie
+killer — never called in either failing pass); transform AWAITS each
+write job (zombie-job theory DEAD for in-stream lag); regenerate()
+SLICES state.messages at target; importCanonicalTerminalRepository does
+thread.import(headId=parent) THEN setMessages(path) — flatMap
+getExternalStoreMessages; external-store switchToBranch: isRunning gate
+→ repo.switchToBranch → updateMessages → notifyBranchChange (probe
+fires AFTER write, synchronously).
+
+REVIEWER RULES: no force-push ever; remove setMessages monkey-patch in
+the product-fix commit; report file+tmux notify each milestone; proceed
+without waiting unless product decision/blocker. .devin/hooks.v1.json
+untracked. Run pnpm format:check before EVERY push, quote exit code.
+
+NEXT ACTIONS in order: (1) write the RED test per plan above; (2) when
+CI on 1273ba60 completes, extract probes — if chat-thread failed the
+timestamped log sequences everything; (3) implement fix (array-ref bail)
+TDD; (4) 20x CI-like runs; (5) S2 run 3 when run 2 green; (6) final
+merges per checkpoint-9/10 instructions.
+
 ### Checkpoint 12 (~18:25Z) — ROOT-CAUSE THEORY COMPLETE (zombie write jobs), unverified by RED
 
 THE MECHANISM (statically verified end-to-end in exact installed
