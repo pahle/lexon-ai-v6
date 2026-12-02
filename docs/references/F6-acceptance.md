@@ -1449,6 +1449,23 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 21 (~20:50Z) — report sent, state of all tracks
+
+REPORT SENT: /tmp/lexon-impl/report-20261202T194735Z.md (tmux notified).
+FIX PUSHED: 7ab2bbd5 on f6-flake-trio (includes WIP commit 7d7280f0).
+S2 TRACK STOPPED per owner directive — run 2 failure breakdown: closeReasons
+normal:0→250 mid-plateau (half the streams closed 'normal'; NOT memory —
+caddy peak 84.6MiB; everything else green). Nondeterministic (run 1 green
+same code). No further S2 dispatches unless owner says otherwise.
+NEXT: (1) monitor CI on 7ab2bbd5 — gh run list --branch f6-flake-trio;
+if chat-thread fails, timestamped probes will sequence it; (2) remove
+setMessages monkey-patch in final cleanup commit before #130 merges
+(keep lexon:debugTreePoll probes); (3) 20x CI-like chat-thread:376/:493
+validation + counts report; (4) verify brand-visual class fix in CI;
+(5) remaining merge steps per checkpoint 9/10 — but S2 acceptance now
+needs owner decision given run 2 failure. Ledger committed through
+checkpoint 20 in 7ab2bbd5.
+
 ### Checkpoint 20 (~20:35Z) — FIX COMPLETE, verified, pushing
 
 VERIFICATION: full chat-runtime.spec.tsx 27/27 pass (CONTROL copy +
