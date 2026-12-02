@@ -214,6 +214,26 @@ export function ChatRuntime(props: ChatRuntimeProps) {
   );
 }
 
+/** Whether the canonical-tree poll loop may run. The last fetched tree's
+ * own active-run attestation is an independent leg: the transport's terminal
+ * frame and the SDK settle can both clear before the canonical tree
+ * terminalizes, and without it the loop dies mid-run — the terminal
+ * reconcile never runs (chat-thread:376, run 46866817680). */
+export function isTreePollEnabled(options: {
+  readonly onTreeRefresh: unknown;
+  readonly serverActiveRunId: string | undefined;
+  readonly wireRunAttested: boolean;
+  readonly status: string;
+}): boolean {
+  return Boolean(
+    options.onTreeRefresh &&
+    (options.serverActiveRunId !== undefined ||
+      options.wireRunAttested ||
+      options.status === 'submitted' ||
+      options.status === 'streaming'),
+  );
+}
+
 function ChatRuntimeSession({
   actorScope,
   chatId,
@@ -233,6 +253,14 @@ function ChatRuntimeSession({
   const [serverActiveRunId, setServerActiveRunId] = useState<
     string | undefined
   >(() => findActiveRun(tree)?.runId);
+  // The last fetched tree's own active-run attestation. The transport's
+  // terminal frame and the SDK settle can both clear before the canonical
+  // tree terminalizes; without this leg the poll loop dies mid-run and the
+  // terminal reconcile never runs (chat-thread:376 on run 46866817680 —
+  // the regenerate sibling stayed flat-parented with no branch navigator).
+  const [wireRunAttested, setWireRunAttested] = useState(
+    () => findActiveRun(tree) !== undefined,
+  );
   const [selectionSaveFailed, setSelectionSaveFailed] = useState(false);
   const [leafStore] = useState(() => createLeafStore(tree.viewedLeafId));
   const onRunIdRef = useRef(onRunId);
@@ -425,6 +453,7 @@ function ChatRuntimeSession({
           : freshTree;
       onTreeUpdate?.(refreshedTree);
       const freshRun = findActiveRun(freshTree);
+      setWireRunAttested(freshRun !== undefined);
       debugTreePoll('tree', {
         freshRun: freshRun?.runId ?? null,
         messages: freshTree.messages.length,
@@ -583,12 +612,12 @@ function ChatRuntimeSession({
     // If enablement keys only on the wire id the loop dies mid-run and the
     // terminal reconcile never runs (run-46612319701: the regenerate sibling
     // landed with no branch navigator).
-    enabled: Boolean(
-      onTreeRefresh &&
-      (serverActiveRunId !== undefined ||
-        chat.status === 'submitted' ||
-        chat.status === 'streaming'),
-    ),
+    enabled: isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId,
+      wireRunAttested,
+      status: chat.status,
+    }),
     fetchTree: refreshTree,
     // Spec item 16 covers the pre-frame window; the run-46571385772 trace
     // showed the terminal reconcile missing the assertion window because

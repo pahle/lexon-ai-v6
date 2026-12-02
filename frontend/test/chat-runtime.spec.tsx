@@ -16,6 +16,7 @@ import {
 import type { ChatMessage, ChatTree } from '@lexon/contracts';
 import {
   ChatRuntime,
+  isTreePollEnabled,
   reconcileCanonicalTerminalMessages,
   repairActiveRunParentage,
 } from '../src/components/chat/chat-runtime.js';
@@ -2485,6 +2486,50 @@ it('repairs a streamed regenerate sibling parented to the previous answer', () =
     ({ message }) => message.id === answerB,
   );
   expect(entry?.parentId).toBe(userSiblingB);
+});
+
+it('keeps the tree poll loop enabled while the last fetched tree attests an active run (chat-thread:376, run 46866817680)', () => {
+  // RED for the CI flake: the transport's terminal frame cleared the run
+  // id and the SDK settled while the canonical tree still attested the
+  // regenerate run — keying `enabled` only on those signals killed the
+  // loop before the terminal tree was ever fetched, so
+  // reconcileCanonicalTerminalMessages never ran and the streamed flat
+  // parentage stayed ('1 / 2' could never render).
+  const onTreeRefresh = () => Promise.resolve();
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: true,
+      status: 'ready',
+    }),
+  ).toBe(true);
+  // All three legs silent: the loop must stop.
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: false,
+      status: 'ready',
+    }),
+  ).toBe(false);
+  // The existing legs still hold independently.
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: 'run-1',
+      wireRunAttested: false,
+      status: 'ready',
+    }),
+  ).toBe(true);
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: false,
+      status: 'streaming',
+    }),
+  ).toBe(true);
 });
 
 it('appends a canonical terminal assistant the export never merged (chat-thread flake 8/9)', () => {

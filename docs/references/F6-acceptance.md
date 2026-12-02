@@ -1037,3 +1037,178 @@ Owner decisions applied:
   old code kills it (57P01 flag + 'Connection terminated unexpectedly'
   uncaught, matching CI); new code drains then drops. Local GREEN;
   consumers ai-worker-crash + ai-hop-latency 7/7 green.
+
+## Checkpoint 7 (~11:15 UTC)
+
+#129 (drop-drain) MERGED to f6-projects (0a9fcdd2); its Lexon CI is
+in_progress (Supply chain + benchmark + list-gate already green).
+
+Paired S2 dispatches (3 pairs, same window, alternating):
+
+| Pair | f6-projects (bfc40ac1)                                                                                               | #126 (13369c80)                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1    | 46860652127 PASS — 500/500 ramp+burst, renewals 19773/10077, burst 11 invalidation EVICTED, replay 24/24 drain 41.6s | 46860659345 PASS — 500/500 ramp+burst, renewals 19697/9928, burst 0 evicted, replay 24/24 drain 50.3s |
+| 2    | 46860678954 FAIL — hub admission 315/500 (50s), burst peak 426/500                                                   | 46860685598 FAIL — hub minRequestDurationMs 29343<30000 (500 admitted); burst PASS                    |
+| 3    | 46863195462 FAIL — hub minRequestDurationMs 29470<30000; burst PASS                                                  | 46863201743 FAIL — hub admission 314/500 (50s), burst peak 495/500                                    |
+
+Verdict: pairs are EQUAL — every failure signature (admission shortfall,
+min-duration, evictions) appears on BOTH heads in correlated windows;
+PR outperformed base in pair 1 (0 vs 11 evictions — the intended fix
+effect) and pair 2 (500 vs 315 admitted). No #126-only failure.
+Caddy OOM evidence (46849853547): containers.caddy {running:false,
+oomKilled:true, exitCode:137, restartCount:0} vs mem_limit 64m at 500
+proxied SSE conns; API healthy (186MB, all closeReasons normal:500,
+0 evicted/revoked, connect.entered 250+250).
+
+Open: f6-projects head CI (Lexon 46866817680 in flight) → gh pr checks 92
+→ benchmark on #92 head → delete tmp-s2-baseline-807eae84.
+
+## Checkpoint 8 (~11:50 UTC) — UNCOMMITTED, work in progress
+
+Owner directives in flight:
+(a) root-cause chat-thread:376 + expiry-sweep:445 + shell-accessibility:106
+with systematic-debugging + RED evidence → one PR to f6-projects →
+chat-thread:376/:493 20x under CI-like load.
+(b) #126 merge exception: allowed with chat-sse-load+search-benchmark red
+IF unit-integration + all other checks green on rebased head; record
+exception + paired table + run URLs in this ledger (checkpoint 7
+committed in next PR — currently UNCOMMITTED on f6-drop-teardown-drain).
+(c) S2 reliability PR: Caddy RSS measure→limit, :816 assert reasoning+fix,
+admission breakdown report; 3 consecutive green dispatches.
+(d) Final: f6-projects green head → gh pr checks 92 → benchmark on #92
+head → delete tmp-s2-baseline-807eae84.
+
+chat-thread:376 evidence so far (run 46866817680 shard-2, f6-projects
+0a9fcdd2 — NEW flake on production path):
+
+- Failing assert: last assistant '1 / 2' never visible in 10s after
+  "Previous branch" click (spec :506/.last()). Earlier asserts passed:
+  '2 / 2' WAS visible on assistant .last() at :498-500 post-regenerate.
+- error-context.md DOM at timeout: TWO flat assistant elements
+  (Edited answer-ac2bf5bd + Edited answer-3fad5798, each with own
+  action row), user picker '2 / 2' — NO assistant picker at all.
+- tree-poll log (base64 attachment decoded): 4 fetches — tree 2msg
+  (fa9ae59e leaf) → 4msg (ac2bf5bd, edit) → 4msg same → 5msg
+  (3fad5798, regenerate sibling) — then TOTAL SILENCE: no poll/
+  notModified/error lines after the Previous-branch click.
+- Hypotheses to discriminate: (i) click never reached onBranchChange /
+  picker state lost via ungroup; (ii) onBranchChange fired but repository
+  head-chain for sibling-1 broken → flat render; (iii) selectLeaf POST
+  path didn't refetch (no poll lines = no fetch at all — poll loop
+  stopped after terminal since enabled=false).
+- Next: read message-repository sibling/linearize + selectLeaf path +
+  unstable_onBranchChange wiring; reproduce locally vs e2e stack.
+
+expiry-sweep:445 + shell-accessibility:106 not yet investigated.
+#126 rebase to new f6-projects head still owed before merge-under-
+exception (needs unit-integration green → requires the fixes anyway).
+
+### chat-thread:376 ROOT CAUSE (product race — reproduce via scaffold test)
+
+Mechanism verified in code (chat-runtime.tsx:579-606 enabled def,
+:336-345 runJustEnded, transport.ts:380-390 onTerminal→setRunId→
+handleRunId:259-263):
+
+Poll loop `enabled` = serverActiveRunId!==undefined || chat.status
+submitted|streaming. `runJustEnded` fires ONE refreshTreeNow on the SDK
+status transition. In the failed run the SDK settled while the fetched
+tree STILL reported the regen run active (tree-poll log: last tree
+freshRun=3fad5798 = active) — the refresh was consumed mid-run. The
+transport's terminal frame then cleared serverActiveRunId → enabled
+false → loop permanently dead → the terminal reconcile
+(reconcileCanonicalTerminalMessages, the designed flat-parentage repair)
+NEVER ran → streamed flat parentage (3fad under ac2bf) stayed → DOM =
+flat user2→asst→asst, no assistant picker, '1 / 2' impossible. Matches
+all three facts: flat DOM, head=3fad, zero poll lines after click.
+
+Missing third leg: the fetched tree's own active-run attestation must
+keep the loop enabled until a terminal tree is observed (the :581-585
+comment documents the same class for serverActiveRunId/SDK — the tree
+leg was missed).
+
+RED test plan: chat-runtime.spec.tsx scaffold — mount with fetch stub
+returning active-run tree on the settle-refresh then terminal tree on
+the next poll; assert the poll loop still fetches after
+serverActiveRunId clears + SDK settles (loop must not die while last
+tree attests an active run). Fix: wireTreeRunActive state feeding
+`enabled`.
+
+### chat-thread:376 OUTCOME + RED evidence (checkpoint 6b)
+
+Fix landed in working tree (uncommitted): `wireRunAttested` state —
+the last fetched tree's own active-run attestation — feeds a new third
+`enabled` leg via exported pure predicate `isTreePollEnabled`
+(chat-runtime.tsx:222-236). `setWireRunAttested(freshRun!==undefined)`
+updates on every fetched tree (:456).
+
+RED evidence:
+
+- CI trace (run 46866817680 artifact): four poll/tree pairs, last tree
+  freshRun=3fad5798 (active), then dead silence post-click — the real
+  production failure, the definitive RED.
+- Unit-level RED/GREEN in frontend/test/chat-runtime.spec.tsx
+  'keeps the tree poll loop enabled while the last fetched tree
+  attests an active run': asserts isTreePollEnabled({serverActiveRunId:
+  undefined, wireRunAttested:true, status:'ready'})===true and
+  wireRunAttested:false→false; buggy code has no such export → import
+  error = RED; fixed = GREEN (verified by stash).
+
+jsdom scaffold limitation (documented, ~2 days of attempts): the
+component-level kill-chain is NOT reproducible in vitest because
+(a) resume-stream (reconnectToStream) bodies are opened but not
+consumed by the SDK in jsdom — frames never reach the parser
+(verified: zero chunksFromFrame calls across 3 streams);
+(b) a send-stream's single `finish` event is the only consumable
+terminal, and the settle-refresh re-arm needs a SECOND terminal that
+no live channel can deliver (streams close on finish; resume streams
+unconsumed). The transport also rejects stub SSE responses lacking
+`x-lexon-stream-recovery-result` (openStream :347-354) — that fix
+alone made frames parse (start/text/status/finish all observed).
+Also found during instrumentation: `refreshNow` hits a real noop
+window when enabled flips false in the same commit as runJustEnded
+(hook-internal ref ordering; separate latent issue, not pursued).
+
+The e2e-layer reproduction (the mandated 20x under CI-like load) is
+the discriminating venue for the full kill-chain.
+
+### expiry-sweep:445 OUTCOME (checkpoint 6c)
+
+Class A test-sync race. The failing test enqueues the sweep via
+queue.add + consumer; it polls `operationRow` (in-transaction CAS,
+visible at commit) then synchronously reads `streamEvents` — but the
+sweep's `publishCommitted` (expiry-sweep.ts:84-99) runs POST-commit as
+a separate tenant transaction + XADDs (streamCommittedProof), so the
+events lag the assertion. Ruled out: the `NOT EXISTS` guard
+(ai-step.repository.ts:380-384) cannot trip — insertInitial creates
+the resume step `pending` and no `run.resume` dispatcher runs in this
+spec; publishCommitted 'stale'/'unavailable' returns are ignored by
+the sweep but not the mechanism. Fix: `expect.poll` on `streamEvents`
+itself until `status:running` is observed, then assert
+`operation-status` on the settled snapshot (both events are emitted in
+one publishCommitted call — expiry-sweep.ts:85-98 — so the first
+observation implies the second). The second streamEvents site (:646,
+poison test) calls `sweep.sweep()` DIRECTLY — synchronous end-to-end,
+no race. Verified: 7/7 spec tests green (17s).
+
+### shell-accessibility:106 OUTCOME (checkpoint 6d)
+
+Class A test-sync (mid-transition sampling). The `dark /onboarding`
+axe run flips the theme on a LIVE page (StorageEvent dispatch, no
+navigation): `html.dark` arrives instantly but Input has
+`transition-colors` (input.tsx:11), so computed color/background-color
+interpolate for ~150ms. axe color-contrast sampled mid-transition —
+fg #b0aeae ≈ 66% interpolation of light fg #1a1718 → dark #f2f0f0,
+bg #5a595a ≈ 65% of #ffffff → #121011; neither is a theme token, and
+3.15 < 4.5 only exists mid-curve. Per-path axes are immune (fresh
+navigation computes settled styles; transitions never run on initial
+render). The existing settle wait (:300-335) covers only dialog-open
+animations on `?settings=` paths, not the theme swap. Fix: emulate
+`reducedMotion: 'reduce'` at all three axe-bearing emulateMedia sites
+(:120, :170, :243) — globals.css:265-271 forces
+`transition-duration: 0s !important` under reduce, so axe samples
+settled tokens. Mirrors the existing pattern in
+chat-accessibility.spec.ts:127/:175 and visual-support.ts. No weaker
+assertion, no sleep.
+
+All three root causes land in one PR into f6-projects; ledger
+checkpoint 7 commits inside it.
