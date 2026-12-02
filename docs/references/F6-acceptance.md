@@ -1270,10 +1270,34 @@ relaxed.
 20x chat-thread:376/:493 LOCAL: 20/20 GREEN (3.8m, sequential,
 one-worker, full compose stack).
 
-OUTSTANDING: #130 CI re-verification on 6e2bdb1e (in flight);
-#126 needs unit-integration+compose green on 7f1a5132 then merge
-(exception: chat-sse-load + search-benchmark may stay red);
-S2 #131 dispatches — run 1 (push-triggered 46896369785) + queued
-46896471378, then 1 more serial dispatch → need 3 consecutive green;
-then f6-projects green head → gh pr checks 92 → benchmark on #92 head
-→ delete tmp-s2-baseline-807eae84 (local+remote).
+### PR #126 merged (checkpoint 8b, 2026-12-02T16:07Z)
+
+Merged under the owner's S2 exception. Squash merge commit 01fb255c
+is the f6-projects head. Checks on head 7f1a5132 (run 46894976209):
+unit-integration PASS 22m12s; compose-e2e 1/3 PASS 15m42s, 2/3 PASS
+17m7s, 3/3 PASS 16m49s (shard-3 rerun cleared the brand-visual-toast
+page-closed flake); merge-e2e PASS; search-benchmark PASS 6m28s.
+EXCEPTED red: chat-sse-load 35s (run 46894960797 — env boot failure,
+pre-existing on every branch; the S2 hardening track fixes it).
+
+S2 paired-run table (pre-merge evidence, all on compose limits):
+| run | head | result | note |
+|-----|------|--------|------|
+| 46849853547 | 13369c80 pre-rebase | failure | caddy oomKilled exit 137 |
+| 46860678954 | base | failure | admission 315/500 |
+| 46863201743 | PR | failure | admission 314/500 |
+| 46894960797 | 7f1a5132 | failure 35s | env boot, not load |
+| 46896369785 | e2d77cca | failure | tests 2/2 pass; validator rejected closeReasons field 13!=12 |
+| 46900672582 | f270d11e | failure | z-burst:552 ramp peak 458<500 (caddy 128m held) |
+| https://github.com/pahle/lexon-ai-v6/actions/runs/{id} |
+
+OUTSTANDING: ai-hop-latency:104 on #130 head ae4ab5d2 (unit-integration
+timeout 30s on 46900262253 — #128's wait-all-terminal costs ~36s on
+slow runners; fix = cancel via product cancel path after the measured
+hop, wait 'cancelled'; RED under 1.6x slowdown); S2a measure caddy
+amd64 RSS from CI artifacts (46900672582) confirm 128m ≥1.5x headroom;
+S2b admission breakdown from artifacts (k6→caddy→api→auth-pool→hub
+per-client timing) then STOP for owner decision — NO S2 dispatches
+until reported; then f6-projects green head → gh pr checks 92 →
+benchmark on #92 head → delete tmp-s2-baseline-807eae84
+(local+remote).
