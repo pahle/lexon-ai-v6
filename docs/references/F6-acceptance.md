@@ -839,3 +839,26 @@ guard in `use-tree-polling.ts` (a superseded fetch should yield its
 reconcile, but the newest fetch must always be allowed to complete one);
 a naive coalesce was tried and reverted — supersede semantics are
 load-bearing for freshness in this harness.
+
+## In-flight (2026-12-02, head a54b9809 + uncommitted scaffold isolation)
+
+- a54b9809 pushed: chat-copy:21 real fix (leave+enter boundary crossing per
+  poll iteration; local probe openAfterClick=1/afterEsc=0/afterHover=0/
+  afterReenter=1 proves same-position hover() cannot reopen) +
+  wireRunPending unit test ("terminal tree authoritative once it carries
+  the send run message among older rows") + ledger updates.
+- Reviewer check done: treeSql selects ALL chat_messages (no
+  LIMIT/pagination) — the run's assistant message is always present
+  post-commit.
+- The new authoritative-tree test flaked ~20% (same focusPump abort
+  livelock) — isolated with clearInterval(focusPump), 10/10 after
+  isolation. Uncommitted until the a54b9809 run finishes.
+- Local 20x progress: chat-copy 20/20 GREEN, organizations:244 20/20
+  GREEN, scaffold 13/13 so far GREEN. Parallel e2e loops crashed api-1
+  (ECONNRESET on sign-up) — running chat-thread/chat-recovery/
+  brand-visual-chat sequentially instead; ai-hop + ai-queue-routing 20x
+  on testcontainers in flight.
+- Owed: remaining 20x counts; CI 46832131524 result; then merge #127,
+  rebase #126 (report search-benchmark numbers vs budget + history, stop
+  for owner decision), f6-projects green check, gh pr checks 92, delete
+  tmp-s2-baseline-807eae84 (approved local+remote).
