@@ -16,6 +16,13 @@ services:
       - ./backend/test/e2e/chat-load-control.mjs:/app/backend/test/e2e/chat-load-control.mjs:ro
       - ./backend/test/load/burst-harness.mjs:/app/backend/test/load/burst-harness.mjs:ro
       - ./backend/test/load/close-counters.mjs:/app/backend/test/load/close-counters.mjs:ro
+  ai-worker:
+    environment:
+      # The harness holds scripted runs open from createRun to close-runs:
+      # worst-case measured setup ~25s + 32s plateau + processing margin.
+      # 120s covers 2x the worst observed hold; the product default of 60s
+      # is unchanged everywhere else (validated in chat-worker-main.mjs).
+      LEXON_MODEL_CALL_TIMEOUT_MS: '120000'
   load-tool:
     image: ${K6_IMAGE:?Use the manifest loader}
     profiles: [chat-load]

@@ -230,6 +230,11 @@ export function aiWorkerProviders(
           streams,
           cancelSignals,
           chatTitles,
+          // Unset outside the load harness, so the StepExecutor default
+          // applies; see ChatConfig.modelCallTimeoutMs.
+          ...(config.chat.modelCallTimeoutMs !== undefined
+            ? { modelCallTimeoutMs: config.chat.modelCallTimeoutMs }
+            : {}),
         });
       },
     },
