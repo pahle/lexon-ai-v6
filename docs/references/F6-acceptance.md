@@ -2073,3 +2073,140 @@ but sink never closes, break is inside StreamHub processing for failed
 runs. OPEN: k6 streams in load test never close though — so either hub
 mishandles finish for failed runs, or frames missing in worker-driven
 (BullMQ) vs direct-execute scenario.
+
+## Checkpoint 29 — hub-level RED is GREEN: integration chain unbroken (2026-12-03T04:45Z)
+
+The hub-level test (same test as checkpoint 28, extended with StreamHub
+subscription + frame-recording sink) PASSES: within 5s of the deadline
+failure the sink closes and a finish frame is present in liveFrames.
+So executor-write AND hub-close both work in the integration harness
+(direct execute(), in-process composition).
+
+Therefore the load-harness non-close is specific to the production
+composition path, NOT the chain itself. Candidate differences to isolate:
+(a) BullMQ worker-driven execution vs direct execute() — e.g. heartbeat/
+lease interplay; (b) production API hub subscription fallback wiring vs
+test fallback; (c) timing: in load, failure lands mid-plateau and closes
+would have only ~20s to propagate — but integration shows close within ms;
+(d) the load generation hangs inside the suffixGate race vs immediate-hang
+in the test — same shape though.
+
+TEST STATE: 'a run failed by the model-call deadline terminates its
+run-event stream' at ai-execution.spec.ts tail — GREEN, full chain. Keep
+as regression coverage. Run: cd backend && npx vitest run --config
+../vitest.config.ts --project backend-integration -t 'model-call deadline'
+
+## Checkpoint 30 — discriminator: frames present in valkey, break is API-hub-side (2026-12-03T05:00Z)
+
+XRANGE of held run 016ae9ee in the composed load path (T=45000): XLEN 11,
+COMPLETE terminal sequence — reset start status:running start-step
+text-start text-delta text-end finish-step status:failed
+error:AI_PROVIDER_UNAVAILABLE finish. Deadline fired +45.2s after run start
+(~13s into plateau), finish frame in valkey at 1796272692322-2. Streams
+stayed open regardless => API hub side per reviewer tree. Integration
+StreamHub test closes in ms with test-shaped fallback — production API
+endpoint must differ in fallback wiring/recovery mode/cursor. KEY PREFIX in
+e2e stack: bull:{run-streams}:<runId>:events; valkey auth required — password
+in VALKEY_PASSWORD env of valkey/api containers. Watcher script
+/tmp/discriminator-watch.sh (redis-cli needed -a). Harness abort fix
+uncommitted in chat-worker-main.mjs.
+
+## Checkpoint 31 — ROOT CAUSE: live incremental subscribers never close (2026-12-03T05:15Z)
+
+Hub architecture (stream-hub.ts):
+- receive(entry): a live subscriber (not snapshotOnly/replaying/resyncing)
+  gets events via `deliver` which ONLY enqueues frames — a finish event is
+  delivered as data but NEVER triggers close.
+- terminalSnapshot() — the only terminal close path — fires solely when a
+  terminal SNAPSHOT is observed through the fallback, either at subscribe
+  time or via resynchronizer.run().
+- ensureResyncTimer (1s interval, line ~612) runs the resynchronizer ONLY
+  `if (snapshotOnly && !resyncing && !closed)` — live incremental
+  subscribers have snapshotOnly=false forever, so no periodic terminal
+  check EVER runs for them. Resync triggers (reset entry, generation
+  change, lineageChanged) do not fire on same-generation terminalization.
+
+WHY THE INTEGRATION TEST PASSED (false comfort): at subscribe time the
+stream was EMPTY (execute() not yet run) — highWater falsy — else-branch
+at line ~740 sets snapshotOnly=true — the 1s resync timer then observed
+the terminal snapshot and closed. PRODUCTION k6 clients subscribe when the
+stream ALREADY has reset/start/status events (written at run creation) —
+they replay incrementally, snapshotOnly stays false, and nothing closes
+them when terminal frames arrive. Bug affects ALL terminalizations
+(failure AND normal completion) for from-the-start subscribers.
+
+RED PLAN: pre-write reset/start/status frames to valkey BEFORE hub.subscribe
+(so highWater exists → incremental mode), then execute() a deadline-failed
+run, assert sink closes — should FAIL pre-fix. FIX CANDIDATE: close after
+delivering a finish event in receive()/deliver path (terminal frames
+status+error+finish are all in the stream already, so frame sequence is
+preserved). Verify happy-path completion close semantics unchanged — check
+how UI clients rely on finish-frame-then-close today.
+
+## Checkpoint 32 — RED refinement inconclusive; frame evidence ambiguous (2026-12-03T05:30Z)
+
+Test still passes with production-shaped timing. /tmp/live-frame-types.txt:
+snapshot-start snapshot-end :connected snapshot-start snapshot-end
+snapshot-start snapshot-part snapshot-end status error finish
+— the subscriber DID receive snapshot frames (snapshot mode involved at
+least initially) but the terminal status/error/finish appear as raw frames
+at the tail. AMBIGUOUS: either (a) subscriber transitioned to incremental
+and yet still closed (hypothesis wrong), or (b) the close came from the
+1s snapshot-resync loop concurrently. NEXT DECISIVE STEP: dump frames WITH
+ids — stream events carry id 'generation:eventId', snapshot frames don't —
+and log close timing. Test location: ai-execution.spec.ts tail test 'a run
+failed by the model-call deadline terminates its run-event stream'.
+Alternative faster path: static-check terminalSnapshot trigger — maybe the
+finish EVENT *does* close when the hub is in incremental mode (re-read
+deliver/receive carefully — line 245 deliver() only enqueues, but check
+whether anything downstream inspects frame type finish).
+
+## Checkpoint 33 — reviewer decision (b): hub fix in own PR into f6-projects (2026-12-03T05:45Z)
+
+DIRECTIVES (reviewer-20261203T045341Z):
+1. Hub-level RED driving StreamHub directly (valid live cursor or stubbed
+   snapshot check) — incremental subscriber receiving status+error+finish as
+   live frames stays open today (RED). Same shape for normal completion.
+   Fix: close 'normal' right after delivering finish on the incremental
+   path; snapshot path unchanged; wire sequence unchanged.
+2. Consumer verification: frontend chat-transport.ts:661 already treats
+   finish as end-of-stream (releaseReader+cleanup+controller.close) and
+   chat-stream.ts:123/768 same — server close after finish is additive,
+   no reconnect/error state. STILL TO CHECK: API resume/reconnect/
+   regenerate paths on same run expecting the stream open post-finish.
+3. S2 CONSEQUENCE: CI's 250 'normal' closes are consistent with the
+   original deadline theory IF the CI subscribers were snapshotOnly (resync
+   loop closes on terminal snapshot) while local subscribers were
+   incremental. With close-on-finish BOTH modes close, so the load-worker
+   timeout override on #131 becomes REQUIRED, not optional.
+4. Hub fix goes in its own PR into f6-projects (product fix, small diff,
+   RED+GREEN, backend unit+integration for chat/stream modules, chat e2e
+   specs). Then #131 merged up + 3 dispatches. Notify when hub PR is up.
+
+WORKSPACE PLAN: new branch off f6-projects for the hub fix (NOT the
+s2-rebase worktree). Integration spec pollution (cursor RED attempts +
+frame dump scaffolding) stays uncommitted in s2 worktree — revert or
+extract later; committed b6eeee62 regression test is valid as-is.
+
+## Checkpoint 34 — hub fix landed as PR #132; continuation state (2026-12-03T05:05Z)
+
+HUB FIX COMPLETE: PR #132 branch f6-hub-finish-close commit 4aeeee37 into
+f6-projects, worktree /private/tmp/hub-fix. RED+GREEN in stream-hub.spec.ts
+(incremental subscriber via valid live cursor + FakeReader.emit of terminal
+sequence — failed pre-fix, 30/30 post). Fix: close() after finish frame
+write inside deliver(). Gates green: unit 30/30, integration 78/78 (six
+stream/sse specs), tsc+eslint clean. Chat e2e: CI on PR; local not yet run.
+
+CONTINUATION — what remains, in order:
+1. Watch PR #132 CI; run local chat e2e if reviewer requires.
+2. #131 (f6-s2-hardening in /private/tmp/s2-rebase): merge f6-projects up
+   once #132 lands. Uncommitted state there NOW: chat-worker-main.mjs
+   abort-aware harness fix (shared aborted promise with signal.aborted
+   pre-check, all gate waits raced); compose.chat-load.yml host-tunable
+   timeout interpolation; ai-execution.spec.ts POLLUTED with cursor-RED
+   attempts + /tmp/live-frame-types.txt writeFileSync dump scaffolding —
+   the committed b6eeee62 version is clean regression coverage; decide
+   whether to keep the production-timing shape or revert to committed.
+3. Finish override+guard validation, then 3 S2 dispatches on #131 head.
+4. Re-read CI run 46942679842 artifacts with corrected chain (reviewer
+   item 4 from 041643Z).
