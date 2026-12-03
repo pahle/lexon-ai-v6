@@ -6,7 +6,7 @@ import {
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { StoragePort } from './storage-port.js';
+import { StoragePort, type PresignPutOptions } from './storage-port.js';
 export interface StorageOptions {
   endpoint: string;
   publicEndpoint?: string;
@@ -91,19 +91,56 @@ export class S3Storage extends StoragePort {
       throw new Error('Storage operation failed');
     }
   }
-  async presignPut(key: string, expiresInSeconds: number): Promise<string> {
+  async presignPut(key: string, options: PresignPutOptions): Promise<string> {
     if (
-      !Number.isSafeInteger(expiresInSeconds) ||
-      expiresInSeconds < 1 ||
-      expiresInSeconds > 604800
+      !Number.isSafeInteger(options.expiresInSeconds) ||
+      options.expiresInSeconds < 1 ||
+      options.expiresInSeconds > 604800
     )
       throw new Error('Invalid presign expiry');
+    if (options.contentType !== undefined && options.contentType.length === 0)
+      throw new Error('Invalid presign content type');
+    if (
+      options.contentLength !== undefined &&
+      (!Number.isSafeInteger(options.contentLength) ||
+        options.contentLength < 0)
+    )
+      throw new Error('Invalid presign content length');
+    if (
+      options.checksumSha256Base64 !== undefined &&
+      !/^[A-Za-z0-9+/]{43}=$/.test(options.checksumSha256Base64)
+    )
+      throw new Error('Invalid presign checksum');
+    const signableHeaders = new Set<string>();
+    if (options.contentType !== undefined) signableHeaders.add('content-type');
+    if (options.contentLength !== undefined)
+      signableHeaders.add('content-length');
     try {
-      return await getSignedUrl(
-        this.#signer,
-        new PutObjectCommand({ Bucket: this.options.bucket, Key: key }),
-        { expiresIn: expiresInSeconds },
-      );
+      // ContentLength/ContentType/ChecksumSHA256 are documented PutObject
+      // inputs; signing them binds the exact values into the signature.
+      // SeaweedFS 4.51 enforcement is pinned in the S5 contract spec. Exact
+      // size authority remains server-side HeadObject verification at
+      // complete time regardless.
+      const input = {
+        Bucket: this.options.bucket,
+        Key: key,
+        ...(options.contentType !== undefined
+          ? { ContentType: options.contentType }
+          : {}),
+        ...(options.contentLength !== undefined
+          ? { ContentLength: options.contentLength }
+          : {}),
+        ...(options.checksumSha256Base64 !== undefined
+          ? { ChecksumSHA256: options.checksumSha256Base64 }
+          : {}),
+      };
+      return await getSignedUrl(this.#signer, new PutObjectCommand(input), {
+        expiresIn: options.expiresInSeconds,
+        ...(signableHeaders.size ? { signableHeaders } : {}),
+        ...(options.checksumSha256Base64 !== undefined
+          ? { unhoistableHeaders: new Set(['x-amz-checksum-sha256']) }
+          : {}),
+      });
     } catch {
       throw new Error('Storage operation failed');
     }

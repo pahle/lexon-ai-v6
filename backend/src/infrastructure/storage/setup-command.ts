@@ -4,6 +4,7 @@ import {
   S3Client,
   HeadBucketCommand,
   CreateBucketCommand,
+  PutBucketLifecycleConfigurationCommand,
 } from '@aws-sdk/client-s3';
 import pino from 'pino';
 export async function provisionStorage(
@@ -25,24 +26,49 @@ export async function provisionStorage(
   });
   const bucket = value('S3_BUCKET');
   try {
-    for (let attempt = 0; attempt < 30; attempt++) {
+    let ready = false;
+    for (let attempt = 0; attempt < 30 && !ready; attempt++) {
       try {
         await client.send(new HeadBucketCommand({ Bucket: bucket }), {
           abortSignal: AbortSignal.timeout(2000),
         });
-        return;
+        ready = true;
       } catch {
         /* Probe bucket creation or gateway startup without exposing SDK details. */
       }
+      if (ready) break;
       try {
         await client.send(new CreateBucketCommand({ Bucket: bucket }), {
           abortSignal: AbortSignal.timeout(2000),
         });
-        return;
+        ready = true;
       } catch {
         if (attempt === 29) throw new Error('Storage setup failed');
         await setTimeout(250);
       }
+    }
+    // Quarantine objects are upload-session staging only: anything left at
+    // the prefix expires after 24h. Expiry itself is operational reliance on
+    // the gateway; rule acceptance is pinned in the S5 contract spec.
+    try {
+      await client.send(
+        new PutBucketLifecycleConfigurationCommand({
+          Bucket: bucket,
+          LifecycleConfiguration: {
+            Rules: [
+              {
+                ID: 'quarantine-expiry',
+                Status: 'Enabled',
+                Filter: { Prefix: 'quarantine/' },
+                Expiration: { Days: 1 },
+              },
+            ],
+          },
+        }),
+        { abortSignal: AbortSignal.timeout(5000) },
+      );
+    } catch {
+      throw new Error('Storage setup failed');
     }
   } finally {
     client.destroy();

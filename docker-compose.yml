@@ -183,6 +183,72 @@ services:
     depends_on:
       seaweedfs:
         condition: service_healthy
+  clamav-seed:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # One-shot offline fixture seed: the scanning daemon must detect EICAR
+    # without waiting for a freshclam download (CI determinism). freshclam
+    # only manages its own cvd files and never touches custom hdb entries.
+    command:
+      [
+        sh,
+        -c,
+        'cp /fixtures/eicar.hdb /var/lib/clamav/eicar.hdb && chown clamav:clamav /var/lib/clamav/eicar.hdb',
+      ]
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+      - ./infra/clamav/eicar.hdb:/fixtures/eicar.hdb:ro
+    networks: [sandbox]
+    mem_limit: 64m
+    cpus: 0.25
+  clamav:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # Dash-prefixed commands are passed straight to clamd by the image init,
+    # which bypasses the initial-download bootstrap path entirely: the split
+    # topology forbids this container egress, so a download attempt could
+    # never succeed. Signature reload relies on clamd's self-check.
+    command: ['--foreground']
+    environment:
+      # Reachable inside the internal sandbox network only; clamd's TCP
+      # protocol is unauthenticated and unencrypted by design.
+      CLAMD_CONF_TCPAddr: 0.0.0.0
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    networks: [sandbox]
+    mem_limit: 1536m
+    cpus: 0.5
+    depends_on:
+      clamav-seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, clamdcheck.sh]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+  clamav-freshclam:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # Executable command path: the init execs freshclam alone with clamd
+    # disabled. This is the only controlled-egress sidecar; it maintains the
+    # shared signature volume and cannot reach clamd, which self-checks.
+    command: [freshclam, --daemon, --foreground, --stdout]
+    # The image's inherited HEALTHCHECK is clamdcheck.sh, which probes clamd —
+    # and clamd never runs in this container, so the inherited check sits in
+    # "health: starting" forever and `compose up --wait` times out (empirically
+    # reproduced: "application not healthy after 3m0s"). Disabling the check is
+    # not an option either: compose --wait refuses long-running services with
+    # no healthcheck configured. The honest check is the updater process
+    # itself — nothing may synchronously depend on signature currency.
+    healthcheck:
+      test: [CMD, sh, -c, 'pidof freshclam >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    networks: [egress]
+    mem_limit: 512m
+    cpus: 0.25
   api:
     <<: *runtime
     build:
@@ -346,3 +412,4 @@ volumes:
   postgres-data:
   valkey-data:
   seaweed-data:
+  clamav-signatures:
