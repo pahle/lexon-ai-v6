@@ -2210,3 +2210,52 @@ CONTINUATION — what remains, in order:
 3. Finish override+guard validation, then 3 S2 dispatches on #131 head.
 4. Re-read CI run 46942679842 artifacts with corrected chain (reviewer
    item 4 from 041643Z).
+
+## Checkpoint 35 — #132 RED + validation GREEN; regression hunt next (2026-12-03T05:30Z)
+
+REVIEWER 051948Z — #132 is RED at check-run level (use `gh api
+repos/pahle/lexon-ai-v6/commits/<sha>/check-runs`, not workflow summary):
+1. ai-hop-latency.spec.ts:107 'measureHop records commit-ready to durable
+   run claim' timed out at 30000ms — LIKELY #132 REGRESSION: hop test
+   cancels each run after claim (CancelService -> finish frame), hub now
+   closes the stream on finish; something in test or product waits on a
+   stream now closed, or close races the durable 'cancelled' wait. RED
+   FIRST. It passed on f6-projects 0e8fe3d0.
+2. Chat SSE load failed as EXPECTED without the override: held runs hit
+   60s deadline, hub closes streams, k6 VUs finish, k6 container exits
+   (cgroup probe fails). Confirms close-on-finish end-to-end in compose.
+MERGE ORDER: fold override into #132 OR land #131 first then merge #132
+on it — second if #131 ready.
+
+VALIDATION at f4b04844 (T=120000 override active): passed:true, 29 samples,
+closeReasons all-zero first/last, plateau 32407ms, k6 500/500 completed
+errors 0 min duration 32940ms reconnects 0, worker activeRuns 2
+progressedRuns 2, teardown clean. Caveat: hub fix absent on this branch so
+zero closes can't alone prove survival — but progressedRuns 2 + activeRuns
+2 evidence holds. VALIDATION LOG /tmp/s2-validation.log (5 lines, sparse).
+
+BRANCH STATE f6-s2-hardening (unpushed): f4b04844 compose+spec restore,
+c7fc4d8a abort-fix+ledger, b6eeee62 integration coverage. HUB FIX worktree:
+/private/tmp/hub-fix branch f6-hub-finish-close 4aeeee37 pushed, PR #132.
+IMMEDIATE NEXT: ai-hop-latency RED+fix in hub-fix worktree. Read the test
+at backend/test/integration/ai-hop-latency.spec.ts:107 — find what waits
+on the now-closed stream.
+
+## Checkpoint 36 — exoneration numbers; fold done; bisect at 2-commit range (2026-12-03T06:10Z)
+
+5x/5x ai-hop-latency, serial uncontended same machine:
+- #132 head: 21.55 21.36 23.67 21.94 23.18 mean 22.3s
+- 0e8fe3d0 content (hub file reverted in-worktree): 22.52 20.82 21.41
+  21.31 21.19 mean 21.5s — INDISTINGUISHABLE — hub fix exonerated.
+Regression entered between f3432bb1 (3722ms reference) and 0e8fe3d0.
+RANGE IS ONLY 2 COMMITS: 01fb255c (decouple invalidation-stream
+revalidation from lease renewal) and 0e8fe3d0 (#130 squash). Measuring
+01fb255c now: fast => #130; slow => 01fb255c. Method: hub-fix worktree,
+checkout hop-test-path content per commit — actually measure in a scratch
+worktree or by stashing — SEE protocol: for i in 1 2 3; vitest run
+--project backend-integration test/integration/ai-hop-latency.spec.ts,
+grep Duration, serial.
+
+FOLD COMPLETE: override cherry-picked into #132 as 07a537b0 (conflict in
+chat-sse-load.spec.ts resolved to base — guard stays with #131), pushed.
+CI running. 3 S2 dispatches on that head still owed after CI green.
