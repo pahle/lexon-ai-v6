@@ -2387,3 +2387,11 @@ connection LEAK from the health path; transient overlap is not a leak:
 MERGE-UP: origin/f6-projects (09564aac, includes #133) merged into
 f6-s2-hardening; cosmetic move of test.beforeAll below the imports in
 ai-hop-latency.spec.ts per reviewer note.
+
+## Checkpoint 41 — final S2 dispatch sequence (2026-12-03T16:00Z)
+
+#133 merged into f6-projects as 09564aac (reviewer-merged, branch deleted).
+#131 head 73bc0dc8 = merge-up + cosmetic beforeAll move + health design-cap
+validator redesign. Dispatch protocol: 3 SEQUENTIAL chat-sse-load.yml
+dispatches on f6-s2-hardening, ALL must be green for the S2 exit criterion.
+RUN 1: 47062498961 dispatched 07:59Z.
