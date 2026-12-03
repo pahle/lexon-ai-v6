@@ -3,14 +3,6 @@ import { Redis } from 'ioredis';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
-
-// Boot the file-scoped services fixture inside the hook budget, not the
-// test body's 30s: the fixture clones a database and provisions bucket/
-// queue resources (~15s of container-boot variance), and this file's
-// single test exists to measure a 3s path. See F6 review 2026-12-03.
-test.beforeAll(({ services }) => {
-  void services;
-});
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
 import { durableRunState } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
@@ -43,6 +35,14 @@ import {
 import { createAiHarness, measureHop } from '../setup/ai-harness.js';
 import type { RunProfile } from '../../src/modules/chat/run-contracts.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
+
+// Boot the file-scoped services fixture inside the hook budget, not the
+// test body's 30s: the fixture clones a database and provisions bucket/
+// queue resources (~15s of container-boot variance), and this file's
+// single test exists to measure a 3s path. See F6 review 2026-12-03.
+test.beforeAll(({ services }) => {
+  void services;
+});
 
 const model = 'openai/gpt-6-luna';
 const profile: RunProfile = {
