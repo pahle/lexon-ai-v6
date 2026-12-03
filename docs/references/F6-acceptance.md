@@ -2279,3 +2279,24 @@ and PUSHED. Reviewer directives (060507Z):
    (hop-profile.csv, hop-wall.csv) — DO NOT COMMIT it.
 3. Hop measurement verdict: no product cost; reference 3.7s == today's
    loop wall 3.2s — no regression anywhere in the measured path.
+
+## Checkpoint 38 — S2 dispatch chain state (2026-12-03T07:15Z)
+
+RUN 1: 47047400598 SUCCESS (b08d8463).
+RUN 2: 47050657268 FAILURE — BUT both tests passed (2 passed 5.8m: the
+500-client hold 1.5m + z-burst 4.4m). The failure is the evidence-validation
+layer: ChatLoadEvidenceError 'plateauSamples[23].valkeyClientsByPurpose.health'
+— a harness/evidence-contract gap, not a product regression. NB: run 2
+tested 79acefcd (ledger head at dispatch time — content-identical).
+Artifact: /tmp/s2run2/chat-sse-load-79acefcd872b923cc26d870848cd89b028f0540f
+(child-output-tail.log shows the validation error). INVESTIGATE: sample 23
+missing valkeyClientsByPurpose.health key — likely a transient control-
+socket read during the burst transition; the contract validator is strict.
+RUN 3: dispatched next (check gh run list --workflow chat-sse-load.yml
+--branch f6-s2-hardening). Notify reviewer with all three when done.
+
+PARALLEL: hop fixture fix branch f6-hop-fixture-scope in /private/tmp/hub-fix
+based on origin/f6-projects — beforeAll boots the file-scoped services
+fixture (pattern: test.beforeAll(({ services }) => { void services; })).
+First verification passed — but need per-test-body duration evidence
+(vitest verbose) for the before/after report; then PR into f6-projects.
