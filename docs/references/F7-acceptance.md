@@ -261,3 +261,26 @@ STATE (re-verify with git/gh after compaction):
 - NEXT for #139 (branch `f7-t0-carryovers`, use a separate worktree per reviewer parallel-work rule): investigate abort-after-server-commit in frontend chat runtime: does the tree-poll reconcile cancel a server-committed run whose client fetch was aborted? Write integration-level test "abort after server commit" (delay POST response after server commit) in `frontend/test/` (harness: chat-transport.spec.tsx / chat-runtime.spec.tsx patterns); make correct via existing cancel path if needed. Report the answer.
 - Report covers both threads; notify; then STOP (reviewer merges).
 - Temp files: /tmp/lexon-impl/proto-values.json (embed values), scripts/render-r19.tmp.mjs (delete pre-commit). jsonl + blob-report + .claude/skills stay untracked.
+
+## Checkpoint 10 — #140 fixes pushed; #139 abort investigation starting
+
+- `bc770445` pushed on `f7-t1-prototype` = PR #140 review-fix round (all 9 points applied, verified visually: blocked Invoice scan.pdf PDF, no type sub-line, sorted desc, segmented control, scan-lines page, pgnotext marker, fixed-aspect pages). CI for bc770445 IN FLIGHT — verify check-runs before report.
+- Temp render script deleted; 43 files in the fix commit.
+- NOW STARTING: #139 abort-after-server-commit investigation in worktree. Plan: `git worktree add /tmp/lexon-t0 f7-t0-carryovers` (or sibling path), read frontend/src/components/chat/chat-runtime.tsx stop/abort logic + use-tree-polling reconcile, determine whether an aborted-after-commit run is cancelled by existing reconcile; write integration test "abort after server commit" in frontend/test (patterns: chat-transport.spec.tsx, chat-runtime.spec.tsx); fix via existing cancel path if needed; push to f7-t0-carryovers PR #139.
+- Report covers both threads when both CI-green; notify; STOP.
+
+## Checkpoint 11 — compaction-imminent; exact resume instructions
+
+VERIFY FIRST: `gh api repos/pahle/lexon-ai-v6/commits/bc770445/check-runs` (PR #140 review-fix round). If green, that thread only needs the report.
+
+#139 ABORT INVESTIGATION (worktree `/tmp/lexon-t0`, branch `f7-t0-carryovers`, HEAD 7fa9a777):
+Reviewer question (reviewer-20261203T161424Z.md): caller abort signal into send/edit/regenerate aborts the fetch, but server may have committed the run; client forgets a run that keeps running server-side although user pressed Stop. Must: show what happens; make correct (tree poll finds active run matching aborted submission requestId/user message and cancels via existing cancel path) OR prove by test existing reconcile already cancels it. ADD integration test "abort after server commit" (delay POST response after server committed). No merge until answered.
+
+KEY FACTS already gathered from `frontend/src/components/chat/chat-runtime.tsx`:
+
+- Line ~760: `const stop = useCallback(async () => { await transport.stopRun(serverActiveRunId ?? runId);` — a serverActiveRunId concept exists (reconcile-aware).
+- Tree poll pass structure (~lines 461-700): post-fetch abort checks, stopStuckStream with stop budget, "assassination" mechanism comments at ~line 576-593: `chat.stop()` aborts the SDK pending message and would kill a NEWLY armed run — hence skipped in some shapes; the reconcile import path handles terminal state instead.
+- The question is what happens when the ORIGINAL send fetch aborts BEFORE response (client never learns runId) but server committed the run: does the tree poll's reconcile see an active server run without matching client run, and does anything cancel it? Trace: use-tree-polling, transport.stopRun, serverActiveRunId derivation. Test harness patterns in frontend/test/chat-runtime.spec.tsx (41 tests) and chat-transport.spec.tsx.
+- TDD: write the integration test first (delay POST response after server commit), RED or pass-proves-reconcile, then fix if needed.
+
+REMAINING after both threads green: write report /tmp/lexon-impl/report-<new timestamp>.md covering #140 fix confirmation (all 9 points + check-runs) and #139 answer+test, notify via ~/.config/devin/hooks/notify-brief.sh "IMPLEMENTER REPORT: <path>", STOP. Do not start task 2.
