@@ -22,7 +22,7 @@ test('SeaweedFS credentials remain host-private and readable after privilege dro
         'S3_ACCESS_KEY',
         'S3_SECRET_KEY',
         'S3_BUCKET',
-          'DOCUMENT_OBJECT_KEK',
+        'DOCUMENT_OBJECT_KEK',
       ].map((key) => [key, 'test-value']),
     );
     await writeFile(join(directory, 's3.json'), '{}', { mode: 0o600 });

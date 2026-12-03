@@ -22,7 +22,7 @@ test('identity Compose secrets are API/operator-only and Mailpit is optional eph
         'S3_ACCESS_KEY',
         'S3_SECRET_KEY',
         'S3_BUCKET',
-          'DOCUMENT_OBJECT_KEK',
+        'DOCUMENT_OBJECT_KEK',
         'AUTH_SECRET',
         'AUTH_AUDIT_HMAC_SECRET',
       ].map((name) => [name, 'test-only-' + name]),
