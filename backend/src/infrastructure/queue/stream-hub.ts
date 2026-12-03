@@ -256,6 +256,13 @@ export class StreamHub {
         id: generation ? `${generation}:${entry.id}` : entry.id,
         data: eventTransform ? eventTransform(entry.event) : entry.event,
       });
+      // The finish event is the terminal stream signal: the executor writes
+      // the full terminal sequence (status, optional error, finish) into the
+      // stream itself, so once finish is written to the sink the wire
+      // sequence is complete and the subscription must end. Without this a
+      // live incremental subscriber stays open forever — the snapshot
+      // terminal close only reaches snapshot-recovering subscribers.
+      if (!closed && isFinishEntry(entry)) await close();
     };
 
     const enqueueSnapshot = async (
@@ -804,6 +811,22 @@ function encodedFrameBytes(frame: SseFrame): number {
 function bufferedEntryBytes(entry: StreamEntry): number {
   const id = entry.generation ? `${entry.generation}:${entry.id}` : entry.id;
   return encodedFrameBytes({ id, data: entry.event });
+}
+
+function isFinishEntry(entry: StreamEntry): boolean {
+  try {
+    const event: unknown = JSON.parse(entry.event);
+    return (
+      typeof event === 'object' &&
+      event !== null &&
+      'version' in event &&
+      event.version === 1 &&
+      'type' in event &&
+      event.type === 'finish'
+    );
+  } catch {
+    return false;
+  }
 }
 
 function isResetEntry(entry: StreamEntry): boolean {

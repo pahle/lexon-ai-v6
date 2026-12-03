@@ -231,6 +231,85 @@ it('resumes a retained matching-generation cursor across numeric millisecond and
   await subscription.close();
 });
 
+it('closes an incremental subscriber after delivering a live finish frame for a failed run', async () => {
+  const reader = new FakeReader();
+  reader.oldestId = '9-0';
+  reader.latestId = '10-0';
+  reader.retainedIds.add('9-0');
+  const { hub, sink, close, frames } = setup(reader);
+
+  const subscription = track(
+    await hub.subscribe(key, '1:9-0', sink, fallback()),
+  );
+
+  reader.emit({
+    id: '10-1',
+    generation: 1,
+    event: streamEvent({ version: 1, runId, type: 'status', status: 'failed' }),
+  });
+  reader.emit({
+    id: '10-2',
+    generation: 1,
+    event: streamEvent({
+      version: 1,
+      runId,
+      type: 'error',
+      code: 'AI_PROVIDER_UNAVAILABLE',
+    }),
+  });
+  reader.emit({
+    id: '10-3',
+    generation: 1,
+    event: streamEvent({ version: 1, runId, type: 'finish' }),
+  });
+
+  await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(close).toHaveBeenCalledWith(undefined);
+  const data = frameData(frames);
+  expect(data.at(-3)).toMatchObject({ type: 'status', status: 'failed' });
+  expect(data.at(-2)).toMatchObject({
+    type: 'error',
+    code: 'AI_PROVIDER_UNAVAILABLE',
+  });
+  expect(data.at(-1)).toMatchObject({ type: 'finish' });
+  await subscription.close();
+});
+
+it('closes an incremental subscriber after delivering a live finish frame for a completed run', async () => {
+  const reader = new FakeReader();
+  reader.oldestId = '9-0';
+  reader.latestId = '10-0';
+  reader.retainedIds.add('9-0');
+  const { hub, sink, close, frames } = setup(reader);
+
+  const subscription = track(
+    await hub.subscribe(key, '1:9-0', sink, fallback()),
+  );
+
+  reader.emit({
+    id: '10-1',
+    generation: 1,
+    event: streamEvent({
+      version: 1,
+      runId,
+      type: 'status',
+      status: 'completed',
+    }),
+  });
+  reader.emit({
+    id: '10-2',
+    generation: 1,
+    event: streamEvent({ version: 1, runId, type: 'finish' }),
+  });
+
+  await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(close).toHaveBeenCalledWith(undefined);
+  const data = frameData(frames);
+  expect(data.at(-2)).toMatchObject({ type: 'status', status: 'completed' });
+  expect(data.at(-1)).toMatchObject({ type: 'finish' });
+  await subscription.close();
+});
+
 it('orders a nine-millisecond cursor before a ten-millisecond high water mark', async () => {
   const reader = new FakeReader();
   reader.oldestId = '9-0';
