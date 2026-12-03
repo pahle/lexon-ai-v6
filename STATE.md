@@ -4,6 +4,8 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
+
 **Implementer plumbing (2026-12-03):** watchdog `~/.config/devin/hooks/lexon-watchdog.sh` (nohup, PID in `pgrep -fl lexon-watchdog`; log /tmp/lexon-impl/watchdog.log): auto-'continue' on 'Response truncated', wakes reviewer after >2 min idle without a report. Stop hook in lexon-ai-v6/.devin/hooks.v1.json is NOT active in the running implementer session (loads on session start). Billing fixed 01:47Z.
 
 **2026-12-03 01:00Z:** chat-thread clobber root cause found (un-armed submission killed by terminal stop/import); fix 7ab2bbd5 on #130 REGRESSED (CI 46955776776: chat-scaffold x2, terminal-race:15, chat-thread:663, chat-recovery:558) - likely hasInFlightSubmission never clears. S2 46942679842 on #131: closeReasons normal 0->250 mid-plateau (run 1 green); cause to be established (stream age >60 s hypothesis). Caddy amd64 peak 84.6 MiB (1.51x under 128m). Reviewer replies now go as files /tmp/lexon-impl/reviewer-*.md; implementer notifies via ~/.config/devin/hooks/notify-brief.sh.
@@ -262,7 +264,7 @@ Source of truth for the slice list: `docs/briefs/README.md` on `main`.
 | F4.3 Platform admin console | **Done** (PR #55) | Accounts + invitations, Organizations, data views kit |
 | F4.4 / F4.5 Hardening + flakes | **Done** (#66, #72) | |
 | F5 Tools & approvals | **Done** (PR #76, b333477f) | Review: `reviews/F5-review.md` |
-| F6 Projects & ethical wall | **In execution**: tasks 0-11 merged into `f6-projects`; task 12 visual fidelity round 5 pending; integration PR #92 | See `handoff/2026-11-27-f6-device-switch.md` |
+| F6 Projects & ethical wall | **Done** (PR #92, f7118e01, 2026-12-03) | Ledger docs/references/F6-acceptance.md |
 | F7–F20 | Not started | — |
 
 ## Follow-ups carried into future briefs
