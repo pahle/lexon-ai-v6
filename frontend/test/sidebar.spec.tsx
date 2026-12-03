@@ -1,6 +1,6 @@
 import { test, expect, vi } from 'vitest';
 import { act } from 'react';
-import { render, settle } from './render';
+import { render, settle, settleUntil } from './render';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { IdentitySummary } from '@lexon/contracts';
 import { Sidebar } from '../src/components/ui/sidebar';
@@ -41,6 +41,13 @@ const identity: IdentitySummary = {
 
 const workspace = vi.hoisted(() => ({
   identity: null as IdentitySummary | null,
+  chatTitle: null as {
+    chatId: string;
+    actorScope: string;
+    title: string;
+    projectId?: string;
+    projectName?: string;
+  } | null,
 }));
 const signOut = vi.hoisted(() => vi.fn());
 const transition = vi.hoisted(() => vi.fn());
@@ -79,6 +86,7 @@ vi.mock('../src/lib/full-reload', () => ({ fullReload }));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({
     identity: workspace.identity,
+    chatTitle: workspace.chatTitle,
     status: 'ready',
     transitioning: false,
     fallbackNotice: null,
@@ -132,6 +140,8 @@ test('sidebar shows only eligible Lexon navigation and safe user identity', asyn
     ['Assistant', '/workspace'],
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
+    ['Matters', '/matters'],
+    ['All matters', '/matters'],
     ['Platform', '/platform/accounts'],
   ]);
   // LEX-DS-001 §5.5: the inset shell, no Tools label, and Assistant open by
@@ -228,6 +238,7 @@ test('sidebar shows only eligible Lexon navigation and safe user identity', asyn
   ).toEqual([
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
+    ['All matters', '/matters'],
     ['Accounts', '/platform/accounts'],
     ['Organizations', '/platform/organizations'],
   ]);
@@ -361,6 +372,102 @@ test('Recent shows View all chats with its icon when there is at least one chat'
   vi.unstubAllGlobals();
 });
 
+test('the open project chat marks its Recent row and its matter in the Matters group', async () => {
+  workspace.identity = identity;
+  const openChat = '00000000-0000-4000-8000-000000000901';
+  const matterId = '00000000-0000-4000-8000-000000000551';
+  route.pathname = `/chats/${openChat}`;
+  workspace.chatTitle = {
+    chatId: openChat,
+    actorScope: 'owner',
+    title: 'Syarat sah perjanjian (Pasal 1320)',
+    projectId: matterId,
+    projectName: 'PT Sinar Abadi — wanprestasi',
+  };
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const requestUrl = new URL(
+      input instanceof Request ? input.url : String(input),
+      window.location.origin,
+    );
+    if (requestUrl.pathname === '/api/chats')
+      return Response.json({
+        items: [
+          {
+            id: openChat,
+            title: 'Syarat sah perjanjian (Pasal 1320)',
+            updatedAt: '2026-11-13T09:00:00.000Z',
+            lastMessageAt: '2026-11-13T09:00:00.000Z',
+            awaitingUser: false,
+          },
+        ],
+        pageInfo: { nextCursor: null },
+      });
+    if (requestUrl.pathname === '/api/projects')
+      return Response.json({
+        items: [
+          {
+            version: 1,
+            id: matterId,
+            name: 'PT Sinar Abadi — wanprestasi',
+            matterNumber: '045/LIT/2026',
+            practiceArea: 'Litigation',
+            owner: {
+              userId: identity.user.id,
+              name: identity.user.name,
+            },
+            myRole: 'owner',
+            memberCount: 3,
+            chatCount: 4,
+            lastActivityAt: '2026-11-13T09:00:00.000Z',
+            createdAt: '2026-11-01T09:00:00.000Z',
+          },
+        ],
+        pageInfo: { nextCursor: null },
+      });
+    return sidebarFetch(input);
+  });
+  vi.stubGlobal('innerWidth', 1280);
+  vi.stubGlobal('matchMedia', () => ({
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const view = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SidebarProvider>
+        <ChatRuntimeProvider
+          tenantId={`${identity.user.id}:${identity.organization.id}`}
+        >
+          <AppSidebar />
+        </ChatRuntimeProvider>
+      </SidebarProvider>
+    </QueryClientProvider>,
+  );
+  try {
+    await settleUntil(
+      () =>
+        view.container.querySelector(
+          `a[data-sidebar="menu-sub-button"][href="/matters/${matterId}"]`,
+        ) !== null,
+    );
+    // r18: the open chat highlights in Recent, and the matter that owns it
+    // highlights in the Matters group — even though the pathname is /chats/…
+    const chatLink = view.container.querySelector(
+      `a[href="/chats/${openChat}"]`,
+    );
+    expect(chatLink?.getAttribute('aria-current')).toBe('page');
+    const matterLink = view.container.querySelector(
+      `a[data-sidebar="menu-sub-button"][href="/matters/${matterId}"]`,
+    );
+    expect(matterLink?.getAttribute('aria-current')).toBe('page');
+    expect(matterLink?.hasAttribute('data-active')).toBe(true);
+  } finally {
+    await view.unmount();
+    workspace.chatTitle = null;
+    route.pathname = '/workspace';
+    vi.unstubAllGlobals();
+  }
+});
+
 test('long user names truncate inside the user menu without hiding controls', async () => {
   const longName = 'Avery Alexandra Extremely Long Professional Name';
   workspace.identity = {
@@ -449,6 +556,8 @@ test('every active team role gets organization settings; only platform admins ge
       ['Assistant', '/workspace'],
       ['New chatCtrl Alt N', '/workspace'],
       ['Chats', '/chats'],
+      ['Matters', '/matters'],
+      ['All matters', '/matters'],
       ['Platform', '/platform/accounts'],
     ]);
     expect(
@@ -498,6 +607,8 @@ test('every active team role gets organization settings; only platform admins ge
     ['Assistant', '/workspace'],
     ['New chatCtrl Alt N', '/workspace'],
     ['Chats', '/chats'],
+    ['Matters', '/matters'],
+    ['All matters', '/matters'],
   ]);
   expect(view.container.textContent).not.toContain('Organization settings');
   expect(view.container.textContent).not.toContain('Platform');

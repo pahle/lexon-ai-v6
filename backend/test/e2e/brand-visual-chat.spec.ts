@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ChatTreeSchema } from '@lexon/contracts';
+import { ChatDetailSchema } from '@lexon/contracts';
 import {
   activeRunFrames,
   answer,
@@ -25,6 +25,8 @@ import {
   assertSvgSnapshotsMatched,
   runBrandAxe,
   runBrandAxeOnHeldClock,
+  rethrowLiveStepperError,
+  startHeldClockStepper,
   captureBrandViews,
   brandFixedTime,
   type BrandViewport,
@@ -381,9 +383,7 @@ test('chat menus, rename, delete, and the Recent menu', async ({
  * that let axe finish are counted and bounded far below the timer.
  */
 function frozenClock(page: Page) {
-  let stepping = false;
-  let steps = 0;
-  let loop: Promise<void> | undefined;
+  let stepper: ReturnType<typeof startHeldClockStepper> | undefined;
   return {
     install: () => page.clock.install({ time: new Date(brandFixedTime) }),
     resume: () => page.clock.resume(),
@@ -392,21 +392,13 @@ function frozenClock(page: Page) {
       // run the copied and toast timers to completion before the capture.
       const now = await page.evaluate(() => Date.now());
       await page.clock.pauseAt(new Date(now + 100));
-      stepping = true;
-      steps = 0;
-      loop = (async () => {
-        while (stepping) {
-          await page.clock.runFor(1);
-          steps++;
-          await new Promise((done) => setTimeout(done, 5));
-        }
-      })();
+      stepper = startHeldClockStepper(page);
     },
     async release() {
-      stepping = false;
-      await loop;
+      const stepperError = await stepper?.stop();
+      rethrowLiveStepperError(page, stepperError);
       expect(
-        steps,
+        stepper?.steps() ?? 0,
         'fake milliseconds advanced during the capture',
       ).toBeLessThan(2000);
     },
@@ -504,11 +496,12 @@ test('copied answer and given feedback hold their timers', async ({
 // makes the thread scrollable, so the thread can rest at its start with the
 // scroll-to-latest button showing.
 function streamingTree() {
-  return ChatTreeSchema.parse({
+  return ChatDetailSchema.parse({
     id: chatId,
     title: fileNames.newChat,
     messages: [userMessage(), assistantMessage('streaming-answer')],
     viewedLeafId: assistantMessageId,
+    access: 'owner',
     createdAt: timestamp,
     updatedAt: timestamp,
   });
@@ -1234,6 +1227,11 @@ test('indicator frames at fixed times in a held run', async ({
     // clock is paused). Then release the tree; no fake time passes while the
     // indicator registers the run, so its start is the same performance.now()
     // value in every run and every later frame is a pure function of runFor().
+    // The clock is re-anchored after the load so that load time (and any fake
+    // time an earlier held-clock axe stepped) cannot push the pause instant
+    // into the past: the instant itself stays fixed and captures are
+    // unchanged.
+    await page.clock.setFixedTime(brandFixedTime);
     const pauseTarget = Date.parse(brandFixedTime) + holdOffsetMs;
     const now = await page.evaluate(() => Date.now());
     expect(now, 'page load finished before the pause instant').toBeLessThan(

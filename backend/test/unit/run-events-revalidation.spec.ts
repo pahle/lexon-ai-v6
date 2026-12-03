@@ -41,7 +41,10 @@ function setup(
   let notify: ((n: unknown) => void) | undefined;
   const signals = {
     subscribeChatTitleInvalidations: vi.fn(
-      async (next: (n: unknown) => void) => {
+      async (
+        _scope: { orgId: string; userId: string },
+        next: (n: unknown) => void,
+      ) => {
         notify = next;
         return async () => undefined;
       },
@@ -90,6 +93,27 @@ test('lease renewal stays at 1 s while revalidation runs every 5 s', async () =>
   await vi.advanceTimersByTimeAsync(10_000);
   expect(registry.renew.mock.calls.length).toBeGreaterThanOrEqual(9);
   expect(assert.mock.calls.length).toBeLessThanOrEqual(2);
+});
+
+test('a slow session revalidation does not starve lease renewal', async () => {
+  let resolveAssert: (() => void) | undefined;
+  const assert = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        resolveAssert = resolve;
+      }),
+  );
+  const { connect, registry } = setup(assert);
+  const close = await connect();
+  await vi.advanceTimersByTimeAsync(6_000);
+  const renewsBeforeBlock = registry.renew.mock.calls.length;
+  expect(assert).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(4_000);
+  expect(registry.renew.mock.calls.length).toBeGreaterThan(
+    renewsBeforeBlock + 2,
+  );
+  expect(close).not.toHaveBeenCalledWith('evicted');
+  resolveAssert?.();
 });
 
 test('revoked -> closed within 5 s + 1 tick', async () => {
@@ -146,7 +170,6 @@ test('AUTH_UNAVAILABLE while delivering an invalidation keeps the stream open', 
   );
   signals.callback()({
     orgId: actor.orgId,
-    userId: actor.userId,
     chatId: randomUUID(),
   });
   await vi.advanceTimersByTimeAsync(100);
@@ -156,7 +179,6 @@ test('AUTH_UNAVAILABLE while delivering an invalidation keeps the stream open', 
   });
   signals.callback()({
     orgId: actor.orgId,
-    userId: actor.userId,
     chatId: randomUUID(),
   });
   await vi.advanceTimersByTimeAsync(100);
@@ -201,7 +223,7 @@ function runStream(
     }),
   };
   const snapshot = { snapshot: {}, streamGeneration: 1, resumable: true };
-  const existsForOwnedChat = vi.fn(async () => owned);
+  const existsForAccessibleChat = vi.fn(async () => owned);
   const service = new RunEventsService(
     {
       withTenant: async (_s: unknown, work: (tx: never) => unknown) =>
@@ -209,7 +231,7 @@ function runStream(
     } as never,
     {
       authorizedChatSnapshot: async () => snapshot,
-      existsForOwnedChat,
+      existsForAccessibleChat,
     } as never,
     { assertLiveActor: vi.fn() } as never,
     {
@@ -233,7 +255,7 @@ function runStream(
   return {
     connect,
     close,
-    existsForOwnedChat,
+    existsForAccessibleChat,
     registry,
     signals,
     deleteSignal: () => onDeleted?.(),
@@ -264,11 +286,11 @@ test('a revoked session or a lost ownership check still closes the run stream', 
 
 test('run stream: over 10 s, at most 2 session checks and 2 ownership checks', async () => {
   const assert = vi.fn(async () => undefined);
-  const { connect, existsForOwnedChat } = runStream(assert, true);
+  const { connect, existsForAccessibleChat } = runStream(assert, true);
   await connect();
   await vi.advanceTimersByTimeAsync(10_000);
   expect(assert.mock.calls.length).toBeLessThanOrEqual(2);
-  expect(existsForOwnedChat.mock.calls.length).toBeLessThanOrEqual(2);
+  expect(existsForAccessibleChat.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
 test('run stream: a revoked session closes at the next 5 s revalidation tick', async () => {

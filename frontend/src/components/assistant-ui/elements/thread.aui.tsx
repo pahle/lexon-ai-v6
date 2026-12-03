@@ -23,8 +23,10 @@ import { ChatOperationPanel } from '@/components/chat/chat-operation-panel';
 import { ChatToolRow } from '@/components/chat/chat-tool-row';
 import {
   ChatComposerCancel,
+  useChatAccess,
   useChatActiveRun,
   useChatAwaiting,
+  type ChatAccessView,
 } from '@/components/chat/chat-runtime';
 import {
   BottomSentinel,
@@ -57,14 +59,17 @@ import {
   CircleAlertIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Lock as LockIcon,
   PenIcon,
   RefreshCwIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   WifiIcon,
 } from 'lucide-react';
+import { useEditFocusRestore } from './use-edit-focus-restore';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -151,6 +156,7 @@ export const Thread: FC<ThreadProps> = ({
   reconnecting = false,
 }) => {
   const isEmpty = useAuiState(isNewChatView);
+  const access = useChatAccess();
   const [editFocusTarget, setEditFocusTarget] = useState<{
     sourceId: string;
     parentId: string | null;
@@ -170,7 +176,7 @@ export const Thread: FC<ThreadProps> = ({
   return (
     <EditFocusContext.Provider value={editFocus}>
       <ThreadPrimitive.Root
-        className="aui-root aui-thread-root bg-background @container flex min-h-0 min-w-0 flex-1 flex-col"
+        className="aui-root aui-thread-root bg-background @container relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={{
           ['--thread-max-width' as string]: '880px',
           ['--composer-radius' as string]: '20px',
@@ -221,29 +227,48 @@ export const Thread: FC<ThreadProps> = ({
               </p>
             ) : null}
             <RunAnnouncer />
-            <OpenAtLastUserMessage />
+            {access.access === 'reader' ? (
+              <OpenAtAnswerActions />
+            ) : (
+              <OpenAtLastUserMessage />
+            )}
             <ScrollOnNewRun />
             {isEmpty ? null : (
               <div aria-hidden="true" className="h-10 shrink-0 max-md:h-0" />
             )}
 
             <BottomSentinel />
-            <ThreadPrimitive.ViewportFooter
-              className={cn(
-                'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
-                !isEmpty &&
-                  'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
-              )}
-            >
-              <div
-                data-slot="aui_thread-fade"
-                aria-hidden="true"
-                className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
-              />
-              <Composer effort={effort} onEffortChange={onEffortChange} />
-            </ThreadPrimitive.ViewportFooter>
+            {access.access !== 'reader' ? (
+              <ThreadPrimitive.ViewportFooter
+                className={cn(
+                  'aui-thread-viewport-footer bg-background relative flex flex-col overflow-visible pb-3.5 max-md:-mx-0.5 max-md:pt-2.5 max-md:pb-3',
+                  !isEmpty &&
+                    'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
+                )}
+              >
+                <div
+                  data-slot="aui_thread-fade"
+                  aria-hidden="true"
+                  className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+                />
+                <Composer effort={effort} onEffortChange={onEffortChange} />
+              </ThreadPrimitive.ViewportFooter>
+            ) : null}
           </div>
         </ThreadPrimitive.Viewport>
+        {access.access === 'reader' ? (
+          <div
+            data-slot="aui_thread-readonly-footer"
+            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:bg-transparent max-md:pt-2.5 max-md:pb-3"
+          >
+            <div
+              data-slot="aui_thread-fade"
+              aria-hidden="true"
+              className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+            />
+            <ReadOnlyBar view={access} />
+          </div>
+        ) : null}
       </ThreadPrimitive.Root>
     </EditFocusContext.Provider>
   );
@@ -281,6 +306,38 @@ const OpenAtLastUserMessage: FC = () => {
       target.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       padding;
+    const previous = viewport.style.scrollBehavior;
+    viewport.style.scrollBehavior = 'auto';
+    viewport.scrollTop += delta;
+    viewport.style.scrollBehavior = previous;
+  }, [hasMessages]);
+  return <span ref={marker} hidden />;
+};
+
+/**
+ * Reader threads open so the last answer's action row clears the fold: on
+ * narrow viewports the read-only band trims the bottom of the viewport, and
+ * the Copy affordance must stay visible and clickable (F6 §10).
+ */
+const OpenAtAnswerActions: FC = () => {
+  const hasMessages = useAuiState((state) => state.thread.messages.length > 0);
+  const placed = useRef(false);
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!hasMessages || placed.current) return;
+    const viewport = marker.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const rows = viewport.querySelectorAll<HTMLElement>(
+      '[data-role="assistant"] [data-slot="aui_message-actions"]',
+    );
+    const target = rows[rows.length - 1];
+    if (!target) return;
+    placed.current = true;
+    const viewportBottom = viewport.getBoundingClientRect().bottom;
+    const delta = target.getBoundingClientRect().bottom - viewportBottom + 12;
+    if (delta <= 0) return;
     const previous = viewport.style.scrollBehavior;
     viewport.style.scrollBehavior = 'auto';
     viewport.scrollTop += delta;
@@ -359,33 +416,34 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
   const parentId = useAuiState((state) => state.message.parentId);
   const threadRunning = useAuiState((state) => state.thread.isRunning);
   const editFocus = useContext(EditFocusContext);
-  useEffect(() => {
-    if (
-      editing ||
-      threadRunning ||
-      role !== 'user' ||
-      messagePosition < 0 ||
-      editFocus.target?.parentId !== parentId ||
-      editFocus.target.waitForReplacement ===
-        (editFocus.target.sourceId === messageId)
-    )
-      return;
-    requestAnimationFrame(() => {
-      const button = document.querySelector<HTMLButtonElement>(
+  const findEditButton = useCallback(
+    () =>
+      document.querySelector<HTMLButtonElement>(
         `[data-message-id="${messageId}"] [aria-label="Edit message"]`,
-      );
-      button?.focus();
-      if (button === document.activeElement) editFocus.setTarget(null);
-    });
-  }, [
-    editFocus,
-    editing,
-    messageId,
-    messagePosition,
-    parentId,
-    role,
-    threadRunning,
-  ]);
+      ),
+    [messageId],
+  );
+  const disarmEditFocus = useCallback(
+    () => editFocus.setTarget(null),
+    [editFocus],
+  );
+  useEditFocusRestore({
+    armed: Boolean(
+      !editing &&
+      !threadRunning &&
+      role === 'user' &&
+      messagePosition >= 0 &&
+      editFocus.target?.parentId === parentId &&
+      editFocus.target.waitForReplacement !==
+        (editFocus.target.sourceId === messageId),
+    ),
+    // The Edit button renders disabled while a run is active on the wire —
+    // focusing it then is a silent no-op, so the armed target must wait for
+    // serverActive to clear instead of firing once and dying.
+    canFocus: !serverActive,
+    findButton: findEditButton,
+    disarm: disarmEditFocus,
+  });
   const metadata = useAuiState((state) => {
     const custom = (state.message.metadata as { custom?: unknown } | undefined)
       ?.custom;
@@ -436,6 +494,8 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
         (message) => message.status?.type === 'running',
       ),
   );
+  const access = useChatAccess();
+  const reader = access.access === 'reader';
   if (editing)
     return <ThreadEditComposer messageId={messageId} parentId={parentId} />;
   // The answer under an open edit reads as dimmed through the muted text
@@ -500,11 +560,11 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
         </p>
       ) : null}
       {role === 'assistant' && metadata?.status === 'failed' ? (
-        <ResponseFailed disabled={serverActive} />
+        <ResponseFailed disabled={serverActive} hideReload={reader} />
       ) : null}
       <MessagePrimitive.Error>
         {metadata?.status === 'failed' ? null : (
-          <ResponseFailed disabled={serverActive} />
+          <ResponseFailed disabled={serverActive} hideReload={reader} />
         )}
       </MessagePrimitive.Error>
       {role === 'assistant' && announcement.active ? (
@@ -513,16 +573,20 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
         </p>
       ) : null}
       {role === 'assistant' ? (
-        <AssistantActions
-          messageId={messageId}
-          alwaysVisible={isLast || answerStatus === 'stopped'}
-          feedback={
-            metadata?.feedback === 'good' || metadata?.feedback === 'bad'
-              ? metadata.feedback
-              : null
-          }
-          onFeedback={onFeedback}
-        />
+        reader ? (
+          <CopyOnlyActions />
+        ) : (
+          <AssistantActions
+            messageId={messageId}
+            alwaysVisible={isLast || answerStatus === 'stopped'}
+            feedback={
+              metadata?.feedback === 'good' || metadata?.feedback === 'bad'
+                ? metadata.feedback
+                : null
+            }
+            onFeedback={onFeedback}
+          />
+        )
       ) : answerBusy || reconnecting ? null : (
         <div
           className={cn(
@@ -530,15 +594,26 @@ const ThreadMessage: FC<Pick<ThreadProps, 'onFeedback' | 'reconnecting'>> = ({
             !branched && 'md:opacity-0',
           )}
         >
-          <BranchPicker />
-          <UserEditAction />
+          {/* Readers keep Copy (LEX-DS-001 §5.8 "Only Copy remains"); Edit
+              and branching stay hidden. */}
+          {reader ? (
+            <UserReaderActions />
+          ) : (
+            <>
+              <BranchPicker />
+              <UserEditAction />
+            </>
+          )}
         </div>
       )}
     </MessagePrimitive.Root>
   );
 };
 
-const ResponseFailed: FC<{ disabled: boolean }> = ({ disabled }) => (
+const ResponseFailed: FC<{ disabled: boolean; hideReload?: boolean }> = ({
+  disabled,
+  hideReload = false,
+}) => (
   <div
     role="alert"
     className="bg-muted border-border flex items-center gap-3 rounded-xl border py-2.5 pr-2.5 pl-3.5 text-[15px] leading-[1.75]"
@@ -548,16 +623,40 @@ const ResponseFailed: FC<{ disabled: boolean }> = ({ disabled }) => (
       aria-hidden="true"
     />
     <span className="flex-1">The response could not be completed.</span>
-    <ActionBarPrimitive.Reload
-      aria-label="Try again"
-      disabled={disabled}
-      render={<Button variant="outline" className="shrink-0" />}
-    >
-      <RefreshCwIcon className="size-3.5" aria-hidden="true" />
-      Try again
-    </ActionBarPrimitive.Reload>
+    {hideReload ? null : (
+      <ActionBarPrimitive.Reload
+        aria-label="Try again"
+        disabled={disabled}
+        render={<Button variant="outline" className="shrink-0" />}
+      >
+        <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+        Try again
+      </ActionBarPrimitive.Reload>
+    )}
   </div>
 );
+
+/**
+ * F6 §10 reader chrome: assistant answers keep only the copy affordance —
+ * branch, feedback, and reload are mutation-adjacent and stay owner-only.
+ */
+const CopyOnlyActions: FC = () => {
+  const aui = useAui();
+  return (
+    <div
+      data-slot="aui_message-actions"
+      className="text-muted-foreground -mt-1 -ml-2 flex items-center gap-0.5"
+    >
+      <CopyAction
+        first
+        label="answer"
+        getText={() => aui.message.getCopyText()}
+        className={ACTION_BUTTON}
+        copiedClassName={ACTION_ON}
+      />
+    </div>
+  );
+};
 
 const announcementSegmentLength = 160;
 const announcementSegmentIntervalMs = 500;
@@ -821,6 +920,25 @@ const UserEditAction: FC = () => {
   );
 };
 
+// Reader user messages keep only Copy (LEX-DS-001 §5.8).
+const UserReaderActions: FC = () => {
+  const aui = useAui();
+  return (
+    <ActionBarPrimitive.Root
+      hideWhenRunning
+      className="flex items-center gap-0.5"
+    >
+      <CopyAction
+        first
+        label="message"
+        getText={() => aui.message.getCopyText()}
+        className={USER_ACTION}
+        copiedClassName={ACTION_ON}
+      />
+    </ActionBarPrimitive.Root>
+  );
+};
+
 const BranchPicker: FC<{ className?: string }> = ({ className }) => (
   <BranchPickerPrimitive.Root
     hideWhenSingleBranch
@@ -933,6 +1051,30 @@ const ThreadEditComposer: FC<{
         />
       </div>
     </ComposerPrimitive.Root>
+  );
+};
+
+/**
+ * F6 §10 reader chrome: the read-only bar replaces the composer for shared /
+ * project-chat viewers — the same footprint as the composer wrapper so the
+ * viewport keeps its bottom padding.
+ */
+const ReadOnlyBar: FC<{ view: ChatAccessView }> = ({ view }) => {
+  const label = view.projectName
+    ? `${view.ownerName ?? 'The owner'}’s chat · read-only`
+    : view.ownerName
+      ? `Shared by ${view.ownerName} · read-only`
+      : 'Shared chat · read-only';
+  return (
+    <div className="relative mx-auto w-full max-w-[880px] px-6 pb-3.5 max-md:px-3.5 max-md:pt-0 max-md:pb-0">
+      <div
+        data-slot="aui_readonly-bar"
+        className="bg-muted text-muted-foreground flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm"
+      >
+        <LockIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+    </div>
   );
 };
 

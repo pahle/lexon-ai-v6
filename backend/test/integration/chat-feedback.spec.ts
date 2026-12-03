@@ -21,7 +21,10 @@ test('owner can set, change, and clear one answer feedback rating', async ({
     const origin = await app.getUrl();
     const owner = await apiHeaders(app);
     const foreign = await apiHeaders(app);
-    const chatId = randomUUID();
+    // Fixed UUID containing "bad": the audit payload check must inspect
+    // fields, never a JSON substring — a random id can legitimately
+    // contain the hex string "bad" (it did on CI, run 46503531285).
+    const chatId = '8f9c9eec-1635-4782-990d-3567a4badb08';
     const created = await fetch(`${origin}/api/chats`, {
       method: 'POST',
       headers: { ...owner, 'content-type': 'application/json' },
@@ -70,9 +73,20 @@ test('owner can set, change, and clear one answer feedback rating', async ({
         ),
       ),
     ).toBe(true);
-    expect(JSON.stringify(auditRows)).not.toMatch(
-      /good|bad|Synthetic feedback test input/,
-    );
+    // The audit payload must not carry the rating value or the input
+    // text: every field other than `action` is a UUID, so no UUID-shaped
+    // value can accidentally contain the checked words either.
+    expect(
+      auditRows.every((row) =>
+        Object.entries(row.metadata).every(([key, value]) =>
+          key === 'action'
+            ? ['set', 'changed', 'cleared'].includes(value)
+            : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+                value,
+              ),
+        ),
+      ),
+    ).toBe(true);
     expect(
       await fixture.chat
         .feedbackWithoutTenant(chatId, mutation.runId)

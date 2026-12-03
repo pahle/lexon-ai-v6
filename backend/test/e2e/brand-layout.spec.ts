@@ -1,8 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { ChatDetailSchema } from '@lexon/contracts';
 import { descriptor } from './runtime-support.js';
 import { authenticateApi } from './identity-support.js';
 import { totpForUri } from '../setup/totp.js';
+import { answerStart, openThread } from './brand-visual-chat-support.js';
+import {
+  chatTree,
+  installChatFixtures,
+  installRunStreamFixture,
+} from './chat-state-fixtures.js';
+import {
+  adilWorld,
+  budi,
+  citra,
+  installAdilMemberCount,
+  installChatDetail,
+  installMatterFixtures,
+  matterList,
+  signInAs,
+  sinarId,
+} from './matter-state-fixtures.js';
+import { gotoWorkspace, openUserMenu } from './brand-visual-world.js';
 
 // Layout, behavior, and accessibility assertions. They take no screenshots and
 // do not depend on any visual baseline.
@@ -481,4 +500,138 @@ test('F4 new-chat composer exposes its active input and no retired controls', as
       name: /attachment|voice|audio|record|branch|sample|example/i,
     }),
   ).toHaveCount(0);
+});
+
+// Round-7 review A2: the settings Matters table must fit its card — no
+// horizontal overflow, and the row-menu trigger stays inside its cell (the
+// earlier build bled a truncated ellipsis at the card edge).
+test('settings Matters table fits its card without horizontal overflow', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await adilWorld(page, playwright);
+  await installAdilMemberCount(page);
+  const env = { stack: descriptor(), state: 'answer-complete' };
+  await installMatterFixtures(page, () => env.state, {
+    items: () => matterList(),
+  });
+  await installChatFixtures(
+    page,
+    () => env.state,
+    () => undefined,
+  );
+  await installRunStreamFixture(page);
+  await gotoWorkspace(page, 'Dewi');
+  await openThread(page, env, 'answer-complete', page.getByText(answerStart));
+  await openUserMenu(page, 'desktop');
+  await page.getByRole('menuitem', { name: /^Settings/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Matters', exact: true })
+    .click();
+  await expect(page).toHaveURL(/settings=matters$/);
+  const table = dialog.getByRole('table');
+  await expect(table).toBeVisible();
+  const metrics = await table.locator('xpath=..').evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+  const lastCell = table.locator('tbody tr td:last-child').first();
+  const trigger = lastCell.getByRole('button', { name: 'Row actions' });
+  const boxes = await trigger.evaluate((button) => {
+    const cell = button.closest('td')!.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    return {
+      buttonRight: rect.right,
+      buttonLeft: rect.left,
+      cellRight: cell.right,
+      cellLeft: cell.left,
+    };
+  });
+  expect(boxes.buttonRight).toBeLessThanOrEqual(boxes.cellRight + 1);
+  expect(boxes.buttonLeft).toBeGreaterThanOrEqual(boxes.cellLeft - 1);
+  // The menu cell never truncates: an "…" glyph painted at the card edge was
+  // the reviewed defect — `text-overflow: clip` is the r18 `.w-menu` behavior.
+  const menuOverflow = await lastCell.evaluate(
+    (cell) => getComputedStyle(cell).textOverflow,
+  );
+  expect(menuOverflow).toBe('clip');
+});
+
+// Round-7 review A1: on a 390px viewport the read-only answer's Copy control
+// must be rendered, visible, and hit-testable — not pushed under the fold or
+// covered by the read-only band.
+test('read-only chat keeps the answer Copy control visible and uncovered on mobile', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  await adilWorld(page, playwright);
+  const env = { stack: descriptor(), state: 'citra' };
+  const citraId = await signInAs(page, citra);
+  const chatId = '00000000-0000-4000-8000-000000000213';
+  await installChatDetail(
+    page,
+    ChatDetailSchema.parse({
+      ...chatTree('answer-complete'),
+      id: chatId,
+      title: 'Bukti surat dan saksi',
+      access: 'reader',
+      ownerName: budi.name,
+      projectId: sinarId,
+      projectName: 'PT Sinar Abadi — wanprestasi',
+    }),
+  );
+  await installMatterFixtures(page, () => env.state, {
+    userIds: () => ({ [citra.userId]: citraId }),
+  });
+  const response = await page.goto(
+    `${descriptor().frontendUrl}/chats/${chatId}`,
+  );
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText(`${budi.name}’s chat · read-only`)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const copyButton = page
+    .locator('[data-slot="aui_message-actions"] button')
+    .last();
+  await expect(copyButton).toBeVisible();
+  const geometry = await page.evaluate(() => {
+    const rect = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect();
+    const viewport = rect('[data-slot="aui_thread-viewport"]');
+    const bubble = rect('[data-role="user"]');
+    const actions = [
+      ...document.querySelectorAll(
+        '[data-role="assistant"] [data-slot="aui_message-actions"]',
+      ),
+    ].pop();
+    const bar = rect('[data-slot="aui_readonly-bar"]');
+    return {
+      scrollTop: document.querySelector('[data-slot="aui_thread-viewport"]')
+        ?.scrollTop,
+      viewportTop: viewport?.top,
+      bubbleTop: bubble?.top,
+      copyBottom: actions?.getBoundingClientRect().bottom,
+      barTop: bar?.top,
+    };
+  });
+  expect(geometry.scrollTop).toBe(0);
+  expect(geometry.bubbleTop).toBeGreaterThanOrEqual(
+    geometry.viewportTop ?? -Infinity,
+  );
+  expect(geometry.copyBottom).toBeLessThanOrEqual(geometry.barTop ?? Infinity);
+  const uncovered = await copyButton.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      rect.x + rect.width / 2,
+      rect.y + rect.height / 2,
+    );
+    return hit === button || button.contains(hit);
+  });
+  expect(uncovered).toBe(true);
 });

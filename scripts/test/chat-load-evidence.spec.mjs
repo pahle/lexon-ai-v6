@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describeChatLoadFailure, withOwnedStack } from '../e2e-lifecycle.mjs';
 import { ChatLoadEvidenceError } from '../chat-load-evidence.mjs';
 import { SYNTHETIC_OBSERVATIONS } from './fixtures/chat-load-observations.mjs';
@@ -150,6 +153,12 @@ test('invalid load observations reject and still tear down the owned stack', asy
       'limiter connection growth during plateau',
       (value) => {
         value.plateauSamples[4].valkeyClientsByPurpose.limiter = 2;
+      },
+    ],
+    [
+      'a stream shed during the plateau',
+      (value) => {
+        value.plateauSamples[4].closeReasons.revoked = 1;
       },
     ],
     [
@@ -406,6 +415,34 @@ test('invalid load observations reject and still tear down the owned stack', asy
   }
 });
 
+test('a validation failure preserves the rejected observations as an artifact', async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'chat-load-evidence-'));
+  const previous = process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR;
+  process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR = temporary;
+  try {
+    const observations = structuredClone(SYNTHETIC_OBSERVATIONS);
+    observations.plateauSamples[3].activeSubscriptions = 499;
+    const { error } = await tryCapture(observations);
+
+    assert.ok(error instanceof ChatLoadEvidenceError);
+    const persisted = JSON.parse(
+      await readFile(
+        join(temporary, 'chat-load-observations.rejected.json'),
+        'utf8',
+      ),
+    );
+    assert.equal(persisted.plateauSamples[3].activeSubscriptions, 499);
+    assert.equal(
+      persisted.provenance.sourceHead,
+      SYNTHETIC_OBSERVATIONS.provenance.sourceHead,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR;
+    else process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR = previous;
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test('a validation failure reports its step, class and bound name', async () => {
   const observations = structuredClone(SYNTHETIC_OBSERVATIONS);
   observations.plateauSamples[3].activeSubscriptions = 499;
@@ -500,6 +537,7 @@ test('fixed additional Valkey purposes are preserved in aggregate evidence', asy
   const { report, error, events } = await tryCapture(observations);
 
   assert.equal(error, undefined);
+  // Zero-count transient purposes normalize to explicit zeros in the report.
   assert.deepEqual(report?.warmBaseline?.valkeyClientsByPurpose, {
     reader: 1,
     limiter: 1,
@@ -508,6 +546,7 @@ test('fixed additional Valkey purposes are preserved in aggregate evidence', asy
     auth: 1,
     notifications: 1,
     other: 0,
+    health: 0,
   });
   assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
 });
@@ -534,19 +573,92 @@ test('transient health Valkey clients remain bounded by observed warm peak', asy
   assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
 });
 
-test('one transient healthcheck probe client above the warm peak passes', async () => {
+test('a sample instant with zero health probe clients omits the key without rejecting', async () => {
   const observations = addAdditionalPurposeCounts(
     structuredClone(SYNTHETIC_OBSERVATIONS),
     {
-      warmPeak: 2,
-      plateau: [0, 1, 2, 3, 1, 0, 0],
+      warmPeak: 1,
+      plateau: [undefined, 1, undefined, 0, 1, undefined, 0],
+      teardown: undefined,
+    },
+  );
+  const { report, error, events } = await tryCapture(observations);
+
+  assert.equal(error, undefined);
+  assert.equal(report?.warmBaseline?.valkeyClientsByPurpose.health, 1);
+  assert.equal(report?.plateauSamples[0].valkeyClientsByPurpose.health, 0);
+  assert.equal(report?.plateauSamples[1].valkeyClientsByPurpose.health, 1);
+  assert.equal(report?.teardown?.valkeyClientsByPurpose.health, 0);
+  assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
+});
+
+test('transient overlap within the design probe cap passes regardless of the warm peak', async () => {
+  // The api healthcheck (interval 5s, timeout 3s, one probing container)
+  // never overlaps client-side, but abandoned server-side handlers can
+  // outlive the client timeout: cap = ceil(3/5)+1 = 2 concurrent clients.
+  const observations = addAdditionalPurposeCounts(
+    structuredClone(SYNTHETIC_OBSERVATIONS),
+    {
+      warmPeak: 0,
+      plateau: [0, 1, 2, 2, 1, 0, 0],
       teardown: 0,
     },
   );
   const { report, error } = await tryCapture(observations);
 
   assert.equal(error, undefined);
-  assert.equal(report?.plateauSamples[3].valkeyClientsByPurpose.health, 3);
+  assert.equal(report?.plateauSamples[2].valkeyClientsByPurpose.health, 2);
+});
+
+test('a single sample over the design probe cap rejects', async () => {
+  const observations = addAdditionalPurposeCounts(
+    structuredClone(SYNTHETIC_OBSERVATIONS),
+    {
+      warmPeak: 0,
+      plateau: [0, 1, 2, 3, 1, 0, 0],
+      teardown: 0,
+    },
+  );
+  const { error } = await tryCapture(observations);
+
+  assert.ok(error instanceof ChatLoadEvidenceError);
+  assert.match(
+    error.message,
+    /plateauSamples\[3\]\.valkeyClientsByPurpose\.health/u,
+  );
+});
+
+test('a monotonic health climb still elevated at the plateau end rejects as a leak', async () => {
+  // Transient overlap comes back down; a connection leak does not — the
+  // end-of-plateau count may not exceed the warm baseline by more than one
+  // even when every sample stays within the probe cap.
+  const observations = addAdditionalPurposeCounts(
+    structuredClone(SYNTHETIC_OBSERVATIONS),
+    {
+      warmPeak: 0,
+      plateau: [0, 0, 1, 1, 2, 2, 2],
+      teardown: 0,
+    },
+  );
+  const { error } = await tryCapture(observations);
+
+  assert.ok(error instanceof ChatLoadEvidenceError);
+  assert.match(error.message, /health/u);
+});
+
+test('health clients above the leak bound at teardown reject', async () => {
+  const observations = addAdditionalPurposeCounts(
+    structuredClone(SYNTHETIC_OBSERVATIONS),
+    {
+      warmPeak: 0,
+      plateau: [0, 1, 2, 2, 1, 0, 0],
+      teardown: 2,
+    },
+  );
+  const { error } = await tryCapture(observations);
+
+  assert.ok(error instanceof ChatLoadEvidenceError);
+  assert.match(error.message, /teardown\.valkeyClientsByPurpose\.health/u);
 });
 
 test('health clients may remain at teardown within the observed warm peak', async () => {

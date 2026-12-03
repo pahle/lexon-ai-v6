@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -74,6 +74,24 @@ async function latestRunId(
     .toBeTruthy();
   return runId!;
 }
+
+// Populated by tests that enable the chat-runtime tree-poll debug flag; the
+// afterEach uploads it as a test artifact so a rare failure carries its own
+// evidence.
+const treePollLog: string[] = [];
+test.afterEach(async () => {
+  if (treePollLog.length === 0) return;
+  if (process.env.LEXON_TREE_POLL_DUMP)
+    await writeFile(
+      `${process.env.LEXON_TREE_POLL_DUMP}-${test.info().repeatEachIndex}-${test.info().workerIndex}`,
+      treePollLog.join('\n'),
+    );
+  await test.info().attach('tree-poll-log', {
+    body: treePollLog.join('\n'),
+    contentType: 'text/plain',
+  });
+  treePollLog.length = 0;
+});
 
 test('new chat accepts a prompt, navigates to a stable thread, and renders the scripted answer', async ({
   page,
@@ -363,6 +381,28 @@ test('new chat accepts a prompt, navigates to a stable thread, and renders the s
 test('edits a user turn, regenerates an assistant sibling, and restores branch selection after reload', async ({
   page,
 }) => {
+  // Forensic hook for the rare organic reconcile race (round-6 ledger):
+  // chat-runtime logs each tree-poll decision to the console when the flag
+  // is set; the lines land in the test artifacts whether the test passes
+  // or fails, so the next CI reproduction carries its own evidence.
+  page.on('console', (message) => {
+    const text = message.text();
+    if (text.startsWith('[lexon:tree-poll]')) treePollLog.push(text);
+    else if (process.env.LEXON_TREE_POLL_DUMP)
+      treePollLog.push(`[console:${message.type()}] ${text.slice(0, 300)}`);
+  });
+  page.on('pageerror', (error) => {
+    treePollLog.push(`[pageerror] ${String(error).slice(0, 500)}`);
+  });
+  await page.addInitScript(() => {
+    window.localStorage.setItem('lexon:debugTreePoll', '1');
+  });
+  if (process.env.LEXON_THROTTLE) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', {
+      rate: Number(process.env.LEXON_THROTTLE),
+    });
+  }
   const stack = descriptor();
   const headers = await authenticateApi(page.request, {
     name: 'Task 14 Branch Preview',

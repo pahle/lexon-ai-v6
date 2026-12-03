@@ -13,8 +13,13 @@ import {
   useExternalStoreRuntime,
   useAui,
 } from '@assistant-ui/react';
-import type { ChatTree } from '@lexon/contracts';
-import { ChatRuntime } from '../src/components/chat/chat-runtime.js';
+import type { ChatMessage, ChatTree } from '@lexon/contracts';
+import {
+  ChatRuntime,
+  isTreePollEnabled,
+  reconcileCanonicalTerminalMessages,
+  repairActiveRunParentage,
+} from '../src/components/chat/chat-runtime.js';
 import { Thread } from '../src/components/assistant-ui/elements/thread.aui.js';
 import {
   ProofMessage,
@@ -883,6 +888,208 @@ it('sends through the external runtime, streams chunks, then replaces its overla
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
+
+it('does not clobber an un-armed submission racing the canonical terminal import', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [],
+    viewedLeafId: null,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:00.000Z',
+  };
+  let editFirst: (() => Promise<void>) | undefined;
+  let sendFirst: (() => Promise<void>) | undefined;
+  let firstUserMessageId: string | undefined;
+  // The edit POST hangs so its run never arms before the terminal pass
+  // completes — reproducing the CI clobber window.
+  let releaseEditPost: (() => void) | undefined;
+  const editPostGate = new Promise<void>((resolve) => {
+    releaseEditPost = resolve;
+  });
+  let firstPostSeen = false;
+  const frames = [
+    { version: 1, type: 'start', runId, messageId: assistantId },
+    { version: 1, type: 'text-start', runId, id: 'attempt-1-text' },
+    {
+      version: 1,
+      type: 'text-delta',
+      runId,
+      id: 'attempt-1-text',
+      delta: 'First answer',
+    },
+    { version: 1, type: 'text-end', runId, id: 'attempt-1-text' },
+  ];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/edit') && init?.method === 'POST') {
+      // Edit submission: hang until released so its run never arms before
+      // the terminal pass completes — the CI clobber window.
+      await editPostGate;
+      return Response.json(
+        {
+          chatId,
+          runId: '55555555-5555-4555-8555-555555555555',
+          assistantMessageId: '66666666-6666-4666-8666-666666666666',
+        },
+        { status: 201 },
+      );
+    }
+    if (path.endsWith('/messages') && init?.method === 'POST') {
+      const request = JSON.parse(String(init.body)) as {
+        userMessageId?: string;
+        parentMessageId?: string | null;
+        text?: string;
+        effort?: 'high' | 'max';
+        editedMessageId?: string;
+      };
+      if (!firstPostSeen) {
+        firstPostSeen = true;
+        firstUserMessageId = request.userMessageId;
+        serverTree = {
+          ...serverTree,
+          messages: [
+            {
+              id: request.userMessageId!,
+              role: 'user',
+              parentId: null,
+              text: request.text!,
+              effort: request.effort!,
+              createdAt: '2026-11-11T00:00:00.000Z',
+            },
+            {
+              id: assistantId,
+              role: 'assistant',
+              parentId: request.userMessageId!,
+              runId,
+              text: 'First answer',
+              status: 'completed',
+              reasoningSummary: null,
+              reasoningDurationMs: null,
+              feedback: null,
+              operations: [],
+              createdAt: '2026-11-11T00:00:01.000Z',
+            },
+          ],
+          viewedLeafId: assistantId,
+          updatedAt: '2026-11-11T00:00:01.000Z',
+        };
+        return Response.json(
+          {
+            chatId,
+            userMessageId: request.userMessageId,
+            assistantMessageId: assistantId,
+            runId,
+          },
+          { status: 201 },
+        );
+      }
+      // Edit submission: hang until released so its run never arms.
+      await editPostGate;
+      return Response.json({ chatId }, { status: 201 });
+    }
+    if (path.endsWith('/events')) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const frame of frames) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+            );
+          }
+          // Never close: the SDK stays streaming while the wire tree is
+          // already terminal — the decoupling that opens the stop grace.
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'live',
+        },
+      });
+    }
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  function ComposerProbe() {
+    const aui = useAui();
+    const composer = aui.thread.composer();
+    editFirst = async () => {
+      if (!firstUserMessageId) throw new Error('no user message yet');
+      const editComposer = aui.thread
+        .message({ id: firstUserMessageId })
+        .composer();
+      editComposer.beginEdit();
+      editComposer.setText('revised question');
+      await editComposer.send();
+    };
+    sendFirst = async () => {
+      composer.setText('first question');
+      await composer.send();
+    };
+    return null;
+  }
+  const initialTree: ChatTree = { ...serverTree };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={initialTree}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
+      >
+        <ComposerProbe />
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  // Fire without awaiting: the never-closing stream keeps the SDK active
+  // so send() cannot settle. The wire tree turns terminal immediately,
+  // the next poll (~1s) starts the terminal pass and its 1s stop grace.
+  await act(async () => {
+    await sendFirst!();
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1400));
+  });
+  // Race the pass: edit the user message mid-grace. The edit POST hangs,
+  // so the run never arms and the supersede guard cannot see it.
+  let domMidEdit = '';
+  await act(async () => {
+    void editFirst!().catch(() => undefined);
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  await act(async () => {
+    domMidEdit = container.textContent ?? '';
+  });
+  // Let the pass complete: grace expiry, stop, export, canonical import.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+  });
+  // The edit must have applied visibly before the pass completed —
+  // otherwise the test proves nothing about the race.
+  expect(domMidEdit).toContain('revised question');
+  // And it must survive the terminal import: pre-fix, the import
+  // replaced the whole host array with the canonical pre-edit path and
+  // erased it (chat-thread:452 on run 46935547519).
+  expect(container.textContent).toContain('revised question');
+  releaseEditPost!();
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+}, 15000);
 
 it('keeps server-created regenerate siblings in the public runtime repository without reloading', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
@@ -2398,3 +2605,489 @@ it('replaces an earlier PostgreSQL snapshot when a newer snapshot arrives on the
   expect(message?.metadata).toMatchObject({ reasoningDurationMs: 17 });
   await act(async () => root.unmount());
 });
+
+it('repairs a streamed regenerate sibling parented to the previous answer', () => {
+  const userSiblingA = '11111111-1111-4111-8111-111111111111';
+  const userSiblingB = '22222222-2222-4222-8222-222222222222';
+  const answerA = '33333333-3333-4333-8333-333333333333';
+  const answerB = '44444444-4444-4444-8444-444444444444';
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userSiblingA,
+        role: 'user',
+        parentId: null,
+        text: 'Question',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: userSiblingB,
+        role: 'user',
+        parentId: null,
+        text: 'Question v2',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userSiblingB,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userSiblingB,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:03.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:03.000Z',
+  };
+  // The raced streamed repository: the regenerate landed as a child of the
+  // previous answer instead of a sibling under the user turn (the CI flake's
+  // flat user→assistant→assistant signature).
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userSiblingB, role: 'user', content: 'Question v2' },
+      },
+      {
+        parentId: userSiblingB,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+      {
+        parentId: answerA,
+        message: { id: answerB, role: 'assistant', content: 'Answer B' },
+      },
+    ],
+    { headId: answerB },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(repository, tree);
+  const entry = reconciled.messages.find(
+    ({ message }) => message.id === answerB,
+  );
+  expect(entry?.parentId).toBe(userSiblingB);
+});
+
+it('keeps the tree poll loop enabled while the last fetched tree attests an active run (chat-thread:376, run 46866817680)', () => {
+  // RED for the CI flake: the transport's terminal frame cleared the run
+  // id and the SDK settled while the canonical tree still attested the
+  // regenerate run — keying `enabled` only on those signals killed the
+  // loop before the terminal tree was ever fetched, so
+  // reconcileCanonicalTerminalMessages never ran and the streamed flat
+  // parentage stayed ('1 / 2' could never render).
+  const onTreeRefresh = () => Promise.resolve();
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: true,
+      status: 'ready',
+    }),
+  ).toBe(true);
+  // All three legs silent: the loop must stop.
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: false,
+      status: 'ready',
+    }),
+  ).toBe(false);
+  // The existing legs still hold independently.
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: 'run-1',
+      wireRunAttested: false,
+      status: 'ready',
+    }),
+  ).toBe(true);
+  expect(
+    isTreePollEnabled({
+      onTreeRefresh,
+      serverActiveRunId: undefined,
+      wireRunAttested: false,
+      status: 'streaming',
+    }),
+  ).toBe(true);
+});
+
+it('appends a canonical terminal assistant the export never merged (chat-thread flake 8/9)', () => {
+  // The CI recurrence at chat-thread.spec.ts:363: the terminal reconcile
+  // exports the repository before the finished regenerate is merged into
+  // the flat list, so neither the export nor visibleMessagesBeforeStop
+  // carries it — but the canonical tree does.
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  const answerC = '44444444-4444-4444-8444-444444444444';
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: 'Reviewed',
+        reasoningDurationMs: 1200,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+      // A still-running sibling stays out: only terminal entries append.
+      {
+        id: answerC,
+        role: 'assistant',
+        parentId: userId,
+        runId: '88888888-8888-4888-8888-888888888888',
+        text: '',
+        status: 'running',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:03.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:03.000Z',
+  };
+  // The raced export: the finished regenerate B was never merged, so the
+  // repository ends at the previous answer A.
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'revise this clause' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+    ],
+    { headId: answerA },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(
+    repository,
+    tree,
+    answerB,
+    [],
+  );
+  const appended = reconciled.messages.find(
+    ({ message }) => message.id === answerB,
+  );
+  expect(appended?.parentId).toBe(userId);
+  expect(
+    reconciled.messages.find(({ message }) => message.id === answerC),
+  ).toBeUndefined();
+  expect(reconciled.headId).toBe(answerB);
+});
+
+it('orders siblings canonically when the stream landed the new answer before the old one', () => {
+  // The CI recurrence at chat-thread.spec.ts:496: aui's reload() drops the
+  // previous answer from the flat list during regenerate, the stream lands
+  // the new sibling under the user turn first, and the canonical reconcile
+  // re-appends the old one after it — children order [new, old] — so the
+  // selected new answer renders '1 / 2' instead of '2 / 2'.
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  // The raced repository: the stream appended the new sibling first and the
+  // old one was re-added after it — entry order [u2, a2b, a2a].
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'revise this clause' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerB, role: 'assistant', content: 'Answer B' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+    ],
+    { headId: answerB },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(
+    repository,
+    tree,
+    undefined,
+    [],
+  );
+  expect(reconciled.messages.map((entry) => entry.message.id)).toEqual([
+    userId,
+    answerA,
+    answerB,
+  ]);
+  expect(reconciled.headId).toBe(answerB);
+});
+
+it('reparents the streamed regenerate answer under the user turn while the run is still active', () => {
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const answerA = '33333333-3333-4333-8333-333333333333';
+  const answerB = '44444444-4444-4444-8444-444444444444';
+  // The raced streamed repository: the regenerate landed as a child of the
+  // previous answer instead of a sibling under the user turn — the flat
+  // chain a live user sees until the terminal reconcile repaints.
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'Question' },
+      },
+      {
+        parentId: userId,
+        message: { id: answerA, role: 'assistant', content: 'Answer A' },
+      },
+      {
+        parentId: answerA,
+        message: { id: answerB, role: 'assistant', content: 'Answer B' },
+      },
+    ],
+    { headId: answerB },
+  );
+  const activeRun: Extract<ChatMessage, { role: 'assistant' }> = {
+    id: answerB,
+    role: 'assistant',
+    parentId: userId,
+    runId: '66666666-6666-4666-8666-666666666666',
+    text: '',
+    status: 'running',
+    reasoningSummary: null,
+    reasoningDurationMs: null,
+    feedback: null,
+    operations: [],
+    createdAt: '2026-11-11T00:00:02.000Z',
+  };
+
+  const repaired = repairActiveRunParentage(repository, activeRun);
+  const entry = repaired.messages.find(({ message }) => message.id === answerB);
+  expect(entry?.parentId).toBe(userId);
+  // Untouched entries keep their identity, and the head is preserved.
+  expect(repaired.headId).toBe(answerB);
+  expect(repaired.messages.find(({ message }) => message.id === answerA)).toBe(
+    repository.messages.find(({ message }) => message.id === answerA),
+  );
+});
+
+{
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const answerA = '22222222-2222-4222-8222-222222222222';
+  const answerB = '33333333-3333-4333-8333-333333333333';
+  // Server-selected leaf after the regenerate: POST .../regenerate creates
+  // a new assistant sibling, selected — the canonical viewedLeaf.
+  const tree: ChatTree = {
+    id: '55555555-5555-4555-8555-555555555555',
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerA,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'Answer A',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+      {
+        id: answerB,
+        role: 'assistant',
+        parentId: userId,
+        runId: '77777777-7777-4777-8777-777777777777',
+        text: 'Answer B',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:02.000Z',
+      },
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  const repoWith = (
+    entries: Array<{ parentId: string | null; id: string }>,
+    headId: string,
+  ) =>
+    ExportedMessageRepository.fromBranchableArray(
+      entries.map(({ parentId, id }) => ({
+        parentId,
+        message: {
+          id,
+          role: parentId === null ? ('user' as const) : ('assistant' as const),
+          content: id,
+        },
+      })),
+      { headId },
+    );
+
+  it('lands on the canonical viewedLeaf when the UI leaf still points at the old answer', () => {
+    // Race order 1: the UI never switched — the repo still ends at the old
+    // answer. The server already selected the regenerated sibling; the
+    // repository head must not win over the canonical viewedLeaf.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+      ],
+      answerA,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      undefined,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerB);
+  });
+
+  it('lands on the canonical viewedLeaf when the UI already auto-switched to the new sibling', () => {
+    // Race order 2: the seeded assistant entry switched the leaf before the
+    // terminal snapshot — the reconcile must agree with the server's leaf.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+        { parentId: userId, id: answerB },
+      ],
+      answerB,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      undefined,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerB);
+  });
+
+  it('keeps the branch the user explicitly selected during the run', () => {
+    // The only case the repository head is honoured: the user navigated to
+    // the old branch while the run was in flight — their choice is kept.
+    const repository = repoWith(
+      [
+        { parentId: null, id: userId },
+        { parentId: userId, id: answerA },
+        { parentId: userId, id: answerB },
+      ],
+      answerA,
+    );
+    const reconciled = reconcileCanonicalTerminalMessages(
+      repository,
+      tree,
+      answerA,
+      [],
+    );
+    expect(reconciled.headId).toBe(answerA);
+  });
+}

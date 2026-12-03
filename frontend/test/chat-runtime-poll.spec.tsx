@@ -1,5 +1,6 @@
-import { ThreadPrimitive } from '@assistant-ui/react';
-import type { ChatTree } from '@lexon/contracts';
+import { ThreadPrimitive, useAui } from '@assistant-ui/react';
+import type { ChatDetail } from '@lexon/contracts';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChatRuntime } from '../src/components/chat/chat-runtime.js';
 import { createChatClient } from '../src/lib/chat-client.js';
@@ -12,6 +13,7 @@ const runId = '44444444-4444-4444-8444-444444444444';
 const active = {
   id: chatId,
   title: 'Poll',
+  access: 'owner',
   messages: [
     {
       id: userId,
@@ -36,7 +38,7 @@ const active = {
     },
   ],
   viewedLeafId: assistantId,
-} as ChatTree;
+} as ChatDetail;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -100,6 +102,173 @@ it('a 304 stores the tag for the next poll and updates no state', async () => {
   expect(seen).toEqual([undefined, 'W/"v1.unmodified"']);
   // A 304 keeps the canonical tree object: nothing was applied.
   expect(onTreeUpdate).not.toHaveBeenCalled();
+  await view.unmount();
+});
+
+const idle = {
+  ...active,
+  messages: active.messages.map((message) =>
+    message.role === 'assistant'
+      ? { ...message, runId: undefined, status: 'completed' }
+      : message,
+  ),
+} as ChatDetail;
+
+let sendNow: (() => void) | undefined;
+function SendControl() {
+  const aui = useAui();
+  sendNow = () => {
+    const composer = aui.thread.composer();
+    composer.setText('In-flight prompt');
+    void composer.send();
+  };
+  return null;
+}
+
+it('keeps polling while the SDK reports an active run before the wire has a run id', async () => {
+  // The transport's terminal event clears serverActiveRunId while the SDK
+  // status can still say submitted/streaming; if enablement keys only on the
+  // wire id the loop dies mid-run and the terminal reconcile never runs
+  // (run-46612319701: regenerate sibling landed with no branch navigator).
+  const onTreeRefresh = vi.fn(async () => ({
+    notModified: false as const,
+    tree: idle,
+    etag: 'W/"v1.idle"',
+  }));
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={idle}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <SendControl />
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  await act(async () => sendNow?.());
+  await vi.advanceTimersByTimeAsync(2_500);
+  expect(onTreeRefresh).toHaveBeenCalled();
+  await view.unmount();
+});
+
+it('does not abort an in-flight send while the wire has not acknowledged the run', async () => {
+  // The converse: a submitted send whose run has not materialized on the wire
+  // yet is not a stuck stream — the terminal branch must not call chat.stop()
+  // on it.
+  const requests: { url: unknown; init: RequestInit | undefined }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: unknown, init?: RequestInit) => {
+      requests.push({ url, init });
+      return new Promise<Response>(() => undefined);
+    }),
+  );
+  const onTreeRefresh = vi.fn(async () => ({
+    notModified: false as const,
+    tree: idle,
+    etag: 'W/"v1.idle"',
+  }));
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={idle}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <SendControl />
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  await act(async () => sendNow?.());
+  await vi.advanceTimersByTimeAsync(5_000);
+  const sends = requests.filter((request) =>
+    String(request.url).endsWith('/messages'),
+  );
+  expect(sends).toHaveLength(1);
+  expect(sends[0]!.init?.signal?.aborted).not.toBe(true);
+  await view.unmount();
+});
+
+it('keeps the in-flight events stream alive through the settle grace so a late finish frame survives', async () => {
+  // The terminal branch invalidated the transport's stream before the settle
+  // grace ran — a finish frame still in flight was dropped no matter how
+  // generous the grace was (chat-recovery.spec.ts:1051 on run 46619898337).
+  // The invalidation belongs after the grace, on the stuck-stream path only.
+  const requests: { url: unknown; init: RequestInit | undefined }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: unknown, init?: RequestInit) => {
+      requests.push({ url, init });
+      if (String(url).endsWith(`/runs/${runId}/events`)) {
+        // A live stream that delivered `start` (SDK reports streaming) and
+        // then stalls: the finish frame never arrives inside the test.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                `data: ${JSON.stringify({
+                  type: 'start',
+                  runId,
+                  messageId: assistantId,
+                })}\n\n`,
+              ),
+            );
+          },
+        });
+        return Promise.resolve(
+          new Response(body, {
+            status: 200,
+            headers: {
+              'content-type': 'text/event-stream',
+              'x-lexon-stream-recovery-result': 'snapshot',
+            },
+          }),
+        );
+      }
+      return new Promise<Response>(() => undefined);
+    }),
+  );
+  const onTreeRefresh = vi
+    .fn()
+    .mockResolvedValueOnce({
+      notModified: false as const,
+      tree: active,
+      etag: 'W/"v1.active"',
+    })
+    .mockResolvedValue({
+      notModified: false as const,
+      tree: idle,
+      etag: 'W/"v1.idle"',
+    });
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={active}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  // Mounting with an active run opens the run-events stream; the first poll
+  // acknowledges it on the wire.
+  await vi.advanceTimersByTimeAsync(1_000);
+  const events = requests.filter((request) =>
+    String(request.url).endsWith(`/runs/${runId}/events`),
+  );
+  expect(events).toHaveLength(1);
+  // The second poll observes the wire-terminal tree and enters the settle
+  // grace while the SDK still streams — inside it the events stream must
+  // stay open so a late finish can land.
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(events[0]!.init?.signal?.aborted).not.toBe(true);
+  await vi.advanceTimersByTimeAsync(800);
+  expect(events[0]!.init?.signal?.aborted).not.toBe(true);
+  // Once the grace expires the stream is wedged (finish never arrived): the
+  // stuck-stream path invalidates and aborts it.
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(events[0]!.init?.signal?.aborted).toBe(true);
   await view.unmount();
 });
 

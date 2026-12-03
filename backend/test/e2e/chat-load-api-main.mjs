@@ -21,6 +21,8 @@ import { TenantTransactionTimeoutError } from '../../dist/infrastructure/db/tena
 import { SseConnectionRegistry } from '../../dist/infrastructure/queue/sse-connection-registry.js';
 import { SseStreamReader } from '../../dist/infrastructure/queue/sse-stream-reader.js';
 import { StreamHub } from '../../dist/infrastructure/queue/stream-hub.js';
+import { stepJobId } from '../../dist/modules/chat/step-job-id.js';
+import { Queue } from 'bullmq';
 
 const socketPath = '/run/lexon/health/chat-load-control.sock';
 const config = loadRuntimeConfig('api', process.env);
@@ -539,8 +541,8 @@ Object.defineProperty(events, 'revalidation', {
   },
 });
 
-const originalExistsForOwnedChat = events.runs.existsForOwnedChat;
-events.runs.existsForOwnedChat = function (...args) {
+const originalExistsForOwnedChat = events.runs.existsForAccessibleChat;
+events.runs.existsForAccessibleChat = function (...args) {
   const ownerIndex = ownerIndexForUser(args[2]);
   return observeCall(
     this,
@@ -814,6 +816,69 @@ async function snapshot() {
 }
 
 await rm(socketPath, { force: true });
+// Staged-setup diagnostics: the spec synchronizes on observable state per
+// link of the dispatch chain (run row + outbox dispatch, BullMQ job, worker
+// registration), so a stall is attributable to exactly one link.
+let diagnosticsClient;
+let diagnosticsClientReady = false;
+let diagnosticsQueue;
+async function runDiagnostics(runId) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+      runId,
+    )
+  )
+    throw new Error('Invalid run identity');
+  if (!diagnosticsClientReady) {
+    // The app role's row-level security hides tenant rows without session
+    // claims, so diagnostics read through the migrator role (test-only
+    // credential, injected by compose.chat-load.yml).
+    diagnosticsClient = new pg.Client({
+      connectionString:
+        process.env.DATABASE_MIGRATOR_URL ?? config.database.appUrl,
+      connectionTimeoutMillis: 3000,
+    });
+    await diagnosticsClient.connect();
+    diagnosticsClientReady = true;
+  }
+  const jobId = stepJobId(runId, 1);
+  const [runRows, outboxRows] = await Promise.all([
+    diagnosticsClient.query(
+      'SELECT status, created_at AS "createdAt" FROM app.ai_runs WHERE id=$1',
+      [runId],
+    ),
+    diagnosticsClient.query(
+      `SELECT type, sent_at AS "sentAt", claim_token AS "claimToken",
+        next_attempt_at AS "nextAttemptAt", last_error_code AS "lastErrorCode"
+       FROM ops.outbox WHERE id=$1`,
+      [jobId],
+    ),
+  ]);
+  diagnosticsQueue ??= new Queue('ai-interactive', {
+    connection: { url: config.valkey.queueUrl, maxRetriesPerRequest: null },
+    prefix: config.queuePrefix,
+  });
+  const job = await diagnosticsQueue.getJob(jobId).catch(() => undefined);
+  const jobState = job
+    ? await job.getState().catch(() => 'unknown')
+    : 'missing';
+  return {
+    runId,
+    jobId,
+    run: runRows.rows[0] ?? null,
+    outbox: outboxRows.rows[0]
+      ? {
+          type: outboxRows.rows[0].type,
+          dispatched: outboxRows.rows[0].sentAt !== null,
+          sentAt: outboxRows.rows[0].sentAt,
+          claimed: outboxRows.rows[0].claimToken !== null,
+          lastErrorCode: outboxRows.rows[0].lastErrorCode,
+        }
+      : null,
+    job: { id: jobId, state: jobState },
+  };
+}
+
 const control = createServer((socket) => {
   socket.setEncoding('utf8');
   socket.setTimeout(5000, () => socket.destroy());
@@ -923,6 +988,13 @@ const control = createServer((socket) => {
         socket.end(JSON.stringify(lengths.map(Number)) + '\n');
         return;
       }
+      if (
+        request.op === 'run-diagnostics' &&
+        typeof request.runId === 'string'
+      ) {
+        socket.end(JSON.stringify(await runDiagnostics(request.runId)) + '\n');
+        return;
+      }
       if (request.op === 'close-runs') {
         if (
           !Array.isArray(request.runIds) ||
@@ -957,6 +1029,9 @@ async function close() {
   if (closing) return;
   closing = true;
   await new Promise((resolve) => control.close(resolve));
+  await diagnosticsQueue?.close().catch(() => undefined);
+  await diagnosticsClient?.end().catch(() => undefined);
+  diagnosticsClientReady = false;
   await observer.quit().catch(() => undefined);
   await registry.close().catch(() => undefined);
   await rm(socketPath, { force: true });

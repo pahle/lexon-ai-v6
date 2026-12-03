@@ -66,6 +66,21 @@ export async function withOwnedStack(options) {
       try {
         return collectChatLoadEvidence(result);
       } catch (error) {
+        // Preserve the rejected observations as an inspectable artifact: the
+        // compose directory is removed during teardown, so without this copy
+        // a validation failure destroys the only record of what the samples
+        // actually contained.
+        const evidenceDirectory =
+          process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR ||
+          'test-results/f4-chat-load';
+        await mkdir(evidenceDirectory, { recursive: true, mode: 0o700 }).catch(
+          () => undefined,
+        );
+        await writeFile(
+          `${evidenceDirectory}/chat-load-observations.rejected.json`,
+          JSON.stringify(result),
+          { mode: 0o600 },
+        ).catch(() => undefined);
         tagChatLoadStep('validation', error);
       }
     return result;

@@ -156,6 +156,15 @@ it('refreshNow fetches immediately', async () => {
   await view.unmount();
 });
 
+it('refreshNow fetches while the loop is disabled', async () => {
+  const fetchTree = vi.fn(async () => undefined);
+  const view = await mount({ fetchTree, enabled: false });
+  handle!.refreshNow();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetchTree).toHaveBeenCalledTimes(1);
+  await view.unmount();
+});
+
 it('sends no tag first, then the tag the previous response stored', async () => {
   const tags: Array<string | undefined> = [];
   const fetchTree = vi.fn(

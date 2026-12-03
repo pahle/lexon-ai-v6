@@ -5,6 +5,7 @@ import { Redis } from 'ioredis';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
+import { withOrgClaimLane } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
   AiAttemptRepository,
   AiRunRepository,
@@ -558,7 +559,22 @@ test('paused old worker cannot write after replacement commits a new fence', asy
     });
     await producer.enqueue(job);
     await old.checkpoint('model-responded-before-persistence');
-    old.stop();
+    // Freeze the worker only while the org claim lane is quiescent: a SIGSTOP
+    // landing mid-renewal leaves the advisory guard lock held by a frozen
+    // session, the replacement's claim waits on it past lockDuration, and the
+    // job stalls a second time into `failed` (run 46834791856). Holding the
+    // lane ourselves first forces any in-flight claim transaction to commit
+    // before the signal lands; draining pg_locks afterwards catches a renewal
+    // that was queued behind our lock — it would be granted on release and
+    // then sit frozen holding it.
+    await withOrgClaimLane(
+      services.migratorUrl,
+      tenant.orgId,
+      async (otherClients) => {
+        old!.stop();
+        await expect.poll(() => otherClients(), { timeout: 10_000 }).toBe(0);
+      },
+    );
     await new Promise((resolve) => setTimeout(resolve, 1800));
     replacement = await spawnAiWorker({
       services,

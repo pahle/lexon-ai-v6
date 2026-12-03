@@ -40,3 +40,24 @@ export async function containerId(service: string): Promise<string> {
     throw new Error('Missing or ambiguous E2E service');
   return id;
 }
+
+// cgroup v2 memory.peak: the kernel's own high-water mark — no sampler
+// resolution to miss a spike between polls. Falls back to memory.current
+// on kernels without the counter.
+export async function cgroupPeakMemoryBytes(
+  container: string,
+): Promise<number | null> {
+  try {
+    const output = await docker([
+      'exec',
+      container,
+      'sh',
+      '-c',
+      'cat /sys/fs/cgroup/memory.peak 2>/dev/null || cat /sys/fs/cgroup/memory.current',
+    ]);
+    const peak = /(\d+)/u.exec(output.trim())?.[1];
+    return peak === undefined ? null : Number(peak);
+  } catch {
+    return null;
+  }
+}

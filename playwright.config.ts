@@ -70,6 +70,7 @@ export default defineConfig({
       timeout: 90000,
       testMatch: [
         'backend/test/e2e/chat-thread.spec.ts',
+        'backend/test/e2e/chat-thread-terminal-race.spec.ts',
         'backend/test/e2e/chat-history.spec.ts',
         'backend/test/e2e/chat-accessibility.spec.ts',
         'backend/test/e2e/chat-states.spec.ts',
@@ -102,6 +103,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-platform.spec.ts',
         'backend/test/e2e/brand-visual-platform-accounts.spec.ts',
         'backend/test/e2e/brand-visual-platform-organizations.spec.ts',
+        'backend/test/e2e/brand-visual-matters.spec.ts',
         'backend/test/e2e/visual-comparison-regression.spec.ts',
       ],
       snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',

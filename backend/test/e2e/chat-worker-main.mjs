@@ -10,6 +10,23 @@ import { OperationExpirySweep } from '../../dist/modules/chat/index.js';
 
 const socketPath = '/run/lexon/health/chat-proof.sock';
 const config = loadRuntimeConfig('ai-worker', process.env);
+// Harness-only model-call timeout override. Scripted [runtime-proof:hold]
+// runs stay open from createRun to close-runs — k6 setup plus the 32s
+// plateau can outlast the 60s product default, which would terminalize the
+// held run mid-plateau and close its streams 'normal'. The value arrives
+// from compose.chat-load.yml; validate hard because Number.parseInt-style
+// leniency would turn a bad value into NaN and fire every call immediately.
+{
+  const raw = process.env.LEXON_MODEL_CALL_TIMEOUT_MS;
+  if (raw !== undefined && raw !== '') {
+    const parsed = Number(raw);
+    if (!Number.isSafeInteger(parsed) || parsed < 1000 || parsed > 600_000)
+      throw new Error(
+        `LEXON_MODEL_CALL_TIMEOUT_MS must be an integer in 1000..600000, got ${JSON.stringify(raw)}`,
+      );
+    config.chat.modelCallTimeoutMs = parsed;
+  }
+}
 const streamInspector = new Redis(config.valkey.streamsUrl, {
   lazyConnect: true,
   enableOfflineQueue: false,
@@ -175,6 +192,16 @@ function createScriptedGateway() {
       const secondAnswerGate = new Promise((resolve) => {
         releaseSecondAnswer = resolve;
       });
+      // Abort-aware waits: a real provider stream rejects when the call is
+      // aborted no matter when the abort lands. The pre-check covers an
+      // abort that fired before this registration — without it the race
+      // below never rejects and the model call outlives its cancellation.
+      const aborted = new Promise((_, reject) => {
+        const onAbort = () => reject(new Error('aborted'));
+        if (input.signal.aborted) onAbort();
+        else input.signal.addEventListener('abort', onAbort, { once: true });
+      });
+      aborted.catch(() => {});
       runs.set(runId, {
         blocked: false,
         prefixBlocked: held,
@@ -271,7 +298,7 @@ function createScriptedGateway() {
         yield { type: 'reasoning-end', attemptId, durationMs: 2_300 };
       }
       if (held && prompt.includes('[task14:preview]')) {
-        await prefixGate;
+        await Promise.race([prefixGate, aborted]);
         const run = runs.get(runId);
         if (run) {
           run.prefixBlocked = false;
@@ -279,21 +306,12 @@ function createScriptedGateway() {
         }
       }
       if (held && !prompt.includes('[task14:preview]')) {
-        await prefixGate;
+        await Promise.race([prefixGate, aborted]);
         const run = runs.get(runId);
         if (run) run.prefixBlocked = false;
         yield { type: 'text', text: 'Answer prefix — ' };
         if (run) run.blocked = true;
-        await Promise.race([
-          suffixGate,
-          new Promise((_, reject) =>
-            input.signal.addEventListener(
-              'abort',
-              () => reject(new Error('aborted')),
-              { once: true },
-            ),
-          ),
-        ]);
+        await Promise.race([suffixGate, aborted]);
         if (run) run.blocked = false;
         yield { type: 'text', text: 'answer suffix.' };
       } else if (prompt.includes('[indicator-trace:long]')) {
@@ -343,13 +361,13 @@ function createScriptedGateway() {
             if (held && index === 0) {
               const run = runs.get(runId);
               if (run) run.answerBlocked = true;
-              await answerGate;
+              await Promise.race([answerGate, aborted]);
               if (run) run.answerBlocked = false;
             }
             if (held && index === 24) {
               const run = runs.get(runId);
               if (run) run.secondAnswerBlocked = true;
-              await secondAnswerGate;
+              await Promise.race([secondAnswerGate, aborted]);
               if (run) run.secondAnswerBlocked = false;
             }
             await new Promise((resolve) => setTimeout(resolve, 16));

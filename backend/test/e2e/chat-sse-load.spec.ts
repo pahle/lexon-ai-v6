@@ -15,7 +15,12 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { readContainerImages } from '../../../scripts/container-images.mjs';
 import { authenticateApi } from './identity-support.js';
-import { containerId, descriptor, docker } from './runtime-support.js';
+import {
+  cgroupPeakMemoryBytes,
+  containerId,
+  descriptor,
+  docker,
+} from './runtime-support.js';
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
@@ -114,6 +119,147 @@ async function workerControl<T>(worker: string, op: string, runId: string) {
     runId,
   ]);
   return JSON.parse(output) as T;
+}
+
+interface RunDiagnostics {
+  runId: string;
+  jobId: string;
+  run: { status: string; createdAt: string } | null;
+  outbox: {
+    type: string;
+    dispatched: boolean;
+    sentAt: string | null;
+    claimed: boolean;
+    lastErrorCode: string | null;
+  } | null;
+  job: { id: string; state: string };
+}
+
+interface SetupStageTimings {
+  runId: string;
+  outboxDispatchedMs: number;
+  jobExistsMs: number;
+  workerRegisteredMs: number;
+  prefixBlockedMs: number;
+}
+
+// Setup synchronization on observable state, one deadline per dispatch-chain
+// link (run row + outbox dispatch, BullMQ job existence, worker registration,
+// then the scripted prefix block). A stall is attributable to exactly one
+// link: the timeout dump names the stage with the full chain state. This is
+// setup, not a measured property — the 30s worst-case budget exists because
+// cold CI runners chain seconds of latency per link.
+async function stagedSetupWait(
+  api: string,
+  worker: string,
+  runId: string,
+): Promise<SetupStageTimings> {
+  const startedAt = performance.now();
+  const timings: SetupStageTimings = {
+    runId,
+    outboxDispatchedMs: -1,
+    jobExistsMs: -1,
+    workerRegisteredMs: -1,
+    prefixBlockedMs: -1,
+  };
+  const stageTimeout = async (stage: string): Promise<never> => {
+    const diagnostics = await apiControl<RunDiagnostics>(api, {
+      op: 'run-diagnostics',
+      runId,
+    }).catch((error) => ({ error: String(error) }));
+    const workerStatus = await workerControl(worker, 'status', runId).catch(
+      () => null,
+    );
+    throw new Error(
+      `staged setup timeout at ${stage} after ${Math.round(performance.now() - startedAt)}ms total: ` +
+        JSON.stringify({
+          elapsedPerStageMs: timings,
+          diagnostics,
+          workerStatus,
+        }),
+    );
+  };
+  const elapsed = () => Math.round(performance.now() - startedAt);
+
+  // Stage 1: the run row exists and its step-1 outbox entry is dispatched.
+  try {
+    await expect
+      .poll(
+        async () => {
+          const diagnostics = await apiControl<RunDiagnostics>(api, {
+            op: 'run-diagnostics',
+            runId,
+          }).catch(() => null);
+          return diagnostics?.run && diagnostics.outbox?.dispatched === true;
+        },
+        { intervals: [250], timeout: 10_000 },
+      )
+      .toBe(true);
+  } catch {
+    return stageTimeout('outbox-dispatch');
+  }
+  timings.outboxDispatchedMs = elapsed();
+
+  // Stage 2: the BullMQ job exists (any state — existence is the gate; the
+  // state string is recorded for diagnosis).
+  try {
+    await expect
+      .poll(
+        async () => {
+          const diagnostics = await apiControl<RunDiagnostics>(api, {
+            op: 'run-diagnostics',
+            runId,
+          }).catch(() => null);
+          return (
+            diagnostics?.job !== undefined &&
+            diagnostics.job.state !== 'missing'
+          );
+        },
+        { intervals: [250], timeout: 10_000 },
+      )
+      .toBe(true);
+  } catch {
+    return stageTimeout('queue-job');
+  }
+  timings.jobExistsMs = elapsed();
+
+  // Stage 3: the worker control plane reports the run, then the scripted
+  // generation reaches the prefix gate.
+  try {
+    await expect
+      .poll(
+        async () =>
+          (await workerControl<{ prefixBlocked?: boolean } | null>(
+            worker,
+            'status',
+            runId,
+          ).catch(() => null)) !== null,
+        { intervals: [250], timeout: 10_000 },
+      )
+      .toBe(true);
+  } catch {
+    return stageTimeout('worker-registration');
+  }
+  timings.workerRegisteredMs = elapsed();
+  try {
+    await expect
+      .poll(
+        async () =>
+          (
+            await workerControl<{ prefixBlocked?: boolean } | null>(
+              worker,
+              'status',
+              runId,
+            ).catch(() => null)
+          )?.prefixBlocked === true,
+        { intervals: [250], timeout: 10_000 },
+      )
+      .toBe(true);
+  } catch {
+    return stageTimeout('prefix-blocked');
+  }
+  timings.prefixBlockedMs = elapsed();
+  return timings;
 }
 
 async function makeOwner(
@@ -350,11 +496,14 @@ async function dockerState(container: string) {
       !Number.isSafeInteger(Number(restartCount))
     )
       return { available: false };
+    const peakMemoryBytes =
+      running === 'true' ? await cgroupPeakMemoryBytes(container) : null;
     return {
       running: running === 'true',
       oomKilled: oomKilled === 'true',
       exitCode: Number(exitCode),
       restartCount: Number(restartCount),
+      peakMemoryBytes,
     };
   } catch {
     return { available: false };
@@ -442,6 +591,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
   let privateDirectory: string | undefined;
   let ownersRegistered = false;
   let warmHealthPeak = 0;
+  const setupStageTimings: SetupStageTimings[] = [];
 
   const observe = async () => {
     const value = await apiControl<ControlSnapshot>(api, { op: 'snapshot' });
@@ -506,11 +656,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
       '[runtime-proof:hold] warm baseline stream',
     );
     runIds.push(warmRun.runId);
-    await expect
-      .poll(() => workerControl(worker, 'status', warmRun.runId), {
-        timeout: 10000,
-      })
-      .toMatchObject({ prefixBlocked: true });
+    setupStageTimings.push(await stagedSetupWait(api, worker, warmRun.runId));
     const warmController = new AbortController();
     const warmResponse = await fetch(
       `${stack.publicUrl}/api/runs/${warmRun.runId}/events`,
@@ -606,11 +752,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
       runIds: heldRuns.map((run) => run.runId),
     });
     for (const run of heldRuns)
-      await expect
-        .poll(() => workerControl(worker, 'status', run.runId), {
-          timeout: 12000,
-        })
-        .toMatchObject({ prefixBlocked: true });
+      setupStageTimings.push(await stagedSetupWait(api, worker, run.runId));
 
     const sequenceBefore = await streamLengths(
       api,
@@ -750,6 +892,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
         loadToolMemoryBytes: loadResources.memoryBytes,
         loadToolCpuMicros: loadResources.cpuMicros,
         valkeyClientsByPurpose: current.valkeyClientsByPurpose,
+        closeReasons: current.closeReasons,
       });
     };
     await appendSample();
@@ -771,9 +914,37 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
     expect(sequenceAfter[0]).toBeGreaterThan(sequenceBefore[0]!);
     expect(sequenceAfter[1]).toBeGreaterThan(sequenceBefore[1]!);
 
+    const closeReasonsAtPlateauStart = plateauSamples.at(-1)
+      ?.closeReasons as ControlSnapshot['closeReasons'];
     while (Date.now() - plateauStart < 32_000) {
       await delay(1000);
       await appendSample();
+    }
+    // The hold property is "no load stream closed before close-runs": the
+    // close counters must be identical at plateau end. (The previous
+    // minRequestDurationMs >= 30000 assert measured k6 VU start skew —
+    // late-scheduled VUs shorten the minimum without any stream closing.)
+    const closeReasonsAtPlateauEnd = plateauSamples.at(-1)?.closeReasons as
+      ControlSnapshot['closeReasons'] | undefined;
+    if (
+      JSON.stringify(closeReasonsAtPlateauEnd) !==
+      JSON.stringify(closeReasonsAtPlateauStart)
+    ) {
+      // A load stream closed before close-runs. The prime suspect is a held
+      // run terminalizing mid-plateau (e.g. the product model-call deadline
+      // firing because the harness hold outlasted it) — its streams then
+      // close 'normal' as the terminal snapshot flushes. Name it explicitly.
+      const diagnoses = [] as Array<string>;
+      for (const run of heldRuns) {
+        const workerState = await workerControl(worker, 'status', run.runId);
+        diagnoses.push(
+          `held run terminalized: ${run.runId} ${JSON.stringify(workerState)}`,
+        );
+      }
+      throw new Error(
+        `${diagnoses.join('; ')} — closeReasons moved mid-plateau: ` +
+          `${JSON.stringify(closeReasonsAtPlateauStart)} -> ${JSON.stringify(closeReasonsAtPlateauEnd)}`,
+      );
     }
     await apiControl(api, {
       op: 'close-runs',
@@ -813,7 +984,6 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
       maxRequestsPerVu: 1,
       reconnects: 0,
     });
-    expect(k6.minRequestDurationMs).toBeGreaterThanOrEqual(30000);
     await expect
       .poll(
         async () => {
@@ -910,6 +1080,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
         coldSamplesMs: [coldSample],
         warmSamplesMs: warmSamples,
       },
+      setupStages: setupStageTimings.map((timings) => ({ ...timings })),
     };
     const observationsPath = join(
       dirname(stack.operatorEnvironmentPath),

@@ -54,7 +54,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Hosted runners are ~60% slower than when this budget was set: the same
+    # 346 test files on the same ubuntu-24.04 image (20261122.23.1) went from
+    # 442 s vitest time (run 46625814709) to 711 s (run 46802100516), and the
+    # job twice died at the 20 min cap with the frontend tail >95% done.
+    # Revisit after the F6 merge (see F6-acceptance.md).
+    timeout-minutes: 30
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1
@@ -319,8 +324,9 @@ jobs:
           path: pending-shards
       - name: Every pending view was captured by some shard
         if: steps.pending.outputs.count != '0'
-        run: |
-          node -e 'const { existsSync, readFileSync, readdirSync } = require("node:fs"); const pending = JSON.parse(readFileSync("docs/references/F4.1-visual/index.json", "utf8")).pending; const got = new Set(); if (existsSync("pending-shards")) for (const dir of readdirSync("pending-shards")) { const file = "pending-shards/" + dir + "/pending.txt"; if (existsSync(file)) for (const l of readFileSync(file, "utf8").split("\n")) got.add(l.trim()); } const missing = pending.filter((id) => !got.has(id)); if (missing.length > 0) { console.error("No shard captured pending views: " + missing.join(", ")); process.exit(1); }'
+        # Coverage plus file existence: pending.txt is appended before the
+        # screenshot, so a claimed id without its review file is not a capture.
+        run: node scripts/test/verify-pending-captures.mjs --shards-dir pending-shards
       - name: Upload merged Playwright report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -63,6 +63,13 @@ export const SYNTHETIC_OBSERVATIONS = {
       limiter: 1,
       control: 1,
     },
+    closeReasons: {
+      evicted: 0,
+      revoked: 0,
+      slowClient: 0,
+      shutdown: 0,
+      normal: 0,
+    },
   })),
   k6: {
     vus: 500,
@@ -96,4 +103,13 @@ export const SYNTHETIC_OBSERVATIONS = {
     coldSamplesMs: [120_000],
     warmSamplesMs: [15, 20, 25, 35, 50],
   },
+  setupStages: [
+    {
+      runId: '0f4aa8d4-8f3c-4c8f-9a5d-8f1c2e3a4b5c',
+      outboxDispatchedMs: 300,
+      jobExistsMs: 450,
+      workerRegisteredMs: 700,
+      prefixBlockedMs: 900,
+    },
+  ],
 };

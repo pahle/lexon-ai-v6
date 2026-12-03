@@ -746,6 +746,759 @@ it('preserves the regenerated assistant sibling across canonical active and term
   }
 });
 
+it(
+  'keeps a wire-unacknowledged regenerate stream alive when a pre-commit tree still reports no run',
+  { timeout: 15000 },
+  async () => {
+    // chat-thread:493 on run 46789679526 (production path): a tree response
+    // evaluated before the regenerate committed still carries freshRun:null —
+    // it must not be treated as terminal for the run that is mid-send, or the
+    // live stream is stopped and the branch picker never appears.
+    const chatId = '11111111-1111-4111-8111-111111111111';
+    const rootUserId = '22222222-2222-4222-8222-222222222222';
+    const originalAnswerId = '33333333-3333-4333-8333-333333333333';
+    const editedAnswerId = '55555555-5555-4555-8555-555555555555';
+    const regeneratedAnswerId = '66666666-6666-4666-8666-666666666666';
+    const editedRunId = '99999999-9999-4999-8999-999999999999';
+    const regeneratedRunId = '77777777-7777-4777-8777-777777777777';
+    let editedUserId: string | undefined;
+    const makeTree = (state: 'initial' | 'edited' | 'terminal'): ChatTree => ({
+      id: chatId,
+      title: 'Edited branch fixture',
+      messages: [
+        {
+          id: rootUserId,
+          role: 'user',
+          parentId: null,
+          text: 'Original question',
+          effort: 'high',
+          createdAt: '2026-11-11T00:00:00.000Z',
+        },
+        {
+          id: originalAnswerId,
+          role: 'assistant',
+          parentId: rootUserId,
+          runId: '88888888-8888-4888-8888-888888888888',
+          text: 'Original answer',
+          status: 'completed',
+          reasoningSummary: null,
+          reasoningDurationMs: null,
+          feedback: null,
+          operations: [],
+          createdAt: '2026-11-11T00:00:01.000Z',
+        },
+        ...(state === 'initial'
+          ? []
+          : (() => {
+              if (!editedUserId)
+                throw new Error('The edited user message ID is missing.');
+              return [
+                {
+                  id: editedUserId,
+                  role: 'user' as const,
+                  parentId: null,
+                  text: 'Edited question',
+                  effort: 'high' as const,
+                  createdAt: '2026-11-11T00:00:02.000Z',
+                },
+                {
+                  id: editedAnswerId,
+                  role: 'assistant' as const,
+                  parentId: editedUserId,
+                  runId: editedRunId,
+                  text: 'Edited answer',
+                  status: 'completed' as const,
+                  reasoningSummary: null,
+                  reasoningDurationMs: null,
+                  feedback: null,
+                  operations: [],
+                  createdAt: '2026-11-11T00:00:03.000Z',
+                },
+              ];
+            })()),
+        ...(state !== 'terminal'
+          ? []
+          : (() => {
+              if (!editedUserId)
+                throw new Error('The edited user message ID is missing.');
+              return [
+                {
+                  id: regeneratedAnswerId,
+                  role: 'assistant' as const,
+                  parentId: editedUserId,
+                  runId: regeneratedRunId,
+                  text: 'Regenerated answer',
+                  status: 'completed' as const,
+                  reasoningSummary: null,
+                  reasoningDurationMs: null,
+                  feedback: null,
+                  operations: [],
+                  createdAt: '2026-11-11T00:00:04.000Z',
+                },
+              ];
+            })()),
+      ],
+      viewedLeafId:
+        state === 'initial'
+          ? originalAnswerId
+          : state === 'terminal'
+            ? regeneratedAnswerId
+            : editedAnswerId,
+      createdAt: '2026-11-11T00:00:00.000Z',
+      updatedAt: '2026-11-11T00:00:04.000Z',
+    });
+    let editStarted = false;
+    let regenerationStarted = false;
+    // The wire's pre-commit view: the regenerate POST is accepted but the run
+    // is not visible in the tree yet, so every response keeps saying 'edited'
+    // — no active run — until runVisibleInTree flips.
+    let runVisibleInTree = false;
+    const client = {
+      get: vi.fn(async () => {
+        if (!editStarted) return makeTree('initial');
+        if (!regenerationStarted || !runVisibleInTree)
+          return makeTree('edited');
+        return makeTree('terminal');
+      }),
+    };
+    const encoder = new TextEncoder();
+    const originalFetch = globalThis.fetch;
+    const fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (
+          url.endsWith(`/messages/${rootUserId}/edit`) &&
+          init?.method === 'POST'
+        ) {
+          const request = JSON.parse(String(init.body)) as {
+            readonly newMessageId: string;
+          };
+          editedUserId = request.newMessageId;
+          editStarted = true;
+          return Response.json(
+            {
+              chatId,
+              userMessageId: editedUserId,
+              assistantMessageId: editedAnswerId,
+              runId: editedRunId,
+            },
+            { status: 201 },
+          );
+        }
+        if (
+          url.endsWith(`/messages/${editedAnswerId}/regenerate`) &&
+          init?.method === 'POST'
+        ) {
+          regenerationStarted = true;
+          return Response.json(
+            {
+              chatId,
+              userMessageId: editedUserId,
+              assistantMessageId: regeneratedAnswerId,
+              runId: regeneratedRunId,
+            },
+            { status: 201 },
+          );
+        }
+        if (url.endsWith(`/runs/${editedRunId}/events`)) {
+          const frames = [
+            {
+              version: 1,
+              type: 'start',
+              runId: editedRunId,
+              messageId: editedAnswerId,
+            },
+            {
+              version: 1,
+              type: 'text-start',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+            },
+            {
+              version: 1,
+              type: 'text-delta',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+              delta: 'Edited answer',
+            },
+            {
+              version: 1,
+              type: 'text-end',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+            },
+            {
+              version: 1,
+              type: 'status',
+              runId: editedRunId,
+              status: 'completed',
+            },
+            { version: 1, type: 'finish', runId: editedRunId },
+          ];
+          return new Response(
+            frames
+              .map((frame) => `data: ${JSON.stringify(frame)}\n\n`)
+              .join(''),
+            {
+              headers: {
+                'content-type': 'text/event-stream',
+                'x-lexon-stream-recovery-result': 'snapshot',
+              },
+            },
+          );
+        }
+        if (url.endsWith(`/runs/${regeneratedRunId}/events`)) {
+          // The held stream: text frames arrive at once but the finish is delayed
+          // past the settle grace, so a terminal tree landing mid-stream meets a
+          // live run exactly like the production failure.
+          const prefixFrames = [
+            {
+              version: 1,
+              type: 'start',
+              runId: regeneratedRunId,
+              messageId: regeneratedAnswerId,
+            },
+            {
+              version: 1,
+              type: 'text-start',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+            },
+            {
+              version: 1,
+              type: 'text-delta',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+              delta: 'Regenerated answer',
+            },
+          ];
+          const tailFrames = [
+            {
+              version: 1,
+              type: 'text-end',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+            },
+            {
+              version: 1,
+              type: 'status',
+              runId: regeneratedRunId,
+              status: 'completed',
+            },
+            { version: 1, type: 'finish', runId: regeneratedRunId },
+          ];
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const frame of prefixFrames)
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+                );
+              setTimeout(() => {
+                // The wire commits the run when its finish is delivered, so
+                // the next tree response names it — until then every poll
+                // keeps seeing the pre-commit 'edited' shape.
+                runVisibleInTree = true;
+                try {
+                  for (const frame of tailFrames)
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+                    );
+                  controller.close();
+                } catch {
+                  // The stream was cancelled mid-hold (the pre-fix kill).
+                }
+              }, 2600);
+            },
+          });
+          return new Response(body, {
+            headers: {
+              'content-type': 'text/event-stream',
+              'x-lexon-stream-recovery-result': 'snapshot',
+            },
+          });
+        }
+        if (url.endsWith('/viewed-leaf') && init?.method === 'PUT')
+          return new Response(null, { status: 204 });
+        throw new Error(`Unexpected request: ${url}`);
+      },
+    );
+    vi.stubGlobal('fetch', fetch);
+    const view = await render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatView
+          chatId={chatId}
+          client={chatGetEnvelope(client) as never}
+          actorScope="tenant-1:user-1"
+          displayName="Ada"
+          orgId="tenant-1"
+          userId="user-1"
+        />
+      </QueryClientProvider>,
+    );
+
+    try {
+      await vi.waitFor(() =>
+        expect(view.container.textContent).toContain('Original answer'),
+      );
+
+      const originalUser = view.container.querySelector(
+        `[data-message-id="${rootUserId}"]`,
+      );
+      const editButton = originalUser?.querySelector<HTMLButtonElement>(
+        '[aria-label="Edit message"]',
+      );
+      if (!editButton)
+        throw new Error('The original user edit control is missing.');
+      await act(async () => editButton.click());
+      const editInput = view.container.querySelector<HTMLTextAreaElement>(
+        '[aria-label="Edit message input"]',
+      );
+      if (!editInput) throw new Error('The edit message input is missing.');
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          'value',
+        )!.set!.call(editInput, 'Edited question');
+        editInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const sendEdit = view.container.querySelector<HTMLButtonElement>(
+        '[aria-label="Save"]',
+      );
+      if (!sendEdit) throw new Error('The send edit control is missing.');
+      await act(async () => sendEdit.click());
+      await vi.waitFor(() =>
+        expect(view.container.textContent).toContain('Edited answer'),
+      );
+
+      const regenerate = view.container
+        .querySelector(`[data-message-id="${editedAnswerId}"]`)
+        ?.querySelector<HTMLButtonElement>('[aria-label="Regenerate answer"]');
+      if (!regenerate)
+        throw new Error('The edited branch regenerate control is missing.');
+      await vi.waitFor(() => expect(regenerate.disabled).toBe(false), {
+        timeout: 2500,
+      });
+      await act(async () => regenerate.click());
+      expect(
+        fetch.mock.calls.some(
+          ([request, init]) =>
+            String(request).endsWith(
+              `/messages/${editedAnswerId}/regenerate`,
+            ) && init?.method === 'POST',
+        ),
+      ).toBe(true);
+      // Stale 'edited' polls land during the pending window and the settle
+      // grace; the wire commits the run when its finish frame goes out (the
+      // stream mock flips runVisibleInTree at that instant).
+      // The stream's text must land even though the tree still reports no run:
+      // under the pre-fix ordering the stale terminal view stopped the stream
+      // before the finish frame.
+      await vi.waitFor(
+        () =>
+          expect(view.container.textContent).toContain('Regenerated answer'),
+        { timeout: 2000 },
+      );
+      // The announcer still reads 'Answer complete' from the edit run; the new
+      // run flips it to 'Thinking' first, then back at the finish frame.
+      await vi.waitFor(() => {
+        expect(
+          view.container.querySelector('[data-slot="run-announcer"]')
+            ?.textContent,
+        ).toBe('Thinking');
+      });
+      await vi.waitFor(
+        () => {
+          expect(
+            view.container.querySelector('[data-slot="run-announcer"]')
+              ?.textContent,
+          ).toBe('Answer complete');
+        },
+        { timeout: 5000 },
+      );
+      await vi.waitFor(
+        () => {
+          const regeneratedMessage = view.container.querySelector(
+            `[data-message-id="${regeneratedAnswerId}"]`,
+          );
+          expect(regeneratedMessage).not.toBeNull();
+          expect(
+            regeneratedMessage?.querySelector('[aria-label="Previous branch"]'),
+          ).not.toBeNull();
+          expect(regeneratedMessage?.textContent).toContain('2 / 2');
+        },
+        { timeout: 5000 },
+      );
+    } finally {
+      await view.unmount();
+      vi.stubGlobal('fetch', originalFetch);
+    }
+  },
+);
+
+it(
+  'treats a terminal tree as authoritative once it carries the send run message alongside older messages',
+  { timeout: 15000 },
+  async () => {
+    // The pending guard asks the tree for an assistant message stamped with
+    // serverActiveRunId; older sibling/parent rows carry different run ids, so
+    // only the post-commit shape ends the pending state and lets the terminal
+    // reconcile run while the stream is still open.
+    // The focus pump's 400 ms abort-and-refetch can outpace a contended
+    // stop-settle and livelock the reconcile; the scheduled polls alone
+    // drive this scenario (same isolation the B-13 test uses).
+    clearInterval(focusPump);
+    focusPump = undefined;
+    const chatId = '11111111-1111-4111-8111-111111111111';
+    const rootUserId = '22222222-2222-4222-8222-222222222222';
+    const originalAnswerId = '33333333-3333-4333-8333-333333333333';
+    const editedAnswerId = '55555555-5555-4555-8555-555555555555';
+    const regeneratedAnswerId = '66666666-6666-4666-8666-666666666666';
+    const editedRunId = '99999999-9999-4999-8999-999999999999';
+    const regeneratedRunId = '77777777-7777-4777-8777-777777777777';
+    let editedUserId: string | undefined;
+    const makeTree = (state: 'initial' | 'edited' | 'terminal'): ChatTree => ({
+      id: chatId,
+      title: 'Wire pending fixture',
+      messages: [
+        {
+          id: rootUserId,
+          role: 'user' as const,
+          parentId: null,
+          text: 'Original question',
+          effort: 'high' as const,
+          createdAt: '2026-11-11T00:00:00.000Z',
+        },
+        {
+          id: originalAnswerId,
+          role: 'assistant' as const,
+          parentId: rootUserId,
+          runId: '88888888-8888-4888-8888-888888888888',
+          text: 'Original answer',
+          status: 'completed' as const,
+          reasoningSummary: null,
+          reasoningDurationMs: null,
+          feedback: null,
+          operations: [],
+          createdAt: '2026-11-11T00:00:01.000Z',
+        },
+        ...(state === 'initial'
+          ? []
+          : (() => {
+              if (!editedUserId)
+                throw new Error('The edited user message ID is missing.');
+              return [
+                {
+                  id: editedUserId,
+                  role: 'user' as const,
+                  parentId: null,
+                  text: 'Edited question',
+                  effort: 'high' as const,
+                  createdAt: '2026-11-11T00:00:02.000Z',
+                },
+                {
+                  id: editedAnswerId,
+                  role: 'assistant' as const,
+                  parentId: editedUserId,
+                  runId: editedRunId,
+                  text: 'Edited answer',
+                  status: 'completed' as const,
+                  reasoningSummary: null,
+                  reasoningDurationMs: null,
+                  feedback: null,
+                  operations: [],
+                  createdAt: '2026-11-11T00:00:03.000Z',
+                },
+              ];
+            })()),
+        ...(state !== 'terminal'
+          ? []
+          : (() => {
+              if (!editedUserId)
+                throw new Error('The edited user message ID is missing.');
+              return [
+                {
+                  id: regeneratedAnswerId,
+                  role: 'assistant' as const,
+                  parentId: editedUserId,
+                  runId: regeneratedRunId,
+                  text: 'Regenerated answer',
+                  status: 'completed' as const,
+                  reasoningSummary: null,
+                  reasoningDurationMs: null,
+                  feedback: null,
+                  operations: [],
+                  createdAt: '2026-11-11T00:00:04.000Z',
+                },
+              ];
+            })()),
+      ],
+      viewedLeafId:
+        state === 'initial'
+          ? originalAnswerId
+          : state === 'terminal'
+            ? regeneratedAnswerId
+            : editedAnswerId,
+      createdAt: '2026-11-11T00:00:00.000Z',
+      updatedAt: '2026-11-11T00:00:04.000Z',
+    });
+    let editStarted = false;
+    let regenerationStarted = false;
+    // Unlike the pre-commit test the wire commits mid-stream: the flag flips
+    // while the regenerate response is still open, so the next poll returns
+    // the run's own message among the older rows.
+    let runVisibleInTree = false;
+    const client = {
+      get: vi.fn(async () => {
+        if (!editStarted) return makeTree('initial');
+        if (!regenerationStarted || !runVisibleInTree)
+          return makeTree('edited');
+        return makeTree('terminal');
+      }),
+    };
+    const encoder = new TextEncoder();
+    const originalFetch = globalThis.fetch;
+    const fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (
+          url.endsWith(`/messages/${rootUserId}/edit`) &&
+          init?.method === 'POST'
+        ) {
+          const request = JSON.parse(String(init.body)) as {
+            readonly newMessageId: string;
+          };
+          editedUserId = request.newMessageId;
+          editStarted = true;
+          return Response.json(
+            {
+              chatId,
+              userMessageId: editedUserId,
+              assistantMessageId: editedAnswerId,
+              runId: editedRunId,
+            },
+            { status: 201 },
+          );
+        }
+        if (
+          url.endsWith(`/messages/${editedAnswerId}/regenerate`) &&
+          init?.method === 'POST'
+        ) {
+          regenerationStarted = true;
+          return Response.json(
+            {
+              chatId,
+              userMessageId: editedUserId,
+              assistantMessageId: regeneratedAnswerId,
+              runId: regeneratedRunId,
+            },
+            { status: 201 },
+          );
+        }
+        if (url.endsWith(`/runs/${editedRunId}/events`)) {
+          const frames = [
+            {
+              version: 1,
+              type: 'start',
+              runId: editedRunId,
+              messageId: editedAnswerId,
+            },
+            {
+              version: 1,
+              type: 'text-start',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+            },
+            {
+              version: 1,
+              type: 'text-delta',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+              delta: 'Edited answer',
+            },
+            {
+              version: 1,
+              type: 'text-end',
+              runId: editedRunId,
+              id: 'edited-answer-text',
+            },
+            {
+              version: 1,
+              type: 'status',
+              runId: editedRunId,
+              status: 'completed',
+            },
+            { version: 1, type: 'finish', runId: editedRunId },
+          ];
+          return new Response(
+            frames
+              .map((frame) => `data: ${JSON.stringify(frame)}\n\n`)
+              .join(''),
+            {
+              headers: {
+                'content-type': 'text/event-stream',
+                'x-lexon-stream-recovery-result': 'snapshot',
+              },
+            },
+          );
+        }
+        if (url.endsWith(`/runs/${regeneratedRunId}/events`)) {
+          const prefixFrames = [
+            {
+              version: 1,
+              type: 'start',
+              runId: regeneratedRunId,
+              messageId: regeneratedAnswerId,
+            },
+            {
+              version: 1,
+              type: 'text-start',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+            },
+            {
+              version: 1,
+              type: 'text-delta',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+              delta: 'Regenerated draft',
+            },
+          ];
+          const tailFrames = [
+            {
+              version: 1,
+              type: 'text-end',
+              runId: regeneratedRunId,
+              id: 'regenerated-answer-text',
+            },
+            {
+              version: 1,
+              type: 'status',
+              runId: regeneratedRunId,
+              status: 'completed',
+            },
+            { version: 1, type: 'finish', runId: regeneratedRunId },
+          ];
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const frame of prefixFrames)
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+                );
+              // The run commits well before its stream finishes: the ~1 s poll
+              // then serves 'terminal', and the settle+reconcile must import the
+              // canonical answer while the tail is still in flight.
+              setTimeout(() => {
+                runVisibleInTree = true;
+              }, 1200);
+              setTimeout(() => {
+                try {
+                  for (const frame of tailFrames)
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify(frame)}\n\n`),
+                    );
+                  controller.close();
+                } catch {
+                  // The stream was cancelled mid-hold.
+                }
+              }, 4000);
+            },
+          });
+          return new Response(body, {
+            headers: {
+              'content-type': 'text/event-stream',
+              'x-lexon-stream-recovery-result': 'snapshot',
+            },
+          });
+        }
+        if (url.endsWith('/viewed-leaf') && init?.method === 'PUT')
+          return new Response(null, { status: 204 });
+        throw new Error(`Unexpected request: ${url}`);
+      },
+    );
+    vi.stubGlobal('fetch', fetch);
+    const view = await render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatView
+          chatId={chatId}
+          client={chatGetEnvelope(client) as never}
+          actorScope="tenant-1:user-1"
+          displayName="Ada"
+          orgId="tenant-1"
+          userId="user-1"
+        />
+      </QueryClientProvider>,
+    );
+
+    try {
+      await vi.waitFor(() =>
+        expect(view.container.textContent).toContain('Original answer'),
+      );
+
+      const originalUser = view.container.querySelector(
+        `[data-message-id="${rootUserId}"]`,
+      );
+      const editButton = originalUser?.querySelector<HTMLButtonElement>(
+        '[aria-label="Edit message"]',
+      );
+      if (!editButton)
+        throw new Error('The original user edit control is missing.');
+      await act(async () => editButton.click());
+      const editInput = view.container.querySelector<HTMLTextAreaElement>(
+        '[aria-label="Edit message input"]',
+      );
+      if (!editInput) throw new Error('The edit message input is missing.');
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          'value',
+        )!.set!.call(editInput, 'Edited question');
+        editInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const sendEdit = view.container.querySelector<HTMLButtonElement>(
+        '[aria-label="Save"]',
+      );
+      if (!sendEdit) throw new Error('The send edit control is missing.');
+      await act(async () => sendEdit.click());
+      await vi.waitFor(() =>
+        expect(view.container.textContent).toContain('Edited answer'),
+      );
+
+      const regenerate = view.container
+        .querySelector(`[data-message-id="${editedAnswerId}"]`)
+        ?.querySelector<HTMLButtonElement>('[aria-label="Regenerate answer"]');
+      if (!regenerate)
+        throw new Error('The edited branch regenerate control is missing.');
+      await vi.waitFor(() => expect(regenerate.disabled).toBe(false), {
+        timeout: 2500,
+      });
+      await act(async () => regenerate.click());
+      // The canonical text only exists in the terminal tree — the stream's
+      // tail frames carry no text-delta — so 'Regenerated answer' proves the
+      // reconcile ran. The bound covers the mid-stream settle under CI load
+      // and the run-end refresh fallback (the 4 s finish also triggers it).
+      await vi.waitFor(
+        () => {
+          const regeneratedMessage = view.container.querySelector(
+            `[data-message-id="${regeneratedAnswerId}"]`,
+          );
+          expect(regeneratedMessage).not.toBeNull();
+          expect(regeneratedMessage?.textContent).toContain(
+            'Regenerated answer',
+          );
+          expect(
+            regeneratedMessage?.querySelector('[aria-label="Previous branch"]'),
+          ).not.toBeNull();
+          expect(regeneratedMessage?.textContent).toContain('2 / 2');
+        },
+        { timeout: 8000 },
+      );
+    } finally {
+      await view.unmount();
+      vi.stubGlobal('fetch', originalFetch);
+    }
+  },
+);
+
 it('keeps the edited answer as a regenerate sibling after the edit run ends through canonical terminal refresh', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const rootUserId = '22222222-2222-4222-8222-222222222222';
@@ -847,6 +1600,7 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
   const regeneratedRefreshGate = new Promise<void>((resolve) => {
     releaseRegeneratedRefresh = resolve;
   });
+  let holdEditedGets = false;
   let editStarted = false;
   let regenerationStarted = false;
   let editTerminalRefreshes = 0;
@@ -856,7 +1610,14 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
       if (!editStarted) return makeTree('initial');
       if (!regenerationStarted) {
         editTerminalRefreshes += 1;
-        return makeTree('edited');
+        // Once the regenerate is armed, a poll answered with the pre-POST
+        // 'edited' tree must not reach the runtime: a canonical terminal
+        // reconcile landing while the new run is streaming ends it early
+        // (the :1021 picker-disabled assertion on runs 46683367395 and the
+        // f6-projects rerun of 18e37975). Held polls resolve with the state
+        // current at release — the regenerated terminal tree.
+        if (holdEditedGets) await regeneratedRefreshGate;
+        return makeTree(regenerationStarted ? 'regenerated' : 'edited');
       }
       regeneratedTerminalRefreshes += 1;
       await regeneratedRefreshGate;
@@ -995,6 +1756,13 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
     await vi.waitFor(() => expect(regenerate()?.disabled).toBe(false), {
       timeout: 2500,
     });
+    // Gate every later poll response on the refresh gate and let any 'edited'
+    // reconcile already in flight finish before the click, so no stale
+    // terminal tree can reach the new run.
+    holdEditedGets = true;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
     await act(async () => regenerate()!.click());
     await vi.waitFor(
       () => expect(view.container.textContent).toContain('Regenerated answer'),
@@ -1016,9 +1784,9 @@ it('keeps the edited answer as a regenerate sibling after the edit run ends thro
         )?.textContent,
       ).toContain('2 / 2');
     });
-    // The picker shows 2 / 2 while the run is still open, but switching is
+    // The picker shows 2 / 2 while the run is still open — switching is
     // disabled until the held terminal refresh ends it.
-    expect(previousBranch()?.disabled).toBe(true);
+    await vi.waitFor(() => expect(previousBranch()?.disabled).toBe(true));
     releaseRegeneratedRefresh();
     await vi.waitFor(() => expect(previousBranch()?.disabled).toBe(false));
 
@@ -1343,6 +2111,11 @@ it('keeps off-branch run B active when run A finishes after canonical refresh', 
 });
 
 it('reconciles a viewed active answer from canonical terminal state while SSE stays open', async () => {
+  // The focus pump's 400 ms abort-and-refetch can outpace a contended
+  // stop-settle and livelock the reconcile; the scheduled polls alone
+  // drive this scenario (same isolation the B-13 test uses).
+  clearInterval(focusPump);
+  focusPump = undefined;
   const chatId = '11111111-1111-4111-8111-111111111111';
   const userId = '22222222-2222-4222-8222-222222222222';
   const assistantId = '33333333-3333-4333-8333-333333333333';
@@ -1473,7 +2246,14 @@ it('reconciles a viewed active answer from canonical terminal state while SSE st
     await vi.waitFor(() => expect(terminalRefreshes).toBeGreaterThan(0), {
       timeout: 2500,
     });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    // The stream delivered no finish frame, so the terminal branch waits out
+    // the settle grace (~1 s) before invalidating the stream and reconciling
+    // — the canonical text gates the assertions instead of a fixed sleep.
+    await vi.waitFor(
+      () =>
+        expect(view.container.textContent).toContain('Canonical final answer'),
+      { timeout: 3000 },
+    );
 
     expect.soft(view.container.textContent).toContain('Canonical final answer');
     expect
@@ -1521,6 +2301,11 @@ it('reconciles a viewed active answer from canonical terminal state while SSE st
 });
 
 it('plays the indicator finish and announces Answer complete once through the terminal import, with one mark at every step', async () => {
+  // The focus pump's 400 ms abort-and-refetch can outpace a contended
+  // stop-settle and livelock the reconcile; the scheduled polls alone
+  // drive this scenario (same isolation the B-13 test uses).
+  clearInterval(focusPump);
+  focusPump = undefined;
   const chatId = '11111111-1111-4111-8111-111111111111';
   const userId = '22222222-2222-4222-8222-222222222222';
   const assistantId = '33333333-3333-4333-8333-333333333333';
@@ -1710,7 +2495,14 @@ it('plays the indicator finish and announces Answer complete once through the te
     await vi.waitFor(() => expect(terminalRefreshes).toBeGreaterThan(0), {
       timeout: 2500,
     });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    // The stream delivered no finish frame, so the terminal branch waits out
+    // the settle grace (~1 s) before invalidating the stream and reconciling
+    // — the canonical text gates the assertions instead of a fixed sleep.
+    await vi.waitFor(
+      () =>
+        expect(view.container.textContent).toContain('Canonical final answer'),
+      { timeout: 3000 },
+    );
 
     expect.soft(view.container.textContent).toContain('Canonical final answer');
     expect(announcers()).toHaveLength(1);
