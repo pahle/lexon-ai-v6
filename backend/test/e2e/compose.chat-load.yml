@@ -4,6 +4,10 @@ services:
     environment:
       CHAT_SSE_CONNECTIONS_PER_USER: '256'
       LEXON_LOAD_METRICS: '1'
+      # Test-only: the load-control run-diagnostics op reads ai_runs through
+      # the migrator role because the app role's RLS hides tenant rows; the
+      # production api composition never carries these credentials.
+      DATABASE_MIGRATOR_URL: ${DATABASE_MIGRATOR_URL:?}
     mem_limit: 1536m
     cpus: 1
     deploy:

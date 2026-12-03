@@ -830,8 +830,12 @@ async function runDiagnostics(runId) {
   )
     throw new Error('Invalid run identity');
   if (!diagnosticsClientReady) {
+    // The app role's row-level security hides tenant rows without session
+    // claims, so diagnostics read through the migrator role (test-only
+    // credential, injected by compose.chat-load.yml).
     diagnosticsClient = new pg.Client({
-      connectionString: config.database.appUrl,
+      connectionString:
+        process.env.DATABASE_MIGRATOR_URL ?? config.database.appUrl,
       connectionTimeoutMillis: 3000,
     });
     await diagnosticsClient.connect();
