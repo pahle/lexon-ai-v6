@@ -184,23 +184,58 @@ export interface LeafStore {
   setSelectedLeafId(leafId: string | null): void;
   /** Falls back to the server's viewed leaf when the selection vanished. */
   syncFromTree(tree: ChatTree): void;
+  /**
+   * The selection the server has not echoed back as the canonical viewed
+   * leaf yet — client intent newer than anything a poll response can
+   * carry — or null once an echo confirms it (or the leaf is canonical
+   * anyway). A terminal reconcile must prefer it over a disagreeing
+   * canonical leaf: the poll was evaluated from a tree generated before
+   * the selection landed, so the canonical leaf is stale, never newer
+   * (chat-thread:522 on run 47174210038 — the import snapped the branch
+   * picker back to the regenerate sibling 50 ms after the click).
+   */
+  getPendingLeafId(): string | null;
+  /**
+   * Ends the pending protection without changing the selection. A mutation
+   * (send/edit/regenerate) makes the server's auto-selected mutation leaf
+   * the newer intent; protecting the pre-mutation selection past that
+   * point would fight the very answer the user asked for.
+   */
+  releasePendingLeaf(): void;
 }
 
-/** The single owner of the selected leaf for one chat runtime. */
+/**
+ * The single owner of the selected leaf for one chat runtime. Every write
+ * is client intent — an explicit branch pick, the mutation leaf the
+ * transport adopts, or a rollback — and starts unechoed: the server has
+ * not confirmed it as the canonical viewed leaf, so a poll response
+ * evaluated against it can only be stale. The echo itself retires the
+ * protection in syncFromTree; canonical-derived states (the initial leaf,
+ * the vanished-selection fallback) are never pending.
+ */
 export function createLeafStore(initial: string | null): LeafStore {
   let selected = initial;
+  let pending = false;
   return {
     getSelectedLeafId: () => selected,
     setSelectedLeafId: (leafId) => {
       selected = leafId;
+      pending = leafId !== null;
+    },
+    getPendingLeafId: () => (pending ? selected : null),
+    releasePendingLeaf: () => {
+      pending = false;
     },
     syncFromTree: (tree) => {
       if (
         selected !== null &&
         tree.messages.some((message) => message.id === selected)
-      )
+      ) {
+        if (tree.viewedLeafId === selected) pending = false;
         return;
+      }
       selected = tree.viewedLeafId;
+      pending = false;
     },
   };
 }
@@ -350,6 +385,7 @@ function ChatRuntimeSession({
         actorScope,
         getSelectedLeafId: leafStore.getSelectedLeafId,
         setSelectedLeafId: leafStore.setSelectedLeafId,
+        releaseSelectedLeaf: leafStore.releasePendingLeaf,
         effort,
         onStreamState: (state) => {
           streamReconnectingRef.current = state === 'reconnecting';
@@ -730,12 +766,22 @@ function ChatRuntimeSession({
         const currentThreadRuntime = threadRuntimeRef.current;
         if (currentThreadRuntime) {
           const currentRepository = currentThreadRuntime.export();
-          const branchChangedDuringStop =
-            leafStore.getSelectedLeafId() !== selectedLeafBeforeStop;
+          // A selection the server has not echoed yet outranks the
+          // canonical leaf: this tree was generated without it, so the
+          // canonical leaf is the stale one. The mid-stop branch change the
+          // branchChangedDuringStop pass-through covered is the same fact —
+          // the click writes the pending selection — so the lifecycle
+          // subsumes it. Mutation-initiated releases and echoed selections
+          // fall through to the canonical leaf exactly as before.
+          const pendingLeaf = leafStore.getPendingLeafId();
+          const userSelectedHeadId =
+            pendingLeaf !== null && pendingLeaf !== freshTree.viewedLeafId
+              ? pendingLeaf
+              : undefined;
           const reconciled = reconcileCanonicalTerminalMessages(
             currentRepository,
             freshTree,
-            branchChangedDuringStop ? currentRepository.headId : undefined,
+            userSelectedHeadId,
             visibleMessagesBeforeStop,
           );
           debugTreePoll('reconcile', {
@@ -743,7 +789,7 @@ function ChatRuntimeSession({
             after: reconciled.messages.length,
             headBefore: currentRepository.headId ?? null,
             headAfter: reconciled.headId ?? null,
-            branchChangedDuringStop,
+            pendingLeaf: pendingLeaf ?? null,
           });
           debugTreePoll('import', {
             hostTail: chat.messages.at(-1)?.id?.slice(0, 8) ?? null,
