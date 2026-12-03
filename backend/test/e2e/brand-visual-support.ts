@@ -172,6 +172,22 @@ export function startHeldClockStepper(page: Page) {
   };
 }
 
+/**
+ * Teardown-safe held-clock step for measurement loops. Stepping only feeds
+ * page timers, so when the target has died — runner-contention teardown or
+ * the test-end close racing an in-flight retry — the clock fault must not
+ * replace the measurement's own error: the step is skipped and the
+ * measurement runs to its own failure. A live target rethrows the fault
+ * unchanged, matching rethrowLiveStepperError.
+ */
+export async function runHeldClockFor(page: Page, ms: number) {
+  try {
+    await page.clock.runFor(ms);
+  } catch (error) {
+    if (!page.isClosed()) throw error;
+  }
+}
+
 /** Rethrows a stepper error unless the target died — teardown is not a clock fault. */
 export function rethrowLiveStepperError(page: Page, error: unknown) {
   if (error && !page.isClosed()) throw error;
