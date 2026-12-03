@@ -652,19 +652,16 @@ function ChatRuntimeSession({
         // arms no run, so the supersede guard above cannot see it — but it
         // has already truncated or extended the host array, and importing
         // this pass's canonical path erases it wholesale (chat-thread:452
-        // on run 46935547519: the edit never rendered). The status alone
-        // attests the in-flight submission. Bailing is self-healing: the
-        // submission's own terminal pass reconciles once it arms, and a
-        // stuck stream only costs one retry because the next poll reruns
-        // this pass after the abort propagates.
-        if (
-          transport.hasInFlightSubmission ||
-          chatStatusRef.current === 'submitted' ||
-          chatStatusRef.current === 'streaming'
-        ) {
+        // on run 46935547519: the edit never rendered). Key on the
+        // transport's exact in-flight window only: the SDK status must NOT
+        // gate this bail, because the terminal pass exists precisely for
+        // the streams that never settle — bailing on a streaming status
+        // starves the canonical import forever ('Thinking' never becomes
+        // the answer). Bailing on the flag is self-healing: the
+        // submission's own terminal pass reconciles once it arms.
+        if (transport.hasInFlightSubmission) {
           debugTreePoll('inFlightSubmission', {
             status: chatStatusRef.current,
-            unarmedInFlight: transport.hasInFlightSubmission,
             terminalRunId: terminalRunId ?? null,
           });
           return { etag: result.etag };

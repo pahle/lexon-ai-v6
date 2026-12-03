@@ -1449,6 +1449,40 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 23 (~21:30Z) — regression fixed locally, S2 investigation state
+
+REVIEWER 010015Z read. Regression root cause confirmed: my import guard
+bailed on raw submitted/streaming status — but the terminal pass exists
+precisely for never-settling streams, so passes bailed forever
+('Thinking' never settles). FIXED: import guard now keys ONLY on
+transport.hasInFlightSubmission (the precise window). Verified locally:
+scaffold 14/14, runtime 27/27, full frontend suite 1006/1006 pass,
+chat-thread boot test pass, chat-thread-terminal-race pass (direct).
+REGRESSION FIX IS UNCOMMITTED in working tree. Gate per reviewer: full
+frontend suite + backend e2e chat specs (chat-thread, chat-recovery,
+chat-copy running in shell 'gaterest', log /tmp/f6-gate-rest.log) — then
+format:check, commit, push.
+
+E2E-SPEC RUNBOOK (learned): LEXON_E2E_DESCRIPTOR takes the JSON CONTENT
+not path: LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/
+descriptor.json)" pnpm exec playwright test <spec> --project=chat-browser.
+e2e.mjs refuses to reuse a kept stack. Stack lexon-e2e-30e5311a6b4c2236
+UP with corrected fix in frontend image.
+
+S2 INVESTIGATION STATE: 'normal' close = sink.close(undefined) — no
+reason named (chat-load-api-main.mjs:654). Facts: k6 script has per-
+request timeout:'90s' + discardResponseBodies:true + VU stagger
+(VU-1)/500*30s; Caddy API transport read_timeout 60s (idle-read — resets
+on any backend data); stream hub heartbeats every 15s. OPEN: what closes
+250 streams 'normal' mid-plateau — key contradiction: heartbeats should
+prevent the 60s idle timeout UNLESS k6 not-reading backpressures Caddy
+into not-reading-upstream. NEED: k6 discardResponseBodies semantics
+(read-and-discard vs never-read) — docs lookup inconclusive; z-burst
+artifact closeReasons are clientAbort-15to30s (different test). NEXT:
+either local repro with Caddy access logs or close-counters bucket
+evidence from a re-run. Reviewer demands the cause; if Caddy/proxy
+timeout, REPORT BEFORE changing config; no relaxed thresholds.
+
 ### Checkpoint 22 (~20:55Z) — stack boot in progress
 
 Fresh e2e stack booting in background shell 'stackboot' (log
