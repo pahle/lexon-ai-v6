@@ -18,6 +18,7 @@ const syntheticRequiredEnvironment = {
   S3_ACCESS_KEY: 'test-only-s3-access-key',
   S3_SECRET_KEY: 'test-only-s3-secret-key',
   S3_BUCKET: 'test-only-bucket',
+  DOCUMENT_OBJECT_KEK: 'test-only-document-object-kek',
   AUTH_SECRET: 'test-only-auth-secret',
   AUTH_AUDIT_HMAC_SECRET: 'test-only-audit-secret',
   SMTP_URL: 'smtp://mailpit:1025',
