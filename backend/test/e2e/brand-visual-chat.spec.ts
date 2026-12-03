@@ -25,6 +25,8 @@ import {
   assertSvgSnapshotsMatched,
   runBrandAxe,
   runBrandAxeOnHeldClock,
+  rethrowLiveStepperError,
+  startHeldClockStepper,
   captureBrandViews,
   brandFixedTime,
   type BrandViewport,
@@ -381,9 +383,7 @@ test('chat menus, rename, delete, and the Recent menu', async ({
  * that let axe finish are counted and bounded far below the timer.
  */
 function frozenClock(page: Page) {
-  let stepping = false;
-  let steps = 0;
-  let loop: Promise<void> | undefined;
+  let stepper: ReturnType<typeof startHeldClockStepper> | undefined;
   return {
     install: () => page.clock.install({ time: new Date(brandFixedTime) }),
     resume: () => page.clock.resume(),
@@ -392,21 +392,13 @@ function frozenClock(page: Page) {
       // run the copied and toast timers to completion before the capture.
       const now = await page.evaluate(() => Date.now());
       await page.clock.pauseAt(new Date(now + 100));
-      stepping = true;
-      steps = 0;
-      loop = (async () => {
-        while (stepping) {
-          await page.clock.runFor(1);
-          steps++;
-          await new Promise((done) => setTimeout(done, 5));
-        }
-      })();
+      stepper = startHeldClockStepper(page);
     },
     async release() {
-      stepping = false;
-      await loop;
+      const stepperError = await stepper?.stop();
+      rethrowLiveStepperError(page, stepperError);
       expect(
-        steps,
+        stepper?.steps() ?? 0,
         'fake milliseconds advanced during the capture',
       ).toBeLessThan(2000);
     },

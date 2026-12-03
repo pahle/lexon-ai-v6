@@ -437,16 +437,25 @@ test('the scheduled sweep expires the op, audits actor-null and enqueues the res
         status: 'expired',
       },
     });
+    // The sweep publishes the committed events after its transaction
+    // commits — the operation CAS is observable while the publication
+    // (a separate tenant transaction plus XADDs) is still in flight.
+    // Wait on the asserted state itself rather than a fixed delay.
+    await expect
+      .poll(() => streamEvents(redis, services.queuePrefix, seeded.run.id), {
+        interval: 100,
+        timeout: 10_000,
+      })
+      .toContainEqual(
+        expect.objectContaining({
+          type: 'status',
+          status: 'running',
+        }),
+      );
     const events = await streamEvents(
       redis,
       services.queuePrefix,
       seeded.run.id,
-    );
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: 'status',
-        status: 'running',
-      }),
     );
     expect(events).toContainEqual(
       expect.objectContaining({

@@ -1037,3 +1037,933 @@ Owner decisions applied:
   old code kills it (57P01 flag + 'Connection terminated unexpectedly'
   uncaught, matching CI); new code drains then drops. Local GREEN;
   consumers ai-worker-crash + ai-hop-latency 7/7 green.
+
+## Checkpoint 7 (~11:15 UTC)
+
+#129 (drop-drain) MERGED to f6-projects (0a9fcdd2); its Lexon CI is
+in_progress (Supply chain + benchmark + list-gate already green).
+
+Paired S2 dispatches (3 pairs, same window, alternating):
+
+| Pair | f6-projects (bfc40ac1)                                                                                               | #126 (13369c80)                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1    | 46860652127 PASS — 500/500 ramp+burst, renewals 19773/10077, burst 11 invalidation EVICTED, replay 24/24 drain 41.6s | 46860659345 PASS — 500/500 ramp+burst, renewals 19697/9928, burst 0 evicted, replay 24/24 drain 50.3s |
+| 2    | 46860678954 FAIL — hub admission 315/500 (50s), burst peak 426/500                                                   | 46860685598 FAIL — hub minRequestDurationMs 29343<30000 (500 admitted); burst PASS                    |
+| 3    | 46863195462 FAIL — hub minRequestDurationMs 29470<30000; burst PASS                                                  | 46863201743 FAIL — hub admission 314/500 (50s), burst peak 495/500                                    |
+
+Verdict: pairs are EQUAL — every failure signature (admission shortfall,
+min-duration, evictions) appears on BOTH heads in correlated windows;
+PR outperformed base in pair 1 (0 vs 11 evictions — the intended fix
+effect) and pair 2 (500 vs 315 admitted). No #126-only failure.
+Caddy OOM evidence (46849853547): containers.caddy {running:false,
+oomKilled:true, exitCode:137, restartCount:0} vs mem_limit 64m at 500
+proxied SSE conns; API healthy (186MB, all closeReasons normal:500,
+0 evicted/revoked, connect.entered 250+250).
+
+Open: f6-projects head CI (Lexon 46866817680 in flight) → gh pr checks 92
+→ benchmark on #92 head → delete tmp-s2-baseline-807eae84.
+
+## Checkpoint 8 (~11:50 UTC) — UNCOMMITTED, work in progress
+
+Owner directives in flight:
+(a) root-cause chat-thread:376 + expiry-sweep:445 + shell-accessibility:106
+with systematic-debugging + RED evidence → one PR to f6-projects →
+chat-thread:376/:493 20x under CI-like load.
+(b) #126 merge exception: allowed with chat-sse-load+search-benchmark red
+IF unit-integration + all other checks green on rebased head; record
+exception + paired table + run URLs in this ledger (checkpoint 7
+committed in next PR — currently UNCOMMITTED on f6-drop-teardown-drain).
+(c) S2 reliability PR: Caddy RSS measure→limit, :816 assert reasoning+fix,
+admission breakdown report; 3 consecutive green dispatches.
+(d) Final: f6-projects green head → gh pr checks 92 → benchmark on #92
+head → delete tmp-s2-baseline-807eae84.
+
+chat-thread:376 evidence so far (run 46866817680 shard-2, f6-projects
+0a9fcdd2 — NEW flake on production path):
+
+- Failing assert: last assistant '1 / 2' never visible in 10s after
+  "Previous branch" click (spec :506/.last()). Earlier asserts passed:
+  '2 / 2' WAS visible on assistant .last() at :498-500 post-regenerate.
+- error-context.md DOM at timeout: TWO flat assistant elements
+  (Edited answer-ac2bf5bd + Edited answer-3fad5798, each with own
+  action row), user picker '2 / 2' — NO assistant picker at all.
+- tree-poll log (base64 attachment decoded): 4 fetches — tree 2msg
+  (fa9ae59e leaf) → 4msg (ac2bf5bd, edit) → 4msg same → 5msg
+  (3fad5798, regenerate sibling) — then TOTAL SILENCE: no poll/
+  notModified/error lines after the Previous-branch click.
+- Hypotheses to discriminate: (i) click never reached onBranchChange /
+  picker state lost via ungroup; (ii) onBranchChange fired but repository
+  head-chain for sibling-1 broken → flat render; (iii) selectLeaf POST
+  path didn't refetch (no poll lines = no fetch at all — poll loop
+  stopped after terminal since enabled=false).
+- Next: read message-repository sibling/linearize + selectLeaf path +
+  unstable_onBranchChange wiring; reproduce locally vs e2e stack.
+
+expiry-sweep:445 + shell-accessibility:106 not yet investigated.
+#126 rebase to new f6-projects head still owed before merge-under-
+exception (needs unit-integration green → requires the fixes anyway).
+
+### chat-thread:376 ROOT CAUSE (product race — reproduce via scaffold test)
+
+Mechanism verified in code (chat-runtime.tsx:579-606 enabled def,
+:336-345 runJustEnded, transport.ts:380-390 onTerminal→setRunId→
+handleRunId:259-263):
+
+Poll loop `enabled` = serverActiveRunId!==undefined || chat.status
+submitted|streaming. `runJustEnded` fires ONE refreshTreeNow on the SDK
+status transition. In the failed run the SDK settled while the fetched
+tree STILL reported the regen run active (tree-poll log: last tree
+freshRun=3fad5798 = active) — the refresh was consumed mid-run. The
+transport's terminal frame then cleared serverActiveRunId → enabled
+false → loop permanently dead → the terminal reconcile
+(reconcileCanonicalTerminalMessages, the designed flat-parentage repair)
+NEVER ran → streamed flat parentage (3fad under ac2bf) stayed → DOM =
+flat user2→asst→asst, no assistant picker, '1 / 2' impossible. Matches
+all three facts: flat DOM, head=3fad, zero poll lines after click.
+
+Missing third leg: the fetched tree's own active-run attestation must
+keep the loop enabled until a terminal tree is observed (the :581-585
+comment documents the same class for serverActiveRunId/SDK — the tree
+leg was missed).
+
+RED test plan: chat-runtime.spec.tsx scaffold — mount with fetch stub
+returning active-run tree on the settle-refresh then terminal tree on
+the next poll; assert the poll loop still fetches after
+serverActiveRunId clears + SDK settles (loop must not die while last
+tree attests an active run). Fix: wireTreeRunActive state feeding
+`enabled`.
+
+### chat-thread:376 OUTCOME + RED evidence (checkpoint 6b)
+
+Fix landed in working tree (uncommitted): `wireRunAttested` state —
+the last fetched tree's own active-run attestation — feeds a new third
+`enabled` leg via exported pure predicate `isTreePollEnabled`
+(chat-runtime.tsx:222-236). `setWireRunAttested(freshRun!==undefined)`
+updates on every fetched tree (:456).
+
+RED evidence:
+
+- CI trace (run 46866817680 artifact): four poll/tree pairs, last tree
+  freshRun=3fad5798 (active), then dead silence post-click — the real
+  production failure, the definitive RED.
+- Unit-level RED/GREEN in frontend/test/chat-runtime.spec.tsx
+  'keeps the tree poll loop enabled while the last fetched tree
+  attests an active run': asserts isTreePollEnabled({serverActiveRunId:
+  undefined, wireRunAttested:true, status:'ready'})===true and
+  wireRunAttested:false→false; buggy code has no such export → import
+  error = RED; fixed = GREEN (verified by stash).
+
+jsdom scaffold limitation (documented, ~2 days of attempts): the
+component-level kill-chain is NOT reproducible in vitest because
+(a) resume-stream (reconnectToStream) bodies are opened but not
+consumed by the SDK in jsdom — frames never reach the parser
+(verified: zero chunksFromFrame calls across 3 streams);
+(b) a send-stream's single `finish` event is the only consumable
+terminal, and the settle-refresh re-arm needs a SECOND terminal that
+no live channel can deliver (streams close on finish; resume streams
+unconsumed). The transport also rejects stub SSE responses lacking
+`x-lexon-stream-recovery-result` (openStream :347-354) — that fix
+alone made frames parse (start/text/status/finish all observed).
+Also found during instrumentation: `refreshNow` hits a real noop
+window when enabled flips false in the same commit as runJustEnded
+(hook-internal ref ordering; separate latent issue, not pursued).
+
+The e2e-layer reproduction (the mandated 20x under CI-like load) is
+the discriminating venue for the full kill-chain.
+
+### expiry-sweep:445 OUTCOME (checkpoint 6c)
+
+Class A test-sync race. The failing test enqueues the sweep via
+queue.add + consumer; it polls `operationRow` (in-transaction CAS,
+visible at commit) then synchronously reads `streamEvents` — but the
+sweep's `publishCommitted` (expiry-sweep.ts:84-99) runs POST-commit as
+a separate tenant transaction + XADDs (streamCommittedProof), so the
+events lag the assertion. Ruled out: the `NOT EXISTS` guard
+(ai-step.repository.ts:380-384) cannot trip — insertInitial creates
+the resume step `pending` and no `run.resume` dispatcher runs in this
+spec; publishCommitted 'stale'/'unavailable' returns are ignored by
+the sweep but not the mechanism. Fix: `expect.poll` on `streamEvents`
+itself until `status:running` is observed, then assert
+`operation-status` on the settled snapshot (both events are emitted in
+one publishCommitted call — expiry-sweep.ts:85-98 — so the first
+observation implies the second). The second streamEvents site (:646,
+poison test) calls `sweep.sweep()` DIRECTLY — synchronous end-to-end,
+no race. Verified: 7/7 spec tests green (17s).
+
+### shell-accessibility:106 OUTCOME (checkpoint 6d)
+
+Class A test-sync (mid-transition sampling). The `dark /onboarding`
+axe run flips the theme on a LIVE page (StorageEvent dispatch, no
+navigation): `html.dark` arrives instantly but Input has
+`transition-colors` (input.tsx:11), so computed color/background-color
+interpolate for ~150ms. axe color-contrast sampled mid-transition —
+fg #b0aeae ≈ 66% interpolation of light fg #1a1718 → dark #f2f0f0,
+bg #5a595a ≈ 65% of #ffffff → #121011; neither is a theme token, and
+3.15 < 4.5 only exists mid-curve. Per-path axes are immune (fresh
+navigation computes settled styles; transitions never run on initial
+render). The existing settle wait (:300-335) covers only dialog-open
+animations on `?settings=` paths, not the theme swap. Fix: emulate
+`reducedMotion: 'reduce'` at all three axe-bearing emulateMedia sites
+(:120, :170, :243) — globals.css:265-271 forces
+`transition-duration: 0s !important` under reduce, so axe samples
+settled tokens. Mirrors the existing pattern in
+chat-accessibility.spec.ts:127/:175 and visual-support.ts. No weaker
+assertion, no sleep.
+
+All three root causes land in one PR into f6-projects; ledger
+checkpoint 7 commits inside it.
+
+### chat-thread:493 mechanism 2 (run 46894389965, #130 head 1cff0909)
+
+compose-e2e 2/3 on the fix head FAILED the same spec at :493
+('Previous branch' never visible). Tree-poll trace: poll loop SURVIVED
+(fix verified — fetch continued), terminal tree landed, reconcile ran
+(before:4 after:4, branchChangedDuringStop:true). Mechanism: the
+regenerate POST raced the edit run's ~1s settle/stop window —
+`chat.stop()` aborted the REGENERATE's in-flight send (SDK activeResponse),
+`invalidateActiveRunStream` killed its stream, and the unconditional
+`setServerActiveRunId(undefined)`/`syncActiveRun(undefined)` clears
+dropped its arm → DOM showed the streamed sibling briefly (:484-491
+asserts passed) then reverted to the 4-message tree, and no poll line
+ever fired for it. The `wireRunPending` guard evaluates once at entry
+on the stale closure id — it cannot see a mid-window arm.
+
+Fix (commit 6e2bdb1e): `serverActiveRunIdRef` mirrors the armed id at
+every arm site (handleRunId, activeRun effect, refreshTree re-arm);
+the terminal pass captures `terminalRunId` and `armedRunSuperseded()`
+gates `isActive` + the invalidate+stop inside `stop:`, and bails before
+post-stop cleanup + reconcile when superseded — the new run's own
+terminal pass reconciles later. Residual window: a send whose POST has
+not yet armed (mutation not returned) is indistinguishable from a
+stuck old stream — narrower than the observed window.
+
+RED evidence: the CI trace itself (branchChangedDuringStop:true + DOM
+revert + zero post-click polls). Local 20/20 GREEN was BEFORE the
+second mechanism surfaced; CI provided the discriminating venue.
+
+### S2 hardening findings (checkpoint 8a, PR #131 head e2d77cca)
+
+(a) Caddy RSS: measured on a passing LOCAL run of the 500-conn hub
+test (lexon-e2e-373f44bb84d3bbba, full ramp + 32s plateau, docker
+stats every 2s): peak 60.35MiB. The 64m limit (67.1MiB) left 9.7% —
+amd64 CI + variance OOMed it (46849853547: oomKilled, exit 137).
+Set 128m = 2.1x measured peak. docker-compose.yml is the LOCAL dev
+stack (LEX-ARC-001 §3.4) — no production compose affected.
+
+(b) :816 reasoning: NOTHING defines 30s. k6 ramps 500 VUs over 30s;
+the plateau holds ~32s from observed-admission; close-runs ends every
+stream. minRequestDurationMs <30s proves only late VU starts (k6
+scheduler skew; pass run min 33.44s vs fails 29.34s/29.47s). Fix: drop
+the duration assert; assert plateau closeReasons unchanged
+(per-sample capture) — the intended property (zero closes before
+close-runs) directly.
+
+(c) Admission breakdown (46860678954 base 315/500; 46863201743 PR
+314/500): authTransactions 500/500 OK, 94%+ <500ms — auth NOT the
+bottleneck. connect.entered=500. preServiceGetEvents OtherError → 5xx
+(66 / 27; tenantTransaction.otherErrors 67 / 29, zero timeouts).
+Post-admission sheds: closeReasons.revoked 119 / 159. ~180 requests
+in-flight at the 50s horizon. safeErrorCategory drops the underlying
+error message for OtherError — diagnosability gap. Count/window NOT
+relaxed.
+
+20x chat-thread:376/:493 LOCAL: 20/20 GREEN (3.8m, sequential,
+one-worker, full compose stack).
+
+### PR #126 merged (checkpoint 8b, 2026-12-02T16:07Z)
+
+Merged under the owner's S2 exception. Squash merge commit 01fb255c
+is the f6-projects head. Checks on head 7f1a5132 (run 46894976209):
+unit-integration PASS 22m12s; compose-e2e 1/3 PASS 15m42s, 2/3 PASS
+17m7s, 3/3 PASS 16m49s (shard-3 rerun cleared the brand-visual-toast
+page-closed flake); merge-e2e PASS; search-benchmark PASS 6m28s.
+EXCEPTED red: chat-sse-load 35s (run 46894960797 — env boot failure,
+pre-existing on every branch; the S2 hardening track fixes it).
+
+S2 paired-run table (pre-merge evidence, all on compose limits):
+
+| run                                                    | head                | result      | note                                                         |
+| ------------------------------------------------------ | ------------------- | ----------- | ------------------------------------------------------------ |
+| 46849853547                                            | 13369c80 pre-rebase | failure     | caddy oomKilled exit 137                                     |
+| 46860678954                                            | base                | failure     | admission 315/500                                            |
+| 46863201743                                            | PR                  | failure     | admission 314/500                                            |
+| 46894960797                                            | 7f1a5132            | failure 35s | env boot, not load                                           |
+| 46896369785                                            | e2d77cca            | failure     | tests 2/2 pass; validator rejected closeReasons field 13!=12 |
+| 46900672582                                            | f270d11e            | failure     | z-burst:552 ramp peak 458<500 (caddy 128m held)              |
+| https://github.com/pahle/lexon-ai-v6/actions/runs/{id} |
+
+### ai-hop-latency:104 fixed (commit f3432bb1 on #130)
+
+Root cause per owner: #128's wait-every-run-terminal ≈1s/sample → ~36s
+on ~1.6x-slower CI > 30s testTimeout. Local truth (verbose reporter):
+the test callback reported 3885ms — the "tests" vitest bucket (~19s)
+is worker+fixture overhead OUTSIDE testTimeout; fixture body itself
+(clone+bucket+teardown) is ~0.5s.
+
+Fix: after each sample's durable claim, cancel via product path —
+CancelService.cancel + wait durable 'cancelled'. Required wiring:
+CancelSignals into createAiHarness ({cancelSignals}) + into
+CancelService (signals param) — the subscriber's poll catches
+'cancelling' even when the in-flight step started before subscribe;
+worker aborts → coordinator.commitCancellation → 'cancelled'.
+Scripted outcome 'stop'→'length' so step-1 commits non-terminal and
+cancel deterministically wins. jobs-Queue/finished() removed.
+
+RED: HEAD spec + stalled model gateway (1.5s abort-aware delay) →
+timed out 30000ms at :104 — identical CI signature.
+GREEN: same stall → callback 3721ms (<15s = 50% of timeout).
+Clean run: 3722ms, samples median ~15ms unchanged (cancel lands
+post-measurement). commit f3432bb1; ledger commit 17dc91fc.
+
+### S2 admission breakdown (b) — run 46900672582 artifacts
+
+Chain at the failing moment (ramp window, 500 clients over 30s+25s):
+
+- k6→Caddy accept, Caddy→API: not separately instrumented; caddy
+  healthy at 128m, no OOM.
+- API auth-pool wait = THE bottleneck: pg pool max:10 session
+  validation; poolWaitingMax 217 (ramp) / 474 (burst);
+  waitP95 2209ms / 5976ms ≈ p95FirstFrameMs 2232ms — first-frame
+  latency is almost entirely the auth-pool queue.
+- Hub admission: openedTotal=500 every stream opened; peak=458 — the
+  shortfall is stragglers still queued at peak-sampling + mid-window
+  sheds, NOT connect rejections.
+- Post-admission sheds: invalidation evicted 383 (ramp)/117 (burst)
+  == renewal.missing 383/117 exactly — lease keys (TTL = leaseMs*3 =
+  9s) expire because the 1s renewal loop starves on the same 0.5-CPU
+  API event loop; 93 clientAbort ≥55s are streams that gave up
+  queued. Self-reinforcing: auth-queue → renewal starvation →
+  evictions → reconnects → deeper auth-queue.
+- burst window: admitted 500 + peak 500 but waitingMax 474, p95 6s.
+
+S2a: no caddy RSS in existing artifacts — added cgroup memory.peak
+capture (kernel high-water): shared cgroupPeakMemoryBytes in
+runtime-support.ts; dockerState carries peakMemoryBytes;
+F4.2-burst.json carries caddyPeakMemoryBytes. Committed
+f6-s2-hardening f0194043 — UNPUSHED (owner hold on S2 dispatches
+until this breakdown is reported).
+
+Owner verdict 2026-12-02T17:10Z: the renewal-starvation → eviction
+loop above is the bug #126 fixed — S2 passed on f6-projects after
+#126 (run 46922733603, 12m23s, NO 128m bump). No API-side change
+needed now. The auth-pool wait numbers (poolWaitingMax 217/474,
+waitP95 2209/5976ms on the 0.5-CPU API) are recorded here as
+INFORMATION for backlog B-02/F20 only — they characterize the
+pre-#126 failure mechanism, not a current defect.
+
+### Owner verification 2026-12-02T17:10Z + current state (checkpoint 9)
+
+Run 46927463867 on 7eb987fc (16:38-16:58Z) DID run despite the GitHub
+outage — FAILED:
+
+- unit-integration: prettier --check on THIS FILE (2nd time) → gate is
+  `pnpm format:check` exit code before every push.
+- compose-e2e 2/3: chat-thread:376 AGAIN — NEW signature (progress):
+  picker NOW MOUNTS at '2 / 2' (mechanism-2 superseded bail worked —
+  trace shows `superseded {armed:322394f9}` then regen streamed,
+  reconcile head→322394f9). Failure moved to :506 — '1 / 2' never
+  visible after Previous-branch click; ZERO poll lines post-click.
+- compose-e2e 1/3: brand-visual-chat:438 clock.runFor "page closed"
+  in stepping loop :399 — same class as 4b15eb32; fix ALL clock loops
+  in brand-visual specs, not one test.
+
+Owner S2 verdict: renewal-starvation loop in the (b) breakdown is the
+bug #126 FIXED — S2 passed on f6-projects post-#126. No API change.
+Auth-pool numbers → recorded as backlog info (B-02/F20). Actions:
+rebase f6-s2-hardening on 01fb255c + push instrumentation + run S2;
+exit = 3 consecutive green + amd64 caddyPeak ≥1.5x of 128m.
+
+chat-thread:376 mechanism-3 investigation state:
+
+- aui ExternalStoreThreadRuntimeCore.switchToBranch silently returns
+  when _getEffectiveIsRunning (chat.status submitted|streaming or
+  executing tools); last CI terminal logged sdkRunIsActive:false but
+  ~500ms predates the click — gate unproven either way.
+- leafStore anomaly in CI trace: selectedLeaf:c3436105 at final
+  terminal — syncFromTree resets selected→viewedLeafId when the regen's
+  pre-commit setSelectedLeafId(322394f9) isn't yet in a fetched tree.
+- Local (arm64, fast): branchChange fires headId=edit-answer,
+  status=ready, '1 / 2' renders, test passes 10.6s.
+- Added (UNCOMMITTED, diagnostic): branchChange debugTreePoll line in
+  unstable_onBranchChange; pageerror+console capture + LEXON_TREE_POLL_DUMP
+  in chat-thread.spec.ts. Stack kept up via LEXON_E2E_KEEP=1
+  (project lexon-e2e-d4e5dda737199846; descriptor at
+  .cache/visual-capture-stack/descriptor.json; direct playwright:
+  `LEXON_E2E_DESCRIPTOR="$(cat .../descriptor.json)" pnpm exec playwright
+test backend/test/e2e/chat-thread.spec.ts -g 'restores branch
+selection' --project=chat-browser`).
+
+OUTSTANDING: (1) chat-thread:376 reproduce the click-noop signature
+under CI-like timing → identify gate vs revert → RED → product fix
+(TDD) → 20x; (2) brand-visual clock loops teardown-safe everywhere;
+(3) S2: rebase f6-s2-hardening on 01fb255c, push instrumentation,
+3 consecutive green + amd64 caddyPeak ≥1.5x; (4) merge #130+#131 when
+green → confirm f6-projects final head green → gh pr checks 92 once →
+delete tmp-s2-baseline-807eae84 (local+remote). Canary 7eb987fc stays
+in history (no force-push). GitHub Actions outage may delay runs —
+wait, don't spam.
+
+### Checkpoint 10 (~17:55Z) — corrections + positioning during the outage
+
+CORRECTION to checkpoint 9's analysis: `debugTreePoll('branchChange')`
+did NOT exist in 7eb987fc (added later in ce719e50) — its absence in
+the 46927463867 trace proves NOTHING. The "switch never completed"
+deduction is retracted; all four candidates are open: (a) isRunning
+gate, (b) aui-internal throw, (c) undelivered click, (d) applied-then-
+reverted via a silent host setMessages write. The deployed probes
+(ce719e50) discriminate all four on the NEXT organic failure:
+gate → status flicker lines, no pageerror; throw → pageerror;
+undelivered → total silence; revert → branchChange + setMessages lines.
+Reviewer directive: the setMessages monkey-patch is temporary —
+remove it in the product-fix commit before #130 merges.
+
+aui facts verified in the exact installed versions
+(@assistant-ui/core 0.3.33, ai-sdk adapter 0.0.16):
+
+- useExternalStoreRuntime runs runtime.setAdapter(adaptedStore) after
+  EVERY render (no deps); the store object is a fresh literal each
+  render so _updateStoreSnapshot always runs.
+- The early-return guard needs same messages array reference AND same
+  isRunning AND previousIsRunning unchanged — any SDK state write
+  re-runs the full path ending in repository.resetHead(host tail).
+- switchToBranch: silent return when effective isRunning; notify
+  fires synchronously post-updateMessages (de-duped when the canonical
+  head is unchanged); repository.switchToBranch throws "Branch not
+  found" when the target id is absent.
+- providerIsRunning = chat.status submitted|streaming exactly.
+
+DONE in this window: brand-visual class fix 39e1a0e4 pushed (all 3
+stepping loops share startHeldClockStepper; rethrow only when the
+page is open, after the measurement); backlog B-02/F20 auth-pool
+numbers recorded; S2 rebased on 01fb255c in worktree + VERIFIED
+(run-events revalidation specs pass, chat-load-evidence validator
+55/55) + force-with-lease pushed → #131 head 3e83aa64 (reviewer:
+LAST force-push — merge commits from now on). 15 local repro attempts
+(10 plain + 5 at 6x CPU throttle) all pass — CPU throttle doesn't move
+timing (server-wait dominated). format:check exit 0 before each push.
+
+WAITING on Actions recovery (major_outage since ~16:2xZ; fix rolling
+out per status page 17:38Z). When green: (1) #130 CI on 39e1a0e4 —
+organic repro now carries discriminating forensics; (2) S2 dispatch
+series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
+≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
+merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
+
+### Checkpoint 24 (~21:25Z) — reviewer 012144Z directives + S2 reconciliation
+
+REVIEWER 012144Z: CI billing blocked — NO retrigger commits, NO S2
+dispatch until billing fixed; then gh run rerun 47010786038 --failed.
+Local work ordered: S2 log mining, 20x CI-like local runs for
+chat-thread:376/:452/:493 on 2c1837cc (report counts), monkey-patch
+removal. Abort caveat: do NOT thread the abort signal now — recorded
+here as FOLLOW-UP HARDENING (backlog): mutation POSTs don't forward
+the abort signal, so an aborted submission's in-flight flag clears
+when its POST settles — bounded by server mutation latency.
+
+S2 TEST-STRUCTURE RECONCILIATION (reviewer's check): the failing
+plateau test (chat-sse-load.spec.ts:423) has exactly 2 held runs —
+one per owner (expect(sequenceBefore).toHaveLength(2)); cookies.json
+maps owner0→heldRuns[0], owner1→heldRuns[1]; k6 owners[(VU-1)%2] =
+exactly 250 streams per held run, ALL run-event streams. The '24 held
+runs + 476 invalidation' composition belongs to the z-burst harness
+(F4.2-burst.json) — a DIFFERENT test; earlier analysis conflated them.
+So plateau normal:250 = exactly one held run's entire cohort ending =
+that run terminalized mid-plateau despite the hold. The hold releases
+only via suffixGate or input.signal abort — an abort rejects the
+generator, failing the run (terminal). OPEN: what aborts/fails one
+held run mid-plateau — CI artifacts lack worker logs (tail only);
+local reproduction or deeper artifact mining needed.
+
+setMessages monkey-patch REMOVED from chat-runtime.tsx (26 lines,
+lexon:debugSetMessages gate) — 41/41 runtime+scaffold pass. Ordinary
+[lexon:tree-poll] probes remain (branchChange, status, stop, etc).
+chatMessagesRef stays — it is production fix machinery (tail guard).
+
+### Checkpoint 23 (~21:30Z) — regression fixed locally, S2 investigation state
+
+REVIEWER 010015Z read. Regression root cause confirmed: my import guard
+bailed on raw submitted/streaming status — but the terminal pass exists
+precisely for never-settling streams, so passes bailed forever
+('Thinking' never settles). FIXED: import guard now keys ONLY on
+transport.hasInFlightSubmission (the precise window). Verified locally:
+scaffold 14/14, runtime 27/27, full frontend suite 1006/1006 pass,
+chat-thread boot test pass, chat-thread-terminal-race pass (direct).
+REGRESSION FIX IS UNCOMMITTED in working tree. Gate per reviewer: full
+frontend suite + backend e2e chat specs (chat-thread, chat-recovery,
+chat-copy running in shell 'gaterest', log /tmp/f6-gate-rest.log) — then
+format:check, commit, push.
+
+E2E-SPEC RUNBOOK (learned): LEXON_E2E_DESCRIPTOR takes the JSON CONTENT
+not path: LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/
+descriptor.json)" pnpm exec playwright test <spec> --project=chat-browser.
+e2e.mjs refuses to reuse a kept stack. Stack lexon-e2e-30e5311a6b4c2236
+UP with corrected fix in frontend image.
+
+S2 INVESTIGATION STATE: 'normal' close = sink.close(undefined) — no
+reason named (chat-load-api-main.mjs:654). Facts: k6 script has per-
+request timeout:'90s' + discardResponseBodies:true + VU stagger
+(VU-1)/500*30s; Caddy API transport read_timeout 60s (idle-read — resets
+on any backend data); stream hub heartbeats every 15s. OPEN: what closes
+250 streams 'normal' mid-plateau — key contradiction: heartbeats should
+prevent the 60s idle timeout UNLESS k6 not-reading backpressures Caddy
+into not-reading-upstream. NEED: k6 discardResponseBodies semantics
+(read-and-discard vs never-read) — docs lookup inconclusive; z-burst
+artifact closeReasons are clientAbort-15to30s (different test). NEXT:
+either local repro with Caddy access logs or close-counters bucket
+evidence from a re-run. Reviewer demands the cause; if Caddy/proxy
+timeout, REPORT BEFORE changing config; no relaxed thresholds.
+
+### Checkpoint 22 (~20:55Z) — stack boot in progress
+
+Fresh e2e stack booting in background shell 'stackboot' (log
+/tmp/f6-stack-boot.log): `cd backend && LEXON_E2E_KEEP=1 node
+../scripts/e2e.mjs --package backend test/e2e/chat-thread.spec.ts -g
+'restores branch selection' --project=chat-browser`. Old stale stack
+containers removed (explicit lexon-e2e-d4e5dda737199846 name filter,
+within owner docker rules). Once up: run chat-thread:376/:493 20x via
+direct playwright against the kept stack under parallel load; report
+counts. CI Lexon run 46955776776 on 7ab2bbd5 in progress — check
+`gh run view 46955776776`. Checkpoint 21 committed (f72-locale head =
+7ab2bbd5 + ledger commit on top, unpushed ledger-only commit — push
+with next code change or ammend-free as-is).
+
+### Checkpoint 21 (~20:50Z) — report sent, state of all tracks
+
+REPORT SENT: /tmp/lexon-impl/report-20261202T194735Z.md (tmux notified).
+FIX PUSHED: 7ab2bbd5 on f6-flake-trio (includes WIP commit 7d7280f0).
+S2 TRACK STOPPED per owner directive — run 2 failure breakdown: closeReasons
+normal:0→250 mid-plateau (half the streams closed 'normal'; NOT memory —
+caddy peak 84.6MiB; everything else green). Nondeterministic (run 1 green
+same code). No further S2 dispatches unless owner says otherwise.
+NEXT: (1) monitor CI on 7ab2bbd5 — gh run list --branch f6-flake-trio;
+if chat-thread fails, timestamped probes will sequence it; (2) remove
+setMessages monkey-patch in final cleanup commit before #130 merges
+(keep lexon:debugTreePoll probes); (3) 20x CI-like chat-thread:376/:493
+validation + counts report; (4) verify brand-visual class fix in CI;
+(5) remaining merge steps per checkpoint 9/10 — but S2 acceptance now
+needs owner decision given run 2 failure. Ledger committed through
+checkpoint 20 in 7ab2bbd5.
+
+### Checkpoint 20 (~20:35Z) — FIX COMPLETE, verified, pushing
+
+VERIFICATION: full chat-runtime.spec.tsx 27/27 pass (CONTROL copy +
+fs-dump scaffolding removed; mid-edit visibility is now a real
+assertion — the edit must be visible mid-pass or the test proves
+nothing). eslint exit:0, tsc clean, format:check exit:0.
+S2 ALERT: run 2 (46942679842) FAILED — analysis pending; owner
+directive: report breakdown from that run and stop the S2 track.
+TODO ORDER NOW: commit+push fix → analyze S2 failure → report file +
+tmux notify (BOTH the fix milestone AND the S2 failure) → CI validation
+→ 20x CI-like chat-thread runs → remaining merge steps.
+
+### Checkpoint 19 (~20:20Z) — FIX GREEN: edit survives the terminal pass race
+
+TDD CYCLE COMPLETE locally: RED reproduced clobber (edit visible mid-pass,
+erased post-import) → fix → GREEN (DOM final keeps 'revised question';
+passes bail cleanly with inFlightSubmission unarmedInFlight:true, no
+status:error, no clobber).
+
+FINAL FIX SHAPE (uncommitted in working tree; WIP commit 3 files earlier):
+
+1. chat-transport.ts: inFlightSubmissions counter + hasInFlightSubmission
+   getter — incremented in sendMessages, cleared in finally right after
+   the run arms (or dies); openLogicalStream returns the stream handle
+   promptly so it is outside the window. sendMessages restructured: the
+   mutation section is inside try/finally, prefixProven/recoveryMode/
+   openLogicalStream moved after it.
+2. chat-runtime.tsx: (a) chatMessagesRef render-synced (useChat snapshot
+   arrays are frozen per render); (b) stop callback skips when
+   transport.hasInFlightSubmission — chat.stop() aborts the SDK's
+   pendingMessagePreparations = assassination; (c) tail-change skip in
+   stop callback (belt+suspenders for non-submission structural changes);
+   (d) import-time bail when hasInFlightSubmission OR status submitted/
+   streaming — self-healing since the next poll reruns the pass.
+3. monkey-patch gate split to lexon:debugSetMessages (jsdom probes work).
+
+REMAINING WORK in order: (1) run FULL chat-runtime.spec.tsx suite for
+regressions — esp. stop/terminal tests; (2) clean test file: delete
+CONTROL copy + CTRLCOMPOSER/COMPOSER instrumentation lines + decide
+final assertion shape for the RED test (keep mid-edit sampling?);
+(3) verify the fix does not break the stuck-stream path — a budget-
+expired stop with no real submission must still import (reviewer will
+ask); (4) lint+format+tsc, commit properly, push (format:check first,
+quote exit code); (5) CI validation + 20x CI-like chat-thread runs per
+owner; (6) report file + tmux notify; (7) S2 run 3 (check 46942679842!).
+(8) remember: remove setMessages monkey-patch before #130 merges.
+CAUTION: CI evidence showed status:submitted NOT error in the real race —
+the harness reproduces a slightly stronger version; the fix mechanism
+(transport flag) is timing-independent so it covers both.
+
+### Checkpoint 18 (~20:05Z) — CRITICAL: read before continuing RED work
+
+KEY SDK DISCOVERY: useChat returns object literals with messages
+destructured from a render-time SNAPSHOT (node_modules/@ai-sdk/react/
+dist/index.js readChatSnapshot) — `chat.messages` inside an async
+closure is FROZEN at its render. Fix applied: chatMessagesRef synced at
+render next to chatStatusRef (line ~370); guards use the ref.
+
+CURRENT PRODUCT STATE (uncommitted, chat-runtime.tsx): three additions —
+(1) chatMessagesRef; (2) inFlightSubmission import guard after
+armedRunSuperseded bail — CONFIRMED FIRES (t30341 probe); (3) tail-change
+guard inside the stop callback — skips stop+invalidate when host tail
+id changed since pass entry. Monkey-patch gate split to
+'lexon:debugSetMessages' (jsdom probes work now, flag 'lexon:debugTreePoll'
+alone no longer breaks unit-test sends — THE WRAPPER was the breaker).
+
+LATEST PROBE SEQUENCE: edit t29731 mid-grace → stop RESOLVED 1019ms (not
+budget-expired — tail guard plausibly skipped the stop) →
+inFlightSubmission guard bailed pass t30341 → BUT edit STILL died:
+status submitted→error t33558 with NO stop line in between — the
+assassin is NOT chat.stop in this run. Next pass (status:error) imports
+anyway → clobber. OPEN QUESTION: what errors the edit? Candidates:
+(a) SDK regenerate/send while the never-closing first stream is still
+active — harness artifact, CI edits happen when UI idle; (b) abort
+signal on the hung edit fetch; (c) some invalidate path. DIAGNOSTIC
+NEXT: capture the SDK error object (chat.error probe or test-side),
+and reconsider whether the repro must let the first stream FINISH
+(frames+finish+close) with the pass delayed by poll timing instead —
+the wire-terminal-while-sdk-streaming decoupling may be constructible
+by making the tree terminal BEFORE the stream finishes naturally.
+
+TEST/PRODUCT files uncommitted. Ledger commits unpushed: 185d7bec +
+checkpoints 13-17 committed? — NO — checkpoints 13+14 committed in
+185d7bec; 15-18 are in WORKING TREE only (staged). Commit everything
+as WIP before context fills: git commit the ledger+product+test as
+work-in-progress (safe, reversible, no push).
+
+### Checkpoint 17 (~19:50Z) — RED reproduces, guard fires, second mechanism found
+
+PRODUCT CHANGES (uncommitted): (1) inFlightSubmission guard added in
+chat-runtime.tsx after the armedRunSuperseded bail — bails the terminal
+pass when chatStatusRef is submitted/streaming, self-healing via next
+poll. (2) monkey-patch gate split: setMessages wrapper now keys on
+'lexon:debugSetMessages' instead of 'lexon:debugTreePoll' — THE WRAPPER
+WAS WHAT BROKE jsdom sends; with the split, probes work in unit tests.
+NOTE: the wrapper mutation evaporates each render anyway (useChat
+returns fresh object literals with the original useCallback closure) —
+question its value even in CI.
+
+RED TEST REPRODUCES THE CLOBBER — probe sequence (timestamps ms%100000):
+t4071 terminal pass starts (sdkRunIsActive true, never-closing stream)
+t4479 edit transport-send op:edit fires mid-grace
+t7097 stop budget-expired 3026ms
+t7097 inFlightSubmission GUARD FIRED status:submitted — first pass bailed
+t8303 status submitted→error — THE STOP'S ABORT KILLED THE EDIT:
+chat.stop() aborts pendingMessagePreparations (ai SDK stop internals) —
+the hung edit mutation is one — SECOND assassination mechanism,
+independent of the import clobber
+t8311 next pass status:error → guard passes → reconcile before:3
+headBefore:__error__O55IcaM → import hostCount:1 → CLOBBER anyway
+
+KEY CI CONTRAST: run 46935547519 write sequence showed status:submitted
+in the post-reconcile writes, NOT error — so in CI the edit was NOT
+aborted — meaning the stop-abort did not hit it there (mutation resolved
+fast, or timing differed). The CI mechanism is plausibly the pure
+import-clobber. The repro currently exercises BOTH mechanisms.
+
+FIX SHAPE NOW NEEDED — two independent protections:
+
+1. import guard (done, fires) — but insufficient alone since the
+   errored submission leaves status:error and the next pass clobbers
+2. the stop must not assassinate in-flight submissions — OR the pass
+   must not stop/invalidate when a submission is in flight. Consider:
+   checking in-flight status BEFORE stopStuckStream too, or making the
+   stop skip aborting pendingMessagePreparations (cannot — SDK internal).
+   ALTERNATIVE: bail the whole pass early when status flips active
+   mid-window (before even stopping). The stop itself is the assassin.
+   THEN: the test must also let the edit mutation eventually resolve
+   (releaseEditPost) so the edit run arms/streams — and serverTree mock
+   must reflect the edit for a full green end-state. Simplify assertions:
+   core invariant = 'revised question' survives.
+
+### Checkpoint 16 (~19:35Z) — RED harness: pass runs, but mechanism question
+
+HARNESS NOW WORKS (uncommitted): onTreeRefresh wired (required prop —
+without it the poll loop never runs; signature (signal, ifNoneMatch) =>
+Promise<{tree, notModified}>; the test impl just returns {tree: serverTree,
+notModified: false} — no fetch needed). Never-closing stream restored.
+/edit POST branch hangs on editPostGate. Mid-edit DOM sampling added.
+
+LATEST RUN EVIDENCE:
+
+- FETCHES: /messages POST, events GET x2, /edit POST (hung), events GET
+- DOM-MID-EDIT (+300ms after edit fired): 'first question ●Try again' —
+  the edit is NOT visible 300ms after firing (no truncation visible)
+- DOM final: 'first question First answer Try again' — canonical import
+  LANDED between mid-edit and end (answer came via terminal pass since
+  stream never finished). Edit never visible at any point.
+
+OPEN MECHANISM QUESTION: does the SDK edit truncate the host array
+SYNCHRONOUSLY at send() (before mutation resolves)? Evidence suggests NO
+truncation visible pre-resolution — meaning the hanging-mutation repro
+may NOT exercise the clobber at all: there is no host divergence to
+clobber if the edit never entered the host array. CRITICAL CI CONTRAST:
+in run 46935547519 the backend logs suggested the edit mutation DID
+resolve server-side — so the real mechanism may be post-resolution
+clobber, not the un-armed race. NEXT STEP: read the aui external-store
+edit/regenerate path to determine exactly when the host array truncates
+in an edit flow (node_modules/@assistant-ui/react + ai SDK regenerate:
+'regenerate() SLICES state.messages at target' was verified for the
+reload path — check whether composer edit goes through the same path or
+through aui's own edit composer machinery). THEN adjust the repro so the
+edit truncation is confirmed visible BEFORE the import lands (sample DOM
+mid-pass), making the test a true clobber RED.
+
+ALSO STILL PENDING: delete CONTROL test + CTRLCOMPOSER instrumentation
+before any commit; ledger commits 185d7bec+checkpoints unpushed.
+
+### Checkpoint 15 (~19:20Z) — READ FIRST: RED harness breakthroughs
+
+CRITICAL FINDING 1: `localStorage['lexon:debugTreePoll']='1'` BREAKS
+composer.send() in jsdom unit tests — zero fetches fire, send resolves
+silently. In real browsers (CI e2e) the flag is fine, but NEVER enable it
+in chat-runtime.spec.tsx tests. Suspect: the setMessages monkey-patch
+installation. Consequence for CI forensics: patch interference in
+jsdom-only, browser evidence still trustworthy-ish, but keep in mind.
+
+CRITICAL FINDING 2: with the flag OFF the RED harness flow RUNS: first
+POST fires, events stream, EDIT post fires. Key facts learned:
+
+- The edit mutation endpoint is POST /chats/{chatId}/messages/{messageId}/edit
+  (path ends '/edit'), NOT '/messages' — the mock must handle it
+  explicitly with the hanging gate; the default branch otherwise swallows it.
+- composer state probe: canSend:true isEditing:true type:thread is NORMAL
+  even in passing control test — not a discriminator.
+- Control test = verbatim copy of template, passes; use stepwise mutation.
+
+CURRENT TEST STATE (uncommitted, in chat-runtime.spec.tsx ~line 892):
+
+- closing-stream TEMP-DEBUG mutation still in place (controller.close() +
+  comment) — MUST be reverted to never-closing for the race repro.
+- debug flag line removed (keep it out!).
+- probeLines spy + /tmp/red-probes.txt dump (delete file before each run).
+- CONTROL copy of template test exists ('CONTROL sends through...') with
+  CTRLCOMPOSER instrumentation — delete both temp artifacts before commit.
+- DOM on last run: 'revised question' + 'Try again' — edit applied but
+  stream errors because frames lack finish/status-completion handling.
+- test timeout 15000 set.
+
+NEXT: (1) restore never-closing stream; (2) add /edit POST branch with
+editPostGate hang + correct response shape (read chat-transport.ts edit
+op handling); (3) rerun — RED = 'revised question' clobbered from DOM by
+the terminal import; (4) then implement fix TDD.
+
+### Checkpoint 14 (~19:05Z) — RED harness WIP state
+
+RED test exists in frontend/test/chat-runtime.spec.tsx ('does not clobber
+an un-armed submission racing the canonical terminal import', ~line 892,
+local only, UNCOMMITTED). Ledger commit 185d7bec (checkpoint 13) is
+committed but UNPUSHED.
+
+HARNESS DEBUG STATE: test infrastructure broken — composer.send() for the
+first message resolves WITHOUT error and WITHOUT firing the mutation POST
+(zero fetches at all, no SENDERR). Template test :753 ('sends through the
+external runtime') PASSES in the same file/environment. Deltas from
+template: never-closing SSE stream, localStorage debugTreePoll flag,
+console.log spy collecting to probeLines (writes /tmp/red-probes.txt),
+`void send()` instead of await, edit-composer race vehicle. EDITERR 'no
+user message yet' confirms first POST never happened. NEXT DEBUG STEP:
+copy template verbatim, mutate one delta at a time toward the race
+scenario; first suspect the void-vs-await inside act() then the stream
+construction. Test timeout already raised to 15000. The dump file
+/tmp/red-probes.txt must be deleted before each run (stale confusion).
+
+### Checkpoint 13 (~18:55Z) — READ FIRST after compaction
+
+BRANCH: f6-flake-trio @ 1273ba60 PUSHED (augmented probes: timestamps
+t=Date.now()%100000 in every probe line, transport-send/armed probes w/
+trigger+op type+tail, import-time probe w/ host array state). CI running.
+format:check exit 0 at push. eslint/tsc clean.
+
+S2 STATE: run 1 of 3 GREEN (46937730218) — caddyPeakMemoryBytes 78123008
+(74.5MiB) = 1.72x headroom under 128m — MEETS >=1.5x criterion, confirms
+64m was insufficient. Run 2 of 3 dispatched: 46942679842. Run 3 after.
+
+RUN 46935547519 ANALYSIS (report-20261202T183310Z.md sent): chat-thread
+failed at NEW step :452 — edit submission erased ('revise this clause'
+never visible). NOT the click-noop. Key evidence: reconcile before:1 —
+streamed first answer NEVER entered host array; write sequence shows
+count-1 (tail 98d10660) then count-2 (tail f95e50b3) post-reconcile, both
+status:submitted. Instrumentation verified non-interfering.
+
+CONVERGING ROOT CAUSE — terminal-pass clobber race: the terminal pass
+import writes `setMessages(canonicalPath)` UNCONDITIONALLY, replacing the
+whole host array. A user submission (edit/send) racing the pass — after
+its supersede window but before its mutation POST arms the run — gets
+ERASED: the canonical tree lacks the un-armed edit; import overwrites the
+truncated array; resetHead pins repo head back. Guards exist for ARMED
+runs (armedRunSuperseded) and leaf selection (branchChangedDuringStop)
+but NOT for un-armed in-flight submissions. Hole confirmed statically.
+
+FIX DIRECTION (for TDD): capture host array reference at export; before
+the import setMessages write, bail if chat.messages reference diverged —
+the next pass reconciles once the submission arms (safe: import is what
+makes canonical answers visible, but a later pass redoes it).
+
+RED TEST PLAN (frontend/test/chat-runtime.spec.tsx, template :753/:892):
+
+1. mock fetch like :892 — /messages POST sets serverTree completed,
+   /events returns frames then KEEPS STREAM OPEN (no finish) so SDK
+   stays streaming (wire/SDK decoupling — tree says terminal, sdk active)
+2. poll fetches terminal tree → terminal pass starts → stopStuckStream
+   grace 1000ms ticks (stop-with-budget.ts: settleGraceMs 1000, budget
+   2000, outcomes resolved/rejected/thrown/budget-expired/settled)
+3. mid-grace: composer.setText+send a follow-up with mutation POST that
+   HANGS (deferred promise) — arm never lands — supersede never trips
+4. pass completes stop → export → reconcile → import writes canonical
+   pre-send array → CLOBBER
+5. ASSERT follow-up user message survives in host array/DOM — RED today
+6. resolve the hanging POST for cleanup
+
+KEY SDK/aui FACTS verified: useChat setMessages = useCallback closure
+chat.messages=arr (plain passthrough setter, no dedupe); chat.stop()
+aborts activeResponse controller + jobExecutor.waitForIdle (the zombie
+killer — never called in either failing pass); transform AWAITS each
+write job (zombie-job theory DEAD for in-stream lag); regenerate()
+SLICES state.messages at target; importCanonicalTerminalRepository does
+thread.import(headId=parent) THEN setMessages(path) — flatMap
+getExternalStoreMessages; external-store switchToBranch: isRunning gate
+→ repo.switchToBranch → updateMessages → notifyBranchChange (probe
+fires AFTER write, synchronously).
+
+REVIEWER RULES: no force-push ever; remove setMessages monkey-patch in
+the product-fix commit; report file+tmux notify each milestone; proceed
+without waiting unless product decision/blocker. .devin/hooks.v1.json
+untracked. Run pnpm format:check before EVERY push, quote exit code.
+
+NEXT ACTIONS in order: (1) write the RED test per plan above; (2) when
+CI on 1273ba60 completes, extract probes — if chat-thread failed the
+timestamped log sequences everything; (3) implement fix (array-ref bail)
+TDD; (4) 20x CI-like runs; (5) S2 run 3 when run 2 green; (6) final
+merges per checkpoint-9/10 instructions.
+
+### Checkpoint 12 (~18:25Z) — ROOT-CAUSE THEORY COMPLETE (zombie write jobs), unverified by RED
+
+THE MECHANISM (statically verified end-to-end in exact installed
+versions, ai@7.0.159 + @assistant-ui/core 0.3.33):
+
+1. SDK `chat.stop()` is the ONLY zombie-killer: it aborts the
+   response's abortController (making queued write jobs no-op via the
+   `signal.aborted` guard in runUpdateMessageJob) AND awaits
+   `jobExecutor.waitForIdle()`. In the CI failure chat.stop() was
+   NEVER called for either stream: the edit pass skipped it
+   (armedRunSuperseded no-op, by design) and the regen pass skipped it
+   (sdkRunIsActive false — the stop block is gated on it).
+2. SerialJobExecutor queues every stream-chunk write; jobs can outlive
+   consumeStream resolution and status-ready by arbitrary time under
+   event-loop starvation (CI load). Unguarded because the response
+   controller is never aborted.
+3. The write: findLastIndex(response.state.message.id) — if the
+   message was TRUNCATED out of the array (regenerate() slices
+   state.messages!), the job falls to pushMessage — re-appending the
+   stale message AT THE TAIL.
+4. Every render re-applies setAdapter → resetHead(host tail) — the
+   aui repo head is continuously pinned to the host array tail.
+5. THE KILL: post-click host = [user2, c3436105]; a late regen zombie
+   job fires → pushMessage(regen) → tail=regen → resetHead snaps the
+   head back to 2/2 — the user's switch reverts within a render or
+   two. Zero console noise (host writes are silent in the old trace),
+   no pageerror, no gate — exact CI signature. branchChange WOULD
+   fire in this theory (click executed then reverted) — the probes
+   still discriminate vs the gate theory.
+6. Also explains headBefore:c3436105 at the export: an edit-stream
+   zombie re-pushed c3436105 after the regen truncate, making it the
+   tail going into the terminal pass.
+
+UPSTREAM: aui core 0.3.33 → 0.3.38 heavily reworked exactly this
+subsystem (import atomicity w/ snapshot-restore, assertImportable,
+_completedHostSnapshots reentrancy guard, pendingDeleteEvictions) —
+react 0.15.33→0.15.38 peripheral. Installed is behind; upgrade may be
+part of the fix but the owner requires RED first regardless.
+
+NEXT ACTIONS (in order):
+a. CI run on 39e1a0e4 IN PROGRESS as of 18:15Z (compose-e2e ~20min) —
+if chat-thread:376 fails, the forensic signature for zombie-revert:
+branchChange fires + setMessages interceptor shows a post-click
+write whose tail is the regen id; no status flicker. Gate theory:
+status flicker + no branchChange. Extract attachment base64 from
+blob-N report.jsonl (python decode pattern already used twice).
+b. BUILD THE RED in frontend/test/chat-runtime.spec.tsx — controlled
+transport delays the final write job past a simulated branch click;
+assert head reverts (RED) — then fix GREEN. FIX DIRECTION: in the
+terminal pass drain the job executor before export/import — e.g.
+unconditional `await chat.stop()` ONLY when nothing newer is armed
+(stop() aborts activeResponse — would kill an armed successor's
+stream — the supersede-bail path must stay protected). Design the
+fix carefully around that constraint.
+c. S2 run 46937730218 dispatched 18:16Z on f6-s2-hardening (queued).
+d. Ledger checkpoints 10-12 uncommitted — commit with next push;
+format:check first.
+
+### Checkpoint 11 (~18:10Z) — mid-analysis state (read first after compaction)
+
+LIVE ANALYSIS THREAD — the leading revert mechanism, mid-verification:
+
+1. Full CI trace (decoded to /tmp/ci-tree-poll-full.txt): the solid
+   anomaly is `reconcile headBefore:c3436105` — the aui repo head sat
+   at the EDIT answer even though the regen streamed visibly. Means
+   the regen likely never entered the SDK host messages during
+   streaming (stream invalidated at the edit's terminal pass), so
+   host array stayed [user', editAnswer] and every-render
+   resetHead(host tail) pinned the repo head to c3436105.
+2. The merge path: reconcileCanonicalTerminalMessages carries the
+   regen into the repo via visibleMessagesBeforeStop (gated on
+   metadata.runId === canonical.runId) or the canonical-complete
+   fallback loop which FABRICATES entries via
+   fromThreadMessageLike({role:'assistant',content:[]}, canonical.id)
+   — content EMPTY and possibly NO bindExternalStoreMessage.
+3. CLOSED — binding is intact: toCanonicalAssistantMessage DOES call
+   bindExternalStoreMessage(reconciled, toUIMessage(canonical)) at its
+   tail, and getVercelAIMessages === getExternalStoreMessages (same
+   channel — ai-sdk adapter utils/getVercelAIMessages.js is a direct
+   re-export). Fabricated canonical entries carry vercel backing; the
+   host write cannot drop them. The drop theory is DEAD. Post-
+   reconcile state is therefore sound: host=[user',regen], repo
+   canonical, head=regen, picker 2/2 — the click write
+   [userVercel,editVercel] should hold. REMAINING candidates unchanged:
+   gate / throw / undelivered click / revert-by-unidentified-writer —
+   the ce719e50 probes discriminate all four on the next organic CI
+   failure. Do NOT reopen the binding thread.
+4. p6-5 local parallel failure was LOAD NOISE (server-side AI-gateway
+   500 under 6-way parallelism, picker never mounted = :493 flavor),
+   NOT the target signature. 4-way parallel: timing doubles (24s vs
+   12s) but no repro in one round. CI remains the repro environment.
+5. No commits since 39e1a0e4; ledger edits since then are UNCOMMITTED
+   (this checkpoint + checkpoint 10). Verify with git status after
+   compaction; run pnpm format:check before the next push.
+6. Reviewer directives in effect: remove the setMessages monkey-patch
+   in the product-fix commit before #130 merges; NEVER force-push
+   again (merge commits); report file + tmux notify at each milestone
+   (CI result, root cause found, PR ready); proceed without waiting
+   unless product decision or blocker.
+
+CURRENT BRANCH: f6-flake-trio @ 39e1a0e4 (pushed, clean except ledger
+edit + chat-thread spec LEXON_THROTTLE hook already committed).
+Kept e2e stack: lexon-e2e-d4e5dda737199846 still up (descriptor at
+.cache/visual-capture-stack/descriptor.json) — frontend image STALE
+(has only branchChange probe, not status/setMessages probes).
+/tmp/s2-rebase worktree exists with the rebased S2 branch (pushed).
+
+## Checkpoint 25 — residual click-noop: open known issue (2026-12-03T02:00Z)
+
+chat-thread.spec.ts:378 (edits a user turn, regenerates, restores branch
+selection) failed once in the first 20x local validation batch
+(--repeat-each=20 --workers=2, corrected-fix image): the Previous-branch
+click never switched the picker off 2/2 within 10s. Subsequent runs with
+per-iteration tree-poll dumps: 40/40 + 60/60 passed — 1 failure in 140
+total iterations, 0 in the 100 iterations after dump wiring.
+
+Mechanism unproven — two candidates remain:
+(a) isRunning oscillation at the click instant: aui 0.15.33 external-store
+hardcodes switchBranchDuringRun:false, so thread.isRunning fully gates
+the picker (createActionButton renders disabled, clicks dead). The test
+clicks after answer text completes, which precedes finish-frame
+processing — a genuine gate window exists.
+(b) apply-then-revert: switch completed, then a terminal-pass import or
+stale SDK write reverted head. branchChange probe presence/absence in
+the failing iteration's dump discriminates (a) absent/(b) present.
+
+Per-iteration dump wiring (LEXON_TREE_POLL_DUMP-<repeat>-<worker>) is
+committed so any future CI failure carries its own discriminating log.
+Status: open known issue, NOT a flake label. If :378 fails in CI, that
+run's dump decides the mechanism and it is fixed before F6 merges to main.

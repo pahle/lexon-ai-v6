@@ -117,7 +117,7 @@ test('F2 required auth, shell, settings, organization, and platform pages pass b
     });
     await page.goto(stack.frontendUrl + '/sign-in');
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       for (const path of [
         '/sign-in',
         '/sign-up',
@@ -167,7 +167,7 @@ test('F2 required auth, shell, settings, organization, and platform pages pass b
       page.getByRole('heading', { name: 'Welcome to Lexon' }),
     ).toBeVisible();
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.evaluate((theme) => {
         localStorage.setItem('theme', theme);
         window.dispatchEvent(
@@ -240,7 +240,7 @@ test('F2 required auth, shell, settings, organization, and platform pages pass b
       '/workspace?settings=general',
     ];
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       for (const path of pages) {
         await page.evaluate(
           (theme) => localStorage.setItem('theme', theme),

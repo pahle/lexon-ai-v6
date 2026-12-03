@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Queue } from 'bullmq';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
@@ -10,6 +9,8 @@ import {
   OutboxRepository,
   TenantDatabase,
   DispatcherSession,
+  RunActorFactsRepository,
+  AiRunRepository,
 } from '../../src/infrastructure/db/index.js';
 import {
   ModelAllowlistSchema,
@@ -18,7 +19,9 @@ import {
 import {
   QueueConsumer,
   QueueProducer,
+  CancelSignals,
 } from '../../src/infrastructure/queue/index.js';
+import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { RequestIdentity } from '../../src/modules/identity-access/request-identity.js';
 import { currentVerifiedIdentity } from '../../src/modules/identity-access/identity.types.js';
@@ -126,7 +129,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
       {
         type: 'outcome' as const,
         outcome: {
-          finishReason: 'stop' as const,
+          finishReason: 'length' as const,
           attemptOutcome: 'succeeded' as const,
           retryable: false,
           usage: { inputTokens: 20, outputTokens: 1 },
@@ -134,6 +137,16 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
       },
     ],
   }));
+  // The real abort channel: cancel() only publishes; the executing step
+  // aborts when the signal lands (or the subscriber's durable poll sees
+  // 'cancelling') and commits the cancellation through the coordinator.
+  const signals = new CancelSignals({
+    url: services.valkey.streamsUrl,
+    prefix: services.queuePrefix,
+    databaseUrl: services.appUrl,
+    database,
+    runs: new AiRunRepository(),
+  });
   const harness = await createAiHarness(
     {
       database,
@@ -152,6 +165,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         if (ready !== undefined) waiters.get(outboxId)?.(at);
       },
     },
+    { cancelSignals: signals },
   );
   const prefix = `${services.queuePrefix}:run-hop`;
   const producer = new QueueProducer({ url: services.valkey.queueUrl, prefix });
@@ -178,21 +192,21 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         return result;
       },
     });
-  // Wait on the job's observable BullMQ state, not a handler callback: a busy
-  // outcome re-delays the job (possibly until the step lease lapses) without
-  // ever resolving a per-job promise.
-  const jobs = new Queue('ai-interactive', {
-    connection: { url: services.valkey.queueUrl },
-    prefix,
-  });
-  const finished = async (outboxId: string) => {
-    await expect
-      .poll(async () => (await jobs.getJob(outboxId))?.getState(), {
-        interval: 100,
-        timeout: 10_000,
-      })
-      .toBe('completed');
-  };
+  // Sample isolation via the product cancel path: once the hop is measured
+  // (durable claim observed) the run no longer needs to execute — cancelling
+  // transitions it to 'cancelled' durably and releases the organization
+  // claims in one tenant transaction, so the next sample starts uncontended
+  // without paying the run's natural terminalization (~1s/sample, which
+  // overflowed the 30s timeout on slower CI runners — run 46900262253).
+  const cancelService = new CancelService(
+    database,
+    harness.runs,
+    harness.steps,
+    new RunActorFactsRepository(),
+    authorization,
+    undefined,
+    signals,
+  );
   const dispatcher = new OutboxDispatcher(
     new OutboxRepository(database),
     new DispatcherSession(services.appUrl),
@@ -233,27 +247,22 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
                   waiters.set(outboxId, (at) => resolve(at - ready));
                 }),
               );
-            // Let the measured step finish and release its permit before the next sample.
-            await finished(outboxId);
-            // The BullMQ job completes before its run terminalizes; the run's
-            // remaining steps still count toward the two-claim organization
-            // cap, so a next sample started now can be refused (busy). Wait
-            // on the durable run state — at most one run in flight per sample.
+            // The hop ended at the durable claim — end the run through the
+            // product cancel path (scripted 'length' keeps step 1
+            // non-terminal, so the cancel lands before any natural
+            // completion and 'cancelled' is deterministic), then wait on the
+            // observable cancelled state before the next sample.
+            await actorScope(tenant, authorization, (actor) =>
+              cancelService.cancel(actor, run.runId),
+            );
             await expect
               .poll(
-                async () => {
-                  const state = await durableRunState(
-                    services.migratorUrl,
-                    run.runId,
-                  );
-                  return (
-                    state !== null &&
-                    ['completed', 'failed', 'cancelled'].includes(state.status)
-                  );
-                },
+                async () =>
+                  (await durableRunState(services.migratorUrl, run.runId))
+                    ?.status,
                 { interval: 100, timeout: 10_000 },
               )
-              .toBe(true);
+              .toBe('cancelled');
           }
           return samples;
         },
@@ -289,8 +298,8 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     abort.abort();
     await dispatcherTask;
     await consumer.close();
-    await jobs.close();
     await producer.close();
+    await signals.close();
     await ai.close();
   }
 });
