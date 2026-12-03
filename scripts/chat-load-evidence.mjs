@@ -97,6 +97,13 @@ function compareValkeyPurposeCounts(
   bound,
 ) {
   valkeyPurposeCounts(value, bound);
+  // A transient optional purpose at zero count may be absent from a sample
+  // (the capture only lists clients present at that instant); normalize both
+  // sides so absence compares as the explicit zero it represents. The
+  // mutation also propagates the explicit zero into the report output.
+  for (const counts of [value, baseline])
+    for (const purpose of OPTIONAL_VALKEY_PURPOSES)
+      if (counts[purpose] === undefined) counts[purpose] = 0;
   const baselinePurposes = Object.keys(baseline).sort();
   const purposes = Object.keys(value).sort();
   if (

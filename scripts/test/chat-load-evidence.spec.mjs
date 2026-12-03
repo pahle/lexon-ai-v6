@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describeChatLoadFailure, withOwnedStack } from '../e2e-lifecycle.mjs';
 import { ChatLoadEvidenceError } from '../chat-load-evidence.mjs';
 import { SYNTHETIC_OBSERVATIONS } from './fixtures/chat-load-observations.mjs';
@@ -412,6 +415,34 @@ test('invalid load observations reject and still tear down the owned stack', asy
   }
 });
 
+test('a validation failure preserves the rejected observations as an artifact', async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'chat-load-evidence-'));
+  const previous = process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR;
+  process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR = temporary;
+  try {
+    const observations = structuredClone(SYNTHETIC_OBSERVATIONS);
+    observations.plateauSamples[3].activeSubscriptions = 499;
+    const { error } = await tryCapture(observations);
+
+    assert.ok(error instanceof ChatLoadEvidenceError);
+    const persisted = JSON.parse(
+      await readFile(
+        join(temporary, 'chat-load-observations.rejected.json'),
+        'utf8',
+      ),
+    );
+    assert.equal(persisted.plateauSamples[3].activeSubscriptions, 499);
+    assert.equal(
+      persisted.provenance.sourceHead,
+      SYNTHETIC_OBSERVATIONS.provenance.sourceHead,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR;
+    else process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR = previous;
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test('a validation failure reports its step, class and bound name', async () => {
   const observations = structuredClone(SYNTHETIC_OBSERVATIONS);
   observations.plateauSamples[3].activeSubscriptions = 499;
@@ -506,6 +537,7 @@ test('fixed additional Valkey purposes are preserved in aggregate evidence', asy
   const { report, error, events } = await tryCapture(observations);
 
   assert.equal(error, undefined);
+  // Zero-count transient purposes normalize to explicit zeros in the report.
   assert.deepEqual(report?.warmBaseline?.valkeyClientsByPurpose, {
     reader: 1,
     limiter: 1,
@@ -514,6 +546,7 @@ test('fixed additional Valkey purposes are preserved in aggregate evidence', asy
     auth: 1,
     notifications: 1,
     other: 0,
+    health: 0,
   });
   assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
 });
@@ -536,6 +569,25 @@ test('transient health Valkey clients remain bounded by observed warm peak', asy
       (sample) => sample.valkeyClientsByPurpose.health <= 2,
     ),
   );
+  assert.equal(report?.teardown?.valkeyClientsByPurpose.health, 0);
+  assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
+});
+
+test('a sample instant with zero health probe clients omits the key without rejecting', async () => {
+  const observations = addAdditionalPurposeCounts(
+    structuredClone(SYNTHETIC_OBSERVATIONS),
+    {
+      warmPeak: 1,
+      plateau: [undefined, 1, undefined, 0, 1, undefined, 0],
+      teardown: undefined,
+    },
+  );
+  const { report, error, events } = await tryCapture(observations);
+
+  assert.equal(error, undefined);
+  assert.equal(report?.warmBaseline?.valkeyClientsByPurpose.health, 1);
+  assert.equal(report?.plateauSamples[0].valkeyClientsByPurpose.health, 0);
+  assert.equal(report?.plateauSamples[1].valkeyClientsByPurpose.health, 1);
   assert.equal(report?.teardown?.valkeyClientsByPurpose.health, 0);
   assert.deepEqual(events, ['start', 'exercise', 'down', 'remove']);
 });
