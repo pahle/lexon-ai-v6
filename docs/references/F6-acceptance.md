@@ -1967,3 +1967,37 @@ Per-iteration dump wiring (LEXON_TREE_POLL_DUMP-<repeat>-<worker>) is
 committed so any future CI failure carries its own discriminating log.
 Status: open known issue, NOT a flake label. If :378 fails in CI, that
 run's dump decides the mechanism and it is fixed before F6 merges to main.
+
+## Checkpoint 26 — S2 root cause confirmed; override via config injection (2026-12-03T03:20Z)
+
+MECHANISM PROOF (from chat-sse-load.spec.ts control flow + CI artifact):
+
+- createRun starts the model call; the scripted generation blocks on
+  suffixGate after release-prefix. No worker 'release' is ever sent to
+  held runs — close-runs (events.closeRun) at plateauStart+32s is the
+  only intended end.
+- Worst-case hold = (createRun→plateauStart setup) + 32s + close
+  processing; setup includes k6 image/container boot. When setup exceeds
+  ~28s, total hold > 60s → DEFAULT_MODEL_CALL_TIMEOUT_MS (60_000,
+  step-executor.ts) aborts the model call mid-plateau → the held run
+  terminalizes → its 250 streams close 'normal' → closeReasons invariant
+  fails. Matches CI artifact exactly (250 normal closes mid-plateau,
+  run 46957011637 artifacts).
+
+IMPLEMENTATION (per reviewer 030024Z, option a — no product env read):
+
+- ChatConfig.modelCallTimeoutMs: optional, programmatic-only — product
+  config loading never binds it to env, so production composition leaves
+  it unset and the StepExecutor default (60s) applies.
+- backend/test/e2e/chat-worker-main.mjs assigns it from the harness
+  compose env LEXON_MODEL_CALL_TIMEOUT_MS with hard validation (integer
+  1000..600000; NaN would fire every model call immediately).
+- compose.chat-load.yml sets 120000 on the ai-worker service only
+  (~2x worst observed hold: setup ~25s + 32s plateau + margin).
+- Harness guard: plateau closeReasons mismatch now fails with
+  'held run terminalized: <runId> <status>' naming the prime suspect
+  instead of an ambiguous counter diff.
+
+VALIDATION PLAN: RED locally without the override (expect the guard
+naming a terminalized held run), then GREEN with it; 3 consecutive green
+CI dispatches after push (reviewer 012144Z).
