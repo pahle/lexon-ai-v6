@@ -52,6 +52,12 @@ const assistantMessageSchema = z.strictObject({
   role: z.literal('assistant'),
   parentId: uuid,
   runId: uuid,
+  // The idempotency key of the mutation that created this answer: the user
+  // message id for send/edit, the client regenerate requestId for
+  // regenerate. Lets a client whose mutation fetch died after the server
+  // committed match (and cancel) the orphaned run. Optional in the contract
+  // for pre-existing rows; the server always emits it.
+  requestId: uuid.nullable().optional(),
   text: z.string(),
   status: RunStatusSchema,
   reasoningSummary: z.string().nullable(),

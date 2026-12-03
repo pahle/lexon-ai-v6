@@ -458,7 +458,9 @@ function ChatRuntimeSession({
     // very run the stop was meant to end.
     const orphaned =
       activeRun !== undefined &&
-      orphanedSubmissionsRef.current.has(activeRun.parentId);
+      (orphanedSubmissionsRef.current.has(activeRun.parentId) ||
+        (activeRun.requestId != null &&
+          orphanedSubmissionsRef.current.has(activeRun.requestId)));
     transport.syncActiveRun(orphaned ? undefined : activeRun?.runId);
     if (activeRun && !orphaned) {
       wireAckedRunIdRef.current = activeRun.runId;
@@ -523,7 +525,9 @@ function ChatRuntimeSession({
       // never committed and the grace elapsed.
       const orphans = orphanedSubmissionsRef.current;
       const orphanedFreshRun =
-        freshRun !== undefined && orphans.has(freshRun.parentId);
+        freshRun !== undefined &&
+        (orphans.has(freshRun.parentId) ||
+          (freshRun.requestId != null && orphans.has(freshRun.requestId)));
       if (orphanedFreshRun && freshRun) {
         const lastAttempt =
           orphanCancelAttemptsRef.current.get(freshRun.runId) ?? 0;
@@ -534,11 +538,14 @@ function ChatRuntimeSession({
       }
       if (orphans.size > 0) {
         let retired = false;
-        for (const [userMessageId, orphanedAt] of orphans) {
+        for (const [orphanKey, orphanedAt] of orphans) {
+          // Keys are user message ids (send/edit) or regenerate requestIds —
+          // match either the parentage or the exposed mutation requestId.
           const runMessages = freshTree.messages.filter(
             (message): message is Extract<ChatMessage, { role: 'assistant' }> =>
               message.role === 'assistant' &&
-              message.parentId === userMessageId,
+              (message.parentId === orphanKey ||
+                message.requestId === orphanKey),
           );
           const nonterminal = runMessages.some(
             (message) =>
@@ -551,7 +558,7 @@ function ChatRuntimeSession({
             (runMessages.length > 0 && !nonterminal) ||
             (runMessages.length === 0 && Date.now() - orphanedAt > 120_000)
           ) {
-            orphans.delete(userMessageId);
+            orphans.delete(orphanKey);
             retired = true;
           }
         }
