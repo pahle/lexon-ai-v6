@@ -1943,3 +1943,27 @@ Kept e2e stack: lexon-e2e-d4e5dda737199846 still up (descriptor at
 .cache/visual-capture-stack/descriptor.json) — frontend image STALE
 (has only branchChange probe, not status/setMessages probes).
 /tmp/s2-rebase worktree exists with the rebased S2 branch (pushed).
+
+## Checkpoint 25 — residual click-noop: open known issue (2026-12-03T02:00Z)
+
+chat-thread.spec.ts:378 (edits a user turn, regenerates, restores branch
+selection) failed once in the first 20x local validation batch
+(--repeat-each=20 --workers=2, corrected-fix image): the Previous-branch
+click never switched the picker off 2/2 within 10s. Subsequent runs with
+per-iteration tree-poll dumps: 40/40 + 60/60 passed — 1 failure in 140
+total iterations, 0 in the 100 iterations after dump wiring.
+
+Mechanism unproven — two candidates remain:
+(a) isRunning oscillation at the click instant: aui 0.15.33 external-store
+hardcodes switchBranchDuringRun:false, so thread.isRunning fully gates
+the picker (createActionButton renders disabled, clicks dead). The test
+clicks after answer text completes, which precedes finish-frame
+processing — a genuine gate window exists.
+(b) apply-then-revert: switch completed, then a terminal-pass import or
+stale SDK write reverted head. branchChange probe presence/absence in
+the failing iteration's dump discriminates (a) absent/(b) present.
+
+Per-iteration dump wiring (LEXON_TREE_POLL_DUMP-<repeat>-<worker>) is
+committed so any future CI failure carries its own discriminating log.
+Status: open known issue, NOT a flake label. If :378 fails in CI, that
+run's dump decides the mechanism and it is fixed before F6 merges to main.

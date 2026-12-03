@@ -82,7 +82,10 @@ const treePollLog: string[] = [];
 test.afterEach(async () => {
   if (treePollLog.length === 0) return;
   if (process.env.LEXON_TREE_POLL_DUMP)
-    await writeFile(process.env.LEXON_TREE_POLL_DUMP, treePollLog.join('\n'));
+    await writeFile(
+      `${process.env.LEXON_TREE_POLL_DUMP}-${test.info().repeatEachIndex}-${test.info().workerIndex}`,
+      treePollLog.join('\n'),
+    );
   await test.info().attach('tree-poll-log', {
     body: treePollLog.join('\n'),
     contentType: 'text/plain',
