@@ -15,7 +15,11 @@ export function queueStepPermitPrefix(prefix: string): string {
   return `${prefix}:limiter`;
 }
 export const QUEUE_NAME = 'ai-interactive';
-export const QUEUE_NAMES: readonly JobQueue[] = ['ai-interactive', 'ai-batch'];
+export const QUEUE_NAMES: readonly JobQueue[] = [
+  'ai-interactive',
+  'ai-batch',
+  'document',
+];
 export class QueueProducer {
   readonly #queues: ReadonlyMap<JobQueue, Queue>;
   constructor(options: QueueOptions) {

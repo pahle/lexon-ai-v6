@@ -1,0 +1,213 @@
+import { z } from 'zod';
+
+const uuid = z.uuid();
+const timestamp = z.iso.datetime();
+
+// F7 — documents in matters. Wire-safe contracts only: no object keys, no
+// parser output, no file content. Reason codes are the safe vocabulary the
+// wire may carry (spec §5).
+export const DocumentMediaTypeSchema = z.enum([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+export type DocumentMediaType = z.infer<typeof DocumentMediaTypeSchema>;
+
+export const DocumentReasonCodeSchema = z.enum([
+  'unsupported_type',
+  'file_too_large',
+  'batch_too_large',
+  'too_many_files',
+  'size_mismatch',
+  'magic_mismatch',
+  'checksum_mismatch',
+  'scan_unavailable',
+  'malware_detected',
+  'invalid_pdf',
+  'invalid_docx',
+  'password_protected',
+  'archive_limits',
+  'xml_forbidden',
+  'page_limit',
+  'parser_timeout',
+  'parser_memory',
+  'processing_unavailable',
+]);
+export type DocumentReasonCode = z.infer<typeof DocumentReasonCodeSchema>;
+
+export const DocumentVersionStatusSchema = z.enum([
+  'uploaded',
+  'scanning',
+  'validating',
+  'extracting',
+  'chunking',
+  'ready',
+  'failed',
+  'blocked',
+]);
+export type DocumentVersionStatus = z.infer<typeof DocumentVersionStatusSchema>;
+
+// The pipeline stage a failed version resumes at (spec §7); null while the
+// version has not failed.
+export const DocumentStageSchema = z.enum([
+  'scan',
+  'validate',
+  'extract',
+  'chunk',
+]);
+export type DocumentStage = z.infer<typeof DocumentStageSchema>;
+
+const FILE_SIZE_MAX = 50 * 1024 * 1024;
+const BATCH_SIZE_MAX = 500 * 1024 * 1024;
+const FILE_COUNT_MAX = 20;
+
+const sha256Hex = z.string().regex(/^[a-f0-9]{64}$/);
+const displayName = z.string().min(1).max(240);
+
+const uploadFileInput = z
+  .strictObject({
+    fileId: uuid,
+    name: displayName,
+    mediaType: DocumentMediaTypeSchema,
+    sizeBytes: z.number().int().min(1).max(FILE_SIZE_MAX),
+    sha256: sha256Hex,
+    duplicateAction: z.enum(['keep_both', 'upload_as_new_version']),
+    targetDocumentId: uuid.optional(),
+  })
+  .refine(
+    (file) =>
+      file.duplicateAction === 'upload_as_new_version'
+        ? file.targetDocumentId !== undefined
+        : file.targetDocumentId === undefined,
+    { message: 'upload_as_new_version requires a target document' },
+  );
+
+export const DocumentUploadSessionCreateInputSchema = z
+  .strictObject({
+    files: z.array(uploadFileInput).min(1).max(FILE_COUNT_MAX),
+  })
+  .refine(
+    (input) =>
+      input.files.reduce((total, file) => total + file.sizeBytes, 0) <=
+      BATCH_SIZE_MAX,
+    { message: 'Batch exceeds 500 MiB' },
+  );
+export type DocumentUploadSessionCreateInput = z.infer<
+  typeof DocumentUploadSessionCreateInputSchema
+>;
+
+export const DocumentUploadSessionFileStateSchema = z.enum([
+  'pending',
+  'uploaded',
+  'completing',
+  'completed',
+  'refused',
+  'cancelled',
+]);
+export const DocumentUploadSessionStateSchema = z.enum([
+  'open',
+  'completed',
+  'cancelled',
+  'expired',
+]);
+
+export const DocumentUploadSessionFileSchema = z.strictObject({
+  id: uuid,
+  name: displayName,
+  mediaType: DocumentMediaTypeSchema,
+  sizeBytes: z.number().int().min(1),
+  sha256: sha256Hex,
+  state: DocumentUploadSessionFileStateSchema,
+  refusalReason: DocumentReasonCodeSchema.nullable(),
+  targetDocumentId: uuid.nullable(),
+  documentId: uuid.nullable(),
+  documentVersionId: uuid.nullable(),
+  // One-time presigned PUT URL — create responses only, never logged, never
+  // repeated by the GET route (spec §5).
+  uploadUrl: z.string().optional(),
+});
+export type DocumentUploadSessionFile = z.infer<
+  typeof DocumentUploadSessionFileSchema
+>;
+
+export const DocumentUploadSessionSchema = z.strictObject({
+  id: uuid,
+  projectId: uuid,
+  state: DocumentUploadSessionStateSchema,
+  files: z.array(DocumentUploadSessionFileSchema),
+  expiresAt: timestamp,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+export type DocumentUploadSession = z.infer<typeof DocumentUploadSessionSchema>;
+
+export const DocumentVersionSummarySchema = z.strictObject({
+  id: uuid,
+  versionNumber: z.number().int().positive(),
+  mediaType: DocumentMediaTypeSchema,
+  sizeBytes: z.number().int().min(1),
+  status: DocumentVersionStatusSchema,
+  stage: DocumentStageSchema.nullable(),
+  reasonCode: DocumentReasonCodeSchema.nullable(),
+  pageCount: z.number().int().positive().nullable(),
+  lowTextPages: z.array(z.number().int().positive()),
+  language: z.string().nullable(),
+  processingAttempts: z.number().int().nonnegative(),
+  // K1: the original upload name is response-only data, never an audit or
+  // index input.
+  originalFileName: z.string().optional(),
+  createdAt: timestamp,
+  activatedAt: timestamp.nullable(),
+  processedAt: timestamp.nullable(),
+});
+export type DocumentVersionSummary = z.infer<
+  typeof DocumentVersionSummarySchema
+>;
+
+export const DocumentSummarySchema = z.strictObject({
+  id: uuid,
+  projectId: uuid,
+  displayName,
+  versionCount: z.number().int().nonnegative(),
+  // Null only while the first version has not been committed yet.
+  currentVersion: DocumentVersionSummarySchema.nullable(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
+
+export const DocumentDetailSchema = DocumentSummarySchema;
+export type DocumentDetail = z.infer<typeof DocumentDetailSchema>;
+
+export const DocumentListQuerySchema = z.strictObject({
+  query: z.string().min(1).max(240).optional(),
+  sort: z.enum(['name', 'uploaded']).optional(),
+  cursor: z.string().min(1).max(256).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+export type DocumentListQuery = z.infer<typeof DocumentListQuerySchema>;
+
+const pageInfo = z.strictObject({
+  nextCursor: z.string().max(256).nullable(),
+});
+
+export const DocumentPageSchema = z.strictObject({
+  items: z.array(DocumentSummarySchema),
+  pageInfo,
+});
+export type DocumentPage = z.infer<typeof DocumentPageSchema>;
+
+export const DocumentVersionPageSchema = z.strictObject({
+  items: z.array(DocumentVersionSummarySchema),
+  pageInfo,
+});
+export type DocumentVersionPage = z.infer<typeof DocumentVersionPageSchema>;
+
+export const DocumentRenameInputSchema = z.strictObject({
+  displayName,
+});
+export type DocumentRenameInput = z.infer<typeof DocumentRenameInputSchema>;
+
+export const DocumentRetryInputSchema = z.strictObject({
+  versionId: uuid.optional(),
+});
+export type DocumentRetryInput = z.infer<typeof DocumentRetryInputSchema>;

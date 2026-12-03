@@ -698,6 +698,7 @@ export class ChatService {
               role: 'assistant' as const,
               parentId: message.parentMessageId!,
               runId: message.runId!,
+              requestId: message.requestId ?? null,
               text: message.assistantText ?? '',
               status: RunStatusSchema.parse(message.status),
               reasoningSummary: message.reasoningSummary,

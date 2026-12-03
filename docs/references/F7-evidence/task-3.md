@@ -74,3 +74,38 @@ reviewer-accepted latitude decisions)
   rows; soft-delete fence; claim-once/second-fails; heartbeat; complete
   promotion; fail reason; chunks atomic replace; denied-after-enqueue worker;
   user-bound primitive refusal
+
+## Rewind-chain repair (dfd8d087)
+
+Every migration must land its upgrade-test revert link in the same PR —
+the rule exists because of what happened without it on #141: the rewind
+deletes migration journal rows newest-to-oldest, and any migration the
+chain does not know survives as the newest row; drizzle's migrator then
+applies only entries strictly newer than it (created_at desc limit 1, per
+pg-core/dialect.js), so nothing replays and the clone stays at the old
+shape. 0053's link (revertDocuments0053ForUpgradeTest) was added in this
+PR and proven RED by stashing (1 failed/3 passed on ai-operation-kinds)
+then GREEN (4/4).
+
+## rls-catalog alignment (8242579a)
+
+The generic catalog seeder could not seed the new tables: document_versions
+violated the media-type CHECK with a dummy value, upload session files
+violated the 32-byte sha256 CHECK, chunks cascaded from missing parents,
+and organization_keys is intentionally invisible/unwritable to lexon_app so
+the generic visibility pass always saw it as unseeded. The spec now seeds
+the CHECKed columns with valid values (32-byte digest, PDF media type),
+seeds organization_keys migrator-side (keeping the no-context proof
+non-vacuous), and carves it out of the lexon_app visibility assertions
+with the reason inline. GREEN 4/4.
+
+## Merge-up resolution (after #141 landed as 0052)
+
+- Journal: 0052 at idx 52 / when 1793404800052, documents at idx 53 /
+  when 1793413200053 — array order matches chronological order and `when`
+  is strictly monotonic (drizzle applies entries in journal-array order,
+  each gated on when > newest applied row).
+- provision.ts chain: the 0051 revert calls the 0052 helper first (from
+  the base), and the 0052 helper now unwinds 0053 before itself —
+  chain 0051 -> 0052 -> 0053, newest unwinds first as the stack resolves.
+- F7-acceptance.md untouched (zero ledger diff in this PR).

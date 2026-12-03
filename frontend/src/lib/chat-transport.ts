@@ -209,14 +209,28 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
         const messageId = request.messageId ?? selectedLeafId;
         if (!messageId)
           throw new Error('The selected server answer is missing.');
-        const mutation = await this.client.regenerate(
-          request.chatId,
-          {
-            messageId: UuidSchema.parse(messageId),
-            requestId: crypto.randomUUID(),
-          },
-          request.abortSignal,
-        );
+        const regenerateRequestId = crypto.randomUUID();
+        let mutation: ChatMutationResult;
+        try {
+          mutation = await this.client.regenerate(
+            request.chatId,
+            {
+              messageId: UuidSchema.parse(messageId),
+              requestId: regenerateRequestId,
+            },
+            request.abortSignal,
+          );
+        } catch (error) {
+          // Same commit window as send/edit: if the caller aborted while the
+          // regenerate POST was in flight, the server may have committed the
+          // run. The orphan key is the regenerate requestId, which the server
+          // exposes on the tree's assistant messages — unlike send/edit the
+          // sibling shares its parentId with every other regenerate of the
+          // same answer, so the user message id cannot key it.
+          if (request.abortSignal?.aborted)
+            this.options.onSubmissionOrphaned?.(regenerateRequestId);
+          throw error;
+        }
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       } else {

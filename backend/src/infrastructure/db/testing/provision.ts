@@ -309,14 +309,62 @@ export async function revertDocuments0053ForUpgradeTest(
   }
 }
 
+export async function revertChatMutationAssistantUnique0052ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0052_chat_mutation_assistant_unique',
+    );
+    if (!migration) throw new Error('Migration 0052 journal entry missing');
+    // The 0053 document schema unwinds before this migration so the replay
+    // reaches it after 0052 — same newest-to-oldest rule the 0042 caller
+    // documents. Without this link drizzle sees 0053 as the last recorded
+    // migration and skips replaying 0042..0052 entirely.
+    await revertDocuments0053ForUpgradeTest(migratorUrl);
+    await client.query('BEGIN');
+    // Reverses 0052_chat_mutation_assistant_unique: the unique index drops;
+    // the duplicate-proof DO block creates no persistent object.
+    await client.query(
+      'DROP INDEX IF EXISTS app.chat_mutation_requests_assistant_unique;',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0052 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertFixBatch20051ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // The 0053 document schema unwinds first so the replay below reaches it
-  // after the older entries — same newest-to-oldest rule the 0042 caller
-  // documents. Without this link drizzle sees 0053 as the last recorded
-  // migration and skips replaying 0042..0051 entirely.
-  await revertDocuments0053ForUpgradeTest(migratorUrl);
+  // The 0052 chat-mutation unique index unwinds first so the replay below
+  // reaches it after the older entries — same newest-to-oldest rule the
+  // 0042 caller documents. Without this link drizzle sees 0052 as the last
+  // recorded migration and skips replaying 0042..0051 entirely. The 0052
+  // helper itself unwinds 0053 first; the chain is 0051 -> 0052 -> 0053.
+  await revertChatMutationAssistantUnique0052ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
