@@ -7,7 +7,7 @@
 // fixture rather than any image-bundled database.
 import { connect } from 'node:net';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -81,7 +81,14 @@ test('pinned clamd with the offline fixture database detects EICAR without fresh
   // bind-mounted fixture-only directory here reproduces exactly the Compose
   // volume condition, so EICAR detection can only come from the fixture.
   const fixtureDirectory = await mkdtemp(join(tmpdir(), 'clamd-fixture-'));
+  // The image init unconditionally `chown -R clamav:clamav /var/lib/clamav`,
+  // which on a Linux host transfers the bind-mounted directory's ownership to
+  // the container uid (macOS virtiofs masks this). mkdtemp's 0700 would then
+  // lock the host test process out of its own fixture — the CI EACCES — so
+  // the directory must stay world-traversable and world-writable for cleanup.
+  await chmod(fixtureDirectory, 0o777);
   await writeFile(join(fixtureDirectory, 'eicar.hdb'), fixture);
+  await chmod(join(fixtureDirectory, 'eicar.hdb'), 0o644);
   const container = await new GenericContainer(images.clamav)
     .withCommand(['--foreground'])
     .withEnvironment({ CLAMD_CONF_TCPAddr: '0.0.0.0' })

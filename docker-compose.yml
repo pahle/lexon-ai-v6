@@ -231,6 +231,14 @@ services:
     # disabled. This is the only controlled-egress sidecar; it maintains the
     # shared signature volume and cannot reach clamd, which self-checks.
     command: [freshclam, --daemon, --foreground, --stdout]
+    # The image's inherited HEALTHCHECK is clamdcheck.sh, which probes clamd —
+    # and clamd never runs in this container, so the inherited check sits in
+    # "health: starting" forever and `compose up --wait` times out (empirically
+    # reproduced: "application not healthy after 3m0s"). Process liveness is
+    # compose's restart-policy concern; nothing may synchronously depend on
+    # signature currency, so the honest topology disables the check here.
+    healthcheck:
+      disable: true
     volumes:
       - clamav-signatures:/var/lib/clamav
     networks: [egress]
