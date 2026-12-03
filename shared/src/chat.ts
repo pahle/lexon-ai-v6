@@ -555,11 +555,20 @@ export interface ChatApi {
     messageId: string,
     input: SetChatFeedbackInput,
   ): Promise<void>;
-  send(chatId: string, input: SendMessageInput): Promise<ChatMutationResult>;
-  edit(chatId: string, input: EditMessageInput): Promise<ChatMutationResult>;
+  send(
+    chatId: string,
+    input: SendMessageInput,
+    signal?: AbortSignal,
+  ): Promise<ChatMutationResult>;
+  edit(
+    chatId: string,
+    input: EditMessageInput,
+    signal?: AbortSignal,
+  ): Promise<ChatMutationResult>;
   regenerate(
     chatId: string,
     input: RegenerateInput,
+    signal?: AbortSignal,
   ): Promise<ChatMutationResult>;
   setViewedLeaf(chatId: string, input: ViewedLeafInput): Promise<void>;
   rename(chatId: string, input: RenameChatInput): Promise<void>;
