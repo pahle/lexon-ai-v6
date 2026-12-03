@@ -30,6 +30,12 @@ export interface ChatConfig {
   drainTimeoutMs: 5000;
   deleteGraceMs: number;
   deleteTargetMs: number;
+  // Programmatic-only injection point: readChatConfig never binds this to an
+  // environment variable, so production composition always leaves it unset
+  // and StepExecutor's default applies. The chat-load e2e harness assigns it
+  // on the loaded config object before AiWorkerRootModule.forConfig, because
+  // its scripted runs are held open past the product default by design.
+  modelCallTimeoutMs?: number;
 }
 
 export function readChatConfig(

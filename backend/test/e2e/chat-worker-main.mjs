@@ -10,6 +10,23 @@ import { OperationExpirySweep } from '../../dist/modules/chat/index.js';
 
 const socketPath = '/run/lexon/health/chat-proof.sock';
 const config = loadRuntimeConfig('ai-worker', process.env);
+// Harness-only model-call timeout override. Scripted [runtime-proof:hold]
+// runs stay open from createRun to close-runs — k6 setup plus the 32s
+// plateau can outlast the 60s product default, which would terminalize the
+// held run mid-plateau and close its streams 'normal'. The value arrives
+// from compose.chat-load.yml; validate hard because Number.parseInt-style
+// leniency would turn a bad value into NaN and fire every call immediately.
+{
+  const raw = process.env.LEXON_MODEL_CALL_TIMEOUT_MS;
+  if (raw !== undefined && raw !== '') {
+    const parsed = Number(raw);
+    if (!Number.isSafeInteger(parsed) || parsed < 1000 || parsed > 600_000)
+      throw new Error(
+        `LEXON_MODEL_CALL_TIMEOUT_MS must be an integer in 1000..600000, got ${JSON.stringify(raw)}`,
+      );
+    config.chat.modelCallTimeoutMs = parsed;
+  }
+}
 const streamInspector = new Redis(config.valkey.streamsUrl, {
   lazyConnect: true,
   enableOfflineQueue: false,
