@@ -4,6 +4,10 @@ services:
     environment:
       CHAT_SSE_CONNECTIONS_PER_USER: '256'
       LEXON_LOAD_METRICS: '1'
+      # Test-only: the load-control run-diagnostics op reads ai_runs through
+      # the migrator role because the app role's RLS hides tenant rows; the
+      # production api composition never carries these credentials.
+      DATABASE_MIGRATOR_URL: ${DATABASE_MIGRATOR_URL:?}
     mem_limit: 1536m
     cpus: 1
     deploy:
@@ -22,7 +26,10 @@ services:
       # worst-case measured setup ~25s + 32s plateau + processing margin.
       # 120s covers 2x the worst observed hold; the product default of 60s
       # is unchanged everywhere else (validated in chat-worker-main.mjs).
-      LEXON_MODEL_CALL_TIMEOUT_MS: '120000'
+      # RED repro: LEXON_MODEL_CALL_TIMEOUT_MS='' in the host env empties
+      # the interpolation (no-colon form keeps empty), the worker entry
+      # treats empty as unset, and the product default applies.
+      LEXON_MODEL_CALL_TIMEOUT_MS: '${LEXON_MODEL_CALL_TIMEOUT_MS-120000}'
   load-tool:
     image: ${K6_IMAGE:?Use the manifest loader}
     profiles: [chat-load]

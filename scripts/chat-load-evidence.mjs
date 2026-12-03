@@ -27,6 +27,20 @@ const OPTIONAL_VALKEY_PURPOSES = [
   'other',
   'health',
 ];
+// The chat-load api service inherits its healthcheck from docker-compose.yml:
+// one probing container (the api probes itself at 127.0.0.1:3001/api/health),
+// interval 5s, timeout 3s. Docker never overlaps probes within a container —
+// a probe runs to completion or client timeout before the next interval
+// tick — so concurrent health Valkey clients are abandoned probes whose
+// server-side handler outlives the 3s client timeout. The cap counts one
+// in-flight handler per elapsed interval window plus one margin:
+// ceil(3/5)+1 = 2 per probing container.
+const HEALTH_PROBING_CONTAINERS = 1;
+const HEALTHCHECK_INTERVAL_MS = 5_000;
+const HEALTHCHECK_TIMEOUT_MS = 3_000;
+const HEALTH_PROBE_CAP =
+  HEALTH_PROBING_CONTAINERS *
+  (Math.ceil(HEALTHCHECK_TIMEOUT_MS / HEALTHCHECK_INTERVAL_MS) + 1);
 
 function invalid(bound) {
   throw new ChatLoadEvidenceError(bound);
@@ -95,8 +109,16 @@ function compareValkeyPurposeCounts(
   baseline,
   activeReaderCount = baseline.reader,
   bound,
+  healthLimit,
 ) {
   valkeyPurposeCounts(value, bound);
+  // A transient optional purpose at zero count may be absent from a sample
+  // (the capture only lists clients present at that instant); normalize both
+  // sides so absence compares as the explicit zero it represents. The
+  // mutation also propagates the explicit zero into the report output.
+  for (const counts of [value, baseline])
+    for (const purpose of OPTIONAL_VALKEY_PURPOSES)
+      if (counts[purpose] === undefined) counts[purpose] = 0;
   const baselinePurposes = Object.keys(baseline).sort();
   const purposes = Object.keys(value).sort();
   if (
@@ -108,10 +130,7 @@ function compareValkeyPurposeCounts(
     if (purpose === 'reader') {
       equal(value.reader, activeReaderCount, `${bound}.reader`);
     } else if (purpose === 'health') {
-      // The Compose healthcheck probes /api/health every 5 s and each
-      // probe opens a transient unnamed Valkey client, so a sample may
-      // catch one client above the observed warm peak.
-      if (value.health > baseline.health + 1) invalid(`${bound}.health`);
+      if (value.health > healthLimit) invalid(`${bound}.health`);
     } else equal(value[purpose], baseline[purpose], `${bound}.${purpose}`);
   }
 }
@@ -143,6 +162,7 @@ function validateAndBuild(observations) {
       'worker',
       'teardown',
       'latency',
+      'setupStages',
     ],
     'observations',
   );
@@ -312,6 +332,7 @@ function validateAndBuild(observations) {
         'loadToolMemoryBytes',
         'loadToolCpuMicros',
         'valkeyClientsByPurpose',
+        'closeReasons',
       ],
       bound,
     );
@@ -358,8 +379,33 @@ function validateAndBuild(observations) {
       warmValkeyCounts,
       oneSubscriberBaseline.readerConnections,
       `${bound}.valkeyClientsByPurpose`,
+      HEALTH_PROBE_CAP,
     );
+    // The plateau holds every admitted stream until close-runs — any close
+    // counter change during it means a shed, the property the old
+    // minRequestDurationMs proxy tried (and failed) to measure.
+    const closeReasons = record(
+      sample.closeReasons,
+      ['evicted', 'revoked', 'slowClient', 'shutdown', 'normal'],
+      `${bound}.closeReasons`,
+    );
+    for (const reason of Object.keys(closeReasons)) {
+      integer(closeReasons[reason], 0, `${bound}.closeReasons.${reason}`);
+      equal(
+        closeReasons[reason],
+        plateauSamples[0].closeReasons[reason],
+        `${bound}.closeReasons.${reason}`,
+      );
+    }
   }
+  // Leak check: transient probe overlap settles back down, a Valkey
+  // connection leak from the health path does not — the count at the
+  // plateau end may not exceed the warm baseline by more than one probe.
+  if (
+    plateauSamples.at(-1).valkeyClientsByPurpose.health >
+    warmValkeyCounts.health + 1
+  )
+    invalid('plateauFinal.valkeyClientsByPurpose.health');
   const plateauDurationMs =
     plateauSamples.at(-1).elapsedMs - plateauSamples[0].elapsedMs;
   if (plateauDurationMs < 30_000) invalid('plateauDurationMs>=30000');
@@ -449,6 +495,7 @@ function validateAndBuild(observations) {
     warmValkeyCounts,
     undefined,
     'teardown.valkeyClientsByPurpose',
+    warmValkeyCounts.health + 1,
   );
 
   const latency = record(
@@ -466,6 +513,25 @@ function validateAndBuild(observations) {
     invalid('latency samples non-empty');
   for (const sample of [...latency.coldSamplesMs, ...latency.warmSamplesMs])
     finite(sample, 0, 'latency.sample');
+  if (!Array.isArray(observations.setupStages)) invalid('setupStages array');
+  for (const [index, stage] of observations.setupStages.entries()) {
+    const bound = `setupStages[${index}]`;
+    record(
+      stage,
+      [
+        'runId',
+        'outboxDispatchedMs',
+        'jobExistsMs',
+        'workerRegisteredMs',
+        'prefixBlockedMs',
+      ],
+      bound,
+    );
+    integer(stage.outboxDispatchedMs, 0, `${bound}.outboxDispatchedMs`);
+    integer(stage.jobExistsMs, 0, `${bound}.jobExistsMs`);
+    integer(stage.workerRegisteredMs, 0, `${bound}.workerRegisteredMs`);
+    integer(stage.prefixBlockedMs, 0, `${bound}.prefixBlockedMs`);
+  }
   const latencySamples = [...latency.coldSamplesMs, ...latency.warmSamplesMs];
   const outputLatency = {
     measurement: latency.measurement,
@@ -501,6 +567,7 @@ function validateAndBuild(observations) {
     plateauSamples: plateauSamples.map((sample) => ({
       ...sample,
       valkeyClientsByPurpose: { ...sample.valkeyClientsByPurpose },
+      closeReasons: { ...sample.closeReasons },
     })),
     k6: { ...k6 },
     worker: {
@@ -514,6 +581,14 @@ function validateAndBuild(observations) {
       valkeyClientsByPurpose: { ...teardown.valkeyClientsByPurpose },
     },
     latency: outputLatency,
+    // Run identities stay out of the report (the no-private-data contract);
+    // entry order already attributes stages: warm run first, then held runs.
+    setupStages: observations.setupStages.map((stage) => ({
+      outboxDispatchedMs: stage.outboxDispatchedMs,
+      jobExistsMs: stage.jobExistsMs,
+      workerRegisteredMs: stage.workerRegisteredMs,
+      prefixBlockedMs: stage.prefixBlockedMs,
+    })),
   };
 }
 

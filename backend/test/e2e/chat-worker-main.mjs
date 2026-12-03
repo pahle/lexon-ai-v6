@@ -192,6 +192,16 @@ function createScriptedGateway() {
       const secondAnswerGate = new Promise((resolve) => {
         releaseSecondAnswer = resolve;
       });
+      // Abort-aware waits: a real provider stream rejects when the call is
+      // aborted no matter when the abort lands. The pre-check covers an
+      // abort that fired before this registration — without it the race
+      // below never rejects and the model call outlives its cancellation.
+      const aborted = new Promise((_, reject) => {
+        const onAbort = () => reject(new Error('aborted'));
+        if (input.signal.aborted) onAbort();
+        else input.signal.addEventListener('abort', onAbort, { once: true });
+      });
+      aborted.catch(() => {});
       runs.set(runId, {
         blocked: false,
         prefixBlocked: held,
@@ -288,7 +298,7 @@ function createScriptedGateway() {
         yield { type: 'reasoning-end', attemptId, durationMs: 2_300 };
       }
       if (held && prompt.includes('[task14:preview]')) {
-        await prefixGate;
+        await Promise.race([prefixGate, aborted]);
         const run = runs.get(runId);
         if (run) {
           run.prefixBlocked = false;
@@ -296,21 +306,12 @@ function createScriptedGateway() {
         }
       }
       if (held && !prompt.includes('[task14:preview]')) {
-        await prefixGate;
+        await Promise.race([prefixGate, aborted]);
         const run = runs.get(runId);
         if (run) run.prefixBlocked = false;
         yield { type: 'text', text: 'Answer prefix — ' };
         if (run) run.blocked = true;
-        await Promise.race([
-          suffixGate,
-          new Promise((_, reject) =>
-            input.signal.addEventListener(
-              'abort',
-              () => reject(new Error('aborted')),
-              { once: true },
-            ),
-          ),
-        ]);
+        await Promise.race([suffixGate, aborted]);
         if (run) run.blocked = false;
         yield { type: 'text', text: 'answer suffix.' };
       } else if (prompt.includes('[indicator-trace:long]')) {
@@ -360,13 +361,13 @@ function createScriptedGateway() {
             if (held && index === 0) {
               const run = runs.get(runId);
               if (run) run.answerBlocked = true;
-              await answerGate;
+              await Promise.race([answerGate, aborted]);
               if (run) run.answerBlocked = false;
             }
             if (held && index === 24) {
               const run = runs.get(runId);
               if (run) run.secondAnswerBlocked = true;
-              await secondAnswerGate;
+              await Promise.race([secondAnswerGate, aborted]);
               if (run) run.secondAnswerBlocked = false;
             }
             await new Promise((resolve) => setTimeout(resolve, 16));

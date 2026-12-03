@@ -303,7 +303,10 @@ services:
     networks:
       edge:
         ipv4_address: ${CADDY_EDGE_IP:-172.30.240.250}
-    mem_limit: 64m
+    # S2 measurement (local lexon-e2e stack, 500 proxied SSE connections,
+    # full ramp+plateau): peak RSS 60.35MiB. 64m (67.1MiB) left 9.7% —
+    # amd64 CI plus variance OOMed it (run 46849853547). 128m = 2.1x peak.
+    mem_limit: 128m
     cpus: 0.25
     depends_on:
       api:

@@ -574,24 +574,19 @@ function ChatRuntimeSession({
             stop: () => {
               if (armedRunSuperseded()) return;
               // `chat.stop()` aborts the SDK's pending message
-              // preparations — an un-armed submission in flight is one,
-              // and stopping here assassinates it (it dies into
-              // status:error and the next pass imports the pre-edit
-              // canonical path over it — chat-thread:452, run
-              // 46935547519). The transport tracks the window precisely:
-              // sendMessages entered, run not yet armed.
+              // preparations — an un-armed submission in flight is one
+              // (its mutation unresolved, the host array already truncated
+              // or extended), and stopping here assassinates it: it dies
+              // into status:error and the next pass imports the pre-edit
+              // canonical path over it (chat-thread:452, run 46935547519).
+              // Skip the stop in both of its shapes — the transport's
+              // precise window (sendMessages entered, run not yet armed),
+              // and a changed host tail: stream settlement rewrites the
+              // streaming assistant in place, so a tail change means the
+              // host array was structurally altered by something this pass
+              // cannot reconcile. The in-flight-submission bail below then
+              // abandons the pass.
               if (transport.hasInFlightSubmission) return;
-              // A submission whose mutation has not resolved yet arms no
-              // run, but it has already truncated or extended the host
-              // array — and `chat.stop()` aborts the SDK's pending message
-              // preparations, assassinating it mid-flight (the edit then
-              // dies into status:error and the next pass imports the
-              // pre-edit canonical path over it — chat-thread:452 on run
-              // 46935547519). Stream settlement rewrites the streaming
-              // assistant in place, so a changed tail means the host array
-              // was structurally altered by something this pass cannot
-              // reconcile: skip the stop and let the in-flight-submission
-              // bail below abandon the pass.
               if (chatMessagesRef.current.at(-1)?.id !== hostTailBeforeStop)
                 return;
               transport.invalidateActiveRunStream();

@@ -1967,3 +1967,456 @@ Per-iteration dump wiring (LEXON_TREE_POLL_DUMP-<repeat>-<worker>) is
 committed so any future CI failure carries its own discriminating log.
 Status: open known issue, NOT a flake label. If :378 fails in CI, that
 run's dump decides the mechanism and it is fixed before F6 merges to main.
+
+## Checkpoint 26 — S2 root cause confirmed; override via config injection (2026-12-03T03:20Z)
+
+MECHANISM PROOF (from chat-sse-load.spec.ts control flow + CI artifact):
+
+- createRun starts the model call; the scripted generation blocks on
+  suffixGate after release-prefix. No worker 'release' is ever sent to
+  held runs — close-runs (events.closeRun) at plateauStart+32s is the
+  only intended end.
+- Worst-case hold = (createRun→plateauStart setup) + 32s + close
+  processing; setup includes k6 image/container boot. When setup exceeds
+  ~28s, total hold > 60s → DEFAULT_MODEL_CALL_TIMEOUT_MS (60_000,
+  step-executor.ts) aborts the model call mid-plateau → the held run
+  terminalizes → its 250 streams close 'normal' → closeReasons invariant
+  fails. Matches CI artifact exactly (250 normal closes mid-plateau,
+  run 46957011637 artifacts).
+
+IMPLEMENTATION (per reviewer 030024Z, option a — no product env read):
+
+- ChatConfig.modelCallTimeoutMs: optional, programmatic-only — product
+  config loading never binds it to env, so production composition leaves
+  it unset and the StepExecutor default (60s) applies.
+- backend/test/e2e/chat-worker-main.mjs assigns it from the harness
+  compose env LEXON_MODEL_CALL_TIMEOUT_MS with hard validation (integer
+  1000..600000; NaN would fire every model call immediately).
+- compose.chat-load.yml sets 120000 on the ai-worker service only
+  (~2x worst observed hold: setup ~25s + 32s plateau + margin).
+- Harness guard: plateau closeReasons mismatch now fails with
+  'held run terminalized: <runId> <status>' naming the prime suspect
+  instead of an ambiguous counter diff.
+
+VALIDATION PLAN: RED locally without the override (expect the guard
+naming a terminalized held run), then GREEN with it; 3 consecutive green
+CI dispatches after push (reviewer 012144Z).
+
+## Checkpoint 27 — S2 mechanism empirically proven in DB timeline (2026-12-03T04:15Z)
+
+LOCAL EXPERIMENT (LEXON_MODEL_CALL_TIMEOUT_MS=45000, /private/tmp/s2-rebase,
+poller capture /tmp/s2-run-poller2.log):
+
+- Both held runs ([runtime-proof:hold] load owner 1/2, created epoch%100000 70873) flipped to status=failed error_code=AI_PROVIDER_UNAVAILABLE at
+  epoch 70918 — exactly createRun+45s, matching the compressed timeout to
+  the second. AI_PROVIDER_UNAVAILABLE is the executor's timeout outcome
+  safeCode. INJECTION PROVEN LIVE end-to-end.
+- The simultaneously created auxiliary run (a scripted first-turn run, not
+  a hold type) stayed running until the held runs failed, then completed —
+  evidence the two held generations saturate the worker's step-execution
+  slots for their whole hold.
+- Earlier T=30000 experiments: runs never terminalized — deadline at
+  createRun+30 fires BEFORE release-prefix (~createRun+33 locally because
+  k6 boot dominates setup), i.e. before the scripted generation registers
+  its abort listener (the listener is registered only after the prefix
+  yield). An abort fired before listener registration is silently missed
+  (addEventListener on an already-aborted signal never fires), so the
+  generation hangs at suffixGate until close-runs. Harness fidelity gap,
+  not product behavior — real provider streams observe aborts at yield
+  points. CI never hits it because the 60s deadline always lands long
+  after release-prefix (CI setup ~28-32s, release-prefix ~+1s into the
+  plateau, deadline at plateau+28-31).
+- Faithful 60s local run also passed: measured hold createRun→completed
+  is ~66s but close-runs lands at ~64s and setup variance puts the 60s
+  deadline at/after the plateau end, so no terminalization — the faithful
+  repro is marginal locally, which is why the compressed timeout is the
+  reliable local RED vehicle.
+
+OPEN QUESTION (decided by the in-flight run): whether the failed runs'
+streams close mid-plateau via executor finish frames (closeReasons
+invariant failure) or stay open until close-runs.
+
+## Checkpoint 28 — executor-side chain proven working; break is hub-side (2026-12-03T04:30Z)
+
+REVIEWER 041643Z ORDER: (1) product bug first — deadline-failed run must
+end its streams; integration RED + TDD fix; notify at RED. (2) abort-before-
+listener-registration audit in product + harness fix. (3) override lands as
+harness hardening. (4) re-read CI artifact + 3 dispatches.
+
+INTEGRATION RED STATE (ai-execution.spec.ts tail, test 'a run failed by the
+model-call deadline terminates its run-event stream'):
+
+- Harness: setup() accepts modelCallTimeoutMs + streams + gateway;
+  RunStreams authority pattern copied from line ~2128; hung generation
+  yields metadata+text then waits on abort with signal.aborted pre-check.
+- RESULT: frames ARE ALL WRITTEN correctly — full valkey sequence:
+  reset, start, status:running, start-step, text-start, text-delta,
+  text-end, finish-step, status:failed, error:AI_PROVIDER_UNAVAILABLE,
+  finish. Executor-side chain WORKS for this scenario. My first assertion
+  was wrong about exact shape (error frame sits between status and finish;
+  matches hub terminalSnapshot shape status+error+finish).
+- Debug console.log('STREAM EVENTS'...) still in the test — remove later.
+
+CRITICAL EVIDENCE RE-READ: sequenceAfter [6,6] in the load evidence is
+measured at PLATEAU START (chat-sse-load.spec.ts:775, before the 32s
+plateau loop), i.e. BEFORE the deadline fires — it says nothing about
+post-failure frames. 6 events = exactly the pre-plateau frames (reset,
+start, status, start-step, text-start, text-delta). Whether terminal
+frames are written in the load scenario is UNKNOWN from evidence.
+
+NEXT: hub-level RED — template at ai-execution.spec.ts:3228-3433
+(hub.subscribe with frame-recording sink; SseStreamReader; fallback via
+runs.authorizedChatSnapshot; waitForSse helper at line 3440). Assert sink
+close + terminal frames after deadline-failure. If frames exist in valkey
+but sink never closes, break is inside StreamHub processing for failed
+runs. OPEN: k6 streams in load test never close though — so either hub
+mishandles finish for failed runs, or frames missing in worker-driven
+(BullMQ) vs direct-execute scenario.
+
+## Checkpoint 29 — hub-level RED is GREEN: integration chain unbroken (2026-12-03T04:45Z)
+
+The hub-level test (same test as checkpoint 28, extended with StreamHub
+subscription + frame-recording sink) PASSES: within 5s of the deadline
+failure the sink closes and a finish frame is present in liveFrames.
+So executor-write AND hub-close both work in the integration harness
+(direct execute(), in-process composition).
+
+Therefore the load-harness non-close is specific to the production
+composition path, NOT the chain itself. Candidate differences to isolate:
+(a) BullMQ worker-driven execution vs direct execute() — e.g. heartbeat/
+lease interplay; (b) production API hub subscription fallback wiring vs
+test fallback; (c) timing: in load, failure lands mid-plateau and closes
+would have only ~20s to propagate — but integration shows close within ms;
+(d) the load generation hangs inside the suffixGate race vs immediate-hang
+in the test — same shape though.
+
+TEST STATE: 'a run failed by the model-call deadline terminates its
+run-event stream' at ai-execution.spec.ts tail — GREEN, full chain. Keep
+as regression coverage. Run: cd backend && npx vitest run --config
+../vitest.config.ts --project backend-integration -t 'model-call deadline'
+
+## Checkpoint 30 — discriminator: frames present in valkey, break is API-hub-side (2026-12-03T05:00Z)
+
+XRANGE of held run 016ae9ee in the composed load path (T=45000): XLEN 11,
+COMPLETE terminal sequence — reset start status:running start-step
+text-start text-delta text-end finish-step status:failed
+error:AI_PROVIDER_UNAVAILABLE finish. Deadline fired +45.2s after run start
+(~13s into plateau), finish frame in valkey at 1796272692322-2. Streams
+stayed open regardless => API hub side per reviewer tree. Integration
+StreamHub test closes in ms with test-shaped fallback — production API
+endpoint must differ in fallback wiring/recovery mode/cursor. KEY PREFIX in
+e2e stack: bull:{run-streams}:<runId>:events; valkey auth required — password
+in VALKEY_PASSWORD env of valkey/api containers. Watcher script
+/tmp/discriminator-watch.sh (redis-cli needed -a). Harness abort fix
+uncommitted in chat-worker-main.mjs.
+
+## Checkpoint 31 — ROOT CAUSE: live incremental subscribers never close (2026-12-03T05:15Z)
+
+Hub architecture (stream-hub.ts):
+
+- receive(entry): a live subscriber (not snapshotOnly/replaying/resyncing)
+  gets events via `deliver` which ONLY enqueues frames — a finish event is
+  delivered as data but NEVER triggers close.
+- terminalSnapshot() — the only terminal close path — fires solely when a
+  terminal SNAPSHOT is observed through the fallback, either at subscribe
+  time or via resynchronizer.run().
+- ensureResyncTimer (1s interval, line ~612) runs the resynchronizer ONLY
+  `if (snapshotOnly && !resyncing && !closed)` — live incremental
+  subscribers have snapshotOnly=false forever, so no periodic terminal
+  check EVER runs for them. Resync triggers (reset entry, generation
+  change, lineageChanged) do not fire on same-generation terminalization.
+
+WHY THE INTEGRATION TEST PASSED (false comfort): at subscribe time the
+stream was EMPTY (execute() not yet run) — highWater falsy — else-branch
+at line ~740 sets snapshotOnly=true — the 1s resync timer then observed
+the terminal snapshot and closed. PRODUCTION k6 clients subscribe when the
+stream ALREADY has reset/start/status events (written at run creation) —
+they replay incrementally, snapshotOnly stays false, and nothing closes
+them when terminal frames arrive. Bug affects ALL terminalizations
+(failure AND normal completion) for from-the-start subscribers.
+
+RED PLAN: pre-write reset/start/status frames to valkey BEFORE hub.subscribe
+(so highWater exists → incremental mode), then execute() a deadline-failed
+run, assert sink closes — should FAIL pre-fix. FIX CANDIDATE: close after
+delivering a finish event in receive()/deliver path (terminal frames
+status+error+finish are all in the stream already, so frame sequence is
+preserved). Verify happy-path completion close semantics unchanged — check
+how UI clients rely on finish-frame-then-close today.
+
+## Checkpoint 32 — RED refinement inconclusive; frame evidence ambiguous (2026-12-03T05:30Z)
+
+Test still passes with production-shaped timing. /tmp/live-frame-types.txt:
+snapshot-start snapshot-end :connected snapshot-start snapshot-end
+snapshot-start snapshot-part snapshot-end status error finish
+— the subscriber DID receive snapshot frames (snapshot mode involved at
+least initially) but the terminal status/error/finish appear as raw frames
+at the tail. AMBIGUOUS: either (a) subscriber transitioned to incremental
+and yet still closed (hypothesis wrong), or (b) the close came from the
+1s snapshot-resync loop concurrently. NEXT DECISIVE STEP: dump frames WITH
+ids — stream events carry id 'generation:eventId', snapshot frames don't —
+and log close timing. Test location: ai-execution.spec.ts tail test 'a run
+failed by the model-call deadline terminates its run-event stream'.
+Alternative faster path: static-check terminalSnapshot trigger — maybe the
+finish EVENT _does_ close when the hub is in incremental mode (re-read
+deliver/receive carefully — line 245 deliver() only enqueues, but check
+whether anything downstream inspects frame type finish).
+
+## Checkpoint 33 — reviewer decision (b): hub fix in own PR into f6-projects (2026-12-03T05:45Z)
+
+DIRECTIVES (reviewer-20261203T045341Z):
+
+1. Hub-level RED driving StreamHub directly (valid live cursor or stubbed
+   snapshot check) — incremental subscriber receiving status+error+finish as
+   live frames stays open today (RED). Same shape for normal completion.
+   Fix: close 'normal' right after delivering finish on the incremental
+   path; snapshot path unchanged; wire sequence unchanged.
+2. Consumer verification: frontend chat-transport.ts:661 already treats
+   finish as end-of-stream (releaseReader+cleanup+controller.close) and
+   chat-stream.ts:123/768 same — server close after finish is additive,
+   no reconnect/error state. STILL TO CHECK: API resume/reconnect/
+   regenerate paths on same run expecting the stream open post-finish.
+3. S2 CONSEQUENCE: CI's 250 'normal' closes are consistent with the
+   original deadline theory IF the CI subscribers were snapshotOnly (resync
+   loop closes on terminal snapshot) while local subscribers were
+   incremental. With close-on-finish BOTH modes close, so the load-worker
+   timeout override on #131 becomes REQUIRED, not optional.
+4. Hub fix goes in its own PR into f6-projects (product fix, small diff,
+   RED+GREEN, backend unit+integration for chat/stream modules, chat e2e
+   specs). Then #131 merged up + 3 dispatches. Notify when hub PR is up.
+
+WORKSPACE PLAN: new branch off f6-projects for the hub fix (NOT the
+s2-rebase worktree). Integration spec pollution (cursor RED attempts +
+frame dump scaffolding) stays uncommitted in s2 worktree — revert or
+extract later; committed b6eeee62 regression test is valid as-is.
+
+## Checkpoint 34 — hub fix landed as PR #132; continuation state (2026-12-03T05:05Z)
+
+HUB FIX COMPLETE: PR #132 branch f6-hub-finish-close commit 4aeeee37 into
+f6-projects, worktree /private/tmp/hub-fix. RED+GREEN in stream-hub.spec.ts
+(incremental subscriber via valid live cursor + FakeReader.emit of terminal
+sequence — failed pre-fix, 30/30 post). Fix: close() after finish frame
+write inside deliver(). Gates green: unit 30/30, integration 78/78 (six
+stream/sse specs), tsc+eslint clean. Chat e2e: CI on PR; local not yet run.
+
+CONTINUATION — what remains, in order:
+
+1. Watch PR #132 CI; run local chat e2e if reviewer requires.
+2. #131 (f6-s2-hardening in /private/tmp/s2-rebase): merge f6-projects up
+   once #132 lands. Uncommitted state there NOW: chat-worker-main.mjs
+   abort-aware harness fix (shared aborted promise with signal.aborted
+   pre-check, all gate waits raced); compose.chat-load.yml host-tunable
+   timeout interpolation; ai-execution.spec.ts POLLUTED with cursor-RED
+   attempts + /tmp/live-frame-types.txt writeFileSync dump scaffolding —
+   the committed b6eeee62 version is clean regression coverage; decide
+   whether to keep the production-timing shape or revert to committed.
+3. Finish override+guard validation, then 3 S2 dispatches on #131 head.
+4. Re-read CI run 46942679842 artifacts with corrected chain (reviewer
+   item 4 from 041643Z).
+
+## Checkpoint 35 — #132 RED + validation GREEN; regression hunt next (2026-12-03T05:30Z)
+
+REVIEWER 051948Z — #132 is RED at check-run level (use `gh api
+repos/pahle/lexon-ai-v6/commits/<sha>/check-runs`, not workflow summary):
+
+1. ai-hop-latency.spec.ts:107 'measureHop records commit-ready to durable
+   run claim' timed out at 30000ms — LIKELY #132 REGRESSION: hop test
+   cancels each run after claim (CancelService -> finish frame), hub now
+   closes the stream on finish; something in test or product waits on a
+   stream now closed, or close races the durable 'cancelled' wait. RED
+   FIRST. It passed on f6-projects 0e8fe3d0.
+2. Chat SSE load failed as EXPECTED without the override: held runs hit
+   60s deadline, hub closes streams, k6 VUs finish, k6 container exits
+   (cgroup probe fails). Confirms close-on-finish end-to-end in compose.
+   MERGE ORDER: fold override into #132 OR land #131 first then merge #132
+   on it — second if #131 ready.
+
+VALIDATION at f4b04844 (T=120000 override active): passed:true, 29 samples,
+closeReasons all-zero first/last, plateau 32407ms, k6 500/500 completed
+errors 0 min duration 32940ms reconnects 0, worker activeRuns 2
+progressedRuns 2, teardown clean. Caveat: hub fix absent on this branch so
+zero closes can't alone prove survival — but progressedRuns 2 + activeRuns
+2 evidence holds. VALIDATION LOG /tmp/s2-validation.log (5 lines, sparse).
+
+BRANCH STATE f6-s2-hardening (unpushed): f4b04844 compose+spec restore,
+c7fc4d8a abort-fix+ledger, b6eeee62 integration coverage. HUB FIX worktree:
+/private/tmp/hub-fix branch f6-hub-finish-close 4aeeee37 pushed, PR #132.
+IMMEDIATE NEXT: ai-hop-latency RED+fix in hub-fix worktree. Read the test
+at backend/test/integration/ai-hop-latency.spec.ts:107 — find what waits
+on the now-closed stream.
+
+## Checkpoint 36 — exoneration numbers; fold done; bisect at 2-commit range (2026-12-03T06:10Z)
+
+5x/5x ai-hop-latency, serial uncontended same machine:
+
+- #132 head: 21.55 21.36 23.67 21.94 23.18 mean 22.3s
+- 0e8fe3d0 content (hub file reverted in-worktree): 22.52 20.82 21.41
+  21.31 21.19 mean 21.5s — INDISTINGUISHABLE — hub fix exonerated.
+  Regression entered between f3432bb1 (3722ms reference) and 0e8fe3d0.
+  RANGE IS ONLY 2 COMMITS: 01fb255c (decouple invalidation-stream
+  revalidation from lease renewal) and 0e8fe3d0 (#130 squash). Measuring
+  01fb255c now: fast => #130; slow => 01fb255c. Method: hub-fix worktree,
+  checkout hop-test-path content per commit — actually measure in a scratch
+  worktree or by stashing — SEE protocol: for i in 1 2 3; vitest run
+  --project backend-integration test/integration/ai-hop-latency.spec.ts,
+  grep Duration, serial.
+
+FOLD COMPLETE: override cherry-picked into #132 as 07a537b0 (conflict in
+chat-sse-load.spec.ts resolved to base — guard stays with #131), pushed.
+CI running. 3 S2 dispatches on that head still owed after CI green.
+
+## Checkpoint 37 — #131 pushed; S2 dispatch chain in progress (2026-12-03T06:40Z)
+
+#132 merged into f6-projects as f2658ea5. #131 (f6-s2-hardening) merged up
+at b08d8463 (compose conflict resolved keeping host-tunable interpolation)
+and PUSHED. Reviewer directives (060507Z):
+
+1. S2 dispatch protocol: 3 runs SEQUENTIALLY on b08d8463 — chain next only
+   after previous completes. RUN 1: 47047400598 (in progress at writing).
+   Notify reviewer when all three complete, with URLs and results.
+   Monitor: gh run list --workflow chat-sse-load.yml --branch f6-s2-hardening
+2. Hop fixture fix — separate small PR into f6-projects: make services
+   fixture file/worker-scoped so the 30s test-body budget covers only the
+   measured path. Check how other integration specs share the services
+   fixture and follow that pattern. Report before/after test-body duration.
+   PROFILE EVIDENCE (065500Z report accepted): loop wall 3.2s, cancel
+   latency 114ms, ~15s fixture boot outside measured path. Scratch
+   instrumentation remains uncommitted in /private/tmp/hub-fix worktree
+   (hop-profile.csv, hop-wall.csv) — DO NOT COMMIT it.
+3. Hop measurement verdict: no product cost; reference 3.7s == today's
+   loop wall 3.2s — no regression anywhere in the measured path.
+
+## Checkpoint 38 — S2 dispatch chain state (2026-12-03T07:15Z)
+
+RUN 1: 47047400598 SUCCESS (b08d8463).
+RUN 2: 47050657268 FAILURE — BUT both tests passed (2 passed 5.8m: the
+500-client hold 1.5m + z-burst 4.4m). The failure is the evidence-validation
+layer: ChatLoadEvidenceError 'plateauSamples[23].valkeyClientsByPurpose.health'
+— a harness/evidence-contract gap, not a product regression. NB: run 2
+tested 79acefcd (ledger head at dispatch time — content-identical).
+Artifact: /tmp/s2run2/chat-sse-load-79acefcd872b923cc26d870848cd89b028f0540f
+(child-output-tail.log shows the validation error). INVESTIGATE: sample 23
+missing valkeyClientsByPurpose.health key — likely a transient control-
+socket read during the burst transition; the contract validator is strict.
+RUN 3: dispatched next (check gh run list --workflow chat-sse-load.yml
+--branch f6-s2-hardening). Notify reviewer with all three when done.
+
+PARALLEL: hop fixture fix branch f6-hop-fixture-scope in /private/tmp/hub-fix
+based on origin/f6-projects — beforeAll boots the file-scoped services
+fixture (pattern: test.beforeAll(({ services }) => { void services; })).
+First verification passed — but need per-test-body duration evidence
+(vitest verbose) for the before/after report; then PR into f6-projects.
+
+## Checkpoint 39 — evidence-validation fix + refined run-2 diagnosis (2026-12-03T14:15Z)
+
+S2 RESULTS: run1 47047400598 SUCCESS, run2 47050657268 FAILURE (validation
+layer only), run3 47052265788 SUCCESS. Green-red-green != 3 consecutive
+green — the S2 exit criterion is NOT met; 3 fresh sequential dispatches are
+required after the fixes land.
+
+REFINED RUN-2 DIAGNOSIS (supersedes the accepted missing-key theory): the
+exact failed bound 'plateauSamples[23].valkeyClientsByPurpose.health' can
+ONLY be produced by the count check `value.health > baseline.health + 1` —
+a missing key fires the earlier keyset check with a different message
+('...valkeyClientsByPurpose purposes', proven by the RED test). So sample
+23 genuinely caught more concurrent health-probe clients than warm peak +1.
+Mechanism: warmHealthPeak accumulates over the short idle warm phase
+(probes every 5s rarely overlap -> peak 0-1), but during the plateau the
+CPU-capped API (1 core, 500 streams) lingers probe connections so 2+
+concurrent probe clients become likely. The warm window cannot represent
+loaded-plateau overlap — the baseline+1 bound is unsound as measured.
+Options reported to reviewer (20261203T1415Z report): (a) widen window,
+(b) measure peak under load, (c) land normalization+artifact and treat
+recurrence as inspectable evidence. AWAITING direction before dispatches.
+
+IMPLEMENTED (committed 7487ee2f, validator unit tests 57/57, RED-first):
+
+1. compareValkeyPurposeCounts normalizes absent optional purposes to
+   explicit zero on both sides; zeros propagate into the report. RED test:
+   'a sample instant with zero health probe clients omits the key without
+   rejecting' (failed with keyset error before the fix). One existing test
+   updated to the explicit-zero contract.
+2. withOwnedStack writes chat-load-observations.rejected.json into the
+   evidence dir before rethrowing validation errors — compose-dir teardown
+   no longer destroys the only sample record (run 2 was undiagnosable for
+   exactly this reason). Covered by a new unit test.
+3. Capture side verified already correct: chat-load-api-main.mjs zero-seeds
+   all purposes and counts unnamed clients under health.
+
+HOP PERMIT-RELEASE FIX (f6-hop-fixture-scope, /private/tmp/hub-fix):
+mechanism confirmed in queue-consumer.ts #executeDurable — the Valkey
+permit (<prefix>:limiter:ai-step:<orgId>:<slot>) releases in the consumer
+finally AFTER the handler commits 'cancelled' durably, so observing
+'cancelled' does not imply the org slot is free — next sample can start
+contended -> busy outcome (the CI flake class). Fix implemented: after the
+cancelled wait, poll permit keys for the org until zero; evidence logging
+of heldAtCancelledObservations + releaseWaitsMs. Verification running.
+
+## Checkpoint 40 — health-count validation redesign (2026-12-03T15:30Z)
+
+Reviewer directive 074953Z — the health bound exists to catch a Valkey
+connection LEAK from the health path; transient overlap is not a leak:
+
+1. PER-SAMPLE DESIGN CAP implemented in chat-load-evidence.mjs: health <=
+   probingContainers x (ceil(timeout/interval)+1) = 1 x (ceil(3/5)+1) = 2.
+   Facts: the api healthcheck (docker-compose.yml, inherited by the load
+   compose) probes 127.0.0.1:3001/api/health from inside the api container —
+   ONE probing container — interval 5s timeout 3s. Docker never overlaps
+   probes within a container (a probe runs to completion or client timeout
+   before the next interval tick), so concurrent health clients are
+   abandoned probes whose server-side handler outlives the 3s client
+   timeout.
+2. LEAK CHECK implemented: health at the final plateau sample and at
+   teardown <= warm baseline peak + 1 — overlap settles, a leak does not.
+3. Validator unit tests RED-first then GREEN (60/60): overlap within cap
+   passes regardless of warm peak; a single over-cap sample rejects; a
+   monotonic climb still elevated at plateau end rejects as a leak;
+   teardown above baseline+1 rejects.
+4. PRODUCT NOTE — CONFIRMED connection churn, F20 follow-up hardening (do
+   not change now): /api/health opens FRESH unnamed Valkey connections per
+   probe — HealthController.ready -> HealthIndicators.check('api')
+   (backend/src/infrastructure/telemetry/health-indicators.ts:39) ->
+   ports.valkey() wired in backend/src/bootstrap/runtime-providers.ts:42-48
+   -> checkValkeyPolicy (backend/src/infrastructure/queue/valkey-policy.ts:22)
+   constructs new ioredis clients via connect() (valkey-policy.ts:15-21)
+   for each distinct target URL per probe, disconnecting client-side in
+   finally. Every 5s per container: up to 3 connect+AUTH+ping+CONFIG+close
+   cycles; server-side close lags under load, which is exactly the overlap
+   the cap now tolerates. F20 hardening candidate: reuse a shared named
+   client or a cheap ping-only path.
+
+MERGE-UP: origin/f6-projects (09564aac, includes #133) merged into
+f6-s2-hardening; cosmetic move of test.beforeAll below the imports in
+ai-hop-latency.spec.ts per reviewer note.
+
+## Checkpoint 41 — final S2 dispatch sequence (2026-12-03T16:00Z)
+
+#133 merged into f6-projects as 09564aac (reviewer-merged, branch deleted).
+#131 head 73bc0dc8 = merge-up + cosmetic beforeAll move + health design-cap
+validator redesign. Dispatch protocol: 3 SEQUENTIAL chat-sse-load.yml
+dispatches on f6-s2-hardening, ALL must be green for the S2 exit criterion.
+RUN 1: 47062498961 dispatched 07:59Z.
+
+## Checkpoint 42 — staged setup waits + exercise artifact preservation (2026-12-03T17:00Z)
+
+SEQUENCE ABORTED: run1 47062498961 SUCCESS, run2 47066419651 FAILURE — new
+flake class: warm run never reached prefixBlocked within the single 10s
+setup poll (worker control status null throughout; services healthy since
+08:28:50; api simple requests 200-300ms on the cold CPU-capped runner —
+the dispatch chain's cold latency exceeds 10s). Reviewer 084105Z approved
+staged waits MANDATING per-stage dumps:
+
+1. stagedSetupWait in chat-sse-load.spec.ts — four stages each with own
+   10s deadline (30s worst-case budget): (a) run row exists + outbox
+   dispatched, (b) BullMQ job exists (state recorded), (c) worker status
+   non-null, (d) prefixBlocked. Timeout dump names the stage with elapsed
+   per stage + full run/outbox/job diagnostics + worker status.
+2. New api control op run-diagnostics (chat-load-api-main.mjs): pg query
+   of app.ai_runs + ops.outbox by deterministic stepJobId(runId,1) +
+   BullMQ Queue.getJob().getState() — exact chain visibility.
+3. Stage timings recorded in observations.setupStages (validated, integer
+   ms >= 0); report strips runId per the no-private-data contract — order
+   attributes warm first then held runs.
+4. Exercise-phase artifact preservation in scripts/e2e.mjs: on test
+   failure with captureChatLoad, whatever observations exist copy to
+   chat-load-observations.rejected.json; absent, a marker with the error.
+   Validator 60/60; tsc+eslint+prettier clean. RESTARTING the 3x sequence.

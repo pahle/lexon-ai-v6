@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { SYNTHETIC_OBSERVATIONS } from './fixtures/chat-load-observations.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const preloadPath = join(
@@ -163,7 +164,19 @@ test('failed Playwright load never publishes passing aggregate reports', async (
 
   assert.notEqual(result.child.status, 0);
   assert.ok(result.events.some((event) => event.event === 'playwright'));
-  assert.deepEqual(result.evidenceFiles, []);
+  // A failed load publishes only the rejected-evidence capture for
+  // diagnosis — never a passing aggregate report.
+  assert.deepEqual(result.evidenceFiles, [
+    'chat-load-observations.rejected.json',
+  ]);
+  assert.deepEqual(
+    result.evidenceFiles.filter((name) => reportNames.includes(name)),
+    [],
+  );
+  assert.deepEqual(
+    JSON.parse(result.evidence['chat-load-observations.rejected.json']),
+    SYNTHETIC_OBSERVATIONS,
+  );
 });
 
 test('normal E2E leaves load evidence output untouched', async () => {
