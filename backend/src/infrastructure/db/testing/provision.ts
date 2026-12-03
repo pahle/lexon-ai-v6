@@ -254,9 +254,69 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocuments0053ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0053_documents',
+    );
+    if (!migration) throw new Error('Migration 0053 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0053_documents: the tables drop with their policies, indexes
+    // and constraints; the processing definers drop by signature. The
+    // pg_trgm extension predates 0053 in shared use and stays.
+    await client.query(`
+      DROP TABLE IF EXISTS app.document_upload_session_files;
+      DROP TABLE IF EXISTS app.document_upload_sessions;
+      DROP TABLE IF EXISTS app.document_chunks;
+      ALTER TABLE IF EXISTS app.documents
+        DROP CONSTRAINT IF EXISTS documents_current_version_fk;
+      DROP TABLE IF EXISTS app.document_versions;
+      DROP TABLE IF EXISTS app.documents;
+      DROP TABLE IF EXISTS app.organization_keys;
+      DROP FUNCTION IF EXISTS ops.document_processing_claim(uuid,uuid,uuid,integer);
+      DROP FUNCTION IF EXISTS ops.document_processing_heartbeat(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text);
+      DROP FUNCTION IF EXISTS ops.document_processing_fail(uuid,uuid,uuid,text,text);
+      DROP FUNCTION IF EXISTS ops.document_chunks_replace(uuid,uuid,uuid,jsonb);
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0053 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertFixBatch20051ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // The 0053 document schema unwinds first so the replay below reaches it
+  // after the older entries — same newest-to-oldest rule the 0042 caller
+  // documents. Without this link drizzle sees 0053 as the last recorded
+  // migration and skips replaying 0042..0051 entirely.
+  await revertDocuments0053ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
