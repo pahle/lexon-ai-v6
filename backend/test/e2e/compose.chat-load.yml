@@ -22,7 +22,10 @@ services:
       # worst-case measured setup ~25s + 32s plateau + processing margin.
       # 120s covers 2x the worst observed hold; the product default of 60s
       # is unchanged everywhere else (validated in chat-worker-main.mjs).
-      LEXON_MODEL_CALL_TIMEOUT_MS: '120000'
+      # RED repro: LEXON_MODEL_CALL_TIMEOUT_MS='' in the host env empties
+      # the interpolation (no-colon form keeps empty), the worker entry
+      # treats empty as unset, and the product default applies.
+      LEXON_MODEL_CALL_TIMEOUT_MS: '${LEXON_MODEL_CALL_TIMEOUT_MS-120000}'
   load-tool:
     image: ${K6_IMAGE:?Use the manifest loader}
     profiles: [chat-load]
