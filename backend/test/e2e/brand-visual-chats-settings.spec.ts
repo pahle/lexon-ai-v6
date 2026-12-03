@@ -10,6 +10,8 @@ import {
 import {
   brandFixedTime,
   captureBrandViews,
+  rethrowLiveStepperError,
+  startHeldClockStepper,
   type BrandViewport,
 } from './brand-visual-support.js';
 import {
@@ -338,23 +340,16 @@ test('toast after a saved profile', async ({ page, playwright }) => {
     // is stepped one millisecond at a time while the captures run. The fake
     // time that passes is the step count, bounded far below the 4 s toast
     // lifetime, so no real-time race is involved.
-    let stepping = true;
-    let steps = 0;
-    const stepper = (async () => {
-      while (stepping) {
-        await page.clock.runFor(1);
-        steps++;
-        await new Promise((done) => setTimeout(done, 5));
-      }
-    })();
+    const stepper = startHeldClockStepper(page);
+    let stepperError: unknown;
     try {
       await captureBrandViews(page, 'toast-success');
     } finally {
-      stepping = false;
-      await stepper;
+      stepperError = await stepper.stop();
     }
+    rethrowLiveStepperError(page, stepperError);
     expect(
-      steps,
+      stepper.steps(),
       'fake milliseconds advanced during the captures',
     ).toBeLessThan(3000);
     await expect(toast).toContainText('Changes saved.');
