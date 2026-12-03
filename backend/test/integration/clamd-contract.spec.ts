@@ -7,9 +7,6 @@
 // fixture rather than any image-bundled database.
 import { connect } from 'node:net';
 import { readFileSync } from 'node:fs';
-import { chmod, mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { GenericContainer, Wait } from 'testcontainers';
 import { readContainerImages } from '../../../scripts/container-images.mjs';
@@ -75,25 +72,24 @@ test('pinned clamd with the offline fixture database detects EICAR without fresh
   const fixture = readFileSync(
     new URL('../../../infra/clamav/eicar.hdb', import.meta.url),
   );
-  // The pinned image bundles a build-time database under /var/lib/clamav,
-  // which in Compose is shadowed entirely by the empty signature volume:
-  // there the fixture is the only database until freshclam completes. The
-  // bind-mounted fixture-only directory here reproduces exactly the Compose
-  // volume condition, so EICAR detection can only come from the fixture.
-  const fixtureDirectory = await mkdtemp(join(tmpdir(), 'clamd-fixture-'));
-  // The image init unconditionally `chown -R clamav:clamav /var/lib/clamav`,
-  // which on a Linux host transfers the bind-mounted directory's ownership to
-  // the container uid (macOS virtiofs masks this). mkdtemp's 0700 would then
-  // lock the host test process out of its own fixture — the CI EACCES — so
-  // the directory must stay world-traversable and world-writable for cleanup.
-  await chmod(fixtureDirectory, 0o777);
-  await writeFile(join(fixtureDirectory, 'eicar.hdb'), fixture);
-  await chmod(join(fixtureDirectory, 'eicar.hdb'), 0o644);
+  // The pinned image bundles a build-time database at /var/lib/clamav —
+  // detection could come from there instead of the fixture, so the fixture
+  // is copied into the container at its own path and DatabaseDirectory is
+  // redirected: clamd loads signatures only from the fixture directory and
+  // the bundled database is never consulted. Copying into the container
+  // filesystem (rather than bind-mounting a host directory) keeps the test
+  // independent of host/container uid mapping — the image init chowns
+  // /var/lib/clamav recursively, which on Linux transfers ownership of a
+  // bind-mounted host directory to the container uid and makes the host
+  // test process's own cleanup fail under /tmp's sticky bit.
   const container = await new GenericContainer(images.clamav)
     .withCommand(['--foreground'])
-    .withEnvironment({ CLAMD_CONF_TCPAddr: '0.0.0.0' })
-    .withBindMounts([
-      { source: fixtureDirectory, target: '/var/lib/clamav', mode: 'rw' },
+    .withEnvironment({
+      CLAMD_CONF_TCPAddr: '0.0.0.0',
+      CLAMD_CONF_DatabaseDirectory: '/fixture-db',
+    })
+    .withCopyContentToContainer([
+      { content: fixture, target: '/fixture-db/eicar.hdb', mode: 0o644 },
     ])
     .withExposedPorts(3310)
     .withWaitStrategy(Wait.forListeningPorts())
@@ -117,6 +113,5 @@ test('pinned clamd with the offline fixture database detects EICAR without fresh
     }
   } finally {
     await container.stop();
-    await rm(fixtureDirectory, { recursive: true, force: true });
   }
 }, 180000);
