@@ -199,8 +199,7 @@ function createScriptedGateway() {
       const aborted = new Promise((_, reject) => {
         const onAbort = () => reject(new Error('aborted'));
         if (input.signal.aborted) onAbort();
-        else
-          input.signal.addEventListener('abort', onAbort, { once: true });
+        else input.signal.addEventListener('abort', onAbort, { once: true });
       });
       aborted.catch(() => {});
       runs.set(runId, {
