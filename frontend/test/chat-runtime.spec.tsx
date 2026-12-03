@@ -3396,3 +3396,355 @@ it('cancels the server-committed run when stop aborts the submission fetch after
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
+
+it('keeps the user branch selection when a pre-click poll response imports after the click', async () => {
+  // Task 0d — chat-thread.spec.ts:522 CI race (run 47174210038): the urgent
+  // refresh poll was issued BEFORE the user's Previous-branch click, so its
+  // response can never reflect the selection; the terminal pass treated the
+  // stale canonical viewedLeaf as authoritative and the import clobbered the
+  // click back to the newer branch 50 ms later. The viewed-leaf write below
+  // never lands in the tree during the test — exactly the race condition.
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const answerA = '33333333-3333-4333-8333-333333333333';
+  const answerB = '55555555-5555-4555-8555-555555555555';
+  const runB = '66666666-6666-4666-8666-666666666666';
+  const assistantMessage = (
+    id: string,
+    runId: string,
+    text: string,
+    status: 'running' | 'completed',
+    createdAt: string,
+  ) => ({
+    id,
+    role: 'assistant' as const,
+    parentId: userId,
+    runId,
+    text,
+    status,
+    reasoningSummary: null,
+    reasoningDurationMs: null,
+    feedback: null,
+    operations: [],
+    createdAt,
+  });
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      assistantMessage(
+        answerA,
+        '77777777-7777-4777-8777-777777777777',
+        'Answer A',
+        'completed',
+        '2026-11-11T00:00:01.000Z',
+      ),
+      assistantMessage(
+        answerB,
+        runB,
+        'Answer B',
+        'running',
+        '2026-11-11T00:00:02.000Z',
+      ),
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  // The resumed run settles cleanly: the SDK leaves streaming, the branch
+  // controls enable — while the canonical tree still calls the run active,
+  // so the poll loop stays enabled for the terminal pass below.
+  const streamResponse = () => {
+    const frames = [
+      { version: 1, type: 'start', runId: runB, messageId: answerB },
+      { version: 1, type: 'text-start', runId: runB, id: `attempt-${runB}` },
+      {
+        version: 1,
+        type: 'text-delta',
+        runId: runB,
+        id: `attempt-${runB}`,
+        delta: 'Answer B',
+      },
+      { version: 1, type: 'text-end', runId: runB, id: `attempt-${runB}` },
+      { version: 1, type: 'status', runId: runB, status: 'completed' },
+      { version: 1, type: 'finish', runId: runB },
+    ];
+    return new Response(
+      frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
+      {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'snapshot',
+        },
+      },
+    );
+  };
+  const selectionWrites: string[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/viewed-leaf') && init?.method === 'PUT') {
+      // The write is accepted but never applied to the tree during the test:
+      // the GET the terminal pass evaluates was processed before the write,
+      // so no echo ever confirms the user's selection.
+      const { leafId } = JSON.parse(String(init.body)) as { leafId: string };
+      selectionWrites.push(leafId);
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith('/events')) return streamResponse();
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={{ ...serverTree }}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
+      >
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  // The wire carries an active run, so the poll loop is enabled; the stream
+  // settles the SDK while the canonical tree still calls the run active.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  });
+  // The user picks the older branch while the write is in flight.
+  const previousBranch = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Previous answer"]',
+  );
+  if (!previousBranch)
+    throw new Error('The Previous answer control is missing.');
+  if (previousBranch.disabled)
+    throw new Error('The Previous answer control is still disabled.');
+  await act(async () => {
+    previousBranch.click();
+    await Promise.resolve();
+  });
+  await vi.waitFor(
+    () => {
+      expect(selectionWrites).toContain(answerA);
+    },
+    { timeout: 3_000 },
+  );
+  expect(container.textContent).toContain('Answer A');
+  // The run terminalizes server-side; the next poll's terminal pass evaluates
+  // a tree whose viewedLeaf is still the regenerate sibling.
+  serverTree = {
+    ...serverTree,
+    messages: serverTree.messages.map((message) =>
+      message.id === answerB
+        ? { ...message, status: 'completed' as const, text: 'Answer B' }
+        : message,
+    ),
+    updatedAt: '2026-11-11T00:00:03.000Z',
+  };
+  // The terminal pass runs on the next poll; a focus event triggers one
+  // immediately instead of waiting out the 5 s calm cadence.
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+  });
+  // The selection must survive the import: pre-fix, the reconcile fell back
+  // to the stale canonical leaf and the branch picker snapped back to B.
+  expect(container.textContent).toContain('Answer A');
+  expect(container.textContent).not.toContain('Answer B');
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+}, 15000);
+
+it('surfaces the regenerate answer after a user branch selection', async () => {
+  // Task 0d regression for the other half of the design: a protected user
+  // selection must never block the mutation's own leaf. The user selects
+  // branch A (the write lands, echoes confirm), regenerates A, and the new
+  // sibling — auto-selected server-side — must become the visible head.
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const answerA = '33333333-3333-4333-8333-333333333333';
+  const answerB = '55555555-5555-4555-8555-555555555555';
+  const siblingId = '77777777-7777-4777-8777-777777777777';
+  const siblingRunId = '88888888-8888-4888-8888-888888888888';
+  const assistantMessage = (
+    id: string,
+    runId: string,
+    text: string,
+    status: 'running' | 'completed',
+    createdAt: string,
+  ) => ({
+    id,
+    role: 'assistant' as const,
+    parentId: userId,
+    runId,
+    text,
+    status,
+    reasoningSummary: null,
+    reasoningDurationMs: null,
+    feedback: null,
+    operations: [],
+    createdAt,
+  });
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'revise this clause',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      assistantMessage(
+        answerA,
+        '99999999-9999-4999-8999-999999999999',
+        'Answer A',
+        'completed',
+        '2026-11-11T00:00:01.000Z',
+      ),
+      assistantMessage(
+        answerB,
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'Answer B',
+        'completed',
+        '2026-11-11T00:00:02.000Z',
+      ),
+    ],
+    viewedLeafId: answerB,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:02.000Z',
+  };
+  const streamResponse = () =>
+    new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+      headers: {
+        'content-type': 'text/event-stream',
+        'x-lexon-stream-recovery-result': 'snapshot',
+      },
+    });
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/viewed-leaf') && init?.method === 'PUT') {
+      // The write lands normally: later echoes confirm the selection.
+      const { leafId } = JSON.parse(String(init.body)) as { leafId: string };
+      serverTree = { ...serverTree, viewedLeafId: leafId };
+      return new Response(null, { status: 204 });
+    }
+    if (
+      path.endsWith(`/messages/${answerA}/regenerate`) &&
+      init?.method === 'POST'
+    ) {
+      serverTree = {
+        ...serverTree,
+        messages: [
+          ...serverTree.messages,
+          assistantMessage(
+            siblingId,
+            siblingRunId,
+            '',
+            'running',
+            '2026-11-11T00:00:03.000Z',
+          ),
+        ],
+        viewedLeafId: siblingId,
+        updatedAt: '2026-11-11T00:00:03.000Z',
+      };
+      return Response.json(
+        {
+          chatId,
+          userMessageId: userId,
+          assistantMessageId: siblingId,
+          runId: siblingRunId,
+        },
+        { status: 201 },
+      );
+    }
+    if (path.endsWith('/events')) return streamResponse();
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  let regenerateA: (() => Promise<void>) | undefined;
+  function MutationProbe() {
+    const aui = useAui();
+    regenerateA = async () => {
+      await aui.thread.message({ id: answerA }).reload();
+    };
+    return null;
+  }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={{ ...serverTree }}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
+      >
+        <MutationProbe />
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  // The user selects branch A; the write lands and echoes confirm.
+  const previousBranch = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Previous answer"]',
+  );
+  if (!previousBranch)
+    throw new Error('The Previous answer control is missing.');
+  await act(async () => {
+    previousBranch.click();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(container.textContent).toContain('Answer A');
+  // Regenerating the selected answer must surface the new sibling even though
+  // the selection lifecycle protected branch A a moment ago.
+  await act(async () => {
+    void regenerateA!().catch(() => undefined);
+  });
+  // The regenerate stream never closes in this harness; give the terminal
+  // pass time to evaluate the canonical auto-selected leaf.
+  serverTree = {
+    ...serverTree,
+    messages: serverTree.messages.map((message) =>
+      message.id === siblingId
+        ? { ...message, status: 'completed' as const, text: 'Answer A2' }
+        : message,
+    ),
+    updatedAt: '2026-11-11T00:00:04.000Z',
+  };
+  await vi.waitFor(
+    () => {
+      expect(container.textContent).toContain('Answer A2');
+    },
+    { timeout: 8_000, interval: 200 },
+  );
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+}, 15000);

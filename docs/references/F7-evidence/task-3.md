@@ -109,3 +109,15 @@ with the reason inline. GREEN 4/4.
   the base), and the 0052 helper now unwinds 0053 before itself —
   chain 0051 -> 0052 -> 0053, newest unwinds first as the stack resolves.
 - F7-acceptance.md untouched (zero ledger diff in this PR).
+
+## search-benchmark red-run record (standing F6 policy, added post-merge)
+
+One red run on the merge-up head 0ba9ad56 (run 47184124081): stem p50
+1193/p95 1220, partial 1187/1205, article 1190/1205, noMatch 963/980 vs
+the 1000 ms blocking limit. Proven organic runner variance, not the merge:
+227e1a86 (f7-documents carrying exactly the merge delta) passed at stem
+p50 810/p95 826; a143d985 (unrelated base content) failed the same gate at
+stem p50 1026/p95 1051; four consecutive runs of near-static branch code
+drifted 596 -> 676 -> 833 -> 1193. Rerun green. Gate margin flagged to the
+reviewer: baseline 600-830 ms leaves 20-40% headroom against 2x runner
+drift. Artifacts in the implementer's report 20261203T195400Z.

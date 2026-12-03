@@ -45,6 +45,13 @@ export interface LexonChatTransportOptions {
   /** The chat runtime store owns the selected leaf; the transport only reads it. */
   readonly getSelectedLeafId?: () => string | null;
   readonly setSelectedLeafId?: (leafId: string | null) => void;
+  /**
+   * Ends the leaf selection's pending protection when a mutation starts:
+   * the server's auto-selected mutation leaf becomes the newer intent, so
+   * the pre-mutation selection must stop fighting it. The post-commit
+   * adoption of the mutation leaf re-protects the new selection.
+   */
+  readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
   readonly initialRunId?: string;
   readonly fetch?: typeof fetch;
@@ -209,6 +216,7 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
         const messageId = request.messageId ?? selectedLeafId;
         if (!messageId)
           throw new Error('The selected server answer is missing.');
+        this.options.releaseSelectedLeaf?.();
         const regenerateRequestId = crypto.randomUUID();
         let mutation: ChatMutationResult;
         try {
@@ -249,6 +257,7 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           .join('');
         const edit = user.metadata?.chatOperation;
         const parentMessageId = await this.waitForSelection();
+        this.options.releaseSelectedLeaf?.();
         let mutation: ChatMutationResult;
         try {
           mutation =
