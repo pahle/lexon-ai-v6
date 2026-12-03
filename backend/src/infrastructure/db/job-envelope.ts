@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import type { TenantSession } from './tenant-session.js';
 
-export type JobQueue = 'ai-interactive' | 'ai-batch';
+export type JobQueue = 'ai-interactive' | 'ai-batch' | 'document';
 
 export function isJobQueue(value: unknown): value is JobQueue {
-  return value === 'ai-interactive' || value === 'ai-batch';
+  return (
+    value === 'ai-interactive' || value === 'ai-batch' || value === 'document'
+  );
 }
 
 const contextSchema = z.strictObject({
@@ -57,6 +59,22 @@ export const JobEnvelopeSchema = z.discriminatedUnion('type', [
       phase: z.enum(['grace', 'purge_db', 'purge_valkey']).optional(),
     }),
   }),
+  // F7: one document version per processing job; the worker pipeline scans,
+  // validates, extracts, and chunks it. Cleanup drives physical object and
+  // row removal after deletion. `document.reconcile.v1` is deliberately not
+  // tenant-routed in v1 — the worker schedules reconciliation locally.
+  z.strictObject({
+    outboxId: z.uuid(),
+    type: z.literal('document.process.v1'),
+    ctx: runContextSchema,
+    payload: z.strictObject({ documentVersionId: z.uuid() }),
+  }),
+  z.strictObject({
+    outboxId: z.uuid(),
+    type: z.literal('document.cleanup.v1'),
+    ctx: runContextSchema,
+    payload: z.strictObject({ documentId: z.uuid() }),
+  }),
 ]);
 export type JobEnvelope = Readonly<
   | {
@@ -89,6 +107,18 @@ export type JobEnvelope = Readonly<
         chatId: string;
         phase?: 'grace' | 'purge_db' | 'purge_valkey';
       }>;
+    }
+  | {
+      outboxId: string;
+      type: 'document.process.v1';
+      ctx: Readonly<{ orgId: string; userId: string }>;
+      payload: Readonly<{ documentVersionId: string }>;
+    }
+  | {
+      outboxId: string;
+      type: 'document.cleanup.v1';
+      ctx: Readonly<{ orgId: string; userId: string }>;
+      payload: Readonly<{ documentId: string }>;
     }
 >;
 
