@@ -27,6 +27,20 @@ const OPTIONAL_VALKEY_PURPOSES = [
   'other',
   'health',
 ];
+// The chat-load api service inherits its healthcheck from docker-compose.yml:
+// one probing container (the api probes itself at 127.0.0.1:3001/api/health),
+// interval 5s, timeout 3s. Docker never overlaps probes within a container —
+// a probe runs to completion or client timeout before the next interval
+// tick — so concurrent health Valkey clients are abandoned probes whose
+// server-side handler outlives the 3s client timeout. The cap counts one
+// in-flight handler per elapsed interval window plus one margin:
+// ceil(3/5)+1 = 2 per probing container.
+const HEALTH_PROBING_CONTAINERS = 1;
+const HEALTHCHECK_INTERVAL_MS = 5_000;
+const HEALTHCHECK_TIMEOUT_MS = 3_000;
+const HEALTH_PROBE_CAP =
+  HEALTH_PROBING_CONTAINERS *
+  (Math.ceil(HEALTHCHECK_TIMEOUT_MS / HEALTHCHECK_INTERVAL_MS) + 1);
 
 function invalid(bound) {
   throw new ChatLoadEvidenceError(bound);
@@ -95,6 +109,7 @@ function compareValkeyPurposeCounts(
   baseline,
   activeReaderCount = baseline.reader,
   bound,
+  healthLimit,
 ) {
   valkeyPurposeCounts(value, bound);
   // A transient optional purpose at zero count may be absent from a sample
@@ -115,10 +130,7 @@ function compareValkeyPurposeCounts(
     if (purpose === 'reader') {
       equal(value.reader, activeReaderCount, `${bound}.reader`);
     } else if (purpose === 'health') {
-      // The Compose healthcheck probes /api/health every 5 s and each
-      // probe opens a transient unnamed Valkey client, so a sample may
-      // catch one client above the observed warm peak.
-      if (value.health > baseline.health + 1) invalid(`${bound}.health`);
+      if (value.health > healthLimit) invalid(`${bound}.health`);
     } else equal(value[purpose], baseline[purpose], `${bound}.${purpose}`);
   }
 }
@@ -366,6 +378,7 @@ function validateAndBuild(observations) {
       warmValkeyCounts,
       oneSubscriberBaseline.readerConnections,
       `${bound}.valkeyClientsByPurpose`,
+      HEALTH_PROBE_CAP,
     );
     // The plateau holds every admitted stream until close-runs — any close
     // counter change during it means a shed, the property the old
@@ -384,6 +397,14 @@ function validateAndBuild(observations) {
       );
     }
   }
+  // Leak check: transient probe overlap settles back down, a Valkey
+  // connection leak from the health path does not — the count at the
+  // plateau end may not exceed the warm baseline by more than one probe.
+  if (
+    plateauSamples.at(-1).valkeyClientsByPurpose.health >
+    warmValkeyCounts.health + 1
+  )
+    invalid('plateauFinal.valkeyClientsByPurpose.health');
   const plateauDurationMs =
     plateauSamples.at(-1).elapsedMs - plateauSamples[0].elapsedMs;
   if (plateauDurationMs < 30_000) invalid('plateauDurationMs>=30000');
@@ -473,6 +494,7 @@ function validateAndBuild(observations) {
     warmValkeyCounts,
     undefined,
     'teardown.valkeyClientsByPurpose',
+    warmValkeyCounts.health + 1,
   );
 
   const latency = record(

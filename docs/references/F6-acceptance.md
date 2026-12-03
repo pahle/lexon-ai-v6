@@ -2350,3 +2350,40 @@ finally AFTER the handler commits 'cancelled' durably, so observing
 contended -> busy outcome (the CI flake class). Fix implemented: after the
 cancelled wait, poll permit keys for the org until zero; evidence logging
 of heldAtCancelledObservations + releaseWaitsMs. Verification running.
+
+## Checkpoint 40 — health-count validation redesign (2026-12-03T15:30Z)
+
+Reviewer directive 074953Z — the health bound exists to catch a Valkey
+connection LEAK from the health path; transient overlap is not a leak:
+
+1. PER-SAMPLE DESIGN CAP implemented in chat-load-evidence.mjs: health <=
+   probingContainers x (ceil(timeout/interval)+1) = 1 x (ceil(3/5)+1) = 2.
+   Facts: the api healthcheck (docker-compose.yml, inherited by the load
+   compose) probes 127.0.0.1:3001/api/health from inside the api container —
+   ONE probing container — interval 5s timeout 3s. Docker never overlaps
+   probes within a container (a probe runs to completion or client timeout
+   before the next interval tick), so concurrent health clients are
+   abandoned probes whose server-side handler outlives the 3s client
+   timeout.
+2. LEAK CHECK implemented: health at the final plateau sample and at
+   teardown <= warm baseline peak + 1 — overlap settles, a leak does not.
+3. Validator unit tests RED-first then GREEN (60/60): overlap within cap
+   passes regardless of warm peak; a single over-cap sample rejects; a
+   monotonic climb still elevated at plateau end rejects as a leak;
+   teardown above baseline+1 rejects.
+4. PRODUCT NOTE — CONFIRMED connection churn, F20 follow-up hardening (do
+   not change now): /api/health opens FRESH unnamed Valkey connections per
+   probe — HealthController.ready -> HealthIndicators.check('api')
+   (backend/src/infrastructure/telemetry/health-indicators.ts:39) ->
+   ports.valkey() wired in backend/src/bootstrap/runtime-providers.ts:42-48
+   -> checkValkeyPolicy (backend/src/infrastructure/queue/valkey-policy.ts:22)
+   constructs new ioredis clients via connect() (valkey-policy.ts:15-21)
+   for each distinct target URL per probe, disconnecting client-side in
+   finally. Every 5s per container: up to 3 connect+AUTH+ping+CONFIG+close
+   cycles; server-side close lags under load, which is exactly the overlap
+   the cap now tolerates. F20 hardening candidate: reuse a shared named
+   client or a cheap ping-only path.
+
+MERGE-UP: origin/f6-projects (09564aac, includes #133) merged into
+f6-s2-hardening; cosmetic move of test.beforeAll below the imports in
+ai-hop-latency.spec.ts per reviewer note.
