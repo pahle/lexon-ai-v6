@@ -3,6 +3,7 @@ import {
   parseJobEnvelope,
   type JobEnvelope,
 } from '../../src/modules/platform/index.js';
+import { isJobQueue } from '../../src/infrastructure/db/index.js';
 const valid: JobEnvelope = {
   outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001',
   type: 'platform.noop.v1',
@@ -76,4 +77,46 @@ it('validates versioned run step envelopes with K3 tenant context only', () => {
       payload: { ...step.payload, sequence: Number.MAX_SAFE_INTEGER + 1 },
     }),
   ).toThrow('Invalid job envelope');
+});
+
+it('round-trips the document processing and cleanup envelopes with tenant context', () => {
+  const documentVersionId = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000010';
+  const process = parseJobEnvelope({
+    outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000011',
+    type: 'document.process.v1',
+    ctx: { orgId: valid.ctx.orgId, userId: valid.ctx.userId },
+    payload: { documentVersionId },
+  });
+  expect(process.type).toBe('document.process.v1');
+  expect(process.payload).toEqual({ documentVersionId });
+  const cleanup = parseJobEnvelope({
+    outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000012',
+    type: 'document.cleanup.v1',
+    ctx: { orgId: valid.ctx.orgId, userId: valid.ctx.userId },
+    payload: { documentId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000013' },
+  });
+  expect(cleanup.type).toBe('document.cleanup.v1');
+  for (const bad of [
+    { type: 'document.process.v1', payload: {} },
+    { type: 'document.process.v1', payload: { documentVersionId: 'bad' } },
+    {
+      type: 'document.process.v1',
+      payload: { documentVersionId, objectKey: 'secret' },
+    },
+    { type: 'document.cleanup.v1', payload: { documentId: 'bad' } },
+  ])
+    expect(() =>
+      parseJobEnvelope({
+        outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000014',
+        ctx: { orgId: valid.ctx.orgId, userId: valid.ctx.userId },
+        ...bad,
+      } as never),
+    ).toThrow(/^Invalid job envelope$/);
+});
+
+it('accepts document as a job queue without changing the AI queue vocabulary', () => {
+  expect(isJobQueue('document')).toBe(true);
+  expect(isJobQueue('ai-interactive')).toBe(true);
+  expect(isJobQueue('ai-batch')).toBe(true);
+  expect(isJobQueue('other')).toBe(false);
 });

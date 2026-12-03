@@ -264,3 +264,13 @@ Duplicate stop-assassination comment merged: the mechanism is explained once
 at the stop guard; the import bail cross-references it. Reviewer note:
 `document_processingheartbeat` plan typo corrected to
 `document_processing_heartbeat`.
+
+## Checkpoint 18 — task 2 contracts implemented; gates in flight (worktree /tmp/lexon-t2)
+
+RESUME STATE (post-compaction protocol: re-verify everything with git/gh):
+
+- #140 merge cc111ac4: compose-e2e (3/3) FAILED with documented F6 flake signature "clock.runFor: Target page, context or browser has been closed" (brand-visual-chats-settings "toast after a saved profile"); F6-acceptance ledger lines ~764-777 document same signature 3x = runner-contention target teardown, external to flow. PROOF merge is innocent: `git diff 6d9bfc90 cc111ac4 -- backend/src frontend/src shared/src infra docker-compose.yml` = EMPTY (runtime byte-identical to green #139 head). Triggered `gh run rerun 47156980362 --failed` — rerun IN FLIGHT. When green: reviewer merges #140.
+- #141 task 0b (62269650): CI in flight, no failures seen.
+- Task 2 (branch f7-t2-document-contracts, worktree /tmp/lexon-t2): IMPLEMENTED — shared/src/documents.ts (media types, 18 reason codes, statuses, stages, upload session input with 20-file/50MiB/500MiB boundaries + duplicate refine + sha256 hex, session/summary/detail/version/page/query/rename/retry contracts), index export, JobQueue+document, QUEUE_NAMES+document, envelope document.process.v1 {documentVersionId} + document.cleanup.v1 {documentId}, 11 document audit events (ids/counts/reasons only). queue-consumer needed NO change (registration is QUEUE_NAMES-driven; no handler per plan). RED proven: shared contracts (module missing), envelope 2 tests, audit 2 tests. GREEN: contracts 138/138, envelope+audit+registry+job-contracts 19/19. Design decisions to disclose in report: DocumentDetailSchema aliases Summary (shape identical in v1); originalFileName optional on version summary; stage enum scan/validate/extract/chunk; audit outcomes (refused/failure/success mapping).
+- IN FLIGHT: full backend-unit suite + format/lint/typecheck (shell t2gates).
+- NEXT: gates green → commit explicit paths → push → PR into f7-documents → then write COMBINED report (#140 merge+flake rerun, #141 task 0b, #T2) → notify. Integration tests queue.spec/ai-queue-routing run in CI (need Valkey).

@@ -543,6 +543,147 @@ const chatShareRevoked = z.strictObject({
   subjectUserId: UuidSchema,
   metadata: z.strictObject({ chatId: UuidSchema }),
 });
+// F7 document events (spec §10): metadata carries ids, sizes, version
+// numbers, reason codes, and counts only — never names, object keys, text,
+// checksums, or parser messages.
+const documentReason = z.enum([
+  'unsupported_type',
+  'file_too_large',
+  'batch_too_large',
+  'too_many_files',
+  'size_mismatch',
+  'magic_mismatch',
+  'checksum_mismatch',
+  'scan_unavailable',
+  'malware_detected',
+  'invalid_pdf',
+  'invalid_docx',
+  'password_protected',
+  'archive_limits',
+  'xml_forbidden',
+  'page_limit',
+  'parser_timeout',
+  'parser_memory',
+  'processing_unavailable',
+]);
+const documentBase = {
+  ...base,
+  orgId: UuidSchema,
+  actorUserId: UuidSchema.optional(),
+};
+const documentUploaded = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.uploaded.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    versionNumber: z.number().int().positive().safe(),
+    sizeBytes: z.number().int().positive().safe(),
+  }),
+});
+const documentUploadRefused = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.upload_refused.v1'),
+  outcome: z.literal('refused'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    reason: documentReason,
+  }),
+});
+const documentBlocked = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.blocked.v1'),
+  outcome: z.literal('failure'),
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    reason: documentReason,
+  }),
+});
+const documentProcessingFailed = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.processing_failed.v1'),
+  outcome: z.literal('failure'),
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    reason: documentReason,
+  }),
+});
+const documentVersionCreated = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.version_created.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    versionNumber: z.number().int().positive().safe(),
+  }),
+});
+const documentRenamed = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.renamed.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+  }),
+});
+const documentDownloaded = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.downloaded.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+  }),
+});
+const documentViewed = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.viewed.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  sessionId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+  }),
+});
+const documentDeleted = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.deleted.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    versionCount: z.number().int().nonnegative().safe(),
+  }),
+});
+const documentDekCreated = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.dek_created.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({ dekId: UuidSchema }),
+});
+const documentKekRewrapped = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.kek_rewrapped.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({ dekId: UuidSchema }),
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -588,6 +729,17 @@ export const AuditEventSchema = z.union([
   projectDeleted,
   chatShared,
   chatShareRevoked,
+  documentUploaded,
+  documentUploadRefused,
+  documentBlocked,
+  documentProcessingFailed,
+  documentVersionCreated,
+  documentRenamed,
+  documentDownloaded,
+  documentViewed,
+  documentDeleted,
+  documentDekCreated,
+  documentKekRewrapped,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };
