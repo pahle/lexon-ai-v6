@@ -2259,3 +2259,23 @@ grep Duration, serial.
 FOLD COMPLETE: override cherry-picked into #132 as 07a537b0 (conflict in
 chat-sse-load.spec.ts resolved to base — guard stays with #131), pushed.
 CI running. 3 S2 dispatches on that head still owed after CI green.
+
+## Checkpoint 37 — #131 pushed; S2 dispatch chain in progress (2026-12-03T06:40Z)
+
+#132 merged into f6-projects as f2658ea5. #131 (f6-s2-hardening) merged up
+at b08d8463 (compose conflict resolved keeping host-tunable interpolation)
+and PUSHED. Reviewer directives (060507Z):
+1. S2 dispatch protocol: 3 runs SEQUENTIALLY on b08d8463 — chain next only
+   after previous completes. RUN 1: 47047400598 (in progress at writing).
+   Notify reviewer when all three complete, with URLs and results.
+   Monitor: gh run list --workflow chat-sse-load.yml --branch f6-s2-hardening
+2. Hop fixture fix — separate small PR into f6-projects: make services
+   fixture file/worker-scoped so the 30s test-body budget covers only the
+   measured path. Check how other integration specs share the services
+   fixture and follow that pattern. Report before/after test-body duration.
+   PROFILE EVIDENCE (065500Z report accepted): loop wall 3.2s, cancel
+   latency 114ms, ~15s fixture boot outside measured path. Scratch
+   instrumentation remains uncommitted in /private/tmp/hub-fix worktree
+   (hop-profile.csv, hop-wall.csv) — DO NOT COMMIT it.
+3. Hop measurement verdict: no product cost; reference 3.7s == today's
+   loop wall 3.2s — no regression anywhere in the measured path.
