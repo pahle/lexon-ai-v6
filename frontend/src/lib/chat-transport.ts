@@ -201,10 +201,14 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
         const messageId = request.messageId ?? selectedLeafId;
         if (!messageId)
           throw new Error('The selected server answer is missing.');
-        const mutation = await this.client.regenerate(request.chatId, {
-          messageId: UuidSchema.parse(messageId),
-          requestId: crypto.randomUUID(),
-        });
+        const mutation = await this.client.regenerate(
+          request.chatId,
+          {
+            messageId: UuidSchema.parse(messageId),
+            requestId: crypto.randomUUID(),
+          },
+          request.abortSignal,
+        );
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       } else {
@@ -225,19 +229,27 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
         const parentMessageId = await this.waitForSelection();
         const mutation =
           edit?.type === 'edit'
-            ? await this.client.edit(request.chatId, {
-                messageId: UuidSchema.parse(edit.sourceId),
-                newMessageId: UuidSchema.parse(user.id),
-                text,
-                effort: this.effort,
-              })
-            : await (async () => {
-                return this.client.send(request.chatId, {
-                  userMessageId: UuidSchema.parse(user.id),
-                  parentMessageId,
+            ? await this.client.edit(
+                request.chatId,
+                {
+                  messageId: UuidSchema.parse(edit.sourceId),
+                  newMessageId: UuidSchema.parse(user.id),
                   text,
                   effort: this.effort,
-                });
+                },
+                request.abortSignal,
+              )
+            : await (async () => {
+                return this.client.send(
+                  request.chatId,
+                  {
+                    userMessageId: UuidSchema.parse(user.id),
+                    parentMessageId,
+                    text,
+                    effort: this.effort,
+                  },
+                  request.abortSignal,
+                );
               })();
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);

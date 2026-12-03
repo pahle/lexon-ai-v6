@@ -617,17 +617,16 @@ function ChatRuntimeSession({
           });
           return { etag: result.etag };
         }
-        // An edit, send, or regenerate whose mutation has not resolved yet
-        // arms no run, so the supersede guard above cannot see it — but it
-        // has already truncated or extended the host array, and importing
-        // this pass's canonical path erases it wholesale (chat-thread:452
-        // on run 46935547519: the edit never rendered). Key on the
-        // transport's exact in-flight window only: the SDK status must NOT
-        // gate this bail, because the terminal pass exists precisely for
-        // the streams that never settle — bailing on a streaming status
-        // starves the canonical import forever ('Thinking' never becomes
-        // the answer). Bailing on the flag is self-healing: the
-        // submission's own terminal pass reconciles once it arms.
+        // The un-armed submission the stop guard above protected still
+        // arms no run, so the supersede guard cannot see it — the same
+        // assassination mechanism documented at the stop, through the
+        // import instead of the stop. Key on the transport's exact
+        // in-flight window only: the SDK status must NOT gate this bail,
+        // because the terminal pass exists precisely for the streams that
+        // never settle — bailing on a streaming status starves the
+        // canonical import forever ('Thinking' never becomes the answer).
+        // Bailing on the flag is self-healing: the submission's own
+        // terminal pass reconciles once it arms.
         if (transport.hasInFlightSubmission) {
           debugTreePoll('inFlightSubmission', {
             status: chatStatusRef.current,

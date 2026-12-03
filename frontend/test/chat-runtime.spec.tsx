@@ -907,6 +907,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   // The edit POST hangs so its run never arms before the terminal pass
   // completes — reproducing the CI clobber window.
   let releaseEditPost: (() => void) | undefined;
+  let editPostInit: RequestInit | undefined;
   const editPostGate = new Promise<void>((resolve) => {
     releaseEditPost = resolve;
   });
@@ -928,6 +929,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
     if (path.endsWith('/edit') && init?.method === 'POST') {
       // Edit submission: hang until released so its run never arms before
       // the terminal pass completes — the CI clobber window.
+      editPostInit = init;
       await editPostGate;
       return Response.json(
         {
@@ -1086,6 +1088,15 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   // replaced the whole host array with the canonical pre-edit path and
   // erased it (chat-thread:452 on run 46935547519).
   expect(container.textContent).toContain('revised question');
+  // Stop-assassination regression (F6 carry-over): the terminal pass DID
+  // reach its stop step mid-edit, but `chat.stop()` must not have fired —
+  // it aborts the SDK's pending message preparations, which would have
+  // aborted this POST's threaded signal and killed the edit into
+  // status:error. The in-flight submission guard is the only reason the
+  // edit survived to be released here.
+  expect(editPostInit).toBeDefined();
+  expect(editPostInit?.signal).toBeDefined();
+  expect(editPostInit?.signal?.aborted).toBe(false);
   releaseEditPost!();
   await act(async () => root.unmount());
   vi.unstubAllGlobals();

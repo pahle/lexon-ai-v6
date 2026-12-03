@@ -9,6 +9,7 @@ import {
   QueueConsumer,
   CancelSignals,
   checkValkeyPolicy,
+  closeValkeyPolicyClients,
   RunStreams,
 } from '../infrastructure/queue/index.js';
 import { StoragePort } from '../infrastructure/storage/index.js';
@@ -158,6 +159,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     await this.streamHub?.close();
     await this.producer?.close();
     await this.storage?.close();
+    await closeValkeyPolicyClients();
     await this.db.close();
     this.logger.info({ event: 'runtime_stopped' });
   }

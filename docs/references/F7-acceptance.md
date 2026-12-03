@@ -226,3 +226,41 @@ disposition on both, `eng`/`unknown` language heuristic,
 `to_tsvector('english', text)`, 2s→10s polling only while nonterminal,
 `upload_as_new_version` naming, quarantine key format, exact archive/page
 limits, highest-ready-version concurrency rule, cleanup outbox on delete.
+
+## Task 0 — F6 carry-over evidence (branch f7-t0-carryovers)
+
+**RED evidence:**
+
+1. `pnpm vitest run --project frontend frontend/test/chat-transport.spec.tsx -t "clears the in-flight submission flag"` — FAILED pre-fix at the
+   `hasInFlightSubmission` waitFor: flag stayed `true` after the caller
+   aborted while the mutation POST never settled (the deadlock window).
+2. `pnpm vitest run --project backend-unit backend/test/unit/valkey-policy.spec.ts` — 3 new tests FAILED pre-fix:
+   memoized-reuse (factory re-constructed per probe), lifecycle close
+   (`closeValkeyPolicyClients` missing), failed-entry replacement.
+3. Before/after connection counts (factory constructions = TCP connections
+   for the production default factory): BEFORE — 3 probes × 3 distinct
+   targets = 9 connections; AFTER — 3 probes × 3 targets = 3 connections
+   steady-state (1 per target, reused). The unit test asserts the exact
+   counts (3 after first probe, unchanged after repeated probes).
+
+**GREEN evidence:** same commands pass — transport spec 41/41,
+valkey-policy spec 11/11. Runtime regression `does not clobber an un-armed
+submission racing the canonical terminal import` strengthened (not weakened):
+added assertions that the in-flight edit POST's threaded abort signal exists
+and is never aborted through the terminal pass — proving `chat.stop()` did
+not assassinate it.
+
+**Design notes:** mutation POSTs now carry the caller's abort signal
+(requestJson composes it with the 10s timeout via `AbortSignal.any`), so an
+aborted submission's in-flight flag clears at abort rather than at POST
+settlement. The runtime's existing in-flight stop guard is what keeps
+`chat.stop()` from firing in that window; the regression test now locks it.
+Valkey health clients are memoized per factory+target; probe-throwing
+clients are evicted (never memoized failure); `closeValkeyPolicyClients()`
+is wired into `RuntimeLifecycle.onModuleDestroy` before db close. The
+pre-existing test asserting per-probe disconnects was updated to assert the
+new lifecycle-close semantics (equal strictness, behavior-change intent).
+Duplicate stop-assassination comment merged: the mechanism is explained once
+at the stop guard; the import bail cross-references it. Reviewer note:
+`document_processingheartbeat` plan typo corrected to
+`document_processing_heartbeat`.
