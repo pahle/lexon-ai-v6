@@ -2001,3 +2001,75 @@ IMPLEMENTATION (per reviewer 030024Z, option a — no product env read):
 VALIDATION PLAN: RED locally without the override (expect the guard
 naming a terminalized held run), then GREEN with it; 3 consecutive green
 CI dispatches after push (reviewer 012144Z).
+
+## Checkpoint 27 — S2 mechanism empirically proven in DB timeline (2026-12-03T04:15Z)
+
+LOCAL EXPERIMENT (LEXON_MODEL_CALL_TIMEOUT_MS=45000, /private/tmp/s2-rebase,
+poller capture /tmp/s2-run-poller2.log):
+
+- Both held runs ([runtime-proof:hold] load owner 1/2, created epoch%100000
+  70873) flipped to status=failed error_code=AI_PROVIDER_UNAVAILABLE at
+  epoch 70918 — exactly createRun+45s, matching the compressed timeout to
+  the second. AI_PROVIDER_UNAVAILABLE is the executor's timeout outcome
+  safeCode. INJECTION PROVEN LIVE end-to-end.
+- The simultaneously created auxiliary run (a scripted first-turn run, not
+  a hold type) stayed running until the held runs failed, then completed —
+  evidence the two held generations saturate the worker's step-execution
+  slots for their whole hold.
+- Earlier T=30000 experiments: runs never terminalized — deadline at
+  createRun+30 fires BEFORE release-prefix (~createRun+33 locally because
+  k6 boot dominates setup), i.e. before the scripted generation registers
+  its abort listener (the listener is registered only after the prefix
+  yield). An abort fired before listener registration is silently missed
+  (addEventListener on an already-aborted signal never fires), so the
+  generation hangs at suffixGate until close-runs. Harness fidelity gap,
+  not product behavior — real provider streams observe aborts at yield
+  points. CI never hits it because the 60s deadline always lands long
+  after release-prefix (CI setup ~28-32s, release-prefix ~+1s into the
+  plateau, deadline at plateau+28-31).
+- Faithful 60s local run also passed: measured hold createRun→completed
+  is ~66s but close-runs lands at ~64s and setup variance puts the 60s
+  deadline at/after the plateau end, so no terminalization — the faithful
+  repro is marginal locally, which is why the compressed timeout is the
+  reliable local RED vehicle.
+
+OPEN QUESTION (decided by the in-flight run): whether the failed runs'
+streams close mid-plateau via executor finish frames (closeReasons
+invariant failure) or stay open until close-runs.
+
+## Checkpoint 28 — executor-side chain proven working; break is hub-side (2026-12-03T04:30Z)
+
+REVIEWER 041643Z ORDER: (1) product bug first — deadline-failed run must
+end its streams; integration RED + TDD fix; notify at RED. (2) abort-before-
+listener-registration audit in product + harness fix. (3) override lands as
+harness hardening. (4) re-read CI artifact + 3 dispatches.
+
+INTEGRATION RED STATE (ai-execution.spec.ts tail, test 'a run failed by the
+model-call deadline terminates its run-event stream'):
+
+- Harness: setup() accepts modelCallTimeoutMs + streams + gateway;
+  RunStreams authority pattern copied from line ~2128; hung generation
+  yields metadata+text then waits on abort with signal.aborted pre-check.
+- RESULT: frames ARE ALL WRITTEN correctly — full valkey sequence:
+  reset, start, status:running, start-step, text-start, text-delta,
+  text-end, finish-step, status:failed, error:AI_PROVIDER_UNAVAILABLE,
+  finish. Executor-side chain WORKS for this scenario. My first assertion
+  was wrong about exact shape (error frame sits between status and finish;
+  matches hub terminalSnapshot shape status+error+finish).
+- Debug console.log('STREAM EVENTS'...) still in the test — remove later.
+
+CRITICAL EVIDENCE RE-READ: sequenceAfter [6,6] in the load evidence is
+measured at PLATEAU START (chat-sse-load.spec.ts:775, before the 32s
+plateau loop), i.e. BEFORE the deadline fires — it says nothing about
+post-failure frames. 6 events = exactly the pre-plateau frames (reset,
+start, status, start-step, text-start, text-delta). Whether terminal
+frames are written in the load scenario is UNKNOWN from evidence.
+
+NEXT: hub-level RED — template at ai-execution.spec.ts:3228-3433
+(hub.subscribe with frame-recording sink; SseStreamReader; fallback via
+runs.authorizedChatSnapshot; waitForSse helper at line 3440). Assert sink
+close + terminal frames after deadline-failure. If frames exist in valkey
+but sink never closes, break is inside StreamHub processing for failed
+runs. OPEN: k6 streams in load test never close though — so either hub
+mishandles finish for failed runs, or frames missing in worker-driven
+(BullMQ) vs direct-execute scenario.

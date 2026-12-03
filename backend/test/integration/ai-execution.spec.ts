@@ -7994,3 +7994,101 @@ test('length continuation uses the same profile route and commits each generatio
     await ai.close();
   }
 });
+
+test('a run failed by the model-call deadline terminates its run-event stream', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const steps = new AiStepRepository();
+  const streams = new RunStreams({
+    url: services.valkey.streamsUrl,
+    prefix: services.queuePrefix,
+    authority: {
+      authorizeActive: (claim) =>
+        ai.database.withTenant(
+          { orgId: claim.orgId, userId: claim.userId },
+          (tx) => steps.streamActiveProof(tx, claim),
+        ),
+      authorizeTerminal: (claim) =>
+        ai.database.withTenant(
+          { orgId: claim.orgId, userId: claim.userId },
+          (tx) => steps.streamTerminalProof(tx, claim),
+        ),
+      authorizeCommitted: (claim, events) =>
+        ai.database.withTenant(
+          { orgId: claim.orgId, userId: claim.userId },
+          (tx) => steps.streamCommittedProof(tx, claim, events),
+        ),
+      reconcile: async (entries) =>
+        Promise.all(
+          entries.map(async ({ runId, orgId, userId }) => {
+            const result = await ai.database.withTenant(
+              { orgId, userId },
+              (tx) =>
+                new AiRunRepository().streamRegistryState(tx, runId, userId),
+            );
+            return result.state === 'terminal'
+              ? { runId, state: 'terminal' as const, claim: result.claim }
+              : { runId, state: result.state };
+          }),
+        ),
+    },
+  });
+  const inspector = new Redis(services.valkey.streamsUrl);
+  try {
+    // A hung generation that honors aborts the way a real provider stream
+    // does: the reject fires even when the signal aborted before listener
+    // registration. The executor deadline must end this call.
+    const gateway: ModelGateway = {
+      generate(input) {
+        return (async function* () {
+          yield {
+            type: 'metadata' as const,
+            generationId: 'hung-generation',
+            provider: 'lexon-test',
+          };
+          yield { type: 'text' as const, text: 'partial' };
+          await new Promise((_, reject) => {
+            if (input.signal.aborted) {
+              reject(new Error('aborted'));
+              return;
+            }
+            input.signal.addEventListener(
+              'abort',
+              () => reject(new Error('aborted')),
+              { once: true },
+            );
+          });
+        })();
+      },
+    };
+    const h = await setup(ai, [], {
+      gateway,
+      streams,
+      modelCallTimeoutMs: 500,
+    });
+    await h.executor.execute(job(h.runId, h.tenant, 1, 1, 'run.start.v1'), {
+      signal: new AbortController().signal,
+    });
+    expect(
+      await ai.withTenant(0, (tx) => h.runs.find(tx, h.runId)),
+    ).toMatchObject({ status: 'failed', errorCode: 'AI_PROVIDER_UNAVAILABLE' });
+    const events = (
+      await inspector.xrange(
+        `${services.queuePrefix}:{run-streams}:${h.runId}:events`,
+        '-',
+        '+',
+      )
+    ).map(([, fields]) => JSON.parse(fields[1]!));
+    // The stream must end the way it does for a completed run: a terminal
+    // status frame followed by finish, so the hub closes every subscriber
+    // instead of leaving the answer open forever.
+    console.log('STREAM EVENTS:', JSON.stringify(events));
+    expect(events.at(-2)).toMatchObject({ type: 'status', status: 'failed' });
+    expect(events.at(-1)).toMatchObject({ type: 'finish' });
+  } finally {
+    inspector.disconnect();
+    await streams.close();
+    await ai.close();
+  }
+});
