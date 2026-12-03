@@ -12,6 +12,12 @@ import {
   OBJECT_TAG_LENGTH,
 } from '../../src/infrastructure/storage/object-format.js';
 
+function flipByte(bytes: Uint8Array, index: number): void {
+  const current = bytes[index];
+  if (current === undefined) throw new Error('tamper index out of range');
+  bytes[index] = current ^ 1;
+}
+
 const dek = Buffer.alloc(32, 7);
 const dekId = Buffer.alloc(16, 1);
 const objectId = Buffer.alloc(16, 2);
@@ -52,13 +58,13 @@ describe('object header', () => {
   it('rejects malformed headers before any decryption', () => {
     expect(() => parseObjectHeader(new Uint8Array(10))).toThrow();
     const bad = new Uint8Array(header());
-    bad[72] ^= 1; // header length field
+    flipByte(bad, 72); // header length field
     expect(() => parseObjectHeader(bad)).toThrow();
     const badMagic = new Uint8Array(header());
-    badMagic[0] ^= 1;
+    flipByte(badMagic, 0);
     expect(() => parseObjectHeader(badMagic)).toThrow();
     const badVersion = new Uint8Array(header());
-    badVersion[9] ^= 1; // version low byte
+    flipByte(badVersion, 9); // version low byte
     expect(() => parseObjectHeader(badVersion)).toThrow();
     const zeroCount = new Uint8Array(header());
     zeroCount[69] = 0; // segmentCount low byte -> 0
@@ -202,7 +208,7 @@ describe('segment encryption', () => {
       const hdr = cryptoHeader();
       const sealed = seal(0, true, hdr);
       const tampered = new Uint8Array(hdr);
-      tampered[byteIndex] ^= 1;
+      flipByte(tampered, byteIndex);
       expect(() =>
         decryptSegment({
           dek: new Uint8Array(dek),
@@ -220,7 +226,7 @@ describe('segment encryption', () => {
     const sealed = seal();
     for (const byteIndex of [0, sealed.length - 1]) {
       const tampered = new Uint8Array(sealed);
-      tampered[byteIndex] ^= 1;
+      flipByte(tampered, byteIndex);
       let leaked: Uint8Array | null = null;
       try {
         leaked = decryptSegment({

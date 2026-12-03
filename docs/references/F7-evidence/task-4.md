@@ -110,5 +110,10 @@ runtime-config fixture update (21/21).
 
 ## search-benchmark red-run record (standing F6 policy)
 
-No red run on this task's head. Non-blocking regardless: no search surface
-touched.
+One red run on head 41272cca (run 47196995033, non-blocking — no search
+surface in this diff): stem p95 1178.3 ms FAIL, partial p95 1159.5 ms
+FAIL, article p95 1169.8 ms FAIL, noMatch p95 940.5 ms warning-PASS
+against the 1000 ms blocking limit. Same organic-congestion signature
+documented in task-3.md: uniform elevation across every class with
+noMatch nearly passing, versus the green baseline p95 band of roughly
+600-830 ms. No query-plan or code path in this diff touches search.
