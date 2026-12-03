@@ -1449,6 +1449,36 @@ series on 3e83aa64 (serial, 3 consecutive green + amd64 caddyPeak
 ≥1.5x of 128m); (3) root-cause → RED → product fix → 20x; (4) final
 merges + f6-projects green + gh pr checks 92 + delete tmp baseline.
 
+### Checkpoint 24 (~21:25Z) — reviewer 012144Z directives + S2 reconciliation
+
+REVIEWER 012144Z: CI billing blocked — NO retrigger commits, NO S2
+dispatch until billing fixed; then gh run rerun 47010786038 --failed.
+Local work ordered: S2 log mining, 20x CI-like local runs for
+chat-thread:376/:452/:493 on 2c1837cc (report counts), monkey-patch
+removal. Abort caveat: do NOT thread the abort signal now — recorded
+here as FOLLOW-UP HARDENING (backlog): mutation POSTs don't forward
+the abort signal, so an aborted submission's in-flight flag clears
+when its POST settles — bounded by server mutation latency.
+
+S2 TEST-STRUCTURE RECONCILIATION (reviewer's check): the failing
+plateau test (chat-sse-load.spec.ts:423) has exactly 2 held runs —
+one per owner (expect(sequenceBefore).toHaveLength(2)); cookies.json
+maps owner0→heldRuns[0], owner1→heldRuns[1]; k6 owners[(VU-1)%2] =
+exactly 250 streams per held run, ALL run-event streams. The '24 held
+runs + 476 invalidation' composition belongs to the z-burst harness
+(F4.2-burst.json) — a DIFFERENT test; earlier analysis conflated them.
+So plateau normal:250 = exactly one held run's entire cohort ending =
+that run terminalized mid-plateau despite the hold. The hold releases
+only via suffixGate or input.signal abort — an abort rejects the
+generator, failing the run (terminal). OPEN: what aborts/fails one
+held run mid-plateau — CI artifacts lack worker logs (tail only);
+local reproduction or deeper artifact mining needed.
+
+setMessages monkey-patch REMOVED from chat-runtime.tsx (26 lines,
+lexon:debugSetMessages gate) — 41/41 runtime+scaffold pass. Ordinary
+[lexon:tree-poll] probes remain (branchChange, status, stop, etc).
+chatMessagesRef stays — it is production fix machinery (tail guard).
+
 ### Checkpoint 23 (~21:30Z) — regression fixed locally, S2 investigation state
 
 REVIEWER 010015Z read. Regression root cause confirmed: my import guard

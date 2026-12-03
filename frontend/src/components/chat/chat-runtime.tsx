@@ -392,32 +392,6 @@ function ChatRuntimeSession({
       chat.status !== 'streaming';
     if (runJustEnded) refreshTreeNowRef.current();
   }, [chat.status]);
-  // Forensic hook for the branch-click no-op signature (run 46927463867):
-  // host-message writes never produce poll lines, so a post-click
-  // setMessages carrying the old tail is the only trace of the revert
-  // path. Intercept at the SDK instance — diagnostic-only, flag-gated.
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem('lexon:debugSetMessages') !== '1') return;
-      const instance = chat as unknown as {
-        setMessages: (messages: readonly { id: string }[]) => void;
-      };
-      const original = instance.setMessages;
-      if ((original as { __lexonWrapped?: boolean }).__lexonWrapped) return;
-      const wrapped = (messages: readonly { id: string }[]) => {
-        debugTreePoll('setMessages', {
-          tail: messages.at(-1)?.id?.slice(0, 8) ?? null,
-          count: messages.length,
-          status: chatStatusRef.current,
-        });
-        original(messages);
-      };
-      (wrapped as { __lexonWrapped?: boolean }).__lexonWrapped = true;
-      instance.setMessages = wrapped;
-    } catch {
-      // Never let diagnostics break the runtime.
-    }
-  }, [chat]);
   // Spec item 16: poll at 1 s until the first stream frame of the active run.
   // streamFrameSeenRef is set by the transport when a chunk is delivered —
   // the SDK's `streaming` status only means a response opened, not that a
