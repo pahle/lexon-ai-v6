@@ -26,7 +26,9 @@ third-party product.
 | F4.5 | Flakes: root-cause and fix three intermittent tests (TOTP enrollment E2E, open sign-up setup E2E navigation race, AI cancel integration) and the intermittent S2 ramp peak (complete close counters first), with RED evidence and Linux proof; no UI | F4.4 | — | [F4.5](F4.5-flakes.md) |
 | F5 | Tools & approvals: ask-the-user questions, a deadline calculator on the Indonesian working-day calendar, and a rename-chat write tool behind an approval panel above the composer; 24-hour expiry, tool audit, injection evals; prototype revision 17 before planning | F4.5 | — | [F5](F5-tools-approvals.md) |
 | F6 | Projects & ethical wall: projects (shown as Matters) with instructions and project-scoped chats, viewer/editor members, organization-level deny list, read-only sharing of standalone chats | F5 | — | [F6](F6-projects-ethical-wall.md) |
-| F7 | Documents & Library: upload sessions, quarantine, ClamAV, validation, extraction, OCR, chunking, object encryption, folders, versions, PDF viewer, downloads, document templates in the Library | F6 | S5 | — |
+| F7 | Documents in Matters: upload sessions, quarantine, ClamAV, validation, PDF/DOCX extraction, chunking and indexes, object encryption, versions, PDF viewer, downloads, delete; prototype revision 19 | F6 | S5 | [F7](F7-documents.md) |
+| F7.1 | OCR and conversion: OCRmyPDF + Tesseract for pages without text and images, LibreOffice sandbox for legacy and other Office formats, PDF rendition for DOCX viewing | F7 | — | — |
+| F7.2 | Library: personal and organization files outside matters, folders (Library and Matters), document templates and presets, moving documents | F7 | — | — |
 | F8 | Retrieval & citations: FTS + trigram with RRF, full-context path, structured citations, server-side verification, citation UI that opens the source | F7, F5 | S3 | — |
 | F9 | Memory: user and project memory, AI-proposed memories with approval, editing, injection into context | F5, F6 | — | — |
 | F10 | Workflows & Quick Actions: built-in, org, and personal workflows, sharing, running a workflow in chat, quick actions | F5, F6 | — | — |
