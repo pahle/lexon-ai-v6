@@ -19,6 +19,7 @@ export function readContainerImages(path) {
     'mailpit',
     'caddy',
     'k6',
+    'clamav',
   ]) {
     const value = values.get(`${name.toUpperCase()}_IMAGE`);
     if (!value || !/^[\w./-]+:v?\d+[\w.-]*@sha256:[a-f0-9]{64}$/.test(value))

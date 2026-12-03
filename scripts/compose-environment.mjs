@@ -15,6 +15,7 @@ export async function composeEnvironment(input, directory) {
     MAILPIT_IMAGE: images.mailpit,
     CADDY_IMAGE: images.caddy,
     K6_IMAGE: images.k6,
+    CLAMAV_IMAGE: images.clamav,
   };
   const hostPorts = [
     ['API_HOST_PORT', env.API_HOST_PORT ?? '3001'],
