@@ -3103,6 +3103,159 @@ it('reparents the streamed regenerate answer under the user turn while the run i
   });
 }
 
+it('cancels the server-committed regenerate when stop aborts the mutation fetch after commit', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const answerId = '33333333-3333-4333-8333-333333333333';
+  const orphanId = '55555555-5555-4555-8555-555555555555';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'original prompt',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: answerId,
+        role: 'assistant',
+        parentId: userId,
+        runId: '66666666-6666-4666-8666-666666666666',
+        text: 'original answer',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+    ],
+    viewedLeafId: answerId,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:01.000Z',
+  };
+  let regenerate: (() => Promise<void>) | undefined;
+  const cancelCalls: string[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (
+      path.endsWith(`/messages/${answerId}/regenerate`) &&
+      init?.method === 'POST'
+    ) {
+      const request = JSON.parse(String(init.body)) as { requestId: string };
+      // The server commits the regenerate sibling and its active run
+      // synchronously — carrying the mutation's requestId — but the response
+      // is delayed past the client abort.
+      serverTree = {
+        ...serverTree,
+        messages: [
+          ...serverTree.messages,
+          {
+            id: orphanId,
+            role: 'assistant',
+            parentId: userId,
+            runId,
+            requestId: request.requestId,
+            text: '',
+            status: 'running',
+            reasoningSummary: null,
+            reasoningDurationMs: null,
+            feedback: null,
+            operations: [],
+            createdAt: '2026-11-11T00:00:02.000Z',
+          },
+        ],
+        viewedLeafId: orphanId,
+        updatedAt: '2026-11-11T00:00:02.000Z',
+      };
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () =>
+          reject(new DOMException('The operation was aborted.', 'AbortError')),
+        );
+      });
+    }
+    if (path.endsWith(`/runs/${runId}/cancel`)) {
+      cancelCalls.push(String(init?.method));
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith('/events'))
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'snapshot',
+        },
+      });
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  function RegenerateProbe() {
+    const aui = useAui();
+    regenerate = async () => {
+      await aui.thread.message({ id: answerId }).reload();
+    };
+    return null;
+  }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={{ ...serverTree }}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
+      >
+        <RegenerateProbe />
+        <Thread displayName="Ada" />
+      </ChatRuntime>,
+    ),
+  );
+  await act(async () => {
+    void regenerate!().catch(() => {});
+  });
+  await vi.waitFor(
+    () => {
+      expect(
+        fetch.mock.calls.some(
+          ([input, init]) =>
+            String(input).endsWith(`/messages/${answerId}/regenerate`) &&
+            init?.method === 'POST',
+        ),
+      ).toBe(true);
+    },
+    { timeout: 4_000 },
+  );
+  await act(async () => Promise.resolve());
+  const stopButton = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Stop generating"]',
+  );
+  if (!stopButton)
+    throw new Error('The composer Stop control is missing mid-submission.');
+  await act(async () => {
+    stopButton.click();
+    await Promise.resolve();
+  });
+  // The aborted regenerate's run is committed server-side: the reconcile
+  // must cancel it through the existing cancel path, matched on the
+  // regenerate requestId exposed in the tree, instead of adopting it.
+  await vi.waitFor(
+    () => {
+      expect(cancelCalls).toContain('POST');
+    },
+    { timeout: 5_000 },
+  );
+  expect(
+    fetch.mock.calls.some(([input]) => String(input).endsWith('/events')),
+  ).toBe(false);
+});
+
 it('cancels the server-committed run when stop aborts the submission fetch after commit', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const assistantId = '33333333-3333-4333-8333-333333333333';

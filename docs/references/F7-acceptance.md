@@ -264,3 +264,39 @@ Duplicate stop-assassination comment merged: the mechanism is explained once
 at the stop guard; the import bail cross-references it. Reviewer note:
 `document_processingheartbeat` plan typo corrected to
 `document_processing_heartbeat`.
+
+## Checkpoint 14 — #140 merge-resolve pushed; task 0b research complete
+
+- #140: merge commit `cc111ac4` on `f7-t1-prototype` (merge origin/f7-documents, no force-push). Conflict was ONLY docs/references/F7-acceptance.md; resolved as chronological union incl. previously-uncommitted checkpoints 12/13. Gates green (format/lint/typecheck 0; chat-runtime+transport 69/69). CI IN FLIGHT — verify check-runs for cc111ac4 then notify reviewer (he merges #140).
+- Reviewer correction note: main checkout is now the f7-t1-prototype worktree (he restored the branch there); /tmp/lexon-t0b = task 0b worktree on branch f7-t0b-regenerate-orphan from a143d985.
+
+TASK 0B (regenerate orphan via requestId contract addition) — RESEARCH FACTS:
+
+- Idempotency keys already uniform server-side: send uses userMessageId, edit uses newMessageId, regenerate uses input.requestId — all stored in app.chat_mutation_requests(request_id, mutation_kind, assistant_message_id). NO migration needed.
+- Contract: shared/src/chat.ts assistantMessageSchema (strictObject, has id/role/parentId/runId/text/status/reasoningSummary/reasoningDurationMs/feedback/operations/createdAt) — add `requestId: uuid.nullable()` (nullable for LEFT JOIN safety).
+- Backend tree: backend/src/infrastructure/db/chat-message.repository.ts — TreeRow interface + treeSql(scope) query + tree() mapping (~line 364). Add LEFT JOIN app.chat_mutation_requests ON assistant_message_id=message.id (match org_id/chat_id), select request_id, map into ChatMessageRecord.
+- Mutation creation sites: chat.service.ts ~L240 (send, requestId=userMessageId), chat-branch.service.ts ~L101 (edit, requestId=newMessageId), ~L205 (regenerate, requestId=input.requestId).
+- Frontend transport: /tmp/lexon-t0b/frontend/src/lib/chat-transport.ts regenerate branch creates requestId=crypto.randomUUID() — on caller-abort report THAT requestId as orphan key (uniform with user.id keys: send/edit keys already ARE the requestIds).
+- Frontend runtime: chat-runtime.tsx orphan reconcile matches freshRun assistant parentId in orphans — extend: ALSO match active assistant message's requestId in orphans (uniform keyspace). Test shape: same abort-after-commit test but through regenerate.
+- THEN: implement TDD (RED test first), gates, PR into f7-documents, report+notify. Then task 2.
+
+## Checkpoint 15 — task 0b RED test written; install needed in worktree
+
+- Regenerate RED test inserted into /tmp/lexon-t0b/frontend/test/chat-runtime.spec.tsx BEFORE the send-variant test: "cancels the server-committed regenerate when stop aborts the mutation fetch after commit". Initial tree user+completed assistant answerId; mock POST /messages/<answerId>/regenerate reads requestId from body, commits orphan assistant (status running, runId 4444…, requestId=request.requestId) but response hangs until abort; trigger via aui.thread.message({id:answerId}).reload(); click Stop; assert cancel POST + no /events.
+- NOT yet proven RED: fresh worktree /tmp/lexon-t0b has no node_modules. Run `pnpm install` there first, then RED proof (vitest -t "cancels the server-committed regenerate" — expect FAIL no cancel), then implement:
+  1. shared/src/chat.ts assistantMessageSchema += `requestId: uuid.nullable().optional()` (optional-key decision: 91 fixture sites otherwise; server always emits).
+  2. backend chat-message.repository.ts: TreeRow += request_id; treeSql LEFT JOIN app.chat_mutation_requests mutation ON mutation.org_id=m.org_id AND mutation.chat_id=m.chat_id AND mutation.assistant_message_id=m.id, select mutation.request_id AS request_id; tree() mapping += requestId.
+  3. backend chat.service.ts get() assistant payload += `requestId: message.requestId ?? null`.
+  4. frontend chat-transport.ts regenerate branch: wrap mutation like send/edit — on caller-abort report the generated requestId (NOT user.id) via onSubmissionOrphaned.
+  5. frontend chat-runtime.tsx refreshTree reconcile: match also when freshRun assistant message requestId ∈ orphanedSubmissionsRef (in addition to parentId match).
+  6. backend unit test chat-service-get.spec.ts: assert requestId in assistant payload (add to mocked tree message).
+- Then: GREEN proof, suites (chat-runtime 29, transport 41), gates, commit+push branch f7-t0b-regenerate-orphan, PR into f7-documents, report+notify.
+- PARALLEL: #140 merge commit cc111ac4 CI was in flight — check gh api repos/pahle/lexon-ai-v6/commits/cc111ac46d971a270ff784b02f8122018c4fbeb5/check-runs; if green NOTIFY reviewer #140 ready to merge (he asked). Can notify in same report.
+
+## Checkpoint 16 — task 0b implemented, GREEN proven, gates in flight
+
+- RED proven both layers (pre-implementation): frontend regenerate-cancel test failed (no cancel); backend requestId exposure test failed. NOTE for report honesty: backend RED fixture had wrong status enum (succeeded vs completed) so it failed at schema parse — corrected fixture post-implementation; the mapping absence made GREEN impossible pre-fix regardless. Frontend RED/GREEN clean (the reviewer's core proof).
+- IMPLEMENTED (all in /tmp/lexon-t0b): contract requestId optional-nullable on assistant messages; treeSql LEFT JOIN chat_mutation_requests + mapping; service payload; transport regenerate abort reports regenerateRequestId; runtime orphan match parentId OR requestId at both adoption+reconcile sites; retirement loop matches requestId keys too.
+- GREEN proven: frontend both cancel tests 2 passed; backend exposure test 1 passed.
+- IN FLIGHT: full suites (chat-runtime+transport, chat-service-get+tree-validator, shared) + format/lint/typecheck — shell id t0bgates.
+- NEXT: verify gates exit 0 → commit (explicit paths: shared/src/chat.ts, backend/src/infrastructure/db/chat-message.repository.ts, backend/src/modules/chat/chat.service.ts, backend/test/unit/chat-service-get.spec.ts, frontend/src/lib/chat-transport.ts, frontend/src/components/chat/chat-runtime.tsx, frontend/test/chat-runtime.spec.tsx, docs/references/F7-acceptance.md) → push f7-t0b-regenerate-orphan → gh pr create into f7-documents → wait check-runs → ALSO check #140 merge cc111ac4 check-runs (was in flight, no failures) → write report covering BOTH (reviewer merges #140 once green; task 0b is a new PR) → notify → then task 2 (contracts/queue per plan docs/superpowers/plans/2026-12-03-f7-documents.md) in fresh worktree.
