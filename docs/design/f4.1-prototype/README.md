@@ -1,6 +1,6 @@
 # F4.1 prototype: brand v4.1 and chat experience
 
-**Approved by the product owner on 2026-11-18 (revision 14.9); revision 15 adds the F4.2 failure states (2026-11-19); revision 16 adds the data views kit and the F4.3 platform console (approved 2026-11-21); revision 17 adds the F5 tool, question, and approval states (approved 2026-11-24); revision 18 adds the F6 Matters, ethical-wall, and read-only shared-chat states (approved 2026-11-25).** This is the visual
+**Approved by the product owner on 2026-11-18 (revision 14.9); revision 15 adds the F4.2 failure states (2026-11-19); revision 16 adds the data views kit and the F4.3 platform console (approved 2026-11-21); revision 17 adds the F5 tool, question, and approval states (approved 2026-11-24); revision 18 adds the F6 Matters, ethical-wall, and read-only shared-chat states (approved 2026-11-25); revision 19 adds the F7 document states (upload, processing, viewer, versions).** This is the visual
 target for [F4.1](../../briefs/F4.1-brand-refresh.md). Screens are built **1:1**
 with it: layout, sizes, spacing, type, copy, and states. shadcn `base-nova` and
 assistant-ui provide structure, behavior, and accessibility (LEX-DS-001 v3.1 §5).
@@ -17,7 +17,7 @@ gate is in §5.6.
   `prototype.html` without the embedded fonts and marks (about 110 KB instead of
   380 KB). **Read this file for values**; open `prototype.html` to view states.
 - `screens/r14/<state>-<d|m>[-dark].png`: every state of the current
-  revision at 1440×900 (`d`) and 390×844 (`m`), light and dark (484 files).
+  revision at 1440×900 (`d`) and 390×844 (`m`), light and dark (540 files).
   The folder keeps its name; it always holds the current revision.
 - `screens/fm-strip.png`, `screens/finish-strip.png`: the thinking indicator.
 - The numbered PNGs in `screens/` (`00-personal.png` to `51-mobile-dark.png`)
@@ -36,7 +36,7 @@ state of the same name.
 | Shell     | `shell-personal`, `shell-team`, `organization-switcher-open`, `user-menu-open`, `recent-menu`, `sidebar-collapsed`, `mobile-sheet-open`, `recent-load-failed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Chat      | `chat-new`, `chat-starter-pill`, `chat-deep-thinking`, `chat-thinking`, `chat-streaming-scroll`, `chat-reasoning-collapsed`, `chat-reasoning-open`, `chat-answer-actions`, `chat-copied`, `chat-copy-failed`, `chat-feedback`, `chat-edit`, `chat-branch`, `chat-stopped`, `chat-error`, `chat-reconnecting`, `chat-composer-running`, `chat-thread-loading`, `chat-floating-menu`, `chat-rename`, `chat-delete`, `chat-tool-activity`, `chat-tool-expanded`, `chat-tool-running`, `chat-tool-failed`, `chat-question`, `chat-question-multi`, `chat-question-text`, `chat-question-select`, `chat-question-answered`, `chat-question-dismissed`, `chat-approval`, `chat-approval-approved`, `chat-approval-rejected`, `chat-approval-expired` |
 | Chats     | `chats-history`, `chats-search`, `chats-no-results`, `chats-empty`, `chats-loading`, `chats-load-failed`, `chats-waiting`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Matters   | `matters-list`, `matters-empty`, `matter-new`, `matter-owner`, `matter-viewer`, `matter-instructions-edit`, `matter-members`, `matter-delete`, `matter-chat`, `matter-chat-readonly`, `settings-matters`, `settings-matters-restrict`, `chat-share`, `chat-shared-readonly`, `chats-shared`, `matter-personal`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Matters   | `matters-list`, `matters-empty`, `matter-new`, `matter-owner`, `matter-viewer`, `matter-instructions-edit`, `matter-members`, `matter-delete`, `matter-chat`, `matter-chat-readonly`, `settings-matters`, `settings-matters-restrict`, `chat-share`, `chat-shared-readonly`, `chats-shared`, `matter-personal`, `matter-documents-empty`, `matter-documents-ready`, `matter-documents-processing`, `matter-documents-viewer`, `document-upload-empty`, `document-upload-progress`, `document-upload-refusals`, `document-upload-duplicate`, `document-pdf-viewer`, `document-pdf-low-text`, `document-versions`, `document-docx-preview-unavailable`, `document-delete`, `document-not-found`                                                  |
 | Settings  | `settings-profile`, `settings-appearance`, `settings-security`, `settings-members`, `settings-invitations`, `settings-general`, `settings-profile-save-failed`, `settings-members-load-failed`, `toast-success`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Platform  | `platform-accounts`, `platform-accounts-search`, `platform-accounts-filtered`, `platform-accounts-row-menu`, `platform-accounts-no-results`, `platform-accounts-loading`, `platform-accounts-error`, `platform-accounts-invitations`, `platform-account-invite`, `platform-account-detail`, `platform-account-unverified`, `platform-account-disabled`, `platform-account-disable`, `platform-account-sign-out`, `platform-organizations`, `platform-organizations-empty`, `platform-organizations-loading`, `platform-organizations-error`, `platform-organization-provision`, `platform-organization-provisioning`, `platform-organization-active`                                                                                           |
 | Indicator | `indicator` (the thinking indicator at preview and actual size)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -279,3 +279,34 @@ The platform console uses the kit. Every value shown is a field of the F4.3 brie
 One continuous morphing mark, about 20px in the message header, drawn in SVG
 with a small amount of script; LEX-DS-001 §5.4 describes it, and the
 `indicator` state shows it.
+
+## Revision 19 (F7 documents in matters): drawn for owner review, not yet approved
+
+Fourteen states on top of revision 18. Their 56 views are listed in
+`docs/references/F4.1-visual/index.json` under `planned` until the slice builds them;
+`PROTOTYPE_REVISION` in `scripts/visual-compare-prototype.mjs` names revision 19.
+
+- **Documents card on the matter page** (`matter-documents-empty`,
+  `matter-documents-ready`, `matter-documents-processing`, `matter-documents-viewer`):
+  a full-width data table below the chats/instructions split — Name, Type, Size,
+  Uploaded by, Uploaded, Version, Status, row menu. Empty state explains the malware
+  scan before the first upload. Processing rows carry a spinner with the pipeline
+  stage (scanning, validating, extracting); a failed row names its reason with an
+  editor Retry action; a blocked row shows the shield and "Malware detected" and
+  offers no open/download/retry path. The viewer variant drops the upload action
+  and all row menus.
+- **Upload dialog** (`document-upload-empty`, `document-upload-progress`,
+  `document-upload-refusals`, `document-upload-duplicate`): drop zone with the
+  batch limits in the footer (PDF or DOCX, 50 MB per file, 20 files, 500 MB per
+  batch); per-file progress bars; refusals name their reason inline (over the
+  size limit, unsupported type) without failing the batch; a duplicate name
+  offers Keep both or Upload as new version per file.
+- **Document viewer** (`document-pdf-viewer`, `document-pdf-low-text`): toolbar
+  with first/previous/page-of/next/last navigation and zoom out/percent/zoom
+  in/fit-width; the low-text variant carries the "No text on 3 pages" notice and
+  shows a scanned-image page.
+- **Versions and fallbacks** (`document-versions`,
+  `document-docx-preview-unavailable`, `document-delete`, `document-not-found`):
+  versions table with the current version tagged; DOCX preview-unavailable panel
+  with Download; delete confirmation naming the document; a not-found panel for
+  deleted or inaccessible documents.
