@@ -103,4 +103,13 @@ export const SYNTHETIC_OBSERVATIONS = {
     coldSamplesMs: [120_000],
     warmSamplesMs: [15, 20, 25, 35, 50],
   },
+  setupStages: [
+    {
+      runId: '0f4aa8d4-8f3c-4c8f-9a5d-8f1c2e3a4b5c',
+      outboxDispatchedMs: 300,
+      jobExistsMs: 450,
+      workerRegisteredMs: 700,
+      prefixBlockedMs: 900,
+    },
+  ],
 };

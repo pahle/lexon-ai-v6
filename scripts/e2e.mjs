@@ -235,7 +235,37 @@ try {
         );
       } catch (error) {
         testError = error;
-        if (captureChatLoad) await printServiceLogTails(project, files, env);
+        if (captureChatLoad) {
+          await printServiceLogTails(project, files, env);
+          // Exercise-phase artifact preservation: the spec only writes its
+          // observations at the end of a passing test, but whatever exists
+          // must survive the compose-directory teardown for diagnosis.
+          const evidenceDirectory = resolve(
+            process.env.LEXON_CHAT_LOAD_EVIDENCE_DIR ||
+              join(root, 'test-results/f4-chat-load'),
+          );
+          const observationsPath = join(
+            directory,
+            'chat-load-observations.json',
+          );
+          await mkdir(evidenceDirectory, {
+            recursive: true,
+            mode: 0o700,
+          }).catch(() => undefined);
+          if (existsSync(observationsPath))
+            await writeFile(
+              join(evidenceDirectory, 'chat-load-observations.rejected.json'),
+              await readFile(observationsPath, 'utf8'),
+              { mode: 0o600 },
+            ).catch(() => undefined);
+          else
+            await writeFile(
+              join(evidenceDirectory, 'chat-load-observations.rejected.json'),
+              `${JSON.stringify({ exerciseFailure: String(testError) })}
+`,
+              { mode: 0o600 },
+            ).catch(() => undefined);
+        }
       }
       // Guard: a helper that recreates services must leave the api with
       // sign-up open and every overlay in place, even after a failed run.

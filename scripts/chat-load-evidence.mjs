@@ -162,6 +162,7 @@ function validateAndBuild(observations) {
       'worker',
       'teardown',
       'latency',
+      'setupStages',
     ],
     'observations',
   );
@@ -512,6 +513,25 @@ function validateAndBuild(observations) {
     invalid('latency samples non-empty');
   for (const sample of [...latency.coldSamplesMs, ...latency.warmSamplesMs])
     finite(sample, 0, 'latency.sample');
+  if (!Array.isArray(observations.setupStages)) invalid('setupStages array');
+  for (const [index, stage] of observations.setupStages.entries()) {
+    const bound = `setupStages[${index}]`;
+    record(
+      stage,
+      [
+        'runId',
+        'outboxDispatchedMs',
+        'jobExistsMs',
+        'workerRegisteredMs',
+        'prefixBlockedMs',
+      ],
+      bound,
+    );
+    integer(stage.outboxDispatchedMs, 0, `${bound}.outboxDispatchedMs`);
+    integer(stage.jobExistsMs, 0, `${bound}.jobExistsMs`);
+    integer(stage.workerRegisteredMs, 0, `${bound}.workerRegisteredMs`);
+    integer(stage.prefixBlockedMs, 0, `${bound}.prefixBlockedMs`);
+  }
   const latencySamples = [...latency.coldSamplesMs, ...latency.warmSamplesMs];
   const outputLatency = {
     measurement: latency.measurement,
@@ -561,6 +581,14 @@ function validateAndBuild(observations) {
       valkeyClientsByPurpose: { ...teardown.valkeyClientsByPurpose },
     },
     latency: outputLatency,
+    // Run identities stay out of the report (the no-private-data contract);
+    // entry order already attributes stages: warm run first, then held runs.
+    setupStages: observations.setupStages.map((stage) => ({
+      outboxDispatchedMs: stage.outboxDispatchedMs,
+      jobExistsMs: stage.jobExistsMs,
+      workerRegisteredMs: stage.workerRegisteredMs,
+      prefixBlockedMs: stage.prefixBlockedMs,
+    })),
   };
 }
 

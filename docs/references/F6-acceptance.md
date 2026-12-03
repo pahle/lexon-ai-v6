@@ -2395,3 +2395,28 @@ ai-hop-latency.spec.ts per reviewer note.
 validator redesign. Dispatch protocol: 3 SEQUENTIAL chat-sse-load.yml
 dispatches on f6-s2-hardening, ALL must be green for the S2 exit criterion.
 RUN 1: 47062498961 dispatched 07:59Z.
+
+## Checkpoint 42 — staged setup waits + exercise artifact preservation (2026-12-03T17:00Z)
+
+SEQUENCE ABORTED: run1 47062498961 SUCCESS, run2 47066419651 FAILURE — new
+flake class: warm run never reached prefixBlocked within the single 10s
+setup poll (worker control status null throughout; services healthy since
+08:28:50; api simple requests 200-300ms on the cold CPU-capped runner —
+the dispatch chain's cold latency exceeds 10s). Reviewer 084105Z approved
+staged waits MANDATING per-stage dumps:
+
+1. stagedSetupWait in chat-sse-load.spec.ts — four stages each with own
+   10s deadline (30s worst-case budget): (a) run row exists + outbox
+   dispatched, (b) BullMQ job exists (state recorded), (c) worker status
+   non-null, (d) prefixBlocked. Timeout dump names the stage with elapsed
+   per stage + full run/outbox/job diagnostics + worker status.
+2. New api control op run-diagnostics (chat-load-api-main.mjs): pg query
+   of app.ai_runs + ops.outbox by deterministic stepJobId(runId,1) +
+   BullMQ Queue.getJob().getState() — exact chain visibility.
+3. Stage timings recorded in observations.setupStages (validated, integer
+   ms >= 0); report strips runId per the no-private-data contract — order
+   attributes warm first then held runs.
+4. Exercise-phase artifact preservation in scripts/e2e.mjs: on test
+   failure with captureChatLoad, whatever observations exist copy to
+   chat-load-observations.rejected.json; absent, a marker with the error.
+   Validator 60/60; tsc+eslint+prettier clean. RESTARTING the 3x sequence.
