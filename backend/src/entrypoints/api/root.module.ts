@@ -5,7 +5,7 @@ import { DbModule, TenantDatabase } from '../../infrastructure/db/index.js';
 import { TelemetryModule } from '../../infrastructure/telemetry/index.js';
 import { PlatformModule } from '../../modules/platform/index.js';
 import { runtimeProviders } from '../../bootstrap/runtime-providers.js';
-import { StorageModule } from '../../infrastructure/storage/index.js';
+import { StorageModule, StoragePort } from '../../infrastructure/storage/index.js';
 import { QueueModule } from '../../infrastructure/queue/index.js';
 import { HealthController } from '../../modules/platform/health.controller.js';
 import { DiagnosticController } from '../../modules/platform/diagnostic.controller.js';
@@ -24,6 +24,7 @@ import { ProjectsController } from '../../modules/projects/projects.controller.j
 import { OrgMembersController } from '../../modules/projects/org-members.controller.js';
 import { OrgProjectsController } from '../../modules/projects/org-projects.controller.js';
 import { projectsApiProviders } from '../../modules/projects/projects.providers.js';
+import { UploadSessionsController, UploadSessionsService, DocumentLimiter } from '../../modules/documents/index.js';
 @Module({})
 export class ApiRootModule {
   static forConfig(
@@ -72,6 +73,20 @@ export class ApiRootModule {
                   port: OrganizationAuthPort,
                 ) => new ChatSharesService(database, port),
               },
+              {
+                provide: DocumentLimiter,
+                useFactory: () =>
+                  DocumentLimiter.create({ url: config.valkey.limiterUrl }),
+              },
+              {
+                provide: UploadSessionsService,
+                inject: [TenantDatabase, StoragePort, DocumentLimiter],
+                useFactory: (
+                  database: TenantDatabase,
+                  storage: StoragePort,
+                  limiter: DocumentLimiter,
+                ) => new UploadSessionsService(database, storage, limiter),
+              },
             ]
           : []),
       ],
@@ -87,6 +102,7 @@ export class ApiRootModule {
               OrgMembersController,
               OrgProjectsController,
               ChatSharesController,
+              UploadSessionsController,
             ]
           : []),
       ],

@@ -386,6 +386,20 @@
       "when": 1793421600054,
       "tag": "0054_organization_keys_app",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1793430000055,
+      "tag": "0055_outbox_document_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1793438400056,
+      "tag": "0056_document_audit_events",
+      "breakpoints": true
     }
   ]
 }
