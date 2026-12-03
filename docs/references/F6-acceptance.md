@@ -1,10 +1,10 @@
 # F6 acceptance evidence
 
-Status: in progress. Task evidence is recorded per task as it lands on the
-`f6-projects` integration branch. Batch 1 (tasks 0–4 + the out-of-band
-decide/send deadlock fix) is merged through PRs #93–#98; batch 2
-(tasks 5–10) remains. Task review and owner acceptance remain pending.
-This is not F6 completion.
+Status: implementation complete — final record (2026-12-03). Every task
+and fix batch is merged into `f6-projects` through PRs #93–#133 (full table
+in the final record at the end of this document). The S2 load exit criterion
+is met: three consecutive green sequential dispatches. Owner acceptance is
+the remaining step: PR #92 merges `f6-projects` into `main`.
 
 Design and plan: [design spec](../superpowers/specs/2026-11-25-f6-projects-ethical-wall-design.md),
 [implementation plan](../superpowers/plans/2026-11-25-f6-projects-ethical-wall.md).
@@ -2420,3 +2420,161 @@ staged waits MANDATING per-stage dumps:
    failure with captureChatLoad, whatever observations exist copy to
    chat-load-observations.rejected.json; absent, a marker with the error.
    Validator 60/60; tsc+eslint+prettier clean. RESTARTING the 3x sequence.
+
+## Checkpoint 43 — run-diagnostics RLS false negative; sequence restart (2026-12-03T09:20Z)
+
+The first staged-setup run
+([47069742701](https://github.com/pahle/lexon-ai-v6/actions/runs/47069742701))
+failed at the `outbox-dispatch` stage — and the mandated per-stage dump
+proved its design value immediately: outbox row dispatched (`sentAt` set),
+the BullMQ job `active`, and the worker already `prefixBlocked:true`. The
+generation chain was fully healthy; only `run:null` was missing. Root cause:
+the diagnostics query read `app.ai_runs` through the app role, whose
+row-level security hides tenant rows without session claims — the same RLS
+chain `durable-state.ts` documents for integration tests. Fix `9c5525c4`:
+`DATABASE_MIGRATOR_URL` is injected into the api service by the test-only
+`compose.chat-load.yml` overlay (the production composition never carries
+migrator credentials) and the diagnostics client prefers it. Sequence
+restarted on `9c5525c4`.
+
+## Checkpoint 44 — S2 acceptance met; ai-execution assertion fix (2026-12-03T10:00Z)
+
+**Three consecutive green sequential S2 dispatches achieved** (URLs in the
+final record below): `47073117255` and `47077886770` on `9c5525c4`,
+`47080969555` on `df52b33e` (a docs-only ledger delta — harness and product
+code bit-identical).
+
+`unit-integration` on `df52b33e` failed in the deadline-stream regression
+test (`ai-execution.spec.ts`): it asserted `events.at(-2)` is the terminal
+status frame, but the atomic `FINISH_RUN_STREAM` write appends status →
+error → finish in order whenever the run carries an error code, so `at(-2)`
+is deterministically the error frame (verified identical in CI and local
+dumps). The committed assertion had never actually executed in a full suite
+before: earlier integration gates ran filtered stream/sse spec sets, and
+#131's first full `unit-integration` job died at the formatting gate before
+tests ran. Fixed in `3b8d1aee` — all three tail frames asserted in their
+deterministic order, debug logging removed; green locally and in CI.
+
+## Checkpoint 45 — failed-load artifact contract aligned (2026-12-03T10:50Z)
+
+Second `unit-integration` failure: the `chat-load-artifacts` contract test
+still asserted a failed load publishes zero evidence files — outdated by the
+reviewer-approved exercise-failure preservation, which writes
+`chat-load-observations.rejected.json` so failed runs stay inspectable. The
+test's intent (never publish passing aggregate reports for a failed load)
+now pins the approved shape in `909131bc`: exactly the rejected capture
+(deep-equal the verbatim synthetic observations), never a passing report.
+3/3 local, green in CI.
+
+## Checkpoint 46 — terminal green state; #131 merged (2026-12-03T11:10Z)
+
+All checks green on the final #131 head `c73dd0c5` (Lexon CI run
+`47090157333` success: `changes`, `unit-integration`, all three
+`compose-e2e` shards, `merge-e2e`, Supply chain; `visual-assemble` skipping
+as designed). The reviewer squash-merged #131 into `f6-projects` as
+`0652814e`; the remote branch was deleted.
+
+# Final F6 record (2026-12-03)
+
+## Pull requests merged into `f6-projects`
+
+In merge order; the commit is the squash/merge commit on `f6-projects` as
+reported by GitHub:
+
+| PR   | Commit     | Title                                                                                            |
+| ---- | ---------- | ------------------------------------------------------------------------------------------------ |
+| #93  | `602b3e65` | F6 task 0: F5 carry-over                                                                         |
+| #94  | `5dceea14` | F6 task 1 — shared project/share contracts                                                       |
+| #95  | `960a8005` | F6 task 2 — migration 0043 projects + ethical wall + chat access policies                        |
+| #96  | `c5f5d527` | F6 task 3 — one access rule across read paths                                                    |
+| #97  | `afc837c7` | fix(chat): retry deadlocked decide/send tenant transactions                                      |
+| #98  | `e94b1d0b` | feat(chat): project-chat profile and access-loss finalization (F6 task 4)                        |
+| #99  | `4f14d3dc` | F6 fix batch 1: notification audience-once, batch commit authorization, decide/send lock order   |
+| #100 | `69a3633f` | F6 tasks 5–8 — projects module, ethical wall, chat sharing, project deletion                     |
+| #101 | `6990510c` | F6 fix batch 2: service-claims access oracle, deny audit once, bounded claim-lane waits          |
+| #102 | `0accec6c` | F6 task 9 — Matters UI                                                                           |
+| #104 | `b5cedd98` | docs(visual): F6 sidebar-delta review sheets — pending re-baseline (round 1/2)                   |
+| #106 | `f5f5d45e` | fix(chat): authorize committed publications in one aggregate scan — ai-execution drop root cause |
+| #105 | `d8bae6ee` | docs(visual): F6 task-10 delta review sheets — pending re-golden (round 2/2)                     |
+| #103 | `7356aad9` | feat(chat): share dialog, read-only views and settings Matters                                   |
+| #107 | `ec72b863` | F6 task 11: §14 list gate + §15 project-instruction evals                                        |
+| #108 | `cfe3c649` | Fix branch-nav flake: repair streamed parentage from canonical tree                              |
+| #109 | `0165fd62` | Resolve chat owner labels outside the tenant transaction                                         |
+| #112 | `92236b49` | fix(chat): reparent streamed regenerate answer mid-run                                           |
+| #120 | `d8763b55` | Merge main into f6-projects (prototype r18.1)                                                    |
+| #121 | `d945ab5b` | Make terminal reconcile canonical-complete (chat-thread flake fix)                               |
+| #123 | `9591ce0a` | Instrument chat tree polls for the terminal reconcile race                                       |
+| #122 | `0b48d969` | test(chat-feedback): audit payload field assertion, not JSON substring                           |
+| #125 | `806021b4` | deps: override cross-spawn to 7.1.0 (GHSA-ghv9-86vm-4v8m)                                        |
+| #124 | `f8a18e16` | fix(chat): refresh the tree at the instant a run ends                                            |
+| #111 | `18e37975` | F6 task 12 round 4: Matters UI rebuilt to r18 prototype                                          |
+| #127 | `01801417` | test: harden held-run pause instant + isolate the 0042 upgrade rewind                            |
+| #128 | `bfc40ac1` | F6 task-12: serialize hop samples on durable run state                                           |
+| #129 | `0a9fcdd2` | F6: drain clone backends before the forced teardown drop                                         |
+| #126 | `01fb255c` | fix(chat): decouple invalidation-stream revalidation from lease renewal (S2 evictions)           |
+| #130 | `0e8fe3d0` | F6: fix three CI flake root causes from run 46866817680                                          |
+| #132 | `f2658ea5` | fix(chat): close run-event streams after delivering the finish frame                             |
+| #133 | `09564aac` | test(chat): boot hop-latency services fixture in the hook budget                                 |
+| #131 | `0652814e` | F6: S2 load harness hardening — caddy 128m + plateau close-reason assert                         |
+
+## S2 load exit criterion — met
+
+Three consecutive green sequential `chat-sse-load` dispatches on
+`f6-s2-hardening` (the #131 branch), run 2 dispatched only after run 1
+completed green, run 3 only after run 2:
+
+1. [47073117255](https://github.com/pahle/lexon-ai-v6/actions/runs/47073117255) — SUCCESS
+2. [47077886770](https://github.com/pahle/lexon-ai-v6/actions/runs/47077886770) — SUCCESS
+3. [47080969555](https://github.com/pahle/lexon-ai-v6/actions/runs/47080969555) — SUCCESS
+
+Runs 1–2 on `9c5525c4`, run 3 on `df52b33e` (docs-only delta). The final
+#131 head `c73dd0c5` differs only in integration-spec assertions, a
+scripts/test contract test, and ledger lines — nothing the load workflow
+executes.
+
+## Owner exceptions (accepted during F6, not defects)
+
+1. **S2 red on #126 pre-merge.** #126 carried the S2 eviction fix itself;
+   its red S2 runs (e.g.
+   [46782136647](https://github.com/pahle/lexon-ai-v6/actions/runs/46782136647),
+   pre-fix eviction signature) were expected because the branch forked
+   before the fix existed — the same runs were green on the post-fix head
+   `3c7153e0`. Accepted as not-a-regression; resolved by the merge itself.
+2. **search-benchmark latency gate.** The fixed-millisecond perf budget
+   fails on the ~60%-slower hosted runners (stem blocking 1264ms gate on
+   #126) — an infra-capacity question, neither a product nor a harness
+   defect; deferred to a separate owner decision outside F6.
+
+## Open known issues carried out of F6
+
+1. **chat-thread.spec.ts:378 residual click-noop** — 1 failure in 140 local
+   iterations (0 in the 100 after dump wiring): the Previous-branch click
+   never switched the picker off 2/2 within 10s. Two candidate mechanisms
+   (isRunning gate window vs apply-then-revert); per-iteration tree-poll
+   dump wiring (`LEXON_TREE_POLL_DUMP-<repeat>-<worker>`) is committed so
+   any CI recurrence carries its own discriminating log — fix before the
+   next occurrence classifies. Recorded as a known issue, not a flake label.
+2. **`/api/health` Valkey connection churn** — CONFIRMED: every probe opens
+   fresh unnamed Valkey connections (`checkValkeyPolicy` constructs new
+   ioredis clients per probe, up to 3 connect+AUTH+ping+close cycles per 5s
+   per container); server-side close lags under load. F20 hardening
+   candidate: reuse a shared named client or a cheap ping-only path.
+3. **focusPump abort livelock** (chat-scaffold harness) — the 400ms
+   `focusPump` aborts-and-restarts the in-flight tree fetch on every tick;
+   under vitest load a stop-settle exceeding the window kills every fetch
+   at `aborted post-stop` before its reconcile. Tests isolate with the
+   established `clearInterval(focusPump)` pattern; a hook-level coalesce was
+   tried and reverted because supersede semantics are load-bearing for
+   freshness. Recorded, not fixed.
+4. **Auth-pool burst saturation** — the 500-user e2e signup burst can
+   saturate Better Auth pool waiters (observed burst peak 418/500 with 471
+   auth-pool waits in run 45949552031; the identical profile passes clean at
+   other times). Follow-up is pool headroom (queue pacing or pool sizing) —
+   recorded as backlog information for B-02/F20, not a product change.
+5. **Mutation abort-signal threading** — `chat.stop()` aborts
+   `pendingMessagePreparations` (ai SDK stop internals), so a stuck-stream
+   stop can assassinate an in-flight edit mutation — the second
+   assassination mechanism behind the edit-clobber class, independent of
+   the terminal import. The import guard is in place; threading abort
+   signals through mutations (or otherwise protecting in-flight submissions
+   from the stop) remains open.
