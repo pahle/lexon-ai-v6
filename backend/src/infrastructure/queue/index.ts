@@ -23,7 +23,10 @@ export type {
   QueueJobHandler,
 } from './job-contracts.js';
 export { QueueModule } from './queue.module.js';
-export { checkValkeyPolicy } from './valkey-policy.js';
+export {
+  checkValkeyPolicy,
+  closeValkeyPolicyClients,
+} from './valkey-policy.js';
 export { streamsSmoke } from './streams-smoke.js';
 export { encodeStreamParts } from './run-stream-parts.js';
 export {

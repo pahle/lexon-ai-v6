@@ -227,6 +227,44 @@ disposition on both, `eng`/`unknown` language heuristic,
 `upload_as_new_version` naming, quarantine key format, exact archive/page
 limits, highest-ready-version concurrency rule, cleanup outbox on delete.
 
+## Task 0 — F6 carry-over evidence (branch f7-t0-carryovers)
+
+**RED evidence:**
+
+1. `pnpm vitest run --project frontend frontend/test/chat-transport.spec.tsx -t "clears the in-flight submission flag"` — FAILED pre-fix at the
+   `hasInFlightSubmission` waitFor: flag stayed `true` after the caller
+   aborted while the mutation POST never settled (the deadlock window).
+2. `pnpm vitest run --project backend-unit backend/test/unit/valkey-policy.spec.ts` — 3 new tests FAILED pre-fix:
+   memoized-reuse (factory re-constructed per probe), lifecycle close
+   (`closeValkeyPolicyClients` missing), failed-entry replacement.
+3. Before/after connection counts (factory constructions = TCP connections
+   for the production default factory): BEFORE — 3 probes × 3 distinct
+   targets = 9 connections; AFTER — 3 probes × 3 targets = 3 connections
+   steady-state (1 per target, reused). The unit test asserts the exact
+   counts (3 after first probe, unchanged after repeated probes).
+
+**GREEN evidence:** same commands pass — transport spec 41/41,
+valkey-policy spec 11/11. Runtime regression `does not clobber an un-armed
+submission racing the canonical terminal import` strengthened (not weakened):
+added assertions that the in-flight edit POST's threaded abort signal exists
+and is never aborted through the terminal pass — proving `chat.stop()` did
+not assassinate it.
+
+**Design notes:** mutation POSTs now carry the caller's abort signal
+(requestJson composes it with the 10s timeout via `AbortSignal.any`), so an
+aborted submission's in-flight flag clears at abort rather than at POST
+settlement. The runtime's existing in-flight stop guard is what keeps
+`chat.stop()` from firing in that window; the regression test now locks it.
+Valkey health clients are memoized per factory+target; probe-throwing
+clients are evicted (never memoized failure); `closeValkeyPolicyClients()`
+is wired into `RuntimeLifecycle.onModuleDestroy` before db close. The
+pre-existing test asserting per-probe disconnects was updated to assert the
+new lifecycle-close semantics (equal strictness, behavior-change intent).
+Duplicate stop-assassination comment merged: the mechanism is explained once
+at the stop guard; the import bail cross-references it. Reviewer note:
+`document_processingheartbeat` plan typo corrected to
+`document_processing_heartbeat`.
+
 ## Checkpoint 10 — task 0 PR up, task 1 starting (2026-12-03T22:35Z)
 
 - Reviewer approved plan as written; two notes: (1) `document_processing_heartbeat` typo fixed in the plan (rode in task-0 commit); (2) parallel tasks only in separate worktrees, one agent per worktree — implementation is sequential in one checkout, which needs no worktrees.
@@ -284,3 +322,20 @@ KEY FACTS already gathered from `frontend/src/components/chat/chat-runtime.tsx`:
 - TDD: write the integration test first (delay POST response after server commit), RED or pass-proves-reconcile, then fix if needed.
 
 REMAINING after both threads green: write report /tmp/lexon-impl/report-<new timestamp>.md covering #140 fix confirmation (all 9 points + check-runs) and #139 answer+test, notify via ~/.config/devin/hooks/notify-brief.sh "IMPLEMENTER REPORT: <path>", STOP. Do not start task 2.
+
+## Checkpoint 12 — #139 abort-after-commit fix proven; gates in flight
+
+- PR #140 follow-up `f582f6af` (zoom-label/fit-width + muted info marker): ALL check-runs green, nothing in flight. Awaits reviewer merge.
+- #139 abort-after-server-commit investigation COMPLETE in worktree /tmp/lexon-t0 (branch f7-t0-carryovers):
+  - Confirmed bug: poll/refreshTree adoption re-arms orphaned server-committed runs; nothing cancels them. RED proven with correctly wired integration test (onTreeRefresh prop required — canonical handling is inside refreshTree, not the tree prop).
+  - Fix: transport reports `onSubmissionOrphaned(userMessageId)` when caller-abort rejects a send/edit mutation; runtime keeps orphan keys (ref+version), keeps the tree poll alive while orphans are unresolved, reconcile inside refreshTree cancels via `transport.stopRun` (existing /runs/:id/cancel path) with 2s retry-dedupe, never adopts/resumes orphans, retires keys on terminal or 120s no-commit grace. regenerate NOT covered — shared-parent false-positive analysis for the report.
+  - Tests: new integration test "cancels the server-committed run when stop aborts the submission fetch after commit" — RED on original sources (timeout, no cancel), GREEN on fixed; strengthened with no-/events adoption assertion. Full suites green: chat-runtime 28, chat-transport 41, use-tree-polling 17.
+  - Gates being re-run after type-predicate + eslint-disable fixes (typecheck had union-narrowing error, lint had useMemo dep error — both fixed).
+- NEXT: confirm gates exit 0 in worktree, commit + push to f7-t0-carryovers (PR #139), write report covering both threads + regenerate analysis, notify, STOP.
+
+## Checkpoint 13 — both threads reported; mandatory stop
+
+- #139 fix `6d9bfc90` pushed; ALL CI green (compose 1-3, unit-integration, merge-e2e, changes, osv, sbom; visual skipped).
+- #140 `f582f6af` all green. Both PRs await reviewer merge.
+- Report written: /tmp/lexon-impl/report-20261203T163731Z.md — covers the abort-after-commit answer/fix (RED/GREEN evidence), regenerate scope disclosure for reviewer decision, and the #140 follow-up fixes.
+- STOPPED for reviewer. Do not start task 2 before the reply. Worktree /tmp/lexon-t0 intact if further rounds are needed.

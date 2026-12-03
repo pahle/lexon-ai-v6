@@ -131,26 +131,29 @@ export function createChatClient(options: ChatClientOptions): ChatApi {
         'PUT',
         contracts.SetChatFeedbackInputSchema.parse(input),
       ),
-    send: (chatId, input) =>
+    send: (chatId, input, signal) =>
       call(
         `/chats/${id(chatId)}/messages`,
         contracts.ChatMutationResultSchema,
         'POST',
         contracts.SendMessageInputSchema.parse(input),
+        signal,
       ),
-    edit: (chatId, input) =>
+    edit: (chatId, input, signal) =>
       call(
         `/chats/${id(chatId)}/messages/${id(input.messageId)}/edit`,
         contracts.ChatMutationResultSchema,
         'POST',
         contracts.EditMessageInputSchema.parse(input),
+        signal,
       ),
-    regenerate: (chatId, input) =>
+    regenerate: (chatId, input, signal) =>
       call(
         `/chats/${id(chatId)}/messages/${id(input.messageId)}/regenerate`,
         contracts.ChatMutationResultSchema,
         'POST',
         contracts.RegenerateInputSchema.parse(input),
+        signal,
       ),
     setViewedLeaf: (chatId, input) =>
       call(

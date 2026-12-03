@@ -272,6 +272,20 @@ function ChatRuntimeSession({
     serverActiveRunIdRef.current = next;
     setServerActiveRunId(next);
   }, []);
+  // Orphaned submissions, keyed by the submission's user message id with the
+  // orphaning time: the caller aborted the mutation fetch after the server may
+  // have committed the run, so the client never learned its run id. The tree
+  // reconcile cancels such runs through the existing cancel path instead of
+  // adopting them — the user already pressed Stop.
+  const orphanedSubmissionsRef = useRef(new Map<string, number>());
+  const [orphanedSubmissionsVersion, setOrphanedSubmissionsVersion] =
+    useState(0);
+  const orphanCancelAttemptsRef = useRef(new Map<string, number>());
+  const hasOrphanedSubmissions = useMemo(
+    () => orphanedSubmissionsRef.current.size > 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the version counter is the reactivity key: the ref holds the keys for async closures, the counter re-renders when they change
+    [orphanedSubmissionsVersion],
+  );
   const [selectionSaveFailed, setSelectionSaveFailed] = useState(false);
   const [leafStore] = useState(() => createLeafStore(tree.viewedLeafId));
   const onRunIdRef = useRef(onRunId);
@@ -345,6 +359,10 @@ function ChatRuntimeSession({
         onOperationSummaryMissing: () => refreshTreeNowRef.current(),
         onStreamFrame: () => {
           streamFrameSeenRef.current = true;
+        },
+        onSubmissionOrphaned: (userMessageId) => {
+          orphanedSubmissionsRef.current.set(userMessageId, Date.now());
+          setOrphanedSubmissionsVersion((version) => version + 1);
         },
         ...(activeRun ? { initialRunId: activeRun.runId } : {}),
         onRunId: handleRunId,
@@ -435,8 +453,14 @@ function ChatRuntimeSession({
 
   useEffect(() => {
     streamFrameSeenRef.current = false;
-    transport.syncActiveRun(activeRun?.runId);
-    if (activeRun) {
+    // An orphaned run is never adopted: the user already stopped it, and the
+    // reconcile below cancels it — resuming its stream would resurrect the
+    // very run the stop was meant to end.
+    const orphaned =
+      activeRun !== undefined &&
+      orphanedSubmissionsRef.current.has(activeRun.parentId);
+    transport.syncActiveRun(orphaned ? undefined : activeRun?.runId);
+    if (activeRun && !orphaned) {
       wireAckedRunIdRef.current = activeRun.runId;
       armServerActiveRunId(activeRun.runId);
       setRunId(activeRun.runId);
@@ -490,7 +514,50 @@ function ChatRuntimeSession({
         messages: freshTree.messages.length,
         viewedLeaf: freshTree.viewedLeafId ?? null,
       });
-      if (freshRun) {
+      // Orphan reconciliation runs on the freshly fetched tree — the only
+      // canonical view this component owns. A run whose submission the user
+      // aborted (Stop in the commit window) is cancelled through the existing
+      // path, never adopted; the cancel retries while the run stays active
+      // because the cancel POST itself can die on the network. Keys retire
+      // once the outcome is decided: the run terminalized, or the server
+      // never committed and the grace elapsed.
+      const orphans = orphanedSubmissionsRef.current;
+      const orphanedFreshRun =
+        freshRun !== undefined && orphans.has(freshRun.parentId);
+      if (orphanedFreshRun && freshRun) {
+        const lastAttempt =
+          orphanCancelAttemptsRef.current.get(freshRun.runId) ?? 0;
+        if (Date.now() - lastAttempt >= 2_000) {
+          orphanCancelAttemptsRef.current.set(freshRun.runId, Date.now());
+          void transport.stopRun(freshRun.runId).catch(() => {});
+        }
+      }
+      if (orphans.size > 0) {
+        let retired = false;
+        for (const [userMessageId, orphanedAt] of orphans) {
+          const runMessages = freshTree.messages.filter(
+            (message): message is Extract<ChatMessage, { role: 'assistant' }> =>
+              message.role === 'assistant' &&
+              message.parentId === userMessageId,
+          );
+          const nonterminal = runMessages.some(
+            (message) =>
+              message.status === 'queued' ||
+              message.status === 'running' ||
+              message.status === 'cancelling' ||
+              message.status === 'awaiting_approval',
+          );
+          if (
+            (runMessages.length > 0 && !nonterminal) ||
+            (runMessages.length === 0 && Date.now() - orphanedAt > 120_000)
+          ) {
+            orphans.delete(userMessageId);
+            retired = true;
+          }
+        }
+        if (retired) setOrphanedSubmissionsVersion((version) => version + 1);
+      }
+      if (freshRun && !orphanedFreshRun) {
         wireAckedRunIdRef.current = freshRun.runId;
         armServerActiveRunId(freshRun.runId);
         setRunId(freshRun.runId);
@@ -617,17 +684,16 @@ function ChatRuntimeSession({
           });
           return { etag: result.etag };
         }
-        // An edit, send, or regenerate whose mutation has not resolved yet
-        // arms no run, so the supersede guard above cannot see it — but it
-        // has already truncated or extended the host array, and importing
-        // this pass's canonical path erases it wholesale (chat-thread:452
-        // on run 46935547519: the edit never rendered). Key on the
-        // transport's exact in-flight window only: the SDK status must NOT
-        // gate this bail, because the terminal pass exists precisely for
-        // the streams that never settle — bailing on a streaming status
-        // starves the canonical import forever ('Thinking' never becomes
-        // the answer). Bailing on the flag is self-healing: the
-        // submission's own terminal pass reconciles once it arms.
+        // The un-armed submission the stop guard above protected still
+        // arms no run, so the supersede guard cannot see it — the same
+        // assassination mechanism documented at the stop, through the
+        // import instead of the stop. Key on the transport's exact
+        // in-flight window only: the SDK status must NOT gate this bail,
+        // because the terminal pass exists precisely for the streams that
+        // never settle — bailing on a streaming status starves the
+        // canonical import forever ('Thinking' never becomes the answer).
+        // Bailing on the flag is self-healing: the submission's own
+        // terminal pass reconciles once it arms.
         if (transport.hasInFlightSubmission) {
           debugTreePoll('inFlightSubmission', {
             status: chatStatusRef.current,
@@ -705,12 +771,16 @@ function ChatRuntimeSession({
     // If enablement keys only on the wire id the loop dies mid-run and the
     // terminal reconcile never runs (run-46612319701: the regenerate sibling
     // landed with no branch navigator).
-    enabled: isTreePollEnabled({
-      onTreeRefresh,
-      serverActiveRunId,
-      wireRunAttested,
-      status: chat.status,
-    }),
+    // Orphaned submissions keep the poll alive past the SDK settle: the
+    // committed server run only surfaces in a fetched tree, and the reconcile
+    // cannot cancel what it never sees.
+    enabled:
+      isTreePollEnabled({
+        onTreeRefresh,
+        serverActiveRunId,
+        wireRunAttested,
+        status: chat.status,
+      }) || hasOrphanedSubmissions,
     fetchTree: refreshTree,
     // Spec item 16 covers the pre-frame window; the run-46571385772 trace
     // showed the terminal reconcile missing the assertion window because
@@ -752,6 +822,8 @@ function ChatRuntimeSession({
   const resumedRunRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!initialRunId || resumedRunRef.current === initialRunId) return;
+    if (activeRun && orphanedSubmissionsRef.current.has(activeRun.parentId))
+      return;
     if (!chat.messages.some((message) => message.id === activeRun?.id)) return;
     resumedRunRef.current = initialRunId;
     void chat.resumeStream();

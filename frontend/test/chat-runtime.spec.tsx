@@ -907,6 +907,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   // The edit POST hangs so its run never arms before the terminal pass
   // completes — reproducing the CI clobber window.
   let releaseEditPost: (() => void) | undefined;
+  let editPostInit: RequestInit | undefined;
   const editPostGate = new Promise<void>((resolve) => {
     releaseEditPost = resolve;
   });
@@ -928,6 +929,7 @@ it('does not clobber an un-armed submission racing the canonical terminal import
     if (path.endsWith('/edit') && init?.method === 'POST') {
       // Edit submission: hang until released so its run never arms before
       // the terminal pass completes — the CI clobber window.
+      editPostInit = init;
       await editPostGate;
       return Response.json(
         {
@@ -1086,6 +1088,15 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   // replaced the whole host array with the canonical pre-edit path and
   // erased it (chat-thread:452 on run 46935547519).
   expect(container.textContent).toContain('revised question');
+  // Stop-assassination regression (F6 carry-over): the terminal pass DID
+  // reach its stop step mid-edit, but `chat.stop()` must not have fired —
+  // it aborts the SDK's pending message preparations, which would have
+  // aborted this POST's threaded signal and killed the edit into
+  // status:error. The in-flight submission guard is the only reason the
+  // edit survived to be released here.
+  expect(editPostInit).toBeDefined();
+  expect(editPostInit?.signal).toBeDefined();
+  expect(editPostInit?.signal?.aborted).toBe(false);
   releaseEditPost!();
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
@@ -3091,3 +3102,144 @@ it('reparents the streamed regenerate answer under the user turn while the run i
     expect(reconciled.headId).toBe(answerA);
   });
 }
+
+it('cancels the server-committed run when stop aborts the submission fetch after commit', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [],
+    viewedLeafId: null,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:00.000Z',
+  };
+  let sendPrompt: (() => Promise<void>) | undefined;
+  const cancelCalls: string[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/messages') && init?.method === 'POST') {
+      const request = JSON.parse(String(init.body)) as {
+        userMessageId: string;
+        parentMessageId: string | null;
+        text: string;
+        effort: 'high' | 'max';
+      };
+      // The server commits the user message and the active run
+      // synchronously, but the response is delayed past the client abort —
+      // the fetch dies before the client can learn the run id.
+      serverTree = {
+        ...serverTree,
+        messages: [
+          {
+            id: request.userMessageId,
+            role: 'user',
+            parentId: request.parentMessageId,
+            text: request.text,
+            effort: request.effort,
+            createdAt: '2026-11-11T00:00:00.000Z',
+          },
+          {
+            id: assistantId,
+            role: 'assistant',
+            parentId: request.userMessageId,
+            runId,
+            text: '',
+            status: 'running',
+            reasoningSummary: null,
+            reasoningDurationMs: null,
+            feedback: null,
+            operations: [],
+            createdAt: '2026-11-11T00:00:01.000Z',
+          },
+        ],
+        viewedLeafId: assistantId,
+        updatedAt: '2026-11-11T00:00:01.000Z',
+      };
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () =>
+          reject(new DOMException('The operation was aborted.', 'AbortError')),
+        );
+      });
+    }
+    if (path.endsWith(`/runs/${runId}/cancel`)) {
+      cancelCalls.push(String(init?.method));
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith('/events'))
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        headers: {
+          'content-type': 'text/event-stream',
+          'x-lexon-stream-recovery-result': 'snapshot',
+        },
+      });
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  function ComposerProbe() {
+    const aui = useAui();
+    const composer = aui.thread.composer();
+    sendPrompt = async () => {
+      composer.setText('commit window prompt');
+      await composer.send();
+    };
+    return null;
+  }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={{ ...serverTree }}
+        onTreeRefresh={async () =>
+          ({ tree: serverTree, notModified: false, etag: null }) as never
+        }
+      >
+        <ComposerProbe />
+        <Thread displayName="Ada" />
+      </ChatRuntime>,
+    ),
+  );
+  await act(async () => {
+    void sendPrompt!().catch(() => {});
+  });
+  // The server committed; the submission fetch is still in flight.
+  await vi.waitFor(
+    () => {
+      expect(
+        fetch.mock.calls.some(
+          ([input, init]) =>
+            String(input).endsWith('/messages') && init?.method === 'POST',
+        ),
+      ).toBe(true);
+    },
+    { timeout: 4_000 },
+  );
+  await act(async () => Promise.resolve());
+  const stopButton = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Stop generating"]',
+  );
+  if (!stopButton)
+    throw new Error('The composer Stop control is missing mid-submission.');
+  await act(async () => {
+    stopButton.click();
+    await Promise.resolve();
+  });
+  // The aborted submission's run is committed server-side: the reconcile
+  // must cancel it through the existing cancel path instead of adopting it.
+  await vi.waitFor(
+    () => {
+      expect(cancelCalls).toContain('POST');
+    },
+    { timeout: 5_000 },
+  );
+  // The orphaned run is never adopted: no stream may open for it.
+  expect(
+    fetch.mock.calls.some(([input]) => String(input).endsWith('/events')),
+  ).toBe(false);
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});
