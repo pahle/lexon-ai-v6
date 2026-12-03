@@ -133,3 +133,96 @@ Verified research facts to carry into the spec (all read 2026-12-03):
   SHA-256 authority, but the reviewer explicitly superseded that point for CPU
   reasons (worker verifies while streaming to clamd; signed checksum is only
   an extra guard if S5 proves enforcement).
+
+## Checkpoint 6 — revised spec green; planning begins (2026-12-03T16:00Z)
+
+- Spec revision commit `2f0010ba` pushed to PR #137. All check-runs completed:
+  changes/unit-integration/compose-e2e shards/osv-scanner/sbom success;
+  merge-e2e and visual-assemble skipped. No failing or in-flight checks at
+  report time.
+- Reviewer notified with `/tmp/lexon-impl/report-20261203T145953Z.md` and
+  instructed: continue to the implementation plan without waiting for #137 to
+  merge; stop again at the plan PR.
+- Plan source of truth: revised spec
+  `docs/superpowers/specs/2026-12-03-f7-documents-design.md` at commit
+  `2f0010ba`, plus the reviewer reply. LEX-TS-001 is now v1.15 in the spec PR.
+- Planning constraints from the workflow: plan path must be
+  `docs/superpowers/plans/2026-12-03-f7-documents.md`; TDD RED evidence for
+  every behavior change; task 1 must be prototype revision 19 with Linux
+  rendered PNGs and `index.json` planned ids, then stop for review. Full
+  `pnpm test` before every merge request. Never weaken gates.
+
+## Checkpoint 7 — planning codebase reconnaissance (2026-12-03T16:20Z)
+
+Verified implementation-plan facts after compaction:
+
+- Branch `f7-plan` is cut from `origin/f7-documents` at squash merge
+  `087309db` (spec PR #137 merged). The only intentional modified file is the
+  ledger checkpoint; `.claude/skills/*`, `blob-report/`, and the F6 jsonl are
+  pre-existing untracked local entries and must stay untouched.
+- Migration/journal pattern: raw SQL files under `backend/drizzle/00NN_*.sql`
+  plus `backend/drizzle/meta/_journal.json`; latest is `0051_fix_batch2`, so
+  F7 migrations begin at `0052`. `0043_projects.sql` shows the required RLS,
+  definer, policy, grant, `NULLIF`, and statement-breakpoint style.
+- Repository/service pattern: `ProjectRepository` + `ProjectService` use raw
+  SQL in tenant transactions, collapse invisible/denied/nonexistent to null →
+  identical 404, resolve names through `OrganizationAuthPort` outside the
+  tenant transaction, and write audit/outbox in the mutation transaction.
+- Queue facts: `JobQueue` currently only `'ai-interactive'|'ai-batch'`;
+  `JobEnvelopeSchema` has no document jobs; `QUEUE_NAMES` is fixed to the two
+  AI queues in both producer and consumer; outbox routing validates that
+  union. Document work therefore requires a coordinated `document` queue
+  contract/producer/consumer/dispatcher change, not just a new handler.
+- Runtime facts: document-worker root currently gets only `StoragePort` and
+  no `QueueConsumer`; `RuntimeLifecycle` owns registry creation/startup and
+  will need document registrations. `docker-compose.yml` already has
+  document-worker on internal `core`+`sandbox` networks only, no egress.
+  SeaweedFS is on `core` only. `scripts/container-images.mjs` validates
+  exactly seven pinned images; adding `clamav` requires extending it and
+  `compose-environment.mjs`/topology tests.
+- Storage facts: `StoragePort` currently exposes `put/get/delete/presignPut/
+check/close`; S3 adapter sanitizes SDK causes, validates ranges, and uses
+  `requestChecksumCalculation:'WHEN_REQUIRED'` only on the signer. S5 tests
+  live in `backend/test/integration/storage.spec.ts` using Testcontainers
+  services.
+- Conditional GET pattern: `backend/src/modules/chat/etag.ts` weak comparison
+  plus explicit ETag on 200/304; frontend polling stores/resends ETag. Reuse
+  this shape for document-list polling.
+- Rate limiting pattern: `AuthLimiter` uses rate-limiter-flexible over Valkey
+  but is auth-specific. Document session creation needs a small generic or
+  document-specific limiter, not an auth action overload.
+- Visual truth: the visual index is `docs/references/F4.1-visual/index.json`
+  (not the design-prototype directory). It currently has `views` (492) and an
+  empty `planned` array; prototype states live in
+  `docs/design/f4.1-prototype/source/prototype.src.html` and rendered current
+  PNGs under `docs/design/f4.1-prototype/screens/r14/`.
+
+## Checkpoint 8 — pre-plan context checkpoint (2026-12-03T16:35Z)
+
+Planning is still pre-write. Additional design issue settled for the plan:
+the Document Worker must not depend on the uploader still having project
+access when a delayed job runs. A denied/removed uploader must not orphan a
+document other members can see. The migration therefore needs narrow
+`SECURITY DEFINER` processing primitives/claims for worker stage transitions
+(ids, object metadata, status/reason only), while user-facing reads stay on
+the normal F6 access predicate/RLS path. Do not design the worker around
+`lexon_migrator` or a bypass role; runtime DB access remains `lexon_app`.
+
+## Checkpoint 9 — implementation plan drafted (2026-12-03T16:55Z)
+
+`docs/superpowers/plans/2026-12-03-f7-documents.md` written (~535 lines): 16
+tasks (0–15) covering F6 carry-overs, prototype revision 19 (14 states × 4
+rendered variants = 56 planned capture ids, mandatory reviewer stop), shared
+contracts + `document` queue envelope (`document.process.v1`,
+`document.cleanup.v1`), migration `0052` (schema/FORCE RLS/processing
+definers), segmented AES-256-GCM object encryption + org keys + range reads,
+S5 storage contract + ClamAV 1.5.4 split topology, upload sessions API,
+document queue/worker composition, scan/validate/activate pipeline, positioned
+extraction/chunking, read/manage/delete APIs + migration `0053`, Matter UI,
+viewer UI, audit/negative sweep, performance evidence, visual/a11y/e2e/
+acceptance finalization. Self-review against the merged spec corrected:
+version-scoped content/download routes, exact five-header set with attachment
+disposition on both, `eng`/`unknown` language heuristic,
+`to_tsvector('english', text)`, 2s→10s polling only while nonterminal,
+`upload_as_new_version` naming, quarantine key format, exact archive/page
+limits, highest-ready-version concurrency rule, cleanup outbox on delete.
