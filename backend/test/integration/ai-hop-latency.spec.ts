@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { Redis } from 'ioredis';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
+
+// Boot the file-scoped services fixture inside the hook budget, not the
+// test body's 30s: the fixture clones a database and provisions bucket/
+// queue resources (~15s of container-boot variance), and this file's
+// single test exists to measure a 3s path. See F6 review 2026-12-03.
+test.beforeAll(({ services }) => {
+  void services;
+});
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
 import { durableRunState } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
@@ -168,6 +177,19 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     { cancelSignals: signals },
   );
   const prefix = `${services.queuePrefix}:run-hop`;
+  // Permits are Valkey keys (`<prefix>:limiter:ai-step:<orgId>:<slot>`) held
+  // for the whole step execution and released in the consumer's finally —
+  // after the handler has already committed 'cancelled' durably. Observing
+  // 'cancelled' therefore does not imply the organization slot is free; the
+  // next sample must wait on the observable release or it can start while
+  // the permit is still held and measure fairness backpressure (busy) as a
+  // queue hop — the busyOutcomes=1 flake of CI run 47047400598's class.
+  const permitProbe = new Redis(services.valkey.limiterUrl);
+  const permitKeysRemaining = async () =>
+    (await permitProbe.keys(`${prefix}:limiter:ai-step:${tenant.orgId}:*`))
+      .length;
+  const releaseWaitsMs: number[] = [];
+  let heldAtCancelledObservations = 0;
   const producer = new QueueProducer({ url: services.valkey.queueUrl, prefix });
   const consumer = new QueueConsumer(
     {
@@ -263,6 +285,18 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
                 { interval: 100, timeout: 10_000 },
               )
               .toBe('cancelled');
+            // The durable cancellation commit precedes the permit release
+            // (the consumer releases in its finally after the handler
+            // returns), so a sample can observe 'cancelled' while the slot
+            // is still held. Measure that lag, then wait on the observable
+            // release before the next sample starts uncontended.
+            if ((await permitKeysRemaining()) > 0)
+              heldAtCancelledObservations++;
+            const releaseWaitStart = performance.now();
+            await expect
+              .poll(permitKeysRemaining, { interval: 50, timeout: 10_000 })
+              .toBe(0);
+            releaseWaitsMs.push(performance.now() - releaseWaitStart);
           }
           return samples;
         },
@@ -281,6 +315,10 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
           path: 'RunService outbox commit -> OutboxDispatcher -> BullMQ QueueConsumer -> StepCoordinator.claim (model time excluded)',
         },
         ...result,
+        releaseLag: {
+          heldAtCancelledObservations,
+          releaseWaitsMs: releaseWaitsMs.map((wait) => Math.round(wait)),
+        },
       }),
     );
     expect(busyOutcomes).toBe(0);
@@ -298,6 +336,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     abort.abort();
     await dispatcherTask;
     await consumer.close();
+    permitProbe.disconnect();
     await producer.close();
     await signals.close();
     await ai.close();
