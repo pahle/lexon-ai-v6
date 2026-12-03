@@ -790,9 +790,28 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
     // close counters must be identical at plateau end. (The previous
     // minRequestDurationMs >= 30000 assert measured k6 VU start skew —
     // late-scheduled VUs shorten the minimum without any stream closing.)
-    expect(plateauSamples.at(-1)?.closeReasons).toEqual(
-      closeReasonsAtPlateauStart,
-    );
+    const closeReasonsAtPlateauEnd = plateauSamples.at(-1)?.closeReasons as
+      ControlSnapshot['closeReasons'] | undefined;
+    if (
+      JSON.stringify(closeReasonsAtPlateauEnd) !==
+      JSON.stringify(closeReasonsAtPlateauStart)
+    ) {
+      // A load stream closed before close-runs. The prime suspect is a held
+      // run terminalizing mid-plateau (e.g. the product model-call deadline
+      // firing because the harness hold outlasted it) — its streams then
+      // close 'normal' as the terminal snapshot flushes. Name it explicitly.
+      const diagnoses = [] as Array<string>;
+      for (const run of heldRuns) {
+        const workerState = await workerControl(worker, 'status', run.runId);
+        diagnoses.push(
+          `held run terminalized: ${run.runId} ${JSON.stringify(workerState)}`,
+        );
+      }
+      throw new Error(
+        `${diagnoses.join('; ')} — closeReasons moved mid-plateau: ` +
+          `${JSON.stringify(closeReasonsAtPlateauStart)} -> ${JSON.stringify(closeReasonsAtPlateauEnd)}`,
+      );
+    }
     await apiControl(api, {
       op: 'close-runs',
       runIds: heldRuns.map((run) => run.runId),
