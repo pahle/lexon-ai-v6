@@ -114,3 +114,22 @@ Verified research facts to carry into the spec (all read 2026-12-03):
   creation uses a tightly scoped tenant transaction/read-back rather than a
   broad SECURITY DEFINER path; prototype revision 19 is execution task 1 after
   plan approval, not pre-plan work.
+
+## Checkpoint 5 — reviewer spec revisions applied (2026-12-03T15:55Z)
+
+- Reviewer feedback `/tmp/lexon-impl/reviewer-20261203T145320Z.md` read and
+  applied to the spec: DEK id vs KEK kid split; canonical header/AAD binding
+  with final-segment flag and tamper tests; full SHA-256 moved from API
+  complete to the worker scan stream; hardened content/download headers;
+  deletion exclusion required at RLS/predicate level; reviewer answers folded
+  into polling/language/ClamAV/queue decisions.
+- `LEX-TS-001` revised to v1.15 in the spec PR: Mammoth removed as the DOCX
+  extraction baseline because it cannot expose positional citation anchors;
+  exact pins recorded before installation: `pdfjs-dist` 6.5.438 (Apache-2.0),
+  `fflate` 0.8.3 (MIT), `fast-xml-parser` 5.12.1 (MIT). Wording records review
+  acceptance rather than claiming a separate owner decision.
+- Full-brief reread confirmed no additional hidden decisions beyond those
+  already reflected; note that brief item 4 originally made complete the
+  SHA-256 authority, but the reviewer explicitly superseded that point for CPU
+  reasons (worker verifies while streaming to clamd; signed checksum is only
+  an extra guard if S5 proves enforcement).

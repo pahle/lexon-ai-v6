@@ -63,11 +63,14 @@ It is simpler but cannot satisfy PDF.js range reads or a 50 MB memory bound.
 
 **Chosen: a bounded OOXML parser owned by the Document Worker, using `fflate`
 for ZIP members and `fast-xml-parser` with `processEntities:false` after a
-pre-parse DTD/DOCTYPE refusal.** It emits paragraphs and runs with paragraph
+pre-parse DTD/DOCTYPE refusal.** This is an explicit LEX-TS-001 v1.15 stack
+revision recorded in the spec PR, not a quiet dependency substitution. It emits
+paragraphs and runs with paragraph
 indexes and character offsets, plus enough style/numbering hints for structural
 chunking. Mammoth may be used only as a test cross-check; it is not the anchor
 source because official Mammoth documentation says `extractRawText` ignores
-formatting and gives paragraph-separated text, not paragraph indexes/offsets.
+formatting and gives paragraph-separated text, not paragraph indexes/offsets;
+the required positional anchors are the recorded reason for the v1.15 revision.
 
 Rejected: relying on Mammoth as the extraction authority. It cannot produce the
 brief's citation anchor. Rejected: `jszip`; current npm metadata reports
@@ -89,12 +92,13 @@ accessibility, visual fidelity, and proof that scripting is disabled.
 
 ### 2.5 Status updates
 
-**Proposed: TanStack Query polling while the documents panel is visible and any
-row is non-terminal, with immediate invalidation after local mutations** (open
-question 1 asks the reviewer to confirm this rather than a project invalidation
-stream). The
-first implementation polls at 2s; terminal-only lists do not keep polling.
-This satisfies "live without reload" without a per-row SSE channel.
+**Chosen after review: TanStack Query polling while the documents panel is
+visible and any row is non-terminal, with immediate invalidation after local
+mutations.** The
+first implementation polls at 2s with backoff to 10s, only while at least one
+visible row is nonterminal; terminal-only lists do not keep polling. Conditional
+requests use ETag/If-None-Match on the F4.4 chat-tree pattern. This satisfies
+"live without reload" without a per-row SSE channel.
 
 Rejected for F7: extending the chat invalidation stream. That stream is
 chat-scoped and has a carefully reviewed audience/revocation design; widening
@@ -215,10 +219,14 @@ The same client file id is reused safely only inside its own session.
 
 ### 4.5 `app.organization_keys`
 
-- `org_id` PK, `kid text`, `wrapped_dek bytea`, `created_at`, `destroyed_at`.
-- The row stores only a wrapped DEK. The KEK is a Docker secret/environment
-  secret outside the database, repository, logs, and backups. Every object
-  ciphertext header carries `kid` and format version.
+- `org_id` PK, `dek_id uuid NOT NULL`, `kek_kid text NOT NULL`,
+  `wrapped_dek bytea`, `created_at`, `destroyed_at`.
+- `dek_id` is the stable DEK identity carried by object ciphertext headers and
+  AAD. `kek_kid` is only the version/identity of the wrapping KEK. They are
+  never interchangeable. The row stores only a wrapped DEK. The KEK is a Docker
+  secret/environment secret outside the database, repository, logs, and backups.
+  Every object ciphertext header carries `dek_id` and object-format version,
+  never `kek_kid`.
 - DEK creation uses a tightly scoped tenant transaction with a unique `org_id`
   row and insert-on-conflict/read-back; first activated document wins and
   concurrent creators converge on the same row. No broad SECURITY DEFINER is
@@ -241,8 +249,9 @@ plan, but the shape is fixed):
   one expiring presigned PUT URL per file, never logged.
 - `GET …/upload-sessions/:id` — session owner or project owner/editor.
 - `POST …/upload-sessions/:id/files/:fileId/complete` — idempotent; verifies
-  exact object size, SHA-256, magic bytes/type, session expiry/access/target.
-  Creates document/version and processing outbox in one transaction. A repeat
+  exact object size, small-range magic bytes/type, session expiry/access/target.
+  Full SHA-256 is verified by the worker scan stage. Creates document/version
+  and processing outbox in one transaction. A repeat
   returns the same result. Concurrent completes converge through the session
   file row lock/unique key.
 - `POST …/upload-sessions/:id/cancel` — unfinished files become cancelled;
@@ -256,11 +265,17 @@ plan, but the shape is fixed):
 - `DELETE …/documents/:id` — owner can delete any; editor only documents they
   uploaded; viewer/outsider cannot. Same 404 for absent/invisible/denied.
 - `GET …/documents/:id/versions/:version/content` — viewer and above; byte
-  range response for viewer use, `Accept-Ranges`, correct content type, no
-  scripting/download disposition.
+  range response for viewer use, `Accept-Ranges`, and the exact media type
+  (`application/pdf` for PDF bytes) without inline rendering.
 - `GET …/documents/:id/versions/:version/download` — viewer and above;
   streamed decrypted plaintext, `Content-Disposition: attachment` with RFC
   encoding of the original/display file name.
+- Both content and download routes send `Content-Disposition: attachment`,
+  `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Resource-Policy: same-origin`, and
+  `Cache-Control: private, no-store`. PDF.js reads bytes through fetch and is
+  unaffected by attachment disposition; a direct navigation test proves the
+  content URL is not rendered inline and cannot execute as a browser page.
 - Blocked objects are never opened, ranged, downloaded, retried, or processed;
   the only available mutation is permitted deletion.
 
@@ -268,8 +283,11 @@ Authorization is server-side for every route and worker read. Organization
 owner/admin status alone grants nothing. Platform administrator grants nothing.
 Role writes: owner everything; editor upload/new version/rename/retry/delete
 own uploads; viewer read/download only. RLS policies mirror the same rule.
-Cross-org, cross-project, denied member, non-member, org-admin-not-member, and
-platform-admin negatives are mandatory API and database tests.
+Cross-org, cross-project, denied member, non-member, org-admin-not-member,
+platform-admin, and post-delete negatives are mandatory API and database tests.
+From the moment `deleted_at` is set, every read path — list, detail, versions,
+content, download, chunks, and future retrieval — excludes the document at the
+RLS/predicate level, not merely in services.
 
 ## 6. Upload flow
 
@@ -282,16 +300,21 @@ platform-admin negatives are mandatory API and database tests.
    transaction. Keys contain no names.
 3. Each presigned PUT is single-object, PUT-only, short-lived (at most one
    hour), checksum-signed where SeaweedFS supports it, and content-type signed.
-   The exact-size guarantee is enforced at complete by HeadObject and checksum;
-   the S5 contract test records whether a signed `ContentLength` is enforced by
-   the pinned gateway rather than assuming it.
+   The exact-size guarantee is enforced at complete by HeadObject; the worker
+   is the full-SHA-256 authority. The S5 contract test records whether signed
+   `ContentLength` and `x-amz-checksum-sha256` are enforced by the pinned
+   gateway rather than assuming either.
 4. Browser bytes go directly to SeaweedFS. Progress/cancel are client-side;
    cancel discards unfinished state and never completes those files.
-5. Complete reads object metadata/bytes needed for magic verification, compares
-   exact size and SHA-256, checks magic bytes (`%PDF-` or the DOCX ZIP local
-   header plus `[Content_Types].xml` membership), writes document/version rows,
-   and enqueues processing atomically. Failed verification deletes the object
-   and records a refusal reason.
+5. Complete does not read a 50 MB object through the CPU-capped API. It uses
+   HeadObject for exact size, plus a small Range read for magic bytes (`%PDF-`
+   or the DOCX ZIP local header plus `[Content_Types].xml` membership), writes
+   document/version rows, and enqueues processing atomically. A size or magic
+   mismatch deletes the object and records a refusal reason. Full SHA-256 is
+   verified by the worker in the scan stage while it streams the object once to
+   clamd; mismatch becomes `checksum_mismatch` and deletes the quarantine
+   object. If S5 proves SeaweedFS enforces signed `x-amz-checksum-sha256` on
+   presigned PUT, that remains an extra guard, never the authority.
 6. Duplicate names are legal. If the user chose new version, `target_document_id`
    is required and the new row gets the next version number under the document
    lock. If two editors upload versions concurrently, both are recorded in
@@ -307,11 +330,13 @@ ready`; `uploaded` is the pre-queue durable state; terminal failures are
 `indexed` label is represented by `ready` per the brief's user-facing wording.
 No conversion or OCR stage runs in F7.
 
-1. **Scan.** Worker reads the quarantine object in bounded chunks and streams
-   it to clamd INSTREAM. EICAR/positive → `blocked`; the object remains in
-   quarantine until permitted deletion/reconciliation and is never activated.
-   clamd unavailable → bounded automatic retry with backoff, then
-   `scan_unavailable` retryable failure.
+1. **Scan.** Worker reads the quarantine object once in bounded chunks,
+   streaming the same bytes to clamd INSTREAM and through a SHA-256 digest.
+   EICAR/positive → `blocked`; the object remains in quarantine until permitted
+   deletion/reconciliation and is never activated. Digest mismatch → failed
+   `checksum_mismatch` and the quarantine object is deleted. clamd unavailable
+   → bounded automatic retry with backoff, then `scan_unavailable` retryable
+   failure.
 2. **Validate.** PDF page count ≤2,000 and encrypted/password PDF →
    `password_protected`. PDF parse/structure errors → `invalid_pdf`. DOCX must
    be OOXML ZIP within entry-count, uncompressed 200 MB, and 100:1 ratio
@@ -326,9 +351,10 @@ No conversion or OCR stage runs in F7.
    transforms, and bounding boxes. Pages below the configured coverage
    threshold are recorded in `low_text_pages`; the version still becomes ready
    and the UI says “No text on N pages”. DOCX extraction emits ordered
-   paragraphs/runs with offsets and structural hints. Language detection is
-   stored per version; v1 may use a conservative ASCII/script heuristic or a
-   documented `eng` default, but never blocks processing.
+   paragraphs/runs with offsets and structural hints. Language metadata is
+   stored per version using the reviewer-approved conservative script heuristic:
+   store `eng` only when the script/text evidence is confidently English-like,
+   otherwise `unknown`; no new dependency and processing never blocks on it.
 5. **Chunk.** Structure-aware chunks target a configured size/overlap (defaults
    chosen in the plan after measuring fixtures). Every chunk carries its
    citation anchor and is written in one transaction that replaces prior chunks
@@ -349,24 +375,30 @@ internal `sandbox` network. Signature updates need a split topology: a
 freshclam/updater sidecar may have controlled egress and write the signature
 volume; the scanning daemon itself is not reachable outside `sandbox`/`core`.
 Exact Compose wiring is planned and tested with the Docker skills; production
-hardening remains F20.
+hardening remains F20. CI uses a cached or image-bundled signature database so
+EICAR detection is deterministic and does not depend on freshclam rate limits.
 
 ## 8. Encryption design
 
 - DEK: 32 random bytes per organization. Created on first activation, wrapped
   with the KEK using AES-256-GCM key wrapping, stored with `kid` in
   `organization_keys`.
-- Object format: versioned header + random base nonce + segment size + segment
-  count/size metadata. Each 64 KiB plaintext segment uses AES-256-GCM; nonce =
-  base nonce XOR/counter-derived from the segment index through a documented,
-  injective construction; AAD includes object format version, kid, object id,
-  and segment index. Full 16-byte tag per segment.
+- Object format: versioned header containing object-format version, `dek_id`,
+  object id, random base nonce, segment size, total plaintext length, and
+  segment count. Each 64 KiB plaintext segment uses AES-256-GCM; nonce = base
+  nonce XOR/counter-derived from the segment index through a documented,
+  injective construction. Every segment AAD binds the complete canonical header
+  plus segment index and a final-segment flag, so truncation, reordering, and
+  header tampering fail authentication. Full 16-byte tag per segment. Required
+  tests truncate the last segment, swap two segments, and edit header length/
+  plaintext-length fields.
 - Range reads translate plaintext offsets to whole ciphertext segments,
   decrypt/authenticate only those segments, and slice the requested bytes.
   Authentication failure is a fixed storage error, never bytes.
-- KEK rotation rewraps DEKs and updates `kid`/wrapped bytes without rewriting
-  object ciphertext because object AAD binds the DEK identity/format, not the
-  KEK version; a test proves old objects still decrypt after rewrap.
+- KEK rotation rewraps DEKs and changes only `kek_kid` plus `wrapped_dek`;
+  object ciphertext and `dek_id` do not change because object AAD binds the DEK
+  identity/format, never the KEK version. A test proves old objects still
+  decrypt after rewrap.
 - Crypto-shredding test destroys the DEK copy and proves ciphertext cannot be
   read. Backup/window-W caveats remain architecture-level and F18.
 
@@ -426,26 +458,21 @@ to split at least:
 7. Audit, negatives, performance, accessibility, visual capture rounds, final
    hardening and acceptance evidence.
 
-## 12. Open questions for the reviewer
+## 12. Reviewer decisions applied
 
-1. **Status channel:** is polling at 2s while nonterminal rows are visible
-   acceptable for F7, or should the plan spend the security/design cost now to
-   extend the invalidation channel to project documents?
-2. **Language detection:** may v1 store `eng` when the text is confidently
-   English-like and `unknown` otherwise (with search config fixed to `english`),
-   or do you require a dedicated language-detection dependency in F7? I recommend
-   avoiding a new dependency because retrieval/OCR language decisions belong to
-   F7.1/F8.
-3. **ClamAV update topology:** is the split freshclam-egress/clamd-no-egress
-   sidecar model the intended production direction for F7, with production
-   hardening still F20? I recommend yes; the alternative (all-in-one clamd with
-   egress) is simpler but weakens the isolation story.
-4. **Exact queue name:** `document` is the proposed BullMQ queue. If reviewers
-   expect queue names to stay grouped as `ai-*`, say so; otherwise I will use
-   `document` because the Document Worker must never consume AI queues.
+The four originally open questions were answered in review on 2026-12-03 and are
+no longer open:
 
-No other brief question is blocking. Decisions 1–11 in the brief are treated as
-settled unless the owner overrides them.
+1. Status updates use polling only while at least one visible row is
+   nonterminal: 2s backing off to 10s, stopping when all are terminal, with
+   ETag/If-None-Match conditional requests on the F4.4 chat-tree pattern. No new
+   stream is built in F7.
+2. Language metadata uses the conservative script heuristic (`eng` or
+   `unknown`); no new dependency.
+3. ClamAV uses split topology: freshclam with controlled egress writes the
+   signature volume; clamd has no egress. CI uses a cached or image-bundled
+   signature database so EICAR detection is deterministic.
+4. The BullMQ queue name is `document`.
 
 ## 13. Anti-goals and failure conditions
 
