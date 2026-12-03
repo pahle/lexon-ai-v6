@@ -27,6 +27,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
           'S3_ACCESS_KEY',
           'S3_SECRET_KEY',
           'S3_BUCKET',
+          'DOCUMENT_OBJECT_KEK',
         ].map((key) => [key, 'test-only-' + key]),
       ),
       directory,

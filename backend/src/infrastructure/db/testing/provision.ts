@@ -254,6 +254,52 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertOrganizationKeysApp0054ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0054_organization_keys_app',
+    );
+    if (!migration) throw new Error('Migration 0054 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0054_organization_keys_app exactly: the policies drop and
+    // the 0000 default privileges the migration subtracted are restored,
+    // returning the table to its post-0053 state (full default grants, no
+    // lexon_app policies). The table itself belongs to 0053 and stays.
+    await client.query(`
+      DROP POLICY IF EXISTS organization_keys_app_select ON app.organization_keys;
+      DROP POLICY IF EXISTS organization_keys_app_insert ON app.organization_keys;
+      GRANT UPDATE, DELETE ON app.organization_keys TO lexon_app;
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0054 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocuments0053ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -275,6 +321,10 @@ export async function revertDocuments0053ForUpgradeTest(
       (entry) => entry.tag === '0053_documents',
     );
     if (!migration) throw new Error('Migration 0053 journal entry missing');
+    // The 0054 organization-keys access path unwinds before this migration
+    // so the replay reaches it after 0053 — the same newest-to-oldest rule
+    // the 0052 caller documents.
+    await revertOrganizationKeysApp0054ForUpgradeTest(migratorUrl);
     await client.query('BEGIN');
     // Reverses 0053_documents: the tables drop with their policies, indexes
     // and constraints; the processing definers drop by signature. The

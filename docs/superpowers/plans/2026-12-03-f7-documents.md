@@ -31,6 +31,7 @@
 - Integration branch: `f7-documents` (already contains the merged spec). The integration PR #136 to `main` remains draft until the final acceptance sweep.
 - Every implementation branch `f7-t<N>-<slug>` is cut from the current `f7-documents` head and merges back through its own PR. Do not merge task PRs to `main`.
 - Migration numbers reserved: `0052` documents schema/RLS/processing primitives (task 3); `0053` document deletion/project-delete fanout (task 10). If a foreign migration lands first, renumber and report.
+- Every migration PR includes its upgrade-test rewind-chain link in `provision.ts` (the `revert…ForUpgradeTest` helper plus the newest-to-oldest caller chain) in the same commit as the migration.
 - **Reviewer stop after task 1:** revision-19 prototype PNGs must be rendered and the planned capture ids added to `docs/references/F4.1-visual/index.json`; write the report and wait. Do not start task 2 before the reply.
 - Suggested batches after the task-1 stop: tasks 0+2–5, then 6–10, then 11–14, then task 15. Within the dependency rules, independent tasks may parallelize only if they do not touch the same files.
 - Dependency order: 0 independent. 1 independent but gated. 2 after plan approval. 3 after 2. 4 after 3. 5 after 4. 6 after 3+5. 7 after 2+3+5. 8 after 6+7. 9 after 8. 10 after 4+6+8. 11 after 1+6+10. 12 after 9+11. 13 after 9+10. 14 after 9+10. 15 last on the integration head.
