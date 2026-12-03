@@ -8080,11 +8080,11 @@ test('a run failed by the model-call deadline terminates its run-event stream', 
         '+',
       )
     ).map(([, fields]) => JSON.parse(fields[1]!));
-    // The stream must end the way it does for a completed run: a terminal
-    // status frame followed by finish, so the hub closes every subscriber
-    // instead of leaving the answer open forever.
-    console.log('STREAM EVENTS:', JSON.stringify(events));
-    expect(events.at(-2)).toMatchObject({ type: 'status', status: 'failed' });
+    // The stream must end the way it does for a completed run: the atomic
+    // terminal write appends status, error, finish in order, so the hub
+    // closes every subscriber instead of leaving the answer open forever.
+    expect(events.at(-3)).toMatchObject({ type: 'status', status: 'failed' });
+    expect(events.at(-2)).toMatchObject({ type: 'error' });
     expect(events.at(-1)).toMatchObject({ type: 'finish' });
   } finally {
     inspector.disconnect();
