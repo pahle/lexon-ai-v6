@@ -4,6 +4,12 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
+**2026-12-03: F7 started.** Brief PR #135 merged (1aa2e012): docs/briefs/F7-documents.md; roadmap split F7 (documents in Matters) / F7.1 (OCR + conversion) / F7.2 (Library, folders, templates). Decisions 1-11 taken by me (types PDF+DOCX; 50 MB/file, 20 files/session; owner deletes any, editor own; versions upload-only; PDF viewer, DOCX preview in F7.1; prototype r19 drawn by implementer as task 1, reviewed by me). Fresh implementer session launched in tmux `lexon` with /tmp/lexon-impl/f7-start.md (Stop hook now active). Reviewer stops: spec PR, plan PR, task 1 prototype. Notes: notes/F7-documents.md; F6 review: reviews/F6-review.md.
+
+## Decisions taken without the owner (review and override any)
+- F6: #126 merge exception (pre-approved), health-probe bound design, hop fixture scope, load-worker timeout override.
+- F7 brief decisions 1-11 (see the brief).
+
 **2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
 
 **Implementer plumbing (2026-12-03):** watchdog `~/.config/devin/hooks/lexon-watchdog.sh` (nohup, PID in `pgrep -fl lexon-watchdog`; log /tmp/lexon-impl/watchdog.log): auto-'continue' on 'Response truncated', wakes reviewer after >2 min idle without a report. Stop hook in lexon-ai-v6/.devin/hooks.v1.json is NOT active in the running implementer session (loads on session start). Billing fixed 01:47Z.
