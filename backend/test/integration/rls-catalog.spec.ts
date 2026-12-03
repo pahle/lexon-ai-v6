@@ -111,16 +111,37 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       project_members: { role: "'editor'" },
       project_denies: { user_id: 'gen_random_uuid()' },
       usage_events: { outcome: "'reserved'" },
+      // F7: sha256 is CHECKed to exactly 32 bytes (the bytea dummy is one),
+      // media_type to the PDF/DOCX enum, and the tsvector has no DEFAULT.
+      document_versions: {
+        media_type: "'application/pdf'",
+        sha256: "decode(repeat('ab',32),'hex')",
+      },
+      document_upload_session_files: {
+        sha256: "decode(repeat('ab',32),'hex')",
+      },
+      document_chunks: { search_vector: "to_tsvector('english','seed')" },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.
     delete unseeded['ai_test_tool_effects'];
+    // organization_keys intentionally has no lexon_app policy at all (the
+    // key-management lane arrives with task 4), so the owner-context count
+    // the inspector seeds and re-probes through is always zero — seed one
+    // row directly as migrator to keep the no-context invisibility proof
+    // below non-vacuous and carve the table out of the seeding assertion.
+    await inspect.seedOrganizationKeysRow();
+    delete unseeded['organization_keys'];
     expect(unseeded).toEqual({});
     const visibility = await inspect.visibility();
     expect(
       Object.entries(visibility).filter(
         ([table, rows]) =>
-          table !== 'ai_test_tool_effects' && rows.withContext === 0,
+          table !== 'ai_test_tool_effects' &&
+          // organization_keys is correctly invisible even with a tenant
+          // context in F7 task 3 — user APIs never select it.
+          table !== 'organization_keys' &&
+          rows.withContext === 0,
       ),
     ).toEqual([]);
     expect(
