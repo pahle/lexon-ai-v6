@@ -234,11 +234,16 @@ services:
     # The image's inherited HEALTHCHECK is clamdcheck.sh, which probes clamd —
     # and clamd never runs in this container, so the inherited check sits in
     # "health: starting" forever and `compose up --wait` times out (empirically
-    # reproduced: "application not healthy after 3m0s"). Process liveness is
-    # compose's restart-policy concern; nothing may synchronously depend on
-    # signature currency, so the honest topology disables the check here.
+    # reproduced: "application not healthy after 3m0s"). Disabling the check is
+    # not an option either: compose --wait refuses long-running services with
+    # no healthcheck configured. The honest check is the updater process
+    # itself — nothing may synchronously depend on signature currency.
     healthcheck:
-      disable: true
+      test: [CMD, sh, -c, 'pidof freshclam >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     volumes:
       - clamav-signatures:/var/lib/clamav
     networks: [egress]
