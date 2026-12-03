@@ -66,16 +66,30 @@ ciphertext at rest.
 
 ## Migration 0054_organization_keys_app
 
-organization_keys gains the narrow lexon_app path the provider needs:
-SELECT/INSERT/UPDATE grants (no DELETE — destruction is the destroyed_at
-tombstone) behind org-bound RLS policies in the established
-`NULLIF(current_setting('app.org_id',true),'')::uuid` shape. The 0053
-migration intentionally created the table with no lexon_app access; this
-is the deliberate, minimal opening. Rewind-chain link added per the
-standing migration rule: revertOrganizationKeysApp0054ForUpgradeTest drops
-the three policies, revokes the grant, removes the journal row;
-revertDocuments0053ForUpgradeTest calls it first (chain 0051 → 0052 →
-0053 → 0054 preserved newest-to-oldest).
+organization_keys gains the narrow lexon_app path the provider needs, in
+the shape the reviewer required after catching the first cut's UPDATE
+grant. The load-bearing discovery: migration 0000's `ALTER DEFAULT
+PRIVILEGES` grants SELECT/INSERT/UPDATE/DELETE on every table
+lexon_migrator creates, so the ethical wall in this codebase has always
+been RLS — never grants — and a missing-policy UPDATE fails _vacuously_
+(zero rows), not loudly. For key material that is not good enough: a
+tenant-context defect writing UPDATE would crypto-shred the organization
+behind a vacuous success. The migration therefore REVOKEs UPDATE and
+DELETE at the grant layer — probes now fail loudly with SQLSTATE 42501,
+proven by the integration refusal test (each probe in its own transaction:
+postgres aborts the transaction on the first error, which would mask the
+second refusal) — and adds org-bound SELECT/INSERT RLS policies in the
+established `NULLIF(current_setting('app.org_id',true),'')::uuid` shape.
+Rewrap and destruction move off the app role entirely: they run through
+the migrator/ops connection as operator operations
+(`OrganizationKeyOpsConnection`), which the rewrap/destroy integration
+tests exercise post-commit across two sessions. No redundant GRANT
+statements: SELECT/INSERT already arrive through default privileges, so
+the migration is purely subtractive plus policies, and the rewind link is
+its exact inverse — re-grant the revoked pair, drop the policies —
+restoring the precise post-0053 state for the upgrade-test replay.
+revertDocuments0053ForUpgradeTest calls the 0054 revert first (chain
+0051 → 0052 → 0053 → 0054 preserved newest-to-oldest).
 
 **Numbering disclosure:** the deletion migration had been informally
 pencilled in as 0054 during task 3. The key access path is impossible

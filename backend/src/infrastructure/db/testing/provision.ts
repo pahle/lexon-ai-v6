@@ -276,13 +276,14 @@ export async function revertOrganizationKeysApp0054ForUpgradeTest(
     );
     if (!migration) throw new Error('Migration 0054 journal entry missing');
     await client.query('BEGIN');
-    // Reverses 0054_organization_keys_app: policies drop by name, the grant
-    // revokes; the table itself belongs to 0053 and stays.
+    // Reverses 0054_organization_keys_app exactly: the policies drop and
+    // the 0000 default privileges the migration subtracted are restored,
+    // returning the table to its post-0053 state (full default grants, no
+    // lexon_app policies). The table itself belongs to 0053 and stays.
     await client.query(`
       DROP POLICY IF EXISTS organization_keys_app_select ON app.organization_keys;
       DROP POLICY IF EXISTS organization_keys_app_insert ON app.organization_keys;
-      DROP POLICY IF EXISTS organization_keys_app_update ON app.organization_keys;
-      REVOKE SELECT, INSERT, UPDATE ON app.organization_keys FROM lexon_app;
+      GRANT UPDATE, DELETE ON app.organization_keys TO lexon_app;
     `);
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',

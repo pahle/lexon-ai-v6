@@ -17,17 +17,34 @@ import { requireSession, type TenantSession } from '../db/index.js';
  * Wire layout of wrapped_dek: 12-byte random nonce || ciphertext || 16-byte
  * tag (AES-256-GCM, AAD = orgId || dekId as raw uuid bytes).
  */
+/**
+ * The migrator/ops connection rewrap and destruction run on. lexon_app
+ * deliberately holds no UPDATE grant on organization_keys: a tenant-context
+ * defect must never overwrite wrapped key material and crypto-shred the
+ * organization, so both mutations are operator operations outside the app
+ * role's reach.
+ */
+export type OrganizationKeyOpsConnection = {
+  query: (
+    text: string,
+    values?: readonly unknown[],
+  ) => Promise<{ rows: unknown[]; rowCount: number | null }>;
+};
+
 export interface OrganizationKeyProvider {
   getOrCreateDek(
     tx: TenantSession,
     orgId: string,
   ): Promise<{ dekId: string; dek: Uint8Array; created: boolean }>;
   rewrapAll(
-    tx: TenantSession,
+    ops: OrganizationKeyOpsConnection,
     orgId: string,
     newKekKid: string,
   ): Promise<number>;
-  destroyDekForTest(tx: TenantSession, orgId: string): Promise<void>;
+  destroyDekForTest(
+    ops: OrganizationKeyOpsConnection,
+    orgId: string,
+  ): Promise<void>;
 }
 
 export interface OrganizationKeyProviderOptions {
@@ -103,17 +120,24 @@ interface KeyRow {
   destroyed_at: Date | null;
 }
 
+const SELECT_ROW = `SELECT dek_id, kek_kid, wrapped_dek, destroyed_at
+     FROM app.organization_keys WHERE org_id=$1`;
+
 async function selectRow(
   tx: TenantSession,
   orgId: string,
 ): Promise<KeyRow | null> {
   const { client } = requireSession(tx);
-  const result = await client.query<KeyRow>(
-    `SELECT dek_id, kek_kid, wrapped_dek, destroyed_at
-     FROM app.organization_keys WHERE org_id=$1`,
-    [orgId],
-  );
+  const result = await client.query<KeyRow>(SELECT_ROW, [orgId]);
   return result.rows[0] ?? null;
+}
+
+async function selectRowOps(
+  ops: OrganizationKeyOpsConnection,
+  orgId: string,
+): Promise<KeyRow | null> {
+  const result = await ops.query(SELECT_ROW, [orgId]);
+  return (result.rows[0] as KeyRow | undefined) ?? null;
 }
 
 export function createOrganizationKeyProvider(
@@ -153,26 +177,24 @@ export function createOrganizationKeyProvider(
         throw new Error('Organization key material unavailable');
       return { ...unwrapRow(orgId, winner), created: false };
     },
-    async rewrapAll(tx, orgId, newKekKid) {
-      const existing = await selectRow(tx, orgId);
+    async rewrapAll(ops, orgId, newKekKid) {
+      const existing = await selectRowOps(ops, orgId);
       if (!existing || existing.destroyed_at) return 0;
       const { dek } = unwrapRow(orgId, existing);
       const kek = options.resolveKek(newKekKid);
       const wrapped = wrapDek(kek, orgId, existing.dek_id, dek);
-      const { client } = requireSession(tx);
       // The rewrap touches only the wrapping columns: the DEK id — and
       // therefore every object encrypted under it — is untouched, which is
       // exactly what makes rotation independent of the ciphertext at rest.
-      const updated = await client.query(
+      const updated = await ops.query(
         `UPDATE app.organization_keys SET kek_kid=$3, wrapped_dek=$4
          WHERE org_id=$1 AND dek_id=$2 AND destroyed_at IS NULL`,
         [orgId, existing.dek_id, newKekKid, Buffer.from(wrapped)],
       );
       return updated.rowCount ?? 0;
     },
-    async destroyDekForTest(tx, orgId) {
-      const { client } = requireSession(tx);
-      await client.query(
+    async destroyDekForTest(ops, orgId) {
+      await ops.query(
         `UPDATE app.organization_keys SET destroyed_at=clock_timestamp()
          WHERE org_id=$1 AND destroyed_at IS NULL`,
         [orgId],

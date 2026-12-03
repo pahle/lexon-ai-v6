@@ -4,6 +4,7 @@ import { test } from '../setup/file-services.js';
 import { S3Storage } from '../../src/infrastructure/storage/index.js';
 import { EncryptedObjectStorage } from '../../src/infrastructure/storage/encrypted-object-storage.js';
 import { createOrganizationKeyProvider } from '../../src/infrastructure/storage/key-management.js';
+import { requireSession } from '../../src/infrastructure/db/index.js';
 import { OBJECT_SEGMENT_SIZE } from '../../src/infrastructure/storage/object-format.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import {
@@ -250,7 +251,7 @@ test('rewrap rotates only the wrapping and old ciphertext still decrypts', async
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
-    const dek = await withAppTenantSession(
+    const { dek, objectId, key, body } = await withAppTenantSession(
       pools.app,
       { orgId: scenario.orgId, userId: scenario.users.owner },
       async (tx) => {
@@ -271,11 +272,41 @@ test('rewrap rotates only the wrapping and old ciphertext still decrypts', async
           dekId: dek.dekId,
           dek: dek.dek,
         });
-        const rotated = await keys.rewrapAll(tx, scenario.orgId, 'k2');
-        expect(rotated).toBe(1);
-        // The object header carries no key-encryption-key id: after rewrap the
-        // same DEK — now unwrapped under k2 — decrypts the old ciphertext.
+        return { dek, objectId, key, body };
+      },
+    );
+    // Rewrap is an operator operation: it runs under the migrator/ops role,
+    // never through lexon_app, which holds no UPDATE grant.
+    const keysOps = createOrganizationKeyProvider({
+      activeKekKid: 'k1',
+      resolveKek,
+    });
+    const rotated = await keysOps.rewrapAll(
+      pools.migrator,
+      scenario.orgId,
+      'k2',
+    );
+    expect(rotated).toBe(1);
+    // Post-commit, the row shows exactly the rotation and nothing else.
+    const row = await pools.migrator.query(
+      'SELECT kek_kid, dek_id FROM app.organization_keys WHERE org_id = $1',
+      [scenario.orgId],
+    );
+    expect(row.rows[0]!.kek_kid).toBe('k2');
+    expect(row.rows[0]!.dek_id).toBe(dek.dekId);
+    // The object header carries no key-encryption-key id: after rewrap the
+    // same DEK — now unwrapped under k2 by the app-role read path — decrypts
+    // the old ciphertext.
+    await withAppTenantSession(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (tx) => {
+        const keys = createOrganizationKeyProvider({
+          activeKekKid: 'k2',
+          resolveKek,
+        });
         const unwrapped = await keys.getOrCreateDek(tx, scenario.orgId);
+        expect(unwrapped.created).toBe(false);
         expect(Buffer.from(unwrapped.dek)).toEqual(Buffer.from(dek.dek));
         const full = await storage.readActive({
           key,
@@ -285,16 +316,8 @@ test('rewrap rotates only the wrapping and old ciphertext still decrypts', async
           dek: unwrapped.dek,
         });
         expect(Buffer.from(full)).toEqual(Buffer.from(body));
-        return dek;
       },
     );
-    // Post-commit, the row shows exactly the rotation and nothing else.
-    const row = await pools.migrator.query(
-      'SELECT kek_kid, dek_id FROM app.organization_keys WHERE org_id = $1',
-      [scenario.orgId],
-    );
-    expect(row.rows[0]!.kek_kid).toBe('k2');
-    expect(row.rows[0]!.dek_id).toBe(dek.dekId);
   } finally {
     await raw.close();
     await pools.close();
@@ -343,8 +366,24 @@ test('destroying the DEK makes reads fail, and a foreign DEK cannot open the obj
             dek: foreign,
           }),
         ).rejects.toThrow('Encrypted object authentication failed');
-        // After destruction the provider no longer hands out the key.
-        await keys.destroyDekForTest(tx, scenario.orgId);
+        return { dek };
+      },
+    );
+    // Destruction is an operator operation under the migrator/ops role —
+    // never lexon_app — and a fresh app session then refuses the key.
+    const keysOps = createOrganizationKeyProvider({
+      activeKekKid: 'k1',
+      resolveKek,
+    });
+    await keysOps.destroyDekForTest(pools.migrator, scenario.orgId);
+    await withAppTenantSession(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (tx) => {
+        const keys = createOrganizationKeyProvider({
+          activeKekKid: 'k1',
+          resolveKek,
+        });
         await expect(keys.getOrCreateDek(tx, scenario.orgId)).rejects.toThrow(
           'Organization key material unavailable',
         );
@@ -352,6 +391,50 @@ test('destroying the DEK makes reads fail, and a foreign DEK cannot open the obj
     );
   } finally {
     await raw.close();
+    await pools.close();
+  }
+});
+
+test('lexon_app cannot UPDATE or DELETE organization_keys rows', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    // Seed one committed row through the app role's own first-use path.
+    await withAppTenantSession(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (tx) => {
+        const keys = createOrganizationKeyProvider({
+          activeKekKid: 'k1',
+          resolveKek,
+        });
+        await keys.getOrCreateDek(tx, scenario.orgId);
+      },
+    );
+    // Crypto-shred resistance: no tenant-context path may overwrite or
+    // remove wrapped key material. Both statements are refused at the grant
+    // layer with insufficient_privilege before any row logic runs. Each
+    // probe runs in its own transaction because postgres aborts the whole
+    // transaction on the first error, which would mask the second refusal.
+    for (const statement of [
+      `UPDATE app.organization_keys SET wrapped_dek=decode('00','hex') WHERE org_id='${scenario.orgId}'`,
+      `DELETE FROM app.organization_keys WHERE org_id='${scenario.orgId}'`,
+    ])
+      await withAppTenantSession(
+        pools.app,
+        { orgId: scenario.orgId, userId: scenario.users.owner },
+        async (tx) => {
+          const { client } = requireSession(tx);
+          const refusal = await client.query(statement).then(
+            () => null,
+            (error: unknown) => error as { code?: string },
+          );
+          expect(refusal?.code).toBe('42501');
+        },
+      );
+  } finally {
     await pools.close();
   }
 });
