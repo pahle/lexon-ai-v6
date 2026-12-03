@@ -516,6 +516,14 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .mclamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .app.mobile .m-more{display:inline;margin-top:6px}
 
+.dv-foot>span{white-space:nowrap}
+.up-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+.up-footbtn{display:flex;gap:8px;flex:none}
+.mobile .up-foot{flex-direction:column;align-items:stretch}
+.mobile .up-footbtn{justify-content:flex-end}
+.up-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;width:fit-content;padding:2px;gap:2px;background:color-mix(in srgb,var(--mfg) 8%,transparent)}
+.up-seg button{padding:5px 12px;font-size:12.5px;background:transparent;border:0;border-radius:7px;color:var(--mfg);cursor:pointer;font-family:inherit}
+.up-seg button[aria-pressed="true"]{background:var(--card);color:var(--fg);font-weight:550;box-shadow:0 1px 2px rgb(0 0 0/.14)}
 .docst{display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1.3;flex-wrap:wrap}
 .docst.ready{color:var(--ok,#2e7d4f)}
 .docst.failed{color:var(--redtext)}
@@ -548,15 +556,17 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .pgnum .inp{width:44px;height:28px;text-align:center;padding:0 4px}
 .pdfnotice{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--mfg)}
 .pdfstage{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px 16px 32px}
-.pdfpage{width:min(680px,92%);background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:44px 52px;display:flex;flex-direction:column;gap:14px;min-height:340px}
-.pdftext{display:flex;flex-direction:column;gap:12px;font-size:13.5px;line-height:1.65}
-.pdftext b{font-size:15px;letter-spacing:.02em}
-.pdfscan{margin-top:auto;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;color:var(--mfg);font-size:12.5px;text-align:center}
+.pdfpage{width:min(680px,92%);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pdftext{display:flex;flex-direction:column;gap:1.8cqw;font-size:2cqw;line-height:1.65}
+.pdftext b{font-size:2.2cqw;letter-spacing:.02em}
+.pdfscan{margin-top:auto;border:1px dashed var(--line);border-radius:8px;padding:1.4cqw 1.8cqw;color:var(--mfg);font-size:1.9cqw;text-align:center}
+.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:color-mix(in srgb,var(--mfg) 7%,transparent);border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:var(--mfg)}
+.pdfscanimg i{display:block;height:1.3cqw;background:currentColor;opacity:.45;border-radius:1px}
+.pgnotext{display:inline-flex;align-items:center;color:var(--redtext);margin-left:5px;flex:none}
 .docpending{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;max-width:440px;padding:24px}
 .docpending .ic{color:var(--mfg)}
 .docpending h2{font-size:17px;font-weight:600;margin:0}
 .docpending p{color:var(--mfg);font-size:14px;line-height:1.55;margin:0}
-.mobile .pdfpage{padding:24px 20px;min-height:260px}
 .mobile .dialog.upd{width:calc(100% - 24px)}
 .mobile .up-choice{flex-direction:column}
 .mobile .pdfbar{padding:8px 10px}
@@ -1282,12 +1292,12 @@ const DOCS=[
  {n:'KTP Direksi — scan.pdf',type:'PDF',size:'1.1 MB',by:'Budi Santoso',at:'08:47',v:1,st:'ready',note:'No text on 3 pages'},
  {n:'Akta Pendirian PT Sinar Abadi.docx',type:'DOCX',size:'312 KB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',note:''},
  {n:'Bukti transfer DP.pdf',type:'PDF',size:'860 KB',by:'Budi Santoso',at:'Yesterday',v:1,st:'failed',reason:'Invalid PDF',note:''},
- {n:'Lampiran koreksi.xlsm.exe',type:'—',size:'2.0 MB',by:'Budi Santoso',at:'Nov 12',v:1,st:'blocked',reason:'Malware detected',note:''}
+ {n:'Invoice scan.pdf',type:'PDF',size:'2.0 MB',by:'Budi Santoso',at:'Nov 12',v:1,st:'blocked',reason:'Malware detected',note:''}
 ];
 const DOCS_PROC=[
- {n:'Perjanjian Jual Beli Tanah.pdf',type:'PDF',size:'4.2 MB',by:'Andi Wijaya',at:'09:12',v:2,st:'ready',note:''},
  {n:'Akta Pendirian PT Sinar Abadi.docx',type:'DOCX',size:'312 KB',by:'Andi Wijaya',at:'09:40',v:1,st:'scanning',note:''},
- {n:'Surat kuasa khusus.pdf',type:'PDF',size:'640 KB',by:'Andi Wijaya',at:'09:38',v:1,st:'extracting',note:''}
+ {n:'Surat kuasa khusus.pdf',type:'PDF',size:'640 KB',by:'Andi Wijaya',at:'09:38',v:1,st:'extracting',note:''},
+ {n:'Perjanjian Jual Beli Tanah.pdf',type:'PDF',size:'4.2 MB',by:'Andi Wijaya',at:'09:12',v:2,st:'ready',note:''}
 ];
 const docStatus=d=>{
  if(d.st==='ready')return `<span class="docst ready">${sv('check',13)}Ready${d.note?`<span class="docsub">${d.note}</span>`:''}</span>`;
@@ -1296,8 +1306,9 @@ const docStatus=d=>{
  const label={scanning:'Scanning for malware',validating:'Validating',extracting:'Extracting text',chunking:'Indexing'}[d.st]||'Processing';
  return `<span class="docst proc"><span class="spin" aria-hidden="true"></span>${label}</span>`;
 };
+const docId=(n,ic)=>`<div class="dv-id"><span class="dv-av">${sv(ic,14)}</span><span class="t"><b>${n}</b></span></div>`;
 const docRows=(list,viewer)=>list.map(d=>({cells:[
- C.id(d.n,d.type==='—'?'Unsupported type':d.type,{av:sv(d.type==='DOCX'?'filetext':'file',14)}),
+ docId(d.n,d.type==='DOCX'?'filetext':'file'),
  d.type,d.size,d.by,d.at,
  `<span class="dv-tag">v${d.v}</span>`,
  docStatus(d),
@@ -1334,29 +1345,31 @@ function uploadDialog(kind){
   upRow('template-simulasi.xlsm','2.0 MB',upRefuse('Only PDF and DOCX are supported'))+
   upRow('KTP Direksi — scan.pdf','1.1 MB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  if(kind==='duplicate') rows=
-  upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',`<span class="up-dup"><span class="up-why" style="color:var(--fg)">${sv('alert',13)}A document with this name exists (v2, ready).</span><span class="up-choice"><button class="btn outline sm">Keep both</button><button class="btn primary sm">Upload as new version</button></span></span>`)+
+  upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',`<span class="up-dup"><span class="up-why" style="color:var(--fg)">${sv('alert',13)}A document with this name exists (v2, ready).</span><span class="up-seg" role="group" aria-label="Duplicate handling"><button type="button" aria-pressed="true">Keep both</button><button type="button" aria-pressed="false">New version</button></span></span>`)+
   upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  const foot=kind==='empty'
-  ?`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><span class="fhint">PDF or DOCX · 50 MB per file · 20 files · 500 MB per batch</span><span style="display:flex;gap:8px"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
-  :`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><span class="fhint">Files go directly to encrypted storage — Lexon scans them before anyone can open them.</span><span style="display:flex;gap:8px"><button class="btn outline">Cancel</button>${btn('upload',kind==='progress'?'Uploading…':'Upload','primary')}</span></div>`;
+  ?`<div class="up-foot"><span class="fhint">PDF or DOCX · 50 MB per file · 20 files · 500 MB per batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
+  :`<div class="up-foot"><span class="fhint">Lexon scans every file for malware before anyone can open it.</span><span class="up-footbtn"><button class="btn outline">Cancel</button>${btn('upload',kind==='progress'?'Uploading…':'Upload','primary')}</span></div>`;
  return `<div class="overlay"></div><div class="dialog upd" role="dialog" aria-modal="true" aria-labelledby="upt"><h2 id="upt">Upload documents</h2><div class="up-drop"><span class="ic">${sv('upload',20)}</span><b>Drop PDF or DOCX files here</b><span>or</span><button class="btn outline sm">Choose files</button></div>${rows?`<div class="up-list">${rows}</div>`:''}${foot}</div>`;
 }
 function matterDocsUpload(kind){
  return matterDocsPage(kind==='empty'?'empty':'ready').replace(/<\/div>$/,'')+uploadDialog(kind)+'</div>';
 }
 // Document detail: PDF viewer, DOCX pending, versions
-const pdfSheet=(lowtext=false)=>`<div class="pdfpage"><div class="pdftext"><b>PERJANJIAN JUAL BELI TANAH</b><span>Para pihak yang bertandatangan di bawah ini sepakat mengadakan perjanjian jual beli tanah dengan ketentuan sebagai berikut.</span><span>Pasal 1 — Objek perjanjian adalah sebidang tanah berikut sertifikat hak milik yang tercatat atas nama penjual.</span><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span>${lowtext?'':'<span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span>'}</div>${lowtext?`<div class="pdfscan">This page is a scanned image — no readable text layer.</div>`:''}</div>`;
+const scanlines=[92,97,88,95,91,96,84,93,90,94,72].map(w=>`<i style="width:${w}%"></i>`).join('');
+const pdfScanSheet=()=>`<div class="pdfpage"><div class="pdfscanimg">${scanlines}</div><div class="pdfscan">This page is a scanned image — no readable text layer.</div></div>`;
+const pdfSheet=()=>`<div class="pdfpage"><div class="pdftext"><b>PERJANJIAN JUAL BELI TANAH</b><span>Para pihak yang bertandatangan di bawah ini sepakat mengadakan perjanjian jual beli tanah dengan ketentuan sebagai berikut.</span><span>Pasal 1 — Objek perjanjian adalah sebidang tanah berikut sertifikat hak milik yang tercatat atas nama penjual.</span><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span><span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span></div></div>`;
 const docTopbar=(t)=>`<header class="top"><div class="lft"><button class="ib" aria-label="Toggle sidebar">${sv('panel')}</button><div class="vsep"></div><a class="mchip" href="#"><span>${MATTERS[0].n}</span></a><span style="color:var(--mfg);flex:none">›</span><span class="ttl">${t}</span></div><div class="acts" style="display:flex;gap:8px"><button class="ib" aria-label="Download document">${sv('download',16)}</button>${C.menu()}</div></header>`;
 function pdfViewer(lowtext=false){
- const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk" style="min-width:56px;text-align:center">125%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm">Fit width</button></span></div>`;
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14${lowtext?`<span class="pgnotext" role="img" aria-label="No text on this page" title="No text on this page">${sv('alert',13)}</span>`:''}</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk" style="min-width:56px;text-align:center">125%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm">Fit width</button></span></div>`;
  const note=lowtext?`<div class="pdfnotice">${sv('alert',14)}No text on 3 pages of this document — scanned pages are not searchable yet. OCR arrives in a later release.</div>`:'';
- const pages=lowtext?pdfSheet(true)+pdfSheet():pdfSheet()+pdfSheet();
+ const pages=lowtext?pdfScanSheet()+pdfSheet():pdfSheet()+pdfSheet();
  const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pages}</div></div>`;
  const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 function docxPending(){
- const body=`<div class="docview"><div class="docpending"><span class="ic">${sv('filetext',24)}</span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>DOCX preview arrives with conversion in a later release. Download the file to read it — it is scanned, encrypted, and safe to open.</p><div style="display:flex;gap:8px;margin-top:8px">${btn('download','Download','primary')}<button class="btn outline">Back to documents</button></div></div></div>`;
+ const body=`<div class="docview"><div class="docpending"><span class="ic">${sv('filetext',24)}</span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>DOCX preview arrives with conversion in a later release. Download the file to read it — it passed the malware scan.</p><div style="display:flex;gap:8px;margin-top:8px">${btn('download','Download','primary')}<button class="btn outline">Back to documents</button></div></div></div>`;
  const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }

@@ -242,3 +242,22 @@ limits, highest-ready-version concurrency rule, cleanup outbox on delete.
 - `index.json`: 56 new view entries + `planned` list populated (first use of the planned mechanism).
 - `PROTOTYPE_REVISION` 18→19 in `scripts/visual-compare-prototype.mjs` + spec pin updated; README revision note + States table + file count (540) updated.
 - Gates green: format:check/lint/typecheck exit 0; prototype-state-ids (3), visual-index (27), visual-compare-prototype (7), visual-planned+pending+freshness (20) pass.
+
+## Checkpoint 8 — task 1 committed, PR #140 open, awaiting CI + reviewer
+
+- Commit `715c2a2f` on `f7-t1-prototype` pushed; PR #140 into `f7-documents` (63 files: 7 text + 56 PNGs).
+- PR #139 (task 0): all check-runs green (compose-e2e 1-3, unit-integration, merge-e2e, osv-scanner, sbom, changes success; visual-assemble skipped). Awaiting reviewer merge.
+- PR #140 CI in flight at checkpoint time; report drafted at /tmp/lexon-impl/report-20261203T154639Z.md with CI_STATUS_PLACEHOLDER to fill before notify.
+- After compaction: re-read this ledger, re-verify with gh check-runs for 715c2a2f and 7fa9a777, fill the placeholder, notify, STOP for the reviewer.
+
+## Checkpoint 9 — reviewer round on #139/#140 IN PROGRESS (uncommitted local edits!)
+
+Reviewer reply `/tmp/lexon-impl/reviewer-20261203T161424Z.md`: nine prototype fixes for #140 + an abort-after-server-commit correctness question blocking #139's merge. Do NOT start task 2.
+
+STATE (re-verify with git/gh after compaction):
+
+- Branch `f7-t1-prototype`: commit `715c2a2f` pushed = PR #140 (CI was all-green for that commit). WORKING TREE HAS UNCOMMITTED prototype fixes for the nine review points (all applied to `prototype.src.html` in one pass; script parses). `prototype.html` regenerated. A full 56-PNG re-render was just launched via `scripts/render-r19.tmp.mjs` (temp file, delete before commit; scroll patch for matter-documents included).
+- NEXT for #140: inspect re-rendered PNGs (esp. blocked row now "Invoice scan.pdf", no type sub-line, DOCS_PROC sorted desc, mobile footer nowrap, segmented control in duplicate dialog, mobile upload footer stacking, copy fixes, fixed-aspect A4 pages w/ cqw scaling + clipping, scanned page scanlines, pgnotext marker), run gates, commit + push, wait check-runs green.
+- NEXT for #139 (branch `f7-t0-carryovers`, use a separate worktree per reviewer parallel-work rule): investigate abort-after-server-commit in frontend chat runtime: does the tree-poll reconcile cancel a server-committed run whose client fetch was aborted? Write integration-level test "abort after server commit" (delay POST response after server commit) in `frontend/test/` (harness: chat-transport.spec.tsx / chat-runtime.spec.tsx patterns); make correct via existing cancel path if needed. Report the answer.
+- Report covers both threads; notify; then STOP (reviewer merges).
+- Temp files: /tmp/lexon-impl/proto-values.json (embed values), scripts/render-r19.tmp.mjs (delete pre-commit). jsonl + blob-report + .claude/skills stay untracked.
