@@ -5,6 +5,7 @@ import {
   SafeErrorMessages,
   UuidSchema,
 } from '@lexon/contracts';
+import type { ChatMutationResult } from '@lexon/contracts';
 import type { ChatTransport, UIMessage, UIMessageChunk } from 'ai';
 import { createChatClient } from '@/lib/chat-client';
 import { chatClientError, ChatClientError } from '@/lib/chat-errors';
@@ -55,6 +56,13 @@ export interface LexonChatTransportOptions {
   readonly onOperationSummaryMissing?: (operationId: string) => void;
   /** A stream chunk was delivered to the SDK (the run produced a frame). */
   readonly onStreamFrame?: () => void;
+  /**
+   * The caller aborted a send/edit mutation after the server may have
+   * committed it. The client never learns the run id; the runtime matches
+   * the orphaned server run by this user message id when it surfaces in the
+   * tree, and cancels it through the existing cancel path.
+   */
+  readonly onSubmissionOrphaned?: (userMessageId: string) => void;
 }
 
 export interface ChatMessageMetadata {
@@ -227,20 +235,21 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           .join('');
         const edit = user.metadata?.chatOperation;
         const parentMessageId = await this.waitForSelection();
-        const mutation =
-          edit?.type === 'edit'
-            ? await this.client.edit(
-                request.chatId,
-                {
-                  messageId: UuidSchema.parse(edit.sourceId),
-                  newMessageId: UuidSchema.parse(user.id),
-                  text,
-                  effort: this.effort,
-                },
-                request.abortSignal,
-              )
-            : await (async () => {
-                return this.client.send(
+        let mutation: ChatMutationResult;
+        try {
+          mutation =
+            edit?.type === 'edit'
+              ? await this.client.edit(
+                  request.chatId,
+                  {
+                    messageId: UuidSchema.parse(edit.sourceId),
+                    newMessageId: UuidSchema.parse(user.id),
+                    text,
+                    effort: this.effort,
+                  },
+                  request.abortSignal,
+                )
+              : await this.client.send(
                   request.chatId,
                   {
                     userMessageId: UuidSchema.parse(user.id),
@@ -250,7 +259,15 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                   },
                   request.abortSignal,
                 );
-              })();
+        } catch (error) {
+          // The caller's abort kills the fetch but not the server work: when
+          // the mutation already committed, the run keeps going server-side
+          // while the SDK forgets it. Report the submission's user message id
+          // so the tree reconcile can match and cancel the orphaned run.
+          if (request.abortSignal?.aborted)
+            this.options.onSubmissionOrphaned?.(user.id);
+          throw error;
+        }
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       }
