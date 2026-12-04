@@ -4,12 +4,14 @@ import {
   EncryptedObjectStorage,
   type OrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { DocumentRepository, type DocumentRow } from './document.repository.js';
 import { OutboxRepository } from '../../infrastructure/db/outbox.repository.js';
 import { AuditService } from '../audit/index.js';
 import { documentCleanupJobId } from '../../infrastructure/db/document-cleanup-job-id.js';
 import { documentProcessJobId } from '../../infrastructure/db/document-process-job-id.js';
+import { weakMatch } from '../chat/etag.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -21,6 +23,37 @@ const notFound = () => new IdentityError('NOT_FOUND', 404);
  * absent, cross-project, denied and tombstoned documents all surface the
  * same NOT_FOUND — the service never reveals which lane failed. Object keys
  * and quarantine keys never leave this layer. */
+const listCursorSchema = z.tuple([
+  z.literal(1),
+  z.enum(['name', 'uploaded']),
+  z.string(),
+  z.uuid(),
+]);
+
+function encodeListCursor(
+  sort: 'name' | 'uploaded',
+  sortKey: string,
+  id: string,
+): string {
+  return Buffer.from(JSON.stringify([1, sort, sortKey, id]), 'utf8').toString(
+    'base64url',
+  );
+}
+
+function decodeListCursor(
+  raw: string,
+): { sort: 'name' | 'uploaded'; sortKey: string; id: string } | null {
+  try {
+    const parsed = listCursorSchema.safeParse(
+      JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')),
+    );
+    if (!parsed.success) return null;
+    return { sort: parsed.data[1], sortKey: parsed.data[2], id: parsed.data[3] };
+  } catch {
+    return null;
+  }
+}
+
 @Injectable()
 export class DocumentsService {
   private readonly outbox = new OutboxRepository();
@@ -39,15 +72,66 @@ export class DocumentsService {
     return access;
   }
 
-  async list(ctx: TenantRequestContext, projectId: string) {
+  /** Keyset-paginated list with a weak validator over the exact response
+   * body — the F4.4 polling contract: unchanged pages answer 304, any
+   * mutation that reaches the page invalidates. Cursor/opaque-shape and
+   * sort-mismatch inputs are client errors, never server crashes. */
+  async list(
+    ctx: TenantRequestContext,
+    projectId: string,
+    input: {
+      query?: string;
+      sort?: 'name' | 'uploaded';
+      cursor?: string;
+      limit?: number;
+      ifNoneMatch?: string;
+    },
+  ): Promise<
+    | { notModified: false; body: { items: unknown[]; pageInfo: { nextCursor: string | null } }; etag: string }
+    | { notModified: true; etag: string }
+  > {
+    const sort = input.sort ?? 'name';
+    const limit = input.limit ?? 50;
+    const cursorRaw = input.cursor;
+    const decoded = cursorRaw !== undefined ? decodeListCursor(cursorRaw) : null;
+    if (cursorRaw !== undefined && decoded === null)
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    if (decoded !== null && decoded.sort !== sort)
+      throw new IdentityError('VALIDATION_ERROR', 400);
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
-        const rows = await this.documents.listInProject(tx, projectId);
-        return {
-          documents: rows.map((row) => this.#wire(row)),
+        const rows = await this.documents.listInProject(tx, {
+          projectId,
+          ...(input.query !== undefined ? { query: input.query } : {}),
+          sort,
+          ...(decoded !== null
+            ? { cursor: { sortKey: decoded.sortKey, id: decoded.id } }
+            : {}),
+          limit,
+        });
+        const pageRows = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const tail = pageRows[pageRows.length - 1];
+        const nextCursor =
+          hasMore && tail
+            ? encodeListCursor(
+                sort,
+                sort === 'name' ? tail.displayName.toLowerCase() : tail.createdAt,
+                tail.id,
+              )
+            : null;
+        const body = {
+          items: pageRows.map((row) => this.#wire(row)),
+          pageInfo: { nextCursor },
         };
+        const etag = `W/"${createHash('sha256')
+          .update(JSON.stringify(body), 'utf8')
+          .digest('hex')}"`;
+        if (weakMatch(input.ifNoneMatch, etag))
+          return { notModified: true as const, etag };
+        return { notModified: false as const, body, etag };
       },
     );
   }

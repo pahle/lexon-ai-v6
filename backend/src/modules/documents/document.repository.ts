@@ -95,11 +95,44 @@ export class DocumentRepository {
     };
   }
 
+  /** Keyset-paginated project list. Sorts mirror the index design from
+   * 0053: name ascends over lower(display_name), uploaded descends over
+   * created_at — both with the id tiebreaker, so cursors are stable under
+   * concurrent inserts. Search is a case-insensitive substring match on the
+   * display name with LIKE metacharacters escaped. */
   async listInProject(
     tx: TenantSession,
-    projectId: string,
+    input: {
+      projectId: string;
+      query?: string;
+      sort: 'name' | 'uploaded';
+      cursor?: { sortKey: string; id: string };
+      limit: number;
+    },
   ): Promise<DocumentRow[]> {
     const { client } = requireSession(tx);
+    const values: unknown[] = [input.projectId];
+    let filter = '';
+    if (input.query !== undefined) {
+      values.push(
+        `%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`,
+      );
+      filter += ` AND lower(display_name) LIKE lower($${values.length})`;
+    }
+    if (input.cursor !== undefined) {
+      values.push(input.cursor.sortKey, input.cursor.id);
+      const keyParam = `$${values.length - 1}`;
+      const idParam = `$${values.length}`;
+      filter +=
+        input.sort === 'name'
+          ? ` AND (lower(display_name), id) > (${keyParam}, ${idParam}::uuid)`
+          : ` AND (created_at, id) < (${keyParam}::timestamptz, ${idParam}::uuid)`;
+    }
+    values.push(input.limit + 1);
+    const order =
+      input.sort === 'name'
+        ? 'lower(display_name) ASC, id ASC'
+        : 'created_at DESC, id DESC';
     const result = await client.query<{
       id: string;
       project_id: string;
@@ -115,9 +148,10 @@ export class DocumentRepository {
        FROM app.documents
        WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
          AND project_id=$1
-       ORDER BY created_at DESC, id DESC
-       LIMIT 100`,
-      [projectId],
+         ${filter}
+       ORDER BY ${order}
+       LIMIT $${values.length}`,
+      values,
     );
     return result.rows.map((row) => ({
       id: row.id,

@@ -277,9 +277,9 @@ test('list returns documents of the project with role-visible shape and never le
       );
       expect(list.status, 'list status').toBe(200);
       const body = (await list.json()) as {
-        documents: Array<{ id: string; displayName: string }>;
+        items: Array<{ id: string; displayName: string }>;
       };
-      expect(body.documents.some((row) => row.id === documentId)).toBe(true);
+      expect(body.items.some((row) => row.id === documentId)).toBe(true);
       expect(JSON.stringify(body)).not.toContain('objectKey');
       expect(JSON.stringify(body)).not.toContain('quarantine');
     }
@@ -326,6 +326,112 @@ test('absent, cross-project and outsider document reads collapse to the identica
       return copy;
     };
     expect(strip(deniedBody)).toEqual(strip(missBody));
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('list paginates with stable cursors, sorts, searches, and answers 304 on unchanged ETag', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const names = ['alpha.pdf', 'bravo.pdf', 'charlie.pdf'];
+    for (const [index, displayName] of names.entries()) {
+      await h.seedReadyDocument(services, {
+        orgId: s.team.id,
+        projectId,
+        uploaderUserId: owner.userId,
+        displayName,
+      });
+      void index;
+    }
+    const listUrl = `${h.origin}/api/projects/${projectId}/documents`;
+    // Contract shape: items + pageInfo, never documents.
+    const first = await fetch(`${listUrl}?limit=2`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect(first.status).toBe(200);
+    const page1 = (await first.json()) as {
+      items: Array<{ displayName: string; id: string }>;
+      pageInfo: { nextCursor: string | null };
+    };
+    expect(Array.isArray(page1.items)).toBe(true);
+    expect(page1.items).toHaveLength(2);
+    // Default sort is by name ascending.
+    expect(page1.items.map((row) => row.displayName)).toEqual([
+      'alpha.pdf',
+      'bravo.pdf',
+    ]);
+    expect(typeof page1.pageInfo.nextCursor).toBe('string');
+    // ETag present on the 200 response.
+    const etag = first.headers.get('etag');
+    expect(etag).toBeTruthy();
+    // Cursor stability: the second page carries exactly the remaining row.
+    const second = await fetch(
+      `${listUrl}?limit=2&cursor=${encodeURIComponent(page1.pageInfo.nextCursor!)}`,
+      { headers: h.jsonHeaders(owner.cookieHeaders) },
+    );
+    const page2 = (await second.json()) as {
+      items: Array<{ displayName: string }>;
+      pageInfo: { nextCursor: string | null };
+    };
+    expect(page2.items.map((row) => row.displayName)).toEqual(['charlie.pdf']);
+    expect(page2.pageInfo.nextCursor).toBeNull();
+    // Sort by uploaded date: newest first.
+    const uploaded = await fetch(`${listUrl}?sort=uploaded`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    const uploadedPage = (await uploaded.json()) as {
+      items: Array<{ displayName: string }>;
+    };
+    expect(uploadedPage.items.map((row) => row.displayName)).toEqual([
+      'charlie.pdf',
+      'bravo.pdf',
+      'alpha.pdf',
+    ]);
+    // Case-insensitive substring search.
+    const searched = await fetch(`${listUrl}?query=RAV`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    const searchPage = (await searched.json()) as {
+      items: Array<{ displayName: string }>;
+    };
+    expect(searchPage.items.map((row) => row.displayName)).toEqual(['bravo.pdf']);
+    // If-None-Match with the unchanged ETag answers 304 with no body.
+    const conditional = await fetch(`${listUrl}?limit=2`, {
+      headers: (() => {
+        const headers = h.jsonHeaders(owner.cookieHeaders);
+        headers.set('if-none-match', etag!);
+        return headers;
+      })(),
+    });
+    expect(conditional.status).toBe(304);
+    // A mutation invalidates: rename one document and the same conditional
+    // request must answer 200 with a different ETag.
+    const renameTarget = page1.items[0]!.id;
+    const rename = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${renameTarget}`,
+      {
+        method: 'PATCH',
+        headers: h.jsonHeaders(owner.cookieHeaders),
+        body: JSON.stringify({ displayName: 'aardvark.pdf' }),
+      },
+    );
+    expect(rename.status).toBeLessThan(300);
+    const afterMutation = await fetch(`${listUrl}?limit=2`, {
+      headers: (() => {
+        const headers = h.jsonHeaders(owner.cookieHeaders);
+        headers.set('if-none-match', etag!);
+        return headers;
+      })(),
+    });
+    expect(afterMutation.status).toBe(200);
+    expect(afterMutation.headers.get('etag')).not.toBe(etag);
+    // Never leak storage internals in any page.
+    expect(JSON.stringify(page1)).not.toContain('objectKey');
   } finally {
     await h.app.close();
   }

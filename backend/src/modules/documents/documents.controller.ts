@@ -3,10 +3,12 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -15,7 +17,10 @@ import {
   DocumentRetryInputSchema,
   UuidSchema,
 } from '@lexon/contracts';
-import { currentTenantContext } from '../identity-access/index.js';
+import {
+  IdentityError,
+  currentTenantContext,
+} from '../identity-access/index.js';
 import { DocumentsService } from './documents.service.js';
 
 /** The five-header contract from the spec — applied to BOTH content and
@@ -43,11 +48,41 @@ function applyContentHeaders(
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
-  @Get() list(@Param('projectId') projectId: string) {
-    return this.documents.list(
+  @Get() async list(
+    @Param('projectId') projectId: string,
+    @Query('query') query: string | undefined,
+    @Query('sort') sort: string | undefined,
+    @Query('cursor') cursor: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Headers('if-none-match') ifNoneMatch: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const parsedLimit = limit !== undefined ? Number.parseInt(limit, 10) : undefined;
+    if (
+      parsedLimit !== undefined &&
+      (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100)
+    )
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    if (sort !== undefined && sort !== 'name' && sort !== 'uploaded')
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    const result = await this.documents.list(
       currentTenantContext(),
       UuidSchema.parse(projectId),
+      {
+        ...(query !== undefined ? { query } : {}),
+        ...(sort !== undefined ? { sort: sort as 'name' | 'uploaded' } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+        ...(parsedLimit !== undefined ? { limit: parsedLimit } : {}),
+        ...(ifNoneMatch !== undefined ? { ifNoneMatch } : {}),
+      },
     );
+    res.setHeader('etag', result.etag);
+    res.setHeader('cache-control', 'no-store');
+    if (result.notModified) {
+      res.status(304).end();
+      return;
+    }
+    return result.body;
   }
 
   @Get(':documentId') detail(
