@@ -380,20 +380,21 @@ test('viewer role: no upload action, no row menus', async ({
   // Andi's id comes through a SEPARATE request context — signing him into
   // the page here would clobber dewi's session before the member add.
   const andiContext = await playwright.request.newContext();
-  let andiId = '';
-  try {
-    const signIn = await andiContext.post(
-      `${stack().apiUrl}/api/auth/sign-in/email`,
-      {
-        headers: { origin: stack().frontendUrl },
-        data: { email: andi.email, password: worldPassword },
-      },
-    );
-    expect(signIn.status()).toBe(200);
-    andiId = ((await signIn.json()) as { user: { id: string } }).user.id;
-  } finally {
-    await andiContext.dispose();
-  }
+  const andiId: string = await (async () => {
+    try {
+      const signIn = await andiContext.post(
+        `${stack().apiUrl}/api/auth/sign-in/email`,
+        {
+          headers: { origin: stack().frontendUrl },
+          data: { email: andi.email, password: worldPassword },
+        },
+      );
+      expect(signIn.status()).toBe(200);
+      return ((await signIn.json()) as { user: { id: string } }).user.id;
+    } finally {
+      await andiContext.dispose();
+    }
+  })();
   // Andi joins the matter as a viewer through the real members API — the
   // call still runs as dewi, the matter owner.
   const memberAdd = await page.request.post(

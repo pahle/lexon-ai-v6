@@ -21,7 +21,6 @@ import {
 
 const stack = () => descriptor();
 const matterUrl = (id: string) => `${stack().frontendUrl}/matters/${id}`;
-const matterName = 'PT Sinar Abadi — wanprestasi';
 
 const DOC1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd01';
 const DOC2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd02';
@@ -375,14 +374,26 @@ test('F7 document capture states — card, upload, viewer', async ({
   });
 
   await captureBrandViews(page, 'document-delete', {
-    open: async () => {
+    open: async (viewport) => {
       env.state = 'ready';
       await openMatter();
-      const row = page.locator('tr', {
-        hasText: 'Perjanjian kerja sama.pdf',
-      });
-      await row.getByRole('button', { name: /actions for/i }).click();
-      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      // The data table renders list items below the mobile width breakpoint
+      // — no `tr` elements exist there. Bounded clicks: a regression here
+      // must fail fast, never idle inside the capture test budget.
+      const row =
+        viewport === 'mobile'
+          ? page.locator('[data-slot="data-mobile-row"]', {
+              hasText: 'Perjanjian kerja sama.pdf',
+            })
+          : page.locator('tr', {
+              hasText: 'Perjanjian kerja sama.pdf',
+            });
+      await row
+        .getByRole('button', { name: /actions for/i })
+        .click({ timeout: 15_000 });
+      await page
+        .getByRole('menuitem', { name: 'Delete' })
+        .click({ timeout: 15_000 });
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expect(page.getByRole('alertdialog')).toContainText(
         'Perjanjian kerja sama.pdf',
