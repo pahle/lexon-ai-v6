@@ -367,6 +367,23 @@ test('download sends the exact five-header contract with attachment disposition'
     );
     expect(download.headers.get('cache-control')).toBe('private, no-store');
     expect(download.headers.get('content-type')).toContain('application/pdf');
+    // The download writes document.downloaded.v1 — ids only, never the name.
+    const assertPools = createPlatformPools(services);
+    try {
+      const rows = (
+        await assertPools.migrator.query(
+          `SELECT metadata FROM ops.audit_events
+           WHERE type='document.downloaded.v1' AND metadata->>'documentId'=$1`,
+          [documentId],
+        )
+      ).rows as Array<{ metadata: Record<string, unknown> }>;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.metadata).toMatchObject({ projectId, documentId });
+      expect(typeof rows[0]?.metadata?.documentVersionId).toBe('string');
+      expect(JSON.stringify(rows[0]?.metadata)).not.toContain('contract.pdf');
+    } finally {
+      await assertPools.close();
+    }
   } finally {
     await h.app.close();
   }
@@ -451,6 +468,46 @@ test('delete authorization: owner deletes any, editor only own uploads, viewer n
       { headers: h.jsonHeaders(owner.cookieHeaders) },
     );
     expect(afterRead.status).toBe(404);
+    // The delete transaction writes the audit event and the cleanup outbox
+    // atomically — both must exist for the owner's document now.
+    const assertPools = createPlatformPools(services);
+    try {
+      const auditRows = (
+        await assertPools.migrator.query(
+          `SELECT type, metadata FROM ops.audit_events
+           WHERE type='document.deleted.v1' AND metadata->>'documentId'=$1`,
+          [ownerDoc],
+        )
+      ).rows as Array<{ metadata: Record<string, unknown> }>;
+      expect(auditRows).toHaveLength(1);
+      expect(auditRows[0]?.metadata).toMatchObject({
+        projectId,
+        documentId: ownerDoc,
+      });
+      expect(typeof auditRows[0]?.metadata?.versionCount).toBe('number');
+      // K3-only: the audit metadata must never carry names or object keys.
+      expect(JSON.stringify(auditRows[0]?.metadata)).not.toContain('owner.pdf');
+      expect(JSON.stringify(auditRows[0]?.metadata)).not.toContain('objectKey');
+      const outboxRows = (
+        await assertPools.migrator.query(
+          `SELECT type, payload FROM ops.outbox
+           WHERE type='document.cleanup.v1' AND payload->>'documentId'=$1`,
+          [ownerDoc],
+        )
+      ).rows;
+      expect(outboxRows).toHaveLength(1);
+      // The editor's earlier delete is audited too — one row per document.
+      const editorAudit = (
+        await assertPools.migrator.query(
+          `SELECT count(*)::int AS n FROM ops.audit_events
+           WHERE type='document.deleted.v1' AND metadata->>'documentId'=$1`,
+          [editorDoc],
+        )
+      ).rows[0] as { n: number };
+      expect(editorAudit.n).toBe(1);
+    } finally {
+      await assertPools.close();
+    }
   } finally {
     await h.app.close();
   }

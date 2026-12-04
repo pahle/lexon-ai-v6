@@ -4,7 +4,11 @@ import {
   EncryptedObjectStorage,
   type OrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
+import { randomUUID } from 'node:crypto';
 import { DocumentRepository, type DocumentRow } from './document.repository.js';
+import { OutboxRepository } from '../../infrastructure/db/outbox.repository.js';
+import { AuditService } from '../audit/index.js';
+import { documentCleanupJobId } from '../../infrastructure/db/document-cleanup-job-id.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -18,6 +22,9 @@ const notFound = () => new IdentityError('NOT_FOUND', 404);
  * and quarantine keys never leave this layer. */
 @Injectable()
 export class DocumentsService {
+  private readonly outbox = new OutboxRepository();
+  private readonly audit = new AuditService();
+
   constructor(
     private readonly database: TenantDatabase,
     private readonly documents: DocumentRepository,
@@ -115,6 +122,41 @@ export class DocumentsService {
     );
   }
 
+  /** The download path audits before bytes are released: once the response
+   * streams, the download cannot be un-happened — so document.downloaded.v1
+   * lands first in its own transaction, then the read path serves bytes. */
+  async downloadVersionBytes(
+    ctx: TenantRequestContext,
+    input: { projectId: string; documentId: string; versionNumber: number },
+  ): Promise<{ bytes: Uint8Array; mediaType: string; fileName: string }> {
+    const result = await this.readVersionBytes(ctx, input);
+    await this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const version = await this.documents.versionOfDocument(tx, {
+          documentId: input.documentId,
+          versionNumber: input.versionNumber,
+        });
+        if (!version) throw notFound();
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.downloaded.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: {
+            projectId: input.projectId,
+            documentId: input.documentId,
+            documentVersionId: version.id,
+          },
+        });
+      },
+    );
+    return result;
+  }
+
   /** Owner deletes any document; editor only documents they uploaded;
    * viewer and everyone else get the identical 404. The composition —
    * tombstone plus the deletion work row — lands atomically in the caller's
@@ -135,6 +177,29 @@ export class DocumentsService {
         if (!mayDelete) throw notFound();
         const composed = await this.documents.composeDelete(tx, { documentId });
         if (!composed) throw notFound();
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.cleanup.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentId },
+          },
+          { id: documentCleanupJobId(documentId), queue: 'document' },
+        );
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.deleted.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: {
+            projectId,
+            documentId,
+            versionCount: row.versionCount,
+          },
+        });
       },
     );
   }

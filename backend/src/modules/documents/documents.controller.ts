@@ -80,7 +80,7 @@ export class DocumentsController {
     @Param('version') version: string,
     @Res() res: Response,
   ) {
-    const result = await this.documents.readVersionBytes(
+    const result = await this.documents.downloadVersionBytes(
       currentTenantContext(),
       {
         projectId: UuidSchema.parse(projectId),
