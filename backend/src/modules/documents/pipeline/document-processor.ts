@@ -1,0 +1,286 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  TenantDatabase,
+  TenantSession,
+} from '../../../infrastructure/db/index.js';
+import { requireSession } from '../../../infrastructure/db/index.js';
+import type { JobEnvelope } from '../../../infrastructure/db/index.js';
+import type {
+  EncryptedObjectStorage,
+  OrganizationKeyProvider,
+  StoragePort,
+} from '../../../infrastructure/storage/index.js';
+import { ClamdUnavailableError, type ClamdScanPort } from './clamd-client.js';
+import { scanAndVerify } from './scan-stage.js';
+import { validateDocument } from './validate-stage.js';
+import { activateDocument } from './activate-stage.js';
+
+export interface DocumentProcessorDeps {
+  database: TenantDatabase;
+  storage: StoragePort;
+  encrypted: EncryptedObjectStorage;
+  scanPort: ClamdScanPort;
+  keys: OrganizationKeyProvider;
+  /** BullMQ-level automatic attempts bound (default 3 per queue options). */
+  maxAttempts?: number;
+  leaseSeconds?: number;
+}
+
+/** The scan/validate/activate pipeline driver (spec §7). Runs as a
+ * cleanup-work job: every durable mutation goes through the service-lane
+ * definers fenced by this execution's claim token, so a crashed worker's
+ * late write cannot clobber a re-claimed attempt, and every stage is
+ * idempotent across re-execution. Stage ordering is the security boundary:
+ * validate and activate never touch bytes that scan has not cleared, and a
+ * blocked object is never opened again for any reason. */
+export class DocumentProcessor {
+  readonly #maxAttempts: number;
+  readonly #leaseSeconds: number;
+
+  constructor(private readonly deps: DocumentProcessorDeps) {
+    this.#maxAttempts = deps.maxAttempts ?? 3;
+    this.#leaseSeconds = deps.leaseSeconds ?? 300;
+  }
+
+  async execute(envelope: JobEnvelope): Promise<'complete' | 'pending'> {
+    if (envelope.type !== 'document.process.v1') throw new Error('Invalid job');
+    const payload = envelope.payload as { documentVersionId?: string };
+    const versionId = payload.documentVersionId;
+    if (!versionId) throw new Error('Invalid job');
+    const orgId = envelope.ctx.orgId;
+    const token = randomUUID();
+    const claim = await this.#claim(orgId, versionId, token);
+    if (!claim.claimed) {
+      // Terminal already, or another worker holds a live lease — the claim
+      // fence is the dedup mechanism, so a lost race is success, not error.
+      return 'complete';
+    }
+    const attempts = claim.processingAttempts;
+    try {
+      return await this.#pipeline(orgId, versionId, token, claim);
+    } catch (error) {
+      if (error instanceof ClamdUnavailableError) {
+        if (attempts >= this.#maxAttempts) {
+          await this.#fail(
+            orgId,
+            versionId,
+            token,
+            'scanning',
+            'scan_unavailable',
+          );
+          return 'complete';
+        }
+        // BullMQ retries with exponential backoff — the bounded automatic
+        // retry of the spec. The claim lease expires if the worker dies.
+        throw error;
+      }
+      throw error;
+    }
+  }
+
+  async #pipeline(
+    orgId: string,
+    versionId: string,
+    token: string,
+    claim: {
+      mediaType: string;
+      sizeBytes: number;
+      sha256: string;
+      objectKey: string | null;
+      stage: string | null;
+      documentId: string;
+    },
+  ): Promise<'complete' | 'pending'> {
+    // Resolve the quarantine object through the session-file linkage.
+    const keyResult = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_quarantine_key($1,$2,$3)',
+        [orgId, versionId, token],
+      ),
+    );
+    if (!keyResult.found || typeof keyResult.quarantineKey !== 'string') {
+      // The bytes are gone — the record can never complete. Reconciliation
+      // would converge this eventually; failing fast is the honest outcome.
+      await this.#fail(orgId, versionId, token, 'scanning', 'scan_unavailable');
+      return 'complete';
+    }
+    const quarantineKey = keyResult.quarantineKey;
+
+    // Stage 1 — scan. Validate and activate must never touch bytes that
+    // scan has not cleared; a blocked object is never opened again.
+    await this.#advance(orgId, versionId, token, 'scanning');
+    const scanned = await scanAndVerify({
+      stream: await this.#openQuarantine(quarantineKey),
+      scanPort: this.deps.scanPort,
+      expectedSha256Hex: claim.sha256,
+      expectedSizeBytes: claim.sizeBytes,
+    });
+    if (scanned === 'infected') {
+      // Terminal blocked: the object remains in quarantine until permitted
+      // deletion/reconciliation and is never activated or processed again.
+      await this.#completeBlocked(orgId, versionId, token);
+      return 'complete';
+    }
+    if (scanned === 'checksum_mismatch') {
+      await this.deps.storage.delete(quarantineKey).catch(() => undefined);
+      await this.#fail(
+        orgId,
+        versionId,
+        token,
+        'scanning',
+        'checksum_mismatch',
+      );
+      return 'complete';
+    }
+
+    // Stage 2 — validate. Structural checks on the plaintext; bounded by
+    // the upload size cap since parsers require resident input.
+    await this.#advance(orgId, versionId, token, 'validating');
+    const bytes = await this.#readQuarantine(quarantineKey, claim.sizeBytes);
+    const validation = await validateDocument({
+      mediaType: claim.mediaType,
+      bytes,
+    });
+    if (validation !== 'valid') {
+      await this.#fail(orgId, versionId, token, 'validating', validation);
+      return 'complete';
+    }
+
+    // Stage 3 — activate. Encrypt into active storage, verify, delete
+    // quarantine. Idempotent: an existing object key means a prior attempt
+    // already activated and bytes are never rewritten.
+    const { objectKey } = await this.deps.database.withTenant(
+      { orgId },
+      async (tx) => {
+        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+        const stream = await this.#openQuarantine(quarantineKey);
+        return activateDocument({
+          encrypted: this.deps.encrypted,
+          storage: this.deps.storage,
+          quarantineKey,
+          orgId,
+          documentId: claim.documentId,
+          versionId,
+          plaintextLength: claim.sizeBytes,
+          plaintext: stream as never,
+          dekId: dek.dekId,
+          dek: dek.dek,
+          existingObjectKey: claim.objectKey,
+        });
+      },
+    );
+    void objectKey;
+    // extracting/chunking arrive in task 9; the activation durable state is
+    // this task's completion proof. The version advances to extracting and
+    // the extraction stage picks it up from here.
+    await this.#advance(orgId, versionId, token, 'extracting');
+    return 'complete';
+  }
+
+  async #openQuarantine(key: string): Promise<import('node:stream').Readable> {
+    const { Readable } = await import('node:stream');
+    const bytes = await this.deps.storage.get(key);
+    return Readable.from([bytes]);
+  }
+
+  async #readQuarantine(key: string, sizeBytes: number): Promise<Uint8Array> {
+    const bytes = await this.deps.storage.get(key);
+    if (bytes.length !== sizeBytes) throw new Error('Storage operation failed');
+    return bytes;
+  }
+
+  async #claim(
+    orgId: string,
+    versionId: string,
+    token: string,
+  ): Promise<
+    | { claimed: false }
+    | {
+        claimed: true;
+        mediaType: string;
+        sizeBytes: number;
+        sha256: string;
+        objectKey: string | null;
+        stage: string | null;
+        documentId: string;
+        processingAttempts: number;
+      }
+  > {
+    const result = await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(tx, 'SELECT ops.document_processing_claim($1,$2,$3,$4)', [
+        orgId,
+        versionId,
+        token,
+        this.#leaseSeconds,
+      ]),
+    );
+    if (!result.claimed) return { claimed: false };
+    return {
+      claimed: true,
+      mediaType: String(result.mediaType),
+      sizeBytes: Number(result.sizeBytes),
+      sha256: String(result.sha256),
+      objectKey: typeof result.objectKey === 'string' ? result.objectKey : null,
+      stage: typeof result.stage === 'string' ? result.stage : null,
+      documentId: String(result.documentId),
+      processingAttempts: Number(result.processingAttempts),
+    };
+  }
+
+  async #advance(
+    orgId: string,
+    versionId: string,
+    token: string,
+    stage: string,
+  ) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_advance($1,$2,$3,$4)',
+        [orgId, versionId, token, stage],
+      ),
+    );
+  }
+
+  async #fail(
+    orgId: string,
+    versionId: string,
+    token: string,
+    stage: string,
+    reason: string,
+  ) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_fail($1,$2,$3,$4,$5)',
+        [orgId, versionId, token, stage, reason],
+      ),
+    );
+  }
+
+  async #completeBlocked(orgId: string, versionId: string, token: string) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_complete($1,$2,$3,$4,$5,$6,$7,$8)',
+        [orgId, versionId, token, 'blocked', null, null, null, null],
+      ),
+    );
+  }
+
+  async #queryJson(
+    tx: TenantSession,
+    sql: string,
+    values: readonly unknown[],
+  ): Promise<Record<string, unknown>> {
+    const { client } = requireSession(tx);
+    const result = await client.query(sql, [...values]);
+    const row = result.rows[0] ?? {};
+    // Definers return one column of jsonb; normalize to the object itself.
+    const first = Object.values(row)[0];
+    if (first && typeof first === 'object')
+      return first as Record<string, unknown>;
+    return row;
+  }
+}

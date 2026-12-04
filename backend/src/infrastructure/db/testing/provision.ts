@@ -254,9 +254,53 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentStageAdvance0058ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0058_document_stage_advance',
+    );
+    if (!migration) throw new Error('Migration 0058 journal entry missing');
+    // Reverses 0058 exactly: both functions are new in 0058, so rewinding
+    // drops them outright; the journal row is removed so the forward
+    // migration replays cleanly.
+    for (const fn of [
+      'ops.document_processing_advance(uuid,uuid,uuid,text)',
+      'ops.document_processing_quarantine_key(uuid,uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0058 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentReconcile0057ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0058 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the stage-advance lane must be unwound first
+  // or the reconcile replay would be skipped entirely.
+  await revertDocumentStageAdvance0058ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -303,6 +347,10 @@ export async function revertDocumentReconcile0057ForUpgradeTest(
 export async function revertDocumentAuditEvents0056ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0057 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the reconcile lane must be unwound first or
+  // the audit-validator replay would be skipped entirely.
+  await revertDocumentReconcile0057ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

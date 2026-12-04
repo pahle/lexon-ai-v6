@@ -24,6 +24,7 @@ import {
   DocumentJobRegistry,
   DocumentReconcileService,
 } from '../modules/documents/index.js';
+import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import type { PinoLogger } from 'nestjs-pino';
@@ -52,6 +53,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly chatTitleService?: ChatTitleService,
     private readonly expirySweep?: OperationExpirySweep,
     private readonly documentReconcile?: DocumentReconcileService,
+    private readonly documentProcessor?: DocumentProcessor,
   ) {}
   async onModuleInit(): Promise<void> {
     try {
@@ -74,17 +76,17 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
       }
       if (this.consumer) {
         if (this.config.runtime === 'document-worker') {
-          // The document worker's registry admits exactly one type. The
-          // pipeline itself lands in tasks 8-10; until then the handler
-          // throws so dispatch retries and exhausts visibly into the failed
-          // set rather than silently marking anything — reconciliation
-          // requeues the version once the pipeline exists.
+          // The document worker's registry admits exactly one type, driven
+          // as cleanup-work: the pipeline manages its own claim lease and
+          // stage fencing through the service-lane definers, so it needs
+          // neither step permits nor a wrapping transaction.
+          if (!this.documentProcessor)
+            throw new Error('Document processor unavailable');
+          const processor = this.documentProcessor;
           const documents = new DocumentJobRegistry();
           documents.registerDocumentProcessor({
-            strategy: 'durable-step',
-            handle: async () => {
-              throw new Error('Document pipeline unavailable');
-            },
+            strategy: 'cleanup-work',
+            handle: (job) => processor.execute(job),
           });
           await this.consumer.start(documents);
         }
