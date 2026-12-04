@@ -555,8 +555,11 @@ test('F7 document capture states — card, upload, viewer', async ({
       // progress bar holds mid-flight — the only deterministic way to
       // capture a transient state. The session creation hits the real API
       // for honesty; only the object PUT is stalled.
-      await page.route('**/*', (route) => {
-        if (route.request().method() !== 'PUT') return route.continue();
+      // The fixture echo points presigned URLs under /capture-stall/, so
+      // the stall targets exactly them — a catch-all would swallow the
+      // session creation POST itself (continue() bypasses the other
+      // fixture routes; only fallback() chains).
+      await page.route('**/capture-stall/*', () => {
         // never fulfill — the upload hangs in progress
       });
       const { writeFile: writeFixture } = await import('node:fs/promises');
@@ -568,7 +571,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       });
     },
     close: async () => {
-      await page.unroute('**/*');
+      await page.unroute('**/capture-stall/*');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     },
