@@ -254,6 +254,98 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentAuditEvents0056ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0056_document_audit_events',
+    );
+    if (!migration) throw new Error('Migration 0056 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0056_document_audit_events exactly: the document-extended
+    // validator drops and the 0049 body returns so migrateDatabase replays
+    // 0056 cleanly.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb);');
+    await replayMigrationFunctions(client, '0049_project_delete.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0056 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOutboxDocumentQueue0055ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // The 0056 document-audit validator rewrite is newest — it unwinds first,
+  // same newest-to-oldest rule the rest of the chain follows.
+  await revertDocumentAuditEvents0056ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0055_outbox_document_queue',
+    );
+    if (!migration) throw new Error('Migration 0055 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0055_outbox_document_queue exactly: the widened constraint
+    // drops and the 0015 two-queue check returns, restoring the pre-F7
+    // routing surface.
+    await client.query(`
+      ALTER TABLE ops.outbox DROP CONSTRAINT IF EXISTS outbox_queue_name_check;
+      ALTER TABLE ops.outbox ADD CONSTRAINT outbox_queue_name_check
+        CHECK (queue_name IS NULL OR queue_name IN ('ai-interactive','ai-batch'));
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0055 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertOrganizationKeysApp0054ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -275,6 +367,9 @@ export async function revertOrganizationKeysApp0054ForUpgradeTest(
       (entry) => entry.tag === '0054_organization_keys_app',
     );
     if (!migration) throw new Error('Migration 0054 journal entry missing');
+    // The 0055 document-queue widening unwinds before this migration so the
+    // replay reaches it after 0054 — newest-to-oldest, same as every link.
+    await revertOutboxDocumentQueue0055ForUpgradeTest(migratorUrl);
     await client.query('BEGIN');
     // Reverses 0054_organization_keys_app exactly: the policies drop and
     // the 0000 default privileges the migration subtracted are restored,

@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   DeleteObjectCommand,
   HeadBucketCommand,
+  HeadObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { StoragePort, type PresignPutOptions } from './storage-port.js';
@@ -88,6 +89,33 @@ export class S3Storage extends StoragePort {
         new DeleteObjectCommand({ Bucket: this.options.bucket, Key: key }),
       );
     } catch {
+      throw new Error('Storage operation failed');
+    }
+  }
+  async head(key: string): Promise<{ contentLength: number } | null> {
+    try {
+      const response = await this.#client.send(
+        new HeadObjectCommand({ Bucket: this.options.bucket, Key: key }),
+      );
+      return { contentLength: response.ContentLength ?? 0 };
+    } catch (error) {
+      // HeadObject errors carry no body — the SDK surfaces absence as a
+      // named NotFound/NoSuchKey or a bare 404 status depending on the
+      // gateway; both mean the object is missing.
+      const shape =
+        typeof error === 'object' && error !== null
+          ? (error as {
+              name?: unknown;
+              $metadata?: { httpStatusCode?: unknown };
+            })
+          : {};
+      if (
+        shape.name === 'NotFound' ||
+        shape.name === 'NoSuchKey' ||
+        shape.$metadata?.httpStatusCode === 404
+      )
+        return null;
+      // eslint-disable-next-line preserve-caught-error -- Boundary errors deliberately omit sensitive SDK causes.
       throw new Error('Storage operation failed');
     }
   }
