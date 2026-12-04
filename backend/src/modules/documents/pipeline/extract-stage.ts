@@ -36,7 +36,9 @@ export interface DocxExtraction {
  * surfaces "No text on N pages"; readiness is never blocked. */
 const LOW_TEXT_CHAR_THRESHOLD = 20;
 
-export async function extractPdfContent(bytes: Uint8Array): Promise<PdfExtraction> {
+export async function extractPdfContent(
+  bytes: Uint8Array,
+): Promise<PdfExtraction> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({
     data: bytes,
@@ -149,8 +151,27 @@ export function extractDocxContent(bytes: Uint8Array): DocxExtraction {
 }
 
 const COMMON_ENGLISH = new Set([
-  'the', 'of', 'and', 'to', 'in', 'is', 'that', 'for', 'on', 'with', 'as',
-  'are', 'was', 'at', 'be', 'by', 'this', 'have', 'from', 'or', 'an',
+  'the',
+  'of',
+  'and',
+  'to',
+  'in',
+  'is',
+  'that',
+  'for',
+  'on',
+  'with',
+  'as',
+  'are',
+  'was',
+  'at',
+  'be',
+  'by',
+  'this',
+  'have',
+  'from',
+  'or',
+  'an',
 ]);
 
 /** Conservative script heuristic per spec: eng only when the evidence is
@@ -164,7 +185,11 @@ export function detectLanguageHeuristic(text: string): 'eng' | 'unknown' {
   for (const char of text) {
     const code = char.codePointAt(0)!;
     if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) latin++;
-    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code > 128) {
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      code > 128
+    ) {
       if (/[\p{L}]/u.test(char)) letters++;
     }
   }

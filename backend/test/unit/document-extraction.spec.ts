@@ -42,8 +42,7 @@ function pdfWithText(text: string): Uint8Array {
 function docxWithParagraphs(paragraphs: string[]): Uint8Array {
   const body = paragraphs
     .map(
-      (text) =>
-        `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`,
+      (text) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`,
     )
     .join('');
   const documentXml =

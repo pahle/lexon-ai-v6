@@ -278,7 +278,6 @@ test('migration 0058 rewind drops the definers and replays forward', async ({
   try {
     await revertDocumentStageAdvance0058ForUpgradeTest(migratorUrl);
     const probe = await openBackendClient(migratorUrl);
-    await probe.connect();
     try {
       const count = async () =>
         (
