@@ -395,7 +395,9 @@ describe('document detail contract', () => {
 
 describe('list query and page contracts', () => {
   it('accepts the list query shapes and bounds the limit', () => {
-    expect(DocumentListQuerySchema.parse({})).toEqual({});
+    // M3/prototype-r19: the default sort is uploaded descending — the
+    // schema materializes it so wire consumers share one interpretation.
+    expect(DocumentListQuerySchema.parse({})).toEqual({ sort: 'uploaded' });
     expect(
       DocumentListQuerySchema.parse({
         query: 'contract',
