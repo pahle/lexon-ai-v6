@@ -68,16 +68,30 @@ async function sha256Hex(file: File): Promise<string> {
     .join('');
 }
 
-/** XHR PUT with upload progress — fetch cannot report upload progress. */
+/** XHR PUT with upload progress — fetch cannot report upload progress.
+ * The presigned URL signs the checksum header, so the upload must carry
+ * x-amz-checksum-sha256 (base64 of the raw digest) exactly as declared at
+ * session creation — without it the object store rejects the write. */
 export function xhrUpload(
   url: string,
   file: File,
+  sha256hex: string,
   onProgress?: (fraction: number) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
     xhr.setRequestHeader('content-type', mediaTypeOf(file));
+    xhr.setRequestHeader(
+      'x-amz-checksum-sha256',
+      btoa(
+        String.fromCharCode(
+          ...new Uint8Array(
+            (sha256hex.match(/../g) ?? []).map((byte) => parseInt(byte, 16)),
+          ),
+        ),
+      ),
+    );
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0)
         onProgress?.(event.loaded / event.total);
@@ -94,6 +108,7 @@ export function xhrUpload(
 export type Uploader = (
   url: string,
   file: File,
+  sha256hex: string,
   onProgress?: (fraction: number) => void,
 ) => Promise<void>;
 
@@ -227,11 +242,28 @@ export const UploadDialog: FC<{
   // Start the upload once every choice is resolved and at least one file is
   // queued. Runs once per batch via startedRef.
   useEffect(() => {
-    if (!open || uploading || finished || startedRef.current) return;
+    if (!open || uploading || startedRef.current) return;
     if (entries.length === 0) return;
     if (entries.some((entry) => entry.state === 'choice')) return;
     const queued = entries.filter((entry) => entry.state === 'queued');
-    if (queued.length === 0) return;
+    if (queued.length === 0) {
+      // Nothing left to process: when a batch actually ran (at least one
+      // entry reached a post-upload state) the dialog is complete. Refused-
+      // only batches never started a session and must not fire onComplete.
+      const inFlight = entries.some(
+        (entry) => entry.state === 'uploading' || entry.state === 'completing',
+      );
+      if (
+        !inFlight &&
+        !finished &&
+        entries.some((entry) => entry.state === 'done') &&
+        !entries.some((entry) => entry.state === 'error')
+      ) {
+        setFinished(true);
+        onComplete?.();
+      }
+      return;
+    }
     startedRef.current = true;
     setUploading(true);
 
@@ -239,7 +271,11 @@ export const UploadDialog: FC<{
       try {
         // Sequential hashing per the bounded-memory rule: one file buffer
         // in flight at a time — never 20 parallel digests of 50 MB files.
-        const manifests = [];
+        const manifests: Array<{
+          entry: (typeof queued)[number];
+          fileId: string;
+          sha256: string;
+        }> = [];
         for (const entry of queued) {
           manifests.push({
             entry,
@@ -262,7 +298,7 @@ export const UploadDialog: FC<{
           })),
         });
         setSessionId(session.id);
-        for (const { entry, fileId } of manifests) {
+        for (const { entry, fileId, sha256 } of manifests) {
           const remote = session.files.find((file) => file.id === fileId);
           if (!remote?.uploadUrl) throw new Error('Missing upload URL');
           setEntries((current) =>
@@ -272,7 +308,7 @@ export const UploadDialog: FC<{
                 : item,
             ),
           );
-          await uploader(remote.uploadUrl, entry.file, (fraction) => {
+          await uploader(remote.uploadUrl, entry.file, sha256, (fraction) => {
             setEntries((current) =>
               current.map((item) =>
                 item.key === entry.key ? { ...item, progress: fraction } : item,
@@ -293,11 +329,15 @@ export const UploadDialog: FC<{
             ),
           );
         }
-        setFinished(true);
         setUploading(false);
-        onComplete?.();
+        // Release the machine: the effect re-evaluates the committed state
+        // and either restarts for entries dropped mid-upload or completes
+        // the dialog. Without this reset the dialog processed exactly one
+        // batch per lifetime — anything later sat queued forever.
+        startedRef.current = false;
       } catch {
         setUploading(false);
+        startedRef.current = false;
         setEntries((current) =>
           current.map((item) =>
             item.state === 'uploading' ||

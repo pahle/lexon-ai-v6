@@ -266,9 +266,105 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentRetryLatestTarget0064ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0064_document_retry_latest_target',
+    );
+    if (!migration) throw new Error('Migration 0064 journal entry missing');
+    // 0064 replaced the retry definer in place. The rewind restores the
+    // 0061 body so replay re-applies 0064 cleanly — the same discipline as
+    // the processing-definer restoration in the 0063 rewind.
+    await client.query('DROP FUNCTION ops.document_retry(uuid,uuid,uuid,uuid)');
+    await client.query(`
+CREATE FUNCTION ops.document_retry(input_org_id uuid,input_user_id uuid,input_document_id uuid,input_version_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE
+  context_org uuid; context_user uuid;
+  locked_document app.documents%ROWTYPE;
+  row_version app.document_versions%ROWTYPE;
+  target uuid;
+  access text;
+  resume_stage text;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL OR input_document_id IS NULL
+    OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
+    OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
+    RETURN jsonb_build_object('result','not_found');
+  END IF;
+  SELECT * INTO locked_document FROM app.documents
+    WHERE org_id=context_org AND id=input_document_id AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  access:=ops.lexon_project_access(context_org,locked_document.project_id,context_user);
+  IF access='none' THEN
+    RETURN jsonb_build_object('result','not_found');
+  END IF;
+  IF access NOT IN ('owner','editor') THEN
+    RETURN jsonb_build_object('result','forbidden');
+  END IF;
+  target:=COALESCE(input_version_id,locked_document.current_version_id);
+  IF target IS NULL THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  SELECT * INTO row_version FROM app.document_versions
+    WHERE org_id=context_org AND id=target AND document_id=input_document_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  IF row_version.status IS DISTINCT FROM 'failed' THEN
+    RETURN jsonb_build_object('result','not_retryable');
+  END IF;
+  resume_stage:=COALESCE(row_version.stage,'scanning');
+  IF resume_stage NOT IN ('scanning','validating','extracting','chunking') THEN
+    resume_stage:='scanning';
+  END IF;
+  UPDATE app.document_versions SET
+    status=resume_stage,
+    stage=NULL,
+    reason_code=NULL,
+    processing_attempts=0,
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+    WHERE org_id=context_org AND id=target;
+  RETURN jsonb_build_object('result','retried','versionId',target);
+END $$;
+`);
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_retry(uuid,uuid,uuid,uuid) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_retry(uuid,uuid,uuid,uuid) TO lexon_app',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0064 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentPipelineAudit0063ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0064 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentRetryLatestTarget0064ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

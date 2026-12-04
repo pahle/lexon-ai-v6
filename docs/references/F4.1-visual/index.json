@@ -4410,7 +4410,8 @@
       "replaces": []
     }
   },
-  "planned": [
+  "planned": [],
+  "pending": [
     "document-delete-desktop-dark",
     "document-delete-desktop-light",
     "document-delete-mobile-dark",

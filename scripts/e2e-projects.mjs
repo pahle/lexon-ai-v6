@@ -60,6 +60,7 @@ export const E2E_SHARD_PLAN = [
     files: [
       e2e('brand-visual-auth'),
       e2e('brand-visual-matters'),
+      e2e('brand-visual-documents'),
       e2e('chat-runtime-proof'),
       e2e('chat-recovery'),
       e2e('indicator-trace'),
@@ -68,6 +69,7 @@ export const E2E_SHARD_PLAN = [
       e2e('chat-thread-terminal-race'),
       e2e('chat-tools'),
       e2e('chat-accessibility'),
+      e2e('documents'),
     ],
   },
   {

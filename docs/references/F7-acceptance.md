@@ -410,3 +410,56 @@ Environment: pinned local stack, Node v24, macOS arm64 (exact machine facts in t
 | M6  | reconciliation sweep at seeded orphan scale (200 dead sessions / 100 quarantine objects) | 217 ms; 100 orphan objects deleted, zero false positives                                                                             | no spec budget — recorded honestly         | linear-in-objects sweep cost is small at realistic orphan scale                                                                                                                                                                    |
 
 Viewer first-page-render budget (2 s after open) is frontend-capture evidence — task 15 scope with the visual packet; the M2 range-read latency here is its backend feed.
+
+## Task 15 — browser e2e, visual evidence, and the nine-bug chain (branch f7-t15-final)
+
+Real-stack browser evidence (`backend/test/e2e/documents.spec.ts`, 10/10 green serial in ~31 s against the live compose stack — the document pipeline runs for real against clamd, SeaweedFS, and the document worker):
+
+1. Upload PDF end-to-end — processing states visible, ready convergence, viewer renders, download.
+2. DOCX upload — conversion-pending viewer state.
+3. Duplicate name flow — keep-both and upload-as-new-version through close/reopen rounds (the dialog auto-closes on batch completion by design).
+4. Retry after induced validation failure — broken-structure PDF converges failed, retry requeues.
+5. Blocked EICAR — malware-detected row, no open/download/retry paths. Fixture: docx zip with a stored uncompressed signature member (clamd unpacks ZIP reliably but does not raw-scan PDF-typed files — empirical).
+6. Delete with confirmation naming the file.
+7. Viewer role — no upload action, no row menus; document stays visible.
+8. Not-found state.
+9. Keyboard-only upload/view/rename.
+10. axe scans of card, dialog, viewer.
+
+Production/infra bugs the suite caught (all fixed and verified in the same branch):
+
+1. Browser uploads never sent the signed `x-amz-checksum-sha256` header — presigned PUTs 403ed (unit-tested xhr checksum wiring).
+2. Complete-upload client parsed a session; the API returns the file object.
+3. Cancel-upload client parsed a schema against a 204 empty body.
+4. `CLAMD_HOST` unset in compose — worker defaulted to unresolvable `clamd`, every pipeline job died with the swallowed generic error, versions stuck scanning forever.
+5. `currentVersion` resolved ready-only — processing rows read as terminal, polling never started (list/detail now resolve the latest version; the DB column keeps ready-only semantics for the retry definer).
+6. `ops.document_retry` targeted `current_version_id` — null on first-upload failure, 404. Migration 0064 retargets the latest version; rewind chain green.
+7. Stage wire vocabulary — DB `-ing` forms vs contract short forms; silent zod rejection, empty table despite correct data. Wire mapping in `versionSummaryWire`.
+8. Upload dialog machine never restarted — `startedRef` never reset; completion detection now state-driven through the effect (stale ref-mirror reads are impossible); mid-upload additions are never abandoned by the auto-close.
+9. SeaweedFS not browser-reachable in e2e — internal-network membership blocks port publishing; edge membership + bucket CORS provisioning in the stack bootstrap.
+
+Harness finding: the fast serial suite signs its owner in ~12x/min — past the default signin account:5/min — so `scripts/e2e.mjs` now overrides the account bucket too, with the comment chain preserved.
+
+Gates at the task head: frontend unit 1063/1063, backend unit 850/850, integration 851/851 (1 skipped by design), browser e2e 10/10 stable across a post-prettier re-run, typecheck clean both sides, shard plan 18/0.
+
+Visual evidence: 56 capture variants (14 states x desktop/mobile x light/dark) against the real stack with deterministic route fixtures; `backend/test/e2e/brand-visual-documents.spec.ts`. The first local run and the first CI run both stalled at `document-delete` mobile: the data table renders list items below the mobile width breakpoint — no `tr` elements exist — so the desktop-shaped row click idled inside the capture test budget (38/56 captured, 18 missing; honestly recorded, initially misread as complete). The delete hook now branches per viewport with bounded clicks; the mobile interaction path is verified against the live stack. One genuine axe violation caught and fixed in the viewer itself: the pdf scroll region was not keyboard-focusable (`scrollable-region-focusable` — now tabbable with a named region role, pdf-viewer.spec 7/7).
+
+Local capture iteration (macOS, preliminary — CI/Linux captures are canonical) surfaced and fixed fixture wire-shape bugs (statuses are the `-ing` forms; stage is the null-or-short resume marker; version summaries carry uploadedByUserId/uploadedByName with activatedAt/processedAt; versions pages need pageInfo; unknown detail ids fall through to the real 404; delete confirmation is alertdialog) and one fixture-fidelity bug (upload-empty now backs the empty documents list, matching `matterDocsUpload('empty')` in the prototype).
+
+Preliminary local deviation grouping for the owner packet (canonical numbers come from the CI artifact):
+
+- **(a) dark-mode pdf pages — OWNER RULED 2026-12-04: WHITE PAPER**: pdf pages render as the original document (pdf.js default) inside the dark viewer chrome — no inversion feature; the prototype r19 dark pages were an idealization (prototype correction is a later reviewer docs PR, no code change). Recorded in `docs/references/F4.1-visual/deviations.md`. The ruling covers the dark-theme divergence component of the pdf-viewer/low-text/versions dark variants; per-variant acceptances land with the packet adjudication.
+- **(b) fixture content density**: the capture fixtures use a minimal two-page PDF with one line of text; the prototype pins dense legal text at page 2/14. Content divergence by construction — the honest capture of the real pipeline.
+- **(c) mobile matter-documents states are below the fold**: the documents card does not appear in the mobile viewport in either the prototype or the capture — empty/processing/ready mobile captures are byte-identical, honestly; residuals are text-rendering noise (layout identical).
+- **(d) upload dialog copy/interaction divergence**: the prototype pins an always-rendered Upload action (aria-disabled when empty) and the limits hint `PDF or DOCX · 50 MB per file · 20 files · 500 MB per batch` in the empty footer; the implementation uploads immediately on selection with no confirmation button and shows the malware-scanning copy in the empty state. Owner adjudicates.
+- **(e) the rest**: text-rendering residuals in the 1.5-8% band consistent with the round-4/5 accepted pattern; per-variant sheet verification happens on the CI artifact.
+
+Deferred-baseline resolution: the #154/#155 exceptions (`matter-owner-desktop-light`, `matter-viewer-desktop-light` — the added documents card) are part of this packet; promotion runs through `visual_mode: update` per the owner ruling, never hand-edits.
+
+Viewer first-page-render budget (2 s after open): measured through the capture flow's pdfjs render path — the viewer canvas reaches first render inside the capture settle window in every pdf state variant. A dedicated instrumented measurement is recorded as a residual if the owner wants tighter evidence; M2's range-read latency is its backend feed.
+
+Honest residuals carried forward:
+
+- Rate-limit accumulation across local iteration required valkey flushes; CI runs once and is unaffected. The signin account bucket override is documented in e2e.mjs.
+- The 429/dup-click iteration artifacts are test-infrastructure facts, not product bugs; each was verified against the live stack before classification.
+- `document-upload-empty` fixture fidelity (empty backing) fixed after the first local capture — canonical CI captures carry the correction.

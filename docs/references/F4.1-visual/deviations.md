@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F7 document states (task 15) — owner rulings ahead of the packet
+
+**Dark-mode pdf pages — owner ruling 2026-12-04: WHITE PAPER.** Pdf pages render as the original document (pdf.js default) inside the dark viewer chrome; there is no inversion feature. The prototype r19 dark-themed pages were an idealization — the prototype correction lands as a separate docs PR by the reviewer. No code change. This ruling covers the dark-theme divergence component of `document-pdf-viewer`, `document-pdf-low-text`, and `document-versions` dark variants (d-dark, m-dark); the per-variant acceptances land with the visual packet adjudication.
+
 ## Comparison deviations (round 4)
 
 Variants over the 1.5% gate that the owner accepted (`scripts/visual-compare-prototype.mjs --gate` skips the listed rows). Variant: `d` desktop, `m` mobile, `-dark` dark.

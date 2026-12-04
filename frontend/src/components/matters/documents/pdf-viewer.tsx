@@ -217,7 +217,12 @@ export const PdfViewer: FC<{
           viewed but not searched yet.
         </p>
       )}
-      <div className="border-border bg-muted/30 overflow-auto rounded-[10px] border p-4">
+      <div
+        className="border-border bg-muted/30 overflow-auto rounded-[10px] border p-4"
+        tabIndex={0}
+        role="region"
+        aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
+      >
         <canvas ref={canvasRef} aria-label={`Page ${pageNumber}`} />
       </div>
     </div>

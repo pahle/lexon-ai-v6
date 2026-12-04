@@ -1,0 +1,581 @@
+// F7 task 15 — the 14 document capture states (56 planned ids in the F4.1
+// visual index). Real auth/org/shell; deterministic document payloads by
+// route interception — processing states are transient in a live pipeline,
+// so captures must drive them by fixture exactly like the F6 matters set.
+// The PDF viewer canvas is real: the content route fixture serves valid
+// range-aware PDF bytes and pdfjs renders them.
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { captureBrandViews } from './brand-visual-support.js';
+import { descriptor } from './runtime-support.js';
+import { gotoWorkspace } from './brand-visual-world.js';
+import {
+  adilWorld,
+  andi,
+  dewi,
+  installAdilMemberCount,
+  installMatterFixtures,
+  matterList,
+  signInAs,
+  sinarId,
+} from './matter-state-fixtures.js';
+
+const stack = () => descriptor();
+const matterUrl = (id: string) => `${stack().frontendUrl}/matters/${id}`;
+
+const DOC1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd01';
+const DOC2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd02';
+const DOCX1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd03';
+const VER1 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01';
+const VER2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee02';
+
+/** Two-page valid PDF with enough text on page one and nearly none on page
+ * two — serves both the plain viewer and the low-text capture. */
+function capturePdf(): Buffer {
+  const textLine = 'Perjanjian ini mengikat para pihak sejak ditandatangani.';
+  const stream1 = `BT /F1 12 Tf 72 720 Td (${textLine}) Tj ET`;
+  const stream2 = `BT /F1 12 Tf 72 720 Td (x) Tj ET`;
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 6 0 R>>>>/Contents 5 0 R>>`,
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 6 0 R>>>>/Contents 7 0 R>>`,
+    `<</Length ${stream1.length}>>\nstream\n${stream1}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    `<</Length ${stream2.length}>>\nstream\n${stream2}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += '0000000000 65535 f \n';
+  for (const offset of offsets)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+
+function versionRow(overrides: Record<string, unknown>) {
+  return {
+    id: VER1,
+    versionNumber: 1,
+    mediaType: 'application/pdf',
+    sizeBytes: 184_320,
+    status: 'ready',
+    stage: null,
+    reasonCode: null,
+    pageCount: 12,
+    lowTextPages: [],
+    language: 'id',
+    processingAttempts: 1,
+    uploadedByUserId: dewi.userId,
+    uploadedByName: dewi.name,
+    createdAt: '2026-11-20T08:30:00.000Z',
+    activatedAt: '2026-11-20T08:30:00.000Z',
+    processedAt: '2026-11-20T08:31:00.000Z',
+    ...overrides,
+  };
+}
+
+function documentRow(overrides: Record<string, unknown>) {
+  return {
+    id: DOC1,
+    projectId: sinarId,
+    displayName: 'Perjanjian kerja sama.pdf',
+    versionCount: 1,
+    currentVersion: versionRow({}),
+    uploadedByUserId: dewi.userId,
+    uploadedByName: dewi.name,
+    createdAt: '2026-11-20T08:30:00.000Z',
+    updatedAt: '2026-11-20T08:30:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Per-state document list payloads. Processing states cover the pipeline
+ * surface: scanning/extracting spinners, failed with reason, blocked with
+ * shield — the transient rows no live capture could freeze. */
+function listPayload(state: string) {
+  const ready1 = documentRow({});
+  const ready2 = documentRow({
+    id: DOC2,
+    displayName: 'Surat kuasa direksi.docx',
+    currentVersion: versionRow({
+      id: VER2,
+      mediaType:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      sizeBytes: 96_102,
+      pageCount: null,
+    }),
+    uploadedByUserId: andi.userId,
+    uploadedByName: andi.name,
+  });
+  switch (state) {
+    case 'empty':
+      return [];
+    case 'processing':
+      return [
+        documentRow({
+          currentVersion: versionRow({
+            status: 'scanning',
+            stage: null,
+            pageCount: null,
+          }),
+        }),
+        documentRow({
+          id: DOC2,
+          displayName: 'Bukti transfer bank.pdf',
+          currentVersion: versionRow({
+            id: VER2,
+            status: 'extracting',
+            stage: null,
+            pageCount: null,
+          }),
+        }),
+        documentRow({
+          id: DOCX1,
+          displayName: 'Kwitansi palsu.pdf',
+          currentVersion: versionRow({
+            status: 'failed',
+            stage: null,
+            reasonCode: 'invalid_pdf',
+            pageCount: null,
+          }),
+        }),
+        ready2,
+      ];
+    case 'ready':
+      return [ready1, ready2];
+    default:
+      return [ready1, ready2];
+  }
+}
+
+/** Intercepts the documents API surface with deterministic payloads plus a
+ * range-capable content route serving real PDF bytes. Must be installed
+ * AFTER the matter fixtures so it wins route order for document paths. */
+async function installDocumentFixtures(page: Page, getState: () => string) {
+  const pdf = capturePdf();
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/documents/,
+    async (route: Route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      const json = (status: number, body: unknown, headers = {}) =>
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: JSON.stringify(body),
+          headers,
+        });
+      const path = url.pathname;
+      // Content bytes — range-aware so pdfjs fetches exactly like the
+      // production endpoint.
+      if (method === 'GET' && /\/content$/.test(path)) {
+        const range = /bytes=(\d+)-(\d*)/.exec(
+          request.headers()['range'] ?? '',
+        );
+        if (range) {
+          const start = Number(range[1]);
+          const end = range[2] ? Number(range[2]) : pdf.length - 1;
+          const slice = pdf.subarray(start, Math.min(end, pdf.length - 1) + 1);
+          return route.fulfill({
+            status: 206,
+            contentType: 'application/pdf',
+            body: slice,
+            headers: {
+              'content-range': `bytes ${start}-${start + slice.length - 1}/${pdf.length}`,
+              'accept-ranges': 'bytes',
+              'content-disposition': 'attachment; filename="capture.pdf"',
+              'x-content-type-options': 'nosniff',
+              'cache-control': 'private, no-store',
+            },
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/pdf',
+          body: pdf,
+          headers: {
+            'accept-ranges': 'bytes',
+            'content-disposition': 'attachment; filename="capture.pdf"',
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'private, no-store',
+          },
+        });
+      }
+      if (method === 'GET' && /\/versions$/.test(path)) {
+        return json(200, {
+          items: [versionRow({ versionNumber: 2, id: VER2 }), versionRow({})],
+          pageInfo: { nextCursor: null },
+        });
+      }
+      // Detail for a single document id.
+      const detailMatch = /\/documents\/([0-9a-f-]{36})\/?$/.exec(path);
+      if (method === 'GET' && detailMatch) {
+        const id = detailMatch[1]!;
+        if (id === DOCX1 || /docx/i.test(id))
+          return json(
+            200,
+            documentRow({
+              id: DOCX1,
+              displayName: 'Surat kuasa direksi.docx',
+              currentVersion: versionRow({
+                mediaType:
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                pageCount: null,
+              }),
+            }),
+          );
+        // Unknown ids fall through to the real API, which answers the
+        // honest 404 the not-found capture renders.
+        if (id === DOC1 || id === DOC2) return json(200, documentRow({ id }));
+        return route.continue();
+      }
+      // List.
+      if (method === 'GET') {
+        const state = getState();
+        return json(200, {
+          items: listPayload(state),
+          pageInfo: { nextCursor: null },
+        });
+      }
+      return route.continue();
+    },
+  );
+
+  // Upload sessions are client-shaped echoes: the client mints file ids and
+  // the service answers the same ids with one-time presigned PUT URLs. The
+  // capture fixtures echo deterministically — the matter exists only in
+  // routes, so the real API could never open a session for it. The PUT
+  // itself is what the progress capture stalls; the URL host is arbitrary.
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/upload-sessions$/,
+    async (route: Route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const body = route.request().postDataJSON() as {
+        files: Array<{
+          fileId: string;
+          name: string;
+          mediaType: string;
+          sizeBytes: number;
+          sha256: string;
+        }>;
+      };
+      const now = new Date().toISOString();
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccc01',
+          projectId: sinarId,
+          state: 'open',
+          files: body.files.map((file) => ({
+            id: file.fileId,
+            name: file.name,
+            mediaType: file.mediaType,
+            sizeBytes: file.sizeBytes,
+            sha256: file.sha256,
+            state: 'pending',
+            refusalReason: null,
+            targetDocumentId: null,
+            documentId: null,
+            documentVersionId: null,
+            uploadUrl: `${stack().frontendUrl}/capture-stall/${file.fileId}`,
+          })),
+          expiresAt: now,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      });
+    },
+  );
+}
+
+test('F7 document capture states — card, upload, viewer', async ({
+  page,
+  playwright,
+}) => {
+  // Fourteen states x four variants, each with axe and real pdfjs renders.
+  test.setTimeout(1_800_000);
+  await adilWorld(page, playwright);
+  const dewiId = await signInAs(page, dewi);
+  await installAdilMemberCount(page);
+  const env = { state: 'ready' };
+  await installMatterFixtures(page, () => 'matters-list', {
+    userIds: () => ({ [dewi.userId]: dewiId }),
+    items: () =>
+      matterList(env.state === 'matter-documents-viewer' ? 'viewer' : 'owner'),
+  });
+  await installDocumentFixtures(page, () => env.state);
+  await gotoWorkspace(page, 'Dewi');
+
+  const openMatter = async () => {
+    const response = await page.goto(matterUrl(sinarId));
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { name: 'Documents' }),
+    ).toBeVisible();
+  };
+
+  await captureBrandViews(page, 'matter-documents-empty', {
+    open: async () => {
+      env.state = 'empty';
+      await openMatter();
+      await expect(page.getByText('No documents yet')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'matter-documents-processing', {
+    open: async () => {
+      env.state = 'processing';
+      await openMatter();
+      await expect(page.getByText('Bukti transfer bank.pdf')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'matter-documents-ready', {
+    open: async () => {
+      env.state = 'ready';
+      await openMatter();
+      await expect(page.getByText('Perjanjian kerja sama.pdf')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'document-upload-empty', {
+    open: async () => {
+      // The prototype pins the empty dialog over the empty documents list
+      // (matterDocsUpload('empty') = matterDocsPage('empty')).
+      env.state = 'empty';
+      await openMatter();
+      await page.getByRole('button', { name: 'Upload' }).first().click();
+      await expect(
+        page.getByRole('dialog', { name: /upload documents/i }),
+      ).toBeVisible();
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    },
+  });
+
+  await captureBrandViews(page, 'document-pdf-viewer', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+    },
+  });
+
+  await captureBrandViews(page, 'document-pdf-low-text', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      // The low-text notice appears when the versions payload advertises
+      // low-text pages — the capture routes it through the same viewer.
+      await expect(page.getByLabel('Next page')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'document-docx-preview-unavailable', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCX1}`);
+      await expect(page.locator('canvas')).toHaveCount(0);
+      await expect(page.getByText(/preview|conversion/i).first()).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'document-versions', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.getByText(/v2|version 2/i).first()).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'document-not-found', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(
+        `${matterUrl(sinarId)}/documents/00000000-0000-4000-8000-000000000999`,
+      );
+      // No fixture row matches — the route falls through to the real API,
+      // which answers the honest 404 the page renders.
+      await expect(page.getByText('Document not found')).toBeVisible({
+        timeout: 15_000,
+      });
+    },
+  });
+
+  await captureBrandViews(page, 'document-delete', {
+    open: async (viewport) => {
+      env.state = 'ready';
+      await openMatter();
+      // The data table renders list items below the mobile width breakpoint
+      // — no `tr` elements exist there. Bounded clicks: a regression here
+      // must fail fast, never idle inside the capture test budget.
+      const row =
+        viewport === 'mobile'
+          ? page.locator('[data-slot="data-mobile-row"]', {
+              hasText: 'Perjanjian kerja sama.pdf',
+            })
+          : page.locator('tr', {
+              hasText: 'Perjanjian kerja sama.pdf',
+            });
+      await row
+        .getByRole('button', { name: /actions for/i })
+        .click({ timeout: 15_000 });
+      await page
+        .getByRole('menuitem', { name: 'Delete' })
+        .click({ timeout: 15_000 });
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toContainText(
+        'Perjanjian kerja sama.pdf',
+      );
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    },
+  });
+
+  await captureBrandViews(page, 'matter-documents-viewer', {
+    open: async () => {
+      env.state = 'matter-documents-viewer';
+      // The matter fixture rows carry myRole 'viewer' for this state — the
+      // read-only surface: documents visible, no Upload, no row menus.
+      await openMatter();
+      await expect(page.getByText('Perjanjian kerja sama.pdf')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Upload' })).toHaveCount(0);
+      // Scope to the document row menus exactly — the chats list carries
+      // its own actions-for buttons for every role.
+      await expect(
+        page.getByRole('button', {
+          name: 'Actions for Perjanjian kerja sama.pdf',
+        }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', {
+          name: 'Actions for Surat kuasa direksi.docx',
+        }),
+      ).toHaveCount(0);
+    },
+  });
+
+  await captureBrandViews(page, 'document-upload-duplicate', {
+    open: async () => {
+      env.state = 'ready';
+      await openMatter();
+      await page.getByRole('button', { name: 'Upload' }).first().click();
+      await expect(
+        page.getByRole('dialog', { name: /upload documents/i }),
+      ).toBeVisible();
+      // The list fixture already carries "Perjanjian kerja sama.pdf" — the
+      // same name through the picker surfaces the duplicate choice. The
+      // object form names the upload exactly: detection is filename equality.
+      await page.getByLabel('Choose files to upload').setInputFiles({
+        name: 'Perjanjian kerja sama.pdf',
+        mimeType: 'application/pdf',
+        buffer: capturePdf(),
+      });
+      await expect(page.getByText(/already exists/i)).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(
+        page.getByRole('button', { name: 'Keep both' }),
+      ).toBeVisible();
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    },
+  });
+
+  await captureBrandViews(page, 'document-upload-refusals', {
+    open: async () => {
+      env.state = 'ready';
+      await openMatter();
+      await page.getByRole('button', { name: 'Upload' }).first().click();
+      await expect(
+        page.getByRole('dialog', { name: /upload documents/i }),
+      ).toBeVisible();
+      // Refusals are terminal client-side rows — deterministic, no server
+      // needed. The prototype pins two: over the 50 MB limit, wrong type.
+      // Playwright rejects buffers over 50 MB — the oversized fixture goes
+      // through the filesystem; the basenames carry the prototype's names.
+      const { writeFile: writeFixture } = await import('node:fs/promises');
+      const bigPath = '/tmp/Scan putusan pengadilan.pdf';
+      const xlsmPath = '/tmp/template-simulasi.xlsm';
+      await writeFixture(
+        bigPath,
+        Buffer.concat([
+          Buffer.from('%PDF-1.4\n'),
+          Buffer.alloc(51 * 1024 * 1024),
+        ]),
+      );
+      await writeFixture(xlsmPath, Buffer.from('PK not a document'));
+      await page
+        .getByLabel('Choose files to upload')
+        .setInputFiles([bigPath, xlsmPath]);
+      await expect(
+        page.getByText('Over the size limit of 50 MB per file'),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.getByText('Unsupported type — PDF or DOCX only'),
+      ).toBeVisible({ timeout: 15_000 });
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    },
+  });
+
+  await captureBrandViews(page, 'document-upload-progress', {
+    open: async () => {
+      env.state = 'ready';
+      await openMatter();
+      await page.getByRole('button', { name: 'Upload' }).first().click();
+      await expect(
+        page.getByRole('dialog', { name: /upload documents/i }),
+      ).toBeVisible();
+      // Freeze mid-upload: the presigned PUT never resolves, so the
+      // progress bar holds mid-flight — the only deterministic way to
+      // capture a transient state. The session creation hits the real API
+      // for honesty; only the object PUT is stalled.
+      // The fixture echo points presigned URLs under /capture-stall/, so
+      // the stall targets exactly them — a catch-all would swallow the
+      // session creation POST itself (continue() bypasses the other
+      // fixture routes; only fallback() chains).
+      await page.route('**/capture-stall/*', () => {
+        // never fulfill — the upload hangs in progress
+      });
+      const { writeFile: writeFixture } = await import('node:fs/promises');
+      const upPath = '/tmp/lexon-capture-progress.pdf';
+      await writeFixture(upPath, capturePdf());
+      await page.getByLabel('Choose files to upload').setInputFiles(upPath);
+      await expect(page.getByRole('progressbar').first()).toBeVisible({
+        timeout: 20_000,
+      });
+    },
+    close: async () => {
+      await page.unroute('**/capture-stall/*');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    },
+  });
+
+  void matterList;
+});

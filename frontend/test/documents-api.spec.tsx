@@ -200,6 +200,10 @@ it('completes files and cancels sessions through exact routes', async () => {
   const calls: Array<{ url: string; method: string }> = [];
   stubFetch((url, init) => {
     calls.push({ url, method: init?.method ?? 'GET' });
+    // The complete route returns the completed FILE entry — never the
+    // session; the integration spec pins completed.state/documentId.
+    if (url.endsWith('/complete'))
+      return json({ ...session.files[0]!, uploadUrl: undefined });
     return json(session);
   });
   const client = createDocumentsClient({ baseUrl: '/api' });

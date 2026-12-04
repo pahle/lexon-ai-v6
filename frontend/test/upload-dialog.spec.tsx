@@ -196,13 +196,110 @@ it('uploads in order: create session, PUT each file, complete each file, then on
   );
   expect(createIndex).toBeLessThan(putIndex);
   expect(putIndex).toBeLessThan(completeIndex);
-  // The PUT targets the presigned URL from the session, not an app route.
+  // The PUT targets the presigned URL from the session, not an app route,
+  // and carries the file's sha256 hex so the uploader can send the signed
+  // x-amz-checksum-sha256 header the presigned URL binds.
   expect(uploader).toHaveBeenCalledWith(
     expect.stringContaining('http://seaweed.test/put/'),
     expect.anything(),
+    expect.stringMatching(/^[0-9a-f]{64}$/),
     expect.anything(),
   );
   await view.unmount();
+});
+
+it('a file added after the batch finished uploads as a new batch', async () => {
+  // T15 browser-e2e catch: the machine ran once per dialog lifetime —
+  // anything dropped after finished=true sat queued forever and the
+  // duplicate choice resolved into a void. Real users drag more files in
+  // after the first round completes; each round must start a fresh batch.
+  const client = clientSpy();
+  let creates = 0;
+  const uploader = vi.fn(async () => undefined);
+  (client.createUploadSession as ReturnType<typeof vi.fn>).mockImplementation(
+    async (
+      _p: string,
+      input: {
+        files: Array<{ fileId: string; name: string; sizeBytes: number }>;
+      },
+    ) => {
+      creates += 1;
+      return makeSession(
+        input.files.map((f) => ({
+          id: f.fileId,
+          name: f.name,
+          sizeBytes: f.sizeBytes,
+        })),
+      );
+    },
+  );
+  (client.completeUploadFile as ReturnType<typeof vi.fn>).mockImplementation(
+    async () => makeSession([]),
+  );
+  const onComplete = vi.fn();
+  const view = await render(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  dropFiles(view, [pdfFile('first.pdf', 128)]);
+  await settleUntil(() => onComplete.mock.calls.length > 0);
+  expect(creates).toBe(1);
+  // The first batch is done — dropping another file must start a second.
+  dropFiles(view, [pdfFile('second.pdf', 128)]);
+  await settleUntil(() => creates >= 2);
+  expect(creates).toBe(2);
+  await view.unmount();
+});
+
+it('xhrUpload sends the base64 x-amz-checksum-sha256 header the signature binds', async () => {
+  // The presigned URL signs content-type, content-length and the checksum
+  // header; omitting it is a guaranteed SignatureDoesNotMatch — the exact
+  // failure the browser e2e exposed. The header value is the base64 of the
+  // raw digest, per the S3 checksum contract.
+  const sent: Record<string, string> = {};
+  class FakeXHR {
+    public upload = {
+      onprogress: null as null | ((event: unknown) => void),
+    };
+    public onload: null | (() => void) = null;
+    public onerror: null | (() => void) = null;
+    public status = 200;
+    open() {}
+    setRequestHeader(name: string, value: string) {
+      sent[name.toLowerCase()] = value;
+    }
+    send() {
+      this.onload?.();
+    }
+  }
+  const Original = globalThis.XMLHttpRequest;
+  globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest;
+  try {
+    const { xhrUpload } =
+      await import('@/components/matters/documents/upload-dialog');
+    const file = new File([new Uint8Array([1, 2, 3])], 'x.pdf', {
+      type: 'application/pdf',
+    });
+    // sha256(010203) hex — the digest the dialog computes per file.
+    const hex =
+      '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
+    await xhrUpload('http://seaweed.test/put/x', file, hex);
+    expect(sent['x-amz-checksum-sha256']).toBe(
+      Buffer.from(hex, 'hex').toString('base64'),
+    );
+    expect(sent['content-type']).toBe('application/pdf');
+  } finally {
+    globalThis.XMLHttpRequest = Original;
+  }
 });
 
 it('reports per-file progress through the uploader callback', async () => {
@@ -211,7 +308,12 @@ it('reports per-file progress through the uploader callback', async () => {
   // straight to the done state and the bar legitimately never renders.
   let release: (() => void) | null = null;
   const uploader = vi.fn(
-    (_url: string, _file: File, onProgress?: (fraction: number) => void) => {
+    (
+      _url: string,
+      _file: File,
+      _sha256: string,
+      onProgress?: (fraction: number) => void,
+    ) => {
       onProgress?.(0.5);
       return new Promise<void>((resolve) => {
         release = resolve;

@@ -819,6 +819,112 @@ test('retry: failed versions resume at their failed stage, blocked can never ret
   }
 });
 
+test('processing versions surface in list and detail, and a first-upload failure retries', async ({
+  services,
+}) => {
+  // T15 regression pins: the browser e2e caught that current_version_id
+  // tracks the highest READY version while every list/detail consumer (the
+  // polling hook, row status, retry target) needs the LATEST version. A
+  // first-time processing upload must be visible as nonterminal or polling
+  // never starts; a first-upload failure must be retryable.
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+         VALUES ($1,$2,$3,$4,'processing.pdf',1)`,
+        [s.team.id, documentId, projectId, owner.userId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,
+            size_bytes,sha256,status,stage,created_by_user_id)
+         VALUES ($1,$2,$3,1,'processing.pdf','application/pdf',10,decode($4,'hex'),'scanning','scanning',$5)`,
+        [s.team.id, versionId, documentId, '00'.repeat(32), owner.userId],
+      );
+    } finally {
+      await pools.close();
+    }
+    // The list row carries the scanning version — nonterminal, so the
+    // polling hook keeps watching and the row shows the stage spinner.
+    const list = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents`,
+      {
+        headers: h.jsonHeaders(owner.cookieHeaders),
+      },
+    );
+    expect(list.status).toBe(200);
+    const listBody = (await list.json()) as {
+      items: Array<{
+        id: string;
+        currentVersion: { status: string; versionNumber: number } | null;
+      }>;
+    };
+    const row = listBody.items.find((item) => item.id === documentId);
+    expect(row?.currentVersion?.status).toBe('scanning');
+    expect(row?.currentVersion?.versionNumber).toBe(1);
+    // The wire stage vocabulary is the contract's short resume-marker enum
+    // (scan/validate/extract/chunk) — never the pipeline's internal
+    // *-ing forms, which the frontend zod parse rightfully rejects.
+    expect((row?.currentVersion as { stage?: string | null })?.stage).toBe(
+      'scan',
+    );
+    // Detail mirrors the same visibility.
+    const detail = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}`,
+      { headers: h.jsonHeaders(owner.cookieHeaders) },
+    );
+    const detailBody = (await detail.json()) as {
+      currentVersion: { status: string } | null;
+    };
+    expect(detailBody.currentVersion?.status).toBe('scanning');
+
+    // Drive the version failed — a first-upload failure with no ready
+    // version anywhere — then retry with the empty-body contract the
+    // frontend sends. The failed version is the only possible target.
+    const failPools = createPlatformPools(services);
+    try {
+      await failPools.migrator.query(
+        `UPDATE app.document_versions
+           SET status='failed', stage='validating', reason_code='invalid_pdf'
+         WHERE org_id=$1 AND id=$2`,
+        [s.team.id, versionId],
+      );
+    } finally {
+      await failPools.close();
+    }
+    const retry = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}/retry`,
+      {
+        method: 'POST',
+        headers: h.jsonHeaders(owner.cookieHeaders),
+        body: JSON.stringify({}),
+      },
+    );
+    expect(retry.status).toBeLessThan(300);
+    const verify = createPlatformPools(services);
+    try {
+      const row2 = (
+        await verify.migrator.query(
+          `SELECT status, reason_code FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+          [s.team.id, versionId],
+        )
+      ).rows[0] as { status: string; reason_code: string | null };
+      expect(row2.status).toBe('validating');
+      expect(row2.reason_code).toBeNull();
+    } finally {
+      await verify.close();
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('content serves exact byte ranges across segment boundaries with 206/416 semantics', async ({
   services,
 }) => {
