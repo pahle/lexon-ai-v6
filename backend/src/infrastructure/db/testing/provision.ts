@@ -1266,3 +1266,5 @@ export async function chatMutationSendReceiptRows(
     await client.end();
   }
 }
+
+export { DISPATCHER_LOCK as DISPATCHER_LOCK_KEY } from '../dispatcher-session.js';

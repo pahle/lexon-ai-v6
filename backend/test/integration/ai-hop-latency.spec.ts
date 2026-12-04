@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { durableRunState } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
   AiCapacityRepository,
@@ -242,6 +244,78 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
       enqueueTimeoutMs: 2000,
     },
   );
+  // The claim waiter is bounded: a hop that never lands must fail with the
+  // phase-specific state of every link in the dispatch chain, not the bare
+  // 30s test timeout. Normal hops are ~14ms and the poll fallback bounds a
+  // missed wake at ~1-2s, so 8s is far beyond every healthy path yet early
+  // enough to beat the test budget with diagnostics attached. F3 task 0e.
+  const introspect = new Queue('ai-interactive', {
+    prefix,
+    connection: { url: services.valkey.queueUrl, maxRetriesPerRequest: 1 },
+  });
+  const waitForClaimWithDiagnostics = async (
+    outboxId: string,
+    ready: number,
+  ): Promise<number> => {
+    const claim = new Promise<number>((resolve) => {
+      waiters.set(outboxId, (at) => resolve(at - ready));
+    });
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('claim-timeout')), 8000),
+    );
+    try {
+      return await Promise.race([claim, timeout]);
+    } catch {
+      // Diagnostics through the migrator-lane probe: ops.outbox is
+      // dispatcher-internal state without tenant RLS read paths, so the
+      // honest read is the same probe lane other migration tests use.
+      const probe = await openBackendClient(services.migratorUrl).catch(
+        () => null,
+      );
+      let outboxRow: unknown = 'probe-unavailable';
+      if (probe) {
+        try {
+          outboxRow =
+            (
+              await probe.query(
+                `SELECT id, sent_at, claimed_at, next_attempt_at, last_error_code,
+                        claim_expires_at, attempts
+                 FROM ops.outbox WHERE id=$1`,
+                [outboxId],
+              )
+            ).rows[0] ?? null;
+        } catch (error) {
+          outboxRow = `outbox-query-failed: ${error}`;
+        } finally {
+          await probe.end().catch(() => undefined);
+        }
+      }
+      const [job, jobState] = await Promise.all([
+        introspect.getJob(outboxId).catch(() => null),
+        introspect
+          .getJobState(outboxId)
+          .catch((error: unknown) => `jobstate-failed: ${error}`),
+      ]);
+      const diagnostics = {
+        event: 'f3_hop_claim_never',
+        outboxId,
+        outbox: outboxRow,
+        bullmq: {
+          present: job !== null,
+          state: jobState,
+          attemptsMade: job?.attemptsMade ?? null,
+        },
+        dispatcher: {
+          status: dispatcher.status(),
+          progressing: dispatcher.isProgressing(5000),
+        },
+      };
+      console.error(JSON.stringify(diagnostics));
+      throw new Error(
+        `step claim never landed within 8s: ${JSON.stringify(diagnostics)}`,
+      );
+    }
+  };
   const abort = new AbortController();
   let dispatcherTask: Promise<void> | undefined;
   try {
@@ -264,11 +338,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             const seen = claimAt.get(outboxId);
             if (seen !== undefined) samples.push(seen - ready);
             else
-              samples.push(
-                await new Promise<number>((resolve) => {
-                  waiters.set(outboxId, (at) => resolve(at - ready));
-                }),
-              );
+              samples.push(await waitForClaimWithDiagnostics(outboxId, ready));
             // The hop ended at the durable claim — end the run through the
             // product cancel path (scripted 'length' keeps step 1
             // non-terminal, so the cancel lands before any natural
@@ -336,6 +406,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     abort.abort();
     await dispatcherTask;
     await consumer.close();
+    await introspect.close();
     permitProbe.disconnect();
     await producer.close();
     await signals.close();
