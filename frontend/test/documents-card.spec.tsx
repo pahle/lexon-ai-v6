@@ -1,0 +1,304 @@
+// F7 task 11 — documents card on the matter page, revision-19 prototype
+// (docs/design/f4.1-prototype/README.md): full-width data table, empty state
+// that explains the malware scan before the first upload, processing rows
+// with a spinner and the pipeline stage, failed rows that name the reason
+// with an editor Retry action, blocked rows with the shield and no
+// open/download/retry path. The viewer variant drops the upload action and
+// all row menus.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type {
+  DocumentPage,
+  DocumentSummary,
+  DocumentVersionSummary,
+} from '@lexon/contracts';
+import { DocumentsCard } from '../src/components/matters/documents/documents-card';
+import type { DocumentsApi } from '../src/lib/documents-api';
+import { render, settle, settleUntil } from './render';
+
+const projectId = '11111111-1111-4111-8111-111111111111';
+const docId = '22222222-2222-4222-8222-222222222222';
+
+function version(
+  overrides: Partial<DocumentVersionSummary>,
+): DocumentVersionSummary {
+  return {
+    id: '33333333-3333-4333-8333-333333333333',
+    versionNumber: 1,
+    mediaType: 'application/pdf',
+    sizeBytes: 2048,
+    status: 'ready',
+    stage: null,
+    reasonCode: null,
+    pageCount: 3,
+    lowTextPages: [],
+    language: 'eng',
+    processingAttempts: 1,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    activatedAt: '2026-12-01T09:00:05.000Z',
+    processedAt: '2026-12-01T09:00:05.000Z',
+    ...overrides,
+  };
+}
+
+function makeDocument(
+  currentVersion: DocumentVersionSummary | null,
+  overrides: Partial<DocumentSummary> = {},
+): DocumentSummary {
+  return {
+    id: docId,
+    projectId,
+    displayName: 'contract.pdf',
+    versionCount: 1,
+    currentVersion,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-01T09:00:05.000Z',
+    ...overrides,
+  };
+}
+
+function pageOf(items: DocumentSummary[]): DocumentPage {
+  return { items, pageInfo: { nextCursor: null } };
+}
+
+function clientWith(listImpl: () => Promise<DocumentPage>) {
+  return {
+    list: vi.fn(async () => ({
+      notModified: false as const,
+      page: await listImpl(),
+      etag: 'W/"test.1"',
+    })),
+    detail: vi.fn(),
+    versions: vi.fn(),
+    rename: vi.fn(async () => makeDocument(version({}))),
+    retry: vi.fn(async () => makeDocument(version({ status: 'scanning' }))),
+    delete: vi.fn(async () => undefined),
+    createUploadSession: vi.fn(),
+    getUploadSession: vi.fn(),
+    completeUploadFile: vi.fn(),
+    cancelUploadSession: vi.fn(),
+    downloadUrl: vi.fn(
+      (p: string, d: string, v: number) => `/api/projects/${p}/documents/${d}/versions/${v}/download`,
+    ),
+    contentUrl: vi.fn(
+      (p: string, d: string, v: number) => `/api/projects/${p}/documents/${d}/versions/${v}/content`,
+    ),
+  } as unknown as DocumentsApi;
+}
+
+function tree(node: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+}
+
+async function openRowMenu(view: { container: HTMLElement }) {
+  const trigger = view.container.querySelector<HTMLElement>(
+    'button[aria-haspopup="menu"]',
+  );
+  expect(trigger, 'a row menu trigger exists').toBeTruthy();
+  trigger!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+  return [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
+    el.textContent?.trim(),
+  );
+}
+
+async function clickMenuItem(label: string) {
+  const item = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (el) => el.textContent?.trim() === label,
+  );
+  expect(item, `menu item ${label}`).toBeTruthy();
+  item!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+it('renders the empty state explaining the malware scan before the first upload', async () => {
+  const client = clientWith(async () => pageOf([]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('scan'));
+  expect(view.container.textContent).toMatch(/malware/i);
+  expect(view.container.textContent).toMatch(/no documents/i);
+  await view.unmount();
+});
+
+it('renders rows with the prototype columns: name, type, size, uploaded, version, status', async () => {
+  const client = clientWith(async () =>
+    pageOf([makeDocument(version({ sizeBytes: 2048, versionNumber: 2 }))]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  const text = view.container.textContent!;
+  expect(text).toContain('contract.pdf');
+  expect(text).toMatch(/PDF/);
+  expect(text).toMatch(/2\s?KB|2\.0\s?KB|2048|2\s?KiB/i);
+  expect(text).toContain("v2");
+  expect(text).toMatch(/Ready/);
+  await view.unmount();
+});
+
+it('processing rows carry a spinner and the pipeline stage', async () => {
+  const client = clientWith(async () =>
+    pageOf([makeDocument(version({ status: 'extracting', stage: 'extract' }))]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(view.container.textContent).toMatch(/extracting/i);
+  const spinner = view.container.querySelector(
+    '[role="progressbar"], .animate-spin, [data-status="processing"]',
+  );
+  expect(spinner, 'a processing indicator renders').toBeTruthy();
+  await view.unmount();
+});
+
+it('failed rows name the reason and expose Retry to editors', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({ status: 'failed', reasonCode: 'invalid_pdf' })),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="editor" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(view.container.textContent).toMatch(/invalid|not a valid pdf|failed/i);
+  const items = await openRowMenu(view);
+  expect(items).toContain('Retry');
+  await view.unmount();
+});
+
+it('retry calls the client mutation', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({ status: 'failed', reasonCode: 'scan_unavailable' })),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="editor" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  await openRowMenu(view);
+  await clickMenuItem('Retry');
+  expect(client.retry).toHaveBeenCalledWith(projectId, docId, {});
+  await view.unmount();
+});
+
+it('blocked rows show Malware detected and offer no open, download, or retry', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({ status: 'blocked', reasonCode: 'malware_detected' })),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(view.container.textContent).toMatch(/malware detected/i);
+  const items = await openRowMenu(view);
+  expect(items).not.toContain('Open');
+  expect(items).not.toContain('Download');
+  expect(items).not.toContain('Retry');
+  await view.unmount();
+});
+
+it('the viewer variant drops the upload action and all row menus', async () => {
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="viewer" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  const buttons = [...view.container.querySelectorAll('button')].map((el) =>
+    el.textContent?.trim(),
+  );
+  expect(buttons).not.toContain('Upload');
+  expect(
+    view.container.querySelector('button[aria-haspopup="menu"]'),
+  ).toBeNull();
+  await view.unmount();
+});
+
+it('owner rows offer Open and Download for ready documents', async () => {
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  const items = await openRowMenu(view);
+  expect(items).toContain('Open');
+  expect(items).toContain('Download');
+  expect(items).toContain('Rename');
+  expect(items).toContain('Delete');
+  await view.unmount();
+});
+
+it('delete asks for confirmation before calling the client', async () => {
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  await openRowMenu(view);
+  await clickMenuItem('Delete');
+  expect(client.delete).not.toHaveBeenCalled();
+  const dialog = document.body.querySelector('[role="dialog"], [role="alertdialog"]');
+  expect(dialog, 'a confirmation dialog appears').toBeTruthy();
+  expect(dialog!.textContent).toMatch(/contract\.pdf/);
+  const confirm = [...dialog!.querySelectorAll('button')].find((el) =>
+    /delete/i.test(el.textContent ?? ''),
+  )!;
+  confirm.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+  expect(client.delete).toHaveBeenCalledWith(projectId, docId);
+  await view.unmount();
+});
+
+it('the upload action is present for editors and owners', async () => {
+  const client = clientWith(async () => pageOf([]));
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="editor" />,
+    ),
+  );
+  await settle();
+  const buttons = [...view.container.querySelectorAll('button')].map((el) =>
+    el.textContent?.trim(),
+  );
+  expect(buttons).toContain('Upload');
+  await view.unmount();
+});
