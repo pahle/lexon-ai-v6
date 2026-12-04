@@ -6,13 +6,12 @@
 // attempt bound (BullMQ backoff retries) and fails terminal beyond it.
 import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { DocumentProcessor } from '../../src/modules/documents/pipeline/document-processor.js';
 import type { ClamdScanPort } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { ClamdUnavailableError } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { validateDocument } from '../../src/modules/documents/pipeline/validate-stage.js';
-import { beginSession } from '../../src/infrastructure/db/tenant-session.js';
+import { beginTestSession } from '../../src/infrastructure/db/testing/provision.js';
 
 const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const DOC = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -110,7 +109,7 @@ function harness(scanBehavior: FakeState['scanBehavior'], attempts = 1) {
   const database = {
     withTenant: async (ctx: unknown, fn: (tx: unknown) => Promise<unknown>) =>
       fn(
-        beginSession(
+        beginTestSession(
           fakeClient as never,
           ctx as { orgId: string },
           {} as never,
