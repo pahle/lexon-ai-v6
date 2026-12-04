@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 05:02Z:** #150 merged. Implementer hit the rate limit again (reset 05:01Z); watchdog idle-wake fired at the reset minute instead of rate-limit resume; I sent 'continue', implementer resumed (committing #152 leak fix; cancelling-analysis.md written; #151 now c90e1b16). Weekly usage 86%.
+
 **2026-12-04 03:45Z (fresh reviewer session):** verified: #150 t8 ccdd1758 + #151 t9 8e9f4704 complete+green, not yet merged (implementer rate-limited until 04:01Z). #152 t0e c819624a RED (run 47256423342): (a) its new dispatcher-leadership.spec.ts leaks unhandled pg 'Connection terminated unexpectedly' (test defect, must fix); (b) ai-hop-latency NEW signature: claim OK, run stuck 'cancelling' past the 10 s wait at :350-357, no dump (waiter covers claim only). #136 7e4cb290 compose-e2e 3/3 red = Docker socket reset in image build (infra). Reply /tmp/lexon-impl/reviewer-20261204T0345Z.md (auto-sent 04:02Z): merge #150 then #151; #152 hold, fix (a) with RED, extend dumps to the cancel wait, root-cause both signatures; no timeout raise. Next reviewer wake: implementer report or milestone after task 10.
 
 **2026-12-04 03:40Z token budget:** reviewer weekly usage 84% (resets ~2026-12-06). Watchdog idle wake 30 min (owner); rate-limit/compaction/truncation auto-continue without the reviewer. Reviewer wakes only at milestones (after task 10, after task 12, final) or escalations. Open F7 items: #150 t8 rerun, #151 t9, #152 t0e (hop claim never: instrumentation in, root cause pending organic CI dump; must close before integration PR). A fresh reviewer session (read STATE.md first) is cheaper than this long one.
