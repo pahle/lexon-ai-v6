@@ -10,3 +10,9 @@
   Must-fix: M1 403/404 split, M2 cleanup_finish precondition (cross-tenant definer granted to lexon_app could
   hard-delete a live document), M3 default sort uploaded desc. Adjudications A-G in STATE decisions list.
 - Accepted house pattern (not re-litigated): cross-tenant sweeper definers granted to lexon_app (0049, 0057).
+
+## T11/T12 — 2026-12-04
+- #154: uploader identity contract added (uploadedByUserId + optional uploadedByName). Visual baselines deferred
+  to task 15 by owner ruling (2 views, r19 documents card only).
+- #155 viewer: pdfjs-dist 6.5.438, getDocument url-only, built-in range loading, no scripting manager (static
+  guard test), canvas-only. OK.

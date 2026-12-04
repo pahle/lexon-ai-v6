@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 (T12):** owner ruling: #154 visual baselines (matter-owner/viewer-desktop-light, r19 documents card) DEFERRED to task 15 owner approval packet; task PRs may merge with compose-e2e shard 2 red only on views changed by planned r19 features, each listed in F7-acceptance.md; #136 must be fully green; baselines only via visual_mode=update after owner approval. #155 t12 viewer reviewed OK. Milestone (b) moved to task 15 (captures live there per plan). Implementer on T13.
+
 **2026-12-04 (T11):** #153 merged (a1fa9123). #154 t11 (documents table + upload dialog) open. Decided: add uploadedByUserId + optional uploadedByName (ChatDetail.ownerName pattern, 'Former member' fallback) to DocumentSummary and DocumentVersionSummary; editor Delete only on own uploads; browser one-shot SHA-256 accepted with sequential hashing. Next wake: task 12 capture sheets.
 
 **2026-12-04 08:25Z (owner):** watchdog v3 — only watches/nudges the implementer, NEVER wakes the reviewer. Reviewer is woken only by the implementer (report + notify-brief.sh, which now touches /tmp/lexon-impl/.awaiting-reviewer; the watchdog skips idle nudges while that marker is newer than the latest reviewer-*.md). CI-aware: idle + CI running -> wait; CI done -> send result to implementer; idle without CI -> nudge after 5/10/20/40/60 min. Backups *.bak-20261204. Rule sent to implementer (reviewer-20261204T0825Z.md). #153 a0a78343 unit-integration RED -> implementer fixing.
