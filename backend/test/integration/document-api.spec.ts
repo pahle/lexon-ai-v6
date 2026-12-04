@@ -876,6 +876,115 @@ test('content serves exact byte ranges across segment boundaries with 206/416 se
   }
 });
 
+test('blocked versions collapse to identical 404 on content, download, and retry', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const { documentId, versionId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'blocked.pdf',
+    });
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `UPDATE app.document_versions SET status='blocked', reason_code='infected'
+         WHERE org_id=$1 AND id=$2`,
+        [s.team.id, versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const base = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
+    // Blocked is never opened, ranged, or downloaded — identical 404 shape.
+    const content = await fetch(`${base}/versions/1/content`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect(content.status).toBe(404);
+    const ranged = await fetch(`${base}/versions/1/content`, {
+      headers: (() => {
+        const headers = h.jsonHeaders(owner.cookieHeaders);
+        headers.set('range', 'bytes=0-10');
+        return headers;
+      })(),
+    });
+    expect(ranged.status).toBe(404);
+    const download = await fetch(`${base}/versions/1/download`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect(download.status).toBe(404);
+    // The 404 bodies are the same envelope — no status oracle.
+    const bodies = await Promise.all(
+      [content, download].map(async (res) => {
+        const clone = res.clone();
+        const json = (await clone.json()) as Record<string, unknown>;
+        const { requestId: _drop, ...rest } = (json.error ?? json) as Record<string, unknown>;
+        return JSON.stringify(rest);
+      }),
+    );
+    expect(bodies[0]).toBe(bodies[1]);
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('concurrent renames converge to exactly one winner and delete-after-rename stays consistent', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'race.pdf',
+    });
+    const url = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
+    // Ten concurrent renames: all succeed or fail as a group of valid
+    // outcomes, and the final state is exactly one of the written names.
+    const renames = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        fetch(url, {
+          method: 'PATCH',
+          headers: h.jsonHeaders(owner.cookieHeaders),
+          body: JSON.stringify({ displayName: `race-${index}.pdf` }),
+        }),
+      ),
+    );
+    for (const res of renames) expect(res.status).toBeLessThan(300);
+    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const doc = (await detail.json()) as { displayName?: string };
+    expect(doc.displayName).toMatch(/^race-\d\.pdf$/);
+    // Rename after delete collapses: delete the document, then a rename
+    // racing the tombstone must 404.
+    const deletion = await fetch(url, {
+      method: 'DELETE',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect([200, 204]).toContain(deletion.status);
+    const renameAfterDelete = await fetch(url, {
+      method: 'PATCH',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+      body: JSON.stringify({ displayName: 'zombie.pdf' }),
+    });
+    expect(renameAfterDelete.status).toBe(404);
+    // Double delete collapses identically — no 500, no error shape drift.
+    const secondDelete = await fetch(url, {
+      method: 'DELETE',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect(secondDelete.status).toBe(404);
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('delete authorization: owner deletes any, editor only own uploads, viewer never, denied gets 404', async ({
   services,
 }) => {
