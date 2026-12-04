@@ -254,6 +254,52 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentReconcile0057ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: { tag: string }[] };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0057_document_reconcile',
+    );
+    if (!migration) throw new Error('Migration 0057 journal entry missing');
+    // Reverses 0057_document_reconcile exactly: the functions are new in
+    // 0057, so rewinding drops them outright; the journal row is removed so
+    // the forward migration replays cleanly.
+    for (const fn of [
+      'ops.document_reconcile_dead_files(timestamptz)',
+      'ops.document_reconcile_object_live(text)',
+      'ops.document_reconcile_cancel_file(uuid,uuid,uuid)',
+      'ops.document_reconcile_stuck_versions(timestamptz)',
+      'ops.document_reconcile_tombstones(timestamptz)',
+      'ops.document_reconcile_tombstone_keys(uuid,uuid)',
+      'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    const removed = await client.query(
+      `DELETE FROM drizzle.__drizzle_migrations
+       WHERE hash=(SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1)
+       RETURNING hash`,
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0057 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentAuditEvents0056ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {

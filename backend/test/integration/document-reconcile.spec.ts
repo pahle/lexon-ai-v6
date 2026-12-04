@@ -1,0 +1,150 @@
+// F7 task 7 — reconciliation skeleton (spec §7.7). Four seeded categories:
+// orphan quarantine objects past grace are deleted; records whose object is
+// absent are completed or failed; stuck nonterminal versions past lease are
+// requeued; tombstoned documents past grace are physically cleaned. Counts
+// are safe numbers — object keys, names, and org ids never reach the log.
+import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import { test } from '../setup/file-services.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import { S3Storage } from '../../src/infrastructure/storage/index.js';
+import { DocumentReconcileService } from '../../src/modules/documents/index.js';
+
+const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const USER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const PROJECT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+async function seedBase(
+  services: Parameters<typeof createPlatformPools>[0],
+): Promise<ReturnType<typeof createPlatformPools>> {
+  const pools = createPlatformPools(services);
+  const client = await pools.migrator.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO auth."user"(id,name,email,email_verified,created_at,updated_at,onboarding_complete,pending_admin_activation)
+       VALUES ($1,'Reconcile','${randomUUID()}@example.test',true,clock_timestamp(),clock_timestamp(),true,false)
+       ON CONFLICT (id) DO NOTHING`,
+      [USER],
+    );
+    await client.query(
+      `INSERT INTO auth.organization(id,name,slug,created_at,kind,state)
+       VALUES ($1,'Reconcile team',$2,clock_timestamp(),'team','active')
+       ON CONFLICT (id) DO NOTHING`,
+      [ORG, 'reconcile-' + randomUUID()],
+    );
+    await client.query(
+      `INSERT INTO auth.member(organization_id,user_id,role,created_at)
+       VALUES ($1,$2,'owner',clock_timestamp()) ON CONFLICT DO NOTHING`,
+      [ORG, USER],
+    );
+    await client.query(
+      `INSERT INTO app.projects(org_id,id,owner_user_id,name,created_at,updated_at)
+       VALUES ($1,$2,$3,'Reconcile matter',clock_timestamp(),clock_timestamp())
+       ON CONFLICT (org_id,id) DO NOTHING`,
+      [ORG, PROJECT, USER],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  return pools;
+}
+
+test('reconcile categorizes orphans, missing objects, stuck versions, and tombstones', async ({
+  services,
+}) => {
+  const pools = await seedBase(services);
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    // Category 1 — orphan quarantine object: bytes under the quarantine
+    // prefix with no live session-file row, older than the 24h grace.
+    const orphanKey = `quarantine/${ORG}/${randomUUID()}/${randomUUID()}/${randomUUID()}`;
+    await storage.put(orphanKey, new Uint8Array([1, 2, 3]));
+
+    // Category 2 — missing object: a session-file row stuck in 'uploaded'
+    // whose quarantine object is absent (never landed or already expired).
+    const sessionId = randomUUID();
+    const fileId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.document_upload_sessions(org_id,id,project_id,owner_user_id,state,file_count,total_bytes,expires_at)
+       VALUES ($1,$2,$3,$4,'open',1,3,clock_timestamp()+interval '1 hour')`,
+      [ORG, sessionId, PROJECT, USER],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_upload_session_files(
+         org_id,session_id,id,declared_name,media_type,size_bytes,sha256,state,quarantine_object_key,created_at,updated_at)
+       VALUES ($1,$2,$3,'gone.pdf','application/pdf',3,decode($4,'hex'),'uploaded',$5,clock_timestamp()-interval '25 hours',clock_timestamp()-interval '25 hours')`,
+      [
+        ORG,
+        sessionId,
+        fileId,
+        'ab'.repeat(32),
+        `quarantine/${ORG}/${sessionId}/${fileId}/missing`,
+      ],
+    );
+
+    // Category 3 — stuck nonterminal version: claimed long past lease.
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'stuck.pdf',1)`,
+      [ORG, documentId, PROJECT, USER],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions(
+         org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,
+         status,processing_claimed_at,processing_claim_token,created_by_user_id)
+       VALUES ($1,$2,$3,1,'stuck.pdf','application/pdf',3,decode($4,'hex'),
+         'scanning',clock_timestamp()-interval '2 hours',$5,$6)`,
+      [ORG, versionId, documentId, 'ab'.repeat(32), randomUUID(), USER],
+    );
+
+    // Category 4 — tombstoned document well past grace.
+    const tombstoneDocumentId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count,deleted_at)
+       VALUES ($1,$2,$3,$4,'dead.pdf',0,clock_timestamp()-interval '25 hours')`,
+      [ORG, tombstoneDocumentId, PROJECT, USER],
+    );
+
+    const reconcile = new DocumentReconcileService(
+      db,
+      storage,
+      {
+        graceMs: 24 * 60 * 60 * 1000,
+        leaseMs: 30 * 1000,
+      },
+      services.appUrl,
+    );
+    const result = await reconcile.reconcile(new Date());
+
+    expect(result.orphanObjects).toBe(1);
+    expect(result.missingObjects).toBe(1);
+    expect(result.requeued).toBe(1);
+    expect(result.tombstones).toBe(1);
+
+    // The orphan object is physically gone.
+    expect(await storage.head(orphanKey)).toBeNull();
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});
