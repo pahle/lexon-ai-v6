@@ -31,7 +31,14 @@ import {
   UploadSessionsController,
   UploadSessionsService,
   DocumentLimiter,
+  DocumentsController,
+  DocumentsService,
+  DocumentRepository,
 } from '../../modules/documents/index.js';
+import {
+  EncryptedObjectStorage,
+  createOrganizationKeyProvider,
+} from '../../infrastructure/storage/index.js';
 @Module({})
 export class ApiRootModule {
   static forConfig(
@@ -94,6 +101,20 @@ export class ApiRootModule {
                   limiter: DocumentLimiter,
                 ) => new UploadSessionsService(database, storage, limiter),
               },
+              {
+                provide: DocumentsService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new DocumentsService(
+                    database,
+                    new DocumentRepository(),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    new EncryptedObjectStorage(storage),
+                  ),
+              },
             ]
           : []),
       ],
@@ -110,6 +131,7 @@ export class ApiRootModule {
               OrgProjectsController,
               ChatSharesController,
               UploadSessionsController,
+              DocumentsController,
             ]
           : []),
       ],

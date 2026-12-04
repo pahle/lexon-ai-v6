@@ -1,0 +1,333 @@
+import {
+  requireSession,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+
+/** Tenant-scoped document reads for the manage API. Every query runs inside
+ * the caller's tenant session — RLS is the first fence — and the service
+ * layer applies the role rules on top. Tombstoned rows are invisible to the
+ * app lane by policy, so no explicit deleted_at predicate is needed here. */
+
+export interface DocumentRow {
+  id: string;
+  projectId: string;
+  uploadedByUserId: string;
+  displayName: string;
+  currentVersionId: string | null;
+  versionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentVersionRow {
+  id: string;
+  versionNumber: number;
+  status: string;
+  stage: string | null;
+  reasonCode: string | null;
+  mediaType: string;
+  sizeBytes: number;
+  originalFileName: string;
+  objectKey: string | null;
+  pageCount: number | null;
+  lowTextPages: number[] | null;
+  language: string | null;
+  processingAttempts: number;
+  createdAt: Date;
+  activatedAt: Date | null;
+  processedAt: Date | null;
+}
+
+/** Row shape shared by every document_versions projection in this
+ * repository. */
+interface VersionQueryRow {
+  id: string;
+  version_number: number;
+  status: string;
+  stage: string | null;
+  reason_code: string | null;
+  media_type: string;
+  size_bytes: string;
+  original_file_name: string;
+  object_key: string | null;
+  page_count: number | null;
+  low_text_pages: number[] | null;
+  language: string | null;
+  processing_attempts: number;
+  created_at: Date;
+  activated_at: Date | null;
+  processed_at: Date | null;
+}
+
+const VERSION_COLUMNS = `id, version_number, status, stage, reason_code, media_type,
+       size_bytes, original_file_name, object_key, page_count,
+       low_text_pages, language, processing_attempts, created_at,
+       activated_at, processed_at`;
+
+function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
+  return {
+    id: row.id,
+    versionNumber: row.version_number,
+    status: row.status,
+    stage: row.stage,
+    reasonCode: row.reason_code,
+    mediaType: row.media_type,
+    sizeBytes: Number(row.size_bytes),
+    originalFileName: row.original_file_name,
+    objectKey: row.object_key,
+    pageCount: row.page_count,
+    lowTextPages: row.low_text_pages,
+    language: row.language,
+    processingAttempts: row.processing_attempts,
+    createdAt: row.created_at,
+    activatedAt: row.activated_at,
+    processedAt: row.processed_at,
+  } as DocumentVersionRow;
+}
+
+export class DocumentRepository {
+  async projectAccess(
+    tx: TenantSession,
+    projectId: string,
+  ): Promise<{ access: 'owner' | 'editor' | 'viewer' } | null> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      access: 'owner' | 'editor' | 'viewer';
+    }>(
+      `SELECT access FROM (
+         SELECT 'owner'::text AS access FROM app.projects p
+           WHERE p.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+             AND p.id=$1 AND p.owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+         UNION ALL
+         SELECT m.role FROM app.project_members m
+           WHERE m.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+             AND m.project_id=$1 AND m.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+       ) lanes LIMIT 1`,
+      [projectId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async documentInProject(
+    tx: TenantSession,
+    input: { projectId: string; documentId: string },
+  ): Promise<DocumentRow | null> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      id: string;
+      project_id: string;
+      uploaded_by_user_id: string;
+      display_name: string;
+      current_version_id: string | null;
+      version_count: number;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT id, project_id, uploaded_by_user_id, display_name,
+              current_version_id, version_count, created_at, updated_at
+       FROM app.documents
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND project_id=$1 AND id=$2`,
+      [input.projectId, input.documentId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      uploadedByUserId: row.uploaded_by_user_id,
+      displayName: row.display_name,
+      currentVersionId: row.current_version_id,
+      versionCount: row.version_count,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    };
+  }
+
+  /** Keyset-paginated project list. Sorts mirror the index design from
+   * 0053: name ascends over lower(display_name), uploaded descends over
+   * created_at — both with the id tiebreaker, so cursors are stable under
+   * concurrent inserts. Search is a case-insensitive substring match on the
+   * display name with LIKE metacharacters escaped. */
+  async listInProject(
+    tx: TenantSession,
+    input: {
+      projectId: string;
+      query?: string;
+      sort: 'name' | 'uploaded';
+      cursor?: { sortKey: string; id: string };
+      limit: number;
+    },
+  ): Promise<DocumentRow[]> {
+    const { client } = requireSession(tx);
+    const values: unknown[] = [input.projectId];
+    let filter = '';
+    if (input.query !== undefined) {
+      values.push(`%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+      filter += ` AND lower(display_name) LIKE lower($${values.length})`;
+    }
+    if (input.cursor !== undefined) {
+      values.push(input.cursor.sortKey, input.cursor.id);
+      const keyParam = `$${values.length - 1}`;
+      const idParam = `$${values.length}`;
+      filter +=
+        input.sort === 'name'
+          ? ` AND (lower(display_name), id) > (${keyParam}, ${idParam}::uuid)`
+          : ` AND (created_at, id) < (${keyParam}::timestamptz, ${idParam}::uuid)`;
+    }
+    values.push(input.limit + 1);
+    const order =
+      input.sort === 'name'
+        ? 'lower(display_name) ASC, id ASC'
+        : 'created_at DESC, id DESC';
+    const result = await client.query<{
+      id: string;
+      project_id: string;
+      uploaded_by_user_id: string;
+      display_name: string;
+      current_version_id: string | null;
+      version_count: number;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT id, project_id, uploaded_by_user_id, display_name,
+              current_version_id, version_count, created_at, updated_at
+       FROM app.documents
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND project_id=$1
+         ${filter}
+       ORDER BY ${order}
+       LIMIT $${values.length}`,
+      values,
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      uploadedByUserId: row.uploaded_by_user_id,
+      displayName: row.display_name,
+      currentVersionId: row.current_version_id,
+      versionCount: row.version_count,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    }));
+  }
+
+  async versionOfDocument(
+    tx: TenantSession,
+    input: { documentId: string; versionNumber: number },
+  ): Promise<DocumentVersionRow | null> {
+    const rows = await this.#versionRows(tx, {
+      documentId: input.documentId,
+      versionNumber: input.versionNumber,
+    });
+    return rows[0] ?? null;
+  }
+
+  /** Every version of the document in version-number order. RLS scopes rows
+   * to the caller's tenant lane; versions of tombstoned documents are
+   * invisible at the database level. */
+  async versionsOfDocument(
+    tx: TenantSession,
+    input: { documentId: string },
+  ): Promise<DocumentVersionRow[]> {
+    return this.#versionRows(tx, { documentId: input.documentId });
+  }
+
+  async #versionRows(
+    tx: TenantSession,
+    input: { documentId: string; versionNumber?: number },
+  ): Promise<DocumentVersionRow[]> {
+    const { client } = requireSession(tx);
+    const result = await client.query<VersionQueryRow>(
+      `SELECT ${VERSION_COLUMNS}
+       FROM app.document_versions
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND document_id=$1
+         ${input.versionNumber !== undefined ? 'AND version_number=$2' : ''}
+       ORDER BY version_number ASC`,
+      input.versionNumber !== undefined
+        ? [input.documentId, input.versionNumber]
+        : [input.documentId],
+    );
+    return result.rows.map((row) => mapVersionRow(row));
+  }
+
+  /** Batch-fetch version rows by id — list/detail embed current-version
+   * summaries without per-row queries. */
+  async versionsByIds(
+    tx: TenantSession,
+    ids: readonly string[],
+  ): Promise<DocumentVersionRow[]> {
+    if (ids.length === 0) return [];
+    const { client } = requireSession(tx);
+    const result = await client.query<VersionQueryRow>(
+      `SELECT ${VERSION_COLUMNS}
+       FROM app.document_versions
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND id = ANY($1::uuid[])`,
+      [ids],
+    );
+    return result.rows.map((row) => mapVersionRow(row));
+  }
+
+  /** Rename through the app lane: the update policy itself collapses every
+   * unauthorized shape — viewer, outsider, tombstoned — to zero rows, which
+   * the service surfaces as the uniform 404. display_name is an ordinary
+   * column, so no definer is needed here. */
+  async renameDocument(
+    tx: TenantSession,
+    input: { documentId: string; displayName: string },
+  ): Promise<boolean> {
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.documents SET display_name=$2, updated_at=clock_timestamp()
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND id=$1`,
+      [input.documentId, input.displayName],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  /** The retry composition delegates to the document_retry definer for the
+   * same reason delete does: versions carry no app-lane UPDATE policy, so
+   * the definer performs the privileged transition after validating the
+   * context binding and owner/editor discipline internally. */
+  async composeRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId?: string },
+  ): Promise<{ result: string; versionId?: string }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{
+      r: { result: string; versionId?: string };
+    }>('SELECT ops.document_retry($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId ?? null,
+    ]);
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
+  /** The delete composition delegates to the document_mark_deleted definer:
+   * postgres enforces SELECT policies as an implicit WITH CHECK on UPDATE,
+   * so no app-lane UPDATE can ever tombstone a row that then becomes
+   * invisible — the definer performs the privileged write, enforcing the
+   * owner/editor/viewer discipline internally and landing tombstone plus
+   * deletion work row atomically in the caller's transaction. Absent,
+   * invisible, and denied all collapse to false identically. */
+  async composeDelete(
+    tx: TenantSession,
+    input: { documentId: string },
+  ): Promise<'deleted' | 'not_found' | 'forbidden'> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return 'not_found';
+    const result = await client.query<{ deleted: string }>(
+      'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
+      [ctx.orgId, ctx.userId, input.documentId],
+    );
+    const outcome = result.rows[0]?.deleted;
+    if (outcome === 'deleted' || outcome === 'forbidden') return outcome;
+    return 'not_found';
+  }
+}

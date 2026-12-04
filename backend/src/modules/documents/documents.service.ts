@@ -1,0 +1,566 @@
+import { Injectable } from '@nestjs/common';
+import {
+  TenantDatabase,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+import {
+  EncryptedObjectStorage,
+  type OrganizationKeyProvider,
+} from '../../infrastructure/storage/index.js';
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+  DocumentRepository,
+  type DocumentRow,
+  type DocumentVersionRow,
+} from './document.repository.js';
+import { AuditService } from '../audit/index.js';
+import {
+  OutboxRepository,
+  documentCleanupJobId,
+  documentProcessJobId,
+} from '../../infrastructure/db/index.js';
+import { weakMatch } from './etag.js';
+import {
+  IdentityError,
+  type TenantRequestContext,
+} from '../identity-access/index.js';
+
+const notFound = () => new IdentityError('NOT_FOUND', 404);
+const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
+
+/** Document read/manage service. The identical-404 discipline is deliberate:
+ * absent, cross-project, denied and tombstoned documents all surface the
+ * same NOT_FOUND — the service never reveals which lane failed. Object keys
+ * and quarantine keys never leave this layer. */
+const listCursorSchema = z.tuple([
+  z.literal(1),
+  z.enum(['name', 'uploaded']),
+  z.string(),
+  z.uuid(),
+]);
+
+function encodeListCursor(
+  sort: 'name' | 'uploaded',
+  sortKey: string,
+  id: string,
+): string {
+  return Buffer.from(JSON.stringify([1, sort, sortKey, id]), 'utf8').toString(
+    'base64url',
+  );
+}
+
+function decodeListCursor(
+  raw: string,
+): { sort: 'name' | 'uploaded'; sortKey: string; id: string } | null {
+  try {
+    const parsed = listCursorSchema.safeParse(
+      JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')),
+    );
+    if (!parsed.success) return null;
+    return {
+      sort: parsed.data[1],
+      sortKey: parsed.data[2],
+      id: parsed.data[3],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Wire shape shared by the versions list and embedded current-version
+ * summaries — object keys never leave this layer by design. */
+function versionSummaryWire(version: DocumentVersionRow) {
+  return {
+    id: version.id,
+    versionNumber: version.versionNumber,
+    mediaType: version.mediaType,
+    sizeBytes: version.sizeBytes,
+    status: version.status,
+    stage: version.stage,
+    reasonCode: version.reasonCode,
+    pageCount: version.pageCount,
+    lowTextPages: version.lowTextPages ?? [],
+    language: version.language,
+    processingAttempts: version.processingAttempts,
+    originalFileName: version.originalFileName,
+    createdAt: version.createdAt,
+    activatedAt: version.activatedAt,
+    processedAt: version.processedAt,
+  };
+}
+
+@Injectable()
+export class DocumentsService {
+  private readonly outbox = new OutboxRepository();
+  private readonly audit = new AuditService();
+
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly documents: DocumentRepository,
+    private readonly keys: OrganizationKeyProvider,
+    private readonly encrypted: EncryptedObjectStorage,
+  ) {}
+
+  async #access(tx: never, ctx: TenantRequestContext, projectId: string) {
+    const access = await this.documents.projectAccess(tx, projectId);
+    if (!access) throw notFound();
+    return access;
+  }
+
+  /** Keyset-paginated list with a weak validator over the exact response
+   * body — the F4.4 polling contract: unchanged pages answer 304, any
+   * mutation that reaches the page invalidates. Cursor/opaque-shape and
+   * sort-mismatch inputs are client errors, never server crashes. */
+  async list(
+    ctx: TenantRequestContext,
+    projectId: string,
+    input: {
+      query?: string;
+      sort?: 'name' | 'uploaded';
+      cursor?: string;
+      limit?: number;
+      ifNoneMatch?: string;
+    },
+  ): Promise<
+    | {
+        notModified: false;
+        body: { items: unknown[]; pageInfo: { nextCursor: string | null } };
+        etag: string;
+      }
+    | { notModified: true; etag: string }
+  > {
+    const sort = input.sort ?? 'uploaded';
+    const limit = input.limit ?? 50;
+    const cursorRaw = input.cursor;
+    const decoded =
+      cursorRaw !== undefined ? decodeListCursor(cursorRaw) : null;
+    if (cursorRaw !== undefined && decoded === null)
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    if (decoded !== null && decoded.sort !== sort)
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const rows = await this.documents.listInProject(tx, {
+          projectId,
+          ...(input.query !== undefined ? { query: input.query } : {}),
+          sort,
+          ...(decoded !== null
+            ? { cursor: { sortKey: decoded.sortKey, id: decoded.id } }
+            : {}),
+          limit,
+        });
+        const pageRows = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const tail = pageRows[pageRows.length - 1];
+        const nextCursor =
+          hasMore && tail
+            ? encodeListCursor(
+                sort,
+                sort === 'name'
+                  ? tail.displayName.toLowerCase()
+                  : tail.createdAt,
+                tail.id,
+              )
+            : null;
+        const versionMap = await this.#currentVersionMap(tx, pageRows);
+        const body = {
+          items: pageRows.map((row) =>
+            this.#wire(
+              row,
+              (row.currentVersionId !== null
+                ? versionMap.get(row.currentVersionId)
+                : undefined) ?? null,
+            ),
+          ),
+          pageInfo: { nextCursor },
+        };
+        const etag = `W/"${createHash('sha256')
+          .update(JSON.stringify(body), 'utf8')
+          .digest('hex')}"`;
+        if (weakMatch(input.ifNoneMatch, etag))
+          return { notModified: true as const, etag };
+        return { notModified: false as const, body, etag };
+      },
+    );
+  }
+
+  async detail(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const currentVersion =
+          row.currentVersionId !== null
+            ? ((
+                await this.documents.versionsByIds(tx, [row.currentVersionId])
+              )[0] ?? null)
+            : null;
+        return this.#wire(row, currentVersion);
+      },
+    );
+  }
+
+  #wire(row: DocumentRow, currentVersion: DocumentVersionRow | null) {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      displayName: row.displayName,
+      versionCount: row.versionCount,
+      currentVersion:
+        currentVersion === null ? null : versionSummaryWire(currentVersion),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  /** Batch-embeds current-version summaries — one query for the whole page
+   * rather than per-row lookups. */
+  async #currentVersionMap(
+    tx: TenantSession,
+    rows: readonly DocumentRow[],
+  ): Promise<Map<string, DocumentVersionRow>> {
+    const ids = rows
+      .map((row) => row.currentVersionId)
+      .filter((id): id is string => id !== null);
+    const versions = await this.documents.versionsByIds(tx, ids);
+    return new Map(versions.map((version) => [version.id, version]));
+  }
+
+  /** Every version of a visible document, wire-shaped per the contract.
+   * Object keys never leave this layer — the summary carries no storage
+   * internals by design. */
+  async versions(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const rows = await this.documents.versionsOfDocument(tx, {
+          documentId,
+        });
+        return {
+          items: rows.map((version) => versionSummaryWire(version)),
+          pageInfo: { nextCursor: null },
+        };
+      },
+    );
+  }
+
+  /** Canonical parsed form of a single HTTP byte-range, produced by the
+   * controller: span carries explicit offsets, suffix the tail length. */
+  // Ranged reads fetch exactly the spanning segments — plaintext memory is
+  // range-bounded; full reads stream segment-at-a-time through openActive,
+  // so the whole-file buffering anti-pattern never happens on either path.
+  async readVersionBytes(
+    ctx: TenantRequestContext,
+    input: {
+      projectId: string;
+      documentId: string;
+      versionNumber: number;
+    },
+    range?:
+      | { kind: 'span'; start: number; endInclusive: number | null }
+      | { kind: 'suffix'; length: number },
+  ): Promise<
+    | {
+        kind: 'full';
+        stream: NodeJS.ReadableStream;
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
+    | {
+        kind: 'range';
+        bytes: Uint8Array;
+        mediaType: string;
+        fileName: string;
+        start: number;
+        endInclusive: number;
+        totalLength: number;
+      }
+    | {
+        kind: 'unsatisfiable';
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
+  > {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, input.projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId: input.projectId,
+          documentId: input.documentId,
+        });
+        if (!row) throw notFound();
+        const version = await this.documents.versionOfDocument(tx, {
+          documentId: input.documentId,
+          versionNumber: input.versionNumber,
+        });
+        if (!version || version.status !== 'ready' || !version.objectKey)
+          throw notFound();
+        const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
+        const totalLength = version.sizeBytes;
+        const base = {
+          mediaType: version.mediaType,
+          fileName: row.displayName,
+          totalLength,
+        };
+        if (range !== undefined) {
+          let start: number;
+          let endInclusive: number;
+          if (range.kind === 'suffix') {
+            start = Math.max(0, totalLength - range.length);
+            endInclusive = totalLength - 1;
+          } else {
+            start = range.start;
+            endInclusive = Math.min(
+              range.endInclusive ?? totalLength - 1,
+              totalLength - 1,
+            );
+          }
+          if (start >= totalLength)
+            return { kind: 'unsatisfiable' as const, ...base };
+          const bytes = await this.encrypted.readActive({
+            key: version.objectKey,
+            orgId: ctx.orgId,
+            objectId: version.id,
+            dekId: dek.dekId,
+            dek: dek.dek,
+            range: { start, endInclusive },
+          });
+          return {
+            kind: 'range' as const,
+            bytes,
+            start,
+            endInclusive,
+            ...base,
+          };
+        }
+        const opened = await this.encrypted.openActive({
+          key: version.objectKey,
+          orgId: ctx.orgId,
+          objectId: version.id,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+        return { kind: 'full' as const, stream: opened.stream, ...base };
+      },
+    );
+  }
+
+  /** The download path audits before bytes are released: once the response
+   * streams, the download cannot be un-happened — so document.downloaded.v1
+   * lands first in its own transaction, then the read path serves bytes. */
+  async downloadVersionBytes(
+    ctx: TenantRequestContext,
+    input: { projectId: string; documentId: string; versionNumber: number },
+  ): Promise<{
+    stream: NodeJS.ReadableStream;
+    mediaType: string;
+    fileName: string;
+  }> {
+    const result = await this.readVersionBytes(ctx, input);
+    if (result.kind !== 'full') throw new Error('Unexpected ranged read');
+    await this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const version = await this.documents.versionOfDocument(tx, {
+          documentId: input.documentId,
+          versionNumber: input.versionNumber,
+        });
+        if (!version) throw notFound();
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.downloaded.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: {
+            projectId: input.projectId,
+            documentId: input.documentId,
+            documentVersionId: version.id,
+          },
+        });
+      },
+    );
+    return {
+      stream: result.stream,
+      mediaType: result.mediaType,
+      fileName: result.fileName,
+    };
+  }
+
+  /** Rename enforces the fixed-extension rule at the server: the input name
+   * must keep the document's current extension exactly — attempting to edit
+   * it is a client error, never a silent rewrite. Denied shapes collapse to
+   * the identical 404 through RLS. */
+  async rename(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    displayName: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const access = await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        // M1: the document is visible to this member, so a write refusal is
+        // the same ORG_FORBIDDEN 403 upload sessions answer — never the
+        // invisible-collapse 404.
+        if (access.access === 'viewer') throw forbidden();
+        const extensionOf = (name: string) => {
+          const dot = name.lastIndexOf('.');
+          return dot > 0 ? name.slice(dot) : '';
+        };
+        if (
+          displayName.length < 1 ||
+          displayName.length > 240 ||
+          extensionOf(displayName) !== extensionOf(row.displayName)
+        )
+          throw new IdentityError('VALIDATION_ERROR', 400);
+        const renamed = await this.documents.renameDocument(tx, {
+          documentId,
+          displayName,
+        });
+        if (!renamed) throw notFound();
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.renamed.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: { projectId, documentId },
+        });
+      },
+    );
+  }
+
+  /** Retry re-enters a failed version at its failed stage through the
+   * document_retry definer — document_versions carries no app-lane UPDATE
+   * policy at all, so every processing mutation is definer-only. The
+   * deterministic process job id dedupes against any in-flight dispatch.
+   * not_retryable surfaces as 409: the version state is already visible to
+   * the caller through the versions list, so the conflict leaks nothing. */
+  async retry(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    versionId?: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const retried = await this.documents.composeRetry(tx, {
+          documentId,
+          ...(versionId !== undefined ? { versionId } : {}),
+        });
+        if (retried.result === 'not_found') throw notFound();
+        if (retried.result === 'forbidden') throw forbidden();
+        if (retried.result === 'not_retryable')
+          throw new IdentityError('CONFLICT', 409);
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.process.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentVersionId: retried.versionId! },
+          },
+          {
+            id: documentProcessJobId(retried.versionId!),
+            queue: 'document',
+          },
+        );
+      },
+    );
+  }
+
+  /** Owner deletes any document; editor only documents they uploaded;
+   * a visible member without the right is forbidden (M1); everyone else
+   * gets the identical 404. The composition —
+   * tombstone plus the deletion work row — lands atomically in the caller's
+   * tenant transaction; asynchronous convergence is the sweeper's job. */
+  async delete(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const access = await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const mayDelete =
+          access.access === 'owner' ||
+          (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
+        if (!mayDelete) throw forbidden();
+        const composed = await this.documents.composeDelete(tx, { documentId });
+        if (composed === 'forbidden') throw forbidden();
+        if (composed !== 'deleted') throw notFound();
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.cleanup.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentId },
+          },
+          { id: documentCleanupJobId(documentId), queue: 'document' },
+        );
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.deleted.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: {
+            projectId,
+            documentId,
+            versionCount: row.versionCount,
+          },
+        });
+      },
+    );
+  }
+}

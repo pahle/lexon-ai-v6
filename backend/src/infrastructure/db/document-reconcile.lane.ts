@@ -107,6 +107,32 @@ export class DocumentReconcileLane {
     return rows.rows.map((row) => row.object_key);
   }
 
+  /** 0060 deletion-work lane: rows past grace carry the object keys
+   * captured at deletion time — the only surviving key source when the
+   * project-delete cascade wiped the document rows wholesale. */
+  async cleanupPending(
+    graceBefore: Date,
+  ): Promise<
+    readonly { org_id: string; document_id: string; object_keys: string[] }[]
+  > {
+    const client = await this.#connection();
+    const rows = await client.query<{
+      org_id: string;
+      document_id: string;
+      object_keys: string[];
+    }>('SELECT * FROM ops.document_cleanup_pending($1)', [graceBefore]);
+    return rows.rows;
+  }
+
+  async cleanupFinish(org: string, document: string): Promise<boolean> {
+    const client = await this.#connection();
+    const result = await client.query<{ document_cleanup_finish: boolean }>(
+      'SELECT ops.document_cleanup_finish($1,$2)',
+      [org, document],
+    );
+    return result.rows[0]?.document_cleanup_finish ?? false;
+  }
+
   async deleteTombstone(org: string, document: string): Promise<boolean> {
     const client = await this.#connection();
     const result = await client.query<{

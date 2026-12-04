@@ -96,89 +96,126 @@ export class DocumentProcessor {
       sha256: string;
       objectKey: string | null;
       stage: string | null;
+      status: string;
       documentId: string;
     },
   ): Promise<'complete' | 'pending'> {
-    // Resolve the quarantine object through the session-file linkage.
-    const keyResult = await this.deps.database.withTenant({ orgId }, (tx) =>
-      this.#queryJson(
-        tx,
-        'SELECT ops.document_processing_quarantine_key($1,$2,$3)',
-        [orgId, versionId, token],
-      ),
-    );
-    if (!keyResult.found || typeof keyResult.quarantineKey !== 'string') {
-      // The bytes are gone — the record can never complete. Reconciliation
-      // would converge this eventually; failing fast is the honest outcome.
-      await this.#fail(orgId, versionId, token, 'scanning', 'scan_unavailable');
-      return 'complete';
-    }
-    const quarantineKey = keyResult.quarantineKey;
-
-    // Stage 1 — scan. Validate and activate must never touch bytes that
-    // scan has not cleared; a blocked object is never opened again.
-    await this.#advance(orgId, versionId, token, 'scanning');
-    const scanned = await scanAndVerify({
-      stream: await this.#openQuarantine(quarantineKey),
-      scanPort: this.deps.scanPort,
-      expectedSha256Hex: claim.sha256,
-      expectedSizeBytes: claim.sizeBytes,
-    });
-    if (scanned === 'infected') {
-      // Terminal blocked: the object remains in quarantine until permitted
-      // deletion/reconciliation and is never activated or processed again.
-      await this.#completeBlocked(orgId, versionId, token);
-      return 'complete';
-    }
-    if (scanned === 'checksum_mismatch') {
-      await this.deps.storage.delete(quarantineKey).catch(() => undefined);
-      await this.#fail(
-        orgId,
-        versionId,
-        token,
-        'scanning',
-        'checksum_mismatch',
+    // Resume-at-failed-stage (spec §5 retry semantics): the claim-time
+    // status IS the re-entry point — a version entering at validating or
+    // later has durably passed every earlier stage, because each stage
+    // transition is claim-fenced and transactional. Skipping is therefore
+    // safe: scan/validate verdicts are progression-durable, and activation
+    // is object-key-durable. Extraction+chunking always re-run when reached
+    // because positioned units are not durable state.
+    //   scanning  → full pipeline; validating → skip scan;
+    //   extracting/chunking → skip scan, validate and activate.
+    const startAt =
+      claim.status === 'validating'
+        ? 1
+        : claim.status === 'extracting' || claim.status === 'chunking'
+          ? 2
+          : 0;
+    let quarantineKey: string | null = null;
+    if (startAt <= 1) {
+      // Resolve the quarantine object through the session-file linkage.
+      const keyResult = await this.deps.database.withTenant({ orgId }, (tx) =>
+        this.#queryJson(
+          tx,
+          'SELECT ops.document_processing_quarantine_key($1,$2,$3)',
+          [orgId, versionId, token],
+        ),
       );
-      return 'complete';
-    }
-
-    // Stage 2 — validate. Structural checks on the plaintext; bounded by
-    // the upload size cap since parsers require resident input.
-    await this.#advance(orgId, versionId, token, 'validating');
-    const bytes = await this.#readQuarantine(quarantineKey, claim.sizeBytes);
-    const validation = await validateDocument({
-      mediaType: claim.mediaType,
-      bytes,
-    });
-    if (validation !== 'valid') {
-      await this.#fail(orgId, versionId, token, 'validating', validation);
-      return 'complete';
-    }
-
-    // Stage 3 — activate. Encrypt into active storage, verify, delete
-    // quarantine. Idempotent: an existing object key means a prior attempt
-    // already activated and bytes are never rewritten.
-    const { objectKey } = await this.deps.database.withTenant(
-      { orgId },
-      async (tx) => {
-        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
-        const stream = await this.#openQuarantine(quarantineKey);
-        return activateDocument({
-          encrypted: this.deps.encrypted,
-          storage: this.deps.storage,
-          quarantineKey,
+      if (!keyResult.found || typeof keyResult.quarantineKey !== 'string') {
+        // The bytes are gone — the record can never complete. Reconciliation
+        // would converge this eventually; failing fast is the honest outcome.
+        await this.#fail(
           orgId,
-          documentId: claim.documentId,
           versionId,
-          plaintextLength: claim.sizeBytes,
-          plaintext: stream as never,
-          dekId: dek.dekId,
-          dek: dek.dek,
-          existingObjectKey: claim.objectKey,
-        });
-      },
-    );
-    void objectKey;
+          token,
+          'scanning',
+          'scan_unavailable',
+        );
+        return 'complete';
+      }
+      quarantineKey = keyResult.quarantineKey;
+    }
+
+    if (startAt === 0) {
+      // Stage 1 — scan. Validate and activate must never touch bytes that
+      // scan has not cleared; a blocked object is never opened again.
+      await this.#advance(orgId, versionId, token, 'scanning');
+      const scanned = await scanAndVerify({
+        stream: await this.#openQuarantine(quarantineKey!),
+        scanPort: this.deps.scanPort,
+        expectedSha256Hex: claim.sha256,
+        expectedSizeBytes: claim.sizeBytes,
+      });
+      if (scanned === 'infected') {
+        // Terminal blocked: the object remains in quarantine until permitted
+        // deletion/reconciliation and is never activated or processed again.
+        await this.#completeBlocked(orgId, versionId, token);
+        return 'complete';
+      }
+      if (scanned === 'checksum_mismatch') {
+        await this.deps.storage.delete(quarantineKey!).catch(() => undefined);
+        await this.#fail(
+          orgId,
+          versionId,
+          token,
+          'scanning',
+          'checksum_mismatch',
+        );
+        return 'complete';
+      }
+    }
+
+    let objectKey: string;
+    if (startAt <= 1) {
+      // Stage 2 — validate. Structural checks on the plaintext; bounded by
+      // the upload size cap since parsers require resident input.
+      await this.#advance(orgId, versionId, token, 'validating');
+      const bytes = await this.#readQuarantine(quarantineKey!, claim.sizeBytes);
+      const validation = await validateDocument({
+        mediaType: claim.mediaType,
+        bytes,
+      });
+      if (validation !== 'valid') {
+        await this.#fail(orgId, versionId, token, 'validating', validation);
+        return 'complete';
+      }
+
+      // Stage 3 — activate. Encrypt into active storage, verify, delete
+      // quarantine. Idempotent: an existing object key means a prior attempt
+      // already activated and bytes are never rewritten.
+      const activated = await this.deps.database.withTenant(
+        { orgId },
+        async (tx) => {
+          const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+          const stream = await this.#openQuarantine(quarantineKey!);
+          return activateDocument({
+            encrypted: this.deps.encrypted,
+            storage: this.deps.storage,
+            quarantineKey: quarantineKey!,
+            orgId,
+            documentId: claim.documentId,
+            versionId,
+            plaintextLength: claim.sizeBytes,
+            plaintext: stream as never,
+            dekId: dek.dekId,
+            dek: dek.dek,
+            existingObjectKey: claim.objectKey,
+          });
+        },
+      );
+      objectKey = activated.objectKey;
+    } else {
+      // Resuming at extracting/chunking: activation completed in a prior
+      // pass, so the object key is durable on the row. A missing key here
+      // is invariant corruption — the same honest-crash shape as a lost
+      // claim; bounded retry and reconciliation converge it.
+      if (!claim.objectKey) throw new Error('Active object missing');
+      objectKey = claim.objectKey;
+    }
     // Stage 4 — extract. The plaintext comes back out of the activated
     // encrypted object (quarantine is already gone), keeping activation as
     // the single decryption boundary. Positional items feed chunk anchors
@@ -367,6 +404,7 @@ export class DocumentProcessor {
         sha256: string;
         objectKey: string | null;
         stage: string | null;
+        status: string;
         documentId: string;
         processingAttempts: number;
       }
@@ -387,6 +425,7 @@ export class DocumentProcessor {
       sha256: String(result.sha256),
       objectKey: typeof result.objectKey === 'string' ? result.objectKey : null,
       stage: typeof result.stage === 'string' ? result.stage : null,
+      status: typeof result.status === 'string' ? result.status : 'scanning',
       documentId: String(result.documentId),
       processingAttempts: Number(result.processingAttempts),
     };

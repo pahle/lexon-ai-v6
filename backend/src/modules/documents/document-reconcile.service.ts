@@ -20,6 +20,7 @@ export interface DocumentReconcileResult {
   missingObjects: number;
   requeued: number;
   tombstones: number;
+  deletionWork: number;
 }
 
 /** Periodic reconciliation sweep (spec §7.7), scheduled locally inside the
@@ -64,7 +65,14 @@ export class DocumentReconcileService {
     const missingObjects = await this.#convergeMissingObjects(graceBefore);
     const requeued = await this.#requeueStuckVersions(leaseBefore);
     const tombstones = await this.#cleanTombstones(graceBefore);
-    return { orphanObjects, missingObjects, requeued, tombstones };
+    const deletionWork = await this.#drainDeletionWork(graceBefore);
+    return {
+      orphanObjects,
+      missingObjects,
+      requeued,
+      tombstones,
+      deletionWork,
+    };
   }
 
   /** An object is deleted when it is older than the grace window — the
@@ -162,5 +170,30 @@ export class DocumentReconcileService {
         cleaned += 1;
     }
     return cleaned;
+  }
+
+  /** 0060 work-lane drain — the backstop for deletions whose rows no longer
+   * exist (the project-delete cascade wipes them wholesale, so only the
+   * work row's captured keys can drive the purge) and the converger for
+   * standalone deletions, whose work rows double the tombstone discovery
+   * path harmlessly: whichever path runs first, the other's DELETEs become
+   * no-ops and object deletion is idempotent. */
+  async #drainDeletionWork(graceBefore: Date): Promise<number> {
+    const rows = await this.#lane.cleanupPending(graceBefore);
+    let drained = 0;
+    for (const row of rows) {
+      let bytesGone = true;
+      for (const key of row.object_keys) {
+        try {
+          await this.storage.delete(key);
+        } catch {
+          bytesGone = false;
+        }
+      }
+      if (!bytesGone) continue;
+      if (await this.#lane.cleanupFinish(row.org_id, row.document_id))
+        drained += 1;
+    }
+    return drained;
   }
 }

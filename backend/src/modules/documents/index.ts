@@ -5,6 +5,10 @@ export {
   type DocumentLimiterOptions,
 } from './document-limiter.js';
 export { DocumentJobRegistry } from './document-job-registry.js';
+export { DocumentCleanupWorker } from './document-cleanup.worker.js';
+export { DocumentsService } from './documents.service.js';
+export { DocumentsController } from './documents.controller.js';
+export { DocumentRepository } from './document.repository.js';
 export {
   DocumentReconcileService,
   type DocumentReconcileOptions,

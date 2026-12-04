@@ -21,7 +21,10 @@ import { RunStreams } from '../infrastructure/queue/index.js';
 import { RuntimeLifecycle } from './runtime-lifecycle.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
-import { DocumentReconcileService } from '../modules/documents/index.js';
+import {
+  DocumentCleanupWorker,
+  DocumentReconcileService,
+} from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
 import { ClamdClient } from '../modules/documents/pipeline/clamd-client.js';
 import {
@@ -109,6 +112,17 @@ export function runtimeProviders(
     });
     if (config.runtime === 'document-worker')
       providers.push({
+        provide: DocumentCleanupWorker,
+        inject: [StoragePort],
+        useFactory: (storage: StoragePort) =>
+          new DocumentCleanupWorker(config.database.appUrl, storage, {
+            // Same 24h sweep grace as the reconcile tombstone path — the
+            // two lanes converge the same deletions.
+            graceMs: 24 * 60 * 60 * 1000,
+          }),
+      });
+    if (config.runtime === 'document-worker')
+      providers.push({
         provide: DocumentProcessor,
         inject: [TenantDatabase, StoragePort],
         useFactory: (db: TenantDatabase, storage: StoragePort) => {
@@ -152,6 +166,7 @@ export function runtimeProviders(
             QueueConsumer,
             DocumentReconcileService,
             DocumentProcessor,
+            DocumentCleanupWorker,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -187,6 +202,7 @@ export function runtimeProviders(
         | OperationExpirySweep
         | DocumentReconcileService
         | DocumentProcessor
+        | DocumentCleanupWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -228,6 +244,9 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is DocumentProcessor => x instanceof DocumentProcessor,
+        ),
+        dependencies.find(
+          (x): x is DocumentCleanupWorker => x instanceof DocumentCleanupWorker,
         ),
       ),
   });

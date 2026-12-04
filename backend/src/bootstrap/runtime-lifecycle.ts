@@ -22,6 +22,7 @@ import { JobRegistry, OutboxDispatcher } from '../modules/platform/index.js';
 import { OperationExpirySweep, StepExecutor } from '../modules/chat/index.js';
 import {
   DocumentJobRegistry,
+  DocumentCleanupWorker,
   DocumentReconcileService,
 } from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
@@ -54,6 +55,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly expirySweep?: OperationExpirySweep,
     private readonly documentReconcile?: DocumentReconcileService,
     private readonly documentProcessor?: DocumentProcessor,
+    private readonly documentCleanup?: DocumentCleanupWorker,
   ) {}
   async onModuleInit(): Promise<void> {
     try {
@@ -88,6 +90,11 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
             strategy: 'cleanup-work',
             handle: (job) => processor.execute(job),
           });
+          if (this.documentCleanup)
+            documents.registerDocumentCleanup({
+              strategy: 'cleanup-work',
+              handle: (job) => this.documentCleanup!.advance(job),
+            });
           await this.consumer.start(documents);
         }
         const registry = new JobRegistry();
@@ -195,6 +202,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     await this.#writer?.stop();
     await this.#dispatchTask;
     await this.documentReconcile?.close();
+    await this.documentCleanup?.close();
     await this.consumer?.close();
     await this.cancelSignals?.close();
     await this.chatCleanupWorker?.close();

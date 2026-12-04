@@ -132,6 +132,10 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
     // below non-vacuous and carve the table out of the seeding assertion.
     await inspect.seedOrganizationKeysRow();
     delete unseeded['organization_keys'];
+    // document_deletion_work is lane-internal (migrator-only policy) for the
+    // same reason — the app lane never reads it in any context.
+    await inspect.seedDocumentDeletionWorkRow();
+    delete unseeded['document_deletion_work'];
     expect(unseeded).toEqual({});
     const visibility = await inspect.visibility();
     expect(
@@ -141,6 +145,7 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
           // organization_keys is correctly invisible even with a tenant
           // context in F7 task 3 — user APIs never select it.
           table !== 'organization_keys' &&
+          table !== 'document_deletion_work' &&
           rows.withContext === 0,
       ),
     ).toEqual([]);
