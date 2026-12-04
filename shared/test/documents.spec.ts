@@ -51,6 +51,7 @@ function versionSummary(overrides: Record<string, unknown> = {}) {
     createdAt: stamp,
     activatedAt: stamp,
     processedAt: stamp,
+    uploadedByUserId: id,
     ...overrides,
   };
 }
@@ -364,6 +365,7 @@ describe('document version and summary contracts', () => {
       displayName: 'Contract scan.pdf',
       versionCount: 2,
       currentVersion: versionSummary(),
+      uploadedByUserId: id,
       createdAt: stamp,
       updatedAt: stamp,
     };
@@ -384,12 +386,81 @@ describe('document detail contract', () => {
       displayName: 'Contract scan.pdf',
       versionCount: 1,
       currentVersion: versionSummary({ originalFileName: 'scan final v2.pdf' }),
+      uploadedByUserId: id,
       createdAt: stamp,
       updatedAt: stamp,
     };
     expect(
       DocumentDetailSchema.parse(detail).currentVersion?.originalFileName,
     ).toBe('scan final v2.pdf');
+  });
+});
+
+describe('uploader metadata contract', () => {
+  // Reviewer T11-R1: both summaries carry uploadedByUserId always and
+  // uploadedByName when the uploader still resolves as an org member — the
+  // same shape and departed-user rule as ChatDetail.ownerName.
+  it('requires uploadedByUserId on the document summary', () => {
+    const summary = {
+      id,
+      projectId,
+      displayName: 'Contract scan.pdf',
+      versionCount: 1,
+      currentVersion: versionSummary(),
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    expect(() => DocumentSummarySchema.parse(summary)).toThrow();
+    expect(
+      DocumentSummarySchema.parse({ ...summary, uploadedByUserId: id })
+        .uploadedByUserId,
+    ).toBe(id);
+  });
+
+  it('requires uploadedByUserId on the version summary', () => {
+    const without = versionSummary();
+    delete (without as Record<string, unknown>).uploadedByUserId;
+    expect(() => DocumentVersionSummarySchema.parse(without)).toThrow();
+    expect(
+      DocumentVersionSummarySchema.parse(versionSummary()).uploadedByUserId,
+    ).toBe(id);
+  });
+
+  it('uploadedByName is optional, non-empty, and bounded like ownerName', () => {
+    const base = versionSummary();
+    expect(
+      DocumentVersionSummarySchema.parse({
+        ...base,
+        uploadedByName: 'Rina Kusuma',
+      }).uploadedByName,
+    ).toBe('Rina Kusuma');
+    // Absent is valid — the departed-user fallback renders in the UI.
+    expect(
+      DocumentVersionSummarySchema.parse(base).uploadedByName,
+    ).toBeUndefined();
+    expect(() =>
+      DocumentVersionSummarySchema.parse({ ...base, uploadedByName: '' }),
+    ).toThrow();
+    expect(() =>
+      DocumentVersionSummarySchema.parse({
+        ...base,
+        uploadedByName: 'x'.repeat(121),
+      }),
+    ).toThrow();
+    const summary = {
+      id,
+      projectId,
+      displayName: 'Contract scan.pdf',
+      versionCount: 1,
+      currentVersion: versionSummary(),
+      uploadedByUserId: id,
+      uploadedByName: 'Rina Kusuma',
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    expect(DocumentSummarySchema.parse(summary).uploadedByName).toBe(
+      'Rina Kusuma',
+    );
   });
 });
 
@@ -419,6 +490,7 @@ describe('list query and page contracts', () => {
       displayName: 'Contract scan.pdf',
       versionCount: 1,
       currentVersion: null,
+      uploadedByUserId: id,
       createdAt: stamp,
       updatedAt: stamp,
     };

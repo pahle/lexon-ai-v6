@@ -1054,13 +1054,16 @@ test('owner, editor, and viewer all read list, detail, versions, and content pos
         versionCount: number;
         currentVersion: { versionNumber: number; status: string } | null;
         projectId: string;
+        uploadedByUserId: string;
       };
       // Contract shape: embedded current-version summary, project id.
       expect(detailBody.displayName).toBe('shared.pdf');
       expect(detailBody.projectId).toBe(projectId);
       expect(detailBody.currentVersion?.versionNumber).toBe(1);
       expect(detailBody.currentVersion?.status).toBe('ready');
-      expect(detailBody).not.toHaveProperty('uploadedByUserId');
+      // T11-R1: the uploader identity is contract-mandated wire data (the
+      // 'Uploaded by' column); object keys remain the forbidden internals.
+      expect(detailBody.uploadedByUserId).toBe(owner.userId);
       const versions = await fetch(`${base}/${documentId}/versions`, {
         headers: h.jsonHeaders(member.cookieHeaders),
       });
@@ -1238,6 +1241,86 @@ test('delete authorization: owner deletes any, editor only own uploads, visible 
     } finally {
       await assertPools.close();
     }
+  } finally {
+    await h.app.close();
+  }
+});
+
+// T11-R1: list/detail/versions carry uploadedByUserId always and
+// uploadedByName when the uploader still resolves as an org member; a
+// departed uploader's name is absent — same rule as ChatDetail.ownerName.
+test('uploader metadata resolves through the member directory in one batch', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'uploader-meta.pdf',
+    });
+    // A departed uploader: the user id is not an org member, so the name
+    // never resolves — the wire field must be absent, never a 500.
+    const departedId = randomUUID();
+    const departed = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: departedId,
+      displayName: 'departed.pdf',
+    });
+
+    const list = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents`,
+      { headers: h.jsonHeaders(owner.cookieHeaders) },
+    );
+    expect(list.status).toBe(200);
+    const listBody = (await list.json()) as {
+      items: Array<{
+        id: string;
+        uploadedByUserId: string;
+        uploadedByName?: string;
+        currentVersion: {
+          uploadedByUserId: string;
+          uploadedByName?: string;
+        } | null;
+      }>;
+    };
+    const mine = listBody.items.find((item) => item.id === documentId)!;
+    expect(mine.uploadedByUserId).toBe(owner.userId);
+    expect(mine.uploadedByName).toBe('Api owner');
+    expect(mine.currentVersion?.uploadedByUserId).toBe(owner.userId);
+    expect(mine.currentVersion?.uploadedByName).toBe('Api owner');
+    const gone = listBody.items.find(
+      (item) => item.id === departed.documentId,
+    )!;
+    expect(gone.uploadedByUserId).toBe(departedId);
+    expect(gone.uploadedByName).toBeUndefined();
+
+    const detail = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}`,
+      { headers: h.jsonHeaders(owner.cookieHeaders) },
+    );
+    expect(detail.status).toBe(200);
+    const detailBody = (await detail.json()) as {
+      uploadedByUserId: string;
+      uploadedByName?: string;
+    };
+    expect(detailBody.uploadedByUserId).toBe(owner.userId);
+    expect(detailBody.uploadedByName).toBe('Api owner');
+
+    const versions = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}/versions`,
+      { headers: h.jsonHeaders(owner.cookieHeaders) },
+    );
+    expect(versions.status).toBe(200);
+    const versionsBody = (await versions.json()) as {
+      items: Array<{ uploadedByUserId: string; uploadedByName?: string }>;
+    };
+    expect(versionsBody.items[0]?.uploadedByUserId).toBe(owner.userId);
+    expect(versionsBody.items[0]?.uploadedByName).toBe('Api owner');
   } finally {
     await h.app.close();
   }

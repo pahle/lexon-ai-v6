@@ -1,0 +1,110 @@
+// F7 task 11 — document list polling. The poll contract: the first fetch
+// carries no If-None-Match; every later fetch sends the stored weak ETag
+// and a 304 keeps the cached page. Polling starts near 2s and backs off
+// toward 10s, runs only while at least one visible row is nonterminal
+// (uploaded/scanning/validating/extracting/chunking), stops when all rows
+// are terminal or the list is empty, and stops on unmount — no timer
+// leaks. invalidate() drops the tag and refetches immediately so a
+// mutation or a fresh upload is visible without waiting out the backoff.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DocumentPage, DocumentVersionStatus } from '@lexon/contracts';
+import type { DocumentsApi } from '../../../lib/documents-api';
+
+const INITIAL_INTERVAL_MS = 2_000;
+const MAX_INTERVAL_MS = 10_000;
+const BACKOFF_FACTOR = 1.5;
+
+const TERMINAL: ReadonlySet<DocumentVersionStatus> = new Set([
+  'ready',
+  'failed',
+  'blocked',
+]);
+
+function hasNonTerminalRow(page: DocumentPage | null): boolean {
+  if (!page) return false;
+  return page.items.some(
+    (item) =>
+      item.currentVersion !== null && !TERMINAL.has(item.currentVersion.status),
+  );
+}
+
+export interface DocumentPolling {
+  readonly page: DocumentPage | null;
+  readonly loading: boolean;
+  readonly invalidate: () => void;
+}
+
+export function useDocumentPolling(
+  client: DocumentsApi,
+  projectId: string,
+): DocumentPolling {
+  const [page, setPage] = useState<DocumentPage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const pageRef = useRef<DocumentPage | null>(null);
+  const etagRef = useRef<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalRef = useRef(INITIAL_INTERVAL_MS);
+  const aliveRef = useRef(true);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const fetchOnce = useCallback(
+    async (dropEtag: boolean) => {
+      if (dropEtag) etagRef.current = null;
+      try {
+        const result = await client.list(
+          projectId,
+          {},
+          etagRef.current === null ? {} : { ifNoneMatch: etagRef.current },
+        );
+        if (!aliveRef.current) return;
+        if (!result.notModified) {
+          pageRef.current = result.page;
+          setPage(result.page);
+          etagRef.current = result.etag;
+        }
+      } catch {
+        // A failed poll keeps the cached page; the next tick retries.
+      } finally {
+        if (aliveRef.current) setLoading(false);
+      }
+    },
+    [client, projectId],
+  );
+
+  const scheduleNext = useCallback(() => {
+    if (!aliveRef.current) return;
+    if (!hasNonTerminalRow(pageRef.current)) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      intervalRef.current = Math.min(
+        MAX_INTERVAL_MS,
+        Math.round(intervalRef.current * BACKOFF_FACTOR),
+      );
+      void fetchOnce(false).then(scheduleNext);
+    }, intervalRef.current);
+  }, [fetchOnce]);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    void fetchOnce(false).then(scheduleNext);
+    return () => {
+      aliveRef.current = false;
+      clearTimer();
+    };
+  }, [fetchOnce, scheduleNext, clearTimer]);
+
+  const invalidate = useCallback(() => {
+    if (!aliveRef.current) return;
+    clearTimer();
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    void fetchOnce(true).then(scheduleNext);
+  }, [fetchOnce, scheduleNext, clearTimer]);
+
+  return { page, loading, invalidate };
+}
