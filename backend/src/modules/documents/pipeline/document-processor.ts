@@ -11,6 +11,7 @@ import type {
   StoragePort,
 } from '../../../infrastructure/storage/index.js';
 import { ClamdUnavailableError, type ClamdScanPort } from './clamd-client.js';
+import { AuditService } from '../../audit/index.js';
 import { scanAndVerify } from './scan-stage.js';
 import { validateDocument } from './validate-stage.js';
 import { activateDocument } from './activate-stage.js';
@@ -45,6 +46,7 @@ export class DocumentProcessor {
   readonly #maxAttempts: number;
   readonly #leaseSeconds: number;
 
+  private readonly audit = new AuditService();
   constructor(private readonly deps: DocumentProcessorDeps) {
     this.#maxAttempts = deps.maxAttempts ?? 3;
     this.#leaseSeconds = deps.leaseSeconds ?? 300;
@@ -191,6 +193,19 @@ export class DocumentProcessor {
         { orgId },
         async (tx) => {
           const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+          if (dek.created) {
+            // DEK creation is org-scoped key lifecycle, machine-driven here:
+            // metadata carries the dek id only and no actor by design.
+            await this.audit.append(tx, {
+              version: 1,
+              eventId: randomUUID(),
+              occurredAt: new Date().toISOString(),
+              type: 'document.dek_created.v1',
+              outcome: 'success',
+              orgId,
+              metadata: { dekId: dek.dekId },
+            });
+          }
           const stream = await this.#openQuarantine(quarantineKey!);
           return activateDocument({
             encrypted: this.deps.encrypted,

@@ -219,6 +219,53 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
     expect(blockedRow.rows[0]?.status).toBe('blocked');
     // The object remains in quarantine — never deleted, never activated.
     expect(await storage.head(infected.quarantineKey)).not.toBeNull();
+    // Audit: the block emits document.blocked.v1 inside the completion
+    // definer — ids and the fixed malware reason only.
+    const blockedAudit = await pools.migrator.query(
+      `SELECT metadata, outcome FROM ops.audit_events
+       WHERE type='document.blocked.v1' AND metadata->>'documentVersionId'=$1`,
+      [infected.versionId],
+    );
+    expect(blockedAudit.rows).toHaveLength(1);
+    expect(blockedAudit.rows[0]?.outcome).toBe('failure');
+    expect(blockedAudit.rows[0]?.metadata?.reason).toBe('malware_detected');
+    expect(JSON.stringify(blockedAudit.rows[0]?.metadata)).not.toContain(
+      'pipe.pdf',
+    );
+
+    // Case 1b — invalid PDF: validation fails terminally and audits
+    // document.processing_failed.v1 with the stage reason.
+    const junk = await seedVersion(pools, {
+      bytes: new Uint8Array(Buffer.from('plain text, not a pdf')),
+      mediaType: 'application/pdf',
+    });
+    await storage.put(
+      junk.quarantineKey,
+      new Uint8Array(Buffer.from('plain text, not a pdf')),
+    );
+    const junkResult = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId: ORG, userId: USER },
+      payload: { documentVersionId: junk.versionId },
+    });
+    expect(junkResult).toBe('complete');
+    const junkRow = await pools.migrator.query(
+      'SELECT status, reason_code FROM app.document_versions WHERE org_id=$1 AND id=$2',
+      [ORG, junk.versionId],
+    );
+    expect(junkRow.rows[0]?.status).toBe('failed');
+    const failedAudit = await pools.migrator.query(
+      `SELECT metadata, outcome FROM ops.audit_events
+       WHERE type='document.processing_failed.v1' AND metadata->>'documentVersionId'=$1`,
+      [junk.versionId],
+    );
+    expect(failedAudit.rows).toHaveLength(1);
+    expect(failedAudit.rows[0]?.outcome).toBe('failure');
+    expect(typeof failedAudit.rows[0]?.metadata?.reason).toBe('string');
+    expect(JSON.stringify(failedAudit.rows[0]?.metadata)).not.toContain(
+      'pipe.pdf',
+    );
     // Case 2 — clean PDF: activates, quarantine deleted, stage advanced.
     const pdfBytes = minimalPdf();
     const clean = await seedVersion(pools, {
@@ -252,6 +299,17 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
       [ORG, clean.versionId],
     );
     expect(emptyChunks.rows[0]?.n).toBe(0);
+    // Audit: activation created the org DEK — document.dek_created.v1 lands
+    // with the dek id only, machine-driven with no actor.
+    const dekAudit = await pools.migrator.query(
+      `SELECT metadata, outcome, actor_user_id FROM ops.audit_events
+       WHERE type='document.dek_created.v1' AND org_id=$1`,
+      [ORG],
+    );
+    expect(dekAudit.rows).toHaveLength(1);
+    expect(dekAudit.rows[0]?.outcome).toBe('success');
+    expect(dekAudit.rows[0]?.actor_user_id).toBeNull();
+    expect(typeof dekAudit.rows[0]?.metadata?.dekId).toBe('string');
   } finally {
     await db.close();
     await storage.close();
