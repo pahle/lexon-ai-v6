@@ -347,14 +347,75 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             await actorScope(tenant, authorization, (actor) =>
               cancelService.cancel(actor, run.runId),
             );
-            await expect
-              .poll(
-                async () =>
-                  (await durableRunState(services.migratorUrl, run.runId))
-                    ?.status,
-                { interval: 100, timeout: 10_000 },
-              )
-              .toBe('cancelled');
+            try {
+              await expect
+                .poll(
+                  async () =>
+                    (await durableRunState(services.migratorUrl, run.runId))
+                      ?.status,
+                  { interval: 100, timeout: 10_000 },
+                )
+                .toBe('cancelled');
+            } catch (error) {
+              // Stuck-cancelling diagnostics: the settle path is deferred to
+              // the worker when cancel() returns early on a live claim, so
+              // the dump captures every link — run row version/status, step
+              // claim/lease, BullMQ job position, dispatcher health, and
+              // permit retention — to identify which one broke.
+              const probe = await openBackendClient(services.migratorUrl);
+              try {
+                const [runRow, stepRows, outboxRows] = await Promise.all([
+                  probe.query(
+                    `SELECT status, run_version, next_sequence, updated_at
+                     FROM app.ai_runs WHERE org_id=$1 AND id=$2`,
+                    [tenant.orgId, run.runId],
+                  ),
+                  probe.query(
+                    `SELECT sequence, state, fence, lease_until, expected_version,
+                            updated_at
+                     FROM app.ai_steps WHERE org_id=$1 AND run_id=$2
+                     ORDER BY sequence DESC LIMIT 3`,
+                    [tenant.orgId, run.runId],
+                  ),
+                  probe.query(
+                    `SELECT id, type, sent_at, claimed_at, attempts,
+                            last_error_code, next_attempt_at
+                     FROM ops.outbox
+                     WHERE type='ai.run.step.v1' AND created_at > now() - interval '2 minutes'
+                     ORDER BY created_at DESC LIMIT 5`,
+                  ),
+                ]);
+                // Permits live in Valkey (the limiter lane), not postgres —
+                // the same probe the release-wait uses.
+                const permitRows = {
+                  rows: await permitProbe.keys(
+                    `${prefix}:limiter:ai-step:${tenant.orgId}:*`,
+                  ),
+                };
+                const diagnostics = {
+                  event: 'f3_hop_stuck_cancelling',
+                  runId: run.runId,
+                  run: runRow.rows[0] ?? null,
+                  steps: stepRows.rows,
+                  outbox: outboxRows.rows,
+                  permits: permitRows.rows,
+                  job: await introspect
+                    .getJobState(stepJobId(run.runId, 1))
+                    .catch(() => 'jobstate-failed'),
+                  dispatcher: {
+                    status: dispatcher.status(),
+                    progressing: dispatcher.isProgressing(5000),
+                  },
+                };
+                console.error(JSON.stringify(diagnostics));
+                throw new Error(
+                  `run stuck cancelling past 10s: ${JSON.stringify(diagnostics)}`,
+                );
+              } finally {
+                await probe.end().catch(() => undefined);
+              }
+              throw error;
+            }
             // The durable cancellation commit precedes the permit release
             // (the consumer releases in its finally after the handler
             // returns), so a sample can observe 'cancelled' while the slot
