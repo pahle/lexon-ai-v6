@@ -109,9 +109,12 @@ export class DocumentProcessor {
     // because positioned units are not durable state.
     //   scanning  → full pipeline; validating → skip scan;
     //   extracting/chunking → skip scan, validate and activate.
-    const startAt = claim.status === 'validating' ? 1
-      : claim.status === 'extracting' || claim.status === 'chunking' ? 2
-      : 0;
+    const startAt =
+      claim.status === 'validating'
+        ? 1
+        : claim.status === 'extracting' || claim.status === 'chunking'
+          ? 2
+          : 0;
     let quarantineKey: string | null = null;
     if (startAt <= 1) {
       // Resolve the quarantine object through the session-file linkage.
@@ -125,7 +128,13 @@ export class DocumentProcessor {
       if (!keyResult.found || typeof keyResult.quarantineKey !== 'string') {
         // The bytes are gone — the record can never complete. Reconciliation
         // would converge this eventually; failing fast is the honest outcome.
-        await this.#fail(orgId, versionId, token, 'scanning', 'scan_unavailable');
+        await this.#fail(
+          orgId,
+          versionId,
+          token,
+          'scanning',
+          'scan_unavailable',
+        );
         return 'complete';
       }
       quarantineKey = keyResult.quarantineKey;

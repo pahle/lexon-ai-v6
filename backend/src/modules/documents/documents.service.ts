@@ -7,11 +7,13 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { DocumentRepository, type DocumentRow } from './document.repository.js';
-import { OutboxRepository } from '../../infrastructure/db/outbox.repository.js';
 import { AuditService } from '../audit/index.js';
-import { documentCleanupJobId } from '../../infrastructure/db/document-cleanup-job-id.js';
-import { documentProcessJobId } from '../../infrastructure/db/document-process-job-id.js';
-import { weakMatch } from '../chat/etag.js';
+import {
+  OutboxRepository,
+  documentCleanupJobId,
+  documentProcessJobId,
+} from '../../infrastructure/db/index.js';
+import { weakMatch } from './etag.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -48,7 +50,11 @@ function decodeListCursor(
       JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')),
     );
     if (!parsed.success) return null;
-    return { sort: parsed.data[1], sortKey: parsed.data[2], id: parsed.data[3] };
+    return {
+      sort: parsed.data[1],
+      sortKey: parsed.data[2],
+      id: parsed.data[3],
+    };
   } catch {
     return null;
   }
@@ -87,13 +93,18 @@ export class DocumentsService {
       ifNoneMatch?: string;
     },
   ): Promise<
-    | { notModified: false; body: { items: unknown[]; pageInfo: { nextCursor: string | null } }; etag: string }
+    | {
+        notModified: false;
+        body: { items: unknown[]; pageInfo: { nextCursor: string | null } };
+        etag: string;
+      }
     | { notModified: true; etag: string }
   > {
     const sort = input.sort ?? 'name';
     const limit = input.limit ?? 50;
     const cursorRaw = input.cursor;
-    const decoded = cursorRaw !== undefined ? decodeListCursor(cursorRaw) : null;
+    const decoded =
+      cursorRaw !== undefined ? decodeListCursor(cursorRaw) : null;
     if (cursorRaw !== undefined && decoded === null)
       throw new IdentityError('VALIDATION_ERROR', 400);
     if (decoded !== null && decoded.sort !== sort)
@@ -118,7 +129,9 @@ export class DocumentsService {
           hasMore && tail
             ? encodeListCursor(
                 sort,
-                sort === 'name' ? tail.displayName.toLowerCase() : tail.createdAt,
+                sort === 'name'
+                  ? tail.displayName.toLowerCase()
+                  : tail.createdAt,
                 tail.id,
               )
             : null;
@@ -136,7 +149,11 @@ export class DocumentsService {
     );
   }
 
-  async detail(ctx: TenantRequestContext, projectId: string, documentId: string) {
+  async detail(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -166,7 +183,11 @@ export class DocumentsService {
   /** Every version of a visible document, wire-shaped per the contract.
    * Object keys never leave this layer — the summary carries no storage
    * internals by design. */
-  async versions(ctx: TenantRequestContext, projectId: string, documentId: string) {
+  async versions(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -176,7 +197,9 @@ export class DocumentsService {
           documentId,
         });
         if (!row) throw notFound();
-        const rows = await this.documents.versionsOfDocument(tx, { documentId });
+        const rows = await this.documents.versionsOfDocument(tx, {
+          documentId,
+        });
         return {
           items: rows.map((version) => ({
             id: version.id,
@@ -233,7 +256,12 @@ export class DocumentsService {
         endInclusive: number;
         totalLength: number;
       }
-    | { kind: 'unsatisfiable'; mediaType: string; fileName: string; totalLength: number }
+    | {
+        kind: 'unsatisfiable';
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
   > {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
@@ -270,7 +298,8 @@ export class DocumentsService {
               totalLength - 1,
             );
           }
-          if (start >= totalLength) return { kind: 'unsatisfiable' as const, ...base };
+          if (start >= totalLength)
+            return { kind: 'unsatisfiable' as const, ...base };
           const bytes = await this.encrypted.readActive({
             key: version.objectKey,
             orgId: ctx.orgId,
@@ -279,7 +308,13 @@ export class DocumentsService {
             dek: dek.dek,
             range: { start, endInclusive },
           });
-          return { kind: 'range' as const, bytes, start, endInclusive, ...base };
+          return {
+            kind: 'range' as const,
+            bytes,
+            start,
+            endInclusive,
+            ...base,
+          };
         }
         const opened = await this.encrypted.openActive({
           key: version.objectKey,
@@ -433,7 +468,11 @@ export class DocumentsService {
    * viewer and everyone else get the identical 404. The composition —
    * tombstone plus the deletion work row — lands atomically in the caller's
    * tenant transaction; asynchronous convergence is the sweeper's job. */
-  async delete(ctx: TenantRequestContext, projectId: string, documentId: string) {
+  async delete(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+  ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {

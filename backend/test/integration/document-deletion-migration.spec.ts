@@ -271,7 +271,12 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
       `INSERT INTO app.documents
          (org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
        VALUES ($1,$2,$3,$4,'editor.pdf',1)`,
-      [scenario.orgId, editorUploadId, scenario.projectId, scenario.users.editor],
+      [
+        scenario.orgId,
+        editorUploadId,
+        scenario.projectId,
+        scenario.users.editor,
+      ],
     );
     await pools.migrator.query(
       `INSERT INTO app.document_versions
@@ -310,7 +315,10 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
     // Owner deletes any upload, including the editor's and their own.
     const ownerTarget = (await seedDocument(pools, scenario)).documentId;
     expect(await callAs(scenario.users.owner, ownerTarget)).toBe(true);
-    expect(await state(ownerTarget)).toMatchObject({ tombstoned: true, work: 1 });
+    expect(await state(ownerTarget)).toMatchObject({
+      tombstoned: true,
+      work: 1,
+    });
 
     // Absent documents collapse false identically.
     expect(await callAs(scenario.users.owner, randomUUID())).toBe(false);
@@ -320,15 +328,16 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
     const lane = await openBackendClient(services.appUrl);
     try {
       await lane.query('BEGIN');
-      await lane.query(`SELECT set_config('app.org_id',$1,true)`, [scenario.orgId]);
+      await lane.query(`SELECT set_config('app.org_id',$1,true)`, [
+        scenario.orgId,
+      ]);
       await lane.query(`SELECT set_config('app.user_id',$1,true)`, [
         scenario.users.owner,
       ]);
-      const spoofed = await lane.query('SELECT ops.document_mark_deleted($1,$2,$3) AS r', [
-        scenario.orgId,
-        scenario.users.editor,
-        ownerUpload,
-      ]);
+      const spoofed = await lane.query(
+        'SELECT ops.document_mark_deleted($1,$2,$3) AS r',
+        [scenario.orgId, scenario.users.editor, ownerUpload],
+      );
       await lane.query('ROLLBACK');
       expect(spoofed.rows[0]?.r).toBe(false);
     } finally {

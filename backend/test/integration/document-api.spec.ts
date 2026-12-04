@@ -144,7 +144,8 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
       },
       body: pdfBytes,
     });
-    if (put.status !== 200) throw new Error(`PUT fixture failed: ${put.status}`);
+    if (put.status !== 200)
+      throw new Error(`PUT fixture failed: ${put.status}`);
     const complete = await fetch(
       `${origin}/api/projects/${projectId}/upload-sessions/${session.id}/files/${upload.id}/complete`,
       { method: 'POST', headers: jsonHeaders(actor.cookieHeaders) },
@@ -401,7 +402,9 @@ test('list paginates with stable cursors, sorts, searches, and answers 304 on un
     const searchPage = (await searched.json()) as {
       items: Array<{ displayName: string }>;
     };
-    expect(searchPage.items.map((row) => row.displayName)).toEqual(['bravo.pdf']);
+    expect(searchPage.items.map((row) => row.displayName)).toEqual([
+      'bravo.pdf',
+    ]);
     // If-None-Match with the unchanged ETag answers 304 with no body.
     const conditional = await fetch(`${listUrl}?limit=2`, {
       headers: (() => {
@@ -580,7 +583,11 @@ test('content sends the same attachment contract — never inline-renderable', a
       { headers: h.jsonHeaders(owner.cookieHeaders) },
     );
     expect(content.status).toBe(200);
-    expect((content.headers.get('content-disposition') ?? '').startsWith('attachment')).toBe(true);
+    expect(
+      (content.headers.get('content-disposition') ?? '').startsWith(
+        'attachment',
+      ),
+    ).toBe(true);
     expect(content.headers.get('content-security-policy')).toBe('sandbox');
     expect(content.headers.get('x-content-type-options')).toBe('nosniff');
     expect(content.headers.get('accept-ranges')).toBe('bytes');
@@ -617,7 +624,9 @@ test('rename: owner/editor rename any document, extension fixed, audited; viewer
       body: JSON.stringify({ displayName: 'after.pdf' }),
     });
     expect(editorRename.status).toBeLessThan(300);
-    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const detail = await fetch(url, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
     const doc = (await detail.json()) as { displayName?: string };
     expect(doc.displayName).toBe('after.pdf');
     // Audit: document.renamed.v1 with ids only.
@@ -667,7 +676,9 @@ test('rename rejects extension changes and empty names with the safe envelope', 
       expect(res.status).toBeLessThan(500);
     }
     // The name never changed.
-    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const detail = await fetch(url, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
     const doc = (await detail.json()) as { displayName?: string };
     expect(doc.displayName).toBe('stable.pdf');
   } finally {
@@ -841,14 +852,20 @@ test('content serves exact byte ranges across segment boundaries with 206/416 se
       expect(res.headers.get('content-security-policy')).toBe('sandbox');
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res.headers.get('cache-control')).toBe('private, no-store');
-      expect((res.headers.get('content-disposition') ?? '').startsWith('attachment')).toBe(true);
+      expect(
+        (res.headers.get('content-disposition') ?? '').startsWith('attachment'),
+      ).toBe(true);
     };
     // Wholly inside the first segment.
     await expectRange('bytes=0-99', 0, 99);
     // Crossing the first segment boundary — the multi-segment proof.
     await expectRange('bytes=65500-65699', 65500, 65699);
     // Crossing into the final partial segment.
-    await expectRange(`bytes=${length - 500}-${length - 1}`, length - 500, length - 1);
+    await expectRange(
+      `bytes=${length - 500}-${length - 1}`,
+      length - 500,
+      length - 1,
+    );
     // Open-ended range runs to the end.
     await expectRange(`bytes=${length - 10}-`, length - 10, length - 1);
     // Suffix range reads the tail.
@@ -922,7 +939,9 @@ test('blocked versions collapse to identical 404 on content, download, and retry
       [content, download].map(async (res) => {
         const clone = res.clone();
         const json = (await clone.json()) as Record<string, unknown>;
-        const { requestId: _drop, ...rest } = (json.error ?? json) as Record<string, unknown>;
+        const envelope = (json.error ?? json) as Record<string, unknown>;
+        const rest = { ...envelope };
+        delete rest.requestId;
         return JSON.stringify(rest);
       }),
     );
@@ -958,7 +977,9 @@ test('concurrent renames converge to exactly one winner and delete-after-rename 
       ),
     );
     for (const res of renames) expect(res.status).toBeLessThan(300);
-    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const detail = await fetch(url, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
     const doc = (await detail.json()) as { displayName?: string };
     expect(doc.displayName).toMatch(/^race-\d\.pdf$/);
     // Rename after delete collapses: delete the document, then a rename

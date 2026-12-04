@@ -44,7 +44,9 @@ export class DocumentRepository {
     projectId: string,
   ): Promise<{ access: 'owner' | 'editor' | 'viewer' } | null> {
     const { client } = requireSession(tx);
-    const result = await client.query<{ access: 'owner' | 'editor' | 'viewer' }>(
+    const result = await client.query<{
+      access: 'owner' | 'editor' | 'viewer';
+    }>(
       `SELECT access FROM (
          SELECT 'owner'::text AS access FROM app.projects p
            WHERE p.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
@@ -114,9 +116,7 @@ export class DocumentRepository {
     const values: unknown[] = [input.projectId];
     let filter = '';
     if (input.query !== undefined) {
-      values.push(
-        `%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`,
-      );
+      values.push(`%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
       filter += ` AND lower(display_name) LIKE lower($${values.length})`;
     }
     if (input.cursor !== undefined) {
@@ -169,7 +169,6 @@ export class DocumentRepository {
     tx: TenantSession,
     input: { documentId: string; versionNumber: number },
   ): Promise<DocumentVersionRow | null> {
-    const { client } = requireSession(tx);
     const rows = await this.#versionRows(tx, {
       documentId: input.documentId,
       versionNumber: input.versionNumber,
@@ -271,10 +270,14 @@ export class DocumentRepository {
   ): Promise<{ result: string; versionId?: string }> {
     const { client, ctx } = requireSession(tx);
     if (!ctx.userId) return { result: 'not_found' };
-    const result = await client.query<{ r: { result: string; versionId?: string } }>(
-      'SELECT ops.document_retry($1,$2,$3,$4) AS r',
-      [ctx.orgId, ctx.userId, input.documentId, input.versionId ?? null],
-    );
+    const result = await client.query<{
+      r: { result: string; versionId?: string };
+    }>('SELECT ops.document_retry($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId ?? null,
+    ]);
     return result.rows[0]?.r ?? { result: 'not_found' };
   }
 

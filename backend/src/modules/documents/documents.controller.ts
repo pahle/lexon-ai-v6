@@ -90,10 +90,13 @@ export class DocumentsController {
     @Headers('if-none-match') ifNoneMatch: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const parsedLimit = limit !== undefined ? Number.parseInt(limit, 10) : undefined;
+    const parsedLimit =
+      limit !== undefined ? Number.parseInt(limit, 10) : undefined;
     if (
       parsedLimit !== undefined &&
-      (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100)
+      (!Number.isSafeInteger(parsedLimit) ||
+        parsedLimit < 1 ||
+        parsedLimit > 100)
     )
       throw new IdentityError('VALIDATION_ERROR', 400);
     if (sort !== undefined && sort !== 'name' && sort !== 'uploaded')
@@ -169,7 +172,10 @@ export class DocumentsController {
   }
 
   @Get(':documentId/versions')
-  versions(@Param('projectId') projectId: string, @Param('documentId') documentId: string) {
+  versions(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+  ) {
     return this.documents.versions(
       currentTenantContext(),
       UuidSchema.parse(projectId),
