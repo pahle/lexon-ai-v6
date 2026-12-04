@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 (T13 done):** #155 merged d97b0f8d; force-push audit: only f7-t12-viewer 6aa5ede5->16480eb8. #156 t13 (audit emitters 0062/0063, negative matrix 7/7) open; must-fix: emit document.kek_rewrapped.v1 inside key-management rewrapAll (brief 17+23), then self-merge, task 14.
+
 **2026-12-04 (T13):** #154 merged (24a91bb2, deferred-visual rule). #155 force-pushed by implementer (rule violation) -> chat-sse-load classification red (before..head = base delta). Ruling: no exception; normal merge commit + plain push; asked to list any other F7 force-pushes. T13 pipeline audit emission inside definers approved via NEW migration 0063 (DROP+CREATE), no edit-in-place of merged 0058/0060.
 
 **2026-12-04 (T12):** owner ruling: #154 visual baselines (matter-owner/viewer-desktop-light, r19 documents card) DEFERRED to task 15 owner approval packet; task PRs may merge with compose-e2e shard 2 red only on views changed by planned r19 features, each listed in F7-acceptance.md; #136 must be fully green; baselines only via visual_mode=update after owner approval. #155 t12 viewer reviewed OK. Milestone (b) moved to task 15 (captures live there per plan). Implementer on T13.
