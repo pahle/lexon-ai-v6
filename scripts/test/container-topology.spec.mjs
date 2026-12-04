@@ -78,7 +78,23 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       assert.doesNotMatch(name, /DATABASE|VALKEY|S3_|API_KEY/);
     assert.equal(services.postgres.ports, undefined);
     assert.equal(services.valkey.ports, undefined);
-    assert.equal(services.seaweedfs.ports, undefined);
+    // SeaweedFS is the deliberate exception to the no-published-ports rule:
+    // browsers write presigned objects directly to the gateway in every
+    // deployment shape, so the S3 port publishes loopback-scoped on the edge
+    // network (an internal-only network cannot publish at all).
+    assert.deepEqual(Object.keys(services.seaweedfs.networks).sort(), [
+      'core',
+      'edge',
+    ]);
+    assert.deepEqual(services.seaweedfs.ports, [
+      {
+        host_ip: '127.0.0.1',
+        mode: 'ingress',
+        protocol: 'tcp',
+        published: '8333',
+        target: 8333,
+      },
+    ]);
     // ClamAV split topology: eight pinned images total, clamd sandbox-only,
     // freshclam the sole controlled-egress sidecar on the signature volume.
     assert.equal(Object.keys(images).length, 8);

@@ -413,8 +413,17 @@ test('F7 document capture states — card, upload, viewer', async ({
       await openMatter();
       await expect(page.getByText('Perjanjian kerja sama.pdf')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Upload' })).toHaveCount(0);
+      // Scope to the document row menus exactly — the chats list carries
+      // its own actions-for buttons for every role.
       await expect(
-        page.getByRole('button', { name: /actions for/i }),
+        page.getByRole('button', {
+          name: 'Actions for Perjanjian kerja sama.pdf',
+        }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', {
+          name: 'Actions for Surat kuasa direksi.docx',
+        }),
       ).toHaveCount(0);
     },
   });
