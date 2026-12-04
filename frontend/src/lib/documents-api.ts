@@ -1,0 +1,219 @@
+// F7 task 11 — documents client. Single fetch layer for the matter
+// documents UI: keyset list with weak-ETag conditionals (the polling
+// contract — 304 must never hit the error path), detail/versions,
+// mutations, upload sessions, and pure URL builders. Wire shapes validate
+// against the shared contracts: a malformed page is a client error, never
+// a silently empty table.
+import * as contracts from '@lexon/contracts';
+import { ChatClientError, chatClientError } from './chat-errors';
+import { z } from 'zod';
+import { notifyIdentityFallbackHint } from './identity-client';
+import { parseJsonResponse, requestJson } from './request-json';
+
+export interface DocumentsClientOptions {
+  readonly baseUrl: string;
+  readonly fetch?: typeof fetch | undefined;
+}
+
+export interface DocumentListInput {
+  readonly query?: string;
+  readonly sort?: 'name' | 'uploaded';
+  readonly cursor?: string;
+  readonly limit?: number;
+}
+
+export type DocumentListResult =
+  | { readonly notModified: true; readonly etag: string }
+  | {
+      readonly notModified: false;
+      readonly page: contracts.DocumentPage;
+      readonly etag: string | null;
+    };
+
+export interface DocumentsApi {
+  list(
+    projectId: string,
+    input: DocumentListInput,
+    options?: { ifNoneMatch?: string; signal?: AbortSignal },
+  ): Promise<DocumentListResult>;
+  detail(projectId: string, documentId: string): Promise<contracts.DocumentSummary>;
+  versions(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.DocumentVersionPage>;
+  rename(
+    projectId: string,
+    documentId: string,
+    input: contracts.DocumentRenameInput,
+  ): Promise<contracts.DocumentSummary>;
+  retry(
+    projectId: string,
+    documentId: string,
+    input: contracts.DocumentRetryInput,
+  ): Promise<contracts.DocumentSummary>;
+  delete(projectId: string, documentId: string): Promise<void>;
+  createUploadSession(
+    projectId: string,
+    input: contracts.DocumentUploadSessionCreateInput,
+  ): Promise<contracts.DocumentUploadSession>;
+  getUploadSession(
+    projectId: string,
+    sessionId: string,
+  ): Promise<contracts.DocumentUploadSession>;
+  completeUploadFile(
+    projectId: string,
+    sessionId: string,
+    fileId: string,
+  ): Promise<contracts.DocumentUploadSession>;
+  cancelUploadSession(
+    projectId: string,
+    sessionId: string,
+  ): Promise<contracts.DocumentUploadSession>;
+  downloadUrl(projectId: string, documentId: string, version: number): string;
+  contentUrl(projectId: string, documentId: string, version: number): string;
+}
+
+export function createDocumentsClient(
+  options: DocumentsClientOptions,
+): DocumentsApi {
+  if (
+    !options.baseUrl.startsWith('/') ||
+    options.baseUrl.startsWith('//') ||
+    /[\\?#]/.test(options.baseUrl)
+  )
+    throw new Error('Documents API must use the same origin');
+
+  const base = options.baseUrl.replace(/\/$/, '');
+  const id = (value: string) => contracts.UuidSchema.parse(value);
+  const documents = (projectId: string) =>
+    `${base}/projects/${id(projectId)}/documents`;
+
+  async function call<T>(
+    path: string,
+    schema: z.ZodType<T> | null,
+    method = 'GET',
+    body?: unknown,
+    extras?: { headers?: Record<string, string>; signal?: AbortSignal },
+  ): Promise<T> {
+    const response = await requestJson(
+      base + path,
+      {
+        fetch: options.fetch,
+        method,
+        body,
+        ...(extras?.headers !== undefined ? { headers: extras.headers } : {}),
+        ...(extras?.signal !== undefined ? { signal: extras.signal } : {}),
+      },
+      () => new ChatClientError('AI_PROVIDER_UNAVAILABLE', 503),
+    );
+    if (notifyIdentityFallbackHint(response))
+      throw new ChatClientError('AI_ACCESS_REVOKED', response.status);
+    if (!response.ok) throw await chatClientError(response);
+    return parseJsonResponse(
+      response,
+      schema,
+      () => new ChatClientError('AI_INTERNAL', 503),
+    );
+  }
+
+  return {
+    async list(projectId, input, listOptions) {
+      const params = new URLSearchParams();
+      if (input.query !== undefined) params.set('query', input.query);
+      if (input.sort !== undefined) params.set('sort', input.sort);
+      if (input.limit !== undefined) params.set('limit', String(input.limit));
+      if (input.cursor !== undefined) params.set('cursor', input.cursor);
+      const suffix = params.size > 0 ? `?${params.toString()}` : '';
+      const response = await requestJson(
+        `${documents(projectId)}${suffix}`,
+        {
+          fetch: options.fetch,
+          headers:
+            listOptions?.ifNoneMatch === undefined
+              ? {}
+              : { 'if-none-match': listOptions.ifNoneMatch },
+          ...(listOptions?.signal !== undefined
+            ? { signal: listOptions.signal }
+            : {}),
+        },
+        () => new ChatClientError('AI_PROVIDER_UNAVAILABLE', 503),
+      );
+      if (notifyIdentityFallbackHint(response))
+        throw new ChatClientError('AI_ACCESS_REVOKED', response.status);
+      if (response.status === 304)
+        return {
+          notModified: true as const,
+          etag: response.headers.get('etag') ?? '',
+        };
+      if (!response.ok) throw await chatClientError(response);
+      return {
+        notModified: false as const,
+        page: await parseJsonResponse(
+          response,
+          contracts.DocumentPageSchema,
+          () => new ChatClientError('AI_INTERNAL', 503),
+        ),
+        etag: response.headers.get('etag'),
+      };
+    },
+    detail: (projectId, documentId) =>
+      call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}`,
+        contracts.DocumentSummarySchema,
+      ),
+    versions: (projectId, documentId) =>
+      call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}/versions`,
+        contracts.DocumentVersionPageSchema,
+      ),
+    rename: (projectId, documentId, input) =>
+      call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}`,
+        contracts.DocumentSummarySchema,
+        'PATCH',
+        contracts.DocumentRenameInputSchema.parse(input),
+      ),
+    retry: (projectId, documentId, input) =>
+      call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}/retry`,
+        contracts.DocumentSummarySchema,
+        'POST',
+        contracts.DocumentRetryInputSchema.parse(input),
+      ),
+    delete: async (projectId, documentId) => {
+      await call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}`,
+        null,
+        'DELETE',
+      );
+    },
+    createUploadSession: (projectId, input) =>
+      call(
+        `/projects/${id(projectId)}/upload-sessions`,
+        contracts.DocumentUploadSessionSchema,
+        'POST',
+        contracts.DocumentUploadSessionCreateInputSchema.parse(input),
+      ),
+    getUploadSession: (projectId, sessionId) =>
+      call(
+        `/projects/${id(projectId)}/upload-sessions/${id(sessionId)}`,
+        contracts.DocumentUploadSessionSchema,
+      ),
+    completeUploadFile: (projectId, sessionId, fileId) =>
+      call(
+        `/projects/${id(projectId)}/upload-sessions/${id(sessionId)}/files/${id(fileId)}/complete`,
+        contracts.DocumentUploadSessionSchema,
+        'POST',
+      ),
+    cancelUploadSession: (projectId, sessionId) =>
+      call(
+        `/projects/${id(projectId)}/upload-sessions/${id(sessionId)}/cancel`,
+        contracts.DocumentUploadSessionSchema,
+        'POST',
+      ),
+    downloadUrl: (projectId, documentId, version) =>
+      `${documents(projectId)}/${id(documentId)}/versions/${version}/download`,
+    contentUrl: (projectId, documentId, version) =>
+      `${documents(projectId)}/${id(documentId)}/versions/${version}/content`,
+  };
+}
