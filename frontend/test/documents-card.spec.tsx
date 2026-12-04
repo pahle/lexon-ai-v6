@@ -79,10 +79,12 @@ function clientWith(listImpl: () => Promise<DocumentPage>) {
     completeUploadFile: vi.fn(),
     cancelUploadSession: vi.fn(),
     downloadUrl: vi.fn(
-      (p: string, d: string, v: number) => `/api/projects/${p}/documents/${d}/versions/${v}/download`,
+      (p: string, d: string, v: number) =>
+        `/api/projects/${p}/documents/${d}/versions/${v}/download`,
     ),
     contentUrl: vi.fn(
-      (p: string, d: string, v: number) => `/api/projects/${p}/documents/${d}/versions/${v}/content`,
+      (p: string, d: string, v: number) =>
+        `/api/projects/${p}/documents/${d}/versions/${v}/content`,
     ),
   } as unknown as DocumentsApi;
 }
@@ -150,7 +152,7 @@ it('renders rows with the prototype columns: name, type, size, uploaded, version
   expect(text).toContain('contract.pdf');
   expect(text).toMatch(/PDF/);
   expect(text).toMatch(/2\s?KB|2\.0\s?KB|2048|2\s?KiB/i);
-  expect(text).toContain("v2");
+  expect(text).toContain('v2');
   expect(text).toMatch(/Ready/);
   await view.unmount();
 });
@@ -194,7 +196,9 @@ it('failed rows name the reason and expose Retry to editors', async () => {
 it('retry calls the client mutation', async () => {
   const client = clientWith(async () =>
     pageOf([
-      makeDocument(version({ status: 'failed', reasonCode: 'scan_unavailable' })),
+      makeDocument(
+        version({ status: 'failed', reasonCode: 'scan_unavailable' }),
+      ),
     ]),
   );
   const view = await render(
@@ -212,7 +216,9 @@ it('retry calls the client mutation', async () => {
 it('blocked rows show Malware detected and offer no open, download, or retry', async () => {
   const client = clientWith(async () =>
     pageOf([
-      makeDocument(version({ status: 'blocked', reasonCode: 'malware_detected' })),
+      makeDocument(
+        version({ status: 'blocked', reasonCode: 'malware_detected' }),
+      ),
     ]),
   );
   const view = await render(
@@ -274,7 +280,9 @@ it('delete asks for confirmation before calling the client', async () => {
   await openRowMenu(view);
   await clickMenuItem('Delete');
   expect(client.delete).not.toHaveBeenCalled();
-  const dialog = document.body.querySelector('[role="dialog"], [role="alertdialog"]');
+  const dialog = document.body.querySelector(
+    '[role="dialog"], [role="alertdialog"]',
+  );
   expect(dialog, 'a confirmation dialog appears').toBeTruthy();
   expect(dialog!.textContent).toMatch(/contract\.pdf/);
   const confirm = [...dialog!.querySelectorAll('button')].find((el) =>

@@ -59,9 +59,18 @@ function clientSpy() {
     retry: vi.fn(),
     delete: vi.fn(),
     createUploadSession: vi.fn(
-      async (_p: string, input: { files: Array<{ fileId: string; name: string; sizeBytes: number }> }) =>
+      async (
+        _p: string,
+        input: {
+          files: Array<{ fileId: string; name: string; sizeBytes: number }>;
+        },
+      ) =>
         makeSession(
-          input.files.map((f) => ({ id: f.fileId, name: f.name, sizeBytes: f.sizeBytes })),
+          input.files.map((f) => ({
+            id: f.fileId,
+            name: f.name,
+            sizeBytes: f.sizeBytes,
+          })),
         ),
     ),
     getUploadSession: vi.fn(),
@@ -138,10 +147,19 @@ it('uploads in order: create session, PUT each file, complete each file, then on
     order.push(`put:${url}`);
   });
   (client.createUploadSession as ReturnType<typeof vi.fn>).mockImplementation(
-    async (_p: string, input: { files: Array<{ fileId: string; name: string; sizeBytes: number }> }) => {
+    async (
+      _p: string,
+      input: {
+        files: Array<{ fileId: string; name: string; sizeBytes: number }>;
+      },
+    ) => {
       order.push('create');
       return makeSession(
-        input.files.map((f) => ({ id: f.fileId, name: f.name, sizeBytes: f.sizeBytes })),
+        input.files.map((f) => ({
+          id: f.fileId,
+          name: f.name,
+          sizeBytes: f.sizeBytes,
+        })),
       );
     },
   );
@@ -173,7 +191,9 @@ it('uploads in order: create session, PUT each file, complete each file, then on
   expect(order.some((entry) => entry.startsWith('complete:'))).toBe(true);
   const createIndex = order.indexOf('create');
   const putIndex = order.findIndex((entry) => entry.startsWith('put:'));
-  const completeIndex = order.findIndex((entry) => entry.startsWith('complete:'));
+  const completeIndex = order.findIndex((entry) =>
+    entry.startsWith('complete:'),
+  );
   expect(createIndex).toBeLessThan(putIndex);
   expect(putIndex).toBeLessThan(completeIndex);
   // The PUT targets the presigned URL from the session, not an app route.
@@ -262,17 +282,13 @@ it('a duplicate name offers Keep both or Upload as new version', async () => {
         projectId={projectId}
         open
         onOpenChange={() => undefined}
-        documents={[
-          { id: existingDocumentId, displayName: 'contract.pdf' },
-        ]}
+        documents={[{ id: existingDocumentId, displayName: 'contract.pdf' }]}
         uploader={async () => undefined}
       />,
     ),
   );
   dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(() =>
-    /keep both/i.test(document.body.textContent ?? ''),
-  );
+  await settleUntil(() => /keep both/i.test(document.body.textContent ?? ''));
   const buttons = dialogButtons();
   const labels = buttons.map((el) => el.textContent?.trim());
   expect(labels).toContain('Keep both');
@@ -303,7 +319,9 @@ it('Keep both sends duplicateAction keep_both in the manifest', async () => {
     new MouseEvent('click', { bubbles: true, cancelable: true }),
   );
   await settleUntil(
-    () => (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls.length > 0,
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   const input = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
     .calls[0]![1] as {
@@ -337,7 +355,9 @@ it('Upload as new version sends the target document in the manifest', async () =
     new MouseEvent('click', { bubbles: true, cancelable: true }),
   );
   await settleUntil(
-    () => (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls.length > 0,
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   const input = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
     .calls[0]![1] as {
@@ -367,7 +387,9 @@ it('closing mid-upload cancels the session', async () => {
   );
   dropFiles(view, [pdfFile('contract.pdf', 128)]);
   await settleUntil(
-    () => (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls.length > 0,
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   // Close via the dialog's cancel/close button.
   const close = dialogButtons().find((el) =>
@@ -378,7 +400,9 @@ it('closing mid-upload cancels the session', async () => {
     new MouseEvent('click', { bubbles: true, cancelable: true }),
   );
   await settleUntil(
-    () => (client.cancelUploadSession as ReturnType<typeof vi.fn>).mock.calls.length > 0,
+    () =>
+      (client.cancelUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   expect(client.cancelUploadSession).toHaveBeenCalledWith(projectId, sessionId);
   await view.unmount();
@@ -398,9 +422,8 @@ it('the picker input accepts only pdf and docx and is keyboard reachable', async
       />,
     ),
   );
-  const input = document.body.querySelector<HTMLInputElement>(
-    'input[type="file"]',
-  );
+  const input =
+    document.body.querySelector<HTMLInputElement>('input[type="file"]');
   expect(input, 'a file input exists').toBeTruthy();
   expect(input!.accept).toMatch(/\.pdf/);
   expect(input!.accept).toMatch(/\.docx/);

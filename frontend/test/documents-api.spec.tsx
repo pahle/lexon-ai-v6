@@ -4,10 +4,7 @@
 // download URL builder. Wire shapes are validated against the shared
 // contracts — a malformed page is an error, never a silent empty table.
 import { afterEach, expect, it, vi } from 'vitest';
-import type {
-  DocumentPage,
-  DocumentUploadSession,
-} from '@lexon/contracts';
+import type { DocumentPage, DocumentUploadSession } from '@lexon/contracts';
 import { createDocumentsClient } from '../src/lib/documents-api';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
@@ -59,9 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function stubFetch(
-  handler: (url: string, init?: RequestInit) => Response,
-) {
+function stubFetch(handler: (url: string, init?: RequestInit) => Response) {
   const fetch = vi.fn((url: unknown, init?: RequestInit) =>
     Promise.resolve(handler(String(url), init)),
   );
@@ -80,7 +75,9 @@ function json(body: unknown, init?: { status?: number; etag?: string }) {
 }
 
 it('enforces the same-origin baseUrl discipline', () => {
-  expect(() => createDocumentsClient({ baseUrl: 'https://evil.test' })).toThrow();
+  expect(() =>
+    createDocumentsClient({ baseUrl: 'https://evil.test' }),
+  ).toThrow();
   expect(() => createDocumentsClient({ baseUrl: '//evil.test' })).toThrow();
 });
 
@@ -102,8 +99,7 @@ it('lists with query parameters and returns the page with its ETag', async () =>
 
 it('sends If-None-Match when known and answers notModified on 304', async () => {
   stubFetch(
-    () =>
-      new Response(null, { status: 304, headers: { etag: 'W/"lp.1"' } }),
+    () => new Response(null, { status: 304, headers: { etag: 'W/"lp.1"' } }),
   );
   const client = createDocumentsClient({ baseUrl: '/api' });
   const result = await client.list(projectId, {}, { ifNoneMatch: 'W/"lp.1"' });

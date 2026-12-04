@@ -37,10 +37,12 @@ import {
 import type { DocumentsApi } from '@/lib/documents-api';
 import { DocumentStatus } from './document-status';
 import { useDocumentPolling } from './use-document-polling';
+import { UploadDialog } from './upload-dialog';
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
 }
 
@@ -63,9 +65,9 @@ export const DocumentsCard: FC<{
   client: DocumentsApi;
   projectId: string;
   access: DocumentAccess;
-  onUpload?: () => void;
-}> = ({ client, projectId, access, onUpload }) => {
+}> = ({ client, projectId, access }) => {
   const { page, loading, invalidate } = useDocumentPolling(client, projectId);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
   const [renaming, setRenaming] = useState<DocumentSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -193,7 +195,10 @@ export const DocumentsCard: FC<{
             header: 'Actions',
             hideHeader: true,
             cell: (row: DocumentSummary) => (
-              <RowMenu items={menuItems(row)} label={`Actions for ${row.displayName}`} />
+              <RowMenu
+                items={menuItems(row)}
+                label={`Actions for ${row.displayName}`}
+              />
             ),
           } satisfies DataColumn<DocumentSummary>,
         ]
@@ -212,7 +217,7 @@ export const DocumentsCard: FC<{
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => onUpload?.()}
+            onClick={() => setUploadOpen(true)}
           >
             <UploadIcon className="size-3.5" aria-hidden />
             Upload
@@ -230,11 +235,7 @@ export const DocumentsCard: FC<{
           </p>
         </div>
       ) : (
-        <DataTable
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-        />
+        <DataTable columns={columns} rows={rows} getRowId={(row) => row.id} />
       )}
       <Dialog
         open={renaming !== null}
@@ -311,6 +312,20 @@ export const DocumentsCard: FC<{
               invalidate();
             })
             .finally(() => setDeletePending(false));
+        }}
+      />
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        documents={rows.map((row) => ({
+          id: row.id,
+          displayName: row.displayName,
+        }))}
+        onComplete={() => {
+          invalidate();
+          setUploadOpen(false);
         }}
       />
     </DataTableCard>

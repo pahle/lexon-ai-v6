@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,6 +19,8 @@ import type {
   ProjectChatItem,
   ProjectDetail,
 } from '@/lib/matters-api';
+import { createDocumentsClient, type DocumentsApi } from '@/lib/documents-api';
+import { DocumentsCard } from '@/components/matters/documents/documents-card';
 import {
   ConfirmDialog,
   DataStates,
@@ -80,6 +82,7 @@ export function MatterPage({
   scope,
   projectId,
   chatClient,
+  documentsClient: documentsClientProp,
   orgRole,
   teamWorkspace = true,
 }: {
@@ -87,10 +90,15 @@ export function MatterPage({
   scope: ChatQueryScope;
   projectId: string;
   chatClient?: ChatApi;
+  documentsClient?: DocumentsApi;
   orgRole?: OrgRole;
   teamWorkspace?: boolean;
 }) {
   const router = useRouter();
+  const documentsClient = useMemo(
+    () => documentsClientProp ?? createDocumentsClient({ baseUrl: '/api' }),
+    [documentsClientProp],
+  );
   const queryClient = useQueryClient();
   const [membersOpen, setMembersOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -278,6 +286,11 @@ export function MatterPage({
           className="order-1 md:order-2"
         />
       </div>
+      <DocumentsCard
+        client={documentsClient}
+        projectId={projectId}
+        access={detail.myRole}
+      />
       <MembersDialog
         client={client}
         scope={scope}

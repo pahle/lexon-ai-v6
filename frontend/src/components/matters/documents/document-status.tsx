@@ -44,8 +44,7 @@ export const DocumentStatus: FC<{
   stage: DocumentStage | null;
   reasonCode: DocumentReasonCode | null;
 }> = ({ status, stage, reasonCode }) => {
-  if (status === 'ready')
-    return <span className="text-foreground">Ready</span>;
+  if (status === 'ready') return <span className="text-foreground">Ready</span>;
   if (status === 'blocked')
     return (
       <span className="text-destructive inline-flex items-center gap-1.5">
@@ -56,7 +55,8 @@ export const DocumentStatus: FC<{
   if (status === 'failed')
     return (
       <span className="text-destructive">
-        Failed — {(reasonCode && REASON_LABEL[reasonCode]) ?? 'processing error'}
+        Failed —{' '}
+        {(reasonCode && REASON_LABEL[reasonCode]) ?? 'processing error'}
       </span>
     );
   const label =

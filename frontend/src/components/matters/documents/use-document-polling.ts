@@ -24,8 +24,7 @@ function hasNonTerminalRow(page: DocumentPage | null): boolean {
   if (!page) return false;
   return page.items.some(
     (item) =>
-      item.currentVersion !== null &&
-      !TERMINAL.has(item.currentVersion.status),
+      item.currentVersion !== null && !TERMINAL.has(item.currentVersion.status),
   );
 }
 

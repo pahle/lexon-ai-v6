@@ -44,7 +44,9 @@ function accepts(file: File): boolean {
   return lower.endsWith('.pdf') || lower.endsWith('.docx');
 }
 
-function mediaTypeOf(file: File):
+function mediaTypeOf(
+  file: File,
+):
   | 'application/pdf'
   | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' {
   if (MEDIA_TYPES.has(file.type))
@@ -121,7 +123,8 @@ function validate(
 ): string | null {
   if (!accepts(file)) return 'Unsupported type — PDF or DOCX only';
   if (file.size > FILE_SIZE_MAX) return 'Over the size limit of 50 MB per file';
-  if (acceptedCount >= FILE_COUNT_MAX) return 'Over the limit of 20 files per batch';
+  if (acceptedCount >= FILE_COUNT_MAX)
+    return 'Over the limit of 20 files per batch';
   if (acceptedBytes + file.size > BATCH_SIZE_MAX)
     return 'Over the batch limit of 500 MB';
   return null;
@@ -161,7 +164,9 @@ export const UploadDialog: FC<{
 
   const close = useCallback(() => {
     if (sessionId !== null && !finished) {
-      void client.cancelUploadSession(projectId, sessionId).catch(() => undefined);
+      void client
+        .cancelUploadSession(projectId, sessionId)
+        .catch(() => undefined);
     }
     reset();
     onOpenChange(false);
@@ -171,7 +176,9 @@ export const UploadDialog: FC<{
     (files: File[]) => {
       setEntries((current) => {
         const next = [...current];
-        let acceptedCount = next.filter((entry) => entry.state !== 'refused').length;
+        let acceptedCount = next.filter(
+          (entry) => entry.state !== 'refused',
+        ).length;
         let acceptedBytes = next
           .filter((entry) => entry.state !== 'refused')
           .reduce((total, entry) => total + entry.file.size, 0);
@@ -290,14 +297,25 @@ export const UploadDialog: FC<{
         setUploading(false);
         setEntries((current) =>
           current.map((item) =>
-            item.state === 'uploading' || item.state === 'completing' || item.state === 'queued'
+            item.state === 'uploading' ||
+            item.state === 'completing' ||
+            item.state === 'queued'
               ? { ...item, state: 'error' }
               : item,
           ),
         );
       }
     })();
-  }, [entries, open, uploading, finished, client, projectId, uploader, onComplete]);
+  }, [
+    entries,
+    open,
+    uploading,
+    finished,
+    client,
+    projectId,
+    uploader,
+    onComplete,
+  ]);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
@@ -329,10 +347,11 @@ export const UploadDialog: FC<{
           onDrop={onDrop}
           onDragOver={(event) => event.preventDefault()}
         >
-          <UploadCloudIcon className="text-muted-foreground size-6" aria-hidden />
-          <p className="text-muted-foreground text-sm">
-            Drop files here or
-          </p>
+          <UploadCloudIcon
+            className="text-muted-foreground size-6"
+            aria-hidden
+          />
+          <p className="text-muted-foreground text-sm">Drop files here or</p>
           <Button
             type="button"
             size="sm"
@@ -360,19 +379,31 @@ export const UploadDialog: FC<{
             {entries.map((entry) => (
               <li key={entry.key} className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <FileIcon className="text-muted-foreground size-4" aria-hidden />
-                  <span className="flex-1 truncate text-sm">{entry.file.name}</span>
+                  <FileIcon
+                    className="text-muted-foreground size-4"
+                    aria-hidden
+                  />
+                  <span className="flex-1 truncate text-sm">
+                    {entry.file.name}
+                  </span>
                   {entry.state === 'refused' && (
-                    <span className="text-destructive text-xs">{entry.refusal}</span>
+                    <span className="text-destructive text-xs">
+                      {entry.refusal}
+                    </span>
                   )}
                   {entry.state === 'error' && (
-                    <span className="text-destructive text-xs">Upload failed</span>
+                    <span className="text-destructive text-xs">
+                      Upload failed
+                    </span>
                   )}
                   {entry.state === 'done' && (
-                    <span className="text-muted-foreground text-xs">Uploaded</span>
+                    <span className="text-muted-foreground text-xs">
+                      Uploaded
+                    </span>
                   )}
                 </div>
-                {(entry.state === 'uploading' || entry.state === 'completing') && (
+                {(entry.state === 'uploading' ||
+                  entry.state === 'completing') && (
                   <progress
                     role="progressbar"
                     aria-label={`Upload progress for ${entry.file.name}`}
@@ -398,7 +429,9 @@ export const UploadDialog: FC<{
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => resolveChoice(entry.key, 'upload_as_new_version')}
+                      onClick={() =>
+                        resolveChoice(entry.key, 'upload_as_new_version')
+                      }
                     >
                       Upload as new version
                     </Button>

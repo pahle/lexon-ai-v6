@@ -36,7 +36,10 @@ export interface DocumentsApi {
     input: DocumentListInput,
     options?: { ifNoneMatch?: string; signal?: AbortSignal },
   ): Promise<DocumentListResult>;
-  detail(projectId: string, documentId: string): Promise<contracts.DocumentSummary>;
+  detail(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.DocumentSummary>;
   versions(
     projectId: string,
     documentId: string,
