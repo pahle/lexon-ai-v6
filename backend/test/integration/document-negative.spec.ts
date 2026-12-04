@@ -563,6 +563,19 @@ test('audit payloads never contain file names, object keys, or checksums', async
       `${h.origin}/api/projects/${s.projectId}/upload-sessions/${sess.id}/files/${sess.files[0]!.id}/complete`,
       { method: 'POST', headers: h.jsonHeaders(s.owner.cookieHeaders) },
     );
+    // Rotate the org key so document.kek_rewrapped.v1 joins the audited
+    // set — the grep must prove it carries ids only, never key ids or
+    // material either.
+    const rewrapPools = createPlatformPools(services);
+    try {
+      const keys = createOrganizationKeyProvider({
+        activeKekKid: 'test-v1',
+        resolveKek: () => new Uint8Array(32).fill(9),
+      });
+      await keys.rewrapAll(rewrapPools.migrator, s.team.id, 'test-v2');
+    } finally {
+      await rewrapPools.close();
+    }
     // Serialize every document audit row for the org and grep the payload.
     const pools = createPlatformPools(services);
     try {
@@ -579,6 +592,10 @@ test('audit payloads never contain file names, object keys, or checksums', async
       expect(serialized).not.toContain('quarantine/');
       expect(serialized).not.toContain('active/');
       expect(serialized).not.toContain(sha256hex(pdfBytes));
+      // Key-encryption-key ids are key metadata, not admissible audit
+      // payload — the rewrap event must carry the dek id only.
+      expect(serialized).not.toContain('test-v1');
+      expect(serialized).not.toContain('test-v2');
     } finally {
       await pools.close();
     }

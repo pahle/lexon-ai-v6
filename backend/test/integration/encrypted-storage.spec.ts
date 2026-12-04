@@ -287,6 +287,20 @@ test('rewrap rotates only the wrapping and old ciphertext still decrypts', async
       'k2',
     );
     expect(rotated).toBe(1);
+    // Audit: exactly one ids-only document.kek_rewrapped.v1 event for the
+    // org — success outcome, dek id metadata, no keys/material/counts beyond
+    // the ids the contract allows.
+    const audit = await pools.migrator.query(
+      `SELECT type, outcome, org_id, actor_user_id, metadata
+       FROM ops.audit_events WHERE type='document.kek_rewrapped.v1' AND org_id=$1`,
+      [scenario.orgId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]!.outcome).toBe('success');
+    expect(audit.rows[0]!.actor_user_id).toBeNull();
+    expect(audit.rows[0]!.metadata).toEqual({ dekId: dek.dekId });
+    expect(JSON.stringify(audit.rows[0]!.metadata)).not.toContain('k1');
+    expect(JSON.stringify(audit.rows[0]!.metadata)).not.toContain('k2');
     // Post-commit, the row shows exactly the rotation and nothing else.
     const row = await pools.migrator.query(
       'SELECT kek_kid, dek_id FROM app.organization_keys WHERE org_id = $1',
@@ -434,6 +448,78 @@ test('lexon_app cannot UPDATE or DELETE organization_keys rows', async ({
           expect(refusal?.code).toBe('42501');
         },
       );
+  } finally {
+    await pools.close();
+  }
+});
+
+test('a failed rewrap rolls back with no audit event', async ({ services }) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    await withAppTenantSession(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (tx) => {
+        const keys = createOrganizationKeyProvider({
+          activeKekKid: 'k1',
+          resolveKek,
+        });
+        await keys.getOrCreateDek(tx, scenario.orgId);
+      },
+    );
+    // Force a failure inside the same transaction as the rewrap: run both
+    // under one client, raise after, roll back — the audit row must roll
+    // back with the rewrap.
+    const client = await pools.migrator.connect();
+    try {
+      await client.query('BEGIN');
+      const keysOps = createOrganizationKeyProvider({
+        activeKekKid: 'k1',
+        resolveKek,
+      });
+      await keysOps.rewrapAll(client, scenario.orgId, 'k2');
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+    const audit = await pools.migrator.query(
+      `SELECT count(*)::int AS n FROM ops.audit_events
+       WHERE type='document.kek_rewrapped.v1' AND org_id=$1`,
+      [scenario.orgId],
+    );
+    expect(audit.rows[0]!.n).toBe(0);
+    // And the key row itself is untouched — still wrapped under k1.
+    const row = await pools.migrator.query(
+      'SELECT kek_kid FROM app.organization_keys WHERE org_id=$1',
+      [scenario.orgId],
+    );
+    expect(row.rows[0]!.kek_kid).toBe('k1');
+  } finally {
+    await pools.close();
+  }
+});
+
+test('rewrap of an org with no key emits nothing', async ({ services }) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const keysOps = createOrganizationKeyProvider({
+      activeKekKid: 'k1',
+      resolveKek,
+    });
+    const rotated = await keysOps.rewrapAll(
+      pools.migrator,
+      scenario.orgId,
+      'k2',
+    );
+    expect(rotated).toBe(0);
+    const audit = await pools.migrator.query(
+      `SELECT count(*)::int AS n FROM ops.audit_events
+       WHERE type='document.kek_rewrapped.v1' AND org_id=$1`,
+      [scenario.orgId],
+    );
+    expect(audit.rows[0]!.n).toBe(0);
   } finally {
     await pools.close();
   }

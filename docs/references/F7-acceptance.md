@@ -376,7 +376,7 @@ Audit emitters added beyond the pre-existing five (uploaded, upload_refused, dow
 - `document.version_created.v1` — emitted in the upload completion path.
 - `document.blocked.v1` / `document.processing_failed.v1` — emitted inside the SQL processing definers recreated by migration 0063 (the machine processing context cannot see JOINed rows through RLS, so TypeScript-side emission silently no-ops; in-SQL emission is the honest choke point). Rewind restores the pre-0063 (0053) definer bodies so forward replay converges — the project_delete precedent.
 - `document.dek_created.v1` — emitted at the org-DEK creation site in the pipeline activation path (machine-driven, no actor, metadata carries the dek id only).
-- `document.kek_rewrapped.v1` — **not emitted: no production caller exists.** Key rotation (`rewrapAll`) is only exercised in `encrypted-storage.spec.ts`; the platform rotation operation that would invoke it is unbuilt. Emission lands with the rotation feature; recorded here honestly rather than fabricating a caller.
+- `document.kek_rewrapped.v1` — emitted inside `rewrapAll` in the same transaction as the rewrap (reviewer ruling 2026-12-04: the operation exists and the brief requires its audit). One ids-only event per org — metadata carries the dek id only, never key ids or material; a rolled-back rotation leaves no row; a no-key org emits nothing. Proven in `encrypted-storage.spec.ts` 8/8 and covered by the audit-payload grep.
 
 Negative/security matrix (`backend/test/integration/document-negative.spec.ts`, 7/7 green):
 

@@ -191,6 +191,19 @@ export function createOrganizationKeyProvider(
          WHERE org_id=$1 AND dek_id=$2 AND destroyed_at IS NULL`,
         [orgId, existing.dek_id, newKekKid, Buffer.from(wrapped)],
       );
+      if ((updated.rowCount ?? 0) > 0) {
+        // document.kek_rewrapped.v1 — same transaction as the rewrap, so a
+        // rolled-back rotation leaves no audit row. Operator operation: no
+        // actor. Metadata carries the dek id only — never key material,
+        // never even the key ids, which the ids/counts-only contract does
+        // not admit for key events.
+        await ops.query(
+          `INSERT INTO ops.audit_events
+           (event_id,version,type,occurred_at,outcome,org_id,metadata)
+           VALUES ($1,1,'document.kek_rewrapped.v1',clock_timestamp(),'success',$2,$3)`,
+          [randomUUID(), orgId, JSON.stringify({ dekId: existing.dek_id })],
+        );
+      }
       return updated.rowCount ?? 0;
     },
     async destroyDekForTest(ops, orgId) {
