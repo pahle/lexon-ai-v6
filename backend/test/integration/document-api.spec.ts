@@ -363,9 +363,10 @@ test('list paginates with stable cursors, sorts, searches, and answers 304 on un
     };
     expect(Array.isArray(page1.items)).toBe(true);
     expect(page1.items).toHaveLength(2);
-    // Default sort is by name ascending.
+    // M3/prototype-r19: default sort is uploaded descending — the newest
+    // upload heads the first page.
     expect(page1.items.map((row) => row.displayName)).toEqual([
-      'alpha.pdf',
+      'charlie.pdf',
       'bravo.pdf',
     ]);
     expect(typeof page1.pageInfo.nextCursor).toBe('string');
@@ -381,9 +382,21 @@ test('list paginates with stable cursors, sorts, searches, and answers 304 on un
       items: Array<{ displayName: string }>;
       pageInfo: { nextCursor: string | null };
     };
-    expect(page2.items.map((row) => row.displayName)).toEqual(['charlie.pdf']);
+    expect(page2.items.map((row) => row.displayName)).toEqual(['alpha.pdf']);
     expect(page2.pageInfo.nextCursor).toBeNull();
-    // Sort by uploaded date: newest first.
+    // Explicit name sort: alphabetical ascending.
+    const byName = await fetch(`${listUrl}?sort=name`, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    const namePage = (await byName.json()) as {
+      items: Array<{ displayName: string }>;
+    };
+    expect(namePage.items.map((row) => row.displayName)).toEqual([
+      'alpha.pdf',
+      'bravo.pdf',
+      'charlie.pdf',
+    ]);
+    // Explicit uploaded sort matches the default: newest first.
     const uploaded = await fetch(`${listUrl}?sort=uploaded`, {
       headers: h.jsonHeaders(owner.cookieHeaders),
     });
@@ -596,7 +609,7 @@ test('content sends the same attachment contract — never inline-renderable', a
   }
 });
 
-test('rename: owner/editor rename any document, extension fixed, audited; viewer denied 404', async ({
+test('rename: owner/editor rename any document, extension fixed, audited; viewer refusal is 403', async ({
   services,
 }) => {
   const h = await boot(services);
@@ -610,13 +623,13 @@ test('rename: owner/editor rename any document, extension fixed, audited; viewer
       displayName: 'before.pdf',
     });
     const url = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
-    // Viewer can never rename.
+    // M1: the viewer sees the document, so the refusal is 403.
     const viewerTry = await fetch(url, {
       method: 'PATCH',
       headers: h.jsonHeaders(viewer.cookieHeaders),
       body: JSON.stringify({ displayName: 'viewer.pdf' }),
     });
-    expect(viewerTry.status).toBe(404);
+    expect(viewerTry.status).toBe(403);
     // Editor renames even the owner's upload.
     const editorRename = await fetch(url, {
       method: 'PATCH',
@@ -722,13 +735,13 @@ test('retry: failed versions resume at their failed stage, blocked can never ret
     } finally {
       await pools.close();
     }
-    // Viewer can never retry.
+    // M1: the viewer sees the document, so the refusal is 403.
     const viewerTry = await fetch(retryUrl, {
       method: 'POST',
       headers: h.jsonHeaders(viewer.cookieHeaders),
       body: JSON.stringify({}),
     });
-    expect(viewerTry.status).toBe(404);
+    expect(viewerTry.status).toBe(403);
     // Owner retries: the version re-enters at extracting with a fresh
     // attempt budget and the deterministic process job lands in the outbox.
     const retry = await fetch(retryUrl, {
@@ -1069,7 +1082,68 @@ test('owner, editor, and viewer all read list, detail, versions, and content pos
   }
 });
 
-test('delete authorization: owner deletes any, editor only own uploads, viewer never, denied gets 404', async ({
+test('role refusals: viewer write attempts answer ORG_FORBIDDEN 403 on rename, retry, and delete', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, viewer, outsider, projectId } = s;
+    const { documentId, versionId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'refusal.pdf',
+    });
+    // Viewer needs a failed version for a meaningful retry attempt — but the
+    // refusal must precede any state validation, so a ready version proves
+    // the role gate just as well.
+    const base = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
+    const rename = await fetch(base, {
+      method: 'PATCH',
+      headers: h.jsonHeaders(viewer.cookieHeaders),
+      body: JSON.stringify({ displayName: 'renamed.pdf' }),
+    });
+    expect(rename.status).toBe(403);
+    const retry = await fetch(`${base}/retry`, {
+      method: 'POST',
+      headers: h.jsonHeaders(viewer.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect(retry.status).toBe(403);
+    const deletion = await fetch(base, {
+      method: 'DELETE',
+      headers: h.jsonHeaders(viewer.cookieHeaders),
+    });
+    expect(deletion.status).toBe(403);
+    // The error envelope matches the upload-sessions refusal shape.
+    const refusal = (await deletion.json()) as Record<string, unknown>;
+    expect(JSON.stringify(refusal)).toContain('ORG_FORBIDDEN');
+    // Outsider on the same routes: identical 404 — no existence oracle.
+    const outsiderRename = await fetch(base, {
+      method: 'PATCH',
+      headers: h.jsonHeaders(outsider.cookieHeaders),
+      body: JSON.stringify({ displayName: 'renamed.pdf' }),
+    });
+    expect(outsiderRename.status).toBe(404);
+    const outsiderRetry = await fetch(`${base}/retry`, {
+      method: 'POST',
+      headers: h.jsonHeaders(outsider.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect(outsiderRetry.status).toBe(404);
+    const outsiderDelete = await fetch(base, {
+      method: 'DELETE',
+      headers: h.jsonHeaders(outsider.cookieHeaders),
+    });
+    expect(outsiderDelete.status).toBe(404);
+    void versionId;
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('delete authorization: owner deletes any, editor only own uploads, visible member refusal is 403, invisible is 404', async ({
   services,
 }) => {
   const h = await boot(services);
@@ -1099,12 +1173,15 @@ test('delete authorization: owner deletes any, editor only own uploads, viewer n
       `${h.origin}/api/projects/${projectId}/documents/${ownerDoc}`,
       { method: 'DELETE', headers: h.jsonHeaders(editor.cookieHeaders) },
     );
-    expect(editorDenied.status).toBe(404);
+    // M1: a member who can SEE the document but lacks the right learns
+    // nothing new — the refusal is the same ORG_FORBIDDEN 403 upload
+    // sessions answer. Absent/non-member/denied stay identical 404.
+    expect(editorDenied.status).toBe(403);
     const viewerDenied = await fetch(
       `${h.origin}/api/projects/${projectId}/documents/${ownerDoc}`,
       { method: 'DELETE', headers: h.jsonHeaders(viewer.cookieHeaders) },
     );
-    expect(viewerDenied.status).toBe(404);
+    expect(viewerDenied.status).toBe(403);
     const outsiderDenied = await fetch(
       `${h.origin}/api/projects/${projectId}/documents/${ownerDoc}`,
       { method: 'DELETE', headers: h.jsonHeaders(outsider.cookieHeaders) },

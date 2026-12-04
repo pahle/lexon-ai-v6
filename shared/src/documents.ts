@@ -180,7 +180,9 @@ export type DocumentDetail = z.infer<typeof DocumentDetailSchema>;
 
 export const DocumentListQuerySchema = z.strictObject({
   query: z.string().min(1).max(240).optional(),
-  sort: z.enum(['name', 'uploaded']).optional(),
+  // M3/prototype-r19: the documents table sorts uploaded-descending by
+  // default; name is the explicit alphabetical alternative.
+  sort: z.enum(['name', 'uploaded']).optional().default('uploaded'),
   cursor: z.string().min(1).max(256).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 });

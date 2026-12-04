@@ -319,13 +319,15 @@ export class DocumentRepository {
   async composeDelete(
     tx: TenantSession,
     input: { documentId: string },
-  ): Promise<boolean> {
+  ): Promise<'deleted' | 'not_found' | 'forbidden'> {
     const { client, ctx } = requireSession(tx);
-    if (!ctx.userId) return false;
-    const result = await client.query<{ deleted: boolean }>(
+    if (!ctx.userId) return 'not_found';
+    const result = await client.query<{ deleted: string }>(
       'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
       [ctx.orgId, ctx.userId, input.documentId],
     );
-    return result.rows[0]?.deleted === true;
+    const outcome = result.rows[0]?.deleted;
+    if (outcome === 'deleted' || outcome === 'forbidden') return outcome;
+    return 'not_found';
   }
 }

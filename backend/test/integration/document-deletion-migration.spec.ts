@@ -230,7 +230,7 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
           [scenario.orgId, userId, documentId],
         );
         await lane.query('COMMIT');
-        return result.rows[0]?.r as boolean;
+        return result.rows[0]?.r as string;
       } catch (error) {
         await lane.query('ROLLBACK').catch(() => undefined);
         throw error;
@@ -248,17 +248,19 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
       return rows.rows[0] as { tombstoned: boolean; work: number };
     };
 
-    // Viewer never deletes — false collapse, row untouched, no work row.
+    // M1: the viewer sees the document — forbidden, row untouched, no
+    // work row.
     const viewerTarget = (await seedDocument(pools, scenario)).documentId;
-    expect(await callAs(scenario.users.viewer, viewerTarget)).toBe(false);
+    expect(await callAs(scenario.users.viewer, viewerTarget)).toBe('forbidden');
     expect(await state(viewerTarget)).toMatchObject({
       tombstoned: false,
       work: 0,
     });
 
-    // Editor deletes only own uploads — someone else's upload collapses false.
+    // Editor deletes only own uploads — someone else's upload is visible,
+    // so the refusal is forbidden rather than the invisible collapse.
     const ownerUpload = (await seedDocument(pools, scenario)).documentId;
-    expect(await callAs(scenario.users.editor, ownerUpload)).toBe(false);
+    expect(await callAs(scenario.users.editor, ownerUpload)).toBe('forbidden');
     expect(await state(ownerUpload)).toMatchObject({
       tombstoned: false,
       work: 0,
@@ -292,7 +294,7 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
         scenario.users.editor,
       ],
     );
-    expect(await callAs(scenario.users.editor, editorUploadId)).toBe(true);
+    expect(await callAs(scenario.users.editor, editorUploadId)).toBe('deleted');
     expect(await state(editorUploadId)).toMatchObject({
       tombstoned: true,
       work: 1,
@@ -305,8 +307,10 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
       'org/editor/v1.pdf',
     );
 
-    // Re-entry collapses false — no duplicate work row.
-    expect(await callAs(scenario.users.editor, editorUploadId)).toBe(false);
+    // Re-entry collapses to not_found — no duplicate work row.
+    expect(await callAs(scenario.users.editor, editorUploadId)).toBe(
+      'not_found',
+    );
     expect(await state(editorUploadId)).toMatchObject({
       tombstoned: true,
       work: 1,
@@ -314,14 +318,14 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
 
     // Owner deletes any upload, including the editor's and their own.
     const ownerTarget = (await seedDocument(pools, scenario)).documentId;
-    expect(await callAs(scenario.users.owner, ownerTarget)).toBe(true);
+    expect(await callAs(scenario.users.owner, ownerTarget)).toBe('deleted');
     expect(await state(ownerTarget)).toMatchObject({
       tombstoned: true,
       work: 1,
     });
 
-    // Absent documents collapse false identically.
-    expect(await callAs(scenario.users.owner, randomUUID())).toBe(false);
+    // Absent documents collapse to not_found identically.
+    expect(await callAs(scenario.users.owner, randomUUID())).toBe('not_found');
 
     // Tenant-context spoofing collapses false: the inputs must match the
     // bound session claims — mirrored from the chat definer posture.
@@ -339,7 +343,7 @@ test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomical
         [scenario.orgId, scenario.users.editor, ownerUpload],
       );
       await lane.query('ROLLBACK');
-      expect(spoofed.rows[0]?.r).toBe(false);
+      expect(spoofed.rows[0]?.r).toBe('not_found');
     } finally {
       await lane.end().catch(() => undefined);
     }
@@ -383,5 +387,57 @@ test('migration 0060 rewind drops the cleanup definers and replays forward', asy
     }
   } finally {
     await cloned.drop();
+  }
+});
+
+test('cleanup_finish refuses a live document and one without a work row', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    // Case 1: live document, no work row — finish must touch nothing.
+    const liveResult = await pools.migrator.query(
+      'SELECT ops.document_cleanup_finish($1,$2) AS ok',
+      [scenario.orgId, documentId],
+    );
+    expect(liveResult.rows[0].ok).toBe(false);
+    const intact = await pools.migrator.query(
+      `SELECT (SELECT count(*)::int FROM app.documents WHERE org_id=$1 AND id=$2) AS documents,
+              (SELECT count(*)::int FROM app.document_versions WHERE org_id=$1 AND document_id=$2) AS versions`,
+      [scenario.orgId, documentId],
+    );
+    expect(intact.rows[0].documents).toBe(1);
+    expect(intact.rows[0].versions).toBe(1);
+    // Case 2: work row exists but the document is NOT tombstoned — still a
+    // refusal: the precondition is both lanes together.
+    await pools.migrator.query(
+      `INSERT INTO app.document_deletion_work(org_id,document_id,object_keys)
+       VALUES ($1,$2,'[]'::jsonb) ON CONFLICT DO NOTHING`,
+      [scenario.orgId, documentId],
+    );
+    const untombstoned = await pools.migrator.query(
+      'SELECT ops.document_cleanup_finish($1,$2) AS ok',
+      [scenario.orgId, documentId],
+    );
+    expect(untombstoned.rows[0].ok).toBe(false);
+    const stillIntact = await pools.migrator.query(
+      `SELECT count(*)::int AS n FROM app.documents WHERE org_id=$1 AND id=$2`,
+      [scenario.orgId, documentId],
+    );
+    expect(stillIntact.rows[0].n).toBe(1);
+    // Case 3: tombstoned plus work row — the legitimate path converges.
+    await pools.migrator.query(
+      'UPDATE app.documents SET deleted_at=clock_timestamp() WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, documentId],
+    );
+    const legitimate = await pools.migrator.query(
+      'SELECT ops.document_cleanup_finish($1,$2) AS ok',
+      [scenario.orgId, documentId],
+    );
+    expect(legitimate.rows[0].ok).toBe(true);
+  } finally {
+    await pools.close();
   }
 });

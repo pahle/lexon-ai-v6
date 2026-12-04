@@ -39,6 +39,18 @@ CREATE OR REPLACE FUNCTION ops.document_cleanup_finish(p_org uuid, p_document uu
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
+  -- M2 precondition discipline: the function is cross-tenant and granted to
+  -- lexon_app, so it must never hard-delete outside the legitimate sweep.
+  -- Without a work row there is nothing to converge — touch nothing.
+  PERFORM 1 FROM app.document_deletion_work
+    WHERE org_id=p_org AND document_id=p_document FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- Document/version rows may be hard-deleted only when the document is
+  -- absent (the project-delete cascade already wiped it) or tombstoned.
+  -- A live document is a refusal even when a work row exists.
+  PERFORM 1 FROM app.documents
+    WHERE org_id=p_org AND id=p_document AND deleted_at IS NULL;
+  IF FOUND THEN RETURN false; END IF;
   -- Called after the object purge: removes the work row and hard-deletes
   -- any surviving tombstone rows (standalone document deletion leaves the
   -- rows; project deletion already cascaded them). Re-entry is harmless.
@@ -155,9 +167,9 @@ GRANT EXECUTE ON FUNCTION ops.document_cleanup_finish(uuid,uuid) TO lexon_app;
 -- deleted_at — the row would become invisible to its own writer. The
 -- definer validates the tenant-context binding and the delete discipline
 -- internally, captures every object key, and lands tombstone plus work row
--- atomically. All denial shapes collapse to false identically: absent,
--- invisible, and forbidden are indistinguishable by design.
-CREATE FUNCTION ops.document_mark_deleted(input_org_id uuid,input_user_id uuid,input_document_id uuid) RETURNS boolean
+-- atomically. Absent and invisible collapse to not_found identically;
+-- a visible member without the right is forbidden (M1).
+CREATE FUNCTION ops.document_mark_deleted(input_org_id uuid,input_user_id uuid,input_document_id uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
 DECLARE
   context_org uuid; context_user uuid;
@@ -170,15 +182,18 @@ BEGIN
   IF context_org IS NULL OR context_user IS NULL OR input_document_id IS NULL
     OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
     OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
-    RETURN false;
+    RETURN 'not_found';
   END IF;
   SELECT * INTO locked_document FROM app.documents
     WHERE org_id=context_org AND id=input_document_id AND deleted_at IS NULL FOR UPDATE;
-  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT FOUND THEN RETURN 'not_found'; END IF;
   access:=ops.lexon_project_access(context_org,locked_document.project_id,context_user);
+  -- M1: invisible (none) collapses to not_found; a member who can see the
+  -- document but lacks the right is forbidden — distinct by design.
+  IF access='none' THEN RETURN 'not_found'; END IF;
   IF access='owner' THEN NULL;
   ELSIF access='editor' AND locked_document.uploaded_by_user_id=context_user THEN NULL;
-  ELSE RETURN false;
+  ELSE RETURN 'forbidden';
   END IF;
   SELECT COALESCE(jsonb_agg(key),'[]'::jsonb) INTO keys FROM (
     SELECT v.object_key AS key FROM app.document_versions v
@@ -194,7 +209,7 @@ BEGIN
     WHERE org_id=context_org AND id=input_document_id;
   INSERT INTO app.document_deletion_work (org_id,document_id,object_keys)
     VALUES (context_org,input_document_id,keys);
-  RETURN true;
+  RETURN 'deleted';
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.document_mark_deleted(uuid,uuid,uuid) FROM PUBLIC,lexon_auth,lexon_migrator;

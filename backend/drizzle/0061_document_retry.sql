@@ -28,8 +28,12 @@ BEGIN
     WHERE org_id=context_org AND id=input_document_id AND deleted_at IS NULL FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('result','not_found'); END IF;
   access:=ops.lexon_project_access(context_org,locked_document.project_id,context_user);
-  IF access NOT IN ('owner','editor') THEN
+  -- M1: invisible collapses; visible-without-right is forbidden.
+  IF access='none' THEN
     RETURN jsonb_build_object('result','not_found');
+  END IF;
+  IF access NOT IN ('owner','editor') THEN
+    RETURN jsonb_build_object('result','forbidden');
   END IF;
   target:=COALESCE(input_version_id,locked_document.current_version_id);
   IF target IS NULL THEN RETURN jsonb_build_object('result','not_found'); END IF;

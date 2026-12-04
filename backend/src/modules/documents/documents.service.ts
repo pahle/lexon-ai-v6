@@ -27,6 +27,7 @@ import {
 } from '../identity-access/index.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
+const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
 
 /** Document read/manage service. The identical-404 discipline is deliberate:
  * absent, cross-project, denied and tombstoned documents all surface the
@@ -129,7 +130,7 @@ export class DocumentsService {
       }
     | { notModified: true; etag: string }
   > {
-    const sort = input.sort ?? 'name';
+    const sort = input.sort ?? 'uploaded';
     const limit = input.limit ?? 50;
     const cursorRaw = input.cursor;
     const decoded =
@@ -426,12 +427,16 @@ export class DocumentsService {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        await this.#access(tx as never, ctx, projectId);
+        const access = await this.#access(tx as never, ctx, projectId);
         const row = await this.documents.documentInProject(tx, {
           projectId,
           documentId,
         });
         if (!row) throw notFound();
+        // M1: the document is visible to this member, so a write refusal is
+        // the same ORG_FORBIDDEN 403 upload sessions answer — never the
+        // invisible-collapse 404.
+        if (access.access === 'viewer') throw forbidden();
         const extensionOf = (name: string) => {
           const dot = name.lastIndexOf('.');
           return dot > 0 ? name.slice(dot) : '';
@@ -487,6 +492,7 @@ export class DocumentsService {
           ...(versionId !== undefined ? { versionId } : {}),
         });
         if (retried.result === 'not_found') throw notFound();
+        if (retried.result === 'forbidden') throw forbidden();
         if (retried.result === 'not_retryable')
           throw new IdentityError('CONFLICT', 409);
         await this.outbox.append(
@@ -506,7 +512,8 @@ export class DocumentsService {
   }
 
   /** Owner deletes any document; editor only documents they uploaded;
-   * viewer and everyone else get the identical 404. The composition —
+   * a visible member without the right is forbidden (M1); everyone else
+   * gets the identical 404. The composition —
    * tombstone plus the deletion work row — lands atomically in the caller's
    * tenant transaction; asynchronous convergence is the sweeper's job. */
   async delete(
@@ -526,9 +533,10 @@ export class DocumentsService {
         const mayDelete =
           access.access === 'owner' ||
           (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
-        if (!mayDelete) throw notFound();
+        if (!mayDelete) throw forbidden();
         const composed = await this.documents.composeDelete(tx, { documentId });
-        if (!composed) throw notFound();
+        if (composed === 'forbidden') throw forbidden();
+        if (composed !== 'deleted') throw notFound();
         await this.outbox.append(
           tx,
           {
