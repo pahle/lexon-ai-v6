@@ -28,7 +28,9 @@ async function tryAcquireOnce(url: string): Promise<boolean> {
 
 async function measureRefusalWindow(
   url: string,
-  teardown: (client: Awaited<ReturnType<typeof openBackendClient>>) => Promise<void>,
+  teardown: (
+    client: Awaited<ReturnType<typeof openBackendClient>>,
+  ) => Promise<void>,
 ): Promise<{ refusedMs: number; reacquired: boolean }> {
   const holder = await openBackendClient(url);
   const acquired = await holder.query<{ acquired: boolean }>(
