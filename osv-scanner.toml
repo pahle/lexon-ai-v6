@@ -11,3 +11,15 @@ id = "GHSA-ghv9-86vm-4v8m"
 # rule on 2026-12-06; replace this entry with scoped pnpm overrides then.
 reason = "Windows-only batch-file command injection; Lexon is Linux-only and spawns no .bat/.cmd. Superseded by the cross-spawn 7.1.2 override once it passes the 7-day rule (2026-12-06)."
 effectiveUntil = 2026-12-07
+
+[[IgnoredVulns]]
+id = "GHSA-m6qr-m48x-3xhh"
+# cross-spawn 7.0.6 (same transitive paths as GHSA-ghv9-86vm-4v8m): argument
+# injection on Windows when cmd.exe quoting meets backslashes before a double
+# quote. Published 2026-12-04 — every branch scanned after ingestion fails
+# regardless of content. Windows-only like the sibling advisory: Lexon builds
+# and runs on Linux only and no code path spawns cmd.exe/.bat/.cmd. The fix
+# release 7.1.2 becomes eligible under the 7-day minimum-age rule on
+# 2026-12-06; replace this entry with the scoped pnpm override then.
+reason = "Windows-only cmd.exe argument injection; Lexon is Linux-only and spawns no cmd.exe/.bat/.cmd. Superseded by the cross-spawn 7.1.2 override once it passes the 7-day rule (2026-12-06)."
+effectiveUntil = 2026-12-07
