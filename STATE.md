@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 (T13):** #154 merged (24a91bb2, deferred-visual rule). #155 force-pushed by implementer (rule violation) -> chat-sse-load classification red (before..head = base delta). Ruling: no exception; normal merge commit + plain push; asked to list any other F7 force-pushes. T13 pipeline audit emission inside definers approved via NEW migration 0063 (DROP+CREATE), no edit-in-place of merged 0058/0060.
+
 **2026-12-04 (T12):** owner ruling: #154 visual baselines (matter-owner/viewer-desktop-light, r19 documents card) DEFERRED to task 15 owner approval packet; task PRs may merge with compose-e2e shard 2 red only on views changed by planned r19 features, each listed in F7-acceptance.md; #136 must be fully green; baselines only via visual_mode=update after owner approval. #155 t12 viewer reviewed OK. Milestone (b) moved to task 15 (captures live there per plan). Implementer on T13.
 
 **2026-12-04 (T11):** #153 merged (a1fa9123). #154 t11 (documents table + upload dialog) open. Decided: add uploadedByUserId + optional uploadedByName (ChatDetail.ownerName pattern, 'Former member' fallback) to DocumentSummary and DocumentVersionSummary; editor Delete only on own uploads; browser one-shot SHA-256 accepted with sequential hashing. Next wake: task 12 capture sheets.
