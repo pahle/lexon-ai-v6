@@ -103,8 +103,16 @@ export class ApiRootModule {
               },
               {
                 provide: DocumentsService,
-                inject: [TenantDatabase, StoragePort],
-                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                inject: [
+                  TenantDatabase,
+                  StoragePort,
+                  ...(auth?.port ? [OrganizationAuthPort] : []),
+                ],
+                useFactory: (
+                  database: TenantDatabase,
+                  storage: StoragePort,
+                  port?: OrganizationAuthPort,
+                ) =>
                   new DocumentsService(
                     database,
                     new DocumentRepository(),
@@ -113,6 +121,7 @@ export class ApiRootModule {
                       resolveKek: () => config.documentObjectKeys.kek,
                     }),
                     new EncryptedObjectStorage(storage),
+                    port,
                   ),
               },
             ]

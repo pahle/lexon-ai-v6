@@ -237,13 +237,16 @@ export const UploadDialog: FC<{
 
     void (async () => {
       try {
-        const manifests = await Promise.all(
-          queued.map(async (entry) => ({
+        // Sequential hashing per the bounded-memory rule: one file buffer
+        // in flight at a time — never 20 parallel digests of 50 MB files.
+        const manifests = [];
+        for (const entry of queued) {
+          manifests.push({
             entry,
             fileId: crypto.randomUUID(),
             sha256: await sha256Hex(entry.file),
-          })),
-        );
+          });
+        }
         const session = await client.createUploadSession(projectId, {
           files: manifests.map(({ entry, fileId, sha256 }) => ({
             fileId,

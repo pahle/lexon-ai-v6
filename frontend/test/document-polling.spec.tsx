@@ -38,9 +38,11 @@ function summary(
       createdAt: '2026-12-01T09:00:00.000Z',
       activatedAt: null,
       processedAt: null,
+      uploadedByUserId: '77777777-7777-4777-8777-777777777777',
     },
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-01T09:00:00.000Z',
+    uploadedByUserId: '77777777-7777-4777-8777-777777777777',
   };
 }
 

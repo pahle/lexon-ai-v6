@@ -481,3 +481,18 @@ reveals whether an invisible document exists; puts file names/content/keys into
 logs/audit; bypasses the F6 deny rule; allows viewer writes; weakens RLS;
 executes PDF JavaScript; uploads bytes through the API instead of direct-to-S3;
 or makes deletion reversible/user-visible after confirmation.
+
+## 14. Deviation log
+
+1. **Uploader identity on the document contracts (2026-12-04, reviewer
+   T11-R1).** The merged `DocumentSummary`/`DocumentVersionSummary` contracts
+   carried no uploader identity, but the brief and the revision-19 prototype
+   require the "Uploaded by" column and editor-may-delete-own-uploads UI
+   enforcement. Both schemas now carry `uploadedByUserId` (always) and
+   `uploadedByName` (optional — same shape, length rule, and departed-user
+   absence rule as `ChatDetail.ownerName`); the API resolves names in one
+   batch per page through the member directory outside the tenant
+   transaction, never per row. Browser SHA-256 is a single
+   `crypto.subtle.digest` over the ≤50 MB validated file buffer with
+   strictly sequential per-file hashing (webcrypto has no incremental
+   SHA-256; one buffer in flight satisfies the bounded-memory rule).

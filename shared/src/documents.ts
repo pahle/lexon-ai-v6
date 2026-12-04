@@ -152,6 +152,15 @@ export const DocumentVersionSummarySchema = z.strictObject({
   lowTextPages: z.array(z.number().int().positive()),
   language: z.string().nullable(),
   processingAttempts: z.number().int().nonnegative(),
+  // T11-R1: the uploader identity is always carried by id; the display
+  // name resolves only while the uploader is an org member — absent for a
+  // departed user, the UI falls back to "Former member" (ownerName rule).
+  uploadedByUserId: uuid,
+  uploadedByName: z
+    .string()
+    .min(1)
+    .refine((value) => Array.from(value).length <= 120)
+    .optional(),
   // K1: the original upload name is response-only data, never an audit or
   // index input.
   originalFileName: z.string().optional(),
@@ -170,6 +179,15 @@ export const DocumentSummarySchema = z.strictObject({
   versionCount: z.number().int().nonnegative(),
   // Null only while the first version has not been committed yet.
   currentVersion: DocumentVersionSummarySchema.nullable(),
+  // T11-R1: the uploader identity is always carried by id; the display
+  // name resolves only while the uploader is an org member — absent for a
+  // departed user, the UI falls back to "Former member" (ownerName rule).
+  uploadedByUserId: uuid,
+  uploadedByName: z
+    .string()
+    .min(1)
+    .refine((value) => Array.from(value).length <= 120)
+    .optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 });

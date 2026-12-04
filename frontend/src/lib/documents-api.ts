@@ -48,12 +48,12 @@ export interface DocumentsApi {
     projectId: string,
     documentId: string,
     input: contracts.DocumentRenameInput,
-  ): Promise<contracts.DocumentSummary>;
+  ): Promise<void>;
   retry(
     projectId: string,
     documentId: string,
     input: contracts.DocumentRetryInput,
-  ): Promise<contracts.DocumentSummary>;
+  ): Promise<void>;
   delete(projectId: string, documentId: string): Promise<void>;
   createUploadSession(
     projectId: string,
@@ -169,20 +169,22 @@ export function createDocumentsClient(
         `/projects/${id(projectId)}/documents/${id(documentId)}/versions`,
         contracts.DocumentVersionPageSchema,
       ),
-    rename: (projectId, documentId, input) =>
-      call(
+    rename: async (projectId, documentId, input) => {
+      await call(
         `/projects/${id(projectId)}/documents/${id(documentId)}`,
-        contracts.DocumentSummarySchema,
+        null,
         'PATCH',
         contracts.DocumentRenameInputSchema.parse(input),
-      ),
-    retry: (projectId, documentId, input) =>
-      call(
+      );
+    },
+    retry: async (projectId, documentId, input) => {
+      await call(
         `/projects/${id(projectId)}/documents/${id(documentId)}/retry`,
-        contracts.DocumentSummarySchema,
+        null,
         'POST',
         contracts.DocumentRetryInputSchema.parse(input),
-      ),
+      );
+    },
     delete: async (projectId, documentId) => {
       await call(
         `/projects/${id(projectId)}/documents/${id(documentId)}`,

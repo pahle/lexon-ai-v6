@@ -38,6 +38,7 @@ function version(
     createdAt: '2026-12-01T09:00:00.000Z',
     activatedAt: '2026-12-01T09:00:05.000Z',
     processedAt: '2026-12-01T09:00:05.000Z',
+    uploadedByUserId: '77777777-7777-4777-8777-777777777777',
     ...overrides,
   };
 }
@@ -54,6 +55,7 @@ function makeDocument(
     currentVersion,
     createdAt: '2026-12-01T09:00:00.000Z',
     updatedAt: '2026-12-01T09:00:05.000Z',
+    uploadedByUserId: '77777777-7777-4777-8777-777777777777',
     ...overrides,
   };
 }
@@ -308,5 +310,100 @@ it('the upload action is present for editors and owners', async () => {
     el.textContent?.trim(),
   );
   expect(buttons).toContain('Upload');
+  await view.unmount();
+});
+
+it('renders the Uploaded by column with the resolved member name', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({}), {
+        uploadedByUserId: '77777777-7777-4777-8777-777777777777',
+        uploadedByName: 'Rina Kusuma',
+      }),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(view.container.textContent).toContain('Rina Kusuma');
+  await view.unmount();
+});
+
+it('renders Former member when the uploader no longer resolves', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({}), {
+        uploadedByUserId: '77777777-7777-4777-8777-777777777777',
+        // uploadedByName absent — departed user per the contract rule.
+      }),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(view.container.textContent).toMatch(/former member/i);
+  await view.unmount();
+});
+
+it("an editor sees Delete on their own uploads but not on others'", async () => {
+  const own = '88888888-8888-4888-8888-888888888888';
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({}), {
+        id: docId,
+        displayName: 'mine.pdf',
+        uploadedByUserId: own,
+      }),
+      makeDocument(version({}), {
+        id: '99999999-9999-4999-8999-999999999999',
+        displayName: 'theirs.pdf',
+        uploadedByUserId: '77777777-7777-4777-8777-777777777777',
+      }),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard
+        client={client}
+        projectId={projectId}
+        access="editor"
+        userId={own}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('mine.pdf'));
+  const rows = [...view.container.querySelectorAll('tr')];
+  const mineRow = rows.find((row) => row.textContent?.includes('mine.pdf'))!;
+  const theirsRow = rows.find((row) =>
+    row.textContent?.includes('theirs.pdf'),
+  )!;
+  for (const [row, expectDelete] of [
+    [mineRow, true],
+    [theirsRow, false],
+  ] as const) {
+    const trigger = row.querySelector<HTMLElement>(
+      'button[aria-haspopup="menu"]',
+    )!;
+    trigger.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+    await settle();
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map(
+      (el) => el.textContent?.trim(),
+    );
+    if (expectDelete) expect(items).toContain('Delete');
+    else expect(items).not.toContain('Delete');
+    // Close the menu before the next row.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await settle();
+  }
   await view.unmount();
 });

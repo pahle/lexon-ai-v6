@@ -65,7 +65,8 @@ export const DocumentsCard: FC<{
   client: DocumentsApi;
   projectId: string;
   access: DocumentAccess;
-}> = ({ client, projectId, access }) => {
+  userId?: string;
+}> = ({ client, projectId, access, userId }) => {
   const { page, loading, invalidate } = useDocumentPolling(client, projectId);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
@@ -127,13 +128,23 @@ export const DocumentsCard: FC<{
         setRenaming(row);
       },
     });
-    items.push({
-      label: 'Delete',
-      icon: TrashIcon,
-      destructive: true,
-      separatorBefore: true,
-      onSelect: () => setDeleting(row),
-    });
+    // Delete authority mirrors the server's M1 rule: owners delete any
+    // document, editors only their own uploads — the wire carries the
+    // uploader identity so the menu never offers a doomed action. The
+    // server-side 403 stays authoritative.
+    const canDelete =
+      access === 'owner' ||
+      (access === 'editor' &&
+        userId !== undefined &&
+        row.uploadedByUserId === userId);
+    if (canDelete)
+      items.push({
+        label: 'Delete',
+        icon: TrashIcon,
+        destructive: true,
+        separatorBefore: true,
+        onSelect: () => setDeleting(row),
+      });
     return items;
   };
 
@@ -157,6 +168,12 @@ export const DocumentsCard: FC<{
       numeric: true,
       cell: (row) =>
         row.currentVersion ? formatSize(row.currentVersion.sizeBytes) : '—',
+      muted: true,
+    },
+    {
+      key: 'uploadedBy',
+      header: 'Uploaded by',
+      cell: (row) => row.uploadedByName ?? 'Former member',
       muted: true,
     },
     {

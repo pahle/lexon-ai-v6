@@ -290,6 +290,7 @@ export function MatterPage({
         client={documentsClient}
         projectId={projectId}
         access={detail.myRole}
+        userId={scope.userId}
       />
       <MembersDialog
         client={client}
