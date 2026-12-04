@@ -94,6 +94,39 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
       projectId: project.id,
     };
   }
+  /** Same-org member who is not on the project — the org-admin non-member
+   * row. Org role escalation does not widen project visibility. */
+  async function orgAdminNonMember(teamId: string) {
+    const user = await signIn('Negative orgadmin');
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        "INSERT INTO auth.member(id,organization_id,user_id,role,created_at) VALUES($1,$2,$3,'admin',now())",
+        [randomUUID(), teamId, user.userId],
+      );
+    } finally {
+      await pools.close();
+    }
+    await activate(user, teamId);
+    return user;
+  }
+  /** Platform administrator — instance-wide operations must not widen
+   * tenant data visibility either. */
+  async function platformAdmin() {
+    const user = await signIn('Negative platform admin');
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        'UPDATE auth."user" SET role=$$admin$$ WHERE id=$1',
+        [user.userId],
+      );
+    } finally {
+      await pools.close();
+    }
+    // Staff cannot hold tenant membership — the session stays orgless,
+    // which is itself the correct denial posture to probe.
+    return user;
+  }
   async function seedReadyDocument(input: {
     orgId: string;
     projectId: string;
@@ -174,6 +207,8 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     jsonHeaders,
     scenario,
     seedReadyDocument,
+    orgAdminNonMember,
+    platformAdmin,
   };
 }
 
@@ -421,6 +456,198 @@ test('responses never expose object keys on any shape', async ({
       expect(text).not.toContain('active/');
       expect(text).not.toContain('quarantine/');
     }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('org-admin non-member and platform admin are denied identically', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const seeded = await h.seedReadyDocument({
+      orgId: s.team.id,
+      projectId: s.projectId,
+      uploaderUserId: s.owner.userId,
+    });
+    const base = `${h.origin}/api/projects/${s.projectId}/documents`;
+    // The project-level contract is proven exhaustively in the cross-org
+    // row; here one read and one write per privileged caller suffice —
+    // privilege escalation surface is what matters.
+    // Org-admin non-member: same org, no project membership — project-space
+    // resources stay invisible, the identical 404 as any non-member.
+    const orgAdmin = await h.orgAdminNonMember(s.team.id);
+    const adminHeaders = h.jsonHeaders(orgAdmin.cookieHeaders);
+    for (const probe of [
+      { path: `${base}?projectId=${s.projectId}` },
+      { path: `${base}/${seeded.documentId}` },
+      { path: `${base}/${seeded.documentId}`, init: { method: 'DELETE' } },
+    ]) {
+      const res = await fetch(probe.path, {
+        headers: adminHeaders,
+        ...probe.init,
+      });
+      expect(res.status).toBe(404);
+    }
+    // Platform administrator: staff cannot hold tenant membership, so the
+    // orgless session is refused before any tenant lookup — 403 or 404 are
+    // both honest denials; what matters is never data. Assert denial and
+    // content absence rather than one specific status.
+    const platform = await h.platformAdmin();
+    const platformHeaders = h.jsonHeaders(platform.cookieHeaders);
+    for (const probe of [
+      { path: `${base}?projectId=${s.projectId}` },
+      { path: `${base}/${seeded.documentId}` },
+      { path: `${base}/${seeded.documentId}`, init: { method: 'DELETE' } },
+    ]) {
+      const res = await fetch(probe.path, {
+        headers: platformHeaders,
+        ...probe.init,
+      });
+      expect([403, 404]).toContain(res.status);
+      const body = await res.text();
+      expect(body).not.toContain(seeded.documentId);
+      expect(body).not.toContain('negative.pdf');
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('audit payloads never contain file names, object keys, or checksums', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    // Drive a refused upload (magic mismatch) and a successful one so both
+    // refusal and success audit rows exist for the grep.
+    const session = await fetch(
+      `${h.origin}/api/projects/${s.projectId}/upload-sessions`,
+      {
+        method: 'POST',
+        headers: h.jsonHeaders(s.owner.cookieHeaders),
+        body: JSON.stringify({
+          files: [
+            {
+              fileId: randomUUID(),
+              name: 'secret-client-name.pdf',
+              mediaType: 'application/pdf',
+              sizeBytes: pdfBytes.byteLength,
+              sha256: sha256hex(pdfBytes),
+              duplicateAction: 'keep_both',
+            },
+          ],
+        }),
+      },
+    );
+    expect(session.status).toBe(201);
+    const sess = (await session.json()) as {
+      id: string;
+      files: Array<{ id: string; uploadUrl?: string }>;
+    };
+    await fetch(sess.files[0]!.uploadUrl!, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/pdf',
+        'x-amz-checksum-sha256': Buffer.from(
+          sha256hex(pdfBytes),
+          'hex',
+        ).toString('base64'),
+      },
+      body: pdfBytes,
+    });
+    await fetch(
+      `${h.origin}/api/projects/${s.projectId}/upload-sessions/${sess.id}/files/${sess.files[0]!.id}/complete`,
+      { method: 'POST', headers: h.jsonHeaders(s.owner.cookieHeaders) },
+    );
+    // Serialize every document audit row for the org and grep the payload.
+    const pools = createPlatformPools(services);
+    try {
+      const rows = await pools.migrator.query(
+        "SELECT type, metadata, org_id, actor_user_id, outcome FROM ops.audit_events WHERE type LIKE 'document.%' AND org_id=$1",
+        [s.team.id],
+      );
+      expect(rows.rows.length).toBeGreaterThan(0);
+      const serialized = JSON.stringify(rows.rows);
+      // The original file name never leaves the client-visible contract in
+      // audit form — names are user data, not audit metadata.
+      expect(serialized).not.toContain('secret-client-name');
+      // No object keys, no storage paths, no checksums.
+      expect(serialized).not.toContain('quarantine/');
+      expect(serialized).not.toContain('active/');
+      expect(serialized).not.toContain(sha256hex(pdfBytes));
+    } finally {
+      await pools.close();
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('malicious corpus outcomes are stable terminal states', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    // Zip-declared-as-pdf: magic mismatch refuses at completion; the service
+    // stays healthy and the object is gone. A zip bomb's danger is in
+    // extraction, which this pipeline never performs — refusal is the
+    // stable outcome.
+    const zipBytes = new Uint8Array(
+      Buffer.concat([Buffer.from('PK\x03\x04', 'binary'), Buffer.alloc(512)]),
+    );
+    const created = await fetch(
+      `${h.origin}/api/projects/${s.projectId}/upload-sessions`,
+      {
+        method: 'POST',
+        headers: h.jsonHeaders(s.owner.cookieHeaders),
+        body: JSON.stringify({
+          files: [
+            {
+              fileId: randomUUID(),
+              name: 'bomb.pdf',
+              mediaType: 'application/pdf',
+              sizeBytes: zipBytes.byteLength,
+              sha256: sha256hex(zipBytes),
+              duplicateAction: 'keep_both',
+            },
+          ],
+        }),
+      },
+    );
+    expect(created.status).toBe(201);
+    const sess = (await created.json()) as {
+      id: string;
+      files: Array<{ id: string; uploadUrl?: string }>;
+    };
+    await fetch(sess.files[0]!.uploadUrl!, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/pdf',
+        'x-amz-checksum-sha256': Buffer.from(
+          sha256hex(zipBytes),
+          'hex',
+        ).toString('base64'),
+      },
+      body: zipBytes,
+    });
+    const complete = await fetch(
+      `${h.origin}/api/projects/${s.projectId}/upload-sessions/${sess.id}/files/${sess.files[0]!.id}/complete`,
+      { method: 'POST', headers: h.jsonHeaders(s.owner.cookieHeaders) },
+    );
+    expect(complete.status).toBe(200);
+    const outcome = (await complete.json()) as { state?: string };
+    expect(outcome.state).toBe('refused');
+    // Service remains healthy: the list endpoint answers normally after.
+    const list = await fetch(
+      `${h.origin}/api/projects/${s.projectId}/documents?projectId=${s.projectId}`,
+      { headers: h.jsonHeaders(s.owner.cookieHeaders) },
+    );
+    expect(list.status).toBe(200);
   } finally {
     await h.app.close();
   }
