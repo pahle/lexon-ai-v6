@@ -676,7 +676,7 @@ test(
 test(
   'M5: extraction resource enforcement — timeout mechanism and worst-case cost',
   { timeout: 900_000 },
-  async ({ services }) => {
+  async () => {
     // Honest evidence shape: a fixture that reliably makes pdfjs spin for
     // 60 seconds is not constructible deterministically, so the timeout's
     // firing is proven at the mechanism level and the worst-case REAL cost
