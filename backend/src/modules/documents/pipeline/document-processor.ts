@@ -19,6 +19,7 @@ import {
   extractDocxContent,
   detectLanguageHeuristic,
 } from './extract-stage.js';
+import { chunkUnits, type PositionedUnit } from './chunk.js';
 
 export interface DocumentProcessorDeps {
   database: TenantDatabase;
@@ -195,20 +196,40 @@ export class DocumentProcessor {
         });
       },
     );
-    let pageCount: number;
+    let pageCount: number | null;
     let lowTextPages: number[] = [];
     let extractedText: string;
+    let units: PositionedUnit[];
     try {
       if (claim.mediaType === 'application/pdf') {
         const extraction = await extractPdfContent(plaintext);
         pageCount = extraction.pageCount;
         lowTextPages = extraction.lowTextPages;
+        units = extraction.pages.flatMap((page) =>
+          page.items.map((item) => ({
+            text: item.str,
+            page: page.pageNumber,
+            bbox: {
+              x: item.transform[4] ?? 0,
+              y: item.transform[5] ?? 0,
+              width: item.width,
+              height: item.height,
+            },
+            paragraphIndex: null,
+          })),
+        );
         extractedText = extraction.pages
           .flatMap((page) => page.items.map((item) => item.str))
           .join(' ');
       } else {
         const extraction = extractDocxContent(plaintext);
-        pageCount = 0;
+        pageCount = null;
+        units = extraction.paragraphs.map((paragraph) => ({
+          text: paragraph.text,
+          page: null,
+          bbox: null,
+          paragraphIndex: paragraph.index,
+        }));
         extractedText = extraction.paragraphs
           .map((paragraph) => paragraph.text)
           .join('\n');
@@ -245,9 +266,42 @@ export class DocumentProcessor {
     );
     if (!(recorded as { recorded: boolean }).recorded)
       throw new Error('Claim lost');
-    // Chunking arrives in task 10; extraction metadata is durable on the row
-    // and the version advances to chunking for the structure-aware pass.
+    // Stage 5 — chunk and finish. Chunks are written claim-fenced and
+    // atomically per version (delete + insert in one definer transaction);
+    // completion then flips the version ready and promotes the highest ready
+    // version to current in the same transaction, so a version is never
+    // current before its chunks exist. Both definers fence on the claim
+    // token: a lost claim fails the write and the rethrow drops execution
+    // into the bounded retry path.
     await this.#advance(orgId, versionId, token, 'chunking');
+    const chunks = chunkUnits(units, versionId);
+    const replaced = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_chunks_replace($1,$2,$3,$4) AS r',
+        [orgId, versionId, token, JSON.stringify(chunks)],
+      ),
+    );
+    if (!(replaced as { replaced: boolean }).replaced)
+      throw new Error('Claim lost');
+    const completed = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_complete($1,$2,$3,$4,$5,$6,$7,$8) AS r',
+        [
+          orgId,
+          versionId,
+          token,
+          'ready',
+          objectKey,
+          pageCount,
+          JSON.stringify(lowTextPages),
+          language,
+        ],
+      ),
+    );
+    if (!(completed as { completed: boolean }).completed)
+      throw new Error('Claim lost');
     return 'complete';
   }
 

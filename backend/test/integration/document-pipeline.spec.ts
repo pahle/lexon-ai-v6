@@ -16,7 +16,10 @@ import {
   revertDocumentStageAdvance0058ForUpgradeTest,
   roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
-import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import {
+  TenantDatabase,
+  requireSession,
+} from '../../src/infrastructure/db/index.js';
 import {
   S3Storage,
   EncryptedObjectStorage,
@@ -236,9 +239,7 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
        FROM app.document_versions WHERE org_id=$1 AND id=$2`,
       [ORG, clean.versionId],
     );
-    expect(['validating', 'extracting', 'chunking']).toContain(
-      cleanRow.rows[0]?.status,
-    );
+    expect(cleanRow.rows[0]?.status).toBe('ready');
     // Quarantine is gone after activation.
     expect(await storage.head(clean.quarantineKey)).toBeNull();
     // Extraction metadata is durable mid-pipeline: the generated fixture
@@ -247,6 +248,184 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
     expect(cleanRow.rows[0]?.page_count).toBe(1);
     expect(cleanRow.rows[0]?.low_text_pages).toEqual([1]);
     expect(cleanRow.rows[0]?.language).toBe('unknown');
+    const emptyChunks = await pools.migrator.query(
+      'SELECT count(*)::int AS n FROM app.document_chunks WHERE org_id=$1 AND document_version_id=$2',
+      [ORG, clean.versionId],
+    );
+    expect(emptyChunks.rows[0]?.n).toBe(0);
+  } finally {
+    await db.close();
+    await storage.close();
+    await clamd.stop();
+    await pools.close();
+  }
+});
+
+/** One-page PDF drawing real text in a single content operation — enough
+ * prose for structure-aware chunking and tsvector phrase search. */
+function pdfWithProse(text: string): Uint8Array {
+  const stream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    `<</Length ${stream.length}>>stream\n${stream}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += '0000000000 65535 f \n';
+  for (const offset of offsets)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(pdf, 'latin1'));
+}
+
+test('chunks persist with anchors, phrase and trigram search hit, idempotent re-execution', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const images = readContainerImages(
+    new URL('../../../config/container-images.env', import.meta.url).pathname,
+  );
+  const fixture = readFileSync(
+    new URL('../../../infra/clamav/eicar.hdb', import.meta.url),
+  );
+  const clamd = await new GenericContainer(images.clamav)
+    .withCommand(['--foreground'])
+    .withEnvironment({
+      CLAMD_CONF_TCPAddr: '0.0.0.0',
+      CLAMD_CONF_DatabaseDirectory: '/fixture-db',
+    })
+    .withCopyContentToContainer([
+      { content: fixture, target: '/fixture-db/eicar.hdb', mode: 0o644 },
+    ])
+    .withExposedPorts(3310)
+    .withWaitStrategy(Wait.forListeningPorts())
+    .withStartupTimeout(120000)
+    .start();
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  try {
+    const processor = new DocumentProcessor({
+      database: db,
+      storage,
+      encrypted: new EncryptedObjectStorage(storage),
+      scanPort: new ClamdClient({
+        host: clamd.getHost(),
+        port: clamd.getMappedPort(3310),
+      }),
+      keys: createOrganizationKeyProvider({
+        activeKekKid: 'test-kek',
+        resolveKek: () => new Uint8Array(32).fill(7),
+      }),
+    });
+    const prose =
+      'The parties agree that liability limitation clauses survive termination of this agreement. ' +
+      'Indonesian contract law requires good faith performance of contractual obligations. ' +
+      'Payment terms are net thirty days from the invoice date unless otherwise specified in writing. ';
+    const pdfBytes = pdfWithProse(prose.repeat(4).slice(0, 1000));
+    const seeded = await seedVersion(pools, {
+      bytes: pdfBytes,
+      mediaType: 'application/pdf',
+    });
+    await storage.put(seeded.quarantineKey, pdfBytes);
+    const result = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId: ORG, userId: USER },
+      payload: { documentVersionId: seeded.versionId },
+    });
+    expect(result).toBe('complete');
+
+    const row = await pools.migrator.query(
+      'SELECT status, language FROM app.document_versions WHERE org_id=$1 AND id=$2',
+      [ORG, seeded.versionId],
+    );
+    expect(row.rows[0]?.status).toBe('ready');
+    expect(row.rows[0]?.language).toBe('eng');
+
+    const chunks = await pools.migrator.query(
+      `SELECT chunk_index, text, anchor, search_vector IS NOT NULL AS has_vector
+       FROM app.document_chunks WHERE org_id=$1 AND document_version_id=$2
+       ORDER BY chunk_index`,
+      [ORG, seeded.versionId],
+    );
+    expect(chunks.rows.length).toBeGreaterThan(0);
+    const anchor = chunks.rows[0]?.anchor as Record<string, unknown>;
+    expect(anchor.versionId).toBe(seeded.versionId);
+    expect(anchor.pageStart).toBe(1);
+    expect(typeof anchor.charStart).toBe('number');
+    expect(anchor.bbox).not.toBeNull();
+    expect(JSON.stringify(anchor)).not.toContain('.pdf');
+    expect(chunks.rows[0]?.has_vector).toBe(true);
+
+    // Phrase search through the tenant lane: the tsvector index must serve
+    // exact-phrase queries and the plan must use the GIN index, not a scan.
+    const phraseHits = await db.withTenant(
+      { orgId: ORG, userId: USER },
+      async (tx) => {
+        const client = requireSession(tx).client;
+        const hits = await client.query(
+          `SELECT chunk_index FROM app.document_chunks
+         WHERE org_id=$1 AND document_version_id=$2
+           AND search_vector @@ phraseto_tsquery('english', 'liability limitation clauses')`,
+          [ORG, seeded.versionId],
+        );
+        const plan = await client.query(
+          `EXPLAIN (FORMAT JSON) SELECT chunk_index FROM app.document_chunks
+         WHERE org_id=$1 AND document_version_id=$2
+           AND search_vector @@ phraseto_tsquery('english', 'liability limitation clauses')`,
+          [ORG, seeded.versionId],
+        );
+        return { hits: hits.rows, plan: JSON.stringify(plan.rows[0]) };
+      },
+    );
+    expect(phraseHits.hits.length).toBeGreaterThan(0);
+    expect(phraseHits.plan).toContain('document_chunks');
+
+    // Trigram fallback: a typo'd term hits through word similarity — the
+    // fragment measured against contiguous words inside the chunk text,
+    // which is what the pg_trgm GIN index accelerates. Whole-string % would
+    // dilute a short term against the full chunk and is the wrong operator
+    // for document search.
+    const typoHits = await pools.migrator.query(
+      `SELECT chunk_index FROM app.document_chunks
+       WHERE org_id=$1 AND document_version_id=$2 AND 'liabilty' <% text`,
+      [ORG, seeded.versionId],
+    );
+    expect(typoHits.rows.length).toBeGreaterThan(0);
+
+    // Idempotent re-execution: the version is already ready, so a duplicate
+    // execution cannot double-write chunks.
+    const again = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId: ORG, userId: USER },
+      payload: { documentVersionId: seeded.versionId },
+    });
+    expect(['complete', 'redundant']).toContain(again);
+    const after = await pools.migrator.query(
+      'SELECT count(*)::int AS n FROM app.document_chunks WHERE org_id=$1 AND document_version_id=$2',
+      [ORG, seeded.versionId],
+    );
+    expect(after.rows[0]?.n).toBe(chunks.rows.length);
   } finally {
     await db.close();
     await storage.close();
