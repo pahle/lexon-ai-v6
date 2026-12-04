@@ -567,6 +567,126 @@ test('rename rejects extension changes and empty names with the safe envelope', 
   }
 });
 
+test('retry: failed versions resume at their failed stage, blocked can never retry, queue row lands', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, viewer, projectId } = s;
+    const { documentId, versionId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'retryable.pdf',
+    });
+    const retryUrl = `${h.origin}/api/projects/${projectId}/documents/${documentId}/retry`;
+    // A ready version is not retryable — conflict, not collapse: the state
+    // is already visible to the caller through the versions list.
+    const readyTry = await fetch(retryUrl, {
+      method: 'POST',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect(readyTry.status).toBe(409);
+
+    // Drive the version into a failed-at-extracting state directly.
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `UPDATE app.document_versions
+           SET status='failed', stage='extracting', reason_code='parser_timeout',
+               processing_attempts=3
+         WHERE org_id=$1 AND id=$2`,
+        [s.team.id, versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    // Viewer can never retry.
+    const viewerTry = await fetch(retryUrl, {
+      method: 'POST',
+      headers: h.jsonHeaders(viewer.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect(viewerTry.status).toBe(404);
+    // Owner retries: the version re-enters at extracting with a fresh
+    // attempt budget and the deterministic process job lands in the outbox.
+    const retry = await fetch(retryUrl, {
+      method: 'POST',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect(retry.status).toBeLessThan(300);
+    const verify = createPlatformPools(services);
+    try {
+      const versionRow = (
+        await verify.migrator.query(
+          `SELECT status, stage, reason_code, processing_attempts,
+                  processing_claim_token
+             FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+          [s.team.id, versionId],
+        )
+      ).rows[0] as {
+        status: string;
+        stage: string | null;
+        reason_code: string | null;
+        processing_attempts: number;
+        processing_claim_token: string | null;
+      };
+      // Resumes AT the failed stage — never from scratch.
+      expect(versionRow.status).toBe('extracting');
+      expect(versionRow.stage).toBeNull();
+      expect(versionRow.reason_code).toBeNull();
+      expect(versionRow.processing_attempts).toBe(0);
+      expect(versionRow.processing_claim_token).toBeNull();
+      const outboxRows = (
+        await verify.migrator.query(
+          `SELECT type, payload FROM ops.outbox
+           WHERE type='document.process.v1' AND payload->>'documentVersionId'=$1`,
+          [versionId],
+        )
+      ).rows;
+      expect(outboxRows.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      await verify.close();
+    }
+
+    // Blocked can never be retried — the anti-goal is explicit.
+    const pools2 = createPlatformPools(services);
+    try {
+      await pools2.migrator.query(
+        `UPDATE app.document_versions
+           SET status='blocked', stage=NULL, reason_code='infected'
+         WHERE org_id=$1 AND id=$2`,
+        [s.team.id, versionId],
+      );
+    } finally {
+      await pools2.close();
+    }
+    const blockedTry = await fetch(retryUrl, {
+      method: 'POST',
+      headers: h.jsonHeaders(owner.cookieHeaders),
+      body: JSON.stringify({}),
+    });
+    expect([404, 409]).toContain(blockedTry.status);
+    const stillBlocked = createPlatformPools(services);
+    try {
+      const row = (
+        await stillBlocked.migrator.query(
+          `SELECT status FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+          [s.team.id, versionId],
+        )
+      ).rows[0] as { status: string };
+      expect(row.status).toBe('blocked');
+    } finally {
+      await stillBlocked.close();
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('delete authorization: owner deletes any, editor only own uploads, viewer never, denied gets 404', async ({
   services,
 }) => {

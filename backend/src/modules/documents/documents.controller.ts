@@ -6,10 +6,15 @@ import {
   HttpCode,
   Param,
   Patch,
+  Post,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { DocumentRenameInputSchema, UuidSchema } from '@lexon/contracts';
+import {
+  DocumentRenameInputSchema,
+  DocumentRetryInputSchema,
+  UuidSchema,
+} from '@lexon/contracts';
 import { currentTenantContext } from '../identity-access/index.js';
 import { DocumentsService } from './documents.service.js';
 
@@ -115,6 +120,23 @@ export class DocumentsController {
       UuidSchema.parse(projectId),
       UuidSchema.parse(documentId),
       input.displayName,
+    );
+    return { ok: true };
+  }
+
+  @Post(':documentId/retry')
+  @HttpCode(202)
+  async retry(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Body() body: unknown,
+  ) {
+    const input = DocumentRetryInputSchema.parse(body ?? {});
+    await this.documents.retry(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+      input.versionId,
     );
     return { ok: true };
   }

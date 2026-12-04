@@ -43,7 +43,11 @@ interface FakeState {
   corruptStorage?: boolean;
 }
 
-function harness(scanBehavior: FakeState['scanBehavior'], attempts = 1) {
+function harness(
+  scanBehavior: FakeState['scanBehavior'],
+  attempts = 1,
+  claimStatus = 'scanning',
+) {
   const state: FakeState = {
     scannedStreams: 0,
     validateOpened: 0,
@@ -74,6 +78,7 @@ function harness(scanBehavior: FakeState['scanBehavior'], attempts = 1) {
     sha256: sha,
     objectKey: state.existingObjectKey,
     stage: null,
+    status: claimStatus,
     documentId: DOC,
     processingAttempts: attempts,
   };
@@ -204,6 +209,25 @@ describe('DocumentProcessor orchestration', () => {
     const result = await processor.execute(envelope(VER));
     expect(result).toBe('complete');
     expect(state.activeWritten).toHaveLength(0);
+  });
+
+  it('a version claimed at extracting resumes there — scan and validate never re-run', async () => {
+    const { processor, state } = harness('clean', 1, 'extracting');
+    state.existingObjectKey = 'active/already-there';
+    // Extraction reads active bytes — the harness's 1-byte readActive is not
+    // a parseable PDF, so the pass ends in a terminal extraction failure;
+    // the resume contract is purely about what never re-executes.
+    await processor.execute(envelope(VER)).catch(() => undefined);
+    expect(state.scannedStreams).toBe(0);
+    // Quarantine is long gone at extracting — the object must never be
+    // re-opened, re-scanned, or re-activated.
+    expect(state.activeWritten).toHaveLength(0);
+  });
+
+  it('a version claimed at validating skips only the scan stage', async () => {
+    const { processor, state } = harness('clean', 1, 'validating');
+    await processor.execute(envelope(VER)).catch(() => undefined);
+    expect(state.scannedStreams).toBe(0);
   });
 });
 

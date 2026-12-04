@@ -9,6 +9,7 @@ import { DocumentRepository, type DocumentRow } from './document.repository.js';
 import { OutboxRepository } from '../../infrastructure/db/outbox.repository.js';
 import { AuditService } from '../audit/index.js';
 import { documentCleanupJobId } from '../../infrastructure/db/document-cleanup-job-id.js';
+import { documentProcessJobId } from '../../infrastructure/db/document-process-job-id.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -239,6 +240,50 @@ export class DocumentsService {
           actorUserId: ctx.userId,
           metadata: { projectId, documentId },
         });
+      },
+    );
+  }
+
+  /** Retry re-enters a failed version at its failed stage through the
+   * document_retry definer — document_versions carries no app-lane UPDATE
+   * policy at all, so every processing mutation is definer-only. The
+   * deterministic process job id dedupes against any in-flight dispatch.
+   * not_retryable surfaces as 409: the version state is already visible to
+   * the caller through the versions list, so the conflict leaks nothing. */
+  async retry(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    versionId?: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const retried = await this.documents.composeRetry(tx, {
+          documentId,
+          ...(versionId !== undefined ? { versionId } : {}),
+        });
+        if (retried.result === 'not_found') throw notFound();
+        if (retried.result === 'not_retryable')
+          throw new IdentityError('CONFLICT', 409);
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.process.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentVersionId: retried.versionId! },
+          },
+          {
+            id: documentProcessJobId(retried.versionId!),
+            queue: 'document',
+          },
+        );
       },
     );
   }

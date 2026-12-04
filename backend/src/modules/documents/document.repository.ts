@@ -227,6 +227,23 @@ export class DocumentRepository {
     return (result.rowCount ?? 0) === 1;
   }
 
+  /** The retry composition delegates to the document_retry definer for the
+   * same reason delete does: versions carry no app-lane UPDATE policy, so
+   * the definer performs the privileged transition after validating the
+   * context binding and owner/editor discipline internally. */
+  async composeRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId?: string },
+  ): Promise<{ result: string; versionId?: string }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{ r: { result: string; versionId?: string } }>(
+      'SELECT ops.document_retry($1,$2,$3,$4) AS r',
+      [ctx.orgId, ctx.userId, input.documentId, input.versionId ?? null],
+    );
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
   /** The delete composition delegates to the document_mark_deleted definer:
    * postgres enforces SELECT policies as an implicit WITH CHECK on UPDATE,
    * so no app-lane UPDATE can ever tombstone a row that then becomes

@@ -259,9 +259,49 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentRetry0061ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0061_document_retry',
+    );
+    if (!migration) throw new Error('Migration 0061 journal entry missing');
+    // Reverses 0061 exactly: the retry definer is new and dropped outright;
+    // nothing else in the migration mutates existing objects.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_retry(uuid,uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0061 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentCleanup0060ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0061 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentRetry0061ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
