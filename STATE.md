@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 08:10Z — milestone (a) after task 10 reviewed.** #151, #152 merged. #153 (t10 APIs + 0060/0061) 27a5f325 behind f7-documents by 1; hold. Adjudications: A,B,C,E,F accepted; D rejected (r19 default sort Uploaded desc); G rejected (403 for visible members without the right, per brief Testing line + task 6 ORG_FORBIDDEN). Must-fix sent (reviewer-20261204T0810Z.md): M1 403 vs 404 (viewer rename/retry/delete, editor-not-uploader delete), M2 ops.document_cleanup_finish precondition (work row exists + tombstoned/absent; today any lexon_app caller can hard-delete a live document), M3 default sort. Implementer stalled ~07:10Z after ending its turn ('I'll continue watching CI'); resumed by my reply. Harvest 30/30 green isolated (run 47274376501).
+
 **2026-12-04 05:20Z:** report-20261204T050246Z reviewed OK: #152 leak fixed (scoped pg error handler, 20/20 -> 0/20), cancel-wait dump added, analysis /tmp/lexon-impl/cancelling-analysis.md (deferred cancel settles only via step-job redelivery; 3 candidates). #151 c90e1b16 green -> merge. Reply reviewer-20261204T0520Z.md: merge #151, #152 when green; 0e stays open -> CI harvest ~30x of ai-hop-latency before integration PR; acked-no-redelivery = product bug fix with RED; zero hits -> report numbers, I decide.
 
 **2026-12-04 05:02Z:** #150 merged. Implementer hit the rate limit again (reset 05:01Z); watchdog idle-wake fired at the reset minute instead of rate-limit resume; I sent 'continue', implementer resumed (committing #152 leak fix; cancelling-analysis.md written; #151 now c90e1b16). Weekly usage 86%.
@@ -19,6 +21,8 @@ Last updated: 2026-12-04 by the brief generator.
 ## Decisions taken without the owner (review and override any)
 - F6: #126 merge exception (pre-approved), health-probe bound design, hop fixture scope, load-worker timeout override.
 - F7 brief decisions 1-11 (see the brief).
+- F7 t10 adjudications A-G (reviewer-20261204T0810Z.md): editor rename/retry any; 409 non-failed; manual retry resets attempts; default sort uploaded desc; single Range only; 24h cleanup grace; 403 for visible-member role refusals.
+- F7 task 0e closed as monitored: any ai-hop-latency failure on an F7 head needs dump + root cause before #136 merges; no blind reruns of the final head.
 
 **2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
 
