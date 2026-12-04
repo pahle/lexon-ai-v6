@@ -259,9 +259,119 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentCleanup0060ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0060_document_cleanup',
+    );
+    if (!migration) throw new Error('Migration 0060 journal entry missing');
+    // Reverses 0060 exactly: the cleanup functions are new and dropped
+    // outright; project_delete reverts to its 0049 shape (the document
+    // fanout lines are the only delta, so dropping and recreating from the
+    // original body would be equivalent — simplest honest rewind is the
+    // fanout-free original signature recreated verbatim).
+    for (const fn of [
+      'ops.document_cleanup_pending(timestamptz)',
+      'ops.document_cleanup_objects(uuid,uuid)',
+      'ops.document_cleanup_finish(uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    await client.query(
+      `CREATE OR REPLACE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE
+  context_org uuid; context_user uuid;
+  locked_project app.projects%ROWTYPE;
+  chat_row app.chats%ROWTYPE;
+  chat_run_ids uuid[];
+  chat_permit_refs jsonb;
+  run_id uuid;
+  chats jsonb := '[]'::jsonb;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL OR input_project_id IS NULL
+    OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
+    OR input_grace_ms IS NULL OR input_grace_ms < 1
+    OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
+    RETURN NULL;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('lexon.ai_step_claim:' || context_org::text,0));
+  SELECT * INTO locked_project FROM app.projects
+    WHERE org_id=context_org AND id=input_project_id FOR UPDATE;
+  IF NOT FOUND OR locked_project.owner_user_id IS DISTINCT FROM context_user THEN
+    RETURN NULL;
+  END IF;
+  FOR chat_row IN
+    SELECT * FROM app.chats
+      WHERE org_id=context_org AND project_id=input_project_id AND deleted_at IS NULL
+      ORDER BY id FOR UPDATE
+  LOOP
+    UPDATE app.chats SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
+      WHERE org_id=chat_row.org_id AND id=chat_row.id;
+    SELECT array_agg(cr.run_id ORDER BY cr.run_id) INTO chat_run_ids
+      FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id AND cr.chat_id=chat_row.id;
+    chat_run_ids:=COALESCE(chat_run_ids,'{}'::uuid[]);
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'orgId',p.org_id,'runId',p.run_id,'sequence',p.sequence,
+        'expectedVersion',p.expected_version,'stepId',p.step_id,
+        'fence',p.fence,'slot',p.slot,'ownerToken',p.owner_token)
+        ORDER BY p.run_id,p.sequence),'[]'::jsonb) INTO chat_permit_refs
+      FROM app.ai_step_permit_references p
+      WHERE p.org_id=chat_row.org_id AND p.user_id=chat_row.owner_user_id
+        AND p.run_id=ANY(chat_run_ids);
+    INSERT INTO app.chat_deletion_work
+      (org_id,owner_user_id,chat_id,phase,run_ids,permit_refs,grace_until)
+      VALUES (chat_row.org_id,chat_row.owner_user_id,chat_row.id,'grace',
+        chat_run_ids,chat_permit_refs,clock_timestamp()+input_grace_ms*interval '1 millisecond');
+    UPDATE app.ai_runs r SET status='cancelling',run_version=run_version+1,updated_at=clock_timestamp()
+      WHERE r.org_id=chat_row.org_id AND r.initiating_user_id=chat_row.owner_user_id
+        AND r.status IN ('queued','running','awaiting_approval')
+        AND EXISTS (SELECT 1 FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id
+          AND cr.chat_id=chat_row.id AND cr.run_id=r.id AND cr.kind='answer');
+    FOREACH run_id IN ARRAY chat_run_ids LOOP
+      PERFORM pg_notify('lexon_chat_deleted',run_id::text);
+    END LOOP;
+    chats:=chats || jsonb_build_object(
+      'chatId',chat_row.id,'ownerUserId',chat_row.owner_user_id,'runIds',chat_run_ids);
+  END LOOP;
+  DELETE FROM app.projects WHERE org_id=context_org AND id=input_project_id;
+  RETURN jsonb_build_object('chatCount',jsonb_array_length(chats),'chats',chats);
+END $$;`,
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0060 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentStageAdvance0058ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0060 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the cleanup lane must be unwound first or
+  // the stage-advance replay would be skipped entirely.
+  await revertDocumentCleanup0060ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
