@@ -22,6 +22,12 @@ import { RuntimeLifecycle } from './runtime-lifecycle.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { DocumentReconcileService } from '../modules/documents/index.js';
+import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
+import { ClamdClient } from '../modules/documents/pipeline/clamd-client.js';
+import {
+  EncryptedObjectStorage,
+  createOrganizationKeyProvider,
+} from '../infrastructure/storage/index.js';
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export function runtimeProviders(
   config: RuntimeConfig,
@@ -101,6 +107,28 @@ export function runtimeProviders(
           config.database.appUrl,
         ),
     });
+    if (config.runtime === 'document-worker')
+      providers.push({
+        provide: DocumentProcessor,
+        inject: [TenantDatabase, StoragePort],
+        useFactory: (db: TenantDatabase, storage: StoragePort) => {
+          if (config.runtime !== 'document-worker')
+            throw new Error('Invalid runtime');
+          return new DocumentProcessor({
+            database: db,
+            storage,
+            encrypted: new EncryptedObjectStorage(storage),
+            scanPort: new ClamdClient({
+              host: config.documents.clamdHost,
+              port: config.documents.clamdPort,
+            }),
+            keys: createOrganizationKeyProvider({
+              activeKekKid: config.documentObjectKeys.kekKid,
+              resolveKek: () => config.documentObjectKeys.kek,
+            }),
+          });
+        },
+      });
   }
   if (config.runtime === 'dispatcher')
     providers.push({
@@ -119,7 +147,12 @@ export function runtimeProviders(
     config.runtime === 'api'
       ? [QueueProducer, StoragePort, StreamHub]
       : config.runtime === 'document-worker'
-        ? [StoragePort, QueueConsumer, DocumentReconcileService]
+        ? [
+            StoragePort,
+            QueueConsumer,
+            DocumentReconcileService,
+            DocumentProcessor,
+          ]
         : config.runtime === 'ai-worker'
           ? [
               QueueConsumer,
@@ -153,6 +186,7 @@ export function runtimeProviders(
         | ChatTitleService
         | OperationExpirySweep
         | DocumentReconcileService
+        | DocumentProcessor
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -191,6 +225,9 @@ export function runtimeProviders(
         dependencies.find(
           (x): x is DocumentReconcileService =>
             x instanceof DocumentReconcileService,
+        ),
+        dependencies.find(
+          (x): x is DocumentProcessor => x instanceof DocumentProcessor,
         ),
       ),
   });

@@ -154,10 +154,18 @@ const documentsSchema = z.object({
     .min(1000)
     .max(3600000)
     .default(60000),
+  // clamd lives on the isolated sandbox network; the daemon address is
+  // infrastructure wiring, never user-facing or logged.
+  CLAMD_HOST: z.string().min(1).default('clamd'),
+  CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 });
 function readDocuments(env: Record<string, string | undefined>) {
   const values = read(documentsSchema, env);
-  return { reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS };
+  return {
+    reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
+    clamdHost: values.CLAMD_HOST,
+    clamdPort: values.CLAMD_PORT,
+  };
 }
 function readDispatcher(env: Record<string, string | undefined>) {
   const values = read(dispatcherSchema, env);
