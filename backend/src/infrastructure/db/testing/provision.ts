@@ -89,11 +89,18 @@ export { beginSession as beginTestSession } from '../tenant-session.js';
 
 export async function openBackendClient(
   connectionString: string,
+  onError?: (error: Error & { code?: string }) => void,
 ): Promise<Client> {
   const client = new Client({ connectionString });
-  client.on('error', (error: Error & { code?: string }) => {
-    if (error.code !== '57P01') throw error;
-  });
+  // The default surfaces unexpected deaths loudly; callers that deliberately
+  // kill a connection pass their own scoped handler — never a global swallow.
+  client.on(
+    'error',
+    onError ??
+      ((error: Error & { code?: string }) => {
+        if (error.code !== '57P01') throw error;
+      }),
+  );
   await client.connect();
   return client;
 }
@@ -1566,3 +1573,5 @@ export async function chatMutationSendReceiptRows(
     await client.end();
   }
 }
+
+export { DISPATCHER_LOCK as DISPATCHER_LOCK_KEY } from '../dispatcher-session.js';
