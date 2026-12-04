@@ -5,6 +5,7 @@ import {
   HeadBucketCommand,
   CreateBucketCommand,
   PutBucketLifecycleConfigurationCommand,
+  PutBucketCorsCommand,
 } from '@aws-sdk/client-s3';
 import pino from 'pino';
 export async function provisionStorage(
@@ -69,6 +70,39 @@ export async function provisionStorage(
       );
     } catch {
       throw new Error('Storage setup failed');
+    }
+    // Browser uploads PUT directly to the presigned object URL, so the
+    // bucket must explicitly allow the app origin — browsers preflight the
+    // cross-origin write. No configured origins means no rules at all:
+    // preflight fails closed rather than open. The PUT-only method set is
+    // the exact upload need; reads go through the API, never the browser.
+    const origins = (env.S3_CORS_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0);
+    if (origins.length > 0) {
+      try {
+        await client.send(
+          new PutBucketCorsCommand({
+            Bucket: bucket,
+            CORSConfiguration: {
+              CORSRules: [
+                {
+                  AllowedOrigins: origins,
+                  AllowedMethods: ['PUT'],
+                  // Both signed headers the upload carries: content-type
+                  // and the checksum the presign binds.
+                  AllowedHeaders: ['content-type', 'x-amz-checksum-sha256'],
+                  MaxAgeSeconds: 300,
+                },
+              ],
+            },
+          }),
+          { abortSignal: AbortSignal.timeout(5000) },
+        );
+      } catch {
+        throw new Error('Storage setup failed');
+      }
     }
   } finally {
     client.destroy();

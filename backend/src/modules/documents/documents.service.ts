@@ -71,6 +71,17 @@ function decodeListCursor(
   }
 }
 
+/** The pipeline's internal stage markers use the *-ing forms; the contract's
+ * DocumentStage enum is the short resume-marker vocabulary. The wire is the
+ * anti-corruption boundary — anything unrecognized collapses to null rather
+ * than leaking an unparseable shape. */
+const STAGE_WIRE: Readonly<Record<string, string>> = {
+  scanning: 'scan',
+  validating: 'validate',
+  extracting: 'extract',
+  chunking: 'chunk',
+};
+
 /** Wire shape shared by the versions list and embedded current-version
  * summaries — object keys never leave this layer by design. */
 function versionSummaryWire(
@@ -87,7 +98,7 @@ function versionSummaryWire(
     mediaType: version.mediaType,
     sizeBytes: version.sizeBytes,
     status: version.status,
-    stage: version.stage,
+    stage: version.stage === null ? null : (STAGE_WIRE[version.stage] ?? null),
     reasonCode: version.reasonCode,
     pageCount: version.pageCount,
     lowTextPages: version.lowTextPages ?? [],
@@ -220,10 +231,7 @@ export class DocumentsService {
     const uploaderIds = new Set<string>();
     for (const row of fetched.pageRows) {
       uploaderIds.add(row.uploadedByUserId);
-      const version =
-        row.currentVersionId !== null
-          ? fetched.versionMap.get(row.currentVersionId)
-          : undefined;
+      const version = fetched.versionMap.get(row.id);
       if (version) uploaderIds.add(version.uploadedByUserId);
     }
     const names = await this.#memberNames(
@@ -233,13 +241,7 @@ export class DocumentsService {
     );
     const body = {
       items: fetched.pageRows.map((row) =>
-        this.#wire(
-          row,
-          (row.currentVersionId !== null
-            ? fetched.versionMap.get(row.currentVersionId)
-            : undefined) ?? null,
-          names,
-        ),
+        this.#wire(row, fetched.versionMap.get(row.id) ?? null, names),
       ),
       pageInfo: { nextCursor: fetched.nextCursor },
     };
@@ -266,11 +268,9 @@ export class DocumentsService {
         });
         if (!row) throw notFound();
         const currentVersion =
-          row.currentVersionId !== null
-            ? ((
-                await this.documents.versionsByIds(tx, [row.currentVersionId])
-              )[0] ?? null)
-            : null;
+          (await this.documents.latestVersionsByDocumentIds(tx, [row.id])).get(
+            row.id,
+          ) ?? null;
         return { row, currentVersion };
       },
     );
@@ -309,16 +309,19 @@ export class DocumentsService {
   }
 
   /** Batch-embeds current-version summaries — one query for the whole page
-   * rather than per-row lookups. */
+   * rather than per-row lookups. The wire's currentVersion is the LATEST
+   * committed version in any status: processing rows must be visible for
+   * polling to ever start, and retry/open target the newest upload. The
+   * ready-only documents.current_version_id column stays internal to the
+   * pipeline's promotion bookkeeping. */
   async #currentVersionMap(
     tx: TenantSession,
     rows: readonly DocumentRow[],
   ): Promise<Map<string, DocumentVersionRow>> {
-    const ids = rows
-      .map((row) => row.currentVersionId)
-      .filter((id): id is string => id !== null);
-    const versions = await this.documents.versionsByIds(tx, ids);
-    return new Map(versions.map((version) => [version.id, version]));
+    return this.documents.latestVersionsByDocumentIds(
+      tx,
+      rows.map((row) => row.id),
+    );
   }
 
   /** Every version of a visible document, wire-shaped per the contract.

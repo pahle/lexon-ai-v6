@@ -67,11 +67,8 @@ export interface DocumentsApi {
     projectId: string,
     sessionId: string,
     fileId: string,
-  ): Promise<contracts.DocumentUploadSession>;
-  cancelUploadSession(
-    projectId: string,
-    sessionId: string,
-  ): Promise<contracts.DocumentUploadSession>;
+  ): Promise<contracts.DocumentUploadSessionFile>;
+  cancelUploadSession(projectId: string, sessionId: string): Promise<void>;
   downloadUrl(projectId: string, documentId: string, version: number): string;
   contentUrl(projectId: string, documentId: string, version: number): string;
 }
@@ -207,13 +204,17 @@ export function createDocumentsClient(
     completeUploadFile: (projectId, sessionId, fileId) =>
       call(
         `/projects/${id(projectId)}/upload-sessions/${id(sessionId)}/files/${id(fileId)}/complete`,
-        contracts.DocumentUploadSessionSchema,
+        // The route returns the completed file entry, not the session —
+        // the backend integration spec pins completed.state/documentId.
+        contracts.DocumentUploadSessionFileSchema,
         'POST',
       ),
     cancelUploadSession: (projectId, sessionId) =>
       call(
         `/projects/${id(projectId)}/upload-sessions/${id(sessionId)}/cancel`,
-        contracts.DocumentUploadSessionSchema,
+        // 204 empty body — the integration spec pins the status, and
+        // parsing a schema against it would always throw.
+        null,
         'POST',
       ),
     downloadUrl: (projectId, documentId, version) =>

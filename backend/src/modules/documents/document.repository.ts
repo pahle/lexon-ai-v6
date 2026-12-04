@@ -299,6 +299,33 @@ export class DocumentRepository {
     return result.rows.map((row) => mapVersionRow(row));
   }
 
+  /** Batch-fetch the LATEST version per document — the wire's currentVersion
+   * is the newest committed version in any status: the polling hook keys off
+   * nonterminal states and retry/open target the newest upload, neither of
+   * which the ready-only documents.current_version_id column can see. */
+  async latestVersionsByDocumentIds(
+    tx: TenantSession,
+    documentIds: readonly string[],
+  ): Promise<Map<string, DocumentVersionRow>> {
+    const map = new Map<string, DocumentVersionRow>();
+    if (documentIds.length === 0) return map;
+    const { client } = requireSession(tx);
+    const result = await client.query<
+      VersionQueryRow & { document_id: string }
+    >(
+      `SELECT DISTINCT ON (document_id) ${VERSION_COLUMNS}, document_id
+       FROM app.document_versions
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND document_id = ANY($1::uuid[])
+       ORDER BY document_id, version_number DESC`,
+      [documentIds],
+    );
+    for (const row of result.rows) {
+      map.set(row.document_id, mapVersionRow(row));
+    }
+    return map;
+  }
+
   /** Rename through the app lane: the update policy itself collapses every
    * unauthorized shape — viewer, outsider, tombstoned — to zero rows, which
    * the service surfaces as the uniform 404. display_name is an ordinary
