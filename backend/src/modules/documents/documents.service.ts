@@ -15,7 +15,6 @@ import {
   type DocumentVersionRow,
 } from './document.repository.js';
 import { AuditService } from '../audit/index.js';
-import { currentVerifiedIdentity } from '../identity-access/index.js';
 import {
   OutboxRepository,
   documentCleanupJobId,
