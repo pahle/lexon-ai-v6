@@ -302,7 +302,9 @@ test('F7 document capture states — card, upload, viewer', async ({
 
   await captureBrandViews(page, 'document-upload-empty', {
     open: async () => {
-      env.state = 'ready';
+      // The prototype pins the empty dialog over the empty documents list
+      // (matterDocsUpload('empty') = matterDocsPage('empty')).
+      env.state = 'empty';
       await openMatter();
       await page.getByRole('button', { name: 'Upload' }).first().click();
       await expect(
