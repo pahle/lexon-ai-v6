@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  TenantDatabase,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
 import {
   EncryptedObjectStorage,
   type OrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { DocumentRepository, type DocumentRow } from './document.repository.js';
+import {
+  DocumentRepository,
+  type DocumentRow,
+  type DocumentVersionRow,
+} from './document.repository.js';
 import { AuditService } from '../audit/index.js';
 import {
   OutboxRepository,
@@ -58,6 +65,28 @@ function decodeListCursor(
   } catch {
     return null;
   }
+}
+
+/** Wire shape shared by the versions list and embedded current-version
+ * summaries — object keys never leave this layer by design. */
+function versionSummaryWire(version: DocumentVersionRow) {
+  return {
+    id: version.id,
+    versionNumber: version.versionNumber,
+    mediaType: version.mediaType,
+    sizeBytes: version.sizeBytes,
+    status: version.status,
+    stage: version.stage,
+    reasonCode: version.reasonCode,
+    pageCount: version.pageCount,
+    lowTextPages: version.lowTextPages ?? [],
+    language: version.language,
+    processingAttempts: version.processingAttempts,
+    originalFileName: version.originalFileName,
+    createdAt: version.createdAt,
+    activatedAt: version.activatedAt,
+    processedAt: version.processedAt,
+  };
 }
 
 @Injectable()
@@ -135,8 +164,16 @@ export class DocumentsService {
                 tail.id,
               )
             : null;
+        const versionMap = await this.#currentVersionMap(tx, pageRows);
         const body = {
-          items: pageRows.map((row) => this.#wire(row)),
+          items: pageRows.map((row) =>
+            this.#wire(
+              row,
+              (row.currentVersionId !== null
+                ? versionMap.get(row.currentVersionId)
+                : undefined) ?? null,
+            ),
+          ),
           pageInfo: { nextCursor },
         };
         const etag = `W/"${createHash('sha256')
@@ -163,21 +200,41 @@ export class DocumentsService {
           documentId,
         });
         if (!row) throw notFound();
-        return this.#wire(row);
+        const currentVersion =
+          row.currentVersionId !== null
+            ? ((
+                await this.documents.versionsByIds(tx, [row.currentVersionId])
+              )[0] ?? null)
+            : null;
+        return this.#wire(row, currentVersion);
       },
     );
   }
 
-  #wire(row: DocumentRow) {
+  #wire(row: DocumentRow, currentVersion: DocumentVersionRow | null) {
     return {
       id: row.id,
+      projectId: row.projectId,
       displayName: row.displayName,
       versionCount: row.versionCount,
-      uploadedByUserId: row.uploadedByUserId,
+      currentVersion:
+        currentVersion === null ? null : versionSummaryWire(currentVersion),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      currentVersion: null as null | { version: number },
     };
+  }
+
+  /** Batch-embeds current-version summaries — one query for the whole page
+   * rather than per-row lookups. */
+  async #currentVersionMap(
+    tx: TenantSession,
+    rows: readonly DocumentRow[],
+  ): Promise<Map<string, DocumentVersionRow>> {
+    const ids = rows
+      .map((row) => row.currentVersionId)
+      .filter((id): id is string => id !== null);
+    const versions = await this.documents.versionsByIds(tx, ids);
+    return new Map(versions.map((version) => [version.id, version]));
   }
 
   /** Every version of a visible document, wire-shaped per the contract.
@@ -201,23 +258,7 @@ export class DocumentsService {
           documentId,
         });
         return {
-          items: rows.map((version) => ({
-            id: version.id,
-            versionNumber: version.versionNumber,
-            mediaType: version.mediaType,
-            sizeBytes: version.sizeBytes,
-            status: version.status,
-            stage: version.stage,
-            reasonCode: version.reasonCode,
-            pageCount: version.pageCount,
-            lowTextPages: version.lowTextPages ?? [],
-            language: version.language,
-            processingAttempts: version.processingAttempts,
-            originalFileName: version.originalFileName,
-            createdAt: version.createdAt,
-            activatedAt: version.activatedAt,
-            processedAt: version.processedAt,
-          })),
+          items: rows.map((version) => versionSummaryWire(version)),
           pageInfo: { nextCursor: null },
         };
       },

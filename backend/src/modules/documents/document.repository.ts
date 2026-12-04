@@ -38,6 +38,53 @@ export interface DocumentVersionRow {
   processedAt: Date | null;
 }
 
+/** Row shape shared by every document_versions projection in this
+ * repository. */
+interface VersionQueryRow {
+  id: string;
+  version_number: number;
+  status: string;
+  stage: string | null;
+  reason_code: string | null;
+  media_type: string;
+  size_bytes: string;
+  original_file_name: string;
+  object_key: string | null;
+  page_count: number | null;
+  low_text_pages: number[] | null;
+  language: string | null;
+  processing_attempts: number;
+  created_at: Date;
+  activated_at: Date | null;
+  processed_at: Date | null;
+}
+
+const VERSION_COLUMNS = `id, version_number, status, stage, reason_code, media_type,
+       size_bytes, original_file_name, object_key, page_count,
+       low_text_pages, language, processing_attempts, created_at,
+       activated_at, processed_at`;
+
+function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
+  return {
+    id: row.id,
+    versionNumber: row.version_number,
+    status: row.status,
+    stage: row.stage,
+    reasonCode: row.reason_code,
+    mediaType: row.media_type,
+    sizeBytes: Number(row.size_bytes),
+    originalFileName: row.original_file_name,
+    objectKey: row.object_key,
+    pageCount: row.page_count,
+    lowTextPages: row.low_text_pages,
+    language: row.language,
+    processingAttempts: row.processing_attempts,
+    createdAt: row.created_at,
+    activatedAt: row.activated_at,
+    processedAt: row.processed_at,
+  } as DocumentVersionRow;
+}
+
 export class DocumentRepository {
   async projectAccess(
     tx: TenantSession,
@@ -191,28 +238,8 @@ export class DocumentRepository {
     input: { documentId: string; versionNumber?: number },
   ): Promise<DocumentVersionRow[]> {
     const { client } = requireSession(tx);
-    const result = await client.query<{
-      id: string;
-      version_number: number;
-      status: string;
-      stage: string | null;
-      reason_code: string | null;
-      media_type: string;
-      size_bytes: string;
-      original_file_name: string;
-      object_key: string | null;
-      page_count: number | null;
-      low_text_pages: number[] | null;
-      language: string | null;
-      processing_attempts: number;
-      created_at: Date;
-      activated_at: Date | null;
-      processed_at: Date | null;
-    }>(
-      `SELECT id, version_number, status, stage, reason_code, media_type,
-              size_bytes, original_file_name, object_key, page_count,
-              low_text_pages, language, processing_attempts, created_at,
-              activated_at, processed_at
+    const result = await client.query<VersionQueryRow>(
+      `SELECT ${VERSION_COLUMNS}
        FROM app.document_versions
        WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
          AND document_id=$1
@@ -222,24 +249,25 @@ export class DocumentRepository {
         ? [input.documentId, input.versionNumber]
         : [input.documentId],
     );
-    return result.rows.map((row) => ({
-      id: row.id,
-      versionNumber: row.version_number,
-      status: row.status,
-      stage: row.stage,
-      reasonCode: row.reason_code,
-      mediaType: row.media_type,
-      sizeBytes: Number(row.size_bytes),
-      originalFileName: row.original_file_name,
-      objectKey: row.object_key,
-      pageCount: row.page_count,
-      lowTextPages: row.low_text_pages,
-      language: row.language,
-      processingAttempts: row.processing_attempts,
-      createdAt: row.created_at,
-      activatedAt: row.activated_at,
-      processedAt: row.processed_at,
-    }));
+    return result.rows.map((row) => mapVersionRow(row));
+  }
+
+  /** Batch-fetch version rows by id — list/detail embed current-version
+   * summaries without per-row queries. */
+  async versionsByIds(
+    tx: TenantSession,
+    ids: readonly string[],
+  ): Promise<DocumentVersionRow[]> {
+    if (ids.length === 0) return [];
+    const { client } = requireSession(tx);
+    const result = await client.query<VersionQueryRow>(
+      `SELECT ${VERSION_COLUMNS}
+       FROM app.document_versions
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND id = ANY($1::uuid[])`,
+      [ids],
+    );
+    return result.rows.map((row) => mapVersionRow(row));
   }
 
   /** Rename through the app lane: the update policy itself collapses every
