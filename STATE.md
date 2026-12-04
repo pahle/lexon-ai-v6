@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 11:55Z:** #156 merged 471e04a9 (rewrap audit fixed; merged with --merge, told to squash). Implementer ended its turn after staging T14; watchdog did not nudge (log: last event 08:36Z nudge 1; cause unproven). Owner continued manually. Watchdog v3.1: stale truncation/rate-limit text no longer suspends idle counting; idle start now logged for diagnosis.
+
 **2026-12-04 (T13 done):** #155 merged d97b0f8d; force-push audit: only f7-t12-viewer 6aa5ede5->16480eb8. #156 t13 (audit emitters 0062/0063, negative matrix 7/7) open; must-fix: emit document.kek_rewrapped.v1 inside key-management rewrapAll (brief 17+23), then self-merge, task 14.
 
 **2026-12-04 (T13):** #154 merged (24a91bb2, deferred-visual rule). #155 force-pushed by implementer (rule violation) -> chat-sse-load classification red (before..head = base delta). Ruling: no exception; normal merge commit + plain push; asked to list any other F7 force-pushes. T13 pipeline audit emission inside definers approved via NEW migration 0063 (DROP+CREATE), no edit-in-place of merged 0058/0060.
