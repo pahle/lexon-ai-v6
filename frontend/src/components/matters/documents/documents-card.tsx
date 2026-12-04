@@ -6,7 +6,7 @@
 // path. The viewer variant drops the upload action and all row menus.
 'use client';
 
-import { useState, type FC } from 'react';
+import { useState, type FC, type FormEvent } from 'react';
 import {
   DownloadIcon,
   ExternalLinkIcon,
@@ -17,6 +17,15 @@ import {
 } from 'lucide-react';
 import type { DocumentSummary } from '@lexon/contracts';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   ConfirmDialog,
   DataTable,
@@ -58,6 +67,9 @@ export const DocumentsCard: FC<{
 }> = ({ client, projectId, access, onUpload }) => {
   const { page, loading, invalidate } = useDocumentPolling(client, projectId);
   const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
+  const [renaming, setRenaming] = useState<DocumentSummary | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renamePending, setRenamePending] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
 
   const canMutate = access !== 'viewer';
@@ -109,7 +121,8 @@ export const DocumentsCard: FC<{
       label: 'Rename',
       icon: PenLineIcon,
       onSelect: () => {
-        // Rename dialog is wired in the matter-page integration slice.
+        setRenameValue(row.displayName);
+        setRenaming(row);
       },
     });
     items.push({
@@ -223,6 +236,56 @@ export const DocumentsCard: FC<{
           getRowId={(row) => row.id}
         />
       )}
+      <Dialog
+        open={renaming !== null}
+        onOpenChange={(next) => {
+          if (!next) setRenaming(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename document</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              if (!renaming || renameValue.trim() === '') return;
+              setRenamePending(true);
+              void client
+                .rename(projectId, renaming.id, {
+                  displayName: renameValue.trim(),
+                })
+                .then(() => {
+                  setRenaming(null);
+                  invalidate();
+                })
+                .finally(() => setRenamePending(false));
+            }}
+          >
+            <Field>
+              <FieldLabel htmlFor="document-rename-input">Name</FieldLabel>
+              <Input
+                id="document-rename-input"
+                value={renameValue}
+                onChange={(event) => setRenameValue(event.target.value)}
+                disabled={renamePending}
+              />
+            </Field>
+            <DialogFooter className="mt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setRenaming(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={renamePending}>
+                Rename
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => {
