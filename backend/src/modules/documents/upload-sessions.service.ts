@@ -365,6 +365,21 @@ export class UploadSessionsService {
             documentId,
             versionId,
           });
+          await this.audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            occurredAt: new Date().toISOString(),
+            type: 'document.version_created.v1',
+            outcome: 'success',
+            orgId: ctx.orgId,
+            actorUserId: ctx.userId,
+            metadata: {
+              projectId,
+              documentId,
+              documentVersionId: versionId,
+              versionNumber,
+            },
+          });
           await this.outbox.append(
             tx,
             {

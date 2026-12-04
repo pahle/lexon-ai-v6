@@ -215,6 +215,32 @@ export class DocumentRepository {
     }));
   }
 
+  /** First-view audit through the 0062 definer — the application role
+   * cannot read the append-only audit log, so the dedupe check-and-insert
+   * is atomic inside the definer. */
+  async recordFirstView(
+    tx: TenantSession,
+    input: {
+      sessionId: string;
+      projectId: string;
+      documentId: string;
+      documentVersionId: string;
+    },
+  ): Promise<void> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      'SELECT ops.document_record_first_view($1,$2,$3,$4,$5,$6)',
+      [
+        ctx.orgId,
+        ctx.userId,
+        input.sessionId,
+        input.projectId,
+        input.documentId,
+        input.documentVersionId,
+      ],
+    );
+  }
+
   async versionOfDocument(
     tx: TenantSession,
     input: { documentId: string; versionNumber: number },

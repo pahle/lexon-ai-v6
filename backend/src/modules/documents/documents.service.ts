@@ -503,6 +503,65 @@ export class DocumentsService {
     };
   }
 
+  /** The content path audits document.viewed.v1 exactly like the download
+   * path: the event lands in its own committed transaction before the
+   * response streams, carrying the caller session for the view trail. */
+  async viewVersionBytes(
+    ctx: TenantRequestContext,
+    input: { projectId: string; documentId: string; versionNumber: number },
+    range?:
+      | { kind: 'span'; start: number; endInclusive: number | null }
+      | { kind: 'suffix'; length: number },
+  ): Promise<
+    | {
+        kind: 'full';
+        stream: NodeJS.ReadableStream;
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
+    | {
+        kind: 'range';
+        bytes: Uint8Array;
+        mediaType: string;
+        fileName: string;
+        start: number;
+        endInclusive: number;
+        totalLength: number;
+      }
+    | {
+        kind: 'unsatisfiable';
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
+  > {
+    const result = await this.readVersionBytes(ctx, input, range);
+    if (result.kind === 'unsatisfiable') return result;
+    await this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const version = await this.documents.versionOfDocument(tx, {
+          documentId: input.documentId,
+          versionNumber: input.versionNumber,
+        });
+        if (!version) throw notFound();
+        // Spec: viewed means the FIRST view per user/document/session.
+        // The application role cannot read the append-only audit log, so
+        // the dedupe check-and-insert lives in the 0062 definer — one
+        // atomic call inside this transaction.
+        const sessionId = currentVerifiedIdentity().sessionId;
+        await this.documents.recordFirstView(tx, {
+          sessionId,
+          projectId: input.projectId,
+          documentId: input.documentId,
+          documentVersionId: version.id,
+        });
+      },
+    );
+    return result;
+  }
+
   /** Rename enforces the fixed-extension rule at the server: the input name
    * must keep the document's current extension exactly — attempting to edit
    * it is a client error, never a silent rewrite. Denied shapes collapse to

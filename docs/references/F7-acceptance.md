@@ -363,3 +363,35 @@ Owner ruling 2026-12-04: views whose screenshots change **only because of planne
 | #154 | 24a91bb2 | matter-owner-desktop-light; matter-viewer-desktop-light | 4094 px, ratio 0.01 each — the added documents card/empty state, inspected pixel-by-pixel; nothing else differs | owner ruling 2026-12-04: deferred to task 15 approval packet |
 
 Verification evidence for #154 head 24a91bb2 (docs-only ledger commits over 06dba9db; the verified visual shape is unchanged because the card rendering is identical): compose-e2e (2/3) run 47311634583 job 144968336149 — exactly 2 failed / 37 passed, failures limited to brand-visual-matters.spec.ts:58 (matter owner) and :215 (matter viewer); every other check-run green (unit-integration, compose-e2e 1/3 and 3/3, merge-e2e, changes, osv-scanner, sbom).
+
+| #155 | 939b18ad | matter-owner-desktop-light; matter-viewer-desktop-light | ratio 0.01 each — the same documents-card diff carried on the stacked viewer branch; no new document-page baselines exist yet (task-15 scope) | owner ruling 2026-12-04: deferred to task 15 approval packet |
+
+Verification evidence for #155 head 939b18ad: compose-e2e (2/3) run 47320661289 job 144999300295 — exactly 2 failed / 37 passed, both failures the listed view ids at diff ratio 0.01; every other check-run green (unit-integration, compose-e2e 1/3 and 3/3, merge-e2e, changes, osv-scanner, sbom). Merged 2026-12-04T11:14:36Z as d97b0f8d.
+
+## Task 13 — audit and negative security evidence (branch f7-t13-audit-negative)
+
+Audit emitters added beyond the pre-existing five (uploaded, upload_refused, downloaded, renamed, deleted):
+
+- `document.viewed.v1` — first view per user/document/session, deduplicated through the security definer in migration 0062 (`app` role cannot SELECT audit rows by design); range requests of an already-viewed document do not re-emit.
+- `document.version_created.v1` — emitted in the upload completion path.
+- `document.blocked.v1` / `document.processing_failed.v1` — emitted inside the SQL processing definers recreated by migration 0063 (the machine processing context cannot see JOINed rows through RLS, so TypeScript-side emission silently no-ops; in-SQL emission is the honest choke point). Rewind restores the pre-0063 (0053) definer bodies so forward replay converges — the project_delete precedent.
+- `document.dek_created.v1` — emitted at the org-DEK creation site in the pipeline activation path (machine-driven, no actor, metadata carries the dek id only).
+- `document.kek_rewrapped.v1` — emitted inside `rewrapAll` in the same transaction as the rewrap (reviewer ruling 2026-12-04: the operation exists and the brief requires its audit). One ids-only event per org — metadata carries the dek id only, never key ids or material; a rolled-back rotation leaves no row; a no-key org emits nothing. Proven in `encrypted-storage.spec.ts` 8/8 and covered by the audit-payload grep.
+
+Negative/security matrix (`backend/test/integration/document-negative.spec.ts`, 7/7 green):
+
+1. Cross-org access collapses to the identical 404 envelope on every endpoint shape (list, detail, versions, content, download, rename, delete, retry) — one envelope across all eight after normalizing per-request ids, no existence hints.
+2. Mid-session revocation: editor removed from the project between upload and completion — completion and even session read-back both answer 404; access is re-evaluated, never cached.
+3. Presigned URL replay after completion never produces a second document; re-completion is idempotent to the same document id.
+4. Responses never expose object keys or storage paths on any shape.
+5. Org-admin non-member collapses to the identical 404 as any non-member. Platform administrators on orgless staff sessions are denied (403/404) without content — staff cannot hold tenant membership, so the refusal happens before any tenant lookup.
+6. Audit payloads grep-proven: serialized audit rows contain no file names, no object keys/storage paths, no checksums — ids, counts, and reason codes only.
+7. Malicious corpus stability: zip-declared-as-pdf converges to a stable `refused` terminal state with the service healthy after. Zip bombs are inert by design — the pipeline never extracts archives.
+
+Log hygiene evidence: the full pino output captured during the negative-matrix run (which processed files literally named `secret-client-name.pdf` and `bomb.pdf` through quarantine and completion) contains zero occurrences of file names, object keys, or storage paths — verified by grep over `/tmp/neg-test4.log` (228 pino lines, all `"msg":"Runtime event"` request envelopes).
+
+Timing side-channel note (honest): not measured. The identical-envelope discipline is structural; response-time oracles across the 404/403 boundary were not instrumented in this slice and are recorded as a known residual.
+
+Audit HMAC chain continuity: the house audit system does not chain events (append-only rows, no HMAC links) — nothing to verify; noted so the absence is a decision record rather than an oversight.
+
+Pipeline/rewind evidence: `document-pipeline.spec.ts` 3/3 (EICAR blocked emits `document.blocked.v1`; validation failure emits `document.processing_failed.v1` with reason code only; clean activation emits `document.dek_created.v1`), rewind chain 7/7 newest-first through 0063, `document-audit.spec.ts` 4/4, `document-negative.spec.ts` 7/7.

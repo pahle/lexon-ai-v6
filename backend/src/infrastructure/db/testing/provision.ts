@@ -266,9 +266,178 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentPipelineAudit0063ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0063_document_pipeline_audit',
+    );
+    if (!migration) throw new Error('Migration 0063 journal entry missing');
+    // 0063 dropped and recreated the processing definers. The rewind must
+    // restore the pre-0063 (0053) bodies, not merely drop: replay re-applies
+    // 0063 whose first statements DROP the pair, and a plain DROP errors when
+    // nothing exists — the same discipline as project_delete in the 0060
+    // rewind.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_fail(uuid,uuid,uuid,text,text)',
+    );
+    await client.query(`
+CREATE OR REPLACE FUNCTION ops.document_processing_complete(
+  input_org_id uuid, input_document_version_id uuid, input_claim_token uuid,
+  input_status text, input_object_key text, input_page_count integer,
+  input_low_text_pages jsonb, input_language text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid; owner_document uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NOT NULL
+    OR input_org_id IS DISTINCT FROM context_org
+    OR input_document_version_id IS NULL OR input_claim_token IS NULL
+    OR input_status NOT IN ('ready','blocked') THEN
+    RETURN jsonb_build_object('completed',false); END IF;
+  UPDATE app.document_versions SET
+    status=input_status,
+    object_key=COALESCE(input_object_key,object_key),
+    page_count=COALESCE(input_page_count,page_count),
+    low_text_pages=COALESCE(input_low_text_pages,low_text_pages),
+    language=COALESCE(input_language,language),
+    processed_at=clock_timestamp(),
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+   WHERE org_id=input_org_id AND id=input_document_version_id
+     AND processing_claim_token=input_claim_token
+   RETURNING document_id INTO owner_document;
+  IF NOT FOUND THEN RETURN jsonb_build_object('completed',false); END IF;
+  -- Highest ready version becomes current in the same transaction, so a
+  -- version is never promoted before its chunks exist (chunks are written
+  -- first through document_chunks_replace inside the claim).
+  UPDATE app.documents d SET current_version_id=(
+    SELECT v.id FROM app.document_versions v
+     WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.status='ready'
+     ORDER BY v.version_number DESC LIMIT 1), updated_at=clock_timestamp()
+   WHERE d.org_id=input_org_id AND d.id=owner_document;
+  RETURN jsonb_build_object('completed',true);
+END $$;
+`);
+    await client.query(`
+CREATE OR REPLACE FUNCTION ops.document_processing_fail(
+  input_org_id uuid, input_document_version_id uuid, input_claim_token uuid,
+  input_stage text, input_reason_code text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NOT NULL
+    OR input_org_id IS DISTINCT FROM context_org
+    OR input_document_version_id IS NULL OR input_claim_token IS NULL THEN
+    RETURN jsonb_build_object('failed',false); END IF;
+  UPDATE app.document_versions SET
+    status='failed',
+    stage=input_stage,
+    reason_code=input_reason_code,
+    processed_at=clock_timestamp(),
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+   WHERE org_id=input_org_id AND id=input_document_version_id
+     AND processing_claim_token=input_claim_token;
+  IF NOT FOUND THEN RETURN jsonb_build_object('failed',false); END IF;
+  RETURN jsonb_build_object('failed',true);
+END $$;
+`);
+    // 0053's grant posture must be restored or the recreated definers keep
+    // default PUBLIC EXECUTE — same REVOKE/GRANT the migration applies.
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_processing_fail(uuid,uuid,uuid,text,text) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text) TO lexon_app',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_processing_fail(uuid,uuid,uuid,text,text) TO lexon_app',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0063 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentFirstView0062ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0063 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentPipelineAudit0063ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0062_document_first_view',
+    );
+    if (!migration) throw new Error('Migration 0062 journal entry missing');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_record_first_view(uuid,uuid,uuid,uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0062 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentRetry0061ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0062 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentFirstView0062ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
