@@ -254,9 +254,47 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentExtraction0059ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0059_document_extraction',
+    );
+    if (!migration) throw new Error('Migration 0059 journal entry missing');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_extracted(uuid,uuid,uuid,integer,jsonb,text)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0059 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentStageAdvance0058ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0059 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the extraction lane must be unwound first.
+  await revertDocumentExtraction0059ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

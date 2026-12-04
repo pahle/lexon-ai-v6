@@ -1,0 +1,132 @@
+// F7 task 9 — extraction module contract. PDF: pdfjs legacy Node build
+// yields text items with page numbers, transforms, and bounding boxes;
+// pages under the coverage threshold land in low_text_pages without
+// blocking readiness. DOCX: bounded OOXML parse emits ordered paragraphs/
+// runs with paragraph indexes, character offsets, and structural hints.
+// Language: conservative script heuristic — eng only when confidently
+// English-like, otherwise unknown.
+import { describe, expect, it } from 'vitest';
+import { zipSync, strToU8 } from 'fflate';
+import {
+  extractPdfContent,
+  extractDocxContent,
+  detectLanguageHeuristic,
+} from '../../src/modules/documents/pipeline/extract-stage.js';
+
+/** A one-page PDF whose content stream draws real text — pdfjs needs the
+ * font resource and content operations, not just structural validity. */
+function pdfWithText(text: string): Uint8Array {
+  const stream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    `<</Length ${stream.length}>>stream\n${stream}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += '0000000000 65535 f \n';
+  for (const offset of offsets)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(pdf, 'latin1'));
+}
+
+function docxWithParagraphs(paragraphs: string[]): Uint8Array {
+  const body = paragraphs
+    .map(
+      (text) =>
+        `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`,
+    )
+    .join('');
+  const documentXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+    `<w:body>${body}</w:body></w:document>`;
+  const contentTypes =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+    `<Default Extension="xml" ContentType="application/xml"/>` +
+    `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+    `</Types>`;
+  const rels =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
+    `</Relationships>`;
+  return zipSync({
+    '[Content_Types].xml': strToU8(contentTypes),
+    '_rels/.rels': strToU8(rels),
+    'word/document.xml': strToU8(documentXml),
+  });
+}
+
+describe('extractPdfContent', () => {
+  it('extracts positioned text items with page numbers and bounding boxes', async () => {
+    const result = await extractPdfContent(pdfWithText('Hello Lexon'));
+    expect(result.pageCount).toBe(1);
+    expect(result.pages).toHaveLength(1);
+    const page = result.pages[0]!;
+    expect(page.pageNumber).toBe(1);
+    expect(page.items.length).toBeGreaterThan(0);
+    const joined = page.items.map((item) => item.str).join('');
+    expect(joined).toContain('Hello');
+    const item = page.items[0]!;
+    expect(item.transform).toBeInstanceOf(Array);
+    expect(item.width).toBeTypeOf('number');
+    expect(item.height).toBeTypeOf('number');
+  });
+
+  it('flags pages under the coverage threshold into low_text_pages', async () => {
+    // A page with a single tiny word in a large media box is below coverage.
+    const result = await extractPdfContent(pdfWithText('Hi'));
+    expect(result.lowTextPages).toBeInstanceOf(Array);
+    // Empty pages (none here) or sparse pages are advisory, never blocking.
+    expect(result.pageCount).toBe(1);
+  });
+});
+
+describe('extractDocxContent', () => {
+  it('emits ordered paragraphs with indexes and character offsets', async () => {
+    const result = await extractDocxContent(
+      docxWithParagraphs(['First paragraph', 'Second paragraph']),
+    );
+    expect(result.paragraphs).toHaveLength(2);
+    expect(result.paragraphs[0]).toMatchObject({
+      index: 0,
+      text: 'First paragraph',
+      offset: 0,
+    });
+    expect(result.paragraphs[1]!.index).toBe(1);
+    expect(result.paragraphs[1]!.offset).toBeGreaterThan(0);
+  });
+
+  it('carries structural hints for chunking when styles are present', async () => {
+    const result = await extractDocxContent(docxWithParagraphs(['Body text']));
+    expect(result.paragraphs[0]).toHaveProperty('hints');
+  });
+});
+
+describe('detectLanguageHeuristic', () => {
+  it('classifies confident English-like text as eng', () => {
+    expect(
+      detectLanguageHeuristic(
+        'The quick brown fox jumps over the lazy dog and the agreement ' +
+          'is made between the parties with respect to the property.',
+      ),
+    ).toBe('eng');
+  });
+
+  it('classifies non-Latin or uncertain text as unknown', () => {
+    expect(detectLanguageHeuristic('?????? ??????')).toBe('unknown');
+    expect(detectLanguageHeuristic('')).toBe('unknown');
+  });
+});

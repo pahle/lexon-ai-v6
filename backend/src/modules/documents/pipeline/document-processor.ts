@@ -14,6 +14,11 @@ import { ClamdUnavailableError, type ClamdScanPort } from './clamd-client.js';
 import { scanAndVerify } from './scan-stage.js';
 import { validateDocument } from './validate-stage.js';
 import { activateDocument } from './activate-stage.js';
+import {
+  extractPdfContent,
+  extractDocxContent,
+  detectLanguageHeuristic,
+} from './extract-stage.js';
 
 export interface DocumentProcessorDeps {
   database: TenantDatabase;
@@ -171,10 +176,78 @@ export class DocumentProcessor {
       },
     );
     void objectKey;
-    // extracting/chunking arrive in task 9; the activation durable state is
-    // this task's completion proof. The version advances to extracting and
-    // the extraction stage picks it up from here.
+    // Stage 4 — extract. The plaintext comes back out of the activated
+    // encrypted object (quarantine is already gone), keeping activation as
+    // the single decryption boundary. Positional items feed chunk anchors
+    // in the same pass later; metadata persists mid-pipeline so retrying
+    // versions keep their page count, low-text pages, and language.
     await this.#advance(orgId, versionId, token, 'extracting');
+    const plaintext = await this.deps.database.withTenant(
+      { orgId },
+      async (tx) => {
+        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+        return this.deps.encrypted.readActive({
+          key: objectKey,
+          orgId,
+          objectId: versionId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+      },
+    );
+    let pageCount: number;
+    let lowTextPages: number[] = [];
+    let extractedText: string;
+    try {
+      if (claim.mediaType === 'application/pdf') {
+        const extraction = await extractPdfContent(plaintext);
+        pageCount = extraction.pageCount;
+        lowTextPages = extraction.lowTextPages;
+        extractedText = extraction.pages
+          .flatMap((page) => page.items.map((item) => item.str))
+          .join(' ');
+      } else {
+        const extraction = extractDocxContent(plaintext);
+        pageCount = 0;
+        extractedText = extraction.paragraphs
+          .map((paragraph) => paragraph.text)
+          .join('\n');
+      }
+    } catch (error) {
+      // Extraction re-parses what validation already accepted, so a failure
+      // here is deterministic corruption the bounded pre-parse missed, not
+      // transient infrastructure — fail terminal with the parser's reason.
+      const reason =
+        error instanceof Error && error.message === 'invalid_docx'
+          ? 'invalid_docx'
+          : claim.mediaType === 'application/pdf'
+            ? 'invalid_pdf'
+            : 'invalid_docx';
+      await this.#fail(orgId, versionId, token, 'extracting', reason);
+      return 'complete';
+    }
+    const language = detectLanguageHeuristic(extractedText);
+    const recorded = await this.deps.database.withTenant(
+      { orgId },
+      (tx) =>
+        this.#queryJson(
+          tx,
+          'SELECT ops.document_processing_extracted($1,$2,$3,$4,$5,$6) AS r',
+          [
+            orgId,
+            versionId,
+            token,
+            pageCount,
+            JSON.stringify(lowTextPages),
+            language,
+          ],
+        ),
+    );
+    if (!(recorded as { recorded: boolean }).recorded)
+      throw new Error('Claim lost');
+    // Chunking arrives in task 10; extraction metadata is durable on the row
+    // and the version advances to chunking for the structure-aware pass.
+    await this.#advance(orgId, versionId, token, 'chunking');
     return 'complete';
   }
 

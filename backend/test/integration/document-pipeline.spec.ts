@@ -232,12 +232,21 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
     });
     expect(cleanResult).toBe('complete');
     const cleanRow = await pools.migrator.query(
-      'SELECT status, stage, object_key FROM app.document_versions WHERE org_id=$1 AND id=$2',
+      `SELECT status, stage, object_key, page_count, low_text_pages, language
+       FROM app.document_versions WHERE org_id=$1 AND id=$2`,
       [ORG, clean.versionId],
     );
-    expect(['validating', 'extracting']).toContain(cleanRow.rows[0]?.status);
+    expect(['validating', 'extracting', 'chunking']).toContain(
+      cleanRow.rows[0]?.status,
+    );
     // Quarantine is gone after activation.
     expect(await storage.head(clean.quarantineKey)).toBeNull();
+    // Extraction metadata is durable mid-pipeline: the generated fixture
+    // carries no real text, so coverage flags the page advisory and the
+    // language heuristic stays conservative — readiness is never blocked.
+    expect(cleanRow.rows[0]?.page_count).toBe(1);
+    expect(cleanRow.rows[0]?.low_text_pages).toEqual([1]);
+    expect(cleanRow.rows[0]?.language).toBe('unknown');
   } finally {
     await db.close();
     await storage.close();
