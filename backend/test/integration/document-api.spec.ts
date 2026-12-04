@@ -1006,6 +1006,69 @@ test('concurrent renames converge to exactly one winner and delete-after-rename 
   }
 });
 
+test('owner, editor, and viewer all read list, detail, versions, and content positively', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'shared.pdf',
+    });
+    for (const member of [s.owner, s.editor, s.viewer]) {
+      const base = `${h.origin}/api/projects/${projectId}/documents`;
+      const list = await fetch(base, {
+        headers: h.jsonHeaders(member.cookieHeaders),
+      });
+      expect(list.status).toBe(200);
+      const listBody = (await list.json()) as {
+        items: Array<{
+          id: string;
+          currentVersion: { versionNumber: number } | null;
+        }>;
+      };
+      expect(listBody.items.some((item) => item.id === documentId)).toBe(true);
+      const detail = await fetch(`${base}/${documentId}`, {
+        headers: h.jsonHeaders(member.cookieHeaders),
+      });
+      expect(detail.status).toBe(200);
+      const detailBody = (await detail.json()) as {
+        displayName: string;
+        versionCount: number;
+        currentVersion: { versionNumber: number; status: string } | null;
+        projectId: string;
+      };
+      // Contract shape: embedded current-version summary, project id.
+      expect(detailBody.displayName).toBe('shared.pdf');
+      expect(detailBody.projectId).toBe(projectId);
+      expect(detailBody.currentVersion?.versionNumber).toBe(1);
+      expect(detailBody.currentVersion?.status).toBe('ready');
+      expect(detailBody).not.toHaveProperty('uploadedByUserId');
+      const versions = await fetch(`${base}/${documentId}/versions`, {
+        headers: h.jsonHeaders(member.cookieHeaders),
+      });
+      expect(versions.status).toBe(200);
+      const content = await fetch(`${base}/${documentId}/versions/1/content`, {
+        headers: h.jsonHeaders(member.cookieHeaders),
+      });
+      expect(content.status).toBe(200);
+      const download = await fetch(
+        `${base}/${documentId}/versions/1/download`,
+        {
+          headers: h.jsonHeaders(member.cookieHeaders),
+        },
+      );
+      expect(download.status).toBe(200);
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('delete authorization: owner deletes any, editor only own uploads, viewer never, denied gets 404', async ({
   services,
 }) => {
