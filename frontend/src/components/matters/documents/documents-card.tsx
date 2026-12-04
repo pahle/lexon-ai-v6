@@ -86,16 +86,9 @@ export const DocumentsCard: FC<{
       items.push({
         label: 'Open',
         icon: ExternalLinkIcon,
-        onSelect: () =>
-          window.open(
-            client.contentUrl(
-              projectId,
-              row.id,
-              row.currentVersion!.versionNumber,
-            ),
-            '_blank',
-            'noopener',
-          ),
+        onSelect: () => {
+          window.location.href = `/matters/${projectId}/documents/${row.id}`;
+        },
       });
       items.push({
         label: 'Download',
