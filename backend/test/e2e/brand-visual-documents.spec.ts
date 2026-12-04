@@ -72,8 +72,11 @@ function versionRow(overrides: Record<string, unknown>) {
     lowTextPages: [],
     language: 'id',
     processingAttempts: 1,
-    createdByUserId: dewi.userId,
+    uploadedByUserId: dewi.userId,
+    uploadedByName: dewi.name,
     createdAt: '2026-11-20T08:30:00.000Z',
+    activatedAt: '2026-11-20T08:30:00.000Z',
+    processedAt: '2026-11-20T08:31:00.000Z',
     ...overrides,
   };
 }
@@ -118,8 +121,8 @@ function listPayload(state: string) {
       return [
         documentRow({
           currentVersion: versionRow({
-            status: 'processing',
-            stage: 'scanning',
+            status: 'scanning',
+            stage: null,
             pageCount: null,
           }),
         }),
@@ -128,8 +131,8 @@ function listPayload(state: string) {
           displayName: 'Bukti transfer bank.pdf',
           currentVersion: versionRow({
             id: VER2,
-            status: 'processing',
-            stage: 'extracting',
+            status: 'extracting',
+            stage: null,
             pageCount: null,
           }),
         }),
@@ -209,6 +212,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
       if (method === 'GET' && /\/versions$/.test(path)) {
         return json(200, {
           items: [versionRow({ versionNumber: 2, id: VER2 }), versionRow({})],
+          pageInfo: { nextCursor: null },
         });
       }
       // Detail for a single document id.
@@ -228,7 +232,10 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
               }),
             }),
           );
-        return json(200, documentRow({ id }));
+        // Unknown ids fall through to the real API, which answers the
+        // honest 404 the not-found capture renders.
+        if (id === DOC1 || id === DOC2) return json(200, documentRow({ id }));
+        return route.continue();
       }
       // List.
       if (method === 'GET') {
@@ -247,7 +254,8 @@ test('F7 document capture states — card, upload, viewer', async ({
   page,
   playwright,
 }) => {
-  test.setTimeout(900_000);
+  // Fourteen states x four variants, each with axe and real pdfjs renders.
+  test.setTimeout(1_800_000);
   await adilWorld(page, playwright);
   const dewiId = await signInAs(page, dewi);
   await installAdilMemberCount(page);
@@ -373,8 +381,8 @@ test('F7 document capture states — card, upload, viewer', async ({
       });
       await row.getByRole('button', { name: /actions for/i }).click();
       await page.getByRole('menuitem', { name: 'Delete' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(page.getByRole('dialog')).toContainText(
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toContainText(
         'Perjanjian kerja sama.pdf',
       );
     },
