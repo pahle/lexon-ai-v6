@@ -82,6 +82,11 @@ export function ignoreTeardownTermination(pool: Pool): void {
 /** A raw client held open across a drop, e.g. to assert the forced drop
  * drains its backend. Carries the same 57P01-tolerant socket handler as
  * pooled clients; a kill still surfaces as a query rejection. */
+// Test-only session factory: unit tests that drive code paths requiring a
+// registered tenant session wrap their fake clients here instead of reaching
+// into the private tenant-session module — the boundary-sanctioned surface.
+export { beginSession as beginTestSession } from '../tenant-session.js';
+
 export async function openBackendClient(
   connectionString: string,
 ): Promise<Client> {

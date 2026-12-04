@@ -5,7 +5,6 @@
 // into active storage, quarantine deleted, stage advanced durable.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { Client } from 'pg';
 import { GenericContainer, Wait } from 'testcontainers';
 import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
@@ -13,6 +12,7 @@ import {
   cloneDatabase,
   dropDatabase,
   migrateDatabase,
+  openBackendClient,
   revertDocumentStageAdvance0058ForUpgradeTest,
   roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
@@ -277,7 +277,7 @@ test('migration 0058 rewind drops the definers and replays forward', async ({
   await cloneDatabase(adminConnection, services.dbName, dbName);
   try {
     await revertDocumentStageAdvance0058ForUpgradeTest(migratorUrl);
-    const probe = new Client({ connectionString: migratorUrl });
+    const probe = await openBackendClient(migratorUrl);
     await probe.connect();
     try {
       const count = async () =>
