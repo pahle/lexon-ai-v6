@@ -36,6 +36,7 @@ export interface DocumentVersionRow {
   createdAt: Date;
   activatedAt: Date | null;
   processedAt: Date | null;
+  uploadedByUserId: string;
 }
 
 /** Row shape shared by every document_versions projection in this
@@ -57,12 +58,13 @@ interface VersionQueryRow {
   created_at: Date;
   activated_at: Date | null;
   processed_at: Date | null;
+  created_by_user_id: string;
 }
 
 const VERSION_COLUMNS = `id, version_number, status, stage, reason_code, media_type,
        size_bytes, original_file_name, object_key, page_count,
        low_text_pages, language, processing_attempts, created_at,
-       activated_at, processed_at`;
+       activated_at, processed_at, created_by_user_id`;
 
 function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
   return {
@@ -82,6 +84,7 @@ function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
     createdAt: row.created_at,
     activatedAt: row.activated_at,
     processedAt: row.processed_at,
+    uploadedByUserId: row.created_by_user_id,
   } as DocumentVersionRow;
 }
 

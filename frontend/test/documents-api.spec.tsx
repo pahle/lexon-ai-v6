@@ -1,0 +1,242 @@
+// F7 task 11 — documents client contract. The client is the single fetch
+// layer for the matter documents UI: keyset list with weak-ETag
+// conditionals, detail/versions, mutations, upload sessions, and the
+// download URL builder. Wire shapes are validated against the shared
+// contracts — a malformed page is an error, never a silent empty table.
+import { afterEach, expect, it, vi } from 'vitest';
+import type { DocumentPage, DocumentUploadSession } from '@lexon/contracts';
+import { createDocumentsClient } from '../src/lib/documents-api';
+
+const projectId = '11111111-1111-4111-8111-111111111111';
+const documentId = '22222222-2222-4222-8222-222222222222';
+const versionId = '33333333-3333-4333-8333-333333333333';
+const sessionId = '44444444-4444-4444-8444-444444444444';
+const fileId = '55555555-5555-4555-8555-555555555555';
+
+const page: DocumentPage = {
+  items: [
+    {
+      id: documentId,
+      projectId,
+      displayName: 'contract.pdf',
+      versionCount: 1,
+      currentVersion: null,
+      uploadedByUserId: '77777777-7777-4777-8777-777777777777',
+      createdAt: '2026-12-01T09:00:00.000Z',
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    },
+  ],
+  pageInfo: { nextCursor: null },
+};
+
+const session: DocumentUploadSession = {
+  id: sessionId,
+  projectId,
+  state: 'open',
+  files: [
+    {
+      id: fileId,
+      name: 'contract.pdf',
+      mediaType: 'application/pdf',
+      sizeBytes: 128,
+      sha256: 'ab'.repeat(32),
+      state: 'pending',
+      refusalReason: null,
+      targetDocumentId: null,
+      documentId: null,
+      documentVersionId: null,
+      uploadUrl: 'http://seaweed.test/bucket/quarantine/key?X-Amz-Signature=x',
+    },
+  ],
+  expiresAt: '2026-12-01T10:00:00.000Z',
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function stubFetch(handler: (url: string, init?: RequestInit) => Response) {
+  const fetch = vi.fn((url: unknown, init?: RequestInit) =>
+    Promise.resolve(handler(String(url), init)),
+  );
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+function json(body: unknown, init?: { status?: number; etag?: string }) {
+  return new Response(JSON.stringify(body), {
+    status: init?.status ?? 200,
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.etag ? { etag: init.etag } : {}),
+    },
+  });
+}
+
+it('enforces the same-origin baseUrl discipline', () => {
+  expect(() =>
+    createDocumentsClient({ baseUrl: 'https://evil.test' }),
+  ).toThrow();
+  expect(() => createDocumentsClient({ baseUrl: '//evil.test' })).toThrow();
+});
+
+it('lists with query parameters and returns the page with its ETag', async () => {
+  const fetch = stubFetch(() => json(page, { etag: 'W/"lp.1"' }));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const result = await client.list(projectId, {
+    query: 'contract',
+    sort: 'name',
+    limit: 25,
+    cursor: 'cur-1',
+  });
+  const url = String(fetch.mock.calls[0]![0]);
+  expect(url).toBe(
+    `/api/projects/${projectId}/documents?query=contract&sort=name&limit=25&cursor=cur-1`,
+  );
+  expect(result).toEqual({ notModified: false, page, etag: 'W/"lp.1"' });
+});
+
+it('sends If-None-Match when known and answers notModified on 304', async () => {
+  stubFetch(
+    () => new Response(null, { status: 304, headers: { etag: 'W/"lp.1"' } }),
+  );
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const result = await client.list(projectId, {}, { ifNoneMatch: 'W/"lp.1"' });
+  expect(result).toEqual({ notModified: true, etag: 'W/"lp.1"' });
+});
+
+it('omits the If-None-Match header when no tag is supplied', async () => {
+  const fetch = stubFetch(() => json(page, { etag: 'W/"lp.2"' }));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.list(projectId, {});
+  const init = fetch.mock.calls[0]![1] as RequestInit | undefined;
+  expect(new Headers(init?.headers).get('if-none-match')).toBeNull();
+});
+
+it('fetches detail and versions with exact paths', async () => {
+  const urls: string[] = [];
+  stubFetch((url) => {
+    urls.push(url);
+    if (url.endsWith('/versions'))
+      return json({ items: [], pageInfo: { nextCursor: null } });
+    return json(page.items[0]);
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.detail(projectId, documentId);
+  await client.versions(projectId, documentId);
+  expect(urls).toEqual([
+    `/api/projects/${projectId}/documents/${documentId}`,
+    `/api/projects/${projectId}/documents/${documentId}/versions`,
+  ]);
+});
+
+it('renames, retries, and deletes through the mutation routes', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json(page.items[0]);
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.rename(projectId, documentId, { displayName: 'renamed.pdf' });
+  await client.retry(projectId, documentId, {});
+  await client.retry(projectId, documentId, { versionId });
+  await client.delete(projectId, documentId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}`,
+      method: 'PATCH',
+      body: { displayName: 'renamed.pdf' },
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/retry`,
+      method: 'POST',
+      body: {},
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/retry`,
+      method: 'POST',
+      body: { versionId },
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}`,
+      method: 'DELETE',
+      body: null,
+    },
+  ]);
+});
+
+it('creates an upload session with validated file manifests', async () => {
+  const fetch = stubFetch(() => json(session, { status: 201 }));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const manifest = {
+    files: [
+      {
+        fileId,
+        name: 'contract.pdf',
+        mediaType: 'application/pdf' as const,
+        sizeBytes: 128,
+        sha256: 'ab'.repeat(32),
+        duplicateAction: 'keep_both' as const,
+      },
+    ],
+  };
+  const created = await client.createUploadSession(projectId, manifest);
+  expect(created).toEqual(session);
+  const init = fetch.mock.calls[0]![1] as RequestInit;
+  expect(fetch.mock.calls[0]![0]).toBe(
+    `/api/projects/${projectId}/upload-sessions`,
+  );
+  expect(init.method).toBe('POST');
+  expect(JSON.parse(String(init.body))).toEqual(manifest);
+});
+
+it('completes files and cancels sessions through exact routes', async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  stubFetch((url, init) => {
+    calls.push({ url, method: init?.method ?? 'GET' });
+    return json(session);
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.completeUploadFile(projectId, sessionId, fileId);
+  await client.cancelUploadSession(projectId, sessionId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/upload-sessions/${sessionId}/files/${fileId}/complete`,
+      method: 'POST',
+    },
+    {
+      url: `/api/projects/${projectId}/upload-sessions/${sessionId}/cancel`,
+      method: 'POST',
+    },
+  ]);
+});
+
+it('builds download and content URLs without fetching', () => {
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  expect(client.downloadUrl(projectId, documentId, 2)).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/versions/2/download`,
+  );
+  expect(client.contentUrl(projectId, documentId, 1)).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/versions/1/content`,
+  );
+});
+
+it('maps error responses to typed client errors with the status', async () => {
+  stubFetch(
+    () =>
+      new Response(JSON.stringify({ error: { code: 'ORG_FORBIDDEN' } }), {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      }),
+  );
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(client.detail(projectId, documentId)).rejects.toMatchObject({
+    status: 403,
+  });
+});

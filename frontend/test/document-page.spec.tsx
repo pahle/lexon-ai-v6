@@ -1,0 +1,228 @@
+// F7 task 12 / prototype r19 — the document detail page: PDF viewer for
+// ready PDFs, the DOCX "Preview arrives with conversion" placeholder with
+// Download, the versions table with the current version tagged, and the
+// not-found panel for deleted or inaccessible documents.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { DocumentDetail, DocumentVersionPage } from '@lexon/contracts';
+import { DocumentPage } from '../src/components/matters/documents/document-page';
+import type { DocumentsApi } from '../src/lib/documents-api';
+import { render, settleUntil } from './render';
+
+const projectId = '11111111-1111-4111-8111-111111111111';
+const documentId = '22222222-2222-4222-8222-222222222222';
+const uploaderId = '77777777-7777-4777-8777-777777777777';
+
+function version(
+  overrides: Partial<import('@lexon/contracts').DocumentVersionSummary> = {},
+) {
+  return {
+    id: '33333333-3333-4333-8333-333333333333',
+    versionNumber: 1,
+    mediaType: 'application/pdf' as const,
+    sizeBytes: 2048,
+    status: 'ready' as const,
+    stage: null,
+    reasonCode: null,
+    pageCount: 4,
+    lowTextPages: [],
+    language: 'eng',
+    processingAttempts: 1,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    activatedAt: '2026-12-01T09:00:05.000Z',
+    processedAt: '2026-12-01T09:00:05.000Z',
+    uploadedByUserId: uploaderId,
+    ...overrides,
+  };
+}
+
+function detail(
+  currentVersion: ReturnType<typeof version> | null,
+): DocumentDetail {
+  return {
+    id: documentId,
+    projectId,
+    displayName: 'contract.pdf',
+    versionCount: 1,
+    currentVersion,
+    uploadedByUserId: uploaderId,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-01T09:00:05.000Z',
+  };
+}
+
+function clientWith(
+  detailResult: DocumentDetail | Error,
+  versions: DocumentVersionPage,
+) {
+  return {
+    list: vi.fn(),
+    detail: vi.fn(async () => {
+      if (detailResult instanceof Error) throw detailResult;
+      return detailResult;
+    }),
+    versions: vi.fn(async () => versions),
+    rename: vi.fn(),
+    retry: vi.fn(),
+    delete: vi.fn(),
+    createUploadSession: vi.fn(),
+    getUploadSession: vi.fn(),
+    completeUploadFile: vi.fn(),
+    cancelUploadSession: vi.fn(),
+    downloadUrl: vi.fn(
+      (p: string, d: string, v: number) =>
+        `/api/projects/${p}/documents/${d}/versions/${v}/download`,
+    ),
+    contentUrl: vi.fn(
+      (p: string, d: string, v: number) =>
+        `/api/projects/${p}/documents/${d}/versions/${v}/content`,
+    ),
+  } as unknown as DocumentsApi;
+}
+
+function tree(node: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+}
+
+function fakeLoader() {
+  return async () => ({
+    pageCount: 4,
+    renderPage: async () => undefined,
+    destroy: async () => undefined,
+  });
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+it('renders the DOCX preview-unavailable panel with a download action', async () => {
+  const docxVersion = version({
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
+  });
+  const client = clientWith(detail(docxVersion), {
+    items: [docxVersion],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() => /preview/i.test(view.container.textContent ?? ''));
+  expect(view.container.textContent).toMatch(/conversion/i);
+  const download = [...view.container.querySelectorAll('button, a')].find(
+    (el) => /download/i.test(el.textContent ?? ''),
+  );
+  expect(download, 'download action renders').toBeTruthy();
+  await view.unmount();
+});
+
+it('renders the versions table with the current version tagged', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    lowTextPages: [2, 4, 5],
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() => /current/i.test(view.container.textContent ?? ''));
+  const text = view.container.textContent!;
+  expect(text).toMatch(/v2/);
+  expect(text).toMatch(/v1/);
+  expect(text).toMatch(/current/i);
+  await view.unmount();
+});
+
+it('renders the low-text notice for scanned pages', async () => {
+  const scanned = version({ lowTextPages: [2, 4, 5] });
+  const client = clientWith(detail(scanned), {
+    items: [scanned],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() => /no text/i.test(view.container.textContent ?? ''));
+  expect(view.container.textContent).toMatch(/no text on 3 pages/i);
+  await view.unmount();
+});
+
+it('renders the not-found panel when the document does not exist', async () => {
+  const error = Object.assign(new Error('not found'), { status: 404 });
+  const client = clientWith(error, {
+    items: [],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /not found|no longer/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).toMatch(/not found|deleted|inaccessible/i);
+  await view.unmount();
+});
+
+it('shows the document name as the page title', async () => {
+  const v = version();
+  const client = clientWith(detail(v), {
+    items: [v],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('contract.pdf'),
+  );
+  expect(view.container.textContent).toContain('contract.pdf');
+  await view.unmount();
+});

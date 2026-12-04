@@ -23,8 +23,11 @@ import {
 } from '../../infrastructure/db/index.js';
 import { weakMatch } from './etag.js';
 import {
+  currentVerifiedIdentity,
   IdentityError,
+  type OrganizationAuthPort,
   type TenantRequestContext,
+  type VerifiedIdentity,
 } from '../identity-access/index.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
@@ -71,9 +74,16 @@ function decodeListCursor(
 
 /** Wire shape shared by the versions list and embedded current-version
  * summaries — object keys never leave this layer by design. */
-function versionSummaryWire(version: DocumentVersionRow) {
+function versionSummaryWire(
+  version: DocumentVersionRow,
+  names?: ReadonlyMap<string, string>,
+) {
   return {
     id: version.id,
+    uploadedByUserId: version.uploadedByUserId,
+    ...(names?.get(version.uploadedByUserId) !== undefined
+      ? { uploadedByName: names.get(version.uploadedByUserId) }
+      : {}),
     versionNumber: version.versionNumber,
     mediaType: version.mediaType,
     sizeBytes: version.sizeBytes,
@@ -101,7 +111,42 @@ export class DocumentsService {
     private readonly documents: DocumentRepository,
     private readonly keys: OrganizationKeyProvider,
     private readonly encrypted: EncryptedObjectStorage,
+    private readonly port?: OrganizationAuthPort,
   ) {}
+
+  /** Member-directory display names, resolved OUTSIDE the tenant
+   * transaction (the directory call must never hold a tenant connection).
+   * A departed or unresolvable uploader yields no name — the wire field is
+   * optional and the UI falls back to "Former member". Best-effort: a
+   * directory failure degrades to absence, never a 500 on a read. */
+  async #memberNames(
+    identity: VerifiedIdentity,
+    orgId: string,
+    userIds: ReadonlySet<string>,
+  ): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (!this.port || userIds.size === 0) return names;
+    try {
+      await this.port.transaction(identity, async (tx, headers) => {
+        const result = await tx.call('listMembers', {
+          headers,
+          query: {
+            organizationId: orgId,
+            limit: 100,
+            filterField: 'userId',
+            filterOperator: 'in',
+            filterValue: [...userIds],
+          },
+        });
+        for (const member of result.members)
+          if (userIds.has(member.userId))
+            names.set(member.userId, member.user.name);
+      });
+    } catch {
+      // The member directory is a best-effort label source.
+    }
+    return names;
+  }
 
   async #access(tx: never, ctx: TenantRequestContext, projectId: string) {
     const access = await this.documents.projectAccess(tx, projectId);
@@ -140,7 +185,7 @@ export class DocumentsService {
       throw new IdentityError('VALIDATION_ERROR', 400);
     if (decoded !== null && decoded.sort !== sort)
       throw new IdentityError('VALIDATION_ERROR', 400);
-    return this.database.withTenant(
+    const fetched = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
@@ -167,25 +212,44 @@ export class DocumentsService {
               )
             : null;
         const versionMap = await this.#currentVersionMap(tx, pageRows);
-        const body = {
-          items: pageRows.map((row) =>
-            this.#wire(
-              row,
-              (row.currentVersionId !== null
-                ? versionMap.get(row.currentVersionId)
-                : undefined) ?? null,
-            ),
-          ),
-          pageInfo: { nextCursor },
-        };
-        const etag = `W/"${createHash('sha256')
-          .update(JSON.stringify(body), 'utf8')
-          .digest('hex')}"`;
-        if (weakMatch(input.ifNoneMatch, etag))
-          return { notModified: true as const, etag };
-        return { notModified: false as const, body, etag };
+        return { pageRows, versionMap, nextCursor };
       },
     );
+    // Uploader display names resolve through the member directory AFTER the
+    // tenant transaction closes — one batch for the whole page, never per
+    // row. The ETag digests the final body so a name change invalidates.
+    const uploaderIds = new Set<string>();
+    for (const row of fetched.pageRows) {
+      uploaderIds.add(row.uploadedByUserId);
+      const version =
+        row.currentVersionId !== null
+          ? fetched.versionMap.get(row.currentVersionId)
+          : undefined;
+      if (version) uploaderIds.add(version.uploadedByUserId);
+    }
+    const names = await this.#memberNames(
+      currentVerifiedIdentity(),
+      ctx.orgId,
+      uploaderIds,
+    );
+    const body = {
+      items: fetched.pageRows.map((row) =>
+        this.#wire(
+          row,
+          (row.currentVersionId !== null
+            ? fetched.versionMap.get(row.currentVersionId)
+            : undefined) ?? null,
+          names,
+        ),
+      ),
+      pageInfo: { nextCursor: fetched.nextCursor },
+    };
+    const etag = `W/"${createHash('sha256')
+      .update(JSON.stringify(body), 'utf8')
+      .digest('hex')}"`;
+    if (weakMatch(input.ifNoneMatch, etag))
+      return { notModified: true as const, etag };
+    return { notModified: false as const, body, etag };
   }
 
   async detail(
@@ -193,7 +257,7 @@ export class DocumentsService {
     projectId: string,
     documentId: string,
   ) {
-    return this.database.withTenant(
+    const fetched = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
@@ -208,19 +272,38 @@ export class DocumentsService {
                 await this.documents.versionsByIds(tx, [row.currentVersionId])
               )[0] ?? null)
             : null;
-        return this.#wire(row, currentVersion);
+        return { row, currentVersion };
       },
     );
+    const uploaderIds = new Set<string>([fetched.row.uploadedByUserId]);
+    if (fetched.currentVersion)
+      uploaderIds.add(fetched.currentVersion.uploadedByUserId);
+    const names = await this.#memberNames(
+      currentVerifiedIdentity(),
+      ctx.orgId,
+      uploaderIds,
+    );
+    return this.#wire(fetched.row, fetched.currentVersion, names);
   }
 
-  #wire(row: DocumentRow, currentVersion: DocumentVersionRow | null) {
+  #wire(
+    row: DocumentRow,
+    currentVersion: DocumentVersionRow | null,
+    names?: ReadonlyMap<string, string>,
+  ) {
     return {
       id: row.id,
       projectId: row.projectId,
       displayName: row.displayName,
       versionCount: row.versionCount,
       currentVersion:
-        currentVersion === null ? null : versionSummaryWire(currentVersion),
+        currentVersion === null
+          ? null
+          : versionSummaryWire(currentVersion, names),
+      uploadedByUserId: row.uploadedByUserId,
+      ...(names?.get(row.uploadedByUserId) !== undefined
+        ? { uploadedByName: names.get(row.uploadedByUserId) }
+        : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -247,7 +330,7 @@ export class DocumentsService {
     projectId: string,
     documentId: string,
   ) {
-    return this.database.withTenant(
+    const rows = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
@@ -256,15 +339,21 @@ export class DocumentsService {
           documentId,
         });
         if (!row) throw notFound();
-        const rows = await this.documents.versionsOfDocument(tx, {
+        return this.documents.versionsOfDocument(tx, {
           documentId,
         });
-        return {
-          items: rows.map((version) => versionSummaryWire(version)),
-          pageInfo: { nextCursor: null },
-        };
       },
     );
+    const uploaderIds = new Set(rows.map((row) => row.uploadedByUserId));
+    const names = await this.#memberNames(
+      currentVerifiedIdentity(),
+      ctx.orgId,
+      uploaderIds,
+    );
+    return {
+      items: rows.map((version) => versionSummaryWire(version, names)),
+      pageInfo: { nextCursor: null },
+    };
   }
 
   /** Canonical parsed form of a single HTTP byte-range, produced by the
