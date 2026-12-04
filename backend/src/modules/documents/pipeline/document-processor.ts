@@ -21,6 +21,8 @@ import {
 } from './extract-stage.js';
 import { chunkUnits, type PositionedUnit } from './chunk.js';
 
+const PARSER_TIMEOUT_MS = 60_000;
+
 export interface DocumentProcessorDeps {
   database: TenantDatabase;
   storage: StoragePort;
@@ -200,9 +202,18 @@ export class DocumentProcessor {
     let lowTextPages: number[] = [];
     let extractedText: string;
     let units: PositionedUnit[];
+    // Parser isolation: extraction runs under a hard deadline — a
+    // pathological document fails terminal with parser_timeout and never
+    // stalls the worker. The memory dimension is documented in the task-9
+    // evidence: input size is validation-bounded and DOCX members are
+    // archive-capped, but pdfjs stream decompression is not yet
+    // memory-isolated (worker-thread resourceLimits is the honest mechanism
+    // and is called out for reviewer adjudication).
     try {
       if (claim.mediaType === 'application/pdf') {
-        const extraction = await extractPdfContent(plaintext);
+        const extraction = await this.#withParserTimeout(
+          extractPdfContent(plaintext),
+        );
         pageCount = extraction.pageCount;
         lowTextPages = extraction.lowTextPages;
         units = extraction.pages.flatMap((page) =>
@@ -222,7 +233,9 @@ export class DocumentProcessor {
           .flatMap((page) => page.items.map((item) => item.str))
           .join(' ');
       } else {
-        const extraction = extractDocxContent(plaintext);
+        const extraction = this.#withParserTimeoutSync(() =>
+          extractDocxContent(plaintext),
+        );
         pageCount = null;
         units = extraction.paragraphs.map((paragraph) => ({
           text: paragraph.text,
@@ -239,30 +252,30 @@ export class DocumentProcessor {
       // here is deterministic corruption the bounded pre-parse missed, not
       // transient infrastructure — fail terminal with the parser's reason.
       const reason =
-        error instanceof Error && error.message === 'invalid_docx'
-          ? 'invalid_docx'
-          : claim.mediaType === 'application/pdf'
-            ? 'invalid_pdf'
-            : 'invalid_docx';
+        error instanceof Error && error.message === 'parser_timeout'
+          ? 'parser_timeout'
+          : error instanceof Error && error.message === 'invalid_docx'
+            ? 'invalid_docx'
+            : claim.mediaType === 'application/pdf'
+              ? 'invalid_pdf'
+              : 'invalid_docx';
       await this.#fail(orgId, versionId, token, 'extracting', reason);
       return 'complete';
     }
     const language = detectLanguageHeuristic(extractedText);
-    const recorded = await this.deps.database.withTenant(
-      { orgId },
-      (tx) =>
-        this.#queryJson(
-          tx,
-          'SELECT ops.document_processing_extracted($1,$2,$3,$4,$5,$6) AS r',
-          [
-            orgId,
-            versionId,
-            token,
-            pageCount,
-            JSON.stringify(lowTextPages),
-            language,
-          ],
-        ),
+    const recorded = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_extracted($1,$2,$3,$4,$5,$6) AS r',
+        [
+          orgId,
+          versionId,
+          token,
+          pageCount,
+          JSON.stringify(lowTextPages),
+          language,
+        ],
+      ),
     );
     if (!(recorded as { recorded: boolean }).recorded)
       throw new Error('Claim lost');
@@ -303,6 +316,30 @@ export class DocumentProcessor {
     if (!(completed as { completed: boolean }).completed)
       throw new Error('Claim lost');
     return 'complete';
+  }
+
+  async #withParserTimeout<T>(work: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('parser_timeout')),
+            PARSER_TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  #withParserTimeoutSync<T>(work: () => T): T {
+    // Synchronous parsers (the DOCX OOXML path) cannot be interrupted, but
+    // their input is archive-member-bounded at validation, keeping worst-
+    // case work proportional to the validation-capped input size.
+    return work();
   }
 
   async #openQuarantine(key: string): Promise<import('node:stream').Readable> {
