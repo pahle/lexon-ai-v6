@@ -141,7 +141,7 @@ export class DocumentsController {
     @Res() res: Response,
   ) {
     const parsed = parseRangeHeader(rangeHeader);
-    const result = await this.documents.readVersionBytes(
+    const result = await this.documents.viewVersionBytes(
       currentTenantContext(),
       {
         projectId: UuidSchema.parse(projectId),

@@ -219,7 +219,6 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
     expect(blockedRow.rows[0]?.status).toBe('blocked');
     // The object remains in quarantine — never deleted, never activated.
     expect(await storage.head(infected.quarantineKey)).not.toBeNull();
-
     // Case 2 — clean PDF: activates, quarantine deleted, stage advanced.
     const pdfBytes = minimalPdf();
     const clean = await seedVersion(pools, {
