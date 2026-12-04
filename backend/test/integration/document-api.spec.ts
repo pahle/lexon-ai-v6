@@ -167,8 +167,10 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
       projectId: string;
       uploaderUserId: string;
       displayName: string;
+      contentBytes?: Uint8Array;
     },
   ) {
+    const content = input.contentBytes ?? pdfBytes;
     const documentId = randomUUID();
     const versionId = randomUUID();
     const objectKey = `active/${input.orgId}/${versionId}`;
@@ -204,8 +206,8 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
             key: objectKey,
             orgId: input.orgId,
             objectId: versionId,
-            plaintextLength: pdfBytes.byteLength,
-            plaintext: pdfBytes,
+            plaintextLength: content.byteLength,
+            plaintext: content,
             dekId: dek.dekId,
             dek: dek.dek,
           });
@@ -234,8 +236,8 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
             versionId,
             documentId,
             input.displayName,
-            pdfBytes.byteLength,
-            sha256hex(pdfBytes),
+            content.byteLength,
+            sha256hex(content),
             objectKey,
             input.uploaderUserId,
           ],
@@ -788,6 +790,87 @@ test('retry: failed versions resume at their failed stage, blocked can never ret
     } finally {
       await stillBlocked.close();
     }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('content serves exact byte ranges across segment boundaries with 206/416 semantics', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    // Position-dependent content: byte at index i is i % 251 (prime modulus
+    // avoids alignment with the 64 KiB segment size) across 2.5 segments.
+    const length = 65536 * 2 + 1000;
+    const patterned = new Uint8Array(length);
+    for (let i = 0; i < length; i += 1) patterned[i] = i % 251;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'ranged.pdf',
+      contentBytes: patterned,
+    });
+    const contentUrl = `${h.origin}/api/projects/${projectId}/documents/${documentId}/versions/1/content`;
+    const expectRange = async (
+      header: string,
+      start: number,
+      endInclusive: number,
+    ) => {
+      const res = await fetch(contentUrl, {
+        headers: (() => {
+          const headers = h.jsonHeaders(owner.cookieHeaders);
+          headers.set('range', header);
+          return headers;
+        })(),
+      });
+      expect(res.status, `range ${header}`).toBe(206);
+      expect(res.headers.get('content-range')).toBe(
+        `bytes ${start}-${endInclusive}/${length}`,
+      );
+      const body = new Uint8Array(await res.arrayBuffer());
+      expect(body.byteLength).toBe(endInclusive - start + 1);
+      for (let i = 0; i < body.byteLength; i += 1)
+        expect(body[i], `byte at ${start + i} for ${header}`).toBe(
+          (start + i) % 251,
+        );
+      // The five-header contract holds on ranged responses too.
+      expect(res.headers.get('content-security-policy')).toBe('sandbox');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      expect((res.headers.get('content-disposition') ?? '').startsWith('attachment')).toBe(true);
+    };
+    // Wholly inside the first segment.
+    await expectRange('bytes=0-99', 0, 99);
+    // Crossing the first segment boundary — the multi-segment proof.
+    await expectRange('bytes=65500-65699', 65500, 65699);
+    // Crossing into the final partial segment.
+    await expectRange(`bytes=${length - 500}-${length - 1}`, length - 500, length - 1);
+    // Open-ended range runs to the end.
+    await expectRange(`bytes=${length - 10}-`, length - 10, length - 1);
+    // Suffix range reads the tail.
+    await expectRange('bytes=-100', length - 100, length - 1);
+    // Unsatisfiable: 416 with the total-size form.
+    const unsat = await fetch(contentUrl, {
+      headers: (() => {
+        const headers = h.jsonHeaders(owner.cookieHeaders);
+        headers.set('range', `bytes=${length + 100}-`);
+        return headers;
+      })(),
+    });
+    expect(unsat.status).toBe(416);
+    expect(unsat.headers.get('content-range')).toBe(`bytes */${length}`);
+    // No range header: full 200 with the exact bytes.
+    const full = await fetch(contentUrl, {
+      headers: h.jsonHeaders(owner.cookieHeaders),
+    });
+    expect(full.status).toBe(200);
+    const fullBody = new Uint8Array(await full.arrayBuffer());
+    expect(fullBody.byteLength).toBe(length);
+    expect(fullBody[65536]).toBe(65536 % 251);
   } finally {
     await h.app.close();
   }

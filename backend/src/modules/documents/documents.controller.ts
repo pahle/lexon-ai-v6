@@ -11,6 +11,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { pipeline } from 'node:stream/promises';
 import type { Response } from 'express';
 import {
   DocumentRenameInputSchema,
@@ -22,6 +23,38 @@ import {
   currentTenantContext,
 } from '../identity-access/index.js';
 import { DocumentsService } from './documents.service.js';
+
+/** RFC 9110 single-range parsing. Unsupported shapes — multiple ranges,
+ * malformed numbers, inverted spans, zero-length suffixes — are ignored
+ * wholesale per the RFC license, so the route answers a full 200 rather
+ * than inventing error semantics the spec does not define. */
+function parseRangeHeader(
+  header: string | undefined,
+):
+  | { kind: 'span'; start: number; endInclusive: number | null }
+  | { kind: 'suffix'; length: number }
+  | null {
+  if (header === undefined || !header.startsWith('bytes=')) return null;
+  const spec = header.slice('bytes='.length).trim();
+  if (spec.includes(',')) return null;
+  const dash = spec.indexOf('-');
+  if (dash < 0) return null;
+  const left = spec.slice(0, dash).trim();
+  const right = spec.slice(dash + 1).trim();
+  const numeric = (raw: string) =>
+    /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : null;
+  if (left === '') {
+    const suffix = numeric(right);
+    if (suffix === null || suffix < 1) return null;
+    return { kind: 'suffix', length: suffix };
+  }
+  const start = numeric(left);
+  if (start === null) return null;
+  if (right === '') return { kind: 'span', start, endInclusive: null };
+  const end = numeric(right);
+  if (end === null || end < start) return null;
+  return { kind: 'span', start, endInclusive: end };
+}
 
 /** The five-header contract from the spec — applied to BOTH content and
  * download, including range responses. Direct navigation must never render
@@ -101,8 +134,10 @@ export class DocumentsController {
     @Param('projectId') projectId: string,
     @Param('documentId') documentId: string,
     @Param('version') version: string,
+    @Headers('range') rangeHeader: string | undefined,
     @Res() res: Response,
   ) {
+    const parsed = parseRangeHeader(rangeHeader);
     const result = await this.documents.readVersionBytes(
       currentTenantContext(),
       {
@@ -110,9 +145,27 @@ export class DocumentsController {
         documentId: UuidSchema.parse(documentId),
         versionNumber: Number.parseInt(version, 10),
       },
+      parsed ?? undefined,
     );
     applyContentHeaders(res, result);
-    res.end(Buffer.from(result.bytes));
+    if (result.kind === 'unsatisfiable') {
+      res.setHeader('Content-Range', `bytes */${result.totalLength}`);
+      res.status(416).end();
+      return;
+    }
+    if (result.kind === 'range') {
+      res.setHeader(
+        'Content-Range',
+        `bytes ${result.start}-${result.endInclusive}/${result.totalLength}`,
+      );
+      res.status(206);
+      res.end(Buffer.from(result.bytes));
+      return;
+    }
+    // Streamed plaintext: segment-at-a-time decryption feeds the response
+    // directly — the whole file never resides in memory.
+    res.status(200);
+    await pipeline(result.stream as never, res as never);
   }
 
   @Get(':documentId/versions')
@@ -140,7 +193,8 @@ export class DocumentsController {
       },
     );
     applyContentHeaders(res, result);
-    res.end(Buffer.from(result.bytes));
+    res.status(200);
+    await pipeline(result.stream as never, res as never);
   }
 
   @Patch(':documentId')

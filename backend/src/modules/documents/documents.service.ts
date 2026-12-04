@@ -201,10 +201,11 @@ export class DocumentsService {
     );
   }
 
-  /** Streams the decrypted plaintext of a ready version. Content and
-   * download share the read path; the controller owns the header contract.
-   * Blocked or non-ready versions are a 404 — the spec collapses states so
-   * no status oracle exists across role boundaries. */
+  /** Canonical parsed form of a single HTTP byte-range, produced by the
+   * controller: span carries explicit offsets, suffix the tail length. */
+  // Ranged reads fetch exactly the spanning segments — plaintext memory is
+  // range-bounded; full reads stream segment-at-a-time through openActive,
+  // so the whole-file buffering anti-pattern never happens on either path.
   async readVersionBytes(
     ctx: TenantRequestContext,
     input: {
@@ -212,7 +213,28 @@ export class DocumentsService {
       documentId: string;
       versionNumber: number;
     },
-  ): Promise<{ bytes: Uint8Array; mediaType: string; fileName: string }> {
+    range?:
+      | { kind: 'span'; start: number; endInclusive: number | null }
+      | { kind: 'suffix'; length: number },
+  ): Promise<
+    | {
+        kind: 'full';
+        stream: NodeJS.ReadableStream;
+        mediaType: string;
+        fileName: string;
+        totalLength: number;
+      }
+    | {
+        kind: 'range';
+        bytes: Uint8Array;
+        mediaType: string;
+        fileName: string;
+        start: number;
+        endInclusive: number;
+        totalLength: number;
+      }
+    | { kind: 'unsatisfiable'; mediaType: string; fileName: string; totalLength: number }
+  > {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -229,18 +251,44 @@ export class DocumentsService {
         if (!version || version.status !== 'ready' || !version.objectKey)
           throw notFound();
         const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
-        const bytes = await this.encrypted.readActive({
+        const totalLength = version.sizeBytes;
+        const base = {
+          mediaType: version.mediaType,
+          fileName: row.displayName,
+          totalLength,
+        };
+        if (range !== undefined) {
+          let start: number;
+          let endInclusive: number;
+          if (range.kind === 'suffix') {
+            start = Math.max(0, totalLength - range.length);
+            endInclusive = totalLength - 1;
+          } else {
+            start = range.start;
+            endInclusive = Math.min(
+              range.endInclusive ?? totalLength - 1,
+              totalLength - 1,
+            );
+          }
+          if (start >= totalLength) return { kind: 'unsatisfiable' as const, ...base };
+          const bytes = await this.encrypted.readActive({
+            key: version.objectKey,
+            orgId: ctx.orgId,
+            objectId: version.id,
+            dekId: dek.dekId,
+            dek: dek.dek,
+            range: { start, endInclusive },
+          });
+          return { kind: 'range' as const, bytes, start, endInclusive, ...base };
+        }
+        const opened = await this.encrypted.openActive({
           key: version.objectKey,
           orgId: ctx.orgId,
           objectId: version.id,
           dekId: dek.dekId,
           dek: dek.dek,
         });
-        return {
-          bytes,
-          mediaType: version.mediaType,
-          fileName: row.displayName,
-        };
+        return { kind: 'full' as const, stream: opened.stream, ...base };
       },
     );
   }
@@ -251,8 +299,13 @@ export class DocumentsService {
   async downloadVersionBytes(
     ctx: TenantRequestContext,
     input: { projectId: string; documentId: string; versionNumber: number },
-  ): Promise<{ bytes: Uint8Array; mediaType: string; fileName: string }> {
+  ): Promise<{
+    stream: NodeJS.ReadableStream;
+    mediaType: string;
+    fileName: string;
+  }> {
     const result = await this.readVersionBytes(ctx, input);
+    if (result.kind !== 'full') throw new Error('Unexpected ranged read');
     await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -277,7 +330,11 @@ export class DocumentsService {
         });
       },
     );
-    return result;
+    return {
+      stream: result.stream,
+      mediaType: result.mediaType,
+      fileName: result.fileName,
+    };
   }
 
   /** Rename enforces the fixed-extension rule at the server: the input name
