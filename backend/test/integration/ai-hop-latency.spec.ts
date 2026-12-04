@@ -410,6 +410,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
                 console.error(JSON.stringify(diagnostics));
                 throw new Error(
                   `run stuck cancelling past 10s: ${JSON.stringify(diagnostics)}`,
+                  { cause: error },
                 );
               } finally {
                 await probe.end().catch(() => undefined);
