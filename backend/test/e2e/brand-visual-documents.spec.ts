@@ -514,21 +514,22 @@ test('F7 document capture states — card, upload, viewer', async ({
       ).toBeVisible();
       // Refusals are terminal client-side rows — deterministic, no server
       // needed. The prototype pins two: over the 50 MB limit, wrong type.
-      await page.getByLabel('Choose files to upload').setInputFiles([
-        {
-          name: 'Scan putusan pengadilan.pdf',
-          mimeType: 'application/pdf',
-          buffer: Buffer.concat([
-            Buffer.from('%PDF-1.4\n'),
-            Buffer.alloc(51 * 1024 * 1024),
-          ]),
-        },
-        {
-          name: 'template-simulasi.xlsm',
-          mimeType: 'application/vnd.ms-excel.sheet.macroEnabled.12',
-          buffer: Buffer.from('PK not a document'),
-        },
-      ]);
+      // Playwright rejects buffers over 50 MB — the oversized fixture goes
+      // through the filesystem; the basenames carry the prototype's names.
+      const { writeFile: writeFixture } = await import('node:fs/promises');
+      const bigPath = '/tmp/Scan putusan pengadilan.pdf';
+      const xlsmPath = '/tmp/template-simulasi.xlsm';
+      await writeFixture(
+        bigPath,
+        Buffer.concat([
+          Buffer.from('%PDF-1.4\n'),
+          Buffer.alloc(51 * 1024 * 1024),
+        ]),
+      );
+      await writeFixture(xlsmPath, Buffer.from('PK not a document'));
+      await page
+        .getByLabel('Choose files to upload')
+        .setInputFiles([bigPath, xlsmPath]);
       await expect(
         page.getByText('Over the size limit of 50 MB per file'),
       ).toBeVisible({ timeout: 15_000 });
