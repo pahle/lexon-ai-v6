@@ -247,6 +247,53 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
       return route.continue();
     },
   );
+
+  // Upload sessions are client-shaped echoes: the client mints file ids and
+  // the service answers the same ids with one-time presigned PUT URLs. The
+  // capture fixtures echo deterministically — the matter exists only in
+  // routes, so the real API could never open a session for it. The PUT
+  // itself is what the progress capture stalls; the URL host is arbitrary.
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/upload-sessions$/,
+    async (route: Route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const body = route.request().postDataJSON() as {
+        files: Array<{
+          fileId: string;
+          name: string;
+          mediaType: string;
+          sizeBytes: number;
+          sha256: string;
+        }>;
+      };
+      const now = new Date().toISOString();
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccc01',
+          projectId: sinarId,
+          state: 'open',
+          files: body.files.map((file) => ({
+            id: file.fileId,
+            name: file.name,
+            mediaType: file.mediaType,
+            sizeBytes: file.sizeBytes,
+            sha256: file.sha256,
+            state: 'pending',
+            refusalReason: null,
+            targetDocumentId: null,
+            documentId: null,
+            documentVersionId: null,
+            uploadUrl: `${stack().frontendUrl}/capture-stall/${file.fileId}`,
+          })),
+          expiresAt: now,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      });
+    },
+  );
 }
 
 test('F7 document capture states — card, upload, viewer', async ({
@@ -437,11 +484,13 @@ test('F7 document capture states — card, upload, viewer', async ({
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
       // The list fixture already carries "Perjanjian kerja sama.pdf" — the
-      // same name through the picker surfaces the duplicate choice.
-      const dupPath = '/tmp/lexon-capture-dup.pdf';
-      const { writeFile: writeFixture } = await import('node:fs/promises');
-      await writeFixture(dupPath, capturePdf());
-      await page.getByLabel('Choose files to upload').setInputFiles(dupPath);
+      // same name through the picker surfaces the duplicate choice. The
+      // object form names the upload exactly: detection is filename equality.
+      await page.getByLabel('Choose files to upload').setInputFiles({
+        name: 'Perjanjian kerja sama.pdf',
+        mimeType: 'application/pdf',
+        buffer: capturePdf(),
+      });
       await expect(page.getByText(/already exists/i)).toBeVisible({
         timeout: 15_000,
       });
@@ -457,18 +506,32 @@ test('F7 document capture states — card, upload, viewer', async ({
 
   await captureBrandViews(page, 'document-upload-refusals', {
     open: async () => {
-      env.state = 'empty';
+      env.state = 'ready';
       await openMatter();
       await page.getByRole('button', { name: 'Upload' }).first().click();
       await expect(
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
-      // Wrong-type files are refused inline without failing the batch —
-      // deterministic client validation, no server needed.
-      const { writeFile: writeFixture } = await import('node:fs/promises');
-      const exePath = '/tmp/lexon-capture-refused.exe';
-      await writeFixture(exePath, Buffer.from('MZ not a document'));
-      await page.getByLabel('Choose files to upload').setInputFiles(exePath);
+      // Refusals are terminal client-side rows — deterministic, no server
+      // needed. The prototype pins two: over the 50 MB limit, wrong type.
+      await page.getByLabel('Choose files to upload').setInputFiles([
+        {
+          name: 'Scan putusan pengadilan.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.concat([
+            Buffer.from('%PDF-1.4\n'),
+            Buffer.alloc(51 * 1024 * 1024),
+          ]),
+        },
+        {
+          name: 'template-simulasi.xlsm',
+          mimeType: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+          buffer: Buffer.from('PK not a document'),
+        },
+      ]);
+      await expect(
+        page.getByText('Over the size limit of 50 MB per file'),
+      ).toBeVisible({ timeout: 15_000 });
       await expect(
         page.getByText('Unsupported type — PDF or DOCX only'),
       ).toBeVisible({ timeout: 15_000 });
@@ -481,7 +544,7 @@ test('F7 document capture states — card, upload, viewer', async ({
 
   await captureBrandViews(page, 'document-upload-progress', {
     open: async () => {
-      env.state = 'empty';
+      env.state = 'ready';
       await openMatter();
       await page.getByRole('button', { name: 'Upload' }).first().click();
       await expect(
@@ -491,7 +554,8 @@ test('F7 document capture states — card, upload, viewer', async ({
       // progress bar holds mid-flight — the only deterministic way to
       // capture a transient state. The session creation hits the real API
       // for honesty; only the object PUT is stalled.
-      await page.route(/\.txt$|seaweedfs|:8333|:8080/, () => {
+      await page.route('**/*', (route) => {
+        if (route.request().method() !== 'PUT') return route.continue();
         // never fulfill — the upload hangs in progress
       });
       const { writeFile: writeFixture } = await import('node:fs/promises');
@@ -503,7 +567,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       });
     },
     close: async () => {
-      await page.unroute(/\.txt$|seaweedfs|:8333|:8080/);
+      await page.unroute('**/*');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     },
