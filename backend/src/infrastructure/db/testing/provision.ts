@@ -291,7 +291,9 @@ export async function revertDocumentCleanup0060ForUpgradeTest(
     ])
       await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
     await client.query('DROP TABLE IF EXISTS app.document_deletion_work');
-    await client.query('DROP FUNCTION ops.project_delete(uuid,uuid,uuid,integer)');
+    await client.query(
+      'DROP FUNCTION ops.project_delete(uuid,uuid,uuid,integer)',
+    );
     await client.query(
       `CREATE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
@@ -357,8 +359,12 @@ END $$;`,
     );
     // 0049's grant posture must be restored or the recreated definer keeps
     // default PUBLIC EXECUTE — same REVOKE/GRANT the migration applies.
-    await client.query('REVOKE ALL ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) FROM PUBLIC,lexon_auth,lexon_migrator');
-    await client.query('GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app');
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) FROM PUBLIC,lexon_auth,lexon_migrator',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app',
+    );
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],
