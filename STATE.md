@@ -4,7 +4,7 @@ Last updated: 2026-11-27 by the brief generator.
 
 ## Next action
 
-**2026-12-04 03:40Z token budget:** reviewer weekly usage 84% (resets ~2026-12-06). Watchdog idle wake raised to 90 min; rate-limit/compaction/truncation auto-continue without the reviewer. Reviewer wakes only at milestones (after task 10, after task 12, final) or escalations. Open F7 items: #150 t8 rerun, #151 t9, #152 t0e (hop claim never: instrumentation in, root cause pending organic CI dump; must close before integration PR). A fresh reviewer session (read STATE.md first) is cheaper than this long one.
+**2026-12-04 03:40Z token budget:** reviewer weekly usage 84% (resets ~2026-12-06). Watchdog idle wake 30 min (owner); rate-limit/compaction/truncation auto-continue without the reviewer. Reviewer wakes only at milestones (after task 10, after task 12, final) or escalations. Open F7 items: #150 t8 rerun, #151 t9, #152 t0e (hop claim never: instrumentation in, root cause pending organic CI dump; must close before integration PR). A fresh reviewer session (read STATE.md first) is cheaper than this long one.
 
 **2026-12-04 working mode (owner approved):** implementer self-merges F7 task PRs into f7-documents when check-runs are complete and green; reviewer reviews only at (a) after task 10, (b) after task 12 (Linux capture sheets), (c) final integration PR; plus escalations. Stop-hook notifications disabled (lexon-impl-notify.sh exits on Stop); watchdog idle threshold 15 min, still auto-continues on truncation/compaction. Merged so far: #137 spec, #138 plan, #139 t0, #140 t1 prototype r19, #141 t0b, #142 t2, #143 t0c, #144 t3, #145 t0d, #146 t4, #147 t5. Open: #148 t6 (hop timeout analysis), #149 t7 (quarantine expiry test, cadence config).
 
