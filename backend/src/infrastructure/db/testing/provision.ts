@@ -303,6 +303,10 @@ export async function revertDocumentReconcile0057ForUpgradeTest(
 export async function revertDocumentAuditEvents0056ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0057 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the reconcile lane must be unwound first or
+  // the audit-validator replay would be skipped entirely.
+  await revertDocumentReconcile0057ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
