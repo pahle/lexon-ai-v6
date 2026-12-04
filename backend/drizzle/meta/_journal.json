@@ -414,6 +414,13 @@
       "when": 1793438400058,
       "tag": "0058_document_stage_advance",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1793438400059,
+      "tag": "0059_document_extraction",
+      "breakpoints": true
     }
   ]
 }
