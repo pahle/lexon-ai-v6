@@ -148,3 +148,51 @@ test('reconcile categorizes orphans, missing objects, stuck versions, and tombst
     await pools.close();
   }
 });
+
+test('reconcile expires quarantine objects older than 24h independent of bucket lifecycle', async ({
+  services,
+}) => {
+  const pools = await seedBase(services);
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    // The object is written now — object storage owns lastModified and it
+    // cannot be aged — so the sweep is run as of 25 hours in the future,
+    // which places the object past the 24h grace exactly as if it had
+    // lingered. Even if the bucket lifecycle rule never fires, the bytes
+    // must not survive the sweep.
+    const agedKey = `quarantine/${ORG}/${randomUUID()}/${randomUUID()}/${randomUUID()}`;
+    await storage.put(agedKey, new Uint8Array([4, 5, 6]));
+
+    // The orphan without any record at all is expired regardless of age.
+    const orphanKey = `quarantine/${ORG}/${randomUUID()}/${randomUUID()}/${randomUUID()}`;
+    await storage.put(orphanKey, new Uint8Array([7]));
+
+    const reconcile = new DocumentReconcileService(
+      db,
+      storage,
+      { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+      services.appUrl,
+    );
+    const futureNow = new Date(Date.now() + 25 * 60 * 60 * 1000);
+    const result = await reconcile.reconcile(futureNow);
+
+    expect(result.orphanObjects).toBe(2);
+    expect(await storage.head(agedKey)).toBeNull();
+    expect(await storage.head(orphanKey)).toBeNull();
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});

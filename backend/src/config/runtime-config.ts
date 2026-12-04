@@ -142,6 +142,23 @@ function readDocumentObjectKeys(env: Record<string, string | undefined>) {
     kekKid: values.DOCUMENT_OBJECT_KEK_KID,
   };
 }
+const documentsSchema = z.object({
+  // §7.7 sweep cadence for the document worker. Bounded: tighter than a
+  // second turns the sweep into a hot loop against object storage; looser
+  // than an hour defeats the backstop purpose (the lifecycle rule already
+  // expires bytes at 24h — reconciliation must converge records well
+  // inside that window).
+  DOCUMENT_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(3600000)
+    .default(60000),
+});
+function readDocuments(env: Record<string, string | undefined>) {
+  const values = read(documentsSchema, env);
+  return { reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS };
+}
 function readDispatcher(env: Record<string, string | undefined>) {
   const values = read(dispatcherSchema, env);
   if (
@@ -177,6 +194,7 @@ export type RuntimeConfig =
       runtime: 'document-worker';
       storage: ReturnType<typeof readStorage>;
       documentObjectKeys: ReturnType<typeof readDocumentObjectKeys>;
+      documents: ReturnType<typeof readDocuments>;
     })
   | (CommonConfig & {
       runtime: 'dispatcher';
@@ -215,6 +233,7 @@ export function loadRuntimeConfig(
         runtime,
         storage: readStorage(env),
         documentObjectKeys: readDocumentObjectKeys(env),
+        documents: readDocuments(env),
       };
     case 'dispatcher':
       return { ...config, runtime, dispatcher: readDispatcher(env) };

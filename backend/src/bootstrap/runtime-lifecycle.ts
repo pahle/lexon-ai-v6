@@ -139,7 +139,11 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
             () => this.logger.error({ event: 'document_reconcile_failed' }),
           );
         void sweep();
-        this.#reconcileTimer = setInterval(() => void sweep(), 60000);
+        const intervalMs =
+          this.config.runtime === 'document-worker'
+            ? this.config.documents.reconcileIntervalMs
+            : 60000;
+        this.#reconcileTimer = setInterval(() => void sweep(), intervalMs);
       }
       if (this.dispatcher)
         this.#dispatchTask = this.dispatcher.start(this.#abort.signal);

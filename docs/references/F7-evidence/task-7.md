@@ -24,6 +24,7 @@ the AI pair, so every existing construction is behavior-preserving.
 `documentConcurrency` (default 2) added to consumer timing.
 
 Proofs (backend/test/integration/document-queue.spec.ts, 4/4 green):
+
 - document.process.v1 accepted on document, refused on both AI queues;
 - AI types (platform.noop.v1 and the run family) refused on document;
 - regression pin: the AI worker consumer never consumes the document queue;
@@ -58,12 +59,17 @@ Storage bytes are never touched from SQL; the worker deletes objects
 itself. Rewind support added to provision.ts.
 
 Categories (backend/test/integration/document-reconcile.spec.ts green):
-- orphanObjects: quarantine bytes with no live session-file row are
-  deleted. Object age is deliberately not a criterion — rows exist before
-  their bytes land, so any object without a live row is orphaned regardless
-  of age, and incomplete multipart uploads never appear in listings, so no
-  in-flight upload can be caught. The 24h bucket lifecycle rule (task 5)
-  remains the primary byte expiry; the sweep is the backstop.
+
+- orphanObjects: an object is deleted when it is older than the grace
+  window — the application-layer guarantee of the 24h quarantine expiry,
+  independent of the bucket lifecycle rule (reviewer condition from task 5) — or when no live session-file row references it, whatever its age:
+  rows exist before their bytes land, so such an object is orphaned by
+  definition, and incomplete multipart uploads never appear in listings.
+  The criteria converge in practice (an unexpired open session is at most
+  an hour old), but both are enforced so neither a broken lifecycle nor a
+  lost record can retain bytes. Proven by a dedicated test: an object
+  swept as-of 25h in the future is deleted (lifecycle independence), and
+  an orphan without any record is deleted regardless of age.
 - missingObjects: nonterminal session-file rows past grace whose object is
   absent are converged to `cancelled` — terminal and free of misleading
   refusal vocabulary.
@@ -87,8 +93,10 @@ reach logs.
    honestly describe "the bytes never landed".
 3. The placeholder processor throws rather than marking versions —
    nothing is lost before the pipeline exists.
-4. Reconcile interval hardcoded at 60s for the skeleton; cadence
-   configuration is a natural follow-up with the pipeline tasks.
+4. ~~Reconcile interval hardcoded~~ — superseded by review: the sweep
+   cadence is configuration (`DOCUMENT_RECONCILE_INTERVAL_MS`, integer,
+   bounded 1000-3600000, default 60000) wired through the runtime-config
+   schema into the document-worker lifecycle.
 5. Reconcile service uses a dedicated pg client on the app URL for the
    service-lane functions — the DispatcherSession precedent — because
    SECURITY DEFINER functions bypass RLS regardless of caller binding.

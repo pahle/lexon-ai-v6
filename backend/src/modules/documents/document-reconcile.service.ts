@@ -60,23 +60,28 @@ export class DocumentReconcileService {
   async reconcile(now: Date): Promise<DocumentReconcileResult> {
     const graceBefore = new Date(now.getTime() - this.options.graceMs);
     const leaseBefore = new Date(now.getTime() - this.options.leaseMs);
-    const orphanObjects = await this.#deleteOrphanObjects();
+    const orphanObjects = await this.#deleteOrphanObjects(graceBefore);
     const missingObjects = await this.#convergeMissingObjects(graceBefore);
     const requeued = await this.#requeueStuckVersions(leaseBefore);
     const tombstones = await this.#cleanTombstones(graceBefore);
     return { orphanObjects, missingObjects, requeued, tombstones };
   }
 
-  /** Quarantine bytes with no live session-file row. Object age is
-   * deliberately not a criterion: rows exist before their bytes land, so
-   * any object without a live row is orphaned no matter how young, and
-   * incomplete multipart parts never appear in listings. The 24h lifecycle
-   * rule remains the primary byte expiry; this sweep is the backstop. */
-  async #deleteOrphanObjects(): Promise<number> {
+  /** An object is deleted when it is older than the grace window — the
+   * application-layer guarantee of the 24h quarantine expiry, independent
+   * of the bucket lifecycle rule (reviewer condition from task 5) — or
+   * when no live session-file row references it, whatever its age: rows
+   * exist before their bytes land, so such an object is orphaned by
+   * definition, and incomplete multipart parts never appear in listings.
+   * In practice the criteria converge (an unexpired open session is at
+   * most an hour old), but both are enforced so neither a broken lifecycle
+   * nor a lost record can retain bytes. */
+  async #deleteOrphanObjects(graceBefore: Date): Promise<number> {
     const objects = await this.storage.list('quarantine/');
     let deleted = 0;
     for (const object of objects) {
-      if (await this.#lane.objectLive(object.key)) continue;
+      const expired = object.lastModified < graceBefore;
+      if (!expired && (await this.#lane.objectLive(object.key))) continue;
       try {
         await this.storage.delete(object.key);
         deleted += 1;
