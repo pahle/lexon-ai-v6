@@ -1,52 +1,61 @@
--- F7 task 10: document deletion fanout and the cleanup sweeper lane.
--- Tombstoned documents are invisible even to their own org through RLS, so
--- discovery and physical convergence live in SECURITY DEFINER lane functions
--- — the same cross-tenant pattern as the 0057 reconciliation lane. Storage
--- bytes are never touched here; the worker deletes objects itself and only
--- then finishes rows. project_delete gains document fanout: a project
--- deletion must tombstone its documents in the same transaction so their
--- bytes converge through the sweeper instead of leaking.
+-- F7 task 10: document deletion convergence. Tombstoned documents are
+-- invisible even to their own org through RLS, and project deletion
+-- hard-cascades document rows away entirely — so neither row can feed the
+-- storage sweep. Following the chat_deletion_work pattern from 0049, the
+-- deleting transaction writes work rows capturing every object key BEFORE
+-- the rows vanish; the sweeper lane (cross-tenant SECURITY DEFINERs, same
+-- as 0057's reconcile lane) discovers work rows, purges the bytes itself,
+-- then finishes any surviving tombstone rows. Storage bytes are never
+-- touched here; the worker deletes objects and only then finishes rows.
 
-CREATE OR REPLACE FUNCTION ops.document_cleanup_pending(grace_before timestamptz)
-RETURNS TABLE(org_id uuid, id uuid, deleted_at timestamptz)
-LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
-  SELECT d.org_id, d.id, d.deleted_at
-  FROM app.documents d
-  WHERE d.deleted_at IS NOT NULL
-    AND d.deleted_at < grace_before
-  ORDER BY d.deleted_at;
-$$;
+CREATE TABLE app.document_deletion_work (
+  org_id uuid NOT NULL,
+  document_id uuid NOT NULL,
+  object_keys jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (org_id, document_id)
+);
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION ops.document_cleanup_objects(p_org uuid, p_document uuid)
-RETURNS TABLE(version_id uuid, object_key text, quarantine_object_key text)
+ALTER TABLE app.document_deletion_work ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.document_deletion_work FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- Work rows are lane-internal: written inside SECURITY DEFINER deletion
+-- definers and read by the sweeper — both execute as lexon_migrator. The
+-- role-scoped internal policy mirrors chat_deletion_work_internal in 0049;
+-- no tenant lane ever reads this table directly.
+CREATE POLICY document_deletion_work_internal ON app.document_deletion_work
+  TO lexon_migrator USING (true) WITH CHECK (true);
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION ops.document_cleanup_pending(grace_before timestamptz)
+RETURNS TABLE(org_id uuid, document_id uuid, object_keys jsonb)
 LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
-  SELECT v.id, v.object_key, f.quarantine_object_key
-  FROM app.document_versions v
-  LEFT JOIN app.document_upload_session_files f
-    ON f.org_id=v.org_id AND f.resulting_version_id=v.id
-  WHERE v.org_id=p_org AND v.document_id=p_document
-    AND EXISTS (SELECT 1 FROM app.documents d
-      WHERE d.org_id=p_org AND d.id=p_document AND d.deleted_at IS NOT NULL);
+  SELECT w.org_id, w.document_id, w.object_keys
+  FROM app.document_deletion_work w
+  WHERE w.created_at < grace_before
+  ORDER BY w.created_at;
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION ops.document_cleanup_finish(p_org uuid, p_document uuid)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  -- Physical row convergence is only legal once tombstoned: the worker calls
-  -- this after the object purge, and re-entry is harmless because the rows
-  -- are simply gone. Chunks cascade with versions through the composite FK.
-  IF NOT EXISTS (SELECT 1 FROM app.documents d
-    WHERE d.org_id=p_org AND d.id=p_document AND d.deleted_at IS NOT NULL) THEN
-    RETURN false;
-  END IF;
+  -- Called after the object purge: removes the work row and hard-deletes
+  -- any surviving tombstone rows (standalone document deletion leaves the
+  -- rows; project deletion already cascaded them). Re-entry is harmless.
   DELETE FROM app.document_versions WHERE org_id=p_org AND document_id=p_document;
   DELETE FROM app.documents WHERE org_id=p_org AND id=p_document;
+  DELETE FROM app.document_deletion_work WHERE org_id=p_org AND document_id=p_document;
   RETURN true;
 END;
 $$;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
+-- PG 17 ACL check: CREATE OR REPLACE fails here because 0049's REVOKE
+-- stripped lexon_migrator's EXECUTE grant on its own function — the house
+-- pattern for replacing a definer is DROP + CREATE (see provision.ts's
+-- rewind commentary). The grants below restore 0049's exact posture.
+DROP FUNCTION ops.project_delete(uuid,uuid,uuid,integer);
+--> statement-breakpoint
+CREATE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
 DECLARE
   context_org uuid; context_user uuid;
@@ -72,11 +81,26 @@ BEGIN
   IF NOT FOUND OR locked_project.owner_user_id IS DISTINCT FROM context_user THEN
     RETURN NULL;
   END IF;
-  -- Document fanout: tombstone every live document of the project in this
-  -- transaction. Reads fence immediately through the deleted_at predicates;
-  -- bytes and rows converge through the cleanup lane afterwards.
-  UPDATE app.documents SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
-   WHERE org_id=context_org AND project_id=input_project_id AND deleted_at IS NULL;
+  -- Document fanout: capture every version object key into deletion work
+  -- rows BEFORE the project row delete cascades the document rows away —
+  -- the sweeper converges bytes from the work rows afterwards. Tombstoning
+  -- is unnecessary here because the cascade removes the rows wholesale.
+  INSERT INTO app.document_deletion_work (org_id,document_id,object_keys)
+  SELECT d.org_id, d.id, COALESCE(keys.keys, '[]'::jsonb)
+  FROM app.documents d
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(key) AS keys FROM (
+      SELECT v.object_key AS key FROM app.document_versions v
+      WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.object_key IS NOT NULL
+      UNION
+      SELECT f.quarantine_object_key FROM app.document_upload_session_files f
+      JOIN app.document_versions v
+        ON v.org_id=f.org_id AND v.id=f.resulting_version_id
+      WHERE v.org_id=d.org_id AND v.document_id=d.id
+        AND f.quarantine_object_key IS NOT NULL
+    ) all_keys
+  ) keys ON true
+  WHERE d.org_id=context_org AND d.project_id=input_project_id;
   GET DIAGNOSTICS document_count = ROW_COUNT;
   FOR chat_row IN
     SELECT * FROM app.chats
@@ -116,9 +140,11 @@ BEGIN
     'documentCount',document_count);
 END $$;
 --> statement-breakpoint
+REVOKE ALL ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) FROM PUBLIC,lexon_auth,lexon_migrator;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.document_cleanup_pending(timestamptz) FROM PUBLIC,lexon_auth,lexon_app;
-REVOKE ALL ON FUNCTION ops.document_cleanup_objects(uuid,uuid) FROM PUBLIC,lexon_auth,lexon_app;
 REVOKE ALL ON FUNCTION ops.document_cleanup_finish(uuid,uuid) FROM PUBLIC,lexon_auth,lexon_app;
 GRANT EXECUTE ON FUNCTION ops.document_cleanup_pending(timestamptz) TO lexon_app;
-GRANT EXECUTE ON FUNCTION ops.document_cleanup_objects(uuid,uuid) TO lexon_app;
 GRANT EXECUTE ON FUNCTION ops.document_cleanup_finish(uuid,uuid) TO lexon_app;

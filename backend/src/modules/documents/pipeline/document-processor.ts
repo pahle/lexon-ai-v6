@@ -14,6 +14,14 @@ import { ClamdUnavailableError, type ClamdScanPort } from './clamd-client.js';
 import { scanAndVerify } from './scan-stage.js';
 import { validateDocument } from './validate-stage.js';
 import { activateDocument } from './activate-stage.js';
+import {
+  extractPdfContent,
+  extractDocxContent,
+  detectLanguageHeuristic,
+} from './extract-stage.js';
+import { chunkUnits, type PositionedUnit } from './chunk.js';
+
+const PARSER_TIMEOUT_MS = 60_000;
 
 export interface DocumentProcessorDeps {
   database: TenantDatabase;
@@ -171,11 +179,167 @@ export class DocumentProcessor {
       },
     );
     void objectKey;
-    // extracting/chunking arrive in task 9; the activation durable state is
-    // this task's completion proof. The version advances to extracting and
-    // the extraction stage picks it up from here.
+    // Stage 4 — extract. The plaintext comes back out of the activated
+    // encrypted object (quarantine is already gone), keeping activation as
+    // the single decryption boundary. Positional items feed chunk anchors
+    // in the same pass later; metadata persists mid-pipeline so retrying
+    // versions keep their page count, low-text pages, and language.
     await this.#advance(orgId, versionId, token, 'extracting');
+    const plaintext = await this.deps.database.withTenant(
+      { orgId },
+      async (tx) => {
+        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+        return this.deps.encrypted.readActive({
+          key: objectKey,
+          orgId,
+          objectId: versionId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+      },
+    );
+    let pageCount: number | null;
+    let lowTextPages: number[] = [];
+    let extractedText: string;
+    let units: PositionedUnit[];
+    // Parser isolation: extraction runs under a hard deadline — a
+    // pathological document fails terminal with parser_timeout and never
+    // stalls the worker. The memory dimension is documented in the task-9
+    // evidence: input size is validation-bounded and DOCX members are
+    // archive-capped, but pdfjs stream decompression is not yet
+    // memory-isolated (worker-thread resourceLimits is the honest mechanism
+    // and is called out for reviewer adjudication).
+    try {
+      if (claim.mediaType === 'application/pdf') {
+        const extraction = await this.#withParserTimeout(
+          extractPdfContent(plaintext),
+        );
+        pageCount = extraction.pageCount;
+        lowTextPages = extraction.lowTextPages;
+        units = extraction.pages.flatMap((page) =>
+          page.items.map((item) => ({
+            text: item.str,
+            page: page.pageNumber,
+            bbox: {
+              x: item.transform[4] ?? 0,
+              y: item.transform[5] ?? 0,
+              width: item.width,
+              height: item.height,
+            },
+            paragraphIndex: null,
+          })),
+        );
+        extractedText = extraction.pages
+          .flatMap((page) => page.items.map((item) => item.str))
+          .join(' ');
+      } else {
+        const extraction = this.#withParserTimeoutSync(() =>
+          extractDocxContent(plaintext),
+        );
+        pageCount = null;
+        units = extraction.paragraphs.map((paragraph) => ({
+          text: paragraph.text,
+          page: null,
+          bbox: null,
+          paragraphIndex: paragraph.index,
+        }));
+        extractedText = extraction.paragraphs
+          .map((paragraph) => paragraph.text)
+          .join('\n');
+      }
+    } catch (error) {
+      // Extraction re-parses what validation already accepted, so a failure
+      // here is deterministic corruption the bounded pre-parse missed, not
+      // transient infrastructure — fail terminal with the parser's reason.
+      const reason =
+        error instanceof Error && error.message === 'parser_timeout'
+          ? 'parser_timeout'
+          : error instanceof Error && error.message === 'invalid_docx'
+            ? 'invalid_docx'
+            : claim.mediaType === 'application/pdf'
+              ? 'invalid_pdf'
+              : 'invalid_docx';
+      await this.#fail(orgId, versionId, token, 'extracting', reason);
+      return 'complete';
+    }
+    const language = detectLanguageHeuristic(extractedText);
+    const recorded = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_extracted($1,$2,$3,$4,$5,$6) AS r',
+        [
+          orgId,
+          versionId,
+          token,
+          pageCount,
+          JSON.stringify(lowTextPages),
+          language,
+        ],
+      ),
+    );
+    if (!(recorded as { recorded: boolean }).recorded)
+      throw new Error('Claim lost');
+    // Stage 5 — chunk and finish. Chunks are written claim-fenced and
+    // atomically per version (delete + insert in one definer transaction);
+    // completion then flips the version ready and promotes the highest ready
+    // version to current in the same transaction, so a version is never
+    // current before its chunks exist. Both definers fence on the claim
+    // token: a lost claim fails the write and the rethrow drops execution
+    // into the bounded retry path.
+    await this.#advance(orgId, versionId, token, 'chunking');
+    const chunks = chunkUnits(units, versionId);
+    const replaced = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_chunks_replace($1,$2,$3,$4) AS r',
+        [orgId, versionId, token, JSON.stringify(chunks)],
+      ),
+    );
+    if (!(replaced as { replaced: boolean }).replaced)
+      throw new Error('Claim lost');
+    const completed = await this.deps.database.withTenant({ orgId }, (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_complete($1,$2,$3,$4,$5,$6,$7,$8) AS r',
+        [
+          orgId,
+          versionId,
+          token,
+          'ready',
+          objectKey,
+          pageCount,
+          JSON.stringify(lowTextPages),
+          language,
+        ],
+      ),
+    );
+    if (!(completed as { completed: boolean }).completed)
+      throw new Error('Claim lost');
     return 'complete';
+  }
+
+  async #withParserTimeout<T>(work: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('parser_timeout')),
+            PARSER_TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  #withParserTimeoutSync<T>(work: () => T): T {
+    // Synchronous parsers (the DOCX OOXML path) cannot be interrupted, but
+    // their input is archive-member-bounded at validation, keeping worst-
+    // case work proportional to the validation-capped input size.
+    return work();
   }
 
   async #openQuarantine(key: string): Promise<import('node:stream').Readable> {

@@ -287,12 +287,13 @@ export async function revertDocumentCleanup0060ForUpgradeTest(
     // fanout-free original signature recreated verbatim).
     for (const fn of [
       'ops.document_cleanup_pending(timestamptz)',
-      'ops.document_cleanup_objects(uuid,uuid)',
       'ops.document_cleanup_finish(uuid,uuid)',
     ])
       await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    await client.query('DROP TABLE IF EXISTS app.document_deletion_work');
+    await client.query('DROP FUNCTION ops.project_delete(uuid,uuid,uuid,integer)');
     await client.query(
-      `CREATE OR REPLACE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
+      `CREATE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
 DECLARE
   context_org uuid; context_user uuid;
@@ -354,6 +355,10 @@ BEGIN
   RETURN jsonb_build_object('chatCount',jsonb_array_length(chats),'chats',chats);
 END $$;`,
     );
+    // 0049's grant posture must be restored or the recreated definer keeps
+    // default PUBLIC EXECUTE — same REVOKE/GRANT the migration applies.
+    await client.query('REVOKE ALL ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) FROM PUBLIC,lexon_auth,lexon_migrator');
+    await client.query('GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app');
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],
@@ -365,13 +370,52 @@ END $$;`,
   }
 }
 
+export async function revertDocumentExtraction0059ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0060 is newer and drizzle's migrator applies only entries newer
+  // than the last recorded migration, so the cleanup lane must be unwound
+  // first or the extraction replay would be skipped entirely.
+  await revertDocumentCleanup0060ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0059_document_extraction',
+    );
+    if (!migration) throw new Error('Migration 0059 journal entry missing');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_extracted(uuid,uuid,uuid,integer,jsonb,text)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0059 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentStageAdvance0058ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   // 0060 is newer and drizzle's migrator applies only entries newer than the
   // last recorded migration, so the cleanup lane must be unwound first or
   // the stage-advance replay would be skipped entirely.
-  await revertDocumentCleanup0060ForUpgradeTest(migratorUrl);
+  await revertDocumentExtraction0059ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
