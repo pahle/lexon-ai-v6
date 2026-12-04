@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-04 (T11):** #153 merged (a1fa9123). #154 t11 (documents table + upload dialog) open. Decided: add uploadedByUserId + optional uploadedByName (ChatDetail.ownerName pattern, 'Former member' fallback) to DocumentSummary and DocumentVersionSummary; editor Delete only on own uploads; browser one-shot SHA-256 accepted with sequential hashing. Next wake: task 12 capture sheets.
+
 **2026-12-04 08:25Z (owner):** watchdog v3 — only watches/nudges the implementer, NEVER wakes the reviewer. Reviewer is woken only by the implementer (report + notify-brief.sh, which now touches /tmp/lexon-impl/.awaiting-reviewer; the watchdog skips idle nudges while that marker is newer than the latest reviewer-*.md). CI-aware: idle + CI running -> wait; CI done -> send result to implementer; idle without CI -> nudge after 5/10/20/40/60 min. Backups *.bak-20261204. Rule sent to implementer (reviewer-20261204T0825Z.md). #153 a0a78343 unit-integration RED -> implementer fixing.
 
 **2026-12-04 08:15Z:** M1-M3 done on #153 a0a78343 (report-20261204T080003Z.md), CI queued; implementer ended its turn to wait for CI. Watchdog v2 (owner request; backup lexon-watchdog.sh.bak-20261204): CI-aware — idle + open PR CI running -> wait; CI completes -> sends the result + 'verify, merge or fix, continue' to the implementer; idle 5 min without CI -> nudge (max 2), then wakes the reviewer. Truncation/compaction/rate-limit handling kept (rate-limit reset now handles the day wrap).
@@ -26,6 +28,7 @@ Last updated: 2026-12-04 by the brief generator.
 - F6: #126 merge exception (pre-approved), health-probe bound design, hop fixture scope, load-worker timeout override.
 - F7 brief decisions 1-11 (see the brief).
 - F7 t10 adjudications A-G (reviewer-20261204T0810Z.md): editor rename/retry any; 409 non-failed; manual retry resets attempts; default sort uploaded desc; single Range only; 24h cleanup grace; 403 for visible-member role refusals.
+- F7 t11: contract addition uploadedByUserId/uploadedByName on document + version summaries (brief requires 'Uploaded by' and editor-own delete).
 - F7 task 0e closed as monitored: any ai-hop-latency failure on an F7 head needs dump + root cause before #136 merges; no blind reruns of the final head.
 
 **2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
