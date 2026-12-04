@@ -1,13 +1,15 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Param,
+  Patch,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { UuidSchema } from '@lexon/contracts';
+import { DocumentRenameInputSchema, UuidSchema } from '@lexon/contracts';
 import { currentTenantContext } from '../identity-access/index.js';
 import { DocumentsService } from './documents.service.js';
 
@@ -99,6 +101,22 @@ export class DocumentsController {
     );
     applyContentHeaders(res, result);
     res.end(Buffer.from(result.bytes));
+  }
+
+  @Patch(':documentId')
+  async rename(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Body() body: unknown,
+  ) {
+    const input = DocumentRenameInputSchema.parse(body);
+    await this.documents.rename(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+      input.displayName,
+    );
+    return { ok: true };
   }
 
   @Delete(':documentId')

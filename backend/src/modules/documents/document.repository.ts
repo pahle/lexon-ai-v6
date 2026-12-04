@@ -209,6 +209,24 @@ export class DocumentRepository {
     }));
   }
 
+  /** Rename through the app lane: the update policy itself collapses every
+   * unauthorized shape — viewer, outsider, tombstoned — to zero rows, which
+   * the service surfaces as the uniform 404. display_name is an ordinary
+   * column, so no definer is needed here. */
+  async renameDocument(
+    tx: TenantSession,
+    input: { documentId: string; displayName: string },
+  ): Promise<boolean> {
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.documents SET display_name=$2, updated_at=clock_timestamp()
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND id=$1`,
+      [input.documentId, input.displayName],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
   /** The delete composition delegates to the document_mark_deleted definer:
    * postgres enforces SELECT policies as an implicit WITH CHECK on UPDATE,
    * so no app-lane UPDATE can ever tombstone a row that then becomes

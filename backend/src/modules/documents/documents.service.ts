@@ -195,6 +195,54 @@ export class DocumentsService {
     return result;
   }
 
+  /** Rename enforces the fixed-extension rule at the server: the input name
+   * must keep the document's current extension exactly — attempting to edit
+   * it is a client error, never a silent rewrite. Denied shapes collapse to
+   * the identical 404 through RLS. */
+  async rename(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    displayName: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const extensionOf = (name: string) => {
+          const dot = name.lastIndexOf('.');
+          return dot > 0 ? name.slice(dot) : '';
+        };
+        if (
+          displayName.length < 1 ||
+          displayName.length > 240 ||
+          extensionOf(displayName) !== extensionOf(row.displayName)
+        )
+          throw new IdentityError('VALIDATION_ERROR', 400);
+        const renamed = await this.documents.renameDocument(tx, {
+          documentId,
+          displayName,
+        });
+        if (!renamed) throw notFound();
+        await this.audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          type: 'document.renamed.v1',
+          outcome: 'success',
+          orgId: ctx.orgId,
+          actorUserId: ctx.userId,
+          metadata: { projectId, documentId },
+        });
+      },
+    );
+  }
+
   /** Owner deletes any document; editor only documents they uploaded;
    * viewer and everyone else get the identical 404. The composition —
    * tombstone plus the deletion work row — lands atomically in the caller's

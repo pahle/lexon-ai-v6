@@ -481,6 +481,92 @@ test('content sends the same attachment contract — never inline-renderable', a
   }
 });
 
+test('rename: owner/editor rename any document, extension fixed, audited; viewer denied 404', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, editor, viewer, projectId } = s;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'before.pdf',
+    });
+    const url = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
+    // Viewer can never rename.
+    const viewerTry = await fetch(url, {
+      method: 'PATCH',
+      headers: h.jsonHeaders(viewer.cookieHeaders),
+      body: JSON.stringify({ displayName: 'viewer.pdf' }),
+    });
+    expect(viewerTry.status).toBe(404);
+    // Editor renames even the owner's upload.
+    const editorRename = await fetch(url, {
+      method: 'PATCH',
+      headers: h.jsonHeaders(editor.cookieHeaders),
+      body: JSON.stringify({ displayName: 'after.pdf' }),
+    });
+    expect(editorRename.status).toBeLessThan(300);
+    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const doc = (await detail.json()) as { displayName?: string };
+    expect(doc.displayName).toBe('after.pdf');
+    // Audit: document.renamed.v1 with ids only.
+    const pools = createPlatformPools(services);
+    try {
+      const rows = (
+        await pools.migrator.query(
+          `SELECT metadata FROM ops.audit_events
+           WHERE type='document.renamed.v1' AND metadata->>'documentId'=$1`,
+          [documentId],
+        )
+      ).rows as Array<{ metadata: Record<string, unknown> }>;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.metadata).toMatchObject({ projectId, documentId });
+      // K3: names never appear in audit metadata.
+      expect(JSON.stringify(rows[0]?.metadata)).not.toContain('after');
+      expect(JSON.stringify(rows[0]?.metadata)).not.toContain('before');
+    } finally {
+      await pools.close();
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('rename rejects extension changes and empty names with the safe envelope', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, projectId } = s;
+    const { documentId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'stable.pdf',
+    });
+    const url = `${h.origin}/api/projects/${projectId}/documents/${documentId}`;
+    for (const displayName of ['evil.docx', 'noext', '', 'x'.repeat(241)]) {
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: h.jsonHeaders(owner.cookieHeaders),
+        body: JSON.stringify({ displayName }),
+      });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+    }
+    // The name never changed.
+    const detail = await fetch(url, { headers: h.jsonHeaders(owner.cookieHeaders) });
+    const doc = (await detail.json()) as { displayName?: string };
+    expect(doc.displayName).toBe('stable.pdf');
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('delete authorization: owner deletes any, editor only own uploads, viewer never, denied gets 404', async ({
   services,
 }) => {
