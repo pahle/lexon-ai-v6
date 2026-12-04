@@ -148,3 +148,55 @@ REVOKE ALL ON FUNCTION ops.document_cleanup_pending(timestamptz) FROM PUBLIC,lex
 REVOKE ALL ON FUNCTION ops.document_cleanup_finish(uuid,uuid) FROM PUBLIC,lexon_auth,lexon_app;
 GRANT EXECUTE ON FUNCTION ops.document_cleanup_pending(timestamptz) TO lexon_app;
 GRANT EXECUTE ON FUNCTION ops.document_cleanup_finish(uuid,uuid) TO lexon_app;
+--> statement-breakpoint
+-- Standalone document deletion tombstones through a SECURITY DEFINER for
+-- the same reason chats do (0026): postgres enforces the SELECT policy as
+-- an implicit WITH CHECK on UPDATE, so an app-lane UPDATE can never set
+-- deleted_at — the row would become invisible to its own writer. The
+-- definer validates the tenant-context binding and the delete discipline
+-- internally, captures every object key, and lands tombstone plus work row
+-- atomically. All denial shapes collapse to false identically: absent,
+-- invisible, and forbidden are indistinguishable by design.
+CREATE FUNCTION ops.document_mark_deleted(input_org_id uuid,input_user_id uuid,input_document_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE
+  context_org uuid; context_user uuid;
+  locked_document app.documents%ROWTYPE;
+  access text;
+  keys jsonb;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL OR input_document_id IS NULL
+    OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
+    OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
+    RETURN false;
+  END IF;
+  SELECT * INTO locked_document FROM app.documents
+    WHERE org_id=context_org AND id=input_document_id AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  access:=ops.lexon_project_access(context_org,locked_document.project_id,context_user);
+  IF access='owner' THEN NULL;
+  ELSIF access='editor' AND locked_document.uploaded_by_user_id=context_user THEN NULL;
+  ELSE RETURN false;
+  END IF;
+  SELECT COALESCE(jsonb_agg(key),'[]'::jsonb) INTO keys FROM (
+    SELECT v.object_key AS key FROM app.document_versions v
+    WHERE v.org_id=context_org AND v.document_id=input_document_id AND v.object_key IS NOT NULL
+    UNION
+    SELECT f.quarantine_object_key FROM app.document_upload_session_files f
+    JOIN app.document_versions v
+      ON v.org_id=f.org_id AND v.id=f.resulting_version_id
+    WHERE v.org_id=context_org AND v.document_id=input_document_id
+      AND f.quarantine_object_key IS NOT NULL
+  ) all_keys;
+  UPDATE app.documents SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
+    WHERE org_id=context_org AND id=input_document_id;
+  INSERT INTO app.document_deletion_work (org_id,document_id,object_keys)
+    VALUES (context_org,input_document_id,keys);
+  RETURN true;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION ops.document_mark_deleted(uuid,uuid,uuid) FROM PUBLIC,lexon_auth,lexon_migrator;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION ops.document_mark_deleted(uuid,uuid,uuid) TO lexon_app;

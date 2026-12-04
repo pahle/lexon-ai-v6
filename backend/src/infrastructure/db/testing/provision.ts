@@ -288,6 +288,7 @@ export async function revertDocumentCleanup0060ForUpgradeTest(
     for (const fn of [
       'ops.document_cleanup_pending(timestamptz)',
       'ops.document_cleanup_finish(uuid,uuid)',
+      'ops.document_mark_deleted(uuid,uuid,uuid)',
     ])
       await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
     await client.query('DROP TABLE IF EXISTS app.document_deletion_work');

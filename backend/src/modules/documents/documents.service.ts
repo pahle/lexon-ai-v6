@@ -1,0 +1,141 @@
+import { Injectable } from '@nestjs/common';
+import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  EncryptedObjectStorage,
+  type OrganizationKeyProvider,
+} from '../../infrastructure/storage/index.js';
+import { DocumentRepository, type DocumentRow } from './document.repository.js';
+import {
+  IdentityError,
+  type TenantRequestContext,
+} from '../identity-access/index.js';
+
+const notFound = () => new IdentityError('NOT_FOUND', 404);
+
+/** Document read/manage service. The identical-404 discipline is deliberate:
+ * absent, cross-project, denied and tombstoned documents all surface the
+ * same NOT_FOUND — the service never reveals which lane failed. Object keys
+ * and quarantine keys never leave this layer. */
+@Injectable()
+export class DocumentsService {
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly documents: DocumentRepository,
+    private readonly keys: OrganizationKeyProvider,
+    private readonly encrypted: EncryptedObjectStorage,
+  ) {}
+
+  async #access(tx: never, ctx: TenantRequestContext, projectId: string) {
+    const access = await this.documents.projectAccess(tx, projectId);
+    if (!access) throw notFound();
+    return access;
+  }
+
+  async list(ctx: TenantRequestContext, projectId: string) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const rows = await this.documents.listInProject(tx, projectId);
+        return {
+          documents: rows.map((row) => this.#wire(row)),
+        };
+      },
+    );
+  }
+
+  async detail(ctx: TenantRequestContext, projectId: string, documentId: string) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        return this.#wire(row);
+      },
+    );
+  }
+
+  #wire(row: DocumentRow) {
+    return {
+      id: row.id,
+      displayName: row.displayName,
+      versionCount: row.versionCount,
+      uploadedByUserId: row.uploadedByUserId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      currentVersion: null as null | { version: number },
+    };
+  }
+
+  /** Streams the decrypted plaintext of a ready version. Content and
+   * download share the read path; the controller owns the header contract.
+   * Blocked or non-ready versions are a 404 — the spec collapses states so
+   * no status oracle exists across role boundaries. */
+  async readVersionBytes(
+    ctx: TenantRequestContext,
+    input: {
+      projectId: string;
+      documentId: string;
+      versionNumber: number;
+    },
+  ): Promise<{ bytes: Uint8Array; mediaType: string; fileName: string }> {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, input.projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId: input.projectId,
+          documentId: input.documentId,
+        });
+        if (!row) throw notFound();
+        const version = await this.documents.versionOfDocument(tx, {
+          documentId: input.documentId,
+          versionNumber: input.versionNumber,
+        });
+        if (!version || version.status !== 'ready' || !version.objectKey)
+          throw notFound();
+        const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
+        const bytes = await this.encrypted.readActive({
+          key: version.objectKey,
+          orgId: ctx.orgId,
+          objectId: version.id,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+        return {
+          bytes,
+          mediaType: version.mediaType,
+          fileName: row.displayName,
+        };
+      },
+    );
+  }
+
+  /** Owner deletes any document; editor only documents they uploaded;
+   * viewer and everyone else get the identical 404. The composition —
+   * tombstone plus the deletion work row — lands atomically in the caller's
+   * tenant transaction; asynchronous convergence is the sweeper's job. */
+  async delete(ctx: TenantRequestContext, projectId: string, documentId: string) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const access = await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const mayDelete =
+          access.access === 'owner' ||
+          (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
+        if (!mayDelete) throw notFound();
+        const composed = await this.documents.composeDelete(tx, { documentId });
+        if (!composed) throw notFound();
+      },
+    );
+  }
+}

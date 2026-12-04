@@ -1,0 +1,187 @@
+import {
+  requireSession,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+
+/** Tenant-scoped document reads for the manage API. Every query runs inside
+ * the caller's tenant session — RLS is the first fence — and the service
+ * layer applies the role rules on top. Tombstoned rows are invisible to the
+ * app lane by policy, so no explicit deleted_at predicate is needed here. */
+
+export interface DocumentRow {
+  id: string;
+  projectId: string;
+  uploadedByUserId: string;
+  displayName: string;
+  currentVersionId: string | null;
+  versionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentVersionRow {
+  id: string;
+  versionNumber: number;
+  status: string;
+  mediaType: string;
+  sizeBytes: number;
+  originalFileName: string;
+  objectKey: string | null;
+  pageCount: number | null;
+  lowTextPages: number[] | null;
+  language: string | null;
+}
+
+export class DocumentRepository {
+  async projectAccess(
+    tx: TenantSession,
+    projectId: string,
+  ): Promise<{ access: 'owner' | 'editor' | 'viewer' } | null> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{ access: 'owner' | 'editor' | 'viewer' }>(
+      `SELECT access FROM (
+         SELECT 'owner'::text AS access FROM app.projects p
+           WHERE p.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+             AND p.id=$1 AND p.owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+         UNION ALL
+         SELECT m.role FROM app.project_members m
+           WHERE m.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+             AND m.project_id=$1 AND m.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+       ) lanes LIMIT 1`,
+      [projectId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async documentInProject(
+    tx: TenantSession,
+    input: { projectId: string; documentId: string },
+  ): Promise<DocumentRow | null> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      id: string;
+      project_id: string;
+      uploaded_by_user_id: string;
+      display_name: string;
+      current_version_id: string | null;
+      version_count: number;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT id, project_id, uploaded_by_user_id, display_name,
+              current_version_id, version_count, created_at, updated_at
+       FROM app.documents
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND project_id=$1 AND id=$2`,
+      [input.projectId, input.documentId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      uploadedByUserId: row.uploaded_by_user_id,
+      displayName: row.display_name,
+      currentVersionId: row.current_version_id,
+      versionCount: row.version_count,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    };
+  }
+
+  async listInProject(
+    tx: TenantSession,
+    projectId: string,
+  ): Promise<DocumentRow[]> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      id: string;
+      project_id: string;
+      uploaded_by_user_id: string;
+      display_name: string;
+      current_version_id: string | null;
+      version_count: number;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT id, project_id, uploaded_by_user_id, display_name,
+              current_version_id, version_count, created_at, updated_at
+       FROM app.documents
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND project_id=$1
+       ORDER BY created_at DESC, id DESC
+       LIMIT 100`,
+      [projectId],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      uploadedByUserId: row.uploaded_by_user_id,
+      displayName: row.display_name,
+      currentVersionId: row.current_version_id,
+      versionCount: row.version_count,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    }));
+  }
+
+  async versionOfDocument(
+    tx: TenantSession,
+    input: { documentId: string; versionNumber: number },
+  ): Promise<DocumentVersionRow | null> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      id: string;
+      version_number: number;
+      status: string;
+      media_type: string;
+      size_bytes: string;
+      original_file_name: string;
+      object_key: string | null;
+      page_count: number | null;
+      low_text_pages: number[] | null;
+      language: string | null;
+    }>(
+      `SELECT id, version_number, status, media_type, size_bytes,
+              original_file_name, object_key, page_count, low_text_pages, language
+       FROM app.document_versions
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND document_id=$1 AND version_number=$2`,
+      [input.documentId, input.versionNumber],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      versionNumber: row.version_number,
+      status: row.status,
+      mediaType: row.media_type,
+      sizeBytes: Number(row.size_bytes),
+      originalFileName: row.original_file_name,
+      objectKey: row.object_key,
+      pageCount: row.page_count,
+      lowTextPages: row.low_text_pages,
+      language: row.language,
+    };
+  }
+
+  /** The delete composition delegates to the document_mark_deleted definer:
+   * postgres enforces SELECT policies as an implicit WITH CHECK on UPDATE,
+   * so no app-lane UPDATE can ever tombstone a row that then becomes
+   * invisible — the definer performs the privileged write, enforcing the
+   * owner/editor/viewer discipline internally and landing tombstone plus
+   * deletion work row atomically in the caller's transaction. Absent,
+   * invisible, and denied all collapse to false identically. */
+  async composeDelete(
+    tx: TenantSession,
+    input: { documentId: string },
+  ): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return false;
+    const result = await client.query<{ deleted: boolean }>(
+      'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
+      [ctx.orgId, ctx.userId, input.documentId],
+    );
+    return result.rows[0]?.deleted === true;
+  }
+}

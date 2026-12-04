@@ -210,6 +210,135 @@ test('migration 0060 ships project-delete document fanout and cleanup definers',
   }
 });
 
+test('ops.document_mark_deleted enforces owner/editor/viewer discipline atomically', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+
+    const callAs = async (userId: string, documentId: string) => {
+      const lane = await openBackendClient(services.appUrl);
+      try {
+        await lane.query('BEGIN');
+        await lane.query(`SELECT set_config('app.org_id',$1,true)`, [
+          scenario.orgId,
+        ]);
+        await lane.query(`SELECT set_config('app.user_id',$1,true)`, [userId]);
+        const result = await lane.query(
+          'SELECT ops.document_mark_deleted($1,$2,$3) AS r',
+          [scenario.orgId, userId, documentId],
+        );
+        await lane.query('COMMIT');
+        return result.rows[0]?.r as boolean;
+      } catch (error) {
+        await lane.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        await lane.end().catch(() => undefined);
+      }
+    };
+    const state = async (documentId: string) => {
+      const rows = await pools.migrator.query(
+        `SELECT
+           (SELECT deleted_at IS NOT NULL FROM app.documents WHERE org_id=$1 AND id=$2) AS tombstoned,
+           (SELECT count(*)::int FROM app.document_deletion_work WHERE org_id=$1 AND document_id=$2) AS work`,
+        [scenario.orgId, documentId],
+      );
+      return rows.rows[0] as { tombstoned: boolean; work: number };
+    };
+
+    // Viewer never deletes — false collapse, row untouched, no work row.
+    const viewerTarget = (await seedDocument(pools, scenario)).documentId;
+    expect(await callAs(scenario.users.viewer, viewerTarget)).toBe(false);
+    expect(await state(viewerTarget)).toMatchObject({
+      tombstoned: false,
+      work: 0,
+    });
+
+    // Editor deletes only own uploads — someone else's upload collapses false.
+    const ownerUpload = (await seedDocument(pools, scenario)).documentId;
+    expect(await callAs(scenario.users.editor, ownerUpload)).toBe(false);
+    expect(await state(ownerUpload)).toMatchObject({
+      tombstoned: false,
+      work: 0,
+    });
+
+    // Editor's own upload succeeds: tombstone plus work row land atomically.
+    const editorUploadId = randomUUID();
+    const editorVersionId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents
+         (org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'editor.pdf',1)`,
+      [scenario.orgId, editorUploadId, scenario.projectId, scenario.users.editor],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,
+          size_bytes,sha256,object_key,status,created_by_user_id)
+       VALUES ($1,$2,$3,1,'editor.pdf','application/pdf',64,
+         decode($4,'hex'),'org/editor/v1.pdf','ready',$5)`,
+      [
+        scenario.orgId,
+        editorVersionId,
+        editorUploadId,
+        createHash('sha256').update('e').digest('hex'),
+        scenario.users.editor,
+      ],
+    );
+    expect(await callAs(scenario.users.editor, editorUploadId)).toBe(true);
+    expect(await state(editorUploadId)).toMatchObject({
+      tombstoned: true,
+      work: 1,
+    });
+    const keys = await pools.migrator.query(
+      'SELECT object_keys FROM app.document_deletion_work WHERE org_id=$1 AND document_id=$2',
+      [scenario.orgId, editorUploadId],
+    );
+    expect(JSON.stringify(keys.rows[0]?.object_keys)).toContain(
+      'org/editor/v1.pdf',
+    );
+
+    // Re-entry collapses false — no duplicate work row.
+    expect(await callAs(scenario.users.editor, editorUploadId)).toBe(false);
+    expect(await state(editorUploadId)).toMatchObject({
+      tombstoned: true,
+      work: 1,
+    });
+
+    // Owner deletes any upload, including the editor's and their own.
+    const ownerTarget = (await seedDocument(pools, scenario)).documentId;
+    expect(await callAs(scenario.users.owner, ownerTarget)).toBe(true);
+    expect(await state(ownerTarget)).toMatchObject({ tombstoned: true, work: 1 });
+
+    // Absent documents collapse false identically.
+    expect(await callAs(scenario.users.owner, randomUUID())).toBe(false);
+
+    // Tenant-context spoofing collapses false: the inputs must match the
+    // bound session claims — mirrored from the chat definer posture.
+    const lane = await openBackendClient(services.appUrl);
+    try {
+      await lane.query('BEGIN');
+      await lane.query(`SELECT set_config('app.org_id',$1,true)`, [scenario.orgId]);
+      await lane.query(`SELECT set_config('app.user_id',$1,true)`, [
+        scenario.users.owner,
+      ]);
+      const spoofed = await lane.query('SELECT ops.document_mark_deleted($1,$2,$3) AS r', [
+        scenario.orgId,
+        scenario.users.editor,
+        ownerUpload,
+      ]);
+      await lane.query('ROLLBACK');
+      expect(spoofed.rows[0]?.r).toBe(false);
+    } finally {
+      await lane.end().catch(() => undefined);
+    }
+  } finally {
+    await pools.close();
+  }
+});
+
 test('migration 0060 rewind drops the cleanup definers and replays forward', async ({
   services,
 }) => {
@@ -223,7 +352,7 @@ test('migration 0060 rewind drops the cleanup definers and replays forward', asy
         (
           await probe.query(
             `SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
-             WHERE ns.nspname='ops' AND p.proname LIKE 'document_cleanup%'`,
+             WHERE ns.nspname='ops' AND (p.proname LIKE 'document_cleanup%' OR p.proname='document_mark_deleted')`,
           )
         ).rows[0]?.n;
       expect(await count()).toBe(0);
@@ -236,7 +365,7 @@ test('migration 0060 rewind drops the cleanup definers and replays forward', asy
       const count = (
         await probe2.query(
           `SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
-           WHERE ns.nspname='ops' AND p.proname LIKE 'document_cleanup%'`,
+           WHERE ns.nspname='ops' AND (p.proname LIKE 'document_cleanup%' OR p.proname='document_mark_deleted')`,
         )
       ).rows[0]?.n;
       expect(count).toBeGreaterThan(0);
