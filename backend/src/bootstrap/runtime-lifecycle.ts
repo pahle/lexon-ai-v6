@@ -20,12 +20,17 @@ import {
 } from '../infrastructure/telemetry/index.js';
 import { JobRegistry, OutboxDispatcher } from '../modules/platform/index.js';
 import { OperationExpirySweep, StepExecutor } from '../modules/chat/index.js';
+import {
+  DocumentJobRegistry,
+  DocumentReconcileService,
+} from '../modules/documents/index.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
   #closed = false;
+  #reconcileTimer: ReturnType<typeof setInterval> | undefined;
   #abort = new AbortController();
   #dispatchTask: Promise<void> | undefined;
   #writer: HealthWriter | undefined;
@@ -46,6 +51,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly chatCleanupWorker?: ChatCleanupWorker,
     private readonly chatTitleService?: ChatTitleService,
     private readonly expirySweep?: OperationExpirySweep,
+    private readonly documentReconcile?: DocumentReconcileService,
   ) {}
   async onModuleInit(): Promise<void> {
     try {
@@ -67,6 +73,21 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
         await this.capacity.configure(this.config.ai);
       }
       if (this.consumer) {
+        if (this.config.runtime === 'document-worker') {
+          // The document worker's registry admits exactly one type. The
+          // pipeline itself lands in tasks 8-10; until then the handler
+          // throws so dispatch retries and exhausts visibly into the failed
+          // set rather than silently marking anything — reconciliation
+          // requeues the version once the pipeline exists.
+          const documents = new DocumentJobRegistry();
+          documents.registerDocumentProcessor({
+            strategy: 'durable-step',
+            handle: async () => {
+              throw new Error('Document pipeline unavailable');
+            },
+          });
+          await this.consumer.start(documents);
+        }
         const registry = new JobRegistry();
         registry.register('platform.noop.v1', {
           strategy: 'short-transaction',
@@ -101,10 +122,28 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
             strategy: 'expiry-sweep',
             handle: () => this.expirySweep!.sweep(),
           });
-        await this.consumer.start(registry);
+        if (this.config.runtime !== 'document-worker')
+          await this.consumer.start(registry);
         // §7: every replica upserts the same scheduler id; BullMQ converges
         // to one 60-second `ai.operation-expiry.v1` iteration producer.
         if (this.expirySweep) await this.consumer.scheduleOperationExpiry();
+      }
+      if (this.documentReconcile) {
+        // The sweep runs locally inside the document worker — deliberately
+        // not a cross-tenant outbox type. Failures are logged safe (counts
+        // only) and retried next pass; the first pass runs at boot.
+        const sweep = () =>
+          this.documentReconcile!.reconcile(new Date()).then(
+            (counts) =>
+              this.logger.info({ event: 'document_reconcile_pass', ...counts }),
+            () => this.logger.error({ event: 'document_reconcile_failed' }),
+          );
+        void sweep();
+        const intervalMs =
+          this.config.runtime === 'document-worker'
+            ? this.config.documents.reconcileIntervalMs
+            : 60000;
+        this.#reconcileTimer = setInterval(() => void sweep(), intervalMs);
       }
       if (this.dispatcher)
         this.#dispatchTask = this.dispatcher.start(this.#abort.signal);
@@ -150,8 +189,10 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     if (this.#closed) return;
     this.#closed = true;
     this.#abort.abort();
+    if (this.#reconcileTimer) clearInterval(this.#reconcileTimer);
     await this.#writer?.stop();
     await this.#dispatchTask;
+    await this.documentReconcile?.close();
     await this.consumer?.close();
     await this.cancelSignals?.close();
     await this.chatCleanupWorker?.close();

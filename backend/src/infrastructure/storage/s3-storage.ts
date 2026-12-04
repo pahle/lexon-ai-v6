@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { StoragePort, type PresignPutOptions } from './storage-port.js';
@@ -88,6 +89,35 @@ export class S3Storage extends StoragePort {
       await this.#client.send(
         new DeleteObjectCommand({ Bucket: this.options.bucket, Key: key }),
       );
+    } catch {
+      throw new Error('Storage operation failed');
+    }
+  }
+  async list(
+    prefix: string,
+  ): Promise<readonly { key: string; lastModified: Date }[]> {
+    const objects: { key: string; lastModified: Date }[] = [];
+    let continuationToken: string | undefined;
+    try {
+      do {
+        const page = await this.#client.send(
+          new ListObjectsV2Command({
+            Bucket: this.options.bucket,
+            Prefix: prefix,
+            MaxKeys: 1000,
+            ...(continuationToken
+              ? { ContinuationToken: continuationToken }
+              : {}),
+          }),
+        );
+        for (const entry of page.Contents ?? [])
+          if (entry.Key && entry.LastModified)
+            objects.push({ key: entry.Key, lastModified: entry.LastModified });
+        continuationToken = page.IsTruncated
+          ? page.NextContinuationToken
+          : undefined;
+      } while (continuationToken);
+      return objects;
     } catch {
       throw new Error('Storage operation failed');
     }

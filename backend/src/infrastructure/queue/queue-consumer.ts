@@ -34,6 +34,7 @@ export interface QueueConsumerTiming {
   stalledInterval: number;
   interactiveConcurrency: number;
   batchConcurrency: number;
+  documentConcurrency: number;
   stepLeaseMs: number;
   busyRetryMs: number;
 }
@@ -43,9 +44,23 @@ const DEFAULT_TIMING: QueueConsumerTiming = {
   stalledInterval: 30000,
   interactiveConcurrency: 4,
   batchConcurrency: 2,
+  documentConcurrency: 2,
   stepLeaseMs: 30000,
   busyRetryMs: 500,
 };
+
+/** The queues a consumer instance subscribes to. Workers are isolation
+ * boundaries: the AI worker consumes only the AI queues and the document
+ * worker only `document`, so a job can never execute in the wrong runtime
+ * even if a row is misrouted around the producer-side matrix. */
+export interface QueueConsumerWorkerSet {
+  readonly queues?: readonly ('ai-interactive' | 'ai-batch' | 'document')[];
+}
+
+const DEFAULT_WORKER_SET: readonly ('ai-interactive' | 'ai-batch')[] = [
+  'ai-interactive',
+  'ai-batch',
+];
 
 export class QueueConsumer {
   #app: INestApplicationContext | undefined;
@@ -61,6 +76,7 @@ export class QueueConsumer {
   #closing = false;
   #expirySchedulerQueue: Queue | undefined;
   readonly #timing: QueueConsumerTiming;
+  readonly #queues: readonly string[];
   readonly #permitReferences?: StepPermitReferenceRepository;
 
   constructor(
@@ -68,8 +84,10 @@ export class QueueConsumer {
     private readonly executor: JobRunner,
     timing: Partial<QueueConsumerTiming> = {},
     database?: TenantDatabase,
+    workerSet: QueueConsumerWorkerSet = {},
   ) {
     this.#timing = { ...DEFAULT_TIMING, ...timing };
+    this.#queues = workerSet.queues ?? DEFAULT_WORKER_SET;
     if (database)
       this.#permitReferences = new StepPermitReferenceRepository(database);
   }
@@ -82,6 +100,14 @@ export class QueueConsumer {
     if (
       Object.values(this.#timing).some(
         (value) => !Number.isSafeInteger(value) || value < 1,
+      ) ||
+      this.#queues.length === 0 ||
+      new Set(this.#queues).size !== this.#queues.length ||
+      this.#queues.some(
+        (name) =>
+          name !== 'ai-interactive' &&
+          name !== 'ai-batch' &&
+          name !== 'document',
       )
     )
       throw new Error('Invalid queue consumer configuration');
@@ -107,6 +133,21 @@ export class QueueConsumer {
         return process(job);
       }
     }
+    @Processor('document', workerOptions(this.#timing.documentConcurrency))
+    class DocumentProcessor extends WorkerHost {
+      async process(job: Job): Promise<unknown> {
+        return process(job);
+      }
+    }
+    // The decorators are static, so isolation is enforced at module assembly:
+    // only the processors for this instance's worker set are registered.
+    const processors = [
+      ...(this.#queues.includes('ai-interactive')
+        ? [InteractiveProcessor]
+        : []),
+      ...(this.#queues.includes('ai-batch') ? [BatchProcessor] : []),
+      ...(this.#queues.includes('document') ? [DocumentProcessor] : []),
+    ];
     @Module({
       imports: [
         BullModule.forRoot({
@@ -115,7 +156,7 @@ export class QueueConsumer {
         }),
         BullModule.registerQueue(...QUEUE_NAMES.map((name) => ({ name }))),
       ],
-      providers: [InteractiveProcessor, BatchProcessor],
+      providers: processors,
     })
     class WorkerModule {}
 
@@ -148,11 +189,12 @@ export class QueueConsumer {
         this.#failedQueues.set(name, queue);
         this.#failedCursor.set(name, 0);
       }
-      const interactive = app.get(InteractiveProcessor).worker;
-      const batch = app.get(BatchProcessor).worker;
-      interactive.on('error', () => undefined);
-      batch.on('error', () => undefined);
-      await Promise.all([interactive.waitUntilReady(), batch.waitUntilReady()]);
+      const context = app;
+      const workers = processors.map(
+        (processor) => context?.get(processor).worker,
+      );
+      for (const worker of workers) worker.on('error', () => undefined);
+      await Promise.all(workers.map((worker) => worker.waitUntilReady()));
       this.#failedTimer = setInterval(() => this.#scanFailed(), 1000);
       void this.#scanFailed();
     } catch {
