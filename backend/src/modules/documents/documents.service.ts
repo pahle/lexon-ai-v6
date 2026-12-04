@@ -78,6 +78,44 @@ export class DocumentsService {
     };
   }
 
+  /** Every version of a visible document, wire-shaped per the contract.
+   * Object keys never leave this layer — the summary carries no storage
+   * internals by design. */
+  async versions(ctx: TenantRequestContext, projectId: string, documentId: string) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const rows = await this.documents.versionsOfDocument(tx, { documentId });
+        return {
+          items: rows.map((version) => ({
+            id: version.id,
+            versionNumber: version.versionNumber,
+            mediaType: version.mediaType,
+            sizeBytes: version.sizeBytes,
+            status: version.status,
+            stage: version.stage,
+            reasonCode: version.reasonCode,
+            pageCount: version.pageCount,
+            lowTextPages: version.lowTextPages ?? [],
+            language: version.language,
+            processingAttempts: version.processingAttempts,
+            originalFileName: version.originalFileName,
+            createdAt: version.createdAt,
+            activatedAt: version.activatedAt,
+            processedAt: version.processedAt,
+          })),
+          pageInfo: { nextCursor: null },
+        };
+      },
+    );
+  }
+
   /** Streams the decrypted plaintext of a ready version. Content and
    * download share the read path; the controller owns the header contract.
    * Blocked or non-ready versions are a 404 — the spec collapses states so

@@ -73,6 +73,15 @@ export class DocumentsController {
     res.end(Buffer.from(result.bytes));
   }
 
+  @Get(':documentId/versions')
+  versions(@Param('projectId') projectId: string, @Param('documentId') documentId: string) {
+    return this.documents.versions(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+    );
+  }
+
   @Get(':documentId/versions/:version/download')
   async download(
     @Param('projectId') projectId: string,

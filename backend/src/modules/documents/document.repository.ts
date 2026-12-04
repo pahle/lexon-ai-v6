@@ -23,6 +23,8 @@ export interface DocumentVersionRow {
   id: string;
   versionNumber: number;
   status: string;
+  stage: string | null;
+  reasonCode: string | null;
   mediaType: string;
   sizeBytes: number;
   originalFileName: string;
@@ -30,6 +32,10 @@ export interface DocumentVersionRow {
   pageCount: number | null;
   lowTextPages: number[] | null;
   language: string | null;
+  processingAttempts: number;
+  createdAt: Date;
+  activatedAt: Date | null;
+  processedAt: Date | null;
 }
 
 export class DocumentRepository {
@@ -130,10 +136,34 @@ export class DocumentRepository {
     input: { documentId: string; versionNumber: number },
   ): Promise<DocumentVersionRow | null> {
     const { client } = requireSession(tx);
+    const rows = await this.#versionRows(tx, {
+      documentId: input.documentId,
+      versionNumber: input.versionNumber,
+    });
+    return rows[0] ?? null;
+  }
+
+  /** Every version of the document in version-number order. RLS scopes rows
+   * to the caller's tenant lane; versions of tombstoned documents are
+   * invisible at the database level. */
+  async versionsOfDocument(
+    tx: TenantSession,
+    input: { documentId: string },
+  ): Promise<DocumentVersionRow[]> {
+    return this.#versionRows(tx, { documentId: input.documentId });
+  }
+
+  async #versionRows(
+    tx: TenantSession,
+    input: { documentId: string; versionNumber?: number },
+  ): Promise<DocumentVersionRow[]> {
+    const { client } = requireSession(tx);
     const result = await client.query<{
       id: string;
       version_number: number;
       status: string;
+      stage: string | null;
+      reason_code: string | null;
       media_type: string;
       size_bytes: string;
       original_file_name: string;
@@ -141,20 +171,30 @@ export class DocumentRepository {
       page_count: number | null;
       low_text_pages: number[] | null;
       language: string | null;
+      processing_attempts: number;
+      created_at: Date;
+      activated_at: Date | null;
+      processed_at: Date | null;
     }>(
-      `SELECT id, version_number, status, media_type, size_bytes,
-              original_file_name, object_key, page_count, low_text_pages, language
+      `SELECT id, version_number, status, stage, reason_code, media_type,
+              size_bytes, original_file_name, object_key, page_count,
+              low_text_pages, language, processing_attempts, created_at,
+              activated_at, processed_at
        FROM app.document_versions
        WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
-         AND document_id=$1 AND version_number=$2`,
-      [input.documentId, input.versionNumber],
+         AND document_id=$1
+         ${input.versionNumber !== undefined ? 'AND version_number=$2' : ''}
+       ORDER BY version_number ASC`,
+      input.versionNumber !== undefined
+        ? [input.documentId, input.versionNumber]
+        : [input.documentId],
     );
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
+    return result.rows.map((row) => ({
       id: row.id,
       versionNumber: row.version_number,
       status: row.status,
+      stage: row.stage,
+      reasonCode: row.reason_code,
       mediaType: row.media_type,
       sizeBytes: Number(row.size_bytes),
       originalFileName: row.original_file_name,
@@ -162,7 +202,11 @@ export class DocumentRepository {
       pageCount: row.page_count,
       lowTextPages: row.low_text_pages,
       language: row.language,
-    };
+      processingAttempts: row.processing_attempts,
+      createdAt: row.created_at,
+      activatedAt: row.activated_at,
+      processedAt: row.processed_at,
+    }));
   }
 
   /** The delete composition delegates to the document_mark_deleted definer:

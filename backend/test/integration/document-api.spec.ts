@@ -331,6 +331,71 @@ test('absent, cross-project and outsider document reads collapse to the identica
   }
 });
 
+test('versions list returns every version in order with safe shape and role-collapsed 404', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const { owner, viewer, outsider, projectId } = s;
+    const { documentId, versionId } = await h.seedReadyDocument(services, {
+      orgId: s.team.id,
+      projectId,
+      uploaderUserId: owner.userId,
+      displayName: 'versioned.pdf',
+    });
+    // A second, older-version shape: seed a second version row directly.
+    const pools = createPlatformPools(services);
+    const version2Id = randomUUID();
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,
+            size_bytes,sha256,object_key,status,created_by_user_id)
+         VALUES ($1,$2,$3,2,'versioned-v2.pdf','application/pdf',256,
+           decode($4,'hex'),'org/doc/v2.pdf','ready',$5)`,
+        [
+          s.team.id,
+          version2Id,
+          documentId,
+          createHash('sha256').update('v2bytes').digest('hex'),
+          owner.userId,
+        ],
+      );
+    } finally {
+      await pools.close();
+    }
+    const res = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}/versions`,
+      { headers: h.jsonHeaders(viewer.cookieHeaders) },
+    );
+    expect(res.status).toBe(200);
+    const page = (await res.json()) as {
+      items: Array<Record<string, unknown>>;
+      pageInfo: { nextCursor: string | null };
+    };
+    expect(page.items).toHaveLength(2);
+    expect(page.items.map((row) => row.versionNumber)).toEqual([1, 2]);
+    const first = page.items[0]!;
+    expect(first.id).toBe(versionId);
+    expect(first.status).toBe('ready');
+    expect(typeof first.sizeBytes).toBe('number');
+    // Never leak storage internals.
+    const serialized = JSON.stringify(page);
+    expect(serialized).not.toContain('objectKey');
+    expect(serialized).not.toContain('org/doc');
+    // Outsider collapse: identical 404.
+    const denied = await fetch(
+      `${h.origin}/api/projects/${projectId}/documents/${documentId}/versions`,
+      { headers: h.jsonHeaders(outsider.cookieHeaders) },
+    );
+    expect(denied.status).toBe(404);
+    void version2Id;
+  } finally {
+    await h.app.close();
+  }
+});
+
 test('download sends the exact five-header contract with attachment disposition', async ({
   services,
 }) => {
