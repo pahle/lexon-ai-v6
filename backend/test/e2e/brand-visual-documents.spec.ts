@@ -415,17 +415,23 @@ test('F7 document capture states — card, upload, viewer', async ({
   });
 
   await captureBrandViews(page, 'document-versions', {
-    open: async () => {
+    open: async (viewport) => {
       env.state = 'ready';
       // r19's versions view is a standalone page — the product matches it
       // with a dedicated route reached from the document overflow menu.
       await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}/versions`);
-      await expect(page.getByText('Uploaded by')).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(
-        page.getByRole('columnheader', { name: 'Version' }),
-      ).toBeVisible();
+      // The data table renders list items below the mobile width breakpoint
+      // — no columnheader elements exist there, exactly like the documents
+      // card. Wait per viewport for the loaded rows.
+      if (viewport === 'mobile') {
+        await expect(
+          page.locator('[data-slot="data-mobile-row"]', { hasText: 'v2' }),
+        ).toBeVisible({ timeout: 15_000 });
+      } else {
+        await expect(
+          page.getByRole('columnheader', { name: 'Version' }),
+        ).toBeVisible({ timeout: 15_000 });
+      }
     },
   });
 
