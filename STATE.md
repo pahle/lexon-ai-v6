@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-05 09:30Z:** #161 mobile fit-width merged 99f2aca9 (root cause: useIsMobile undefined first render + latched useState; verified, deferred-pair-only CI). TASK 0e REOPENED: run 47500382265 attempt 1 hit f3_hop_claim_never WITH dump — outbox already claimed, BullMQ job COMPLETED, dispatcher active+progressing, yet step claim never landed = matches 'job completes without claim recorded' product-defect candidate. Implementer must root-cause (evidence in attempt-1 log) before #136 merges; round 3 in progress in parallel. Brainstorm outcome (owner): keep order F7 -> F7.1 -> F7.2, no changes now; OCR direction leaning OCRmyPDF/Tesseract default, vision-model fallback deferred to F7.1 brief with measurements.
+
 **2026-12-05 08:35Z (owner):** owner judged round 2 still not close (fonts/padding/layout; only tiny x/y shifts acceptable) and granted round 3; owner clarified: IMPLEMENTER implements, reviewer only reviews (reviewer scratch attempt stopped, nothing committed; /tmp/lexon-vis3 + /tmp/vis3-tools left as reference only). Round 3 brief reviewer-20261205T0833Z.md: measured computed-style diff per state, 8 measured mismatches, ruling: fix prototype r19 undefined var(--line) (define as DS border token, regenerate) so hairlines render on both sides. #161 (mobile fit-width) first. Timeline sheet delivered to ~/Downloads/Lexon-Timeline-2026-12-05.xlsx (owner uploads; built from PR merge/commit dates WIB; F7 split F7/F7.1/F7.2; plan end F20 ~14 Feb 2027).
 
 **2026-12-05 07:40Z:** round 2 #160 merged 049dcd57 (CI 47491992831 @3799cc22, deferred shape only; packet visual-pending-47491992831-shard-2 + 12 supplementary mobile pairs, served at 127.0.0.1:8771/pending-compare/index.html). Versions view, v2-current fixture, mobile lists, delete framing OK. Boxed upload rows withdrawn (r19 CSS cites border). Versions as standalone view from overflow menu accepted. DEFECT: mobile PDF still opens at 100% cropped despite report claim -> fix PR sent (reviewer-20261205T0737Z.md, RED e2e at 390x844). Owner asked for final packet ruling.
@@ -49,7 +51,7 @@ Last updated: 2026-12-04 by the brief generator.
 - F7 visual round 1: manual-start uploads (footer Upload commits the batch) and sequential uploads accepted.
 - F7 visual round 2: versions as standalone view (document overflow menu -> Versions) accepted as satisfying brief 'version list'.
 - F7 visual round 3: prototype r19 var(--line) bug fixed in the prototype (hairline intended), not by removing app borders.
-- F7 task 0e closed as monitored: any ai-hop-latency failure on an F7 head needs dump + root cause before #136 merges; no blind reruns of the final head.
+- F7 task 0e REOPENED 2026-12-05: organic recurrence with dump on 99f2aca9; root cause required before #136.
 
 **2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
 
