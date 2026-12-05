@@ -341,6 +341,17 @@ test('duplicate name flow: keep both and upload as new version', async ({
   await expect(
     page.locator('tr', { hasText: 'duplicate.pdf' }).getByText('v2'),
   ).toBeVisible({ timeout: 120_000 });
+  // Owner ruling 2026-12-05: the unclicked duplicate uploads with the
+  // keep_both default — the duplicate notice appears but no segment click
+  // is required for the batch to proceed.
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, pdfPath);
+  await expect(page.getByText(/with this name exists/i)).toBeVisible({
+    timeout: 15_000,
+  });
+  await commitUpload(page);
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
+  await expect(rows).toHaveCount(3, { timeout: 15_000 });
 });
 
 test('retry after induced validation failure', async ({ page, playwright }) => {

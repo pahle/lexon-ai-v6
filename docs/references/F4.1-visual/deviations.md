@@ -312,3 +312,12 @@ line-heights and the implementation keeps them. The resulting slightly looser ve
 rhythm vs r19 (e.g. dropzone ~155px proto vs ~160.6px app, upload-dialog row spacing)
 is an accepted deviation: the owner explicitly tolerates these small vertical shifts
 and ruled against adopting `line-height: normal` anywhere. No line-height changes.
+
+## C2 — duplicate-choice default — OWNER-RULED 2026-12-05
+
+r19 frames "Keep both" as the pressed default of the unresolved duplicate segment while
+tested product behavior gated Upload on an explicit click. The owner ruled for the
+prototype: "Keep both" is the pressed default per file and Upload is NOT gated on the
+click; the user can still switch any file to "New version". Implemented: the pressed
+state follows the per-file decision (pre-seeded keep_both), choice rows count as
+uploadable, and the explicit-choice gate is removed.

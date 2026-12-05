@@ -469,3 +469,9 @@ Honest residuals carried forward:
 Owner ruled: keep LEX-DS-001 line-heights; do not adopt r19's `line-height: normal`.
 The slightly looser vertical rhythm vs r19 is an accepted deviation (owner explicitly
 tolerates small vertical shifts). Closes both open DS conflicts from round 3.
+
+## Owner ruling 2026-12-05 — C2 duplicate-choice default
+
+Owner ruled: for duplicate-name files "Keep both" is the pressed default per file and
+Upload is not gated on an explicit click; the user can still switch any file to
+"New version". Closes conflict C2 from visual round 3.
