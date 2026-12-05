@@ -312,4 +312,3 @@ line-heights and the implementation keeps them. The resulting slightly looser ve
 rhythm vs r19 (e.g. dropzone ~155px proto vs ~160.6px app, upload-dialog row spacing)
 is an accepted deviation: the owner explicitly tolerates these small vertical shifts
 and ruled against adopting `line-height: normal` anywhere. No line-height changes.
-

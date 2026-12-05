@@ -469,4 +469,3 @@ Honest residuals carried forward:
 Owner ruled: keep LEX-DS-001 line-heights; do not adopt r19's `line-height: normal`.
 The slightly looser vertical rhythm vs r19 is an accepted deviation (owner explicitly
 tolerates small vertical shifts). Closes both open DS conflicts from round 3.
-
