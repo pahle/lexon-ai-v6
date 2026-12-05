@@ -3895,14 +3895,14 @@
     },
     "matter-delete-desktop-dark": {
       "path": "review/matter-delete-desktop-dark.png",
-      "sha256": "4dd986df905d82a43b10159aa6c50019a4e9c335047389573925c8ea8b122df0",
+      "sha256": "fe9ddf2da770d838802e9aa63caf6496994d822f6e58d332a77b9b6bdafe1201",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-delete-desktop-light": {
       "path": "review/matter-delete-desktop-light.png",
-      "sha256": "81170c85549506325a815ca9deb92e262f367d07f4be27963873419ef2a0e467",
+      "sha256": "954fb9c1f907a6ab19127b1de4459e3308b97cd7674c23b55ee7c22db371f90b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3923,14 +3923,14 @@
     },
     "matter-instructions-edit-desktop-dark": {
       "path": "review/matter-instructions-edit-desktop-dark.png",
-      "sha256": "be842c9f74211c381c764b39ebd449c8b7fb93dac7fc1c07bd0a8c0fac58f6fa",
+      "sha256": "598cf58fa1698d4686401969198fa5a0231d2fa06e36da04dce244392d619da6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-instructions-edit-desktop-light": {
       "path": "review/matter-instructions-edit-desktop-light.png",
-      "sha256": "7bc106ab7558f3e8697e0a82052222184a38393be24300dc7550efa61d925e81",
+      "sha256": "2000592c8fae91430cc1416fdfb1df83796576de6f009e1de88e36f6ea15b54c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3951,14 +3951,14 @@
     },
     "matter-members-desktop-dark": {
       "path": "review/matter-members-desktop-dark.png",
-      "sha256": "2fa90aacd675aee46524e0acc9c0e33dc0cfc6cbf2d303adc500cd60bacef6e6",
+      "sha256": "3e0320aec7a76575c38f4fe462f51d1fb33bcba697e9799f1eff19a47926f3bf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-members-desktop-light": {
       "path": "review/matter-members-desktop-light.png",
-      "sha256": "f4cebbe52a48d6ee4579582cab60153f2d4f855c8790cbc3cf4c413ab1588d72",
+      "sha256": "c26f99c4c1f0b16be3439089b9200b5dfe0f1a9d4703b5b612044142c32a16c7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4035,28 +4035,28 @@
     },
     "matter-personal-desktop-dark": {
       "path": "review/matter-personal-desktop-dark.png",
-      "sha256": "380d6b10bb94eec2dab9954eda80d0918a4ac7dd4c8e84ff350b7b51eca6f3f0",
+      "sha256": "46ff3afc218924b541e9725f5978a1a3dcadbbb20638579b8d07f7bd13a3c211",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-personal-desktop-light": {
       "path": "review/matter-personal-desktop-light.png",
-      "sha256": "1535f966ba256239d3e3567d95f07a7c2e5808f853d79802ff2c876a53a60741",
+      "sha256": "f9fe982a47371d0c9091f9fda58b127149513fa91cdb8a928e177a6dab9d0ef0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-personal-mobile-dark": {
       "path": "review/matter-personal-mobile-dark.png",
-      "sha256": "6833df5ba663ef770465f31c0a7ec65e655bf5dff98b85d5e68ed6bb7d7f85ce",
+      "sha256": "9baebe914350c56100c102b434d115668b677f078098d4e4af46c3bea7538630",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-personal-mobile-light": {
       "path": "review/matter-personal-mobile-light.png",
-      "sha256": "b66abf843f8cb56cab1230d4cc8c28053ad5add89a0798e5e0c5568a1dec5efe",
+      "sha256": "9c744dc8302355ef5c41ee6c0fb1ada76cc087ead281e9100de28bfd9833081f",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4077,14 +4077,14 @@
     },
     "matter-viewer-mobile-dark": {
       "path": "review/matter-viewer-mobile-dark.png",
-      "sha256": "638a14be93bd2fe85c95ea99a2c3101b74af3d9ca78c15b1cc527550d2837ec1",
+      "sha256": "349d5818bc68a17ebcd646002517644b223cd83fa6985717c06ba9cf3325798d",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-viewer-mobile-light": {
       "path": "review/matter-viewer-mobile-light.png",
-      "sha256": "88c4bd84d849b1b99afb025f4286dfc18ae6a61e1f3bd6614466274a339d2b7f",
+      "sha256": "d0c7b23b65ed022dde0954b5a898119e10116e4d28c974b12d8b3c6fc014d989",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
