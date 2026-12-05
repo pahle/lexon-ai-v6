@@ -1,8 +1,10 @@
 # Project state
 
-Last updated: 2026-12-04 by the brief generator.
+Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
+
+**2026-12-05 15:05Z:** 0e SOLVED report verified in part. Root cause empirically proven (hop-p4-51.log repo trace: claim->null + find->null on an existing pending step = RLS invisibility): the hop harness bound chat_runs in a SECOND transaction unlike production ChatService.send (atomic), so a worker inside the window saw the step invisible and silent-nooped, stranding the run. PR #168: product fix (busy-defer instead of silent noop when a live visible run's next step reads missing — self-healing retry), atomic harness, deterministic RED/GREEN regression test. Diff reviewed: fix is narrow and correct. Merged meanwhile: #165 (C1 deviation docs), #166 (C2 keep-both default, TDD inverted-gate evidence, owner attribution), #167 (hop instrumentation), #163 (measurement-only part). #164 shard-2 verification PASSED by me (low-text mobile light 51.63->7.22, canvas painted in all 4 mobile sheets, desktop pixel-identical to round 3; dark mobile ~51% = owner-ruled white paper + r19 static zoom composition, NOT the defect) — implementer told to merge. WAITING: #168 CI; then fresh canonical captures on the f7-documents tip -> owner final packet adjudication -> baseline promotion (visual_mode=update) -> #136 final review.
 
 **2026-12-05 12:40Z (owner):** C1 RULED: keep DS line-heights, do not adopt r19 normal (accepted deviation, recorded w/ attribution). Both DS conflicts closed. Remaining before #136: #164 canvas-race fix, C2 duplicate-default PR, 0e instrumentation+fix.
 
