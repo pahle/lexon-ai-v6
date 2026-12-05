@@ -173,7 +173,10 @@ export const PdfViewer: FC<{
   };
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 w-full flex-col items-center">
+    <div
+      ref={rootRef}
+      className="flex h-full min-h-0 w-full flex-col items-center"
+    >
       <div className="flex h-full min-h-0 w-fit max-w-full flex-col">
         <div
           className="border-border flex flex-wrap items-center gap-2.5 border-b px-4 py-2"
