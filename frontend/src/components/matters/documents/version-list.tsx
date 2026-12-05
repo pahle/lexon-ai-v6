@@ -117,7 +117,7 @@ export const VersionList: FC<{
       title="Versions"
       count={versions.length}
       footer={
-        <div className="border-border text-muted-foreground border-t px-5 py-2 text-xs">
+        <div className="border-border text-muted-foreground border-t py-2.5 pl-5 pr-4 text-[13px]">
           {versions.length} {versions.length === 1 ? 'version' : 'versions'}
         </div>
       }

@@ -285,19 +285,19 @@ export const DocumentsCard: FC<{
       }
       footer={
         rows.length > 0 ? (
-          <div className="border-border text-muted-foreground border-t px-5 py-2 text-xs">
+          <div className="border-border text-muted-foreground border-t py-2.5 pl-5 pr-4 text-[13px]">
             {rows.length} {rows.length === 1 ? 'document' : 'documents'}
           </div>
         ) : undefined
       }
     >
       {empty ? (
-        <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+        <div className="flex flex-col items-center gap-1.5 px-5 pt-10 pb-11 text-center">
+          <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-[10px]">
             <FileIcon className="size-4" aria-hidden />
           </span>
-          <p className="text-sm font-medium">No documents yet</p>
-          <p className="text-muted-foreground max-w-md text-sm">
+          <p className="text-[15px] font-semibold">No documents yet</p>
+          <p className="text-muted-foreground max-w-[360px] text-[13px] leading-normal">
             Upload PDF or DOCX files — contracts, evidence, reference — to keep
             them with this matter. Lexon scans every file for malware before
             anyone can open it.

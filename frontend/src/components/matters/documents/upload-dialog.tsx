@@ -437,13 +437,13 @@ export const UploadDialog: FC<{
       }}
     >
       <DialogContent
-        className="w-[calc(100%-24px)] md:max-w-[min(620px,calc(100%-32px))]"
+        className="w-[calc(100%-24px)] gap-2 md:max-w-[min(620px,calc(100%-32px))]"
         aria-describedby={undefined}
       >
         <DialogTitle>Upload documents</DialogTitle>
         <div
           data-dropzone
-          className="border-input mt-1 flex flex-col items-center gap-1.5 rounded-[12px] border border-dashed px-4 py-[26px] text-center"
+          className="border-input mt-3 flex flex-col items-center gap-1.5 rounded-[12px] border border-dashed px-4 py-[26px] text-center"
           onDrop={onDrop}
           onDragOver={(event) => event.preventDefault()}
         >
@@ -485,7 +485,7 @@ export const UploadDialog: FC<{
                   <FileIcon className="size-3.5" aria-hidden />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <b className="truncate text-[13.5px] font-medium">
+                  <b className="truncate text-[13.5px] font-[550]">
                     {entry.file.name}
                   </b>
                   <small className="text-muted-foreground text-xs">
@@ -550,7 +550,7 @@ export const UploadDialog: FC<{
                         <button
                           type="button"
                           aria-pressed="false"
-                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px]"
+                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() => resolveChoice(entry.key, 'keep_both')}
                         >
                           Keep both
@@ -558,7 +558,7 @@ export const UploadDialog: FC<{
                         <button
                           type="button"
                           aria-pressed="false"
-                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px]"
+                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() =>
                             resolveChoice(entry.key, 'upload_as_new_version')
                           }
