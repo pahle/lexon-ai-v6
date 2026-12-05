@@ -154,9 +154,9 @@ export const DocumentPage: FC<{
           <span aria-hidden="true" className="text-muted-foreground flex-none">
             ›
           </span>
-          <span className="text-foreground min-w-0 flex-1 truncate">
+          <h1 className="text-foreground min-w-0 flex-1 truncate">
             {doc.displayName}
-          </span>
+          </h1>
           <span className="flex flex-none items-center gap-2">
             {ready && (
               <Button
