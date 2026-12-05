@@ -519,17 +519,33 @@ test('F7 document capture states — card, upload, viewer', async ({
       // The list fixture already carries "Perjanjian kerja sama.pdf" — the
       // same name through the picker surfaces the duplicate choice. The
       // object form names the upload exactly: detection is filename equality.
-      await page.getByLabel('Choose files to upload').setInputFiles({
-        name: 'Perjanjian kerja sama.pdf',
-        mimeType: 'application/pdf',
-        buffer: capturePdf(),
-      });
-      await expect(page.getByText(/with this name exists/i)).toBeVisible({
+      // r19 frames the duplicate dialog with TWO rows — the fixture uploads
+      // two same-named files so the capture matches the reference composition.
+      await page.getByLabel('Choose files to upload').setInputFiles([
+        {
+          name: 'Perjanjian kerja sama.pdf',
+          mimeType: 'application/pdf',
+          buffer: capturePdf(),
+        },
+        {
+          name: 'Bukti transfer bank.pdf',
+          mimeType: 'application/pdf',
+          buffer: capturePdf(),
+        },
+      ]);
+      await expect(
+        page.getByText(/with this name exists/i).first(),
+      ).toBeVisible({
         timeout: 15_000,
       });
       await expect(
-        page.getByRole('button', { name: 'Keep both' }),
+        page.getByRole('button', { name: 'Keep both' }).first(),
       ).toBeVisible();
+      // Both rows must frame the choice before the capture — a single-row
+      // capture misrepresents the reference composition.
+      await expect(page.getByRole('button', { name: 'Keep both' })).toHaveCount(
+        2,
+      );
     },
     close: async () => {
       await page.keyboard.press('Escape');
