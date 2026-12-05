@@ -213,12 +213,71 @@ it('fit-width computes the scale from the container width and the page width', a
   expect(Number(canvas.dataset.scale)).toBeCloseTo(0.5, 2);
 });
 
+it('serializes renders per canvas — never overlapping, stale generations never paint', async () => {
+  // RED evidence for the capture defect: the pre-fix effect fired renderPage
+  // at scale 1 on mount and again at the corrected fit scale, overlapping on
+  // the same canvas — pdf.js cannot paint concurrently to one canvas and the
+  // losing render left a cleared black bitmap. This test drives exactly that
+  // sequence: mount unmeasured, then resolve measurements so the scale
+  // corrects mid-flight. maxInFlight must never exceed 1 and the final paint
+  // must carry the settled fit scale.
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const paintedScales: number[] = [];
+  const doc = fakeDocument(2);
+  doc.pageSize = vi.fn(async () => ({ width: 600, height: 800 }));
+  doc.renderPage = vi.fn(
+    async (_page: number, canvas: HTMLCanvasElement, scale: number) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Slow enough that an overlapping second invocation would land
+      // before this one settles.
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      inFlight -= 1;
+      paintedScales.push(scale);
+      canvas.dataset.rendered = 'true';
+      canvas.dataset.scale = String(scale);
+    },
+  );
+  const view = await render(
+    <PdfViewer document={doc} initialPage={1} initialZoom="fit-width" />,
+  );
+  const root = view.container.firstElementChild as HTMLElement;
+  Object.defineProperty(root, 'clientWidth', {
+    value: 332,
+    configurable: true,
+  });
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  await settleUntil(() => {
+    const canvas = view.container.querySelector('canvas');
+    return (
+      canvas?.dataset.rendered === 'true' && canvas.dataset.scale === '0.5'
+    );
+  });
+  expect(maxInFlight).toBe(1);
+  // And the settled paint is the honest fit scale — never the scale-1 stub.
+  expect(paintedScales.at(-1)).toBeCloseTo(0.5, 2);
+  await view.unmount();
+});
+
 it('mobile viewports default to fit-width, desktop to 100%', async () => {
   const doc = fakeDocument(2);
   doc.pageSize = vi.fn(async () => ({ width: 612, height: 792 }));
   const mobile = await render(
     <PdfViewer document={doc} initialPage={1} isMobile />,
   );
+  // Fit-width requires honestly measurable geometry; jsdom reports zero
+  // clientWidth, so mock the stable outer root and notify the resize listener.
+  const root = mobile.container.firstElementChild as HTMLElement;
+  Object.defineProperty(root, 'clientWidth', {
+    value: 332,
+    configurable: true,
+  });
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
   await settleUntil(
     () => mobile.container.querySelector('canvas')?.dataset.rendered === 'true',
   );
