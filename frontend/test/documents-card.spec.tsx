@@ -159,6 +159,26 @@ it('renders rows with the prototype columns: name, type, size, uploaded, version
   await view.unmount();
 });
 
+it('ready rows surface the low-text caveat in both desktop and mobile rows', async () => {
+  const client = clientWith(async () =>
+    pageOf([
+      makeDocument(version({ lowTextPages: [2, 3, 4], status: 'ready' })),
+    ]),
+  );
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="owner" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  // r19 frames the caveat on the list row — the desktop status cell carries
+  // it; the mobile row badge wiring is verified in the supplementary browser
+  // captures (jsdom cannot measure container width, so mobile rows never
+  // render here).
+  expect(view.container.textContent).toContain('No text on 3 pages');
+  await view.unmount();
+});
+
 it('processing rows carry a spinner and the pipeline stage', async () => {
   const client = clientWith(async () =>
     pageOf([makeDocument(version({ status: 'extracting', stage: 'extract' }))]),

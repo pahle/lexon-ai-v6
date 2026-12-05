@@ -475,3 +475,9 @@ tolerates small vertical shifts). Closes both open DS conflicts from round 3.
 Owner ruled: for duplicate-name files "Keep both" is the pressed default per file and
 Upload is not gated on an explicit click; the user can still switch any file to
 "New version". Closes conflict C2 from visual round 3.
+
+## Reviewer adjudication 2026-12-05 — accepted micro-deviations (owner-delegated)
+
+- Versions view hides pagination chrome when a single page exists (r19 frames
+  it always); hiding a useless pager is correct UX — accepted.
+- Upload dialog close X omitted by r19 — accessibility addition — accepted.

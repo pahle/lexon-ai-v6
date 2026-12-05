@@ -337,6 +337,16 @@ export const DocumentsCard: FC<{
                 status={row.currentVersion.status}
                 stage={row.currentVersion.stage}
                 reasonCode={row.currentVersion.reasonCode}
+                {...(row.currentVersion.status === 'ready' &&
+                row.currentVersion.lowTextPages.length > 0
+                  ? {
+                      note: `No text on ${row.currentVersion.lowTextPages.length} ${
+                        row.currentVersion.lowTextPages.length === 1
+                          ? 'page'
+                          : 'pages'
+                      }`,
+                    }
+                  : {})}
               />
             ) : undefined,
             trailing: canMutate ? (

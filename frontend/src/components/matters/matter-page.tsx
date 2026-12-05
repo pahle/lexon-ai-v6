@@ -241,8 +241,8 @@ export function MatterPage({
       ) : (
         <p className="text-muted-foreground flex items-center gap-1.5 text-[13px]">
           <LockIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          You can view this matter. Ask the owner for edit access to start
-          chats.
+          You can view this matter. Ask the owner for edit access to upload
+          documents or start chats.
         </p>
       )}
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] md:gap-5">
