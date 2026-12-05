@@ -597,9 +597,8 @@ test('F7 document capture states — card, upload, viewer', async ({
       // r19 pins three rows — two mid-flight and one queued. Uploads are
       // sequential by design (bounded memory), so the honest capture is one
       // bar in flight with the rest queued behind it.
-      const { writeFile: writeFixture, mkdir } = await import(
-        'node:fs/promises'
-      );
+      const { writeFile: writeFixture, mkdir } =
+        await import('node:fs/promises');
       // Sizes pad to the r19-pinned values — the rows display the honest
       // file size, so the fixture files carry it. Files live in a clean
       // directory: the picker displays the basename, and a prefixed path
