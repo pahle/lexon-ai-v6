@@ -14,6 +14,7 @@ import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { AuthFrame } from '../auth/auth-frame';
 import { SettingsDialog } from '../settings/settings-dialog';
 import { usePathname } from 'next/navigation';
+import { ShellHeaderContext } from './shell-header-context';
 import Link from 'next/link';
 
 const PanelHostContext = createContext<HTMLElement | null>(null);
@@ -44,6 +45,7 @@ export function WorkspaceShell({
     refreshIdentity,
   } = useWorkspace();
   const [panelHost, setPanelHost] = useState<HTMLElement | null>(null);
+  const [headerContent, setHeaderContent] = useState<ReactNode>(null);
   const pathname = usePathname();
   const hasChatChrome = isChatChromePath(pathname);
   const openChat = useOpenChat();
@@ -95,7 +97,8 @@ export function WorkspaceShell({
       </>
     );
   const shell = (
-    <PanelHostContext.Provider value={panelHost}>
+    <ShellHeaderContext.Provider value={setHeaderContent}>
+      <PanelHostContext.Provider value={panelHost}>
       <>
         <SkipLink />
         {sidebar && sidebarState ? sidebar : null}
@@ -160,7 +163,9 @@ export function WorkspaceShell({
                     </p>
                   </div>
                 </>
-              ) : null}
+              ) : (
+                headerContent
+              )}
             </header>
           ) : null}
           {sidebar && sidebarState && hasChatChrome ? (
@@ -199,6 +204,7 @@ export function WorkspaceShell({
         <SettingsDialog />
       </>
     </PanelHostContext.Provider>
+    </ShellHeaderContext.Provider>
   );
   if (identity.user.onboardingCompleted) {
     return (

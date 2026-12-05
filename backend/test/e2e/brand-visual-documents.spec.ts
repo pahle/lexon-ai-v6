@@ -402,6 +402,9 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(page.locator('canvas').first()).toBeVisible({
         timeout: 30_000,
       });
+      // The versions card sits below the viewer fold — scroll it into the
+      // viewport so the capture reaches the panel as r19 draws it.
+      await page.getByText('Versions').first().scrollIntoViewIfNeeded();
       await expect(page.getByText(/v2|version 2/i).first()).toBeVisible();
     },
   });
@@ -491,7 +494,7 @@ test('F7 document capture states — card, upload, viewer', async ({
         mimeType: 'application/pdf',
         buffer: capturePdf(),
       });
-      await expect(page.getByText(/already exists/i)).toBeVisible({
+      await expect(page.getByText(/with this name exists/i)).toBeVisible({
         timeout: 15_000,
       });
       await expect(
@@ -527,15 +530,23 @@ test('F7 document capture states — card, upload, viewer', async ({
         ]),
       );
       await writeFixture(xlsmPath, Buffer.from('PK not a document'));
+      // The prototype pins a third row that passes validation and sits
+      // Queued behind the two refusals.
+      const ktpPath = '/tmp/KTP Direksi — scan.pdf';
+      await writeFixture(
+        ktpPath,
+        Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1100 * 1024)]),
+      );
       await page
         .getByLabel('Choose files to upload')
-        .setInputFiles([bigPath, xlsmPath]);
+        .setInputFiles([bigPath, xlsmPath, ktpPath]);
+      await expect(page.getByText('Over the 50 MB file limit')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(
-        page.getByText('Over the size limit of 50 MB per file'),
+        page.getByText('Only PDF and DOCX are supported'),
       ).toBeVisible({ timeout: 15_000 });
-      await expect(
-        page.getByText('Unsupported type — PDF or DOCX only'),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('Queued').first()).toBeVisible();
     },
     close: async () => {
       await page.keyboard.press('Escape');
@@ -562,10 +573,30 @@ test('F7 document capture states — card, upload, viewer', async ({
       await page.route('**/capture-stall/*', () => {
         // never fulfill — the upload hangs in progress
       });
+      // r19 pins three rows — two mid-flight and one queued. Uploads are
+      // sequential by design (bounded memory), so the honest capture is one
+      // bar in flight with the rest queued behind it.
       const { writeFile: writeFixture } = await import('node:fs/promises');
-      const upPath = '/tmp/lexon-capture-progress.pdf';
-      await writeFixture(upPath, capturePdf());
-      await page.getByLabel('Choose files to upload').setInputFiles(upPath);
+      const rows: Array<[string, Buffer]> = [
+        ['Perjanjian Jual Beli Tanah.pdf', capturePdf()],
+        ['Akta Pendirian PT Sinar Abadi.docx', capturePdf()],
+        ['Bukti transfer DP.pdf', capturePdf()],
+      ];
+      const paths: string[] = [];
+      for (const [name, bytes] of rows) {
+        const filePath = `/tmp/lexon-capture-${name}`;
+        await writeFixture(filePath, bytes);
+        paths.push(filePath);
+      }
+      await page.getByLabel('Choose files to upload').setInputFiles(paths);
+      await expect(
+        page.getByText('Perjanjian Jual Beli Tanah.pdf'),
+      ).toBeVisible({ timeout: 15_000 });
+      // The batch starts on the footer commit — files only queue on drop.
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Upload', exact: true })
+        .click();
       await expect(page.getByRole('progressbar').first()).toBeVisible({
         timeout: 20_000,
       });
