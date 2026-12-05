@@ -237,3 +237,24 @@ it('mobile viewports default to fit-width, desktop to 100%', async () => {
   ).not.toBe('true');
   expect(desktop.container.textContent).toContain('100%');
 });
+
+it('resolves fit-width through the real useIsMobile hook, no prop injection', async () => {
+  // Regression coverage for the production latch bug: useIsMobile resolves
+  // in an effect after mount, so a useState initializer would capture the
+  // desktop default on first render forever. No isMobile prop here — the
+  // hook is the only signal, exactly as in production.
+  const widthSpy = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+  try {
+    const doc = fakeDocument(3);
+    const rendered = await render(<PdfViewer document={doc} initialPage={1} />);
+    await settleUntil(
+      () => rendered.container.querySelector('[aria-pressed="true"]') !== null,
+    );
+    const readout = rendered.container.querySelector(
+      '[aria-label="Reset zoom to 100%"]',
+    );
+    expect(readout?.textContent).toBe('Fit width');
+  } finally {
+    widthSpy.mockRestore();
+  }
+});

@@ -171,7 +171,11 @@ async function waitForStatus(
   statusText: string | RegExp,
   timeoutMs = 120_000,
 ) {
-  const row = page.locator('tr', { hasText: fileName });
+  // The data table renders list rows below the mobile breakpoint — no `tr`
+  // elements exist there. Match either form; only one exists per viewport.
+  const row = page.locator('tr, [data-slot="data-mobile-row"]', {
+    hasText: fileName,
+  });
   await expect(row.getByText(statusText)).toBeVisible({ timeout: timeoutMs });
 }
 
@@ -211,6 +215,61 @@ test('upload PDF end-to-end: states, ready, viewer, download', async ({
   // contract tests pin; here the flow must not error.
   await page.goBack();
   await expect(row).toBeVisible();
+});
+
+test('mobile viewer defaults to fit-width on the real render path', async ({
+  page,
+  playwright,
+}) => {
+  // Reviewer-required regression evidence: the canonical capture showed the
+  // mobile toolbar at "100%" with the page cut off. No prop injection —
+  // the useIsMobile hook is the only mobile signal here, exactly as in
+  // production. Mobile viewport from the very start so the viewer mounts
+  // under mobile conditions.
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setupDewi(page, playwright);
+  const matter = await createMatter(page, 'Documents E2E mobile fit-width');
+  const pdfPath = await fixtureFile(
+    'kontrak-kerjasama.pdf',
+    minimalPdf('Perjanjian kerja sama para pihak'),
+  );
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, pdfPath);
+  await commitUpload(page);
+  await waitUploadDone(page, 'kontrak-kerjasama.pdf');
+  await page.keyboard.press('Escape');
+  const row = page.locator('[data-slot="data-mobile-row"]', {
+    hasText: 'kontrak-kerjasama.pdf',
+  });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await waitForStatus(page, 'kontrak-kerjasama.pdf', /ready/i);
+  await row.getByRole('button', { name: /actions for/i }).click();
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}/);
+  const canvas = page.locator('canvas').first();
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  // The toolbar shows fit-width active: the toggle is pressed and the
+  // readout names the mode — never the desktop-default 100%.
+  await expect(page.getByRole('button', { name: 'Fit width' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Reset zoom to 100%' }),
+  ).toHaveText('Fit width');
+  // And the geometry is honest: the rendered page fits inside the scroll
+  // container — nothing is cut off.
+  const widths = await page.evaluate(() => {
+    const el = document.querySelector('canvas');
+    const scroller = el?.closest('div[class]');
+    return {
+      canvas: el?.getBoundingClientRect().width ?? 0,
+      viewport: innerWidth,
+    };
+  });
+  expect(widths.canvas).toBeGreaterThan(0);
+  expect(widths.canvas).toBeLessThanOrEqual(widths.viewport);
 });
 
 test('DOCX upload shows the conversion-pending viewer state', async ({
