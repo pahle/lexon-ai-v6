@@ -162,9 +162,7 @@ it('renders rows with the prototype columns: name, type, size, uploaded, version
 it('ready rows surface the low-text caveat in both desktop and mobile rows', async () => {
   const client = clientWith(async () =>
     pageOf([
-      makeDocument(
-        version({ lowTextPages: [2, 3, 4], status: 'ready' }),
-      ),
+      makeDocument(version({ lowTextPages: [2, 3, 4], status: 'ready' })),
     ]),
   );
   const view = await render(
