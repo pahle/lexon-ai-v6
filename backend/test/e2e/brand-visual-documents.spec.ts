@@ -5,7 +5,7 @@
 // The PDF viewer canvas is real: the content route fixture serves valid
 // range-aware PDF bytes and pdfjs renders them.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import {
   captureBrandViews,
@@ -659,7 +659,8 @@ test('F7 document capture states — card, upload, viewer', async ({
   // scroll the Documents card into view so the owner can judge the mobile
   // list. They are written next to the review captures and never indexed.
   const prototypeHtml = resolve(
-    'docs/design/f4.1-prototype/source/prototype.html',
+    fileURLToPath(import.meta.url),
+    '../../../../docs/design/f4.1-prototype/source/prototype.html',
   );
   for (const state of ['empty', 'processing', 'ready'] as const) {
     for (const theme of ['light', 'dark'] as const) {
@@ -679,7 +680,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       await page.evaluate(() => document.fonts.ready);
       await captureSupplementaryShot(
         page,
-        `matter-documents-${state}-mobile-${theme}-app.png`,
+        `matter-documents-${state}-mobile-${theme}-app`,
       );
       // Prototype side, same scroll framing.
       const proto = await page.context().newPage();
@@ -696,7 +697,7 @@ test('F7 document capture states — card, upload, viewer', async ({
         .catch(() => undefined);
       await captureSupplementaryShot(
         proto,
-        `matter-documents-${state}-mobile-${theme}-prototype.png`,
+        `matter-documents-${state}-mobile-${theme}-prototype`,
       );
       await proto.close();
     }
