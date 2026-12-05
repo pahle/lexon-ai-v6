@@ -14,6 +14,8 @@ import {
   DispatcherSession,
   RunActorFactsRepository,
   AiRunRepository,
+  requireSession,
+  type JobEnvelope,
 } from '../../src/infrastructure/db/index.js';
 import {
   ModelAllowlistSchema,
@@ -37,8 +39,6 @@ import {
 import { createAiHarness, measureHop } from '../setup/ai-harness.js';
 import type { RunProfile } from '../../src/modules/chat/run-contracts.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
-import { requireSession } from '../../src/infrastructure/db/tenant-session.js';
-import type { JobEnvelope } from '../../src/infrastructure/db/job-envelope.js';
 
 // Boot the file-scoped services fixture inside the hook budget, not the
 // test body's 30s: the fixture clones a database and provisions bucket/
