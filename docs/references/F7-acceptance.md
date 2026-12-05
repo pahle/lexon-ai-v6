@@ -463,3 +463,9 @@ Honest residuals carried forward:
 - Rate-limit accumulation across local iteration required valkey flushes; CI runs once and is unaffected. The signin account bucket override is documented in e2e.mjs.
 - The 429/dup-click iteration artifacts are test-infrastructure facts, not product bugs; each was verified against the live stack before classification.
 - `document-upload-empty` fixture fidelity (empty backing) fixed after the first local capture — canonical CI captures carry the correction.
+
+## Owner ruling 2026-12-05 — C2 duplicate-choice default
+
+Owner ruled: for duplicate-name files "Keep both" is the pressed default per file and
+Upload is not gated on an explicit click; the user can still switch any file to
+"New version". Closes conflict C2 from visual round 3.

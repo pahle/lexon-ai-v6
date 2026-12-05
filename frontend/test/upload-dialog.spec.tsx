@@ -365,10 +365,29 @@ it('a duplicate name shows the r19 notice and the Keep both / New version segmen
   // the Tailwind stylesheet, so the computed-weight verification lives in the
   // visual extraction evidence rather than here.
   expect(keepBoth?.className).toContain('aria-pressed:font-[550]');
+  // Owner ruling: the pressed state is the decision, not a static frame —
+  // switching to New version moves the pressed affordance, and switching
+  // back restores it.
+  const newVersion = [...(group?.querySelectorAll('button') ?? [])].find(
+    (el) => el.textContent?.trim() === 'New version',
+  )!;
+  act(() => newVersion.click());
+  await settle();
+  expect(keepBoth?.getAttribute('aria-pressed')).toBe('false');
+  expect(newVersion?.getAttribute('aria-pressed')).toBe('true');
+  act(() => keepBoth!.click());
+  await settle();
+  expect(keepBoth?.getAttribute('aria-pressed')).toBe('true');
+  expect(newVersion?.getAttribute('aria-pressed')).toBe('false');
 });
 
-it('the Upload action stays disabled while a duplicate choice is unresolved', async () => {
-  await dialog({
+it('the Upload action stays ENABLED with an unclicked duplicate choice — the keep_both default uploads', async () => {
+  // Owner ruling 2026-12-05: Keep both is the pressed default per file and
+  // Upload is not gated on an explicit click; the user can still switch any
+  // file to New version.
+  const uploader = vi.fn(async () => undefined);
+  const { client } = await dialog({
+    uploader,
     documents: [
       {
         id: existingDocumentId,
@@ -386,7 +405,17 @@ it('the Upload action stays disabled while a duplicate choice is unresolved', as
   const upload = uploadButton();
   expect(
     upload.getAttribute('aria-disabled') === 'true' || upload.disabled,
-  ).toBe(true);
+  ).toBe(false);
+  // No segment click at all — the batch must proceed with the default.
+  clickUpload();
+  await settleUntil(
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[1];
+  expect(manifest.files[0].duplicateAction).toBe('keep_both');
 });
 
 it('Keep both sends duplicateAction keep_both in the manifest', async () => {

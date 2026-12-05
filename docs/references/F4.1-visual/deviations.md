@@ -304,3 +304,12 @@ app. `--line` is now defined as the LEX-DS-001 border token in `prototype.src.ht
 `prototype.html` was regenerated roundtrip-verified (the only diff is the one token
 definition). App and prototype now both draw the hairline; the reference itself changed
 in this round, recorded here so the owner sees it.
+
+## C2 — duplicate-choice default — OWNER-RULED 2026-12-05
+
+r19 frames "Keep both" as the pressed default of the unresolved duplicate segment while
+tested product behavior gated Upload on an explicit click. The owner ruled for the
+prototype: "Keep both" is the pressed default per file and Upload is NOT gated on the
+click; the user can still switch any file to "New version". Implemented: the pressed
+state follows the per-file decision (pre-seeded keep_both), choice rows count as
+uploadable, and the explicit-choice gate is removed.
