@@ -1,13 +1,12 @@
 // F7 task 12 / prototype r19 — the versions view: the versions table as
 // the main content with the current version tagged and the count footer.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act } from 'react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DocumentDetail, DocumentVersionPage } from '@lexon/contracts';
 import { DocumentVersionsPage } from '../src/components/matters/documents/document-versions-page';
 import type { DocumentsApi } from '../src/lib/documents-api';
-import { render, settle, settleUntil } from './render';
+import { render, settleUntil } from './render';
 import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
 
 vi.mock('next/navigation', () => ({
