@@ -6,6 +6,12 @@ Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture
 
 **Dark-mode pdf pages — owner ruling 2026-12-04: WHITE PAPER.** Pdf pages render as the original document (pdf.js default) inside the dark viewer chrome; there is no inversion feature. The prototype r19 dark-themed pages were an idealization — the prototype correction lands as a separate docs PR by the reviewer. No code change. This ruling covers the dark-theme divergence component of `document-pdf-viewer`, `document-pdf-low-text`, and `document-versions` dark variants (d-dark, m-dark); the per-variant acceptances land with the visual packet adjudication.
 
+## F7 document states (visual fix round 2, 2026-12-05) — reviewer rulings
+
+**Versions as a standalone view — ACCEPTED (reviewer decision).** The versions list lives at `/matters/:id/documents/:docId/versions`, reached from the document overflow menu, matching r19's `docVersions()` framing exactly. Brief line 70's "version list" is satisfied by a list reachable from the detail page. This supersedes pre-accepted class 3 below — the implementation no longer renders the versions card on every document page.
+
+**Upload rows stay boxed — reviewer item withdrawn.** The prototype r19 `.up-row` CSS (single definition) is `border:1px solid var(--line);border-radius:10px;padding:10px 12px`; the implementation matches it exactly. The reviewer's unboxed-memory did not match the r19 source; the citation stands.
+
 ## F7 document states (visual fix round 1, 2026-12-05) — pre-accepted deviation classes
 
 The owner ruled the first document packet "still very far from the prototype" and ordered one fix round (two at most). For the re-captured packet the owner pre-accepted these classes — everything else must match prototype r19 element by element:
