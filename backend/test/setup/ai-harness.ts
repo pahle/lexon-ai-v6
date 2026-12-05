@@ -71,6 +71,14 @@ export async function createAiHarness(
   gateway: ModelGateway,
   instrumentation?: {
     onStepClaim(outboxId: string, at: number): void;
+    // f3 task 0e: every claim outcome, not just claimed — the silent-stall
+    // investigation needs the full outcome sequence per delivery.
+    onClaimOutcome?(
+      outboxId: string,
+      kind: string,
+      envelopeUserId?: string,
+    ): void;
+    onStepRepoTrace?(op: string, input: string, result: string): void;
   },
   options: {
     cancelSignals?: CancelSignals;
@@ -83,11 +91,42 @@ export async function createAiHarness(
   registry.register(registrations);
   const runs = new AiRunRepository();
   const steps = new AiStepRepository();
+  // f3 task 0e: repository-level tracing inside the coordinator claim path.
+  // The outcome-level evidence (single noop on pristine state) eliminates
+  // every documented noop branch, so the decisive evidence is what these two
+  // calls themselves observed at execution time.
+  if (instrumentation?.onStepRepoTrace) {
+    const rawClaim = steps.claim.bind(steps);
+    const rawFind = steps.find.bind(steps);
+    steps.claim = (async (tx: never, input: unknown) => {
+      const result = await rawClaim(tx as never, input as never);
+      instrumentation.onStepRepoTrace!(
+        'claim',
+        JSON.stringify(input),
+        result === null ? 'null' : 'claimed',
+      );
+      return result;
+    }) as typeof steps.claim;
+    steps.find = (async (tx: never, input: unknown) => {
+      const result = await rawFind(tx as never, input as never);
+      instrumentation.onStepRepoTrace!(
+        'find',
+        JSON.stringify(input),
+        result === null ? 'null' : `${result.state}`,
+      );
+      return result;
+    }) as typeof steps.find;
+  }
   const outbox = new OutboxRepository();
   const executor = new JobExecutor(services.database);
   const coordinator: StepCoordinator = new (class extends StepCoordinator {
     override async claim(job: JobEnvelope) {
       const result = await super.claim(job);
+      instrumentation?.onClaimOutcome?.(
+        job.outboxId,
+        result.kind,
+        job.ctx.userId,
+      );
       if (result.kind === 'claimed')
         instrumentation?.onStepClaim(job.outboxId, performance.now());
       return result;
@@ -145,30 +184,37 @@ export async function createAiHarness(
       let chatId: string | undefined;
       if (!input.resourceIds || input.resourceIds.length === 0) {
         chatId = randomUUID();
-        await services.database.withTenant(actor, async (tx) => {
-          const { client } = requireSession(tx);
-          await client.query(
-            'INSERT INTO app.chats(id,org_id,owner_user_id) VALUES($1,$2,$3)',
-            [chatId, actor.orgId, actor.userId],
-          );
-        });
       }
-      const created = await runService.start(actor, {
-        ...input,
-        ...(chatId ? { resourceIds: [chatId] } : {}),
-      });
+      // f3 task 0e: bind atomically exactly like production ChatService.send
+      // — chat row, run, and the chat_runs binding commit in ONE transaction,
+      // so the outbox row never becomes visible before the binding the step
+      // visibility policies compose on. The previous two-transaction shape
+      // opened the claim-race window behind the hop-claim-never flake.
       if (chatId) {
-        const { runId } = created as { runId: string };
-        await services.database.withTenant(actor, async (tx) => {
-          const { client } = requireSession(tx);
-          await client.query(
-            `INSERT INTO app.chat_runs(org_id,chat_id,run_id,kind)
+        const created = await services.database.withTenant(
+          actor,
+          async (tx) => {
+            const { client } = requireSession(tx);
+            await client.query(
+              'INSERT INTO app.chats(id,org_id,owner_user_id) VALUES($1,$2,$3)',
+              [chatId, actor.orgId, actor.userId],
+            );
+            const inner = await runService.startWithin(tx, actor, {
+              ...input,
+              resourceIds: [chatId],
+            });
+            const { runId } = inner as { runId: string };
+            await client.query(
+              `INSERT INTO app.chat_runs(org_id,chat_id,run_id,kind)
              VALUES($1,$2,$3,'answer')`,
-            [actor.orgId, chatId, runId],
-          );
-        });
+              [actor.orgId, chatId, runId],
+            );
+            return inner;
+          },
+        );
+        return created;
       }
-      return created;
+      return runService.start(actor, input);
     },
     dispatch(job: JobEnvelope) {
       return coordinator.claim(job);

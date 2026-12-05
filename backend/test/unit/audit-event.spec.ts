@@ -147,3 +147,134 @@ test('session lifecycle audit metadata cannot contain Bearer tokens', () => {
     }).success,
   ).toBe(false);
 });
+
+test('document audit events carry ids, counts, and reason codes only', () => {
+  const base = () => ({
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    outcome: 'success',
+    actorUserId: randomUUID(),
+    orgId: randomUUID(),
+  });
+  const documentId = randomUUID();
+  const documentVersionId = randomUUID();
+  const projectId = randomUUID();
+  const accepted = [
+    {
+      type: 'document.uploaded.v1',
+      metadata: {
+        projectId,
+        documentId,
+        documentVersionId,
+        versionNumber: 1,
+        sizeBytes: 1024,
+      },
+    },
+    {
+      type: 'document.upload_refused.v1',
+      outcome: 'refused',
+      metadata: { projectId, reason: 'batch_too_large' },
+    },
+    {
+      type: 'document.blocked.v1',
+      outcome: 'failure',
+      metadata: {
+        projectId,
+        documentId,
+        documentVersionId,
+        reason: 'malware_detected',
+      },
+    },
+    {
+      type: 'document.processing_failed.v1',
+      outcome: 'failure',
+      metadata: {
+        projectId,
+        documentId,
+        documentVersionId,
+        reason: 'parser_timeout',
+      },
+    },
+    {
+      type: 'document.version_created.v1',
+      metadata: { projectId, documentId, documentVersionId, versionNumber: 2 },
+    },
+    {
+      type: 'document.renamed.v1',
+      metadata: { projectId, documentId },
+    },
+    {
+      type: 'document.downloaded.v1',
+      metadata: { projectId, documentId, documentVersionId },
+    },
+    {
+      type: 'document.viewed.v1',
+      sessionId: randomUUID(),
+      metadata: { projectId, documentId, documentVersionId },
+    },
+    {
+      type: 'document.deleted.v1',
+      metadata: { projectId, documentId, versionCount: 3 },
+    },
+    {
+      type: 'document.dek_created.v1',
+      metadata: { dekId: randomUUID() },
+    },
+    {
+      type: 'document.kek_rewrapped.v1',
+      metadata: { dekId: randomUUID() },
+    },
+  ];
+  for (const shape of accepted) {
+    const { type, metadata, ...rest } = shape;
+    expect(
+      AuditEventSchema.safeParse({ ...base(), type, metadata, ...rest })
+        .success,
+      type,
+    ).toBe(true);
+  }
+});
+
+test('document audit metadata never carries names, object keys, checksums, or parser output', () => {
+  const base = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    type: 'document.uploaded.v1',
+    outcome: 'success',
+    actorUserId: randomUUID(),
+    orgId: randomUUID(),
+    metadata: {
+      projectId: randomUUID(),
+      documentId: randomUUID(),
+      documentVersionId: randomUUID(),
+      versionNumber: 1,
+      sizeBytes: 1024,
+    },
+  };
+  for (const metadata of [
+    { ...base.metadata, fileName: 'secret.pdf' },
+    { ...base.metadata, originalFileName: 'secret.pdf' },
+    { ...base.metadata, objectKey: 'quarantine/secret' },
+    { ...base.metadata, sha256: 'a'.repeat(64) },
+    { ...base.metadata, parserMessage: 'secret' },
+    { ...base.metadata, text: 'secret' },
+  ])
+    expect(AuditEventSchema.safeParse({ ...base, metadata }).success).toBe(
+      false,
+    );
+  const refused = {
+    ...base,
+    type: 'document.upload_refused.v1',
+    outcome: 'refused',
+    metadata: { projectId: randomUUID(), reason: 'file_too_large' },
+  };
+  expect(AuditEventSchema.safeParse(refused).success).toBe(true);
+  expect(
+    AuditEventSchema.safeParse({
+      ...refused,
+      metadata: { ...refused.metadata, reason: 'virus_found' },
+    }).success,
+  ).toBe(false);
+});

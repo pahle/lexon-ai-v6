@@ -46,7 +46,7 @@ test('uploads over a caller-reachable presigned PUT and rejects a tampered signa
   });
   const key = randomUUID();
   try {
-    const signed = await storage.presignPut(key, 60);
+    const signed = await storage.presignPut(key, { expiresInSeconds: 60 });
     const uploaded = await fetch(signed, { method: 'PUT', body: bytes });
     const responseCode =
       (await uploaded.text()).match(/<Code>([^<]+)<\/Code>/)?.[1] ?? null;
@@ -55,7 +55,9 @@ test('uploads over a caller-reachable presigned PUT and rejects a tampered signa
       code: null,
     });
     expect(await storage.get(key)).toEqual(bytes);
-    const tampered = new URL(await storage.presignPut(randomUUID(), 60));
+    const tampered = new URL(
+      await storage.presignPut(randomUUID(), { expiresInSeconds: 60 }),
+    );
     const signature = tampered.searchParams.get('X-Amz-Signature')!;
     tampered.searchParams.set(
       'X-Amz-Signature',
@@ -64,9 +66,9 @@ test('uploads over a caller-reachable presigned PUT and rejects a tampered signa
     const rejected = await fetch(tampered, { method: 'PUT', body: bytes });
     expect(rejected.status).toBe(403);
     for (const ttl of [0, -1, 1.5, 604801])
-      await expect(storage.presignPut(key, ttl)).rejects.toThrow(
-        'Invalid presign expiry',
-      );
+      await expect(
+        storage.presignPut(key, { expiresInSeconds: ttl }),
+      ).rejects.toThrow('Invalid presign expiry');
   } finally {
     await storage.close();
   }

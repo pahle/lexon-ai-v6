@@ -106,6 +106,7 @@ process.on('SIGTERM', stop);
 try {
   const publicHostPort = await port();
   const publicUrl = `http://127.0.0.1:${publicHostPort}`;
+  const seaweedfsHostPort = await port();
   env = await composeEnvironment(
     {
       ...process.env,
@@ -126,7 +127,10 @@ try {
         // they were two buckets: the gateway and Caddy). The suite signs in far
         // more than 30 times a minute from that one host, so give it headroom.
         // Production keeps the default; the proxy spec reads this value.
-        signin: { account: 5, ip: loadIp, windowSeconds: 60 },
+        // The account bucket needs headroom too: the documents browser suite
+        // alone signs its owner in roughly a dozen times inside a minute (one
+        // fresh session per serial test), past the default 5 per account.
+        signin: { account: loadIp, ip: loadIp, windowSeconds: 60 },
         // Every enrolled administrator redeems its setup link about three
         // times, and shard 3 enrolls more than six within ten minutes from
         // that one address, past the default 20 per IP.
@@ -144,6 +148,10 @@ try {
       S3_ACCESS_KEY: secret(),
       S3_SECRET_KEY: secret(),
       S3_BUCKET: 'lexon-e2e',
+      // Ephemeral per-run document-object key-encryption key; rotation is
+      // never exercised in e2e, one kid suffices.
+      DOCUMENT_OBJECT_KEK: randomBytes(32).toString('base64'),
+      DOCUMENT_OBJECT_KEK_KID: 'e2e-v1',
       // A /24 per stack from 10.200-10.249, away from Docker's 172.x pools.
       EDGE_SUBNET: `10.${200 + (parseInt(project.slice(-2), 16) % 50)}.${parseInt(project.slice(-4, -2), 16)}.0/24`,
       CADDY_EDGE_IP: `10.${200 + (parseInt(project.slice(-2), 16) % 50)}.${parseInt(project.slice(-4, -2), 16)}.250`,
@@ -151,10 +159,15 @@ try {
       PUBLIC_URL: publicUrl,
       API_HOST_PORT: await port(),
       FRONTEND_HOST_PORT: await port(),
+      SEAWEEDFS_HOST_PORT: seaweedfsHostPort,
     },
     directory,
   );
   env.AUTH_PUBLIC_ORIGIN = publicUrl;
+  // Browser uploads sign against and write to the host-reachable gateway;
+  // the bucket CORS allows exactly the app origin's cross-origin PUT.
+  env.S3_PUBLIC_ENDPOINT = `http://127.0.0.1:${seaweedfsHostPort}`;
+  env.S3_CORS_ORIGINS = publicUrl;
   env.LEXON_REPO_ROOT = root;
   env.NETWORK_CONTROL_PATH = root + 'backend/test/e2e/network-control.mjs';
   env.IDENTITY_TEST_ENTRY_PATH = root + 'backend/test/e2e/auth-api-main.mjs';

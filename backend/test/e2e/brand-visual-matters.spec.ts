@@ -119,6 +119,12 @@ test('F6 Matters list and page states for the matter owner', async ({
       await expect(
         page.getByRole('button', { name: 'Members', exact: true }),
       ).toBeVisible();
+      // The documents card loads asynchronously — captures must not race it:
+      // wait until the query has settled into its (deterministic) content.
+      await expect(
+        page.getByRole('heading', { name: 'Documents' }),
+      ).toBeVisible();
+      await expect(page.getByText('No documents yet')).toBeVisible();
     },
   });
 
@@ -235,6 +241,12 @@ test('F6 Matter page for a viewer', async ({ page, playwright }) => {
         page.getByRole('heading', { name: matterName }),
       ).toBeVisible();
       await expect(page.getByText('Viewer')).toBeVisible();
+      // The documents card loads asynchronously — captures must not race it:
+      // wait until the query has settled into its (deterministic) content.
+      await expect(
+        page.getByRole('heading', { name: 'Documents' }),
+      ).toBeVisible();
+      await expect(page.getByText('No documents yet')).toBeVisible();
     },
   });
 });

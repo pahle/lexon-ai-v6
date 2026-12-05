@@ -63,6 +63,7 @@ const tree = {
       feedback: null,
       operations: [],
       runId: null,
+      requestId: null,
       status: null,
       createdAt,
     },
@@ -263,5 +264,60 @@ it('a throwing member directory still returns the reader tree', async () => {
   if (!result.notModified) {
     expect(result.tree.access).toBe('reader');
     expect(result.tree.ownerName).toBeUndefined();
+  }
+});
+
+it('exposes the mutation requestId on assistant messages in the tree payload', async () => {
+  const requestId = '77777777-7777-4777-8777-777777777777';
+  const assistantId = '88888888-8888-4888-8888-888888888888';
+  const treeWithAnswer = {
+    chatId,
+    viewedLeafId: assistantId,
+    messages: [
+      tree.messages[0],
+      {
+        id: assistantId,
+        parentMessageId: messageId,
+        role: 'assistant' as const,
+        userText: null,
+        effort: null,
+        assistantText: 'answer',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        runId: assistantId,
+        status: 'completed',
+        requestId,
+        createdAt,
+      },
+    ],
+  };
+  const tx = {};
+  const withTenant = vi.fn(
+    async (_scope: unknown, callback: (session: unknown) => Promise<unknown>) =>
+      callback(tx),
+  );
+  vi.spyOn(ChatRepository.prototype, 'readLive').mockResolvedValue(chat);
+  vi.spyOn(ChatMessageRepository.prototype, 'tree').mockResolvedValue(
+    treeWithAnswer as never,
+  );
+  const service = new ChatService(
+    { withTenant } as never,
+    {} as never,
+    { assertLiveActor: vi.fn() } as never,
+  );
+  validator.mockResolvedValue('W/"v1.request-id-tag"');
+
+  const result = await service.get(actor, chatId, {});
+
+  expect(result.notModified).toBe(false);
+  if (!result.notModified) {
+    const answer = result.tree.messages.find(
+      (message) => message.role === 'assistant',
+    );
+    expect(answer && 'requestId' in answer ? answer.requestId : undefined).toBe(
+      requestId,
+    );
   }
 });

@@ -21,6 +21,16 @@ import { RunStreams } from '../infrastructure/queue/index.js';
 import { RuntimeLifecycle } from './runtime-lifecycle.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
+import {
+  DocumentCleanupWorker,
+  DocumentReconcileService,
+} from '../modules/documents/index.js';
+import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
+import { ClamdClient } from '../modules/documents/pipeline/clamd-client.js';
+import {
+  EncryptedObjectStorage,
+  createOrganizationKeyProvider,
+} from '../infrastructure/storage/index.js';
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export function runtimeProviders(
   config: RuntimeConfig,
@@ -70,6 +80,70 @@ export function runtimeProviders(
           db,
         ),
     });
+  if (config.runtime === 'document-worker') {
+    providers.push({
+      provide: QueueConsumer,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) =>
+        new QueueConsumer(
+          {
+            url: config.valkey.queueUrl,
+            limiterUrl: config.valkey.limiterUrl,
+            prefix: config.queuePrefix,
+          },
+          new JobExecutor(db),
+          {},
+          db,
+          { queues: ['document'] },
+        ),
+    });
+    providers.push({
+      provide: DocumentReconcileService,
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) =>
+        new DocumentReconcileService(
+          db,
+          storage,
+          // §7.7: quarantine lifecycle/record grace is 24h; the processing
+          // lease matches the worker claim lease.
+          { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+          config.database.appUrl,
+        ),
+    });
+    if (config.runtime === 'document-worker')
+      providers.push({
+        provide: DocumentCleanupWorker,
+        inject: [StoragePort],
+        useFactory: (storage: StoragePort) =>
+          new DocumentCleanupWorker(config.database.appUrl, storage, {
+            // Same 24h sweep grace as the reconcile tombstone path — the
+            // two lanes converge the same deletions.
+            graceMs: 24 * 60 * 60 * 1000,
+          }),
+      });
+    if (config.runtime === 'document-worker')
+      providers.push({
+        provide: DocumentProcessor,
+        inject: [TenantDatabase, StoragePort],
+        useFactory: (db: TenantDatabase, storage: StoragePort) => {
+          if (config.runtime !== 'document-worker')
+            throw new Error('Invalid runtime');
+          return new DocumentProcessor({
+            database: db,
+            storage,
+            encrypted: new EncryptedObjectStorage(storage),
+            scanPort: new ClamdClient({
+              host: config.documents.clamdHost,
+              port: config.documents.clamdPort,
+            }),
+            keys: createOrganizationKeyProvider({
+              activeKekKid: config.documentObjectKeys.kekKid,
+              resolveKek: () => config.documentObjectKeys.kek,
+            }),
+          });
+        },
+      });
+  }
   if (config.runtime === 'dispatcher')
     providers.push({
       provide: OutboxDispatcher,
@@ -87,7 +161,13 @@ export function runtimeProviders(
     config.runtime === 'api'
       ? [QueueProducer, StoragePort, StreamHub]
       : config.runtime === 'document-worker'
-        ? [StoragePort]
+        ? [
+            StoragePort,
+            QueueConsumer,
+            DocumentReconcileService,
+            DocumentProcessor,
+            DocumentCleanupWorker,
+          ]
         : config.runtime === 'ai-worker'
           ? [
               QueueConsumer,
@@ -120,6 +200,9 @@ export function runtimeProviders(
         | ChatCleanupWorker
         | ChatTitleService
         | OperationExpirySweep
+        | DocumentReconcileService
+        | DocumentProcessor
+        | DocumentCleanupWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -154,6 +237,16 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is OperationExpirySweep => x instanceof OperationExpirySweep,
+        ),
+        dependencies.find(
+          (x): x is DocumentReconcileService =>
+            x instanceof DocumentReconcileService,
+        ),
+        dependencies.find(
+          (x): x is DocumentProcessor => x instanceof DocumentProcessor,
+        ),
+        dependencies.find(
+          (x): x is DocumentCleanupWorker => x instanceof DocumentCleanupWorker,
         ),
       ),
   });

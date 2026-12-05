@@ -612,3 +612,161 @@ export const chatShares = app.table(
     }).onDelete('cascade'),
   ],
 );
+
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
+
+export const documents = app.table(
+  'documents',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    projectId: uuid('project_id').notNull(),
+    uploadedByUserId: uuid('uploaded_by_user_id').notNull(),
+    displayName: text('display_name').notNull(),
+    currentVersionId: uuid('current_version_id'),
+    versionCount: integer('version_count').notNull().default(0),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    index('documents_project_name').on(table.orgId, table.projectId),
+    foreignKey({
+      name: 'documents_project_fk',
+      columns: [table.orgId, table.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const documentVersions = app.table(
+  'document_versions',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    documentId: uuid('document_id').notNull(),
+    versionNumber: integer('version_number').notNull(),
+    originalFileName: text('original_file_name').notNull(),
+    mediaType: text('media_type').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
+    sha256: bytea('sha256').notNull(),
+    objectKey: text('object_key'),
+    status: text('status').notNull().default('uploaded'),
+    stage: text('stage'),
+    reasonCode: text('reason_code'),
+    pageCount: integer('page_count'),
+    lowTextPages: jsonb('low_text_pages').notNull().default([]),
+    language: text('language'),
+    processingAttempts: integer('processing_attempts').notNull().default(0),
+    processingClaimedAt: timestamp('processing_claimed_at', {
+      withTimezone: true,
+    }),
+    processingClaimToken: uuid('processing_claim_token'),
+    nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    index('document_versions_reconcile').on(
+      table.orgId,
+      table.status,
+      table.id,
+    ),
+    foreignKey({
+      name: 'document_versions_document_fk',
+      columns: [table.orgId, table.documentId],
+      foreignColumns: [documents.orgId, documents.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const documentChunks = app.table(
+  'document_chunks',
+  {
+    orgId: uuid('org_id').notNull(),
+    documentVersionId: uuid('document_version_id').notNull(),
+    chunkIndex: integer('chunk_index').notNull(),
+    text: text().notNull(),
+    searchConfig: text('search_config').notNull().default('english'),
+    searchVector: tsvector('search_vector').notNull(),
+    anchor: jsonb('anchor').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orgId, table.documentVersionId, table.chunkIndex],
+    }),
+    foreignKey({
+      name: 'document_chunks_version_fk',
+      columns: [table.orgId, table.documentVersionId],
+      foreignColumns: [documentVersions.orgId, documentVersions.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const documentUploadSessions = app.table(
+  'document_upload_sessions',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    projectId: uuid('project_id').notNull(),
+    ownerUserId: uuid('owner_user_id').notNull(),
+    state: text('state').notNull().default('open'),
+    fileCount: integer('file_count').notNull().default(0),
+    totalBytes: bigint('total_bytes', { mode: 'bigint' }).notNull().default(0n),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    foreignKey({
+      name: 'upload_sessions_project_fk',
+      columns: [table.orgId, table.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const documentUploadSessionFiles = app.table(
+  'document_upload_session_files',
+  {
+    orgId: uuid('org_id').notNull(),
+    sessionId: uuid('session_id').notNull(),
+    id: uuid().notNull(),
+    declaredName: text('declared_name').notNull(),
+    mediaType: text('media_type').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
+    sha256: bytea('sha256').notNull(),
+    targetDocumentId: uuid('target_document_id'),
+    state: text('state').notNull().default('pending'),
+    refusalReason: text('refusal_reason'),
+    quarantineObjectKey: text('quarantine_object_key'),
+    resultingDocumentId: uuid('resulting_document_id'),
+    resultingVersionId: uuid('resulting_version_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.sessionId, table.id] }),
+    foreignKey({
+      name: 'upload_session_files_session_fk',
+      columns: [table.orgId, table.sessionId],
+      foreignColumns: [documentUploadSessions.orgId, documentUploadSessions.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const organizationKeys = app.table('organization_keys', {
+  orgId: uuid('org_id').primaryKey(),
+  dekId: uuid('dek_id').notNull(),
+  kekKid: text('kek_kid').notNull(),
+  wrappedDek: bytea('wrapped_dek').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  destroyedAt: timestamp('destroyed_at', { withTimezone: true }),
+});

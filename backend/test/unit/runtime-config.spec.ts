@@ -14,6 +14,10 @@ const storage = {
   S3_ACCESS_KEY: 'key',
   S3_SECRET_KEY: 'secret',
   S3_REGION: 'us-east-1',
+  // Storage runtimes own document objects, so the key-encryption key is
+  // part of the shared fixture rather than each test.
+  DOCUMENT_OBJECT_KEK: Buffer.alloc(32, 3).toString('base64'),
+  DOCUMENT_OBJECT_KEK_KID: 'test-v1',
 };
 
 it('names invalid configuration fields without printing their supplied values', () => {

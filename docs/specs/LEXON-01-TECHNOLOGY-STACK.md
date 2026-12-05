@@ -4,10 +4,10 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-TS-001 |
-| **Version** | 1.14 |
+| **Version** | 1.15 |
 | **Status** | **LOCKED** — subject to validation prerequisites (§9) |
-| **Date** | 24 November 2026 |
-| **Supersedes** | v1.13 (19 November 2026) |
+| **Date** | 3 December 2026 |
+| **Supersedes** | v1.14 (24 November 2026) |
 | **Product** | Lexon — Indonesian Legal AI Workspace |
 | **Classification** | Internal · Product & Engineering |
 
@@ -129,7 +129,7 @@ The full list is in §11. Business and legal decisions remain open and are recor
 | Upload scanning | ClamAV (`clamd`, separate service) | Malware scanning before documents are processed |
 | OCR | OCRmyPDF + Tesseract (v1: language `eng`; next `eng+ind`) | Turns scanned PDFs/images into PDFs with a text layer |
 | Office conversion | LibreOffice Headless in a separate sandbox container | Isolated conversion of Office document formats |
-| Document text extraction | Mammoth + PDF.js (legacy build for Node) | Extracting DOCX and PDF content (including text positions for citations) |
+| Document text extraction | `pdfjs-dist` (legacy build for Node) + a bounded Lexon OOXML extractor using `fflate` and `fast-xml-parser` | Extracting PDF and DOCX content with positions/anchors for citations. Mammoth is not used because its documented raw-text API does not expose paragraph indexes or offsets |
 | DOCX generation | `docx` | Programmatic creation of Word documents |
 
 ## 7. Operations, Quality & Delivery
@@ -260,6 +260,25 @@ exporter (AI worker telemetry), `next` and `mdast-util-to-hast` (frontend
 runtime). The OpenTelemetry SDK 3 line (`0.300+`) removes the Jaeger
 propagator and is a separate decision.
 
+### F7 additions (v1.15)
+
+Revision accepted in the F7 spec review, 3 December 2026.
+Reason: the brief requires positional citation anchors for DOCX; Mammoth's
+official `extractRawText` API returns paragraph-separated text without paragraph
+indexes, character offsets, or run positions, so it cannot be the extraction
+authority for that requirement. These packages are pinned exactly before
+installation and are within the license allowlist.
+
+| Package | Exact version | License | Purpose |
+|---|---|---|---|
+| `pdfjs-dist` | `6.5.438` | Apache-2.0 | PDF text extraction in the Document Worker through the legacy Node build and PDF rendering/range loading in the frontend |
+| `fflate` | `0.8.3` | MIT | Bounded ZIP member enumeration/inflation for OOXML validation and extraction |
+| `fast-xml-parser` | `5.12.1` | MIT | XML parsing with `processEntities:false` after Lexon's pre-parse DTD/DOCTYPE refusal |
+
+Mammoth is removed from the document-extraction baseline. It may appear only as
+a development/test cross-check if ever needed, not as the positional anchor
+authority.
+
 ## 8. Integration Principles
 
 1. **One source of contracts:** the frontend, backend, workers, and add-in use the same Zod schemas and event contracts from `shared/`; domain logic lives only in the backend.
@@ -317,6 +336,9 @@ This section is not legal advice.
 | SeaweedFS | Apache-2.0 | Runs as a separate service |
 | Garage | AGPL-3.0 | Not the default; remains a replacement candidate if it passes the S3 contract tests |
 | ClamAV | GPL-2.0 | Runs as a separate service, not linked into application code |
+| PDF.js (`pdfjs-dist`) | Apache-2.0 | PDF extraction/rendering library inside the allowlist |
+| fflate | MIT | OOXML ZIP validation/extraction inside the allowlist |
+| fast-xml-parser | MIT | XML parsing inside the allowlist; untrusted XML is parsed with entity processing disabled and DTD/DOCTYPE rejected before parsing |
 | OCRmyPDF / Tesseract / LibreOffice | MPL-2.0 / Apache-2.0 / MPL-2.0 | Run as separate processes or services |
 
 **Mitigating EigenPal dependency:**
@@ -348,3 +370,4 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.12 | **Added (product owner, F4):** Caddy 2.11.9 for loopback HTTP development/E2E routing and immediate SSE flushing, sharing `infra/Caddyfile` with future production work; official digest-pinned k6 2.3.0 load-test tool. **Recorded:** exact F4 Markdown/GFM dependencies and notable transitives, plus the explicit assistant-ui 0.15.33 registry-compatible patch and matching internal pins. No new dependency is installed before being listed. Production TLS/hardening/add-in domain remain F20 |
 | 1.13 | **Changed (product owner, F4.2, 2026-11-19):**<br>• fonts and brand assets now record what F4.1 shipped: Inter, EB Garamond, and TeX Gyre Bonum through `next/font/local`, and brand assets from `docs/brand/lexon-2026-v4.1/`<br>• Georgia and the v1.0 brand package are retired; the v1.0 package was removed from the repository in F4.2<br>**Added:** `eslint-plugin-react-hooks` 7.1.1 for `frontend/`, with two rules only (§7, F4.2 additions) |
 | 1.14 | **Changed (product owner, F4.4, 2026-11-24):** dependency upgrades that close the 16 OSV-Scanner findings of the supply-chain baseline: OpenTelemetry SDK `0.219.0` → `0.223.2`, Next.js `16.4.3` → `16.4.6`, `mdast-util-to-hast` `13.2.0` → `13.2.1`, ESLint `10.15.0`, `typescript-eslint` `8.73.0`, `@nestjs/cli` `12.0.13`, and scoped overrides for `qs`, `glob`, `minimatch` and `esbuild` (§7, F4.4 dependency upgrades). The OSV allowlist is empty |
+| 1.15 | **Changed (accepted in F7 spec review, 2026-12-03):** Mammoth is removed as the DOCX text-extraction baseline because its documented API does not expose positional citation anchors. **Added:** exact pins `pdfjs-dist` 6.5.438 (Apache-2.0), `fflate` 0.8.3 (MIT), and `fast-xml-parser` 5.12.1 (MIT) for PDF extraction/rendering and bounded OOXML extraction (§7, F7 additions). Licenses are inside the MIT/Apache-2.0/BSD/ISC allowlist |

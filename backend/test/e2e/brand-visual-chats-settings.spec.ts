@@ -8,6 +8,7 @@ import {
   f5Chat,
 } from './chat-state-fixtures.js';
 import {
+  runHeldClockFor,
   brandFixedTime,
   captureBrandViews,
   rethrowLiveStepperError,
@@ -331,7 +332,9 @@ test('toast after a saved profile', async ({ page, playwright }) => {
     const toast = page.locator('[data-sonner-toast]');
     await expect
       .poll(async () => {
-        await page.clock.runFor(50);
+        // Teardown-safe stepping: a target dying mid-poll must surface the
+        // measurement's own failure, never the clock fault (task 0c).
+        await runHeldClockFor(page, 50);
         return toast.count();
       })
       .toBe(1);

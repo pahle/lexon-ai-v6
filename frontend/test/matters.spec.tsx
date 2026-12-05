@@ -219,6 +219,11 @@ it('Matter page: a viewer sees the matter read-only and cannot compose', async (
   await settle();
   const text = view.container.textContent!;
   expect(text).toContain('Viewer');
+  // r19 notice copy: the upload-documents clause is part of the viewer
+  // notice — upload and chat are both edit-side capabilities.
+  expect(text).toContain(
+    'Ask the owner for edit access to upload documents or start chats.',
+  );
   expect(view.container.querySelector('textarea')).toBeNull();
   expect(button(view.container, 'Members')).toBeUndefined();
   await view.unmount();

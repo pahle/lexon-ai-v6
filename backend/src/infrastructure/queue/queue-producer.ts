@@ -15,7 +15,11 @@ export function queueStepPermitPrefix(prefix: string): string {
   return `${prefix}:limiter`;
 }
 export const QUEUE_NAME = 'ai-interactive';
-export const QUEUE_NAMES: readonly JobQueue[] = ['ai-interactive', 'ai-batch'];
+export const QUEUE_NAMES: readonly JobQueue[] = [
+  'ai-interactive',
+  'ai-batch',
+  'document',
+];
 export class QueueProducer {
   readonly #queues: ReadonlyMap<JobQueue, Queue>;
   constructor(options: QueueOptions) {
@@ -59,7 +63,12 @@ export class QueueProducer {
       (options.priority !== undefined &&
         (!Number.isSafeInteger(options.priority) ||
           options.priority < 1 ||
-          options.priority > 10))
+          options.priority > 10)) ||
+      // The queue family matrix is fixed: document jobs never share the AI
+      // queues (isolation boundary) and AI/platform jobs never land on the
+      // document queue, so a misrouted row fails at enqueue rather than
+      // executing in the wrong worker.
+      (queueName === 'document') !== job.type.startsWith('document.')
     )
       throw new Error('Invalid enqueue options');
     const queue = this.#queues.get(queueName);

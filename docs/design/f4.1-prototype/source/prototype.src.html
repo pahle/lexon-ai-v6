@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 18</title>
+<title>Lexon v4.1 Prototype, revision 19</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -10,7 +10,7 @@
 /* Layout: 1440x900 app canvas scaled to fit; tokens = brand kit v4.1 light + Claude-derived dark (owner review). */
 :root{
   --bg:#FFFFFF;--fg:#1A1718;--card:#FFFFFF;--pop:#FFFFFF;--muted:#F5F4F4;--mfg:#6B6567;--accent:#F2F1F1;
-  --border:#ECEAEA;--input:#DDDADA;--primary:#B3202A;--pfg:#FFFFFF;--ring:#B3202A;--deep:#8E1A22;
+  --border:#ECEAEA;--line:var(--border);--input:#DDDADA;--primary:#B3202A;--pfg:#FFFFFF;--ring:#B3202A;--deep:#8E1A22;
   --sidebar:#F5F4F4;--sb-accent:#ECEAEA;--sb-border:#E6E4E4;--sb-primary:#1A1718;--sb-pfg:#FFFFFF;
   --tint:#F7E6E8;--flag:#FBF1F2;--deleted:#9A9495;--redtext:#B3202A;--bubble:#F5F4F4;--overlay:rgba(8,6,6,.45);
   --shadow:0 0 0 1px rgba(26,23,24,.08),0 16px 40px -12px rgba(8,6,6,.22);--mark:#F7E6E8;
@@ -515,6 +515,62 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .dv-split .m-aside{order:-1}
 .app.mobile .mclamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .app.mobile .m-more{display:inline;margin-top:6px}
+
+.dv-foot>span{white-space:nowrap}
+.up-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+.up-footbtn{display:flex;gap:8px;flex:none}
+.mobile .up-foot{flex-direction:column;align-items:stretch}
+.mobile .up-footbtn{justify-content:flex-end}
+.up-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;width:fit-content;padding:2px;gap:2px;background:color-mix(in srgb,var(--mfg) 8%,transparent)}
+.up-seg button{padding:5px 12px;font-size:12.5px;background:transparent;border:0;border-radius:7px;color:var(--mfg);cursor:pointer;font-family:inherit}
+.up-seg button[aria-pressed="true"]{background:var(--card);color:var(--fg);font-weight:550;box-shadow:0 1px 2px rgb(0 0 0/.14)}
+.docst{display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1.3;flex-wrap:wrap}
+.docst.ready{color:var(--ok,#2e7d4f)}
+.docst.failed{color:var(--redtext)}
+.docst.blocked{color:var(--redtext)}
+.docst.proc{color:var(--mfg)}
+.docsub{flex-basis:100%;font-size:12px;color:var(--mfg)}
+.docsub .lnk{font-size:12px}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--mfg);border-top-color:transparent;display:inline-block}
+.dialog.upd{width:min(620px,calc(100% - 32px))}
+.up-drop{margin-top:12px;border:1.5px dashed var(--line);border-radius:12px;padding:26px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mfg);font-size:13px}
+.up-drop .ic{color:var(--mfg)}
+.up-drop b{color:var(--fg);font-size:14px;font-weight:550}
+.up-list{margin-top:12px;display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto}
+.up-row{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.up-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.up-mid b{font-size:13.5px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-mid small{color:var(--mfg);font-size:12px}
+.up-bar{display:block;height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:2px}
+.up-bar span{display:block;height:100%;background:var(--acc,#7a5c3e)}
+.up-pct{color:var(--mfg)}
+.up-queued{display:inline-flex;align-items:center;gap:5px;color:var(--mfg);font-size:12.5px}
+.up-why{display:inline-flex;align-items:center;gap:5px;color:var(--redtext);font-size:12.5px}
+.up-dup{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.up-choice{display:flex;gap:8px}
+.docview{display:flex;flex-direction:column;height:100%;min-height:0}
+.pdfbar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pdfbar .sp{flex:1}
+.pgnav{display:inline-flex;align-items:center;gap:4px}
+.pgnum{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mfg);padding:0 4px}
+.pgnum .inp{width:44px;height:28px;text-align:center;padding:0 4px}
+.pdfnotice{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--mfg)}
+.pdfstage{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px 16px 32px}
+.pdfpage{width:min(680px,92%);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pdftext{display:flex;flex-direction:column;gap:1.8cqw;font-size:2cqw;line-height:1.65}
+.pdftext b{font-size:2.2cqw;letter-spacing:.02em}
+.pdfscan{margin-top:auto;border:1px dashed var(--line);border-radius:8px;padding:1.4cqw 1.8cqw;color:var(--mfg);font-size:1.9cqw;text-align:center}
+.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:color-mix(in srgb,var(--mfg) 7%,transparent);border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:var(--mfg)}
+.pdfscanimg i{display:block;height:1.3cqw;background:currentColor;opacity:.45;border-radius:1px}
+.pdfbar .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--mfg) 12%,transparent);color:var(--fg);border-color:var(--mfg)}
+.pgnotext{display:inline-flex;align-items:center;color:var(--mfg);margin-left:5px;flex:none}
+.docpending{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;max-width:440px;padding:24px}
+.docpending .ic{color:var(--mfg)}
+.docpending h2{font-size:17px;font-weight:600;margin:0}
+.docpending p{color:var(--mfg);font-size:14px;line-height:1.55;margin:0}
+.mobile .dialog.upd{width:calc(100% - 24px)}
+.mobile .up-choice{flex-direction:column}
+.mobile .pdfbar{padding:8px 10px}
 </style>
 <div id="root"></div>
 <script>
@@ -1193,7 +1249,7 @@ function chatsShared(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.rina,matters:mnav([1],'all'),page:true,active:null})}<div class="main">${topbar('',{nopill:true})}<div class="view">${body}</div></div></div>`;
 }
 const mnav=(idxs,on)=>({names:idxs.map(i=>MATTERS[i].n),on});
-const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal']);
+const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found']);
 function matterScreen(st){
  if(st==='matters-list'||st==='matters-empty'||st==='matter-new'){
   const main=`<div class="main">${topbar('',{nopill:true})}<div class="view">${mattersList(st==='matters-empty'?'empty':'list')}</div></div>`;
@@ -1215,14 +1271,136 @@ function matterScreen(st){
   const main=`<div class="main">${topbar(crumbT)}<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${robar('Shared by Andi Wijaya · read-only')}</div></div>`;
   return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.rina,matters:mnav([1]),active:null})}${main}</div>`;}
  if(st==='chats-shared') return chatsShared();
+ if(st==='matter-documents-empty') return matterDocsPage('empty');
+ if(st==='matter-documents-ready') return matterDocsPage('ready');
+ if(st==='matter-documents-processing') return matterDocsPage('processing');
+ if(st==='matter-documents-viewer') return matterDocsPage('ready',true);
+ if(st==='document-upload-empty') return matterDocsUpload('empty');
+ if(st==='document-upload-progress') return matterDocsUpload('progress');
+ if(st==='document-upload-refusals') return matterDocsUpload('refusals');
+ if(st==='document-upload-duplicate') return matterDocsUpload('duplicate');
+ if(st==='document-pdf-viewer') return pdfViewer(false);
+ if(st==='document-pdf-low-text') return pdfViewer(true);
+ if(st==='document-versions') return docVersions();
+ if(st==='document-docx-preview-unavailable') return docxPending();
+ if(st==='document-delete') return docDelete();
+ if(st==='document-not-found') return docNotFound();
 }
+// ---- Revision 19 (F7): Documents in matters ----
+Object.assign(I,{file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',filetext:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',zoomin:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',zoomout:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',clockh:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'});
+const DOCS=[
+ {n:'Perjanjian Jual Beli Tanah.pdf',type:'PDF',size:'4.2 MB',by:'Andi Wijaya',at:'09:12',v:2,st:'ready',note:''},
+ {n:'KTP Direksi — scan.pdf',type:'PDF',size:'1.1 MB',by:'Budi Santoso',at:'08:47',v:1,st:'ready',note:'No text on 3 pages'},
+ {n:'Akta Pendirian PT Sinar Abadi.docx',type:'DOCX',size:'312 KB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',note:''},
+ {n:'Bukti transfer DP.pdf',type:'PDF',size:'860 KB',by:'Budi Santoso',at:'Yesterday',v:1,st:'failed',reason:'Invalid PDF',note:''},
+ {n:'Invoice scan.pdf',type:'PDF',size:'2.0 MB',by:'Budi Santoso',at:'Nov 12',v:1,st:'blocked',reason:'Malware detected',note:''}
+];
+const DOCS_PROC=[
+ {n:'Akta Pendirian PT Sinar Abadi.docx',type:'DOCX',size:'312 KB',by:'Andi Wijaya',at:'09:40',v:1,st:'scanning',note:''},
+ {n:'Surat kuasa khusus.pdf',type:'PDF',size:'640 KB',by:'Andi Wijaya',at:'09:38',v:1,st:'extracting',note:''},
+ {n:'Perjanjian Jual Beli Tanah.pdf',type:'PDF',size:'4.2 MB',by:'Andi Wijaya',at:'09:12',v:2,st:'ready',note:''}
+];
+const docStatus=d=>{
+ if(d.st==='ready')return `<span class="docst ready">${sv('check',13)}Ready${d.note?`<span class="docsub">${d.note}</span>`:''}</span>`;
+ if(d.st==='failed')return `<span class="docst failed">${sv('alert',13)}Failed<span class="docsub">${d.reason} · <button class="lnk">Retry</button></span></span>`;
+ if(d.st==='blocked')return `<span class="docst blocked">${sv('shield',13)}Blocked<span class="docsub">${d.reason}</span></span>`;
+ const label={scanning:'Scanning for malware',validating:'Validating',extracting:'Extracting text',chunking:'Indexing'}[d.st]||'Processing';
+ return `<span class="docst proc"><span class="spin" aria-hidden="true"></span>${label}</span>`;
+};
+const docId=(n,ic)=>`<div class="dv-id"><span class="dv-av">${sv(ic,14)}</span><span class="t"><b>${n}</b></span></div>`;
+const docRows=(list,viewer)=>list.map(d=>({cells:[
+ docId(d.n,d.type==='DOCX'?'filetext':'file'),
+ d.type,d.size,d.by,d.at,
+ `<span class="dv-tag">v${d.v}</span>`,
+ docStatus(d),
+ viewer?'':C.menu()
+],m:{lead:`<span class="dv-av">${sv('file',14)}</span>`,title:d.n,sub:`${d.type} · ${d.size}`,meta:`${d.by} · ${d.at} · v${d.v}`,badge:docStatus(d),menu:!viewer}}));
+const docCols=[{label:'Name'},{label:'Type',w:'84px',mut:true},{label:'Size',w:'86px',mut:true},{label:'Uploaded by',w:'128px',mut:true},{label:'Uploaded',w:'104px',mut:true,sort:'down'},{label:'Version',w:'76px',mut:true},{label:'Status',w:'180px'},{label:'',w:'56px',cls:'w-menu'}];
+function docsCard(kind,viewer=false){
+ if(kind==='empty') return dvCard({head:dvCHead('Documents','',viewer?'':btn('upload','Upload documents','outline sm'),{n:0}),body:dvEmpty('file','No documents yet','Upload PDF or DOCX files — contracts, evidence, reference — to keep them with this matter. Lexon scans every file for malware before anyone can open it.',viewer?'':btn('upload','Upload documents','primary'))});
+ const list=kind==='processing'?DOCS_PROC:DOCS;
+ return dvCard({head:dvCHead('Documents','',viewer?'':btn('upload','Upload documents','outline sm'),{n:list.length}),table:dvTable({cols:docCols,rows:docRows(list,viewer)}),foot:dvFoot({count:`${list.length} documents`})});
+}
+function matterDocsPage(kind,viewer=false){
+ const M=MATTERS[0];
+ const acts=viewer?'<span style="color:var(--mfg);font-size:14px;padding:0 4px">Viewer</span>':avStack+btn('users','Members')+`<button class="ib" aria-label="Matter settings">${sv('gear',16)}</button>${C.menu()}`;
+ const chatCols=[{label:'Chat'},{label:'Owner',w:'140px',mut:true},{label:'Last activity',w:'130px',mut:true,sort:'down'},{label:'',w:'56px',cls:'w-menu'}];
+ const chatsCard=dvCard({head:dvCHead('Chats','','',{n:MCHATS.length}),table:dvTable({cols:chatCols,rows:MCHATS.map(c=>({cells:[`<b style="font-weight:500">${c.t}</b>`,c.o,c.a,viewer?'':C.menu()],m:{title:c.t,meta:`${c.o} · ${c.a}`,menu:!viewer}}))}),foot:dvFoot({count:`${MCHATS.length} chats`})});
+ const instrCard=dvCard({head:dvCHead('Instructions','',viewer?'':btn('pen','Edit','outline sm')),body:`<div style="padding:0 20px 18px;font-size:14px;line-height:1.6"><div class="mclamp">${INSTR}</div><button class="lnk m-more">Show more</button></div>`});
+ const page=dvPage(M.n,[M.num,M.pa].filter(Boolean).join(' · '),acts,(viewer?`<div class="note">${sv('lock',14)}You can view this matter. Ask the owner for edit access to upload documents or start chats.</div>`:matterComp)+`<div class="dv-split"><div>${chatsCard}</div><div class="m-aside">${instrCard}</div></div>`+docsCard(kind,viewer));
+ const side=viewer?{org:KA,user:MU.citra,matters:mnav([0],0),active:null}:{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null};
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${pmain(page)}</div>`;
+}
+// Upload dialog
+const upRow=(name,size,inner)=>`<div class="up-row"><span class="dv-av">${sv('file',14)}</span><span class="up-mid"><b>${name}</b><small>${size}</small>${inner}</span></div>`;
+const upBar=pct=>`<span class="up-bar"><span style="width:${pct}%"></span></span><small class="up-pct">${pct}%</small>`;
+const upRefuse=(reason)=>`<span class="up-why">${sv('alert',13)}${reason}</span>`;
+function uploadDialog(kind){
+ let rows='';
+ if(kind==='progress') rows=
+  upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',upBar(72))+
+  upRow('Akta Pendirian PT Sinar Abadi.docx','312 KB',upBar(31))+
+  upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
+ if(kind==='refusals') rows=
+  upRow('Scan putusan pengadilan.pdf','68.4 MB',upRefuse('Over the 50 MB file limit'))+
+  upRow('template-simulasi.xlsm','2.0 MB',upRefuse('Only PDF and DOCX are supported'))+
+  upRow('KTP Direksi — scan.pdf','1.1 MB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
+ if(kind==='duplicate') rows=
+  upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',`<span class="up-dup"><span class="up-why" style="color:var(--fg)">${sv('alert',13)}A document with this name exists (v2, ready).</span><span class="up-seg" role="group" aria-label="Duplicate handling"><button type="button" aria-pressed="true">Keep both</button><button type="button" aria-pressed="false">New version</button></span></span>`)+
+  upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
+ const foot=kind==='empty'
+  ?`<div class="up-foot"><span class="fhint">PDF or DOCX · 50 MB per file · 20 files · 500 MB per batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
+  :`<div class="up-foot"><span class="fhint">Lexon scans every file for malware before anyone can open it.</span><span class="up-footbtn"><button class="btn outline">Cancel</button>${btn('upload',kind==='progress'?'Uploading…':'Upload','primary')}</span></div>`;
+ return `<div class="overlay"></div><div class="dialog upd" role="dialog" aria-modal="true" aria-labelledby="upt"><h2 id="upt">Upload documents</h2><div class="up-drop"><span class="ic">${sv('upload',20)}</span><b>Drop PDF or DOCX files here</b><span>or</span><button class="btn outline sm">Choose files</button></div>${rows?`<div class="up-list">${rows}</div>`:''}${foot}</div>`;
+}
+function matterDocsUpload(kind){
+ return matterDocsPage(kind==='empty'?'empty':'ready').replace(/<\/div>$/,'')+uploadDialog(kind)+'</div>';
+}
+// Document detail: PDF viewer, DOCX pending, versions
+const scanlines=[92,97,88,95,91,96,84,93,90,94,72].map(w=>`<i style="width:${w}%"></i>`).join('');
+const pdfScanSheet=()=>`<div class="pdfpage"><div class="pdfscanimg">${scanlines}</div><div class="pdfscan">This page is a scanned image — no readable text layer.</div></div>`;
+const pdfSheet=()=>`<div class="pdfpage"><div class="pdftext"><b>PERJANJIAN JUAL BELI TANAH</b><span>Para pihak yang bertandatangan di bawah ini sepakat mengadakan perjanjian jual beli tanah dengan ketentuan sebagai berikut.</span><span>Pasal 1 — Objek perjanjian adalah sebidang tanah berikut sertifikat hak milik yang tercatat atas nama penjual.</span><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span><span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span></div></div>`;
+const docTopbar=(t)=>`<header class="top"><div class="lft"><button class="ib" aria-label="Toggle sidebar">${sv('panel')}</button><div class="vsep"></div><a class="mchip" href="#"><span>${MATTERS[0].n}</span></a><span style="color:var(--mfg);flex:none">›</span><span class="ttl">${t}</span></div><div class="acts" style="display:flex;gap:8px"><button class="ib" aria-label="Download document">${sv('download',16)}</button>${C.menu()}</div></header>`;
+function pdfViewer(lowtext=false){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14${lowtext?`<span class="pgnotext" role="img" aria-label="No text on this page" title="No text on this page">${sv('info',13)}</span>`:''}</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=lowtext?`<div class="pdfnotice">${sv('alert',14)}No text on 3 pages of this document — scanned pages are not searchable yet. OCR arrives in a later release.</div>`:'';
+ const pages=lowtext?pdfScanSheet()+pdfSheet():pdfSheet()+pdfSheet();
+ const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pages}</div></div>`;
+ const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+function docxPending(){
+ const body=`<div class="docview"><div class="docpending"><span class="ic">${sv('filetext',24)}</span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>DOCX preview arrives with conversion in a later release. Download the file to read it — it passed the malware scan.</p><div style="display:flex;gap:8px;margin-top:8px">${btn('download','Download','primary')}<button class="btn outline">Back to documents</button></div></div></div>`;
+ const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+function docVersions(){
+ const cols=[{label:'Version'},{label:'Uploaded by',w:'150px',mut:true},{label:'Uploaded',w:'130px',mut:true,sort:'down'},{label:'Size',w:'90px',mut:true},{label:'Status',w:'170px'},{label:'',w:'56px',cls:'w-menu'}];
+ const rows=[
+  {cells:[`<b style="font-weight:500">v2</b> <span class="dv-tag">current</span>`,'Andi Wijaya','Today 09:12','4.2 MB',`<span class="docst ready">${sv('check',13)}Ready</span>`,C.menu()],m:{title:'v2 · current',meta:'Andi Wijaya · Today 09:12 · 4.2 MB',badge:`<span class="docst ready">${sv('check',13)}Ready</span>`}},
+  {cells:[`<b style="font-weight:500">v1</b>`,'Budi Santoso','Nov 10','3.9 MB',`<span class="docst ready">${sv('check',13)}Ready</span>`,C.menu()],m:{title:'v1',meta:'Budi Santoso · Nov 10 · 3.9 MB',badge:`<span class="docst ready">${sv('check',13)}Ready</span>`}}
+ ];
+ const card=dvCard({head:dvCHead('Versions','','',{n:2}),table:dvTable({cols,rows}),foot:dvFoot({count:'2 versions'})});
+ const body=`<div class="dv-page" style="max-width:920px;margin:0 auto">${card}</div>`;
+ const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+function docDelete(){
+ return matterDocsPage('ready').replace(/<\/div>$/,'')+confirmDialog('Delete this document?','“Perjanjian Jual Beli Tanah.pdf” and all its versions will be permanently deleted. This cannot be undone.','trash','Delete document','danger')+'</div>';
+}
+function docNotFound(){
+ const body=`<div class="status"><span class="sicon">${sv('file',24)}</span><h1>Document not found</h1><p>This document was deleted, or you do not have access to it. Ask the matter owner if you expected to see it.</p><div class="sact"><button class="btn primary lg">Back to the matter</button></div></div>`;
+ const main=`<div class="main">${docTopbar('Documents')}<div class="view" style="display:flex;align-items:center;justify-content:center">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.citra,matters:mnav([0],0),active:null})}${main}</div>`;
+}
+
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
  ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
- ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal']],
+ ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
@@ -1278,7 +1456,11 @@ function render(){
  const href=(k,m)=>`?${m?'m=1&':''}${document.documentElement.dataset.theme?'theme='+document.documentElement.dataset.theme+'&':''}#${k}`;
  const picker=isShot?'':`<nav class="picker" aria-label="Prototype states">${GROUPS.map(([g,ks])=>`<b style="width:64px">${g}</b>${ks.map(k=>`<a class="${k===st?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span>`).join('')}<b style="width:64px">Kit</b>${KITPAGES.map(([k,t])=>`<a class="${st===k?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span><b style="width:64px">View</b><a class="${MOB?'':'cur'}" href="${href(st,false)}">Desktop 1440×900</a><a class="${MOB?'cur':''}" href="${href(st,true)}">Mobile 390×844</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='light';render()">Light</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='dark';render()">Dark</a><span style="color:var(--chrome-fg);font-size:12px;margin-left:8px">State names match the F4.1 capture ids.</span></nav>`;
  document.getElementById('root').innerHTML=picker+`<div class="stage" id="stage">${inner}</div>`;
- document.querySelectorAll('.scrolldown').forEach(b=>{const cw=b.parentElement.querySelector('.cw');if(cw)cw.prepend(b);});fit();
+ document.querySelectorAll('.scrolldown').forEach(b=>{const cw=b.parentElement.querySelector('.cw');if(cw)cw.prepend(b);});
+ // PDF viewer: the zoom label shows the effective fit-width scale (A4 at 794px = 100%).
+ const pg=document.querySelector('.pdfpage'),zl=document.querySelector('.pdfzoompct');
+ if(pg&&zl)zl.textContent=Math.round(pg.getBoundingClientRect().width/794*100)+'%';
+ fit();
 }
 
 function fit(){const st=document.getElementById('stage');if(!st)return;const app=st.firstElementChild;const W=app.classList.contains('mobile')?390:1440,H=app.classList.contains('mobile')?844:900;if(isShot){st.style.height=H+'px';return;}const z=Math.min(1,st.clientWidth/W);app.style.transform=`scale(${z})`;st.style.height=(H*z)+'px';if(W===390){st.style.width='';}}

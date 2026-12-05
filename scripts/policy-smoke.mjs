@@ -29,6 +29,11 @@ const env = await composeEnvironment(
     S3_ACCESS_KEY: secret(),
     S3_SECRET_KEY: secret(),
     S3_BUCKET: 'lexon-policy',
+    // Same ephemeral document-object key shape as the e2e harness: without
+    // it the api and document-worker fail config validation and the smoke
+    // stack never becomes healthy.
+    DOCUMENT_OBJECT_KEK: randomBytes(32).toString('base64'),
+    DOCUMENT_OBJECT_KEK_KID: 'policy-v1',
     API_HOST_PORT: '0',
     FRONTEND_HOST_PORT: '0',
     // The edge network has a fixed subnet (A-03); a /24 per stack keeps this

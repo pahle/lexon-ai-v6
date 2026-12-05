@@ -119,6 +119,54 @@ function readStorage(env: Record<string, string | undefined>) {
     region: values.S3_REGION,
   };
 }
+const documentObjectKeysSchema = z.object({
+  // base64-encoded 32-byte key-encryption key for document objects. No
+  // default: deployments generate their own, and the key id travels with
+  // every wrapped organization DEK so rotation never guesses.
+  DOCUMENT_OBJECT_KEK: z
+    .string()
+    .min(1)
+    .refine((value) => {
+      try {
+        return Buffer.from(value, 'base64').length === 32;
+      } catch {
+        return false;
+      }
+    }),
+  DOCUMENT_OBJECT_KEK_KID: z.string().min(1),
+});
+function readDocumentObjectKeys(env: Record<string, string | undefined>) {
+  const values = read(documentObjectKeysSchema, env);
+  return {
+    kek: new Uint8Array(Buffer.from(values.DOCUMENT_OBJECT_KEK, 'base64')),
+    kekKid: values.DOCUMENT_OBJECT_KEK_KID,
+  };
+}
+const documentsSchema = z.object({
+  // §7.7 sweep cadence for the document worker. Bounded: tighter than a
+  // second turns the sweep into a hot loop against object storage; looser
+  // than an hour defeats the backstop purpose (the lifecycle rule already
+  // expires bytes at 24h — reconciliation must converge records well
+  // inside that window).
+  DOCUMENT_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(3600000)
+    .default(60000),
+  // clamd lives on the isolated sandbox network; the daemon address is
+  // infrastructure wiring, never user-facing or logged.
+  CLAMD_HOST: z.string().min(1).default('clamd'),
+  CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+});
+function readDocuments(env: Record<string, string | undefined>) {
+  const values = read(documentsSchema, env);
+  return {
+    reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
+    clamdHost: values.CLAMD_HOST,
+    clamdPort: values.CLAMD_PORT,
+  };
+}
 function readDispatcher(env: Record<string, string | undefined>) {
   const values = read(dispatcherSchema, env);
   if (
@@ -144,6 +192,7 @@ export type RuntimeConfig =
   | (CommonConfig & {
       runtime: 'api';
       storage: ReturnType<typeof readStorage>;
+      documentObjectKeys: ReturnType<typeof readDocumentObjectKeys>;
       port: number;
       auth: AuthConfig;
       ai: AiConfig;
@@ -152,6 +201,8 @@ export type RuntimeConfig =
   | (CommonConfig & {
       runtime: 'document-worker';
       storage: ReturnType<typeof readStorage>;
+      documentObjectKeys: ReturnType<typeof readDocumentObjectKeys>;
+      documents: ReturnType<typeof readDocuments>;
     })
   | (CommonConfig & {
       runtime: 'dispatcher';
@@ -178,13 +229,20 @@ export function loadRuntimeConfig(
         ...config,
         runtime,
         storage: readStorage(env),
+        documentObjectKeys: readDocumentObjectKeys(env),
         port: read(apiSchema, env).PORT,
         auth: readAuthConfig(env),
         ai: readAiConfig(env),
         chat: readChatConfig(env),
       };
     case 'document-worker':
-      return { ...config, runtime, storage: readStorage(env) };
+      return {
+        ...config,
+        runtime,
+        storage: readStorage(env),
+        documentObjectKeys: readDocumentObjectKeys(env),
+        documents: readDocuments(env),
+      };
     case 'dispatcher':
       return { ...config, runtime, dispatcher: readDispatcher(env) };
     case 'ai-worker':

@@ -151,6 +151,17 @@ export class StepCoordinator {
       // no-op would strand the run with no further delivery.
       if (step?.state === 'pending')
         return { kind: 'busy', retryAtMs: Date.now() + CAPACITY_RETRY_MS };
+      if (!step) {
+        // f3 task 0e: the run is live and visible yet its next step reads
+        // back missing. For a healthy run the step row always exists, so a
+        // null read is transient invisibility (a not-yet-committed binding
+        // the visibility policies compose on) or corruption — never a
+        // legitimate terminal shape. A silent no-op completes the delivery
+        // and strands the run forever: no successor job exists and nothing
+        // re-enqueues. Defer instead so the deterministic delivery retries
+        // once the underlying rows become visible.
+        return { kind: 'busy', retryAtMs: Date.now() + CAPACITY_RETRY_MS };
+      }
       return { kind: 'noop' };
     });
     return result.kind === 'recover-cancellation'
