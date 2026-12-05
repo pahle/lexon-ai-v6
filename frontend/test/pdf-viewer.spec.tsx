@@ -57,7 +57,7 @@ afterEach(() => {
 it('renders the page-of indicator and navigates with next/previous/first/last', async () => {
   const document3 = fakeDocument(3);
   const view = await render(<PdfViewer document={document3} initialPage={1} />);
-  await settleUntil(() => view.container.textContent!.includes('of 3'));
+  await settleUntil(() => view.container.textContent!.includes('/ 3'));
   expect(pageValue(view)).toBe('1');
   const next = toolbarButton(view, /next/i)!;
   expect(next, 'next button').toBeTruthy();
@@ -82,7 +82,7 @@ it('renders the page-of indicator and navigates with next/previous/first/last', 
 it('the page input jumps to a typed page and clamps out-of-range values', async () => {
   const doc = fakeDocument(10);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
-  await settleUntil(() => view.container.textContent!.includes('of 10'));
+  await settleUntil(() => view.container.textContent!.includes('/ 10'));
   const input = view.container.querySelector(
     'input[aria-label="Page number"]',
   ) as HTMLInputElement | null;
@@ -124,7 +124,7 @@ it('the page input jumps to a typed page and clamps out-of-range values', async 
 it('zoom in/out updates the percent readout and fit-width resets it', async () => {
   const doc = fakeDocument(2);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
-  await settleUntil(() => view.container.textContent!.includes('of 2'));
+  await settleUntil(() => view.container.textContent!.includes('/ 2'));
   const text = () => view.container.textContent ?? '';
   expect(text()).toMatch(/100\s?%/);
   const zoomIn = toolbarButton(view, /zoom in/i)!;
@@ -145,7 +145,7 @@ it('zoom in/out updates the percent readout and fit-width resets it', async () =
 it('arrow keys navigate pages', async () => {
   const doc = fakeDocument(3);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
-  await settleUntil(() => view.container.textContent!.includes('of 3'));
+  await settleUntil(() => view.container.textContent!.includes('/ 3'));
   pressKey(view.container.ownerDocument, 'ArrowRight');
   await settle();
   expect(pageValue(view)).toBe('2');
@@ -160,7 +160,7 @@ it('renders the low-text notice naming the page count', async () => {
   const view = await render(
     <PdfViewer document={doc} initialPage={1} lowTextPages={[2, 4, 5]} />,
   );
-  await settleUntil(() => view.container.textContent!.includes('of 5'));
+  await settleUntil(() => view.container.textContent!.includes('/ 5'));
   expect(view.container.textContent).toMatch(/no text on 3 pages/i);
   await view.unmount();
 });
@@ -176,7 +176,7 @@ it('renders the page into a canvas through the document handle', async () => {
 it('navigation controls carry accessible names', async () => {
   const doc = fakeDocument(2);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
-  await settleUntil(() => view.container.textContent!.includes('of 2'));
+  await settleUntil(() => view.container.textContent!.includes('/ 2'));
   for (const pattern of [/first/i, /previous|prev/i, /next/i, /last/i]) {
     const button = toolbarButton(view, pattern);
     expect(button, `button ${pattern}`).toBeTruthy();
