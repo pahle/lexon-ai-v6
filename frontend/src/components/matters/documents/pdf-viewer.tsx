@@ -114,18 +114,28 @@ export const PdfViewer: FC<{
         : 1
       : zoom / 100;
 
+  // Renders serialize per canvas: pdf.js cannot paint two render tasks to the
+  // same canvas concurrently — an overlap corrupts the bitmap and the loser
+  // leaves a cleared black canvas (the mobile capture defect). The generation
+  // counter additionally drops stale paints, and fit-width never renders
+  // before both geometry inputs have resolved (a scale-1-then-fit double
+  // render is exactly the race this guards).
+  const renderChain = useRef<Promise<unknown>>(Promise.resolve());
+  const renderGen = useRef(0);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let cancelled = false;
-    void (async () => {
+    if (zoom === 'fit-width' && (containerWidth <= 0 || pageWidth <= 0)) return;
+    const gen = ++renderGen.current;
+    const task = renderChain.current.then(async () => {
+      if (gen !== renderGen.current) return;
       await doc.renderPage(pageNumber, canvas, scale);
-      if (cancelled) return;
-    })();
+    });
+    renderChain.current = task.catch(() => undefined);
     return () => {
-      cancelled = true;
+      if (gen === renderGen.current) renderGen.current += 1;
     };
-  }, [doc, pageNumber, scale]);
+  }, [doc, pageNumber, scale, zoom, containerWidth, pageWidth]);
 
   const goTo = useCallback(
     (page: number) => {

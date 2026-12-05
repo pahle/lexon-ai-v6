@@ -312,3 +312,21 @@ line-heights and the implementation keeps them. The resulting slightly looser ve
 rhythm vs r19 (e.g. dropzone ~155px proto vs ~160.6px app, upload-dialog row spacing)
 is an accepted deviation: the owner explicitly tolerates these small vertical shifts
 and ruled against adopting `line-height: normal` anywhere. No line-height changes.
+
+## C2 — duplicate-choice default — OWNER-RULED 2026-12-05
+
+r19 frames "Keep both" as the pressed default of the unresolved duplicate segment while
+tested product behavior gated Upload on an explicit click. The owner ruled for the
+prototype: "Keep both" is the pressed default per file and Upload is NOT gated on the
+click; the user can still switch any file to "New version". Implemented: the pressed
+state follows the per-file decision (pre-seeded keep_both), choice rows count as
+uploadable, and the explicit-choice gate is removed.
+
+## C3 — pdf zoom-state composition — ACCEPTED BY DESIGN (reviewer-ruled 2026-12-05)
+
+The app's pdf viewer opens fit-width on mobile and 100% on desktop, while r19
+frames static 41–50% multi-page thumbnail zoom compositions. This divergence is
+accepted by design: static HTML cannot model zoom logic, so the prototype's
+framing is not implementable intent, and the white paper is owner-ruled. The
+mobile captures correctly show the fit-width readout active with the page
+fitting the container. Presented honestly in the owner packet; no code change.

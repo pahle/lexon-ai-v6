@@ -252,7 +252,7 @@ export const UploadDialog: FC<{
     (key: string, decision: 'keep_both' | 'upload_as_new_version') => {
       setEntries((current) =>
         current.map((entry) =>
-          entry.key === key ? { ...entry, state: 'queued', decision } : entry,
+          entry.key === key ? { ...entry, decision } : entry,
         ),
       );
     },
@@ -275,7 +275,7 @@ export const UploadDialog: FC<{
     void (async () => {
       try {
         const queued = entriesRef.current.filter(
-          (entry) => entry.state === 'queued',
+          (entry) => entry.state === 'queued' || entry.state === 'choice',
         );
         // Sequential hashing per the bounded-memory rule: one file buffer
         // in flight at a time — never 20 parallel digests of 50 MB files.
@@ -354,7 +354,8 @@ export const UploadDialog: FC<{
           current.map((item) =>
             item.state === 'uploading' ||
             item.state === 'completing' ||
-            item.state === 'queued'
+            item.state === 'queued' ||
+            item.state === 'choice'
               ? { ...item, state: 'error' }
               : item,
           ),
@@ -422,10 +423,11 @@ export const UploadDialog: FC<{
   );
 
   const queuedCount = entries.filter(
-    (entry) => entry.state === 'queued',
+    (entry) => entry.state === 'queued' || entry.state === 'choice',
   ).length;
-  const hasUnresolvedChoice = entries.some((entry) => entry.state === 'choice');
-  const uploadDisabled = uploading || queuedCount === 0 || hasUnresolvedChoice;
+  // Owner ruling 2026-12-05: Keep both is the pressed default per file and
+  // Upload is not gated on an explicit duplicate click.
+  const uploadDisabled = uploading || queuedCount === 0;
   const hasRows = entries.length > 0;
 
   return (
@@ -549,7 +551,9 @@ export const UploadDialog: FC<{
                       >
                         <button
                           type="button"
-                          aria-pressed="true"
+                          aria-pressed={
+                            (entry.decision ?? 'keep_both') === 'keep_both'
+                          }
                           className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() => resolveChoice(entry.key, 'keep_both')}
                         >
@@ -557,7 +561,9 @@ export const UploadDialog: FC<{
                         </button>
                         <button
                           type="button"
-                          aria-pressed="false"
+                          aria-pressed={
+                            entry.decision === 'upload_as_new_version'
+                          }
                           className="text-muted-foreground hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() =>
                             resolveChoice(entry.key, 'upload_as_new_version')

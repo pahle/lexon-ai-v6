@@ -268,6 +268,33 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
   });
   expect(widths.canvas).toBeGreaterThan(0);
   expect(widths.canvas).toBeLessThanOrEqual(widths.viewport);
+  // The bitmap must be painted — the round-3 capture defect rendered the
+  // canvas as a black unpainted rectangle when overlapping pdf.js renders
+  // corrupted each other. After settle, the canvas backing must contain
+  // non-transparent, non-uniformly-black pixels.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const el = document.querySelector('canvas');
+          if (!el || el.width === 0 || el.height === 0) return 'empty';
+          const ctx2d = el.getContext('2d');
+          if (!ctx2d) return 'no-context';
+          const data = ctx2d.getImageData(
+            0,
+            0,
+            Math.min(el.width, 200),
+            Math.min(el.height, 200),
+          ).data;
+          let painted = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (data[i + 3]! > 0 && (data[i]! > 8 || data[i + 1]! > 8))
+              painted += 1;
+          return painted > 100 ? 'painted' : 'blank';
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe('painted');
 });
 
 test('DOCX upload shows the conversion-pending viewer state', async ({
@@ -341,6 +368,17 @@ test('duplicate name flow: keep both and upload as new version', async ({
   await expect(
     page.locator('tr', { hasText: 'duplicate.pdf' }).getByText('v2'),
   ).toBeVisible({ timeout: 120_000 });
+  // Owner ruling 2026-12-05: the unclicked duplicate uploads with the
+  // keep_both default — the duplicate notice appears but no segment click
+  // is required for the batch to proceed.
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, pdfPath);
+  await expect(page.getByText(/with this name exists/i)).toBeVisible({
+    timeout: 15_000,
+  });
+  await commitUpload(page);
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
+  await expect(rows).toHaveCount(3, { timeout: 15_000 });
 });
 
 test('retry after induced validation failure', async ({ page, playwright }) => {
