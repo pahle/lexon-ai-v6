@@ -355,6 +355,16 @@ it('a duplicate name shows the r19 notice and the Keep both / New version segmen
     el.textContent?.trim(),
   );
   expect(labels).toEqual(['Keep both', 'New version']);
+  // r19 frames Keep both as the pressed default of the unresolved segment;
+  // the explicit click still gates Upload (see the unresolved-choice test).
+  const keepBoth = [...(group?.querySelectorAll('button') ?? [])].find(
+    (el) => el.textContent?.trim() === 'Keep both',
+  );
+  expect(keepBoth?.getAttribute('aria-pressed')).toBe('true');
+  // The 550 weight rides the aria-pressed variant hook; jsdom does not apply
+  // the Tailwind stylesheet, so the computed-weight verification lives in the
+  // visual extraction evidence rather than here.
+  expect(keepBoth?.className).toContain('aria-pressed:font-[550]');
 });
 
 it('the Upload action stays disabled while a duplicate choice is unresolved', async () => {

@@ -549,7 +549,7 @@ export const UploadDialog: FC<{
                       >
                         <button
                           type="button"
-                          aria-pressed="false"
+                          aria-pressed="true"
                           className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() => resolveChoice(entry.key, 'keep_both')}
                         >
@@ -558,7 +558,7 @@ export const UploadDialog: FC<{
                         <button
                           type="button"
                           aria-pressed="false"
-                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
+                          className="text-muted-foreground hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px] aria-pressed:bg-background aria-pressed:font-[550] aria-pressed:text-foreground aria-pressed:shadow-sm"
                           onClick={() =>
                             resolveChoice(entry.key, 'upload_as_new_version')
                           }
