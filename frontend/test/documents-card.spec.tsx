@@ -309,7 +309,7 @@ it('the upload action is present for editors and owners', async () => {
   const buttons = [...view.container.querySelectorAll('button')].map((el) =>
     el.textContent?.trim(),
   );
-  expect(buttons).toContain('Upload');
+  expect(buttons).toContain('Upload documents');
   await view.unmount();
 });
 

@@ -5,10 +5,12 @@
 'use client';
 
 import { useEffect, useState, type FC } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { LoadingState } from '@/components/states/page-states';
+import { Button } from '@/components/ui/button';
 import { DocxPending } from './docx-pending';
 import {
   loadPdfDocument,
@@ -37,16 +39,23 @@ export const DocumentPage: FC<{
 
   if (detail.isError) {
     return (
-      <div className="border-border bg-background flex flex-col items-center gap-3 rounded-[12px] border px-6 py-16 text-center">
-        <FileQuestionIcon
-          className="text-muted-foreground size-8"
-          aria-hidden
-        />
-        <p className="text-sm font-medium">Document not found</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+        <span className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+          <FileQuestionIcon className="size-6" aria-hidden />
+        </span>
+        <h1 className="mt-1 text-lg font-medium">Document not found</h1>
         <p className="text-muted-foreground max-w-md text-sm">
-          This document was deleted or you no longer have access to it. If it
-          should exist, ask the matter owner to check your access.
+          This document was deleted, or you do not have access to it. Ask the
+          matter owner if you expected to see it.
         </p>
+        <Button
+          size="lg"
+          className="mt-3"
+          nativeButton={false}
+          render={<Link href={`/matters/${projectId}`} />}
+        >
+          Back to the matter
+        </Button>
       </div>
     );
   }
@@ -76,6 +85,7 @@ export const DocumentPage: FC<{
         current.status === 'ready' &&
         current.mediaType !== 'application/pdf' && (
           <DocxPending
+            projectId={projectId}
             displayName={document.displayName}
             downloadUrl={client.downloadUrl(
               projectId,

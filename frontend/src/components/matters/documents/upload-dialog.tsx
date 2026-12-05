@@ -1,12 +1,15 @@
 // F7 task 11 / prototype r19 — the upload dialog. Drop zone plus picker,
 // client-side prevalidation (PDF or DOCX, 50 MB per file, 20 files, 500 MB
-// per batch) with refusals named inline without failing the batch,
-// duplicate names resolved per file with Keep both / Upload as new
-// version, per-file progress, and cancel-session semantics when the
-// dialog closes mid-upload. Flow per the design spec: create the session
-// with client-generated file ids and browser-computed SHA-256, PUT each
-// file to its presigned URL with the exact declared content type,
-// complete each file, then report completion so the table invalidates.
+// per session) with refusals named inline without failing the batch,
+// duplicate names resolved per file with the Keep both / New version
+// segment, per-file progress, and cancel-session semantics when the
+// dialog closes mid-upload. Files queue when dropped and the batch starts
+// when the user commits with the footer Upload action — r19 draws rows
+// sitting Queued under an active Upload button, which only a manual start
+// renders honestly. Flow per the design spec: create the session with
+// client-generated file ids and browser-computed SHA-256, PUT each file
+// to its presigned URL with the exact declared content type, complete
+// each file, then report completion so the table invalidates.
 'use client';
 
 import {
@@ -17,14 +20,16 @@ import {
   type DragEvent,
   type FC,
 } from 'react';
-import { FileIcon, UploadCloudIcon } from 'lucide-react';
+import {
+  CircleAlertIcon,
+  ClockIcon,
+  FileIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { DocumentsApi } from '@/lib/documents-api';
@@ -56,6 +61,13 @@ function mediaTypeOf(
   return file.name.toLowerCase().endsWith('.pdf')
     ? 'application/pdf'
     : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
 }
 
 async function sha256Hex(file: File): Promise<string> {
@@ -128,6 +140,7 @@ interface Entry {
   readonly progress: number;
   readonly refusal?: string;
   readonly duplicateOf?: string;
+  readonly duplicateNote?: string;
   readonly decision?: 'keep_both' | 'upload_as_new_version';
 }
 
@@ -136,12 +149,12 @@ function validate(
   acceptedCount: number,
   acceptedBytes: number,
 ): string | null {
-  if (!accepts(file)) return 'Unsupported type — PDF or DOCX only';
-  if (file.size > FILE_SIZE_MAX) return 'Over the size limit of 50 MB per file';
+  if (!accepts(file)) return 'Only PDF and DOCX are supported';
+  if (file.size > FILE_SIZE_MAX) return 'Over the 50 MB file limit';
   if (acceptedCount >= FILE_COUNT_MAX)
-    return 'Over the limit of 20 files per batch';
+    return 'Over the 20-file session limit';
   if (acceptedBytes + file.size > BATCH_SIZE_MAX)
-    return 'Over the batch limit of 500 MB';
+    return 'Over the 500 MB session limit';
   return null;
 }
 
@@ -150,7 +163,12 @@ export const UploadDialog: FC<{
   projectId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  documents: Array<{ id: string; displayName: string }>;
+  documents: Array<{
+    id: string;
+    displayName: string;
+    versionNumber?: number;
+    status?: string;
+  }>;
   uploader?: Uploader;
   onComplete?: () => void;
 }> = ({
@@ -220,6 +238,12 @@ export const UploadDialog: FC<{
             state: duplicate ? 'choice' : 'queued',
             progress: 0,
             ...(duplicate ? { duplicateOf: duplicate.id } : {}),
+            ...(duplicate?.versionNumber !== undefined &&
+            duplicate?.status !== undefined
+              ? {
+                  duplicateNote: `(v${duplicate.versionNumber}, ${duplicate.status})`,
+                }
+              : {}),
           });
         }
         return next;
@@ -239,36 +263,24 @@ export const UploadDialog: FC<{
     [],
   );
 
-  // Start the upload once every choice is resolved and at least one file is
-  // queued. Runs once per batch via startedRef.
-  useEffect(() => {
-    if (!open || uploading || startedRef.current) return;
-    if (entries.length === 0) return;
-    if (entries.some((entry) => entry.state === 'choice')) return;
-    const queued = entries.filter((entry) => entry.state === 'queued');
-    if (queued.length === 0) {
-      // Nothing left to process: when a batch actually ran (at least one
-      // entry reached a post-upload state) the dialog is complete. Refused-
-      // only batches never started a session and must not fire onComplete.
-      const inFlight = entries.some(
-        (entry) => entry.state === 'uploading' || entry.state === 'completing',
-      );
-      if (
-        !inFlight &&
-        !finished &&
-        entries.some((entry) => entry.state === 'done') &&
-        !entries.some((entry) => entry.state === 'error')
-      ) {
-        setFinished(true);
-        onComplete?.();
-      }
-      return;
-    }
+  // The batch machine. Started by the footer Upload action (startBatch);
+  // the effect body is the machine itself so mid-upload additions and the
+  // completion detection read committed state, never closure captures.
+  const startBatch = useCallback(() => {
+    if (uploading || startedRef.current) return;
+    setEntries((current) => {
+      // Synchronous gate mirrored in the render-disabled logic; the async
+      // machine below re-reads state through the effect.
+      void current;
+      return current;
+    });
     startedRef.current = true;
     setUploading(true);
-
     void (async () => {
       try {
+        const queued = entriesRef.current.filter(
+          (entry) => entry.state === 'queued',
+        );
         // Sequential hashing per the bounded-memory rule: one file buffer
         // in flight at a time — never 20 parallel digests of 50 MB files.
         const manifests: Array<{
@@ -282,6 +294,11 @@ export const UploadDialog: FC<{
             fileId: crypto.randomUUID(),
             sha256: await sha256Hex(entry.file),
           });
+        }
+        if (manifests.length === 0) {
+          setUploading(false);
+          startedRef.current = false;
+          return;
         }
         const session = await client.createUploadSession(projectId, {
           files: manifests.map(({ entry, fileId, sha256 }) => ({
@@ -330,10 +347,9 @@ export const UploadDialog: FC<{
           );
         }
         setUploading(false);
-        // Release the machine: the effect re-evaluates the committed state
-        // and either restarts for entries dropped mid-upload or completes
-        // the dialog. Without this reset the dialog processed exactly one
-        // batch per lifetime — anything later sat queued forever.
+        // Release the machine: the completion effect re-evaluates the
+        // committed state. Without this reset the dialog processed exactly
+        // one batch per lifetime — anything later sat queued forever.
         startedRef.current = false;
       } catch {
         setUploading(false);
@@ -349,16 +365,38 @@ export const UploadDialog: FC<{
         );
       }
     })();
-  }, [
-    entries,
-    open,
-    uploading,
-    finished,
-    client,
-    projectId,
-    uploader,
-    onComplete,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, projectId, uploader, uploading]);
+
+  // entriesRef lets the async machine read the committed entries at start
+  // without reclosing over stale state.
+  const entriesRef = useRef<Entry[]>(entries);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+
+  // Completion detection is state-driven: nothing queued or in flight, at
+  // least one entry done, no error — the batch is complete and the parent
+  // closes the dialog. Refused-only batches never started a session and
+  // must not fire onComplete; entries still queued (added mid-upload and
+  // not yet committed) keep the dialog open.
+  useEffect(() => {
+    if (!open || finished || entries.length === 0) return;
+    const inFlight = entries.some(
+      (entry) => entry.state === 'uploading' || entry.state === 'completing',
+    );
+    const pending = entries.some(
+      (entry) => entry.state === 'queued' || entry.state === 'choice',
+    );
+    if (inFlight || pending) return;
+    if (
+      entries.some((entry) => entry.state === 'done') &&
+      !entries.some((entry) => entry.state === 'error')
+    ) {
+      setFinished(true);
+      onComplete?.();
+    }
+  }, [entries, open, finished, onComplete]);
 
   const onDrop = useCallback(
     (event: DragEvent) => {
@@ -369,6 +407,12 @@ export const UploadDialog: FC<{
     [addFiles],
   );
 
+  const queuedCount = entries.filter((entry) => entry.state === 'queued').length;
+  const hasUnresolvedChoice = entries.some((entry) => entry.state === 'choice');
+  const uploadDisabled =
+    uploading || queuedCount === 0 || hasUnresolvedChoice;
+  const hasRows = entries.length > 0;
+
   return (
     <Dialog
       open={open}
@@ -377,24 +421,25 @@ export const UploadDialog: FC<{
         else onOpenChange(true);
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Upload documents</DialogTitle>
-          <DialogDescription>
-            Files are scanned for malware before they become searchable.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        className="w-[calc(100%-24px)] md:max-w-[min(620px,calc(100%-32px))]"
+        aria-describedby={undefined}
+      >
+        <DialogTitle>Upload documents</DialogTitle>
         <div
           data-dropzone
-          className="border-border flex flex-col items-center gap-2 rounded-[10px] border border-dashed px-4 py-8 text-center"
+          className="border-input mt-1 flex flex-col items-center gap-1.5 rounded-[12px] border border-dashed px-4 py-[26px] text-center"
           onDrop={onDrop}
           onDragOver={(event) => event.preventDefault()}
         >
-          <UploadCloudIcon
-            className="text-muted-foreground size-6"
+          <UploadIcon
+            className="text-muted-foreground size-5"
             aria-hidden
           />
-          <p className="text-muted-foreground text-sm">Drop files here or</p>
+          <b className="text-foreground text-sm font-medium">
+            Drop PDF or DOCX files here
+          </b>
+          <span className="text-muted-foreground text-[13px]">or</span>
           <Button
             type="button"
             size="sm"
@@ -417,81 +462,125 @@ export const UploadDialog: FC<{
             }}
           />
         </div>
-        {entries.length > 0 && (
-          <ul className="flex flex-col gap-2">
+        {hasRows && (
+          <ul className="mt-1 flex max-h-[280px] flex-col gap-1.5 overflow-auto">
             {entries.map((entry) => (
-              <li key={entry.key} className="flex flex-col gap-1">
-                <div className="flex items-center gap-2">
-                  <FileIcon
-                    className="text-muted-foreground size-4"
-                    aria-hidden
-                  />
-                  <span className="flex-1 truncate text-sm">
+              <li
+                key={entry.key}
+                className="border-border flex items-start gap-2.5 rounded-[10px] border px-3 py-2.5"
+              >
+                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                  <FileIcon className="size-3.5" aria-hidden />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <b className="truncate text-[13.5px] font-medium">
                     {entry.file.name}
-                  </span>
+                  </b>
+                  <small className="text-muted-foreground text-xs">
+                    {formatSize(entry.file.size)}
+                  </small>
+                  {(entry.state === 'uploading' ||
+                    entry.state === 'completing') && (
+                    <>
+                      <span
+                        role="progressbar"
+                        aria-label={`Upload progress for ${entry.file.name}`}
+                        aria-valuenow={Math.round(entry.progress * 100)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="bg-muted mt-0.5 block h-[5px] overflow-hidden rounded-full"
+                      >
+                        <span
+                          className="bg-primary block h-full transition-[width]"
+                          style={{ width: `${entry.progress * 100}%` }}
+                        />
+                      </span>
+                      <small className="text-muted-foreground text-xs">
+                        {Math.round(entry.progress * 100)}%
+                      </small>
+                    </>
+                  )}
+                  {entry.state === 'queued' && (
+                    <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[12.5px]">
+                      <ClockIcon className="size-3.5" aria-hidden />
+                      Queued
+                    </span>
+                  )}
                   {entry.state === 'refused' && (
-                    <span className="text-destructive text-xs">
+                    <span className="text-destructive inline-flex items-center gap-1.5 text-[12.5px]">
+                      <CircleAlertIcon className="size-3.5" aria-hidden />
                       {entry.refusal}
                     </span>
                   )}
                   {entry.state === 'error' && (
-                    <span className="text-destructive text-xs">
+                    <span className="text-destructive inline-flex items-center gap-1.5 text-[12.5px]">
+                      <CircleAlertIcon className="size-3.5" aria-hidden />
                       Upload failed
                     </span>
                   )}
                   {entry.state === 'done' && (
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-muted-foreground text-[12.5px]">
                       Uploaded
                     </span>
                   )}
-                </div>
-                {(entry.state === 'uploading' ||
-                  entry.state === 'completing') && (
-                  <progress
-                    role="progressbar"
-                    aria-label={`Upload progress for ${entry.file.name}`}
-                    value={entry.progress}
-                    max={1}
-                    className="h-1.5 w-full"
-                  />
-                )}
-                {entry.state === 'choice' && (
-                  <div className="flex items-center gap-2 pl-6">
-                    <span className="text-muted-foreground flex-1 text-xs">
-                      A document named “{entry.file.name}” already exists.
+                  {entry.state === 'choice' && (
+                    <span className="mt-0.5 flex flex-col gap-2">
+                      <span className="text-foreground inline-flex items-center gap-1.5 text-[12.5px]">
+                        <CircleAlertIcon className="size-3.5" aria-hidden />
+                        A document with this name exists{' '}
+                        {entry.duplicateNote ?? ''}
+                      </span>
+                      <span
+                        role="group"
+                        aria-label="Duplicate handling"
+                        className="border-input bg-muted/60 flex w-fit items-center gap-0.5 rounded-[9px] border p-0.5"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed="false"
+                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px]"
+                          onClick={() => resolveChoice(entry.key, 'keep_both')}
+                        >
+                          Keep both
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed="false"
+                          className="hover:bg-background rounded-[7px] px-3 py-[5px] text-[12.5px]"
+                          onClick={() =>
+                            resolveChoice(entry.key, 'upload_as_new_version')
+                          }
+                        >
+                          New version
+                        </button>
+                      </span>
                     </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => resolveChoice(entry.key, 'keep_both')}
-                    >
-                      Keep both
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        resolveChoice(entry.key, 'upload_as_new_version')
-                      }
-                    >
-                      Upload as new version
-                    </Button>
-                  </div>
-                )}
+                  )}
+                </span>
               </li>
             ))}
           </ul>
         )}
-        <DialogFooter className="items-center! justify-between!">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-xs">
-            PDF or DOCX · up to 50 MB per file · 20 files · 500 MB per batch
+            {hasRows
+              ? 'Lexon scans every file for malware before anyone can open it.'
+              : 'PDF or DOCX · 50 MB per file · 20 files · 500 MB per session'}
           </p>
-          <Button type="button" variant="ghost" onClick={close}>
-            Cancel
-          </Button>
-        </DialogFooter>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={uploadDisabled}
+              onClick={startBatch}
+            >
+              <UploadIcon className="size-4" aria-hidden />
+              {uploading ? 'Uploading…' : 'Upload'}
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
