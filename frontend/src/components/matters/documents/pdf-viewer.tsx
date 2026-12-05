@@ -75,6 +75,7 @@ export const PdfViewer: FC<{
   const [draftPage, setDraftPage] = useState(String(pageNumber));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
 
@@ -87,7 +88,7 @@ export const PdfViewer: FC<{
   // subtract it). Unmeasurable environments fall back to 100%.
   useEffect(() => {
     const measure = () => {
-      const el = scrollRef.current;
+      const el = rootRef.current;
       if (el) setContainerWidth(Math.max(0, el.clientWidth - 32));
     };
     measure();
@@ -172,7 +173,7 @@ export const PdfViewer: FC<{
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col items-center">
+    <div ref={rootRef} className="flex h-full min-h-0 w-full flex-col items-center">
       <div className="flex h-full min-h-0 w-fit max-w-full flex-col">
         <div
           className="border-border flex flex-wrap items-center gap-2.5 border-b px-4 py-2"
