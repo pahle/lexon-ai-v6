@@ -252,9 +252,7 @@ test('duplicate name flow: keep both and upload as new version', async ({
   );
   // The dialog auto-closes when a batch completes — each round is an honest
   // close/reopen cycle, exactly what a user experiences.
-  const round = async (
-    choice: 'Keep both' | 'New version' | null,
-  ) => {
+  const round = async (choice: 'Keep both' | 'New version' | null) => {
     await openUploadDialog(page, matter.id);
     await uploadFile(page, pdfPath);
     if (choice !== null) {

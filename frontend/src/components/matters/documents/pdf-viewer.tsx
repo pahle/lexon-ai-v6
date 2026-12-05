@@ -220,8 +220,7 @@ export const PdfViewer: FC<{
           <CircleAlertIcon className="size-3.5" aria-hidden />
           No text on {lowTextPages.length}{' '}
           {lowTextPages.length === 1 ? 'page' : 'pages'} of this document —
-          scanned pages are not searchable yet. OCR arrives in a later
-          release.
+          scanned pages are not searchable yet. OCR arrives in a later release.
         </div>
       )}
       <div

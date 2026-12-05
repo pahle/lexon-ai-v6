@@ -187,18 +187,17 @@ it('dropped files queue without starting; the batch starts on the Upload action'
   const { client } = await dialog();
   await settle();
   dropFiles([pdfFile('alpha.pdf', 1024)]);
-  await settleUntil(() =>
-    /alpha\.pdf/.test(document.body.textContent ?? ''),
-  );
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
   expect(
     client.createUploadSession,
     'no session before the user commits',
   ).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain('Queued');
   clickUpload();
-  await settleUntil(() =>
-    (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
-      .length > 0,
+  await settleUntil(
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   expect(client.createUploadSession).toHaveBeenCalledTimes(1);
 });
@@ -213,9 +212,8 @@ it('uploads in order after commit: create session, PUT each file, complete each 
   await settleUntil(() => onComplete.mock.calls.length > 0);
   expect(client.createUploadSession).toHaveBeenCalledTimes(1);
   expect(uploader).toHaveBeenCalledTimes(2);
-  const completeOrder = (
-    client.completeUploadFile as ReturnType<typeof vi.fn>
-  ).mock.calls.length;
+  const completeOrder = (client.completeUploadFile as ReturnType<typeof vi.fn>)
+    .mock.calls.length;
   expect(completeOrder).toBe(2);
 });
 
@@ -239,9 +237,8 @@ it('a file added after the batch finished uploads as a new batch on the next com
 });
 
 it('xhrUpload sends the base64 x-amz-checksum-sha256 header the signature binds', async () => {
-  const { xhrUpload } = await import(
-    '../src/components/matters/documents/upload-dialog'
-  );
+  const { xhrUpload } =
+    await import('../src/components/matters/documents/upload-dialog');
   const calls: Array<{
     method: string;
     url: string;
@@ -414,8 +411,8 @@ it('Keep both sends duplicateAction keep_both in the manifest', async () => {
       (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
-  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>)
-    .mock.calls[0]?.[1];
+  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[1];
   expect(manifest.files[0].duplicateAction).toBe('keep_both');
 });
 
@@ -451,8 +448,8 @@ it('New version sends the target document in the manifest', async () => {
       (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
-  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>)
-    .mock.calls[0]?.[1];
+  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[1];
   expect(manifest.files[0].duplicateAction).toBe('upload_as_new_version');
   expect(manifest.files[0].targetDocumentId).toBe(existingDocumentId);
 });
@@ -487,8 +484,7 @@ it('closing mid-upload cancels the session', async () => {
 it('the picker input accepts only pdf and docx and is keyboard reachable', async () => {
   await dialog();
   await settle();
-  const input = document.body.querySelector<HTMLInputElement>(
-    'input[type="file"]',
-  );
+  const input =
+    document.body.querySelector<HTMLInputElement>('input[type="file"]');
   expect(input?.getAttribute('accept')).toBe('.pdf,.docx');
 });

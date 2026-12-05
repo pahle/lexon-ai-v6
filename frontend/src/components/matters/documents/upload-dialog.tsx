@@ -20,18 +20,9 @@ import {
   type DragEvent,
   type FC,
 } from 'react';
-import {
-  CircleAlertIcon,
-  ClockIcon,
-  FileIcon,
-  UploadIcon,
-} from 'lucide-react';
+import { CircleAlertIcon, ClockIcon, FileIcon, UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { DocumentsApi } from '@/lib/documents-api';
 
 const FILE_SIZE_MAX = 50 * 1024 * 1024;
@@ -151,8 +142,7 @@ function validate(
 ): string | null {
   if (!accepts(file)) return 'Only PDF and DOCX are supported';
   if (file.size > FILE_SIZE_MAX) return 'Over the 50 MB file limit';
-  if (acceptedCount >= FILE_COUNT_MAX)
-    return 'Over the 20-file session limit';
+  if (acceptedCount >= FILE_COUNT_MAX) return 'Over the 20-file session limit';
   if (acceptedBytes + file.size > BATCH_SIZE_MAX)
     return 'Over the 500 MB session limit';
   return null;
@@ -365,7 +355,6 @@ export const UploadDialog: FC<{
         );
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, projectId, uploader, uploading]);
 
   // entriesRef lets the async machine read the committed entries at start
@@ -407,10 +396,11 @@ export const UploadDialog: FC<{
     [addFiles],
   );
 
-  const queuedCount = entries.filter((entry) => entry.state === 'queued').length;
+  const queuedCount = entries.filter(
+    (entry) => entry.state === 'queued',
+  ).length;
   const hasUnresolvedChoice = entries.some((entry) => entry.state === 'choice');
-  const uploadDisabled =
-    uploading || queuedCount === 0 || hasUnresolvedChoice;
+  const uploadDisabled = uploading || queuedCount === 0 || hasUnresolvedChoice;
   const hasRows = entries.length > 0;
 
   return (
@@ -432,10 +422,7 @@ export const UploadDialog: FC<{
           onDrop={onDrop}
           onDragOver={(event) => event.preventDefault()}
         >
-          <UploadIcon
-            className="text-muted-foreground size-5"
-            aria-hidden
-          />
+          <UploadIcon className="text-muted-foreground size-5" aria-hidden />
           <b className="text-foreground text-sm font-medium">
             Drop PDF or DOCX files here
           </b>
@@ -526,8 +513,8 @@ export const UploadDialog: FC<{
                   {entry.state === 'choice' && (
                     <span className="mt-0.5 flex flex-col gap-2">
                       <span className="text-foreground inline-flex items-center gap-1.5 text-[12.5px]">
-                        <CircleAlertIcon className="size-3.5" aria-hidden />
-                        A document with this name exists{' '}
+                        <CircleAlertIcon className="size-3.5" aria-hidden />A
+                        document with this name exists{' '}
                         {entry.duplicateNote ?? ''}
                       </span>
                       <span

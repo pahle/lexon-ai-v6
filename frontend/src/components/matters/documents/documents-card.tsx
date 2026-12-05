@@ -291,9 +291,9 @@ export const DocumentsCard: FC<{
           </span>
           <p className="text-sm font-medium">No documents yet</p>
           <p className="text-muted-foreground max-w-md text-sm">
-            Upload PDF or DOCX files — contracts, evidence, reference — to
-            keep them with this matter. Lexon scans every file for malware
-            before anyone can open it.
+            Upload PDF or DOCX files — contracts, evidence, reference — to keep
+            them with this matter. Lexon scans every file for malware before
+            anyone can open it.
           </p>
           {canMutate && (
             <Button

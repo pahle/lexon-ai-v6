@@ -6,7 +6,13 @@
 // land on the not-found panel.
 'use client';
 
-import { useContext, useEffect, useState, type FC, type FormEvent } from 'react';
+import {
+  useContext,
+  useEffect,
+  useState,
+  type FC,
+  type FormEvent,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
@@ -29,7 +35,11 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { ConfirmDialog, RowMenu, type RowMenuItem } from '@/components/data-views';
+import {
+  ConfirmDialog,
+  RowMenu,
+  type RowMenuItem,
+} from '@/components/data-views';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { DocxPending } from './docx-pending';
 import {
@@ -99,18 +109,14 @@ export const DocumentPage: FC<{
     const items: RowMenuItem[] = [];
     if (ready)
       items.push({ label: 'Download', icon: DownloadIcon, onSelect: download });
-    if (
-      current !== null &&
-      current.status === 'failed' &&
-      canMutate
-    )
+    if (current !== null && current.status === 'failed' && canMutate)
       items.push({
         label: 'Retry',
         icon: RotateCcwIcon,
         onSelect: () => {
-          void client.retry(projectId, documentId, {}).then(() =>
-            detail.refetch(),
-          );
+          void client
+            .retry(projectId, documentId, {})
+            .then(() => detail.refetch());
         },
       });
     if (canMutate)
@@ -137,10 +143,7 @@ export const DocumentPage: FC<{
       });
     setHeader(
       <>
-        <span
-          aria-hidden="true"
-          className="h-4 w-px shrink-0 bg-border"
-        />
+        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
         <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
           <Link
             href={`/matters/${projectId}`}
@@ -167,10 +170,7 @@ export const DocumentPage: FC<{
               </Button>
             )}
             {items.length > 0 && (
-              <RowMenu
-                items={items}
-                label={`Actions for ${doc.displayName}`}
-              />
+              <RowMenu items={items} label={`Actions for ${doc.displayName}`} />
             )}
           </span>
         </div>

@@ -16,8 +16,8 @@ export const DocxPending: FC<{
     <FileTextIcon className="text-muted-foreground size-6" aria-hidden />
     <h2 className="text-[17px] font-semibold">{displayName}</h2>
     <p className="text-muted-foreground max-w-[440px] text-sm leading-relaxed">
-      DOCX preview arrives with conversion in a later release. Download the
-      file to read it — it passed the malware scan.
+      DOCX preview arrives with conversion in a later release. Download the file
+      to read it — it passed the malware scan.
     </p>
     <div className="mt-2 flex items-center gap-2">
       <Button

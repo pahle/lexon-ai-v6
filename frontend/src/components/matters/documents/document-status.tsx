@@ -103,10 +103,7 @@ export const DocumentStatus: FC<{
   const label =
     (stage && STAGE_LABEL[stage]) ?? PROCESSING_LABEL[status] ?? 'Processing';
   return (
-    <span
-      data-status="processing"
-      className={`${cell} text-muted-foreground`}
-    >
+    <span data-status="processing" className={`${cell} text-muted-foreground`}>
       <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
       {label}
     </span>
