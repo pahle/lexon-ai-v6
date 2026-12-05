@@ -294,3 +294,13 @@ Every row of the F4 ledger was marked for F4.1 polish review. Evidence is the ac
 | platform-organization-provision | d-dark                                                                                                                                       | 3.01 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
 | platform-organization-provision | m                                                                                                                                            | 5.03 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
 | platform-organization-provision | m-dark                                                                                                                                       | 5.82 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
+
+## Round 3 — prototype correction (reviewer-ruled, reference changed)
+
+r19 used an undefined `var(--line)` for the drop-zone border, upload row border, progress
+track and pdfbar/pdfpage borders, so the rendered prototype drew NO border there. Reviewer
+ruling (2026-12-05T0833Z): intent is clearly a 1px hairline — fix the PROTOTYPE, not the
+app. `--line` is now defined as the LEX-DS-001 border token in `prototype.src.html` and
+`prototype.html` was regenerated roundtrip-verified (the only diff is the one token
+definition). App and prototype now both draw the hairline; the reference itself changed
+in this round, recorded here so the owner sees it.

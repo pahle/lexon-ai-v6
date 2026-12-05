@@ -172,137 +172,150 @@ export const PdfViewer: FC<{
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div
-        className="border-border flex flex-wrap items-center gap-1 border-b px-4 py-2"
-        role="toolbar"
-        aria-label="PDF navigation"
-      >
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="First page"
-          disabled={pageNumber <= 1}
-          onClick={() => goTo(1)}
+    <div className="flex h-full min-h-0 flex-col items-center">
+      <div className="flex h-full min-h-0 w-fit max-w-full flex-col">
+        <div
+          className="border-border flex flex-wrap items-center gap-2.5 border-b px-4 py-2"
+          role="toolbar"
+          aria-label="PDF navigation"
         >
-          <ChevronFirstIcon className="size-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Previous page"
-          disabled={pageNumber <= 1}
-          onClick={() => goTo(pageNumber - 1)}
-        >
-          <ChevronLeftIcon className="size-4" aria-hidden />
-        </Button>
-        <span className="text-muted-foreground flex items-center gap-1 text-xs tabular-nums">
-          <input
-            type="number"
-            min={1}
-            max={doc.pageCount}
-            aria-label="Page number"
-            value={draftPage}
-            onChange={(event) => setDraftPage(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              const target = Number.parseInt(draftPage, 10);
-              if (Number.isNaN(target)) {
-                setDraftPage(String(pageNumber));
-                return;
+          <span className="inline-flex items-center gap-1">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="First page"
+              disabled={pageNumber <= 1}
+              onClick={() => goTo(1)}
+            >
+              <ChevronFirstIcon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="Previous page"
+              disabled={pageNumber <= 1}
+              onClick={() => goTo(pageNumber - 1)}
+            >
+              <ChevronLeftIcon className="size-4" aria-hidden />
+            </Button>
+            <span className="text-muted-foreground flex items-center gap-1 text-[13px] tabular-nums">
+              <input
+                type="number"
+                min={1}
+                max={doc.pageCount}
+                aria-label="Page number"
+                value={draftPage}
+                onChange={(event) => setDraftPage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return;
+                  const target = Number.parseInt(draftPage, 10);
+                  if (Number.isNaN(target)) {
+                    setDraftPage(String(pageNumber));
+                    return;
+                  }
+                  goTo(target);
+                }}
+                onBlur={() => setDraftPage(String(pageNumber))}
+                className="border-border bg-background h-7 w-11 rounded-md border px-1.5 text-center text-[13px] tabular-nums"
+              />
+              / {doc.pageCount}
+            </span>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="Next page"
+              disabled={pageNumber >= doc.pageCount}
+              onClick={() => goTo(pageNumber + 1)}
+            >
+              <ChevronRightIcon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="Last page"
+              disabled={pageNumber >= doc.pageCount}
+              onClick={() => goTo(doc.pageCount)}
+            >
+              <ChevronLastIcon className="size-4" aria-hidden />
+            </Button>
+          </span>
+          <span className="flex-1" aria-hidden />
+          <span className="inline-flex items-center gap-1">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="Zoom out"
+              onClick={() => zoomStep(-1)}
+            >
+              <ZoomOutIcon className="size-4" aria-hidden />
+            </Button>
+            <button
+              type="button"
+              className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-[13px] tabular-nums"
+              aria-label={
+                zoom === 'fit-width'
+                  ? 'Fit width — reset zoom to 100%'
+                  : `${zoom}% — reset zoom to 100%`
               }
-              goTo(target);
-            }}
-            onBlur={() => setDraftPage(String(pageNumber))}
-            className="border-border bg-background h-7 w-12 rounded-md border px-1.5 text-center text-xs tabular-nums"
-          />
-          / {doc.pageCount}
-        </span>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Next page"
-          disabled={pageNumber >= doc.pageCount}
-          onClick={() => goTo(pageNumber + 1)}
-        >
-          <ChevronRightIcon className="size-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Last page"
-          disabled={pageNumber >= doc.pageCount}
-          onClick={() => goTo(doc.pageCount)}
-        >
-          <ChevronLastIcon className="size-4" aria-hidden />
-        </Button>
-        <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Zoom out"
-          onClick={() => zoomStep(-1)}
-        >
-          <ZoomOutIcon className="size-4" aria-hidden />
-        </Button>
-        <button
-          type="button"
-          className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-xs tabular-nums"
-          aria-label={
-            zoom === 'fit-width'
-              ? 'Fit width — reset zoom to 100%'
-              : `${zoom}% — reset zoom to 100%`
-          }
-          onClick={() => setZoom(100)}
-        >
-          {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
-        </button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Zoom in"
-          onClick={() => zoomStep(1)}
-        >
-          <ZoomInIcon className="size-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label="Fit width"
-          aria-pressed={zoom === 'fit-width'}
-          onClick={() => setZoom('fit-width')}
-        >
-          Fit width
-        </Button>
-      </div>
-      {lowTextPages.length > 0 && (
-        <div className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]">
-          <CircleAlertIcon className="size-3.5" aria-hidden />
-          No text on {lowTextPages.length}{' '}
-          {lowTextPages.length === 1 ? 'page' : 'pages'} of this document —
-          scanned pages are not searchable yet. OCR arrives in a later release.
+              onClick={() => setZoom(100)}
+            >
+              {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
+            </button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-md"
+              aria-label="Zoom in"
+              onClick={() => zoomStep(1)}
+            >
+              <ZoomInIcon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label="Fit width"
+              aria-pressed={zoom === 'fit-width'}
+              onClick={() => setZoom('fit-width')}
+            >
+              Fit width
+            </Button>
+          </span>
         </div>
-      )}
-      <div
-        ref={scrollRef}
-        data-slot="pdf-scroll"
-        className="bg-muted/40 flex flex-1 items-start justify-center overflow-auto px-4 pt-5 pb-8"
-        tabIndex={0}
-        role="region"
-        aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
-      >
-        <canvas
-          ref={canvasRef}
-          aria-label={`Page ${pageNumber}`}
-          className="border-border border bg-white shadow-sm"
-        />
+        {lowTextPages.length > 0 && (
+          <div className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]">
+            <CircleAlertIcon className="size-3.5" aria-hidden />
+            No text on {lowTextPages.length}{' '}
+            {lowTextPages.length === 1 ? 'page' : 'pages'} of this document —
+            scanned pages are not searchable yet. OCR arrives in a later
+            release.
+          </div>
+        )}
+        <div
+          ref={scrollRef}
+          data-slot="pdf-scroll"
+          className="bg-muted/40 flex flex-1 items-start justify-center overflow-auto px-4 pt-5 pb-8"
+          tabIndex={0}
+          role="region"
+          aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
+        >
+          <canvas
+            ref={canvasRef}
+            aria-label={`Page ${pageNumber}`}
+            className="border-border border bg-white shadow-sm"
+          />
+        </div>
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ export const DocxPending: FC<{
   <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-14 text-center">
     <FileTextIcon className="text-muted-foreground size-6" aria-hidden />
     <h2 className="text-[17px] font-semibold">{displayName}</h2>
-    <p className="text-muted-foreground max-w-[440px] text-sm leading-relaxed">
+    <p className="text-muted-foreground max-w-[440px] text-sm leading-[1.55]">
       DOCX preview arrives with conversion in a later release. Download the file
       to read it — it passed the malware scan.
     </p>

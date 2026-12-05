@@ -101,12 +101,14 @@ export const DocumentPage: FC<{
 
   if (detail.isError) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-        <span className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+        <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center rounded-[14px]">
           <FileQuestionIcon className="size-6" aria-hidden />
         </span>
-        <h1 className="mt-1 text-lg font-medium">Document not found</h1>
-        <p className="text-muted-foreground max-w-md text-sm">
+        <h1 className="font-serif text-[32px] font-normal">
+          Document not found
+        </h1>
+        <p className="text-muted-foreground max-w-md text-[15px] leading-[1.55]">
           This document was deleted, or you do not have access to it. Ask the
           matter owner if you expected to see it.
         </p>
