@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-05 12:40Z (owner):** C1 RULED: keep DS line-heights, do not adopt r19 normal (accepted deviation, recorded w/ attribution). Both DS conflicts closed. Remaining before #136: #164 canvas-race fix, C2 duplicate-default PR, 0e instrumentation+fix.
+
 **2026-12-05 12:32Z:** round 3 #162 merged f03d7c7a, accepted in principle (measured evidence committed, desktop at noise). Owner rulings: C2 = pre-seeded 'Keep both' default per duplicate (Upload ungated, per-file override; TDD). C1 line-heights still open (answer box clobbered twice by implementer notifications — pending). #163 does NOT fix the black-canvas defect (true root cause: overlapping pdf.js renders to one canvas); #164 must carry the structural fix (serialize/cancel renders) with RED evidence; duplicate fixture gains a second queued file. 0e: lease-orphaning analysis accepted, instrumentation+fix PR required before #136. Implementer told to continue in the same session. Order: #164 -> C2 -> 0e.
 
 **2026-12-05 09:30Z:** #161 mobile fit-width merged 99f2aca9 (root cause: useIsMobile undefined first render + latched useState; verified, deferred-pair-only CI). TASK 0e REOPENED: run 47500382265 attempt 1 hit f3_hop_claim_never WITH dump — outbox already claimed, BullMQ job COMPLETED, dispatcher active+progressing, yet step claim never landed = matches 'job completes without claim recorded' product-defect candidate. Implementer must root-cause (evidence in attempt-1 log) before #136 merges; round 3 in progress in parallel. Brainstorm outcome (owner): keep order F7 -> F7.1 -> F7.2, no changes now; OCR direction leaning OCRmyPDF/Tesseract default, vision-model fallback deferred to F7.1 brief with measurements.
@@ -53,6 +55,7 @@ Last updated: 2026-12-04 by the brief generator.
 - F7 visual round 1: manual-start uploads (footer Upload commits the batch) and sequential uploads accepted.
 - F7 visual round 2: versions as standalone view (document overflow menu -> Versions) accepted as satisfying brief 'version list'.
 - F7 visual round 3: prototype r19 var(--line) bug fixed in the prototype (hairline intended), not by removing app borders.
+- F7 visual C1: keep DS line-heights, r19 'normal' NOT adopted (owner 2026-12-05).
 - F7 visual C2: duplicate-name files default to 'Keep both' pressed, Upload not gated (owner 2026-12-05).
 - F7 task 0e REOPENED 2026-12-05: organic recurrence with dump on 99f2aca9; root cause required before #136.
 
