@@ -11,7 +11,7 @@ import {
   DataTableCard,
   type DataColumn,
 } from '@/components/data-views';
-import { Button } from '@/components/ui/button';
+import { RowMenu } from '@/components/data-views';
 import { DocumentStatus } from './document-status';
 
 export const VersionList: FC<{
@@ -81,28 +81,80 @@ export const VersionList: FC<{
       key: 'actions',
       header: 'Actions',
       hideHeader: true,
+      width: '56px',
       cell: (row) =>
         canDownload && row.status === 'ready' ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label={`Download version ${row.versionNumber}`}
-            onClick={() =>
-              window.open(downloadUrl(row.versionNumber), '_blank', 'noopener')
-            }
-          >
-            <DownloadIcon className="size-4" aria-hidden />
-          </Button>
+          <RowMenu
+            label={`Actions for version ${row.versionNumber}`}
+            items={[
+              {
+                label: 'Download',
+                icon: DownloadIcon,
+                onSelect: () =>
+                  window.open(
+                    downloadUrl(row.versionNumber),
+                    '_blank',
+                    'noopener',
+                  ),
+              },
+            ]}
+          />
         ) : null,
     },
   ];
+  const formatSize = (sizeBytes: number) =>
+    sizeBytes < 1024 * 1024
+      ? `${(sizeBytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
+      : `${(sizeBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+  const formatDate = (createdAt: string) =>
+    new Date(createdAt).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   return (
-    <DataTableCard title="Versions" count={versions.length}>
+    <DataTableCard
+      title="Versions"
+      count={versions.length}
+      footer={
+        <div className="border-border text-muted-foreground border-t px-5 py-2 text-xs">
+          {versions.length} {versions.length === 1 ? 'version' : 'versions'}
+        </div>
+      }
+    >
       <DataTable
         columns={columns}
         rows={[...versions]}
         getRowId={(row) => row.id}
+        mobileRow={(row) => ({
+          title: `v${row.versionNumber}${row.id === currentVersionId ? ' · current' : ''}`,
+          meta: `${row.uploadedByName ?? 'Former member'} · ${formatDate(row.createdAt)} · ${formatSize(row.sizeBytes)}`,
+          badge: (
+            <DocumentStatus
+              status={row.status}
+              stage={row.stage}
+              reasonCode={row.reasonCode}
+            />
+          ),
+          trailing:
+            canDownload && row.status === 'ready' ? (
+              <RowMenu
+                label={`Actions for version ${row.versionNumber}`}
+                items={[
+                  {
+                    label: 'Download',
+                    icon: DownloadIcon,
+                    onSelect: () =>
+                      window.open(
+                        downloadUrl(row.versionNumber),
+                        '_blank',
+                        'noopener',
+                      ),
+                  },
+                ]}
+              />
+            ) : undefined,
+        })}
       />
     </DataTableCard>
   );

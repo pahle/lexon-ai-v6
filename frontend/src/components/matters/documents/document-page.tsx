@@ -6,48 +6,23 @@
 // land on the not-found panel.
 'use client';
 
-import {
-  useContext,
-  useEffect,
-  useState,
-  type FC,
-  type FormEvent,
-} from 'react';
+import { useContext, useEffect, useState, type FC } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import {
-  DownloadIcon,
-  FileQuestionIcon,
-  PenLineIcon,
-  RotateCcwIcon,
-  TrashIcon,
-} from 'lucide-react';
-import type { DocumentDetail } from '@lexon/contracts';
+import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { LoadingState } from '@/components/states/page-states';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import {
-  ConfirmDialog,
-  RowMenu,
-  type RowMenuItem,
-} from '@/components/data-views';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
+import { documentHeaderContent } from './document-header';
+import { useDocumentActionDialogs } from './document-action-dialogs';
+import { useRouter } from 'next/navigation';
 import { DocxPending } from './docx-pending';
 import {
   loadPdfDocument,
   PdfViewer,
   type PdfDocumentHandle,
 } from './pdf-viewer';
-import { VersionList } from './version-list';
 import type { DocumentAccess } from './documents-card';
 
 export const DocumentPage: FC<{
@@ -72,19 +47,16 @@ export const DocumentPage: FC<{
     queryFn: () => client.detail(projectId, documentId),
     retry: false,
   });
-  const versions = useQuery({
-    queryKey: ['documents', projectId, documentId, 'versions'],
-    queryFn: () => client.versions(projectId, documentId),
-    enabled: detail.isSuccess,
-    retry: false,
-  });
 
   const setHeader = useContext(ShellHeaderContext);
-  const [renaming, setRenaming] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
-  const [renamePending, setRenamePending] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deletePending, setDeletePending] = useState(false);
+  const router = useRouter();
+  const actionDialogs = useDocumentActionDialogs({
+    client,
+    projectId,
+    documentId,
+    displayName: detail.data?.displayName ?? '',
+    onRenamed: () => void detail.refetch(),
+  });
 
   const document = detail.data;
   const current = document?.currentVersion ?? null;
@@ -96,85 +68,22 @@ export const DocumentPage: FC<{
   // cleared on unmount or when the document identity changes.
   useEffect(() => {
     if (!document || !matter) return;
-    const doc: DocumentDetail = document;
-    const ready = current !== null && current.status === 'ready';
-    const download = () => {
-      if (!current) return;
-      window.open(
-        client.downloadUrl(projectId, documentId, current.versionNumber),
-        '_blank',
-        'noopener',
-      );
-    };
-    const items: RowMenuItem[] = [];
-    if (ready)
-      items.push({ label: 'Download', icon: DownloadIcon, onSelect: download });
-    if (current !== null && current.status === 'failed' && canMutate)
-      items.push({
-        label: 'Retry',
-        icon: RotateCcwIcon,
-        onSelect: () => {
-          void client
-            .retry(projectId, documentId, {})
-            .then(() => detail.refetch());
-        },
-      });
-    if (canMutate)
-      items.push({
-        label: 'Rename',
-        icon: PenLineIcon,
-        onSelect: () => {
-          setRenameValue(doc.displayName);
-          setRenaming(true);
-        },
-      });
-    const canDelete =
-      access === 'owner' ||
-      (access === 'editor' &&
-        userId !== undefined &&
-        doc.uploadedByUserId === userId);
-    if (canDelete)
-      items.push({
-        label: 'Delete',
-        icon: TrashIcon,
-        destructive: true,
-        separatorBefore: true,
-        onSelect: () => setDeleting(true),
-      });
     setHeader(
-      <>
-        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-          <Link
-            href={`/matters/${projectId}`}
-            className="border-border text-foreground hover:bg-accent inline-flex max-w-[130px] flex-none items-center gap-1.5 truncate rounded-full border px-2.5 py-[3px] text-[13px] no-underline md:max-w-[300px]"
-          >
-            <span className="truncate">{matter.name}</span>
-          </Link>
-          <span aria-hidden="true" className="text-muted-foreground flex-none">
-            ›
-          </span>
-          <h1 className="text-foreground min-w-0 flex-1 truncate">
-            {doc.displayName}
-          </h1>
-          <span className="flex flex-none items-center gap-2">
-            {ready && (
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                aria-label="Download document"
-                onClick={download}
-              >
-                <DownloadIcon className="size-4" aria-hidden />
-              </Button>
-            )}
-            {items.length > 0 && (
-              <RowMenu items={items} label={`Actions for ${doc.displayName}`} />
-            )}
-          </span>
-        </div>
-      </>,
+      documentHeaderContent({
+        client,
+        projectId,
+        documentId,
+        document,
+        matterName: matter.name,
+        access,
+        userId,
+        current,
+        onRename: actionDialogs.openRename,
+        onDelete: actionDialogs.openDelete,
+        onRetried: () => detail.refetch(),
+        onVersions: () =>
+          router.push(`/matters/${projectId}/documents/${documentId}/versions`),
+      }),
     );
     return () => setHeader(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,87 +158,7 @@ export const DocumentPage: FC<{
             : 'This version is still processing — the preview appears when it is ready.'}
         </p>
       )}
-      {versions.data && (
-        <VersionList
-          versions={versions.data.items}
-          currentVersionId={current?.id ?? null}
-          downloadUrl={(versionNumber) =>
-            client.downloadUrl(projectId, documentId, versionNumber)
-          }
-          canDownload
-        />
-      )}
-      <Dialog
-        open={renaming}
-        onOpenChange={(next) => {
-          if (!next) setRenaming(false);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rename document</DialogTitle>
-          </DialogHeader>
-          <form
-            onSubmit={(event: FormEvent) => {
-              event.preventDefault();
-              if (renameValue.trim() === '') return;
-              setRenamePending(true);
-              void client
-                .rename(projectId, documentId, {
-                  displayName: renameValue.trim(),
-                })
-                .then(() => {
-                  setRenaming(false);
-                  void detail.refetch();
-                })
-                .finally(() => setRenamePending(false));
-            }}
-          >
-            <Field>
-              <FieldLabel htmlFor="document-rename-input">Name</FieldLabel>
-              <Input
-                id="document-rename-input"
-                value={renameValue}
-                onChange={(event) => setRenameValue(event.target.value)}
-                disabled={renamePending}
-              />
-            </Field>
-            <DialogFooter className="mt-4">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setRenaming(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={renamePending}>
-                Rename
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(false);
-        }}
-        title="Delete this document?"
-        description={`“${document.displayName}” and all its versions will be permanently deleted. This cannot be undone.`}
-        confirmLabel="Delete document"
-        icon={TrashIcon}
-        destructive
-        pending={deletePending}
-        onConfirm={() => {
-          setDeletePending(true);
-          void client
-            .delete(projectId, documentId)
-            .then(() => {
-              window.location.href = `/matters/${projectId}`;
-            })
-            .finally(() => setDeletePending(false));
-        }}
-      />
+      {actionDialogs.dialogs}
     </div>
   );
 };

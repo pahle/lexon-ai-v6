@@ -2,6 +2,7 @@
 // ready PDFs, the DOCX "Preview arrives with conversion" placeholder with
 // Download, the versions table with the current version tagged, and the
 // not-found panel for deleted or inaccessible documents.
+import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -10,6 +11,10 @@ import { DocumentPage } from '../src/components/matters/documents/document-page'
 import type { DocumentsApi } from '../src/lib/documents-api';
 import { render, settle, settleUntil } from './render';
 import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const documentId = '22222222-2222-4222-8222-222222222222';
@@ -129,38 +134,6 @@ it('renders the DOCX preview-unavailable panel with a download action', async ()
   await view.unmount();
 });
 
-it('renders the versions table with the current version tagged', async () => {
-  const v1 = version({
-    versionNumber: 1,
-    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  });
-  const v2 = version({
-    versionNumber: 2,
-    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-    lowTextPages: [2, 4, 5],
-  });
-  const client = clientWith(detail(v2), {
-    items: [v2, v1],
-    pageInfo: { nextCursor: null },
-  });
-  const view = await render(
-    tree(
-      <DocumentPage
-        client={client}
-        projectId={projectId}
-        documentId={documentId}
-        loadDocument={fakeLoader()}
-      />,
-    ),
-  );
-  await settleUntil(() => /current/i.test(view.container.textContent ?? ''));
-  const text = view.container.textContent!;
-  expect(text).toMatch(/v2/);
-  expect(text).toMatch(/v1/);
-  expect(text).toMatch(/current/i);
-  await view.unmount();
-});
-
 it('renders the low-text notice for scanned pages', async () => {
   const scanned = version({ lowTextPages: [2, 4, 5] });
   const client = clientWith(detail(scanned), {
@@ -215,9 +188,9 @@ it('shows the document name in the shell-header title', async () => {
     matter: { name: 'Matter', access: 'owner' },
     userId: uploaderId,
   });
-  await settleUntil(() =>
-    (view.container.textContent ?? '').includes('Versions'),
-  );
+  // The versions table moved to the versions view — the viewer canvas is
+  // the page-readiness signal here.
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
   const head = await header();
   await settle();
   expect(head.container.textContent).toContain('contract.pdf');
@@ -267,9 +240,9 @@ it('registers the r19 breadcrumb: matter chip link, separator, document title', 
     matter: { name: 'PT Sinar Abadi — wanprestasi', access: 'owner' },
     userId: uploaderId,
   });
-  await settleUntil(() =>
-    (view.container.textContent ?? '').includes('Versions'),
-  );
+  // The versions table moved to the versions view — the viewer canvas is
+  // the page-readiness signal here.
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
   const head = await header();
   await settle();
   const chip = head.container.querySelector(
@@ -290,9 +263,9 @@ it('header actions carry the Download document button and an overflow menu', asy
     matter: { name: 'Matter', access: 'owner' },
     userId: uploaderId,
   });
-  await settleUntil(() =>
-    (view.container.textContent ?? '').includes('Versions'),
-  );
+  // The versions table moved to the versions view — the viewer canvas is
+  // the page-readiness signal here.
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
   const head = await header();
   await settle();
   const download = head.container.querySelector(
@@ -313,9 +286,9 @@ it('the viewer header menu offers no mutating items; the owner sees Rename and D
     matter: { name: 'Matter', access: 'viewer' },
     userId: 'someone-else',
   });
-  await settleUntil(() =>
-    (view.container.textContent ?? '').includes('Versions'),
-  );
+  // The versions table moved to the versions view — the viewer canvas is
+  // the page-readiness signal here.
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
   const head = await header();
   await settle();
   const trigger = head.container.querySelector('button[aria-haspopup="menu"]')!;
@@ -328,6 +301,35 @@ it('the viewer header menu offers no mutating items; the owner sees Rename and D
   );
   expect(items).not.toContain('Rename');
   expect(items).not.toContain('Delete');
+  await view.unmount();
+  await head.unmount();
+});
+
+it('the overflow menu carries a Versions entry and no inline versions table renders', async () => {
+  const v1 = version({});
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'PT Sinar Abadi', access: 'owner' },
+    userId: uploaderId,
+  });
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
+  // The versions table moved to the versions view — no inline table here.
+  expect(view.container.textContent).not.toContain('Uploaded by');
+  const head = await header();
+  await settle();
+  const menu = [...head.container.querySelectorAll('button')].find((el) =>
+    el.getAttribute('aria-label')?.includes('Actions for'),
+  ) as HTMLElement;
+  expect(menu, 'overflow menu button').toBeTruthy();
+  act(() => menu.click());
+  await settle();
+  const versionsItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (el) => el.textContent?.includes('Versions'),
+  );
+  expect(versionsItem, 'Versions entry in the overflow menu').toBeTruthy();
   await view.unmount();
   await head.unmount();
 });

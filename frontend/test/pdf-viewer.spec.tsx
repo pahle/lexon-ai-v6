@@ -186,3 +186,54 @@ it('navigation controls carry accessible names', async () => {
   }
   await view.unmount();
 });
+
+it('fit-width computes the scale from the container width and the page width', async () => {
+  // The honest fit-width: page natural width 612, container 306 → scale 0.5
+  // (never the hardcoded 1.5 stub).
+  const doc = fakeDocument(3);
+  doc.pageSize = vi.fn(async () => ({ width: 600, height: 800 }));
+  const view = await render(
+    <PdfViewer document={doc} initialPage={1} initialZoom="fit-width" />,
+  );
+  const scroll =
+    view.container.querySelector('[data-slot="pdf-scroll"]') ??
+    view.container.querySelector('canvas')!.parentElement!;
+  Object.defineProperty(scroll, 'clientWidth', {
+    value: 332,
+    configurable: true,
+  });
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  await settleUntil(() => {
+    const canvas = view.container.querySelector('canvas');
+    return canvas?.dataset.scale === '0.5';
+  });
+  const canvas = view.container.querySelector('canvas')!;
+  expect(Number(canvas.dataset.scale)).toBeCloseTo(0.5, 2);
+});
+
+it('mobile viewports default to fit-width, desktop to 100%', async () => {
+  const doc = fakeDocument(2);
+  doc.pageSize = vi.fn(async () => ({ width: 612, height: 792 }));
+  const mobile = await render(
+    <PdfViewer document={doc} initialPage={1} isMobile />,
+  );
+  await settleUntil(
+    () => mobile.container.querySelector('canvas')?.dataset.rendered === 'true',
+  );
+  expect(
+    toolbarButton(mobile, /fit width/i)?.getAttribute('aria-pressed'),
+  ).toBe('true');
+  const desktop = await render(
+    <PdfViewer document={doc} initialPage={1} isMobile={false} />,
+  );
+  await settleUntil(
+    () =>
+      desktop.container.querySelector('canvas')?.dataset.rendered === 'true',
+  );
+  expect(
+    toolbarButton(desktop, /fit width/i)?.getAttribute('aria-pressed'),
+  ).not.toBe('true');
+  expect(desktop.container.textContent).toContain('100%');
+});

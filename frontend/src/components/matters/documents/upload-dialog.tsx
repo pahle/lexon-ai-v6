@@ -20,7 +20,13 @@ import {
   type DragEvent,
   type FC,
 } from 'react';
-import { CircleAlertIcon, ClockIcon, FileIcon, UploadIcon } from 'lucide-react';
+import {
+  CircleAlertIcon,
+  ClockIcon,
+  FileIcon,
+  Loader2Icon,
+  UploadIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { DocumentsApi } from '@/lib/documents-api';
@@ -577,14 +583,24 @@ export const UploadDialog: FC<{
             <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button
-              type="button"
-              disabled={uploadDisabled}
-              onClick={startBatch}
-            >
-              <UploadIcon className="size-4" aria-hidden />
-              {uploading ? 'Uploading…' : 'Upload'}
-            </Button>
+            {uploading ? (
+              // DS pending pattern (LEX-DS-001): the busy action keeps its
+              // full primary colour with a 16px spinner and the busy label —
+              // never the washed-out disabled look.
+              <Button type="button" aria-disabled="true">
+                <Loader2Icon className="size-4 animate-spin" aria-hidden />
+                Uploading…
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={uploadDisabled}
+                onClick={startBatch}
+              >
+                <UploadIcon className="size-4" aria-hidden />
+                Upload
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

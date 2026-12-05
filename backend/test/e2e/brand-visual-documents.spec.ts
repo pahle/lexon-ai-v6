@@ -5,7 +5,12 @@
 // The PDF viewer canvas is real: the content route fixture serves valid
 // range-aware PDF bytes and pdfjs renders them.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { captureBrandViews } from './brand-visual-support.js';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import {
+  captureBrandViews,
+  captureSupplementaryShot,
+} from './brand-visual-support.js';
 import { descriptor } from './runtime-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import {
@@ -85,8 +90,8 @@ function documentRow(overrides: Record<string, unknown>) {
     id: DOC1,
     projectId: sinarId,
     displayName: 'Perjanjian kerja sama.pdf',
-    versionCount: 1,
-    currentVersion: versionRow({}),
+    versionCount: 2,
+    currentVersion: versionRow({ id: VER2, versionNumber: 2 }),
     uploadedByUserId: dewi.userId,
     uploadedByName: dewi.name,
     createdAt: '2026-11-20T08:30:00.000Z',
@@ -412,18 +417,15 @@ test('F7 document capture states — card, upload, viewer', async ({
   await captureBrandViews(page, 'document-versions', {
     open: async () => {
       env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}`);
-      await expect(page.locator('canvas').first()).toBeVisible({
-        timeout: 30_000,
+      // r19's versions view is a standalone page — the product matches it
+      // with a dedicated route reached from the document overflow menu.
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}/versions`);
+      await expect(page.getByText('Uploaded by')).toBeVisible({
+        timeout: 15_000,
       });
-      // r19 frames the versions card as the page content. The product
-      // renders it inline below the viewer, so scroll the card head to the
-      // viewport top — the closest honest framing of the same elements.
-      await page
-        .getByText('Versions')
-        .first()
-        .evaluate((el) => el.scrollIntoView({ block: 'start' }));
-      await expect(page.getByText(/v2|version 2/i).first()).toBeVisible();
+      await expect(
+        page.getByRole('columnheader', { name: 'Version' }),
+      ).toBeVisible();
     },
   });
 
@@ -466,6 +468,9 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(page.getByRole('alertdialog')).toContainText(
         'Perjanjian kerja sama.pdf',
       );
+      // r19 frames the dialog over a top-scrolled backing; opening it from
+      // the mobile row menu scrolled the page down to reach the row.
+      await resetBackingScroll();
     },
     close: async () => {
       await page.keyboard.press('Escape');
@@ -642,4 +647,52 @@ test('F7 document capture states — card, upload, viewer', async ({
   });
 
   void matterList;
+  // Round-2 supplementary evidence (non-gating): the mobile documents card
+  // is below the fold in both prototype and product, so the gating captures
+  // never frame it. These pairs — app and prototype, mobile light + dark —
+  // scroll the Documents card into view so the owner can judge the mobile
+  // list. They are written next to the review captures and never indexed.
+  const prototypeHtml = resolve(
+    'docs/design/f4.1-prototype/source/prototype.html',
+  );
+  for (const state of ['empty', 'processing', 'ready'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      // App side, scrolled to the documents card.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate((dark) => {
+        const root = document.documentElement;
+        root.classList.toggle('dark', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      }, theme === 'dark');
+      env.state = state;
+      await openMatter();
+      await page
+        .getByRole('heading', { name: 'Documents' })
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => document.fonts.ready);
+      await captureSupplementaryShot(
+        page,
+        `matter-documents-${state}-mobile-${theme}-app.png`,
+      );
+      // Prototype side, same scroll framing.
+      const proto = await page.context().newPage();
+      await proto.setViewportSize({ width: 390, height: 844 });
+      await proto.goto(
+        `${pathToFileURL(prototypeHtml).href}?shot=1&m=1${theme === 'dark' ? '&theme=dark' : ''}#matter-documents-${state}`,
+      );
+      await proto.evaluate(() => document.fonts.ready);
+      await proto.waitForTimeout(400);
+      await proto
+        .getByText('Documents', { exact: false })
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+        .catch(() => undefined);
+      await captureSupplementaryShot(
+        proto,
+        `matter-documents-${state}-mobile-${theme}-prototype.png`,
+      );
+      await proto.close();
+    }
+  }
 });
