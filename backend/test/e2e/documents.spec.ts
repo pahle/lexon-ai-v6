@@ -256,13 +256,12 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
     'true',
   );
   await expect(
-    page.getByRole('button', { name: 'Reset zoom to 100%' }),
+    page.getByRole('button', { name: /reset zoom to 100%/i }),
   ).toHaveText('Fit width');
   // And the geometry is honest: the rendered page fits inside the scroll
   // container — nothing is cut off.
   const widths = await page.evaluate(() => {
     const el = document.querySelector('canvas');
-    const scroller = el?.closest('div[class]');
     return {
       canvas: el?.getBoundingClientRect().width ?? 0,
       viewport: innerWidth,

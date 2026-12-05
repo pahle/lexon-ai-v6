@@ -253,7 +253,11 @@ export const PdfViewer: FC<{
         <button
           type="button"
           className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-xs tabular-nums"
-          aria-label="Reset zoom to 100%"
+          aria-label={
+            zoom === 'fit-width'
+              ? 'Fit width — reset zoom to 100%'
+              : `${zoom}% — reset zoom to 100%`
+          }
           onClick={() => setZoom(100)}
         >
           {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
