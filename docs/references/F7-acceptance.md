@@ -368,6 +368,10 @@ Verification evidence for #154 head 24a91bb2 (docs-only ledger commits over 06db
 
 Verification evidence for #155 head 939b18ad: compose-e2e (2/3) run 47320661289 job 144999300295 — exactly 2 failed / 37 passed, both failures the listed view ids at diff ratio 0.01; every other check-run green (unit-integration, compose-e2e 1/3 and 3/3, merge-e2e, changes, osv-scanner, sbom). Merged 2026-12-04T11:14:36Z as d97b0f8d.
 
+## Visual close-out — promotion and dark-pair extension (reviewer ruling 2026-12-05)
+
+Reviewer ruling 2026-12-05: the task-15 approval packet adjudicated GREEN (owner-delegated) and promoted through the `visual_mode: update` workflow (run 47571660667): 56 document captures plus the deferred `matter-owner/viewer-desktop-light` baselines. Post-promotion, `matter-owner-desktop-dark` and `matter-viewer-desktop-dark` failed at ratio 0.01 — pixel inspection showed the diff is exactly the same adjudicated documents-card integration; the dark pair had flaked green in earlier runs because the capture helper never waited for the asynchronously loading card. The reviewer verified the evidence in the shard-2 artifacts of run 47575405544 and ruled: the deferral named only the light pair purely because dark happened to flake green; the extension is the same adjudication, not new visual approval. The dark pair was therefore promoted with the same update-run bytes, and the capture helper now waits for the documents card content before capturing (capture-machine fix, no visual approval needed).
+
 ## Task 13 — audit and negative security evidence (branch f7-t13-audit-negative)
 
 Audit emitters added beyond the pre-existing five (uploaded, upload_refused, downloaded, renamed, deleted):

@@ -4007,7 +4007,7 @@
     },
     "matter-owner-desktop-dark": {
       "path": "review/matter-owner-desktop-dark.png",
-      "sha256": "c751c5bed3eedbc17aee371e83e671ad32112158530c9a946b253a8a7cbf43bd",
+      "sha256": "6a9ff0b436ec89c1cdc12f70d1849bb1fc83bead7b438dd7749b638563e1f2f1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4063,7 +4063,7 @@
     },
     "matter-viewer-desktop-dark": {
       "path": "review/matter-viewer-desktop-dark.png",
-      "sha256": "09ad179e2dbad7bd326026c573a3b23201963eb0fcac77656249db071e2bc545",
+      "sha256": "2265a5a01aa3f6c164165151989de14ffc2599754cb2b5ef97ad73814710bfb0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
