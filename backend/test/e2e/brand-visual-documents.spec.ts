@@ -49,9 +49,7 @@ function capturePdf(
 ): Buffer {
   const n = pages.length;
   const fontId = 2 * n + 3;
-  const streams = pages.map(
-    (line) => `BT /F1 12 Tf 72 720 Td (${line}) Tj ET`,
-  );
+  const streams = pages.map((line) => `BT /F1 12 Tf 72 720 Td (${line}) Tj ET`);
   const kids = pages.map((_, i) => `${3 + i} 0 R`).join(' ');
   const objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
@@ -61,8 +59,7 @@ function capturePdf(
         `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 ${fontId} 0 R>>>>/Contents ${n + 3 + i} 0 R>>`,
     ),
     ...streams.map(
-      (stream) =>
-        `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+      (stream) => `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
     ),
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
   ];
