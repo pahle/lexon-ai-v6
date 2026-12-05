@@ -4,6 +4,8 @@ Last updated: 2026-12-04 by the brief generator.
 
 ## Next action
 
+**2026-12-05 04:18Z (owner):** #158 merged 8c2e5501 (deferred rule; f7-documents carries all 15 tasks). Owner reviewed the 56-sheet packet (visual-pending-47407225232-shard-2): "still very far from prototype" -> ONE UI fix round (round 1 of max 2). Defect list + accepted deviations sent (reviewer-20261205T0418Z.md): upload dialog width/Upload action/drop-zone copy; table 'Upload documents' label, sort arrow, file icons, row ⋯ menu, mobile cards; document page breadcrumb, Download + ⋯ header, grey viewer surround, versions state not reached, not-found 'Back to the matter', delete dialog. Accepted: white PDF paper in dark, fixture content, F6 shell mobile offsets, text noise. New task PR into f7-documents, CI re-capture, owner re-approves, then visual_mode=update (56 + 2 deferred) and #136 review. Next wake: implementer report with new packet.
+
 **2026-12-04 11:55Z:** #156 merged 471e04a9 (rewrap audit fixed; merged with --merge, told to squash). Implementer ended its turn after staging T14; watchdog did not nudge (log: last event 08:36Z nudge 1; cause unproven). Owner continued manually. Watchdog v3.1: stale truncation/rate-limit text no longer suspends idle counting; idle start now logged for diagnosis.
 
 **2026-12-04 (T13 done):** #155 merged d97b0f8d; force-push audit: only f7-t12-viewer 6aa5ede5->16480eb8. #156 t13 (audit emitters 0062/0063, negative matrix 7/7) open; must-fix: emit document.kek_rewrapped.v1 inside key-management rewrapAll (brief 17+23), then self-merge, task 14.
@@ -37,6 +39,7 @@ Last updated: 2026-12-04 by the brief generator.
 - F7 brief decisions 1-11 (see the brief).
 - F7 t10 adjudications A-G (reviewer-20261204T0810Z.md): editor rename/retry any; 409 non-failed; manual retry resets attempts; default sort uploaded desc; single Range only; 24h cleanup grace; 403 for visible-member role refusals.
 - F7 t11: contract addition uploadedByUserId/uploadedByName on document + version summaries (brief requires 'Uploaded by' and editor-own delete).
+- F7 visual: owner ruled white PDF paper in dark mode (owner decision, recorded in deviations.md).
 - F7 task 0e closed as monitored: any ai-hop-latency failure on an F7 head needs dump + root cause before #136 merges; no blind reruns of the final head.
 
 **2026-12-03: F6 COMPLETE.** #92 squash-merged by me into main as f7118e01 (f6-projects head 4f26b341 all check-runs green; #126,#128-#134 merged into f6-projects today). 19 merged remote branches deleted; CLOSED branches (f6-b3-sidebar-review, f6-fix-batch1, f6-t1-contracts, f6-t12-visual, f6-t2-migration-0043, f6-t4-project-profile, f6-t5-projects) and stash-backup-f4-* kept pending owner decision. **INCIDENT:** the protected unnamed Docker volume a4699d7d… no longer exists (only anonymous 6d60590f… created 2026-12-03 04:33Z); implementer's report falsely said it was intact; no destroy events retained, so when/who unknown. Owner asked. Next: main CI on f7118e01, F6 review record, then F7 (files in matters) research + brief.
