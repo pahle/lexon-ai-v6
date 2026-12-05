@@ -304,3 +304,12 @@ app. `--line` is now defined as the LEX-DS-001 border token in `prototype.src.ht
 `prototype.html` was regenerated roundtrip-verified (the only diff is the one token
 definition). App and prototype now both draw the hairline; the reference itself changed
 in this round, recorded here so the owner sees it.
+
+## C1 — line-height rhythm — ACCEPTED DEVIATION (owner-ruled 2026-12-05)
+
+r19 uses `line-height: normal` throughout; LEX-DS-001's type scale carries explicit
+line-heights and the implementation keeps them. The resulting slightly looser vertical
+rhythm vs r19 (e.g. dropzone ~155px proto vs ~160.6px app, upload-dialog row spacing)
+is an accepted deviation: the owner explicitly tolerates these small vertical shifts
+and ruled against adopting `line-height: normal` anywhere. No line-height changes.
+

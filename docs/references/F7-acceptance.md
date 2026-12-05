@@ -463,3 +463,10 @@ Honest residuals carried forward:
 - Rate-limit accumulation across local iteration required valkey flushes; CI runs once and is unaffected. The signin account bucket override is documented in e2e.mjs.
 - The 429/dup-click iteration artifacts are test-infrastructure facts, not product bugs; each was verified against the live stack before classification.
 - `document-upload-empty` fixture fidelity (empty backing) fixed after the first local capture — canonical CI captures carry the correction.
+
+## Owner ruling 2026-12-05 — C1 line-heights accepted
+
+Owner ruled: keep LEX-DS-001 line-heights; do not adopt r19's `line-height: normal`.
+The slightly looser vertical rhythm vs r19 is an accepted deviation (owner explicitly
+tolerates small vertical shifts). Closes both open DS conflicts from round 3.
+
