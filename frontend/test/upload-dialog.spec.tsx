@@ -488,3 +488,64 @@ it('the picker input accepts only pdf and docx and is keyboard reachable', async
     document.body.querySelector<HTMLInputElement>('input[type="file"]');
   expect(input?.getAttribute('accept')).toBe('.pdf,.docx');
 });
+
+it('a close and reopen after completion resets the machine — the next batch completes again', async () => {
+  const uploader = vi.fn(async () => undefined);
+  const client = clientSpy();
+  const onComplete = vi.fn();
+  let open = true;
+  const view = await render(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open={open}
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => onComplete.mock.calls.length === 1);
+  // The parent closes on completion, then the user reopens for the next
+  // batch — the machine must start clean: no stale entries, completion
+  // re-armed.
+  await view.rerender(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open={false}
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  await settle();
+  await view.rerender(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  await settle();
+  expect(document.body.textContent).not.toContain('alpha.pdf');
+  dropFiles([pdfFile('beta.pdf', 1024)]);
+  await settleUntil(() => /beta\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => onComplete.mock.calls.length === 2);
+  expect(onComplete).toHaveBeenCalledTimes(2);
+});

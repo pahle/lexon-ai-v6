@@ -364,28 +364,47 @@ export const UploadDialog: FC<{
     entriesRef.current = entries;
   }, [entries]);
 
+  // The parent closes the dialog on completion — a controlled close never
+  // fires the dialog's onOpenChange, so close() and its reset never run.
+  // Without this reset `finished` stays latched and stale done entries pile
+  // up: the next batch can never complete (the completion effect early-
+  // returns on the latched flag) and the dialog never closes again.
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpenRef.current) reset();
+    wasOpenRef.current = open;
+  }, [open, reset]);
+
   // Completion detection is state-driven: nothing queued or in flight, at
   // least one entry done, no error — the batch is complete and the parent
   // closes the dialog. Refused-only batches never started a session and
   // must not fire onComplete; entries still queued (added mid-upload and
-  // not yet committed) keep the dialog open.
+  // not yet committed) keep the dialog open. The fired latch re-arms as
+  // soon as anything is queued or in flight again, so a second batch in
+  // the same open dialog completes too.
+  const completionFiredRef = useRef(false);
   useEffect(() => {
-    if (!open || finished || entries.length === 0) return;
+    if (!open || entries.length === 0) return;
     const inFlight = entries.some(
       (entry) => entry.state === 'uploading' || entry.state === 'completing',
     );
     const pending = entries.some(
       (entry) => entry.state === 'queued' || entry.state === 'choice',
     );
-    if (inFlight || pending) return;
+    if (inFlight || pending) {
+      completionFiredRef.current = false;
+      return;
+    }
+    if (completionFiredRef.current) return;
     if (
       entries.some((entry) => entry.state === 'done') &&
       !entries.some((entry) => entry.state === 'error')
     ) {
+      completionFiredRef.current = true;
       setFinished(true);
       onComplete?.();
     }
-  }, [entries, open, finished, onComplete]);
+  }, [entries, open, onComplete]);
 
   const onDrop = useCallback(
     (event: DragEvent) => {

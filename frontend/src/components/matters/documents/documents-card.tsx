@@ -283,6 +283,13 @@ export const DocumentsCard: FC<{
           </Button>
         ) : undefined
       }
+      footer={
+        rows.length > 0 ? (
+          <div className="border-border text-muted-foreground border-t px-5 py-2 text-xs">
+            {rows.length} {rows.length === 1 ? 'document' : 'documents'}
+          </div>
+        ) : undefined
+      }
     >
       {empty ? (
         <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
@@ -330,6 +337,12 @@ export const DocumentsCard: FC<{
                 status={row.currentVersion.status}
                 stage={row.currentVersion.stage}
                 reasonCode={row.currentVersion.reasonCode}
+              />
+            ) : undefined,
+            trailing: canMutate ? (
+              <RowMenu
+                items={menuItems(row)}
+                label={`Actions for ${row.displayName}`}
               />
             ) : undefined,
           })}

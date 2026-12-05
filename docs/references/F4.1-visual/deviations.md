@@ -6,6 +6,18 @@ Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture
 
 **Dark-mode pdf pages — owner ruling 2026-12-04: WHITE PAPER.** Pdf pages render as the original document (pdf.js default) inside the dark viewer chrome; there is no inversion feature. The prototype r19 dark-themed pages were an idealization — the prototype correction lands as a separate docs PR by the reviewer. No code change. This ruling covers the dark-theme divergence component of `document-pdf-viewer`, `document-pdf-low-text`, and `document-versions` dark variants (d-dark, m-dark); the per-variant acceptances land with the visual packet adjudication.
 
+## F7 document states (visual fix round 1, 2026-12-05) — pre-accepted deviation classes
+
+The owner ruled the first document packet "still very far from the prototype" and ordered one fix round (two at most). For the re-captured packet the owner pre-accepted these classes — everything else must match prototype r19 element by element:
+
+1. **Dark-mode pdf pages stay white** (owner ruling 2026-12-04, recorded above).
+2. **Fixture content**: real fixture PDFs, file names, and page text differ from the prototype's placeholder content (the fixture PDF renders its real pages, not r19's drawn scan lines).
+3. **DOCX document page**: shows its version list where r19 draws only the preview-unavailable placeholder, because the implementation renders the versions card on every document page and r19 has no equivalent drawing.
+4. **Small mobile shell offsets in F6-owned areas** (sidebar/topbar) outside the document surface.
+5. **Text anti-aliasing / font-rasterization noise.**
+
+Additional implementation-truth notes for the packet review: uploads are sequential by design (bounded memory), so `document-upload-progress` honestly shows one bar in flight with the remaining rows queued where r19 idealizes two concurrent bars; the upload batch is committed with the footer Upload action (r19's footer implies manual start — rows sit Queued under an active Upload button in the duplicate and refusals drawings, which no auto-start renders honestly).
+
 ## Comparison deviations (round 4)
 
 Variants over the 1.5% gate that the owner accepted (`scripts/visual-compare-prototype.mjs --gate` skips the listed rows). Variant: `d` desktop, `m` mobile, `-dark` dark.
