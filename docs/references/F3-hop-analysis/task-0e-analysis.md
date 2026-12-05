@@ -76,3 +76,53 @@ Prevention, two independent reinforcements:
    does not yet consult it.
    Detection backstop either way: a periodic sweep surfacing non-terminal runs
    whose current step has no live lease and no in-flight delivery.
+
+## BREAKTHROUGH 2026-12-05 — root cause confirmed empirically
+
+Reproduced locally with repository-level tracing (`hop-p4-51.log`). Decisive
+evidence for outbox `9b7d73ac-437f-44d4-9751-66a01a99b946`:
+
+- single execution, outcome sequence `['noop']`, run pristine
+  (`queued`/v1/seq1), step `pending` with no lease at probe time
+- trace: `claim({sequence:1,expectedVersion:1})->null` then
+  `find({sequence:1})->null` — the step row was **invisible at execution
+  time** although it existed. `steps.find` has no semantic filtering, so the
+  null can only be RLS invisibility.
+- payload values correct — payload corruption eliminated; userId proven
+  matching (`outbox.user_id === run.initiating_user_id`, envelope populated).
+
+### Mechanism
+
+`ai_steps` SELECT visibility for runs with non-empty
+`resolved_config.resourceIds` requires a committed `app.chat_runs` row
+(`ai_steps_access_read` RESTRICTIVE, 0043). The hop harness diverges from the
+production topology it claims to mirror: production `ChatService.send` uses
+`runService.startWithin(tx, …)` + `chats.associateAnswer(tx, …)` in ONE
+transaction, so the outbox row only becomes visible after the binding
+commits. The harness instead calls `runService.start` (own transaction:
+run+step+outbox commit) and binds `chat_runs` in a SECOND transaction
+afterwards. The already-running dispatcher claims the outbox row within
+milliseconds; when the worker's execution transaction snapshots before the
+binding transaction commits, both the run-guarded step lock and
+`steps.find` see nothing. The coordinator falls through claim→null,
+find→null to the terminal `return { kind: 'noop' }`, the BullMQ job
+completes, and the run strands permanently (no watchdog, no successor job).
+
+Explains every observed fact: pristine probe state (rows are all correct
+once everything commits), single noop, intermittency (the binding usually
+wins the race — it is one fast insert versus the dispatcher poll + BullMQ
+handoff pipeline), sample-0 clustering (cold first iteration widens the
+window), and clean worker logs (no error path is ever taken).
+
+### Fix design (two parts, both required)
+
+1. **Harness topology correction** — bind atomically exactly like
+   production: one transaction covering chat insert, `startWithin`,
+   `associateAnswer`. This removes the test-side race.
+2. **Product hardening** — the fallthrough `noop` when the run is live and
+   visible but the step is missing is never legitimate: a healthy run with
+   `next_sequence=N` implies step N exists; invisibility is always transient
+   (or corruption, which retry-at-least surfaces). Returning `busy` with a
+   retry instead of `noop` converts any future permanent silent stall into
+   a self-healing retry. This is the stall-prevention the reviewer required,
+   not just diagnostics.

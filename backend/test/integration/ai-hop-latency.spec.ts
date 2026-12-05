@@ -37,6 +37,8 @@ import {
 import { createAiHarness, measureHop } from '../setup/ai-harness.js';
 import type { RunProfile } from '../../src/modules/chat/run-contracts.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
+import { requireSession } from '../../src/infrastructure/db/tenant-session.js';
+import type { JobEnvelope } from '../../src/infrastructure/db/job-envelope.js';
 
 // Boot the file-scoped services fixture inside the hook budget, not the
 // test body's 30s: the fixture clones a database and provisions bucket/
@@ -132,6 +134,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
   );
   const claimAt = new Map<string, number>();
   const claimOutcomes = new Map<string, string[]>();
+  const repoTraces: string[] = [];
   const readyAt = new Map<string, number>();
   const waiters = new Map<string, (at: number) => void>();
   const scripts = Array.from({ length: 21 }, () => ({
@@ -176,10 +179,14 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         const ready = readyAt.get(outboxId);
         if (ready !== undefined) waiters.get(outboxId)?.(at);
       },
-      onClaimOutcome(outboxId, kind) {
+      onClaimOutcome(outboxId, kind, envelopeUserId) {
         const list = claimOutcomes.get(outboxId) ?? [];
-        list.push(kind);
+        list.push(envelopeUserId ? kind : `${kind}|envelope-user-missing`);
         claimOutcomes.set(outboxId, list);
+      },
+      onStepRepoTrace(op, input, result) {
+        repoTraces.push(`${op}(${input.slice(0, 120)})->${result}`);
+        if (repoTraces.length > 200) repoTraces.splice(0, 100);
       },
     },
     { cancelSignals: signals },
@@ -293,7 +300,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             probe
               .query(
                 `SELECT id, sent_at, claimed_at, next_attempt_at, last_error_code,
-                        claim_expires_at, attempts
+                        claim_expires_at, attempts, user_id, org_id
                  FROM ops.outbox WHERE id=$1`,
                 [outboxId],
               )
@@ -336,6 +343,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         steps: stepRows,
         claimHookSeen: claimAt.get(outboxId) ?? null,
         claimOutcomes: claimOutcomes.get(outboxId) ?? [],
+        repoTraces: repoTraces.slice(-40),
         bullmq: {
           present: job !== null,
           state: jobState,
@@ -511,5 +519,80 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     await producer.close();
     await signals.close();
     await ai.close();
+  }
+});
+
+// f3 task 0e: deterministic reproduction of the binding-race window. A run
+// whose chat_runs binding is not yet committed is exactly what the worker
+// snapshot sees when it executes inside the race window. The coordinator
+// must NOT silently noop — that strands the run permanently. It must defer
+// (busy) so the delivery retries once the binding commits.
+test('coordinator defers instead of stranding a run whose binding is not yet visible', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const tenant = ai.tenants[0]!;
+  const allowlist = ModelAllowlistSchema.parse(
+    JSON.parse(
+      readFileSync(
+        new URL('../../config/model-allowlist.json', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+  const scripts = [
+    {
+      events: [
+        { type: 'text' as const, text: 'ok' },
+        {
+          type: 'usage' as const,
+          usage: { inputTokens: 20, outputTokens: 1 },
+        },
+      ],
+    },
+  ];
+  const authorization = new RunAuthorizationService();
+  const database = ai.database as TenantDatabase;
+  const harness = await createAiHarness(
+    {
+      database,
+      capacity: ai.capacity as AiCapacityRepository,
+      capacityConfig: ai.capacityConfig,
+      allowlist,
+      authorization,
+      close: async () => undefined,
+    },
+    { profiles: [profile], contexts: [], tools: [] },
+    createScriptedModelGateway(scripts),
+  );
+  try {
+    const outcome = await actorScope(tenant, authorization, async (actor) => {
+      const chatId = randomUUID();
+      await database.withTenant(actor, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'INSERT INTO app.chats(id,org_id,owner_user_id) VALUES($1,$2,$3)',
+          [chatId, actor.orgId, actor.userId],
+        );
+      });
+      // Race-window reproduction: the run is created with resourceIds naming
+      // the chat but the chat_runs binding NEVER commits — the exact database
+      // shape the worker sees when it executes before the binding transaction.
+      const run = await harness.runService.start(actor, {
+        profileId: profile.id,
+        prompt: 'binding race probe',
+        resourceIds: [chatId],
+      });
+      const job: JobEnvelope = {
+        outboxId: stepJobId(run.runId, 1),
+        type: 'run.start.v1',
+        ctx: { orgId: actor.orgId, userId: actor.userId },
+        payload: { runId: run.runId, sequence: 1, expectedVersion: 1 },
+      };
+      return harness.dispatch(job);
+    });
+    expect(outcome.kind).toBe('busy');
+  } finally {
+    await harness.close();
   }
 });
