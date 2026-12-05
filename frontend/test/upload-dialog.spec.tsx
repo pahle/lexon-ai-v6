@@ -493,7 +493,7 @@ it('a close and reopen after completion resets the machine — the next batch co
   const uploader = vi.fn(async () => undefined);
   const client = clientSpy();
   const onComplete = vi.fn();
-  let open = true;
+  const open = true;
   const view = await render(
     wrapper(
       <UploadDialog
