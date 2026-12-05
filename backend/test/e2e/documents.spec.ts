@@ -251,7 +251,7 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
   await expect(canvas).toBeVisible({ timeout: 30_000 });
   // The toolbar shows fit-width active: the toggle is pressed and the
   // readout names the mode — never the desktop-default 100%.
-  await expect(page.getByRole('button', { name: 'Fit width' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Fit width', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
