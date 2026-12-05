@@ -256,11 +256,12 @@ test('duplicate name flow: keep both and upload as new version', async ({
     await openUploadDialog(page, matter.id);
     await uploadFile(page, pdfPath);
     if (choice !== null) {
-      await expect(page.getByText(/already exists/i)).toBeVisible({
+      await expect(page.getByText(/with this name exists/i)).toBeVisible({
         timeout: 15_000,
       });
       await page.getByRole('button', { name: choice }).click({ force: true });
     }
+    await commitUpload(page);
     // Batch completion closes the dialog — that is the honest done signal.
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   };
