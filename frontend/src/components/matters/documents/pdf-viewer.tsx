@@ -58,9 +58,20 @@ export const PdfViewer: FC<{
   );
   // Zoom is either a percentage or fit-width (scale computed from the
   // container and the page's natural width — the readout names the mode).
-  const [zoom, setZoom] = useState<number | 'fit-width'>(
-    () => initialZoom ?? (isMobile ? 'fit-width' : 100),
-  );
+  // The default must be derived, never latched: useIsMobile resolves in an
+  // effect after mount, so an initializer would capture the desktop default
+  // on the first render and keep it forever. Until the user picks a zoom
+  // the mode follows the viewport; an explicit choice sticks.
+  const [zoomChoice, setZoomChoice] = useState<
+    number | 'fit-width' | undefined
+  >(initialZoom);
+  const zoom = zoomChoice ?? (isMobile ? 'fit-width' : 100);
+  const setZoom = (
+    next:
+      | number
+      | 'fit-width'
+      | ((current: number | 'fit-width') => number | 'fit-width'),
+  ) => setZoomChoice(typeof next === 'function' ? next(zoom) : next);
   const [draftPage, setDraftPage] = useState(String(pageNumber));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -242,7 +253,11 @@ export const PdfViewer: FC<{
         <button
           type="button"
           className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-xs tabular-nums"
-          aria-label="Reset zoom to 100%"
+          aria-label={
+            zoom === 'fit-width'
+              ? 'Fit width — reset zoom to 100%'
+              : `${zoom}% — reset zoom to 100%`
+          }
           onClick={() => setZoom(100)}
         >
           {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}

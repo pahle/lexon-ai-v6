@@ -222,8 +222,12 @@ it('mobile viewports default to fit-width, desktop to 100%', async () => {
   await settleUntil(
     () => mobile.container.querySelector('canvas')?.dataset.rendered === 'true',
   );
+  // The toggle is the only button carrying aria-pressed — the readout's
+  // accessible name now also contains the mode words, so match precisely.
   expect(
-    toolbarButton(mobile, /fit width/i)?.getAttribute('aria-pressed'),
+    mobile.container
+      .querySelector('button[aria-pressed]')
+      ?.getAttribute('aria-pressed'),
   ).toBe('true');
   const desktop = await render(
     <PdfViewer document={doc} initialPage={1} isMobile={false} />,
@@ -236,4 +240,25 @@ it('mobile viewports default to fit-width, desktop to 100%', async () => {
     toolbarButton(desktop, /fit width/i)?.getAttribute('aria-pressed'),
   ).not.toBe('true');
   expect(desktop.container.textContent).toContain('100%');
+});
+
+it('resolves fit-width through the real useIsMobile hook, no prop injection', async () => {
+  // Regression coverage for the production latch bug: useIsMobile resolves
+  // in an effect after mount, so a useState initializer would capture the
+  // desktop default on first render forever. No isMobile prop here — the
+  // hook is the only signal, exactly as in production.
+  const widthSpy = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+  try {
+    const doc = fakeDocument(3);
+    const rendered = await render(<PdfViewer document={doc} initialPage={1} />);
+    await settleUntil(
+      () => rendered.container.querySelector('[aria-pressed="true"]') !== null,
+    );
+    const readout = rendered.container.querySelector(
+      '[aria-label*="reset zoom to 100%"]',
+    );
+    expect(readout?.textContent).toBe('Fit width');
+  } finally {
+    widthSpy.mockRestore();
+  }
 });
