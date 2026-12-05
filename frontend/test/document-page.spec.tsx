@@ -8,7 +8,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { DocumentDetail, DocumentVersionPage } from '@lexon/contracts';
 import { DocumentPage } from '../src/components/matters/documents/document-page';
 import type { DocumentsApi } from '../src/lib/documents-api';
-import { render, settleUntil } from './render';
+import { render, settle, settleUntil } from './render';
+import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const documentId = '22222222-2222-4222-8222-222222222222';
@@ -204,25 +205,129 @@ it('renders the not-found panel when the document does not exist', async () => {
   await view.unmount();
 });
 
-it('shows the document name as the page title', async () => {
+it('shows the document name in the shell-header title', async () => {
   const v = version();
   const client = clientWith(detail(v), {
     items: [v],
     pageInfo: { nextCursor: null },
   });
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'Matter', access: 'owner' },
+    userId: uploaderId,
+  });
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Versions'),
+  );
+  const head = await header();
+  await settle();
+  expect(head.container.textContent).toContain('contract.pdf');
+  await view.unmount();
+  await head.unmount();
+});
+
+/** Captures the shell-header content the page registers, so the breadcrumb
+ * and header actions can be asserted exactly as the shell renders them. */
+async function renderWithHeader(
+  client: DocumentsApi,
+  props?: Partial<Parameters<typeof DocumentPage>[0]>,
+) {
+  let captured: import('react').ReactNode = null;
+  const setHeader = (node: import('react').ReactNode) => {
+    captured = node;
+  };
   const view = await render(
     tree(
-      <DocumentPage
-        client={client}
-        projectId={projectId}
-        documentId={documentId}
-        loadDocument={fakeLoader()}
-      />,
+      <ShellHeaderContext.Provider value={setHeader}>
+        <DocumentPage
+          client={client}
+          projectId={projectId}
+          documentId={documentId}
+          loadDocument={fakeLoader()}
+          {...props}
+        />
+      </ShellHeaderContext.Provider>,
     ),
   );
+  return {
+    view,
+    header: async () => {
+      const node = captured;
+      expect(node, 'the page registers shell-header content').toBeTruthy();
+      return render(tree(<>{node}</>));
+    },
+  };
+}
+
+it('registers the r19 breadcrumb: matter chip link, separator, document title', async () => {
+  const client = clientWith(detail(version()), {
+    items: [version()],
+    pageInfo: { nextCursor: null },
+  });
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'PT Sinar Abadi — wanprestasi', access: 'owner' },
+    userId: uploaderId,
+  });
   await settleUntil(() =>
-    (view.container.textContent ?? '').includes('contract.pdf'),
+    (view.container.textContent ?? '').includes('Versions'),
   );
-  expect(view.container.textContent).toContain('contract.pdf');
+  const head = await header();
+  await settle();
+  const chip = head.container.querySelector(
+    'a[href="/matters/11111111-1111-4111-8111-111111111111"]',
+  );
+  expect(chip, 'matter chip links back to the matter').toBeTruthy();
+  expect(chip?.textContent).toContain('PT Sinar Abadi');
+  expect(head.container.textContent).toContain('contract.pdf');
   await view.unmount();
+});
+
+it('header actions carry the Download document button and an overflow menu', async () => {
+  const client = clientWith(detail(version()), {
+    items: [version()],
+    pageInfo: { nextCursor: null },
+  });
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'Matter', access: 'owner' },
+    userId: uploaderId,
+  });
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Versions'),
+  );
+  const head = await header();
+  await settle();
+  const download = head.container.querySelector(
+    '[aria-label="Download document"]',
+  );
+  expect(download, 'Download document button renders').toBeTruthy();
+  const menu = head.container.querySelector('button[aria-haspopup="menu"]');
+  expect(menu, 'overflow menu renders').toBeTruthy();
+  await view.unmount();
+});
+
+it('the viewer header menu offers no mutating items; the owner sees Rename and Delete', async () => {
+  const client = clientWith(detail(version()), {
+    items: [version()],
+    pageInfo: { nextCursor: null },
+  });
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'Matter', access: 'viewer' },
+    userId: 'someone-else',
+  });
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Versions'),
+  );
+  const head = await header();
+  await settle();
+  const trigger = head.container.querySelector('button[aria-haspopup="menu"]')!;
+  trigger.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+  const items = [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
+    el.textContent?.trim(),
+  );
+  expect(items).not.toContain('Rename');
+  expect(items).not.toContain('Delete');
+  await view.unmount();
+  await head.unmount();
 });

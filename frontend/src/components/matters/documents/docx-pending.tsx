@@ -3,27 +3,38 @@
 'use client';
 
 import type { FC } from 'react';
+import Link from 'next/link';
 import { DownloadIcon, FileTextIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const DocxPending: FC<{
+  projectId: string;
   displayName: string;
   downloadUrl: string;
-}> = ({ displayName, downloadUrl }) => (
-  <div className="border-border bg-background flex flex-col items-center gap-3 rounded-[12px] border px-6 py-14 text-center">
-    <FileTextIcon className="text-muted-foreground size-8" aria-hidden />
-    <p className="text-sm font-medium">Preview arrives with conversion</p>
-    <p className="text-muted-foreground max-w-md text-sm">
-      “{displayName}” is a DOCX document. Inline preview arrives when the
-      conversion pipeline lands; download the file to read it now.
+}> = ({ projectId, displayName, downloadUrl }) => (
+  <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+    <FileTextIcon className="text-muted-foreground size-6" aria-hidden />
+    <h2 className="text-[17px] font-semibold">{displayName}</h2>
+    <p className="text-muted-foreground max-w-[440px] text-sm leading-relaxed">
+      DOCX preview arrives with conversion in a later release. Download the file
+      to read it — it passed the malware scan.
     </p>
-    <Button
-      type="button"
-      variant="outline"
-      onClick={() => window.open(downloadUrl, '_blank', 'noopener')}
-    >
-      <DownloadIcon className="size-4" aria-hidden />
-      Download
-    </Button>
+    <div className="mt-2 flex items-center gap-2">
+      <Button
+        type="button"
+        onClick={() => window.open(downloadUrl, '_blank', 'noopener')}
+      >
+        <DownloadIcon className="size-4" aria-hidden />
+        Download
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        nativeButton={false}
+        render={<Link href={`/matters/${projectId}`} />}
+      >
+        Back to documents
+      </Button>
+    </div>
   </div>
 );

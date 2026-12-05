@@ -1,8 +1,15 @@
 // F7 task 11 / prototype r19 — the status cell of the documents table.
-// Processing rows carry a spinner with the pipeline stage; failed rows
-// name the reason; blocked rows show the shield with "Malware detected".
+// Ready rows are green with the check, carrying a second line when pages
+// have no text; processing rows spin with the pipeline stage label;
+// failed rows name the reason with an inline Retry; blocked rows show the
+// shield with "Malware detected". Structure per r19 `.docst`/`.docsub`.
 import type { FC } from 'react';
-import { Loader2Icon, ShieldAlertIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  Loader2Icon,
+  ShieldAlertIcon,
+} from 'lucide-react';
 import type {
   DocumentReasonCode,
   DocumentStage,
@@ -10,18 +17,18 @@ import type {
 } from '@lexon/contracts';
 
 const STAGE_LABEL: Record<DocumentStage, string> = {
-  scan: 'Scanning',
+  scan: 'Scanning for malware',
   validate: 'Validating',
-  extract: 'Extracting',
-  chunk: 'Preparing',
+  extract: 'Extracting text',
+  chunk: 'Indexing',
 };
 
 const PROCESSING_LABEL: Partial<Record<DocumentVersionStatus, string>> = {
   uploaded: 'Queued',
-  scanning: 'Scanning',
+  scanning: 'Scanning for malware',
   validating: 'Validating',
-  extracting: 'Extracting',
-  chunking: 'Preparing',
+  extracting: 'Extracting text',
+  chunking: 'Indexing',
 };
 
 const REASON_LABEL: Partial<Record<DocumentReasonCode, string>> = {
@@ -34,38 +41,69 @@ const REASON_LABEL: Partial<Record<DocumentReasonCode, string>> = {
   checksum_mismatch: 'Checksum mismatch',
   scan_unavailable: 'Malware scan unavailable',
   malware_detected: 'Malware detected',
-  invalid_pdf: 'Not a valid PDF',
+  invalid_pdf: 'Invalid PDF',
   invalid_docx: 'Not a valid DOCX',
   password_protected: 'Password-protected files are not supported',
 };
+
+const cell =
+  'inline-flex flex-wrap items-center gap-1.5 text-[13px] leading-[1.3]';
+const sub = 'text-muted-foreground basis-full text-xs';
 
 export const DocumentStatus: FC<{
   status: DocumentVersionStatus;
   stage: DocumentStage | null;
   reasonCode: DocumentReasonCode | null;
-}> = ({ status, stage, reasonCode }) => {
-  if (status === 'ready') return <span className="text-foreground">Ready</span>;
+  /** Ready-with-caveat note, e.g. "No text on 3 pages" (r19 `.docsub`). */
+  note?: string;
+  /** Failed rows offer an inline Retry to members who may mutate. */
+  onRetry?: () => void;
+}> = ({ status, stage, reasonCode, note, onRetry }) => {
+  if (status === 'ready')
+    return (
+      <span className={`${cell} text-green-700 dark:text-green-500`}>
+        <CheckIcon className="size-3.5" aria-hidden />
+        Ready
+        {note !== undefined && <span className={sub}>{note}</span>}
+      </span>
+    );
   if (status === 'blocked')
     return (
-      <span className="text-destructive inline-flex items-center gap-1.5">
+      <span className={`${cell} text-destructive`}>
         <ShieldAlertIcon className="size-3.5" aria-hidden />
-        Malware detected
+        Blocked
+        <span className={sub}>Malware detected</span>
       </span>
     );
   if (status === 'failed')
     return (
-      <span className="text-destructive">
-        Failed —{' '}
-        {(reasonCode && REASON_LABEL[reasonCode]) ?? 'processing error'}
+      <span className={`${cell} text-destructive`}>
+        <CircleAlertIcon className="size-3.5" aria-hidden />
+        Failed
+        <span className={sub}>
+          {(reasonCode && REASON_LABEL[reasonCode]) ?? 'processing error'}
+          {onRetry !== undefined && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="text-foreground underline underline-offset-2"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRetry();
+                }}
+              >
+                Retry
+              </button>
+            </>
+          )}
+        </span>
       </span>
     );
   const label =
     (stage && STAGE_LABEL[stage]) ?? PROCESSING_LABEL[status] ?? 'Processing';
   return (
-    <span
-      data-status="processing"
-      className="text-muted-foreground inline-flex items-center gap-1.5"
-    >
+    <span data-status="processing" className={`${cell} text-muted-foreground`}>
       <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
       {label}
     </span>

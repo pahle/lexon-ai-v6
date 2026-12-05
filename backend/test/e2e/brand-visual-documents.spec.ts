@@ -346,6 +346,19 @@ test('F7 document capture states — card, upload, viewer', async ({
     },
   });
 
+  // The upload button sits below the mobile fold — clicking it scrolls the
+  // backing page down, while r19 frames the dialog over a top-scrolled
+  // page. The dialog itself is fixed and unaffected; reset the backing
+  // scroll for the honest element comparison.
+  const resetBackingScroll = async () => {
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      document
+        .querySelectorAll('*')
+        .forEach((el) => el.scrollTop > 0 && el.scrollTo(0, 0));
+    });
+  };
+
   await captureBrandViews(page, 'document-upload-empty', {
     open: async () => {
       // The prototype pins the empty dialog over the empty documents list
@@ -356,6 +369,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
+      await resetBackingScroll();
     },
     close: async () => {
       await page.keyboard.press('Escape');
@@ -402,6 +416,13 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(page.locator('canvas').first()).toBeVisible({
         timeout: 30_000,
       });
+      // r19 frames the versions card as the page content. The product
+      // renders it inline below the viewer, so scroll the card head to the
+      // viewport top — the closest honest framing of the same elements.
+      await page
+        .getByText('Versions')
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await expect(page.getByText(/v2|version 2/i).first()).toBeVisible();
     },
   });
@@ -483,6 +504,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
+      await resetBackingScroll();
       // The list fixture already carries "Perjanjian kerja sama.pdf" — the
       // same name through the picker surfaces the duplicate choice. The
       // object form names the upload exactly: detection is filename equality.
@@ -491,7 +513,7 @@ test('F7 document capture states — card, upload, viewer', async ({
         mimeType: 'application/pdf',
         buffer: capturePdf(),
       });
-      await expect(page.getByText(/already exists/i)).toBeVisible({
+      await expect(page.getByText(/with this name exists/i)).toBeVisible({
         timeout: 15_000,
       });
       await expect(
@@ -512,6 +534,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
+      await resetBackingScroll();
       // Refusals are terminal client-side rows — deterministic, no server
       // needed. The prototype pins two: over the 50 MB limit, wrong type.
       // Playwright rejects buffers over 50 MB — the oversized fixture goes
@@ -527,15 +550,23 @@ test('F7 document capture states — card, upload, viewer', async ({
         ]),
       );
       await writeFixture(xlsmPath, Buffer.from('PK not a document'));
+      // The prototype pins a third row that passes validation and sits
+      // Queued behind the two refusals.
+      const ktpPath = '/tmp/KTP Direksi — scan.pdf';
+      await writeFixture(
+        ktpPath,
+        Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1100 * 1024)]),
+      );
       await page
         .getByLabel('Choose files to upload')
-        .setInputFiles([bigPath, xlsmPath]);
+        .setInputFiles([bigPath, xlsmPath, ktpPath]);
+      await expect(page.getByText('Over the 50 MB file limit')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(
-        page.getByText('Over the size limit of 50 MB per file'),
+        page.getByText('Only PDF and DOCX are supported'),
       ).toBeVisible({ timeout: 15_000 });
-      await expect(
-        page.getByText('Unsupported type — PDF or DOCX only'),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('Queued').first()).toBeVisible();
     },
     close: async () => {
       await page.keyboard.press('Escape');
@@ -551,6 +582,7 @@ test('F7 document capture states — card, upload, viewer', async ({
       await expect(
         page.getByRole('dialog', { name: /upload documents/i }),
       ).toBeVisible();
+      await resetBackingScroll();
       // Freeze mid-upload: the presigned PUT never resolves, so the
       // progress bar holds mid-flight — the only deterministic way to
       // capture a transient state. The session creation hits the real API
@@ -562,10 +594,42 @@ test('F7 document capture states — card, upload, viewer', async ({
       await page.route('**/capture-stall/*', () => {
         // never fulfill — the upload hangs in progress
       });
-      const { writeFile: writeFixture } = await import('node:fs/promises');
-      const upPath = '/tmp/lexon-capture-progress.pdf';
-      await writeFixture(upPath, capturePdf());
-      await page.getByLabel('Choose files to upload').setInputFiles(upPath);
+      // r19 pins three rows — two mid-flight and one queued. Uploads are
+      // sequential by design (bounded memory), so the honest capture is one
+      // bar in flight with the rest queued behind it.
+      const { writeFile: writeFixture, mkdir } =
+        await import('node:fs/promises');
+      // Sizes pad to the r19-pinned values — the rows display the honest
+      // file size, so the fixture files carry it. Files live in a clean
+      // directory: the picker displays the basename, and a prefixed path
+      // would leak the prefix into every row.
+      const pad = (bytes: Buffer, size: number) => {
+        const out = Buffer.alloc(size);
+        bytes.copy(out);
+        return out;
+      };
+      const rows: Array<[string, Buffer]> = [
+        ['Perjanjian Jual Beli Tanah.pdf', pad(capturePdf(), 4_400_000)],
+        ['Akta Pendirian PT Sinar Abadi.docx', pad(capturePdf(), 328_000)],
+        ['Bukti transfer DP.pdf', pad(capturePdf(), 901_000)],
+      ];
+      const dir = '/tmp/lexon-capture-files';
+      await mkdir(dir, { recursive: true });
+      const paths: string[] = [];
+      for (const [name, bytes] of rows) {
+        const filePath = `${dir}/${name}`;
+        await writeFixture(filePath, bytes);
+        paths.push(filePath);
+      }
+      await page.getByLabel('Choose files to upload').setInputFiles(paths);
+      await expect(
+        page.getByText('Perjanjian Jual Beli Tanah.pdf'),
+      ).toBeVisible({ timeout: 15_000 });
+      // The batch starts on the footer commit — files only queue on drop.
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Upload', exact: true })
+        .click();
       await expect(page.getByRole('progressbar').first()).toBeVisible({
         timeout: 20_000,
       });

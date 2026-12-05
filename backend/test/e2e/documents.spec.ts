@@ -147,6 +147,15 @@ async function uploadFile(page: Page, path: string) {
   await page.getByLabel('Choose files to upload').setInputFiles(path);
 }
 
+/** The batch starts when the user commits with the footer Upload action —
+ * files only queue when dropped (r19 manual-start). */
+async function commitUpload(page: Page) {
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Upload', exact: true })
+    .click();
+}
+
 /** The dialog auto-closes when the batch completes — that close is the
  * honest completion signal (the per-row Uploaded state races it). */
 async function waitUploadDone(page: Page, fileName: string) {
@@ -181,6 +190,7 @@ test('upload PDF end-to-end: states, ready, viewer, download', async ({
   );
   await openUploadDialog(page, matter.id);
   await uploadFile(page, pdfPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'kontrak-kerjasama.pdf');
   await page.keyboard.press('Escape');
   // Processing states are visible while the worker drains — the row exists
@@ -216,6 +226,7 @@ test('DOCX upload shows the conversion-pending viewer state', async ({
   );
   await openUploadDialog(page, matter.id);
   await uploadFile(page, docxPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'surat-kuasa.docx');
   await page.keyboard.press('Escape');
   await waitForStatus(page, 'surat-kuasa.docx', /ready/i);
@@ -241,17 +252,16 @@ test('duplicate name flow: keep both and upload as new version', async ({
   );
   // The dialog auto-closes when a batch completes — each round is an honest
   // close/reopen cycle, exactly what a user experiences.
-  const round = async (
-    choice: 'Keep both' | 'Upload as new version' | null,
-  ) => {
+  const round = async (choice: 'Keep both' | 'New version' | null) => {
     await openUploadDialog(page, matter.id);
     await uploadFile(page, pdfPath);
     if (choice !== null) {
-      await expect(page.getByText(/already exists/i)).toBeVisible({
+      await expect(page.getByText(/with this name exists/i)).toBeVisible({
         timeout: 15_000,
       });
       await page.getByRole('button', { name: choice }).click({ force: true });
     }
+    await commitUpload(page);
     // Batch completion closes the dialog — that is the honest done signal.
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   };
@@ -267,7 +277,7 @@ test('duplicate name flow: keep both and upload as new version', async ({
     page.locator('tr', { hasText: 'duplicate.pdf' }).first(),
   ).toBeVisible({ timeout: 15_000 });
   // Third time — choose new version.
-  await round('Upload as new version');
+  await round('New version');
   // Two rows share the name; one of them carries v2.
   const rows = page.locator('tr', { hasText: 'duplicate.pdf' });
   await expect(rows).toHaveCount(2, { timeout: 15_000 });
@@ -283,6 +293,7 @@ test('retry after induced validation failure', async ({ page, playwright }) => {
   const brokenPath = await fixtureFile('broken-scan.pdf', brokenPdf());
   await openUploadDialog(page, matter.id);
   await uploadFile(page, brokenPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'broken-scan.pdf');
   await page.keyboard.press('Escape');
   // Validation fails terminally — the row names the failure and the row
@@ -324,6 +335,7 @@ test('blocked EICAR flow: blocked status, no open path', async ({
   const eicarPath = await fixtureFile('eicar-test.docx', Buffer.from(eicarZip));
   await openUploadDialog(page, matter.id);
   await uploadFile(page, eicarPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'eicar-test.docx');
   await waitForStatus(page, 'eicar-test.docx', /malware detected/i, 180_000);
   const row = page.locator('tr', { hasText: 'eicar-test.docx' });
@@ -346,6 +358,7 @@ test('delete with confirmation naming the file', async ({
   );
   await openUploadDialog(page, matter.id);
   await uploadFile(page, pdfPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'to-delete.pdf');
   await page.keyboard.press('Escape');
   const row = page.locator('tr', { hasText: 'to-delete.pdf' });
@@ -374,6 +387,7 @@ test('viewer role: no upload action, no row menus', async ({
   );
   await openUploadDialog(page, matter.id);
   await uploadFile(page, pdfPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'viewer-role.pdf');
   await page.keyboard.press('Escape');
   await waitForStatus(page, 'viewer-role.pdf', /ready/i);
@@ -462,6 +476,7 @@ test('keyboard-only: upload, view, rename without the mouse', async ({
   // File picking needs the OS dialog — the one honest mouse-free exception
   // is setInputFiles itself, which simulates the picker result.
   await uploadFile(page, pdfPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'keyboard-flow.pdf');
   await page.keyboard.press('Escape');
   await waitForStatus(page, 'keyboard-flow.pdf', /ready/i);
@@ -506,6 +521,7 @@ test('axe: documents card, upload dialog, and viewer pass', async ({
   // Scan 1: the open upload dialog.
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await uploadFile(page, pdfPath);
+  await commitUpload(page);
   await waitUploadDone(page, 'axe-flow.pdf');
   await page.keyboard.press('Escape');
   // Scan 2: the populated documents card on the matter page.

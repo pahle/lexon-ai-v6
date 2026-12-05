@@ -13,9 +13,9 @@ import {
   ChevronLastIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CircleAlertIcon,
   ZoomInIcon,
   ZoomOutIcon,
-  MoveHorizontalIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -109,9 +109,9 @@ export const PdfViewer: FC<{
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col">
       <div
-        className="border-border bg-background flex items-center gap-1 rounded-[10px] border px-2 py-1.5"
+        className="border-border flex flex-wrap items-center gap-1 border-b px-4 py-2"
         role="toolbar"
         aria-label="PDF navigation"
       >
@@ -155,7 +155,7 @@ export const PdfViewer: FC<{
             onBlur={() => setDraftPage(String(pageNumber))}
             className="border-border bg-background h-7 w-12 rounded-md border px-1.5 text-center text-xs tabular-nums"
           />
-          of {doc.pageCount}
+          / {doc.pageCount}
         </span>
         <Button
           type="button"
@@ -187,9 +187,14 @@ export const PdfViewer: FC<{
         >
           <ZoomOutIcon className="size-4" aria-hidden />
         </Button>
-        <span className="text-muted-foreground min-w-12 text-center text-xs tabular-nums">
+        <button
+          type="button"
+          className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-xs tabular-nums"
+          aria-label="Reset zoom to 100%"
+          onClick={() => setZoom(100)}
+        >
           {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
-        </span>
+        </button>
         <Button
           type="button"
           size="icon"
@@ -202,28 +207,33 @@ export const PdfViewer: FC<{
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          variant="outline"
           aria-label="Fit width"
+          aria-pressed={zoom === 'fit-width'}
           onClick={() => setZoom('fit-width')}
         >
-          <MoveHorizontalIcon className="size-4" aria-hidden />
           Fit width
         </Button>
       </div>
       {lowTextPages.length > 0 && (
-        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <div className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]">
+          <CircleAlertIcon className="size-3.5" aria-hidden />
           No text on {lowTextPages.length}{' '}
-          {lowTextPages.length === 1 ? 'page' : 'pages'} — scanned images can be
-          viewed but not searched yet.
-        </p>
+          {lowTextPages.length === 1 ? 'page' : 'pages'} of this document —
+          scanned pages are not searchable yet. OCR arrives in a later release.
+        </div>
       )}
       <div
-        className="border-border bg-muted/30 overflow-auto rounded-[10px] border p-4"
+        className="bg-muted/40 flex flex-1 items-start justify-center overflow-auto px-4 pt-5 pb-8"
         tabIndex={0}
         role="region"
         aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
       >
-        <canvas ref={canvasRef} aria-label={`Page ${pageNumber}`} />
+        <canvas
+          ref={canvasRef}
+          aria-label={`Page ${pageNumber}`}
+          className="border-border border bg-white shadow-sm"
+        />
       </div>
     </div>
   );

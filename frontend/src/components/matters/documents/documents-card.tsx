@@ -9,6 +9,8 @@
 import { useState, type FC, type FormEvent } from 'react';
 import {
   DownloadIcon,
+  FileIcon,
+  FileTextIcon,
   ExternalLinkIcon,
   PenLineIcon,
   RotateCcwIcon,
@@ -48,11 +50,18 @@ function formatSize(bytes: number): string {
 
 function formatUploaded(iso: string): string {
   const date = new Date(iso);
-  return date.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const now = new Date();
+  const startOfDay = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dayDelta = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+  if (dayDelta === 0)
+    return date.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  if (dayDelta === 1) return 'Yesterday';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function mediaLabel(mediaType: string): string {
@@ -145,12 +154,25 @@ export const DocumentsCard: FC<{
     {
       key: 'name',
       header: 'Name',
-      cell: (row) => row.displayName,
+      cell: (row) => (
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+            {row.currentVersion?.mediaType ===
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? (
+              <FileTextIcon className="size-3.5" aria-hidden />
+            ) : (
+              <FileIcon className="size-3.5" aria-hidden />
+            )}
+          </span>
+          <span className="truncate font-medium">{row.displayName}</span>
+        </span>
+      ),
       wrap: true,
     },
     {
       key: 'type',
       header: 'Type',
+      width: '84px',
       cell: (row) =>
         row.currentVersion ? mediaLabel(row.currentVersion.mediaType) : '—',
       muted: true,
@@ -158,7 +180,7 @@ export const DocumentsCard: FC<{
     {
       key: 'size',
       header: 'Size',
-      numeric: true,
+      width: '86px',
       cell: (row) =>
         row.currentVersion ? formatSize(row.currentVersion.sizeBytes) : '—',
       muted: true,
@@ -166,12 +188,15 @@ export const DocumentsCard: FC<{
     {
       key: 'uploadedBy',
       header: 'Uploaded by',
+      width: '128px',
       cell: (row) => row.uploadedByName ?? 'Former member',
       muted: true,
     },
     {
       key: 'uploaded',
       header: 'Uploaded',
+      width: '104px',
+      sortable: true,
       cell: (row) =>
         row.currentVersion ? formatUploaded(row.currentVersion.createdAt) : '—',
       muted: true,
@@ -179,20 +204,44 @@ export const DocumentsCard: FC<{
     {
       key: 'version',
       header: 'Version',
-      numeric: true,
+      width: '76px',
       cell: (row) =>
-        row.currentVersion ? `v${row.currentVersion.versionNumber}` : '—',
+        row.currentVersion ? (
+          <span className="bg-muted inline-flex h-5 items-center rounded px-1.5 text-xs font-medium">
+            v{row.currentVersion.versionNumber}
+          </span>
+        ) : (
+          '—'
+        ),
       muted: true,
     },
     {
       key: 'status',
       header: 'Status',
+      width: '180px',
       cell: (row) =>
         row.currentVersion ? (
           <DocumentStatus
             status={row.currentVersion.status}
             stage={row.currentVersion.stage}
             reasonCode={row.currentVersion.reasonCode}
+            {...(row.currentVersion.status === 'ready' &&
+            row.currentVersion.lowTextPages.length > 0
+              ? {
+                  note: `No text on ${row.currentVersion.lowTextPages.length} ${
+                    row.currentVersion.lowTextPages.length === 1
+                      ? 'page'
+                      : 'pages'
+                  }`,
+                }
+              : {})}
+            {...(row.currentVersion.status === 'failed' && canMutate
+              ? {
+                  onRetry: () => {
+                    void client.retry(projectId, row.id, {}).then(invalidate);
+                  },
+                }
+              : {})}
           />
         ) : (
           <span className="text-muted-foreground">No version yet</span>
@@ -230,22 +279,74 @@ export const DocumentsCard: FC<{
             onClick={() => setUploadOpen(true)}
           >
             <UploadIcon className="size-3.5" aria-hidden />
-            Upload
+            Upload documents
           </Button>
+        ) : undefined
+      }
+      footer={
+        rows.length > 0 ? (
+          <div className="border-border text-muted-foreground border-t px-5 py-2 text-xs">
+            {rows.length} {rows.length === 1 ? 'document' : 'documents'}
+          </div>
         ) : undefined
       }
     >
       {empty ? (
-        <div className="text-muted-foreground px-5 py-10 text-center text-sm">
-          <p className="font-medium">No documents yet</p>
-          <p className="mx-auto mt-1 max-w-md">
-            Upload PDF or DOCX files to ask questions grounded in them. Every
-            file passes a malware scan before it becomes searchable, so the
-            first upload can take a moment to appear as ready.
+        <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+            <FileIcon className="size-4" aria-hidden />
+          </span>
+          <p className="text-sm font-medium">No documents yet</p>
+          <p className="text-muted-foreground max-w-md text-sm">
+            Upload PDF or DOCX files — contracts, evidence, reference — to keep
+            them with this matter. Lexon scans every file for malware before
+            anyone can open it.
           </p>
+          {canMutate && (
+            <Button
+              type="button"
+              className="mt-2"
+              onClick={() => setUploadOpen(true)}
+            >
+              <UploadIcon className="size-4" aria-hidden />
+              Upload documents
+            </Button>
+          )}
         </div>
       ) : (
-        <DataTable columns={columns} rows={rows} getRowId={(row) => row.id} />
+        <DataTable
+          columns={columns}
+          rows={rows}
+          getRowId={(row) => row.id}
+          sort={{ key: 'uploaded', direction: 'descending' }}
+          mobileRow={(row) => ({
+            lead: (
+              <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                <FileIcon className="size-3.5" aria-hidden />
+              </span>
+            ),
+            title: <span className="font-medium">{row.displayName}</span>,
+            sub: row.currentVersion
+              ? `${mediaLabel(row.currentVersion.mediaType)} · ${formatSize(row.currentVersion.sizeBytes)}`
+              : undefined,
+            meta: row.currentVersion
+              ? `${row.uploadedByName ?? 'Former member'} · ${formatUploaded(row.currentVersion.createdAt)} · v${row.currentVersion.versionNumber}`
+              : undefined,
+            badge: row.currentVersion ? (
+              <DocumentStatus
+                status={row.currentVersion.status}
+                stage={row.currentVersion.stage}
+                reasonCode={row.currentVersion.reasonCode}
+              />
+            ) : undefined,
+            trailing: canMutate ? (
+              <RowMenu
+                items={menuItems(row)}
+                label={`Actions for ${row.displayName}`}
+              />
+            ) : undefined,
+          })}
+        />
       )}
       <Dialog
         open={renaming !== null}
@@ -305,7 +406,7 @@ export const DocumentsCard: FC<{
         title="Delete this document?"
         description={
           deleting
-            ? `“${deleting.displayName}” will be permanently deleted for everyone in this matter. This cannot be undone.`
+            ? `“${deleting.displayName}” and all its versions will be permanently deleted. This cannot be undone.`
             : ''
         }
         confirmLabel="Delete document"
@@ -332,6 +433,12 @@ export const DocumentsCard: FC<{
         documents={rows.map((row) => ({
           id: row.id,
           displayName: row.displayName,
+          ...(row.currentVersion
+            ? {
+                versionNumber: row.currentVersion.versionNumber,
+                status: row.currentVersion.status,
+              }
+            : {}),
         }))}
         onComplete={() => {
           invalidate();

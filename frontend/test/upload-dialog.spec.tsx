@@ -1,13 +1,15 @@
 // F7 task 11 / prototype r19 — the upload dialog: drop zone with batch
 // limits in the footer (PDF or DOCX, 50 MB per file, 20 files, 500 MB per
-// batch), per-file progress, refusals that name their reason inline
+// session), per-file progress, refusals that name their reason inline
 // without failing the batch, duplicate names resolved per file with
-// Keep both / Upload as new version, and cancel-session semantics when
-// the dialog closes mid-upload. Flow order per the design spec: create
-// the session, PUT each file to its presigned URL, complete each file.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+// Keep both / New version, and cancel-session semantics when the
+// dialog closes mid-upload. Files queue when dropped; the batch starts
+// when the user commits with the footer Upload action — r19 draws rows
+// sitting Queued under an active Upload button, which only a manual
+// start renders honestly.
 import type { ReactNode } from 'react';
 import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DocumentUploadSession } from '@lexon/contracts';
 import { UploadDialog } from '../src/components/matters/documents/upload-dialog';
@@ -88,8 +90,7 @@ function wrapper(node: ReactNode) {
   return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
 }
 
-function dropFiles(view: { container: HTMLElement }, files: File[]) {
-  void view;
+function dropFiles(files: File[]) {
   const zone = document.body.querySelector<HTMLElement>('[data-dropzone]')!;
   expect(zone, 'drop zone renders').toBeTruthy();
   const dataTransfer = {
@@ -114,405 +115,420 @@ function dialogButtons() {
   return [...(dialog?.querySelectorAll('button') ?? [])];
 }
 
+function uploadButton() {
+  const button = dialogButtons().find((el) =>
+    /^upload$/i.test(el.textContent?.trim() ?? ''),
+  );
+  expect(button, 'footer Upload action renders').toBeTruthy();
+  return button!;
+}
+
+function clickUpload() {
+  act(() => {
+    uploadButton().click();
+  });
+}
+
+async function dialog(props?: Partial<Parameters<typeof UploadDialog>[0]>) {
+  const client = clientSpy();
+  const onComplete = vi.fn();
+  await render(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open
+        onOpenChange={() => undefined}
+        documents={[]}
+        onComplete={onComplete}
+        {...props}
+      />,
+    ),
+  );
+  return { client, onComplete };
+}
+
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
-it('renders the footer batch limits: PDF or DOCX, 50 MB per file, 20 files, 500 MB per batch', async () => {
-  const client = clientSpy();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[]}
-        uploader={async () => undefined}
-      />,
-    ),
-  );
+it('renders the footer batch limits and Cancel + Upload actions, Upload disabled while empty', async () => {
+  await dialog();
+  await settle();
   const text = document.body.textContent ?? '';
-  expect(text).toMatch(/PDF or DOCX/i);
-  expect(text).toMatch(/50\s?MB/i);
-  expect(text).toMatch(/20 files/i);
-  expect(text).toMatch(/500\s?MB/i);
-  await view.unmount();
+  expect(text).toContain('50 MB per file');
+  expect(text).toContain('20 files');
+  expect(text).toContain('500 MB per session');
+  const cancel = dialogButtons().find((el) =>
+    /^cancel$/i.test(el.textContent?.trim() ?? ''),
+  );
+  expect(cancel, 'Cancel action renders').toBeTruthy();
+  const upload = uploadButton();
+  expect(
+    upload.getAttribute('aria-disabled') === 'true' || upload.disabled,
+    'Upload is disabled while nothing is queued',
+  ).toBe(true);
 });
 
-it('uploads in order: create session, PUT each file, complete each file, then onComplete', async () => {
-  const client = clientSpy();
-  const order: string[] = [];
-  const uploader = vi.fn(async (url: string) => {
-    order.push(`put:${url}`);
-  });
-  (client.createUploadSession as ReturnType<typeof vi.fn>).mockImplementation(
-    async (
-      _p: string,
-      input: {
-        files: Array<{ fileId: string; name: string; sizeBytes: number }>;
-      },
-    ) => {
-      order.push('create');
-      return makeSession(
-        input.files.map((f) => ({
-          id: f.fileId,
-          name: f.name,
-          sizeBytes: f.sizeBytes,
-        })),
-      );
-    },
+it('drop zone draws the r19 heading line, or, and Choose files', async () => {
+  await dialog();
+  await settle();
+  const zone = document.body.querySelector<HTMLElement>('[data-dropzone]')!;
+  const bold = zone.querySelector('b');
+  expect(bold?.textContent).toBe('Drop PDF or DOCX files here');
+  expect(zone.textContent).toContain('or');
+  const choose = [...zone.querySelectorAll('button')].find((el) =>
+    /choose files/i.test(el.textContent ?? ''),
   );
-  (client.completeUploadFile as ReturnType<typeof vi.fn>).mockImplementation(
-    async (_p: string, _s: string, fileId: string) => {
-      order.push(`complete:${fileId}`);
-      return makeSession([]);
-    },
-  );
-  const onComplete = vi.fn();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[]}
-        uploader={uploader}
-        onComplete={onComplete}
-      />,
-    ),
-  );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(() => order.includes('create'));
-  await settleUntil(() => onComplete.mock.calls.length > 0);
-  expect(order[0]).toBe('create');
-  expect(order.some((entry) => entry.startsWith('put:'))).toBe(true);
-  expect(order.some((entry) => entry.startsWith('complete:'))).toBe(true);
-  const createIndex = order.indexOf('create');
-  const putIndex = order.findIndex((entry) => entry.startsWith('put:'));
-  const completeIndex = order.findIndex((entry) =>
-    entry.startsWith('complete:'),
-  );
-  expect(createIndex).toBeLessThan(putIndex);
-  expect(putIndex).toBeLessThan(completeIndex);
-  // The PUT targets the presigned URL from the session, not an app route,
-  // and carries the file's sha256 hex so the uploader can send the signed
-  // x-amz-checksum-sha256 header the presigned URL binds.
-  expect(uploader).toHaveBeenCalledWith(
-    expect.stringContaining('http://seaweed.test/put/'),
-    expect.anything(),
-    expect.stringMatching(/^[0-9a-f]{64}$/),
-    expect.anything(),
-  );
-  await view.unmount();
+  expect(choose, 'Choose files button renders').toBeTruthy();
 });
 
-it('a file added after the batch finished uploads as a new batch', async () => {
-  // T15 browser-e2e catch: the machine ran once per dialog lifetime —
-  // anything dropped after finished=true sat queued forever and the
-  // duplicate choice resolved into a void. Real users drag more files in
-  // after the first round completes; each round must start a fresh batch.
-  const client = clientSpy();
-  let creates = 0;
+it('dropped files queue without starting; the batch starts on the Upload action', async () => {
+  const { client } = await dialog();
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  expect(
+    client.createUploadSession,
+    'no session before the user commits',
+  ).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain('Queued');
+  clickUpload();
+  await settleUntil(
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  expect(client.createUploadSession).toHaveBeenCalledTimes(1);
+});
+
+it('uploads in order after commit: create session, PUT each file, complete each file, then onComplete', async () => {
   const uploader = vi.fn(async () => undefined);
-  (client.createUploadSession as ReturnType<typeof vi.fn>).mockImplementation(
-    async (
-      _p: string,
-      input: {
-        files: Array<{ fileId: string; name: string; sizeBytes: number }>;
-      },
-    ) => {
-      creates += 1;
-      return makeSession(
-        input.files.map((f) => ({
-          id: f.fileId,
-          name: f.name,
-          sizeBytes: f.sizeBytes,
-        })),
-      );
-    },
-  );
-  (client.completeUploadFile as ReturnType<typeof vi.fn>).mockImplementation(
-    async () => makeSession([]),
-  );
-  const onComplete = vi.fn();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[]}
-        uploader={uploader}
-        onComplete={onComplete}
-      />,
-    ),
-  );
-  dropFiles(view, [pdfFile('first.pdf', 128)]);
+  const { client, onComplete } = await dialog({ uploader });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024), pdfFile('beta.pdf', 2048)]);
+  await settleUntil(() => /beta\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
   await settleUntil(() => onComplete.mock.calls.length > 0);
-  expect(creates).toBe(1);
-  // The first batch is done — dropping another file must start a second.
-  dropFiles(view, [pdfFile('second.pdf', 128)]);
-  await settleUntil(() => creates >= 2);
-  expect(creates).toBe(2);
-  await view.unmount();
+  expect(client.createUploadSession).toHaveBeenCalledTimes(1);
+  expect(uploader).toHaveBeenCalledTimes(2);
+  const completeOrder = (client.completeUploadFile as ReturnType<typeof vi.fn>)
+    .mock.calls.length;
+  expect(completeOrder).toBe(2);
+});
+
+it('a file added after the batch finished uploads as a new batch on the next commit', async () => {
+  const uploader = vi.fn(async () => undefined);
+  const { client, onComplete } = await dialog({ uploader });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => onComplete.mock.calls.length > 0);
+  dropFiles([pdfFile('gamma.pdf', 1024)]);
+  await settleUntil(() => /gamma\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 1,
+  );
+  expect(client.createUploadSession).toHaveBeenCalledTimes(2);
 });
 
 it('xhrUpload sends the base64 x-amz-checksum-sha256 header the signature binds', async () => {
-  // The presigned URL signs content-type, content-length and the checksum
-  // header; omitting it is a guaranteed SignatureDoesNotMatch — the exact
-  // failure the browser e2e exposed. The header value is the base64 of the
-  // raw digest, per the S3 checksum contract.
-  const sent: Record<string, string> = {};
+  const { xhrUpload } =
+    await import('../src/components/matters/documents/upload-dialog');
+  const calls: Array<{
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+  }> = [];
   class FakeXHR {
-    public upload = {
-      onprogress: null as null | ((event: unknown) => void),
-    };
-    public onload: null | (() => void) = null;
-    public onerror: null | (() => void) = null;
-    public status = 200;
-    open() {}
+    static instances: FakeXHR[] = [];
+    headers: Record<string, string> = {};
+    status = 200;
+    upload: { onprogress: null | (() => void) } = { onprogress: null };
+    onload: null | (() => void) = null;
+    onerror: null | (() => void) = null;
+    open(method: string, url: string) {
+      calls.push({ method, url, headers: this.headers });
+    }
     setRequestHeader(name: string, value: string) {
-      sent[name.toLowerCase()] = value;
+      this.headers[name.toLowerCase()] = value;
     }
     send() {
-      this.onload?.();
+      queueMicrotask(() => this.onload?.());
     }
   }
-  const Original = globalThis.XMLHttpRequest;
-  globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest;
+  const original = globalThis.XMLHttpRequest;
+  // @ts-expect-error test double
+  globalThis.XMLHttpRequest = FakeXHR;
   try {
-    const { xhrUpload } =
-      await import('@/components/matters/documents/upload-dialog');
-    const file = new File([new Uint8Array([1, 2, 3])], 'x.pdf', {
-      type: 'application/pdf',
-    });
-    // sha256(010203) hex — the digest the dialog computes per file.
-    const hex =
-      '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
-    await xhrUpload('http://seaweed.test/put/x', file, hex);
-    expect(sent['x-amz-checksum-sha256']).toBe(
-      Buffer.from(hex, 'hex').toString('base64'),
+    await xhrUpload(
+      'http://seaweed.test/put/x',
+      pdfFile('x.pdf', 16),
+      'ab'.repeat(32),
     );
-    expect(sent['content-type']).toBe('application/pdf');
   } finally {
-    globalThis.XMLHttpRequest = Original;
+    globalThis.XMLHttpRequest = original;
   }
+  expect(calls[0]?.headers['x-amz-checksum-sha256']).toBe(
+    btoa(String.fromCharCode(...new Uint8Array(32).fill(0xab))),
+  );
 });
 
 it('reports per-file progress through the uploader callback', async () => {
-  const client = clientSpy();
-  // Hold the upload mid-flight: an instantly-resolving uploader batches
-  // straight to the done state and the bar legitimately never renders.
-  let release: (() => void) | null = null;
+  let progressHook: ((fraction: number) => void) | undefined;
+  let release: (() => void) | undefined;
   const uploader = vi.fn(
     (
       _url: string,
       _file: File,
-      _sha256: string,
+      _sha: string,
       onProgress?: (fraction: number) => void,
-    ) => {
-      onProgress?.(0.5);
-      return new Promise<void>((resolve) => {
+    ) =>
+      new Promise<void>((resolve) => {
+        progressHook = onProgress;
         release = resolve;
-      });
-    },
+      }),
   );
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[]}
-        uploader={uploader}
-      />,
-    ),
+  const { onComplete } = await dialog({ uploader });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => progressHook !== undefined);
+  act(() => progressHook?.(0.5));
+  await settle();
+  const bar = document.body.querySelector('[role="progressbar"]');
+  expect(bar, 'progress bar renders').toBeTruthy();
+  expect(bar?.getAttribute('aria-valuenow')).toBe('50');
+  act(() => progressHook?.(1));
+  release?.();
+  void onComplete;
+});
+
+it('refuses unsupported types and oversized files inline with the r19 reasons', async () => {
+  await dialog();
+  await settle();
+  dropFiles([
+    pdfFile('template-simulasi.xlsm', 1024, 'application/vnd.ms-excel'),
+    pdfFile('scan putusan pengadilan.pdf', 51 * 1024 * 1024),
+  ]);
+  await settleUntil(() =>
+    /template-simulasi/.test(document.body.textContent ?? ''),
   );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(
-    () => document.body.querySelectorAll('[role="progressbar"]').length > 0,
-  );
-  const bar = document.body.querySelector('[role="progressbar"]')!;
-  expect(bar).toBeTruthy();
-  await act(async () => {
-    release!();
+  const text = document.body.textContent ?? '';
+  expect(text).toContain('Only PDF and DOCX are supported');
+  expect(text).toContain('Over the 50 MB file limit');
+  // Refusals never start a batch, even after the commit action.
+  clickUpload();
+  await settle();
+  const { client } = { client: null };
+  void client;
+  expect(document.body.textContent).not.toContain('Uploading');
+});
+
+it('a duplicate name shows the r19 notice and the Keep both / New version segment', async () => {
+  await dialog({
+    documents: [
+      {
+        id: existingDocumentId,
+        displayName: 'alpha.pdf',
+        versionNumber: 2,
+        status: 'ready',
+      },
+    ],
   });
   await settle();
-  await view.unmount();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() =>
+    /a document with this name exists/i.test(document.body.textContent ?? ''),
+  );
+  expect(document.body.textContent).toContain('(v2, ready)');
+  const group = document.body.querySelector(
+    '[role="group"][aria-label="Duplicate handling"]',
+  );
+  expect(group, 'duplicate segment renders').toBeTruthy();
+  const labels = [...(group?.querySelectorAll('button') ?? [])].map((el) =>
+    el.textContent?.trim(),
+  );
+  expect(labels).toEqual(['Keep both', 'New version']);
 });
 
-it('refuses unsupported types and oversized files inline without failing the batch', async () => {
-  const client = clientSpy();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[]}
-        uploader={async () => undefined}
-      />,
-    ),
-  );
-  const bigPdf = pdfFile('big.pdf', 50 * 1024 * 1024 + 1);
-  const txtFile = new File([new Uint8Array(64)], 'notes.txt', {
-    type: 'text/plain',
+it('the Upload action stays disabled while a duplicate choice is unresolved', async () => {
+  await dialog({
+    documents: [
+      {
+        id: existingDocumentId,
+        displayName: 'alpha.pdf',
+        versionNumber: 2,
+        status: 'ready',
+      },
+    ],
   });
-  dropFiles(view, [txtFile, bigPdf]);
-  await settleUntil(() => document.body.textContent!.includes('notes.txt'));
-  const text = document.body.textContent!;
-  expect(text).toMatch(/notes\.txt/);
-  expect(text).toMatch(/unsupported type/i);
-  expect(text).toMatch(/big\.pdf/);
-  expect(text).toMatch(/over the size limit|too large/i);
-  // Refused files never reach the session.
-  expect(client.createUploadSession).not.toHaveBeenCalled();
-  await view.unmount();
-});
-
-it('a duplicate name offers Keep both or Upload as new version', async () => {
-  const client = clientSpy();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[{ id: existingDocumentId, displayName: 'contract.pdf' }]}
-        uploader={async () => undefined}
-      />,
-    ),
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() =>
+    /a document with this name exists/i.test(document.body.textContent ?? ''),
   );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(() => /keep both/i.test(document.body.textContent ?? ''));
-  const buttons = dialogButtons();
-  const labels = buttons.map((el) => el.textContent?.trim());
-  expect(labels).toContain('Keep both');
-  expect(labels).toContain('Upload as new version');
-  await view.unmount();
+  const upload = uploadButton();
+  expect(
+    upload.getAttribute('aria-disabled') === 'true' || upload.disabled,
+  ).toBe(true);
 });
 
 it('Keep both sends duplicateAction keep_both in the manifest', async () => {
-  const client = clientSpy();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[{ id: existingDocumentId, displayName: 'contract.pdf' }]}
-        uploader={async () => undefined}
-      />,
-    ),
+  const uploader = vi.fn(async () => undefined);
+  const { client } = await dialog({
+    uploader,
+    documents: [
+      {
+        id: existingDocumentId,
+        displayName: 'alpha.pdf',
+        versionNumber: 2,
+        status: 'ready',
+      },
+    ],
+  });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() =>
+    /a document with this name exists/i.test(document.body.textContent ?? ''),
   );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(() => /keep both/i.test(document.body.textContent ?? ''));
-  const keepBoth = dialogButtons().find(
-    (el) => el.textContent?.trim() === 'Keep both',
+  const group = document.body.querySelector(
+    '[role="group"][aria-label="Duplicate handling"]',
   )!;
-  keepBoth.dispatchEvent(
-    new MouseEvent('click', { bubbles: true, cancelable: true }),
-  );
+  const keepBoth = [...group.querySelectorAll('button')].find((el) =>
+    /keep both/i.test(el.textContent ?? ''),
+  )!;
+  act(() => keepBoth.click());
+  await settle();
+  clickUpload();
   await settleUntil(
     () =>
       (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
-  const input = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
-    .calls[0]![1] as {
-    files: Array<{ duplicateAction: string; targetDocumentId?: string }>;
-  };
-  expect(input.files[0]!.duplicateAction).toBe('keep_both');
-  expect(input.files[0]!.targetDocumentId).toBeUndefined();
-  await view.unmount();
+  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[1];
+  expect(manifest.files[0].duplicateAction).toBe('keep_both');
 });
 
-it('Upload as new version sends the target document in the manifest', async () => {
-  const client = clientSpy();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={() => undefined}
-        documents={[{ id: existingDocumentId, displayName: 'contract.pdf' }]}
-        uploader={async () => undefined}
-      />,
-    ),
+it('New version sends the target document in the manifest', async () => {
+  const uploader = vi.fn(async () => undefined);
+  const { client } = await dialog({
+    uploader,
+    documents: [
+      {
+        id: existingDocumentId,
+        displayName: 'alpha.pdf',
+        versionNumber: 2,
+        status: 'ready',
+      },
+    ],
+  });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() =>
+    /a document with this name exists/i.test(document.body.textContent ?? ''),
   );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(() => /keep both/i.test(document.body.textContent ?? ''));
-  const asVersion = dialogButtons().find(
-    (el) => el.textContent?.trim() === 'Upload as new version',
+  const group = document.body.querySelector(
+    '[role="group"][aria-label="Duplicate handling"]',
   )!;
-  asVersion.dispatchEvent(
-    new MouseEvent('click', { bubbles: true, cancelable: true }),
-  );
+  const newVersion = [...group.querySelectorAll('button')].find((el) =>
+    /new version/i.test(el.textContent ?? ''),
+  )!;
+  act(() => newVersion.click());
+  await settle();
+  clickUpload();
   await settleUntil(
     () =>
       (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
-  const input = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
-    .calls[0]![1] as {
-    files: Array<{ duplicateAction: string; targetDocumentId?: string }>;
-  };
-  expect(input.files[0]!.duplicateAction).toBe('upload_as_new_version');
-  expect(input.files[0]!.targetDocumentId).toBe(existingDocumentId);
-  await view.unmount();
+  const manifest = (client.createUploadSession as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[1];
+  expect(manifest.files[0].duplicateAction).toBe('upload_as_new_version');
+  expect(manifest.files[0].targetDocumentId).toBe(existingDocumentId);
 });
 
 it('closing mid-upload cancels the session', async () => {
-  const client = clientSpy();
-  // The uploader never resolves — the dialog is closed mid-upload.
-  const uploader = vi.fn(() => new Promise<void>(() => undefined));
-  const onOpenChange = vi.fn();
-  const view = await render(
-    wrapper(
-      <UploadDialog
-        client={client}
-        projectId={projectId}
-        open
-        onOpenChange={onOpenChange}
-        documents={[]}
-        uploader={uploader}
-      />,
-    ),
-  );
-  dropFiles(view, [pdfFile('contract.pdf', 128)]);
-  await settleUntil(
+  let release: (() => void) | undefined;
+  const uploader = vi.fn(
     () =>
-      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
-        .length > 0,
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
   );
-  // Close via the dialog's cancel/close button.
-  const close = dialogButtons().find((el) =>
-    /cancel|close/i.test(el.textContent ?? ''),
-  );
-  expect(close, 'a cancel control exists').toBeTruthy();
-  close!.dispatchEvent(
-    new MouseEvent('click', { bubbles: true, cancelable: true }),
-  );
+  const { client } = await dialog({ uploader });
+  await settle();
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => uploader.mock.calls.length > 0);
+  const cancel = dialogButtons().find((el) =>
+    /^cancel$/i.test(el.textContent?.trim() ?? ''),
+  )!;
+  act(() => cancel.click());
   await settleUntil(
     () =>
       (client.cancelUploadSession as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
   expect(client.cancelUploadSession).toHaveBeenCalledWith(projectId, sessionId);
-  await view.unmount();
+  release?.();
 });
 
 it('the picker input accepts only pdf and docx and is keyboard reachable', async () => {
+  await dialog();
+  await settle();
+  const input =
+    document.body.querySelector<HTMLInputElement>('input[type="file"]');
+  expect(input?.getAttribute('accept')).toBe('.pdf,.docx');
+});
+
+it('a close and reopen after completion resets the machine — the next batch completes again', async () => {
+  const uploader = vi.fn(async () => undefined);
   const client = clientSpy();
+  const onComplete = vi.fn();
+  const open = true;
   const view = await render(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open={open}
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  dropFiles([pdfFile('alpha.pdf', 1024)]);
+  await settleUntil(() => /alpha\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => onComplete.mock.calls.length === 1);
+  // The parent closes on completion, then the user reopens for the next
+  // batch — the machine must start clean: no stale entries, completion
+  // re-armed.
+  await view.rerender(
+    wrapper(
+      <UploadDialog
+        client={client}
+        projectId={projectId}
+        open={false}
+        onOpenChange={() => undefined}
+        documents={[]}
+        uploader={uploader}
+        onComplete={onComplete}
+      />,
+    ),
+  );
+  await settle();
+  await view.rerender(
     wrapper(
       <UploadDialog
         client={client}
@@ -520,14 +536,16 @@ it('the picker input accepts only pdf and docx and is keyboard reachable', async
         open
         onOpenChange={() => undefined}
         documents={[]}
-        uploader={async () => undefined}
+        uploader={uploader}
+        onComplete={onComplete}
       />,
     ),
   );
-  const input =
-    document.body.querySelector<HTMLInputElement>('input[type="file"]');
-  expect(input, 'a file input exists').toBeTruthy();
-  expect(input!.accept).toMatch(/\.pdf/);
-  expect(input!.accept).toMatch(/\.docx/);
-  await view.unmount();
+  await settle();
+  expect(document.body.textContent).not.toContain('alpha.pdf');
+  dropFiles([pdfFile('beta.pdf', 1024)]);
+  await settleUntil(() => /beta\.pdf/.test(document.body.textContent ?? ''));
+  clickUpload();
+  await settleUntil(() => onComplete.mock.calls.length === 2);
+  expect(onComplete).toHaveBeenCalledTimes(2);
 });

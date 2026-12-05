@@ -26,39 +26,27 @@ export const VersionList: FC<{
       header: 'Version',
       cell: (row) => (
         <span className="inline-flex items-center gap-2">
-          v{row.versionNumber}
+          <span className="font-medium">v{row.versionNumber}</span>
           {row.id === currentVersionId && (
-            <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-[11px]">
-              Current
+            <span className="bg-muted inline-flex h-5 items-center rounded px-1.5 text-xs font-medium">
+              current
             </span>
           )}
         </span>
       ),
     },
     {
-      key: 'size',
-      header: 'Size',
-      numeric: true,
+      key: 'uploader',
+      header: 'Uploaded by',
+      width: '150px',
       muted: true,
-      cell: (row) =>
-        row.sizeBytes < 1024 * 1024
-          ? `${(row.sizeBytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
-          : `${(row.sizeBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`,
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      cell: (row) => (
-        <DocumentStatus
-          status={row.status}
-          stage={row.stage}
-          reasonCode={row.reasonCode}
-        />
-      ),
+      cell: (row) => row.uploadedByName ?? 'Former member',
     },
     {
       key: 'uploaded',
       header: 'Uploaded',
+      width: '130px',
+      sortable: true,
       muted: true,
       cell: (row) =>
         new Date(row.createdAt).toLocaleDateString('en-GB', {
@@ -68,10 +56,26 @@ export const VersionList: FC<{
         }),
     },
     {
-      key: 'uploader',
-      header: 'Uploaded by',
+      key: 'size',
+      header: 'Size',
+      width: '90px',
       muted: true,
-      cell: (row) => row.uploadedByName ?? 'Former member',
+      cell: (row) =>
+        row.sizeBytes < 1024 * 1024
+          ? `${(row.sizeBytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
+          : `${(row.sizeBytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '170px',
+      cell: (row) => (
+        <DocumentStatus
+          status={row.status}
+          stage={row.stage}
+          reasonCode={row.reasonCode}
+        />
+      ),
     },
     {
       key: 'actions',
