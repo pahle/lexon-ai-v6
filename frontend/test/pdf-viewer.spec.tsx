@@ -195,10 +195,10 @@ it('fit-width computes the scale from the container width and the page width', a
   const view = await render(
     <PdfViewer document={doc} initialPage={1} initialZoom="fit-width" />,
   );
-  const scroll =
-    view.container.querySelector('[data-slot="pdf-scroll"]') ??
-    view.container.querySelector('canvas')!.parentElement!;
-  Object.defineProperty(scroll, 'clientWidth', {
+  // Fit-width measures the stable outer root — never the shrink-to-fit
+  // document column, whose width would circularly depend on the canvas.
+  const root = view.container.firstElementChild as HTMLElement;
+  Object.defineProperty(root, 'clientWidth', {
     value: 332,
     configurable: true,
   });
