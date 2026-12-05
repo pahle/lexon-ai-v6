@@ -4629,12 +4629,7 @@
       "previousSha256": "12567bc2f72c2e9ab46e9c87f25d1e6df82bcc8702c0b9585a79ae680169da23",
       "evidence": {
         "pixels": 0,
-        "bbox": [
-          317,
-          19,
-          380,
-          22
-        ],
+        "bbox": [317, 19, 380, 22],
         "channelThreshold": 16,
         "ciRun": "44478835835"
       },
@@ -4646,12 +4641,7 @@
       "previousSha256": "7b2d74998df381dd1762f892bb9fd9e9ed380b5eda647f9c09e49f0b1a88b91b",
       "evidence": {
         "pixels": 0,
-        "bbox": [
-          317,
-          19,
-          380,
-          22
-        ],
+        "bbox": [317, 19, 380, 22],
         "channelThreshold": 16,
         "ciRun": "44478835835"
       },
@@ -4663,12 +4653,7 @@
       "previousSha256": "87e69b05080307762f21f99b39533714f8bcb0b0da5e061dd593a2a0eb675d07",
       "evidence": {
         "pixels": 0,
-        "bbox": [
-          317,
-          19,
-          380,
-          22
-        ],
+        "bbox": [317, 19, 380, 22],
         "channelThreshold": 16,
         "ciRun": "44478835835"
       },
@@ -4680,12 +4665,7 @@
       "previousSha256": "89c0ce2ee169d6c542ac995f8d4669592fe715165a2721770767d58320c172db",
       "evidence": {
         "pixels": 4,
-        "bbox": [
-          368,
-          261,
-          369,
-          297
-        ],
+        "bbox": [368, 261, 369, 297],
         "channelThreshold": 16,
         "maxChannelDelta": 15,
         "ciRun": "44726618821"
