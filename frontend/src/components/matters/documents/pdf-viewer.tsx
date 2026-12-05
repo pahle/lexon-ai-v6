@@ -18,6 +18,7 @@ import {
   ZoomOutIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PdfDocumentHandle {
   readonly pageCount: number;
@@ -26,6 +27,9 @@ export interface PdfDocumentHandle {
     canvas: HTMLCanvasElement,
     scale: number,
   ): Promise<void>;
+  /** Natural page dimensions at scale 1 — fit-width divides the container
+   * width by this width. Optional: without it fit-width falls back to 100%. */
+  pageSize?(pageNumber: number): Promise<{ width: number; height: number }>;
   destroy(): Promise<void>;
 }
 
@@ -35,20 +39,68 @@ export const PdfViewer: FC<{
   document: PdfDocumentHandle;
   initialPage?: number;
   lowTextPages?: readonly number[];
-}> = ({ document: doc, initialPage = 1, lowTextPages = [] }) => {
+  /** Explicit initial zoom — defaults to fit-width on mobile viewports and
+   * 100% on desktop, matching the prototype's per-form-factor default. */
+  initialZoom?: number | 'fit-width';
+  /** Test seam for the viewport width decision. */
+  isMobile?: boolean;
+}> = ({
+  document: doc,
+  initialPage = 1,
+  lowTextPages = [],
+  initialZoom,
+  isMobile: isMobileProp,
+}) => {
+  const isMobileHook = useIsMobile();
+  const isMobile = isMobileProp ?? isMobileHook;
   const [pageNumber, setPageNumber] = useState(
     Math.min(Math.max(1, initialPage), doc.pageCount),
   );
   // Zoom is either a percentage or fit-width (scale computed from the
-  // container once rendered — the readout names the mode).
-  const [zoom, setZoom] = useState<number | 'fit-width'>(100);
+  // container and the page's natural width — the readout names the mode).
+  const [zoom, setZoom] = useState<number | 'fit-width'>(
+    () => initialZoom ?? (isMobile ? 'fit-width' : 100),
+  );
   const [draftPage, setDraftPage] = useState(String(pageNumber));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [pageWidth, setPageWidth] = useState(0);
 
   useEffect(() => {
     setDraftPage(String(pageNumber));
   }, [pageNumber]);
-  const scale = zoom === 'fit-width' ? 1.5 : zoom / 100;
+
+  // The fit-width scale is honest geometry: container width divided by the
+  // page's natural width (the horizontal padding is part of the layout, so
+  // subtract it). Unmeasurable environments fall back to 100%.
+  useEffect(() => {
+    const measure = () => {
+      const el = scrollRef.current;
+      if (el) setContainerWidth(Math.max(0, el.clientWidth - 32));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  useEffect(() => {
+    if (!doc.pageSize) return;
+    let cancelled = false;
+    void doc.pageSize(pageNumber).then((size) => {
+      if (!cancelled) setPageWidth(size.width);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc, pageNumber]);
+
+  const scale =
+    zoom === 'fit-width'
+      ? containerWidth > 0 && pageWidth > 0
+        ? containerWidth / pageWidth
+        : 1
+      : zoom / 100;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -224,6 +276,8 @@ export const PdfViewer: FC<{
         </div>
       )}
       <div
+        ref={scrollRef}
+        data-slot="pdf-scroll"
         className="bg-muted/40 flex flex-1 items-start justify-center overflow-auto px-4 pt-5 pb-8"
         tabIndex={0}
         role="region"
@@ -248,6 +302,11 @@ export async function loadPdfDocument(src: string): Promise<PdfDocumentHandle> {
   const pdf = await loadingTask.promise;
   return {
     pageCount: pdf.numPages,
+    async pageSize(pageNumber) {
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 1 });
+      return { width: viewport.width, height: viewport.height };
+    },
     async renderPage(pageNumber, canvas, scale) {
       const page = await pdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale });
