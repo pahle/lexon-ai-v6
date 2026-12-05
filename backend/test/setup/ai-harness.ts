@@ -71,6 +71,9 @@ export async function createAiHarness(
   gateway: ModelGateway,
   instrumentation?: {
     onStepClaim(outboxId: string, at: number): void;
+    // f3 task 0e: every claim outcome, not just claimed — the silent-stall
+    // investigation needs the full outcome sequence per delivery.
+    onClaimOutcome?(outboxId: string, kind: string): void;
   },
   options: {
     cancelSignals?: CancelSignals;
@@ -88,6 +91,7 @@ export async function createAiHarness(
   const coordinator: StepCoordinator = new (class extends StepCoordinator {
     override async claim(job: JobEnvelope) {
       const result = await super.claim(job);
+      instrumentation?.onClaimOutcome?.(job.outboxId, result.kind);
       if (result.kind === 'claimed')
         instrumentation?.onStepClaim(job.outboxId, performance.now());
       return result;

@@ -131,6 +131,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     ),
   );
   const claimAt = new Map<string, number>();
+  const claimOutcomes = new Map<string, string[]>();
   const readyAt = new Map<string, number>();
   const waiters = new Map<string, (at: number) => void>();
   const scripts = Array.from({ length: 21 }, () => ({
@@ -174,6 +175,11 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         claimAt.set(outboxId, at);
         const ready = readyAt.get(outboxId);
         if (ready !== undefined) waiters.get(outboxId)?.(at);
+      },
+      onClaimOutcome(outboxId, kind) {
+        const list = claimOutcomes.get(outboxId) ?? [];
+        list.push(kind);
+        claimOutcomes.set(outboxId, list);
       },
     },
     { cancelSignals: signals },
@@ -256,6 +262,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
   const waitForClaimWithDiagnostics = async (
     outboxId: string,
     ready: number,
+    runId: string,
   ): Promise<number> => {
     const claim = new Promise<number>((resolve) => {
       waiters.set(outboxId, (at) => resolve(at - ready));
@@ -273,17 +280,42 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         () => null,
       );
       let outboxRow: unknown = 'probe-unavailable';
+      let runRow: unknown = 'probe-unavailable';
+      let stepRows: unknown = 'probe-unavailable';
       if (probe) {
         try {
-          outboxRow =
-            (
-              await probe.query(
+          // The discriminating evidence for f3 task 0e: if the step row is
+          // claimed the durable claim LANDED and the failure is in the
+          // harness observation path; if it is pending on a live run the
+          // worker completed the job without claiming (silent stall); if
+          // the run is cancelled the access-loss settle fired.
+          [outboxRow, runRow, stepRows] = await Promise.all([
+            probe
+              .query(
                 `SELECT id, sent_at, claimed_at, next_attempt_at, last_error_code,
                         claim_expires_at, attempts
                  FROM ops.outbox WHERE id=$1`,
                 [outboxId],
               )
-            ).rows[0] ?? null;
+              .then((r) => r.rows[0] ?? null),
+            probe
+              .query(
+                `SELECT status, run_version, next_sequence, initiating_user_id,
+                        updated_at
+                 FROM app.ai_runs WHERE id=$1`,
+                [runId],
+              )
+              .then((r) => r.rows[0] ?? null),
+            probe
+              .query(
+                `SELECT sequence, state, fence, expected_version, lease_until,
+                        updated_at
+                 FROM app.ai_steps WHERE run_id=$1
+                 ORDER BY sequence ASC LIMIT 4`,
+                [runId],
+              )
+              .then((r) => r.rows),
+          ]);
         } catch (error) {
           outboxRow = `outbox-query-failed: ${error}`;
         } finally {
@@ -300,6 +332,10 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         event: 'f3_hop_claim_never',
         outboxId,
         outbox: outboxRow,
+        run: runRow,
+        steps: stepRows,
+        claimHookSeen: claimAt.get(outboxId) ?? null,
+        claimOutcomes: claimOutcomes.get(outboxId) ?? [],
         bullmq: {
           present: job !== null,
           state: jobState,
@@ -338,7 +374,9 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             const seen = claimAt.get(outboxId);
             if (seen !== undefined) samples.push(seen - ready);
             else
-              samples.push(await waitForClaimWithDiagnostics(outboxId, ready));
+              samples.push(
+                await waitForClaimWithDiagnostics(outboxId, ready, run.runId),
+              );
             // The hop ended at the durable claim — end the run through the
             // product cancel path (scripted 'length' keeps step 1
             // non-terminal, so the cancel lands before any natural
