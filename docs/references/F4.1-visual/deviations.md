@@ -330,3 +330,10 @@ accepted by design: static HTML cannot model zoom logic, so the prototype's
 framing is not implementable intent, and the white paper is owner-ruled. The
 mobile captures correctly show the fit-width readout active with the page
 fitting the container. Presented honestly in the owner packet; no code change.
+
+## Accepted micro-deviations — reviewer-ruled 2026-12-05 (owner-delegated adjudication)
+
+- Versions view hides pagination chrome when a single page exists; r19 frames
+  the pager always, but hiding a useless pager is correct UX — accepted.
+- The upload dialog carries a close X that r19 omits — an accessibility
+  addition — accepted.

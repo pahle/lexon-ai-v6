@@ -11,6 +11,7 @@ import {
   captureBrandViews,
   captureSupplementaryShot,
 } from './brand-visual-support.js';
+import { applyTheme } from './visual-support.js';
 import { descriptor } from './runtime-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import {
@@ -32,21 +33,38 @@ const DOC2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd02';
 const DOCX1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd03';
 const VER1 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01';
 const VER2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee02';
+// The low-text state captures a divergent document explicitly: its detail
+// payload advertises the low-text pages its content bytes actually carry.
+const DOCLOW = 'dddddddd-dddd-4ddd-8ddd-dddddddddd04';
 
-/** Two-page valid PDF with enough text on page one and nearly none on page
- * two — serves both the plain viewer and the low-text capture. */
-function capturePdf(): Buffer {
-  const textLine = 'Perjanjian ini mengikat para pihak sejak ditandatangani.';
-  const stream1 = `BT /F1 12 Tf 72 720 Td (${textLine}) Tj ET`;
-  const stream2 = `BT /F1 12 Tf 72 720 Td (x) Tj ET`;
+/** Valid n-page PDF built from per-page text lines. The default — a full
+ * first page and a nearly empty second — serves the plain viewer; the
+ * low-text state extends it with a third nearly empty page so the advertised
+ * lowTextPages [2, 3] are honest for the bytes the canvas renders. */
+function capturePdf(
+  pages: readonly string[] = [
+    'Perjanjian ini mengikat para pihak sejak ditandatangani.',
+    'x',
+  ],
+): Buffer {
+  const n = pages.length;
+  const fontId = 2 * n + 3;
+  const streams = pages.map(
+    (line) => `BT /F1 12 Tf 72 720 Td (${line}) Tj ET`,
+  );
+  const kids = pages.map((_, i) => `${3 + i} 0 R`).join(' ');
   const objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>',
-    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 6 0 R>>>>/Contents 5 0 R>>`,
-    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 6 0 R>>>>/Contents 7 0 R>>`,
-    `<</Length ${stream1.length}>>\nstream\n${stream1}\nendstream`,
+    `<</Type/Pages/Kids[${kids}]/Count ${n}>>`,
+    ...pages.map(
+      (_, i) =>
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 ${fontId} 0 R>>>>/Contents ${n + 3 + i} 0 R>>`,
+    ),
+    ...streams.map(
+      (stream) =>
+        `<</Length ${stream.length}>>\nstream\n${stream}\nendstream`,
+    ),
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
-    `<</Length ${stream2.length}>>\nstream\n${stream2}\nendstream`,
   ];
   let pdf = '%PDF-1.4\n';
   const offsets: number[] = [];
@@ -104,7 +122,18 @@ function documentRow(overrides: Record<string, unknown>) {
  * surface: scanning/extracting spinners, failed with reason, blocked with
  * shield — the transient rows no live capture could freeze. */
 function listPayload(state: string) {
-  const ready1 = documentRow({});
+  // r19's list rows surface the low-text indicator ('No text on 3 pages' on
+  // the scan row) — one ready row carries it so the line is demonstrated in
+  // the gating list captures and the supplementary mobile pairs. The detail
+  // payload constructs its own rows independently, so the plain viewer is
+  // unaffected; the banner itself is demonstrated by the divergent DOCLOW.
+  const ready1 = documentRow({
+    currentVersion: versionRow({
+      id: VER2,
+      versionNumber: 2,
+      lowTextPages: [2, 3, 4],
+    }),
+  });
   const ready2 = documentRow({
     id: DOC2,
     displayName: 'Surat kuasa direksi.docx',
@@ -164,6 +193,11 @@ function listPayload(state: string) {
  * AFTER the matter fixtures so it wins route order for document paths. */
 async function installDocumentFixtures(page: Page, getState: () => string) {
   const pdf = capturePdf();
+  const lowTextPdf = capturePdf([
+    'Perjanjian ini mengikat para pihak sejak ditandatangani.',
+    'x',
+    'y',
+  ]);
   await page.route(
     /\/api\/projects\/[0-9a-f-]{36}\/documents/,
     async (route: Route) => {
@@ -181,19 +215,23 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
       // Content bytes — range-aware so pdfjs fetches exactly like the
       // production endpoint.
       if (method === 'GET' && /\/content$/.test(path)) {
+        const bytes = path.includes(DOCLOW) ? lowTextPdf : pdf;
         const range = /bytes=(\d+)-(\d*)/.exec(
           request.headers()['range'] ?? '',
         );
         if (range) {
           const start = Number(range[1]);
-          const end = range[2] ? Number(range[2]) : pdf.length - 1;
-          const slice = pdf.subarray(start, Math.min(end, pdf.length - 1) + 1);
+          const end = range[2] ? Number(range[2]) : bytes.length - 1;
+          const slice = bytes.subarray(
+            start,
+            Math.min(end, bytes.length - 1) + 1,
+          );
           return route.fulfill({
             status: 206,
             contentType: 'application/pdf',
             body: slice,
             headers: {
-              'content-range': `bytes ${start}-${start + slice.length - 1}/${pdf.length}`,
+              'content-range': `bytes ${start}-${start + slice.length - 1}/${bytes.length}`,
               'accept-ranges': 'bytes',
               'content-disposition': 'attachment; filename="capture.pdf"',
               'x-content-type-options': 'nosniff',
@@ -204,7 +242,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
         return route.fulfill({
           status: 200,
           contentType: 'application/pdf',
-          body: pdf,
+          body: bytes,
           headers: {
             'accept-ranges': 'bytes',
             'content-disposition': 'attachment; filename="capture.pdf"',
@@ -238,6 +276,20 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
           );
         // Unknown ids fall through to the real API, which answers the
         // honest 404 the not-found capture renders.
+        if (id === DOCLOW)
+          return json(
+            200,
+            documentRow({
+              id: DOCLOW,
+              displayName: 'Pemindai kontrak lama.pdf',
+              currentVersion: versionRow({
+                id: VER2,
+                versionNumber: 2,
+                pageCount: 3,
+                lowTextPages: [2, 3],
+              }),
+            }),
+          );
         if (id === DOC1 || id === DOC2) return json(200, documentRow({ id }));
         return route.continue();
       }
@@ -395,13 +447,19 @@ test('F7 document capture states — card, upload, viewer', async ({
   await captureBrandViews(page, 'document-pdf-low-text', {
     open: async () => {
       env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOC1}`);
+      // Explicit fixture divergence: DOCLOW's detail payload advertises the
+      // low-text pages its content bytes honestly carry ([2, 3] — two
+      // near-empty pages in the served pdf), so the banner renders exactly
+      // as the product behaves for a scanned document.
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCLOW}`);
       await expect(page.locator('canvas').first()).toBeVisible({
         timeout: 30_000,
       });
-      // The low-text notice appears when the versions payload advertises
-      // low-text pages — the capture routes it through the same viewer.
-      await expect(page.getByLabel('Next page')).toBeVisible();
+      await expect(
+        page.getByText('No text on 2 pages of this document', {
+          exact: false,
+        }),
+      ).toBeVisible({ timeout: 15_000 });
     },
   });
 
@@ -681,15 +739,14 @@ test('F7 document capture states — card, upload, viewer', async ({
   );
   for (const state of ['empty', 'processing', 'ready'] as const) {
     for (const theme of ['light', 'dark'] as const) {
-      // App side, scrolled to the documents card.
+      // App side, scrolled to the documents card. The theme must go through
+      // the app's own mechanism AFTER navigation — a classList toggle on the
+      // pre-navigation document is discarded by the navigation itself, which
+      // is how the light pairs captured dark mode.
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.evaluate((dark) => {
-        const root = document.documentElement;
-        root.classList.toggle('dark', dark);
-        root.style.colorScheme = dark ? 'dark' : 'light';
-      }, theme === 'dark');
       env.state = state;
       await openMatter();
+      await applyTheme(page, theme);
       await page
         .getByRole('heading', { name: 'Documents' })
         .first()
