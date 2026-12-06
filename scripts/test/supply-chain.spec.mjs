@@ -129,7 +129,7 @@ test('renovate pins and updates Docker digests, including the image manifest', (
       const at = ref.lastIndexOf(':');
       return [ref.slice(0, at), ref.slice(at + 1), digest];
     });
-  assert.equal(expected.length, 8);
+  assert.equal(expected.length, 9);
   const managers = (renovate.customManagers ?? []).filter(
     (m) =>
       m.customType === 'regex' &&
