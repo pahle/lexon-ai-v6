@@ -2439,3 +2439,109 @@ it('clears the in-flight submission flag at caller abort even when the mutation 
   expect(postInit?.signal).toBeDefined();
   expect(postInit?.signal?.aborted).toBe(true);
 });
+
+it.each([
+  {
+    kind: 'send' as const,
+    pathSuffix: '/messages',
+    request: {
+      trigger: 'submit-message' as const,
+      messageId: undefined,
+      messages: [
+        {
+          id: userId,
+          role: 'user' as const,
+          parts: [{ type: 'text' as const, text: 'abort me' }],
+        },
+      ],
+    },
+  },
+  {
+    kind: 'edit' as const,
+    pathSuffix: `/messages/${assistantId}/edit`,
+    request: {
+      trigger: 'submit-message' as const,
+      messageId: undefined,
+      messages: [
+        {
+          id: userId,
+          role: 'user' as const,
+          parts: [{ type: 'text' as const, text: 'abort my edit' }],
+          metadata: {
+            chatOperation: { type: 'edit' as const, sourceId: assistantId },
+          },
+        },
+      ],
+    },
+  },
+  {
+    kind: 'regenerate' as const,
+    pathSuffix: `/messages/${assistantId}/regenerate`,
+    request: {
+      trigger: 'regenerate-message' as const,
+      messageId: assistantId,
+      messages: [
+        {
+          id: userId,
+          role: 'user' as const,
+          parts: [{ type: 'text' as const, text: 'abort my regenerate' }],
+        },
+      ],
+    },
+  },
+])(
+  'threads the caller abort signal into the $kind mutation POST',
+  async ({ pathSuffix, request }) => {
+    const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
+    let mutationInit: RequestInit | undefined;
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith(pathSuffix)) {
+        mutationInit = init;
+        // Never settles on its own; like a real fetch it rejects when the
+        // request signal aborts.
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        });
+      }
+      return Promise.resolve(
+        new Response('', {
+          headers: { 'x-lexon-stream-recovery-result': 'snapshot' },
+        }),
+      );
+    });
+    const transport = new LexonChatTransport({
+      baseUrl: '/api',
+      chatId,
+      actorScope: 'tenant-1:user-1',
+      fetch: fetch as typeof globalThis.fetch,
+    });
+    const controller = new AbortController();
+    const pending = transport
+      .sendMessages({
+        ...request,
+        chatId,
+        abortSignal: controller.signal,
+      })
+      .then(
+        (stream) => ({ outcome: 'stream' as const, stream }),
+        (error: unknown) => ({ outcome: 'error' as const, error }),
+      );
+
+    await vi.waitFor(() => expect(mutationInit).toBeDefined());
+    // The mutation POST must carry a signal composed from the caller's — a
+    // signal-less POST would hang until the server or the timeout settles it.
+    expect(mutationInit?.signal).toBeDefined();
+    expect(mutationInit?.signal?.aborted).toBe(false);
+
+    controller.abort();
+
+    // The caller's abort must propagate into the mutation fetch machinery:
+    // the composed request signal aborts and the mutation rejects instead of
+    // hanging in the settlement window.
+    await vi.waitFor(() => expect(mutationInit?.signal?.aborted).toBe(true));
+    const settled = await pending;
+    expect(settled.outcome).toBe('error');
+  },
+);
