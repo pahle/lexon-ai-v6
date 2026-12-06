@@ -46,9 +46,11 @@ overrides:
   # GHSA-g3hv: @nestjs/cli 12.0.13 (backend devDep) resolves minimatch 11.0.5; its glob use is schematic/source enumeration at CLI time, never on the server path.
   # Guard: `pnpm why -r minimatch` resolves only 11.0.8; `pnpm --filter @lexon/backend exec nest --version` exits 0.
   '@nestjs/cli>minimatch': 11.0.8
-  # GHSA-ghv9-86vm-4v8m is allowlisted in osv-scanner.toml until 2026-12-07
-  # (Windows batch-file command injection; Lexon is Linux-only). On/after
-  # 2026-12-06 replace the allowlist entry with scoped overrides to 7.1.2.
+  # GHSA-ghv9/-m6qr/-w3gc: cross-spawn command/argument injection on Windows.
+  # Every consumer (eslint, execa 5+9, @ai-sdk/mcp, @modelcontextprotocol/client)
+  # accepts ^7.x; 7.1.2 published 2026-11-29 passes the 7-day rule on 2026-12-06.
+  # Guard: `pnpm why -r cross-spawn` resolves only 7.1.2; `pnpm --filter @lexon/frontend exec eslint --version` exits 0.
+  'cross-spawn': 7.1.2
   # GHSA-67mh: @esbuild-kit/core-utils 3.3.2 (@esbuild-kit/esm-loader via drizzle-kit 0.31.11) pins esbuild ~0.18.20.
   # Guard: `pnpm --filter @lexon/backend exec drizzle-kit check` exits 0 with unchanged output.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
