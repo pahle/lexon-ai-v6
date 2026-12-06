@@ -331,6 +331,11 @@ New and revised states carry distinguishing DOM markers (`data-ocr-progress`,
   the pages-not-read state — the notice names unreadable pages with an editor
   Retry OCR action; `document-docx-preview-unavailable` becomes the failed-rendition
   state with corrected copy and a Retry preview action.
+- **Zoom adjudication (approved 2026-12-06)**: the zoom percentage and the page width
+  drawn in viewer states are illustrative. The app keeps its F7 zoom behavior (desktop
+  opens at the F7 default; mobile opens at fit width per #161/#172); the capture
+  comparison treats a zoom-percentage/page-width difference inside the column as the
+  existing interactive-zoom category, not as a defect.
 - **Owner-ruling alignment (2026-12-04 round)**: PDF pages render as the original
   document — white paper in both light and dark mode; the versions pager is hidden
   on a single page; the upload dialog carries a close X in the header; the

@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F7.1 OCR/conversion states — zoom adjudication (prototype revision 20 approval, 2026-12-06)
+
+**Viewer zoom percentage and page width are illustrative — reviewer ruling.** The zoom percentage and the page width drawn in revision-20 viewer states (`document-pdf-viewer`, `document-pdf-low-text`, `document-pdf-ocr-running`, `document-pdf-ocr-low-confidence`, `document-image-viewer`, `document-docx-preview`) are illustrative. The app keeps its F7 zoom behavior (desktop opens at the F7 default; mobile opens at fit width per #161/#172); the capture comparison treats a zoom-percentage/page-width difference inside the column as the existing interactive-zoom category, not as a defect. The viewer column geometry itself (centered bounded column, toolbar spanning it) is not covered by this adjudication — it is the approved shape.
+
 ## F7 document states (task 15) — owner rulings ahead of the packet
 
 **Dark-mode pdf pages — owner ruling 2026-12-04: WHITE PAPER.** Pdf pages render as the original document (pdf.js default) inside the dark viewer chrome; there is no inversion feature. The prototype r19 dark-themed pages were an idealization — the prototype correction lands as a separate docs PR by the reviewer. No code change. This ruling covers the dark-theme divergence component of `document-pdf-viewer`, `document-pdf-low-text`, and `document-versions` dark variants (d-dark, m-dark); the per-variant acceptances land with the visual packet adjudication.
