@@ -374,7 +374,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dv-bar .bb.dz{color:#B3202A}}:root[data-theme="dark"] .dv-bar .bb.dz{color:#B3202A}
 .dv-foot{display:flex;align-items:center;gap:16px;padding:10px 16px 10px 20px;border-top:1px solid var(--border);font-size:13px;color:var(--mfg)}.dv-foot .sp{flex:1}
 .dv-sel{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 10px;border:1px solid var(--input);border-radius:8px;color:var(--fg);font-size:13px}
-.dv-pg{display:inline-flex;gap:4px}.dv-pg .ib{width:30px;height:30px;border:1px solid var(--input);border-radius:8px}.dv-pg .ib.off{opacity:.45}
+.dv-pg{display:inline-flex;gap:4px}
+.dv-pg[hidden]{display:none}.dv-pg .ib{width:30px;height:30px;border:1px solid var(--input);border-radius:8px}.dv-pg .ib.off{opacity:.45}
 .dv-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px 44px;text-align:center;color:var(--mfg);font-size:13px}
 .dv-empty .ic{width:40px;height:40px;border-radius:10px;background:var(--muted);display:flex;align-items:center;justify-content:center;color:var(--fg);margin-bottom:4px}.dv-empty h3{margin:0;font-size:15px;font-weight:600;color:var(--fg)}.dv-empty p{margin:0;max-width:360px;line-height:1.5}.dv-empty .btn{margin-top:8px}
 .dv-err{padding:16px 20px 20px}
@@ -548,7 +549,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .up-why{display:inline-flex;align-items:center;gap:5px;color:var(--redtext);font-size:12.5px}
 .up-dup{display:flex;flex-direction:column;gap:8px;margin-top:2px}
 .up-choice{display:flex;gap:8px}
-.docview{display:flex;flex-direction:column;height:100%;min-height:0}
+.docview{display:flex;flex-direction:column;height:100%;min-height:0;width:100%;align-items:center}
+.doccol{width:fit-content;max-width:100%;display:flex;flex-direction:column;height:100%;min-height:0}
 .pdfbar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pdfbar .sp{flex:1}
 .pgnav{display:inline-flex;align-items:center;gap:4px}
@@ -556,11 +558,12 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .pgnum .inp{width:44px;height:28px;text-align:center;padding:0 4px}
 .pdfnotice{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--mfg)}
 .pdfstage{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px 16px 32px}
-.pdfpage{width:min(680px,92%);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pdfpage{width:min(680px,92vw);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pdfpage .pdftext{color:#1a1a1a}
 .pdftext{display:flex;flex-direction:column;gap:1.8cqw;font-size:2cqw;line-height:1.65}
 .pdftext b{font-size:2.2cqw;letter-spacing:.02em}
-.pdfscan{margin-top:auto;border:1px dashed var(--line);border-radius:8px;padding:1.4cqw 1.8cqw;color:var(--mfg);font-size:1.9cqw;text-align:center}
-.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:color-mix(in srgb,var(--mfg) 7%,transparent);border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:var(--mfg)}
+.pdfscan{margin-top:auto;border:1px dashed #d8d8d2;border-radius:8px;padding:1.4cqw 1.8cqw;color:#8a8a84;font-size:1.9cqw;text-align:center}
+.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:#f4f4f2;border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:#9a9a94;justify-content:space-evenly}.pdfscanimg i{flex:none}
 .pdfscanimg i{display:block;height:1.3cqw;background:currentColor;opacity:.45;border-radius:1px}
 .pdfbar .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--mfg) 12%,transparent);color:var(--fg);border-color:var(--mfg)}
 .pgnotext{display:inline-flex;align-items:center;color:var(--mfg);margin-left:5px;flex:none}
@@ -944,7 +947,7 @@ function dvTable({cols,rows,select=false,selected=[],hover=-1}){
  const mob=`<div class="dv-mlist">${rows.map((r,i)=>`<div class="dv-mrow ${selected.includes(i)?'sel':''}">${select?`<span style="padding-top:8px">${dvCb(selected.includes(i))}</span>`:''}${r.m.lead||''}<span class="t"><b>${r.m.title}</b>${r.m.sub?`<small>${r.m.sub}</small>`:''}${r.m.badge?`<span class="s">${r.m.badge}</span>`:''}${r.m.meta?`<span class="s">${r.m.meta}</span>`:''}</span>${r.m.menu===false?'':`<button class="ib" aria-label="Row actions">${sv('dots')}</button>`}</div>`).join('')}</div>`;
  return `<table class="dv-table">${head}<tbody>${body}</tbody></table>${mob}`;
 }
-const dvFoot=({count,page=1,pages=1,per=10})=>`<div class="dv-foot"><span>${count}</span><span class="sp"></span><span class="dv-per">Rows per page <span class="dv-sel">${per}${sv('chev',14)}</span></span><span>Page ${page} of ${pages}</span><span class="dv-pg"><button class="ib ${page===1?'off':''}" aria-label="First page">${sv('left2',16)}</button><button class="ib ${page===1?'off':''}" aria-label="Previous page">${sv('left',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Next page">${sv('right',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Last page">${sv('right2',16)}</button></span></div>`;
+const dvFoot=({count,page=1,pages=1,per=10,hideSingle=false})=>`<div class="dv-foot"><span>${count}</span><span class="sp"></span>${hideSingle&&pages<=1?'':`<span class="dv-per">Rows per page <span class="dv-sel">${per}${sv('chev',14)}</span></span><span>Page ${page} of ${pages}</span>`}<span class="dv-pg" ${hideSingle&&pages<=1?'hidden':''}><button class="ib ${page===1?'off':''}" aria-label="First page">${sv('left2',16)}</button><button class="ib ${page===1?'off':''}" aria-label="Previous page">${sv('left',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Next page">${sv('right',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Last page">${sv('right2',16)}</button></span></div>`;
 const dvBar=(n,acts)=>`<div class="dv-bar" role="toolbar" aria-label="Selected rows" ${n?'':'hidden'}><span class="cnt">${dvCb(true)}<span class="k">${n}</span> selected</span><span class="sep"></span>${acts.map(([ic,t,dz])=>`<button class="bb ${dz?'dz':''}">${sv(ic,15)}${t}</button>`).join('')}<span class="sep"></span><button class="bb x" aria-label="Clear selection">${sv('x',15)}</button></div>`;
 const dvEmpty=(icon,title,text,btn='')=>`<div class="dv-empty"><span class="ic">${sv(icon,20)}</span><h3>${title}</h3><p>${text}</p>${btn}</div>`;
 const perr=t=>`<div class="erow" role="alert"><span class="ic">${sv('alert',18)}</span><span class="tx">${t}</span><button class="btn outline" style="flex:none">${sv('regen',14)}Try again</button></div>`;
@@ -1249,7 +1252,87 @@ function chatsShared(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.rina,matters:mnav([1],'all'),page:true,active:null})}<div class="main">${topbar('',{nopill:true})}<div class="view">${body}</div></div></div>`;
 }
 const mnav=(idxs,on)=>({names:idxs.map(i=>MATTERS[i].n),on});
-const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found']);
+// ---- Revision 20 (F7.1): OCR and conversion ----
+Object.assign(I,{scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" x2="17" y1="12" y2="12"/>',image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',docfile:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 13h6"/><path d="M9 17h3"/>'});
+
+// OCR status rendering for document rows — queued/running/done states sit after Ready in the pipeline
+const ocrStatus=d=>{
+ if(d.ocr==='running')return `<span class="docst proc" data-ocr-running><span class="spin" aria-hidden="true"></span>Reading scanned pages<span class="docsub">${d.ocrprog} of ${d.ocrtotal} pages</span></span>`;
+ if(d.ocr==='waiting')return `<span class="docst proc" data-ocr-waiting>${sv('clockh',13)}Waiting for OCR capacity<span class="docsub">${d.ocrtotal} page${d.ocrtotal===1?'':'s'} queued</span></span>`;
+ if(d.ocr==='lowconf')return `<span class="docst ready" data-ocr-lowconf>${sv('check',13)}Ready<span class="docsub">Low confidence: ${d.ocrpages==='1'?'page 1':'pages '+d.ocrpages}</span></span>`;
+ if(d.ocr==='partial')return `<span class="docst ready" data-ocr-partial>${sv('check',13)}Ready<span class="docsub">${d.ocrread} of ${d.ocrtotal} pages read</span></span>`;
+ if(d.ocr==='failed')return `<span class="docst ready" data-ocr-failed>${sv('check',13)}Ready<span class="docsub">OCR failed · <button class="lnk">Retry OCR</button></span></span>`;
+ if(d.ocr==='unavailable')return `<span class="docst ready" data-preview-unavailable>${sv('check',13)}Ready<span class="docsub">Preview unavailable · <button class="lnk">Retry preview</button></span></span>`;
+ return null;
+};
+const DOCS_OCR=[
+ {n:'Putusan PN Jkt 2019.pdf',type:'PDF',size:'6.8 MB',by:'Budi Santoso',at:'09:20',v:1,st:'ready',ocr:'running',ocrprog:7,ocrtotal:20,note:''},
+ {n:'Surat pernyataan 2011.doc',type:'DOC',size:'1.9 MB',by:'Budi Santoso',at:'09:18',v:1,st:'ready',ocr:'waiting',ocrtotal:3,note:''},
+ {n:'Akta kompilasi 2009.tif',type:'TIFF',size:'48.1 MB',by:'Andi Wijaya',at:'09:05',v:1,st:'ready',ocr:'partial',ocrread:500,ocrtotal:640,note:''},
+ {n:'KTP Direksi scan.png',type:'PNG',size:'2.4 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'lowconf',ocrpages:'1',note:''},
+ {n:'Foto lokasi sengketa.jpg',type:'JPEG',size:'3.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'failed',note:''}
+];
+const ocrRow=(d,viewer)=>({cells:[
+ docId(d.n,d.type==='DOC'?'docfile':(d.type==='PNG'||d.type==='JPEG'||d.type==='TIFF')?'image':d.type==='DOCX'?'filetext':'file'),
+ d.type,d.size,d.by,d.at,
+ `<span class="dv-tag">v${d.v}</span>`,
+ ocrStatus(d)||docStatus(d),
+ viewer?'':C.menu()
+],m:{lead:`<span class="dv-av">${sv('file',14)}</span>`,title:d.n,sub:`${d.type} · ${d.size}`,meta:`${d.by} · ${d.at} · v${d.v}`,badge:ocrStatus(d)||docStatus(d),menu:!viewer}});
+function matterDocsOcr(){
+ const viewer=false;
+ const M=MATTERS[0];
+ const acts=avStack+btn('users','Members')+`<button class="ib" aria-label="Matter settings">${sv('gear',16)}</button>${C.menu()}`;
+ const chatCols=[{label:'Chat'},{label:'Owner',w:'140px',mut:true},{label:'Last activity',w:'130px',mut:true,sort:'down'},{label:'',w:'56px',cls:'w-menu'}];
+ const chatsCard=dvCard({head:dvCHead('Chats','','',{n:MCHATS.length}),table:dvTable({cols:chatCols,rows:MCHATS.map(c=>({cells:[`<b style="font-weight:500">${c.t}</b>`,c.o,c.a,C.menu()],m:{title:c.t,meta:`${c.o} · ${c.a}`,menu:true}}))}),foot:dvFoot({count:`${MCHATS.length} chats`})});
+ const instrCard=dvCard({head:dvCHead('Instructions','',btn('pen','Edit','outline sm')),body:`<div style="padding:0 20px 18px;font-size:14px;line-height:1.6"><div class="mclamp">${INSTR}</div><button class="lnk m-more">Show more</button></div>`});
+ const docs=dvCard({head:dvCHead('Documents','',btn('upload','Upload documents','outline sm'),{n:DOCS_OCR.length}),table:dvTable({cols:docCols,rows:DOCS_OCR.map(d=>ocrRow(d,viewer))}),foot:dvFoot({count:`${DOCS_OCR.length} documents`})}).replace('class="dv-card"','class="dv-card" data-docs-card');
+ const page=dvPage(M.n,[M.num,M.pa].filter(Boolean).join(' · '),acts,matterComp+`<div class="dv-split"><div>${chatsCard}</div><div class="m-aside">${instrCard}</div></div>`+docs);
+ const side={org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null};
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${pmain(page)}</div>`;
+}
+// PDF viewer — OCR running: progress in the notice, pages already viewable
+function pdfViewerOcrRunning(){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 20</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=`<div class="pdfnotice" data-ocr-progress>${sv('scan',14)}<span style="flex:1">Reading scanned pages — <b>7 of 20</b>. Text becomes searchable as pages finish; the document is already usable.</span><span class="spin" aria-hidden="true"></span></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfScanSheet()}${pdfSheet()}</div></div></div>`;
+ const main=`<div class="main">${docTopbar('Putusan PN Jakarta 2019 — scan.pdf')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+// PDF viewer — OCR done with low-confidence pages: notice names the pages; flagged page carries the marker
+const pdfScanSheetLowConf=()=>`<div class="pdfpage" data-lowconf-page><div class="pdfscanimg">${scanlines}</div><div class="pdfscan">${sv('alert',12)} Text on this page was read with low confidence — verify citations against the scan.</div></div>`;
+function pdfViewerOcrLowConf(){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="4" aria-label="Page number"> / 12</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=`<div class="pdfnotice" data-ocr-lowconf-notice>${sv('alert',14)}<span style="flex:1">Text on pages <b>4</b> and <b>7</b> was read with low confidence — verify citations against the scan. All pages are searchable.</span></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfScanSheetLowConf()}${pdfSheet()}</div></div></div>`;
+ const main=`<div class="main">${docTopbar('Akta jual beli 2009.tif')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+// Image viewer — portrait photo geometry, after OCR (searchable)
+function imageViewer(){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><span class="pgnum" style="padding:0 8px">Single image</span></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const photoArt=`<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><rect width="300" height="400" fill="#e8e6e1"/><rect width="300" height="190" fill="#d4d9dc"/><rect y="150" width="300" height="90" fill="#c2c8c9" opacity=".7"/><ellipse cx="88" cy="232" rx="130" ry="46" fill="#b8b3a8" opacity=".8"/><ellipse cx="238" cy="270" rx="120" ry="52" fill="#a9a499" opacity=".8"/><rect y="282" width="300" height="118" fill="#96907f"/><circle cx="228" cy="82" r="30" fill="#c9c4bb" opacity=".9"/><path d="M0 282 L300 262 L300 400 L0 400 Z" fill="#8a8577" opacity=".55"/></svg>`;
+const photo=`<div class="pdfpage" data-image-page style="aspect-ratio:3/4;padding:0;position:relative;overflow:hidden">${photoArt}</div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}<div class="pdfstage">${photo}</div></div></div>`;
+ const main=`<div class="main">${docTopbar('Foto lokasi sengketa.jpg')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+// DOCX preview — viewed through the PDF rendition with the fidelity notice; downloads return the original
+function docxPreview(){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="1" aria-label="Page number"> / 6</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=`<div class="pdfnotice" data-rendition-notice>${sv('info',14)}<span style="flex:1">Preview rendition — layout may differ slightly from the original Word file. Download gives you the original .docx.</span></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfSheet()}</div></div></div>`;
+ const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+// Preview preparing — document already ready/usable; the rendition is still converting
+function previewPreparing(){
+ const body=`<div class="docview"><div class="docpending" data-preview-preparing><span class="spin" aria-hidden="true" style="width:24px;height:24px"></span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>Preparing the preview — the document is already ready and passed the malware scan. Download the original to read it now.</p><div style="display:flex;gap:8px;margin-top:8px">${btn('download','Download','primary')}<button class="btn outline">Back to documents</button></div></div></div>`;
+ const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+
+const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing']);
 function matterScreen(st){
  if(st==='matters-list'||st==='matters-empty'||st==='matter-new'){
   const main=`<div class="main">${topbar('',{nopill:true})}<div class="view">${mattersList(st==='matters-empty'?'empty':'list')}</div></div>`;
@@ -1283,6 +1366,12 @@ function matterScreen(st){
  if(st==='document-pdf-low-text') return pdfViewer(true);
  if(st==='document-versions') return docVersions();
  if(st==='document-docx-preview-unavailable') return docxPending();
+ if(st==='matter-documents-ocr') return matterDocsOcr();
+ if(st==='document-pdf-ocr-running') return pdfViewerOcrRunning();
+ if(st==='document-pdf-ocr-low-confidence') return pdfViewerOcrLowConf();
+ if(st==='document-image-viewer') return imageViewer();
+ if(st==='document-docx-preview') return docxPreview();
+ if(st==='document-preview-preparing') return previewPreparing();
  if(st==='document-delete') return docDelete();
  if(st==='document-not-found') return docNotFound();
 }
@@ -1296,6 +1385,7 @@ const DOCS=[
  {n:'Invoice scan.pdf',type:'PDF',size:'2.0 MB',by:'Budi Santoso',at:'Nov 12',v:1,st:'blocked',reason:'Malware detected',note:''}
 ];
 const DOCS_PROC=[
+ {n:'Surat pernyataan 2009.doc',type:'DOC',size:'188 KB',by:'Budi Santoso',at:'09:41',v:1,st:'converting',note:''},
  {n:'Akta Pendirian PT Sinar Abadi.docx',type:'DOCX',size:'312 KB',by:'Andi Wijaya',at:'09:40',v:1,st:'scanning',note:''},
  {n:'Surat kuasa khusus.pdf',type:'PDF',size:'640 KB',by:'Andi Wijaya',at:'09:38',v:1,st:'extracting',note:''},
  {n:'Perjanjian Jual Beli Tanah.pdf',type:'PDF',size:'4.2 MB',by:'Andi Wijaya',at:'09:12',v:2,st:'ready',note:''}
@@ -1304,7 +1394,7 @@ const docStatus=d=>{
  if(d.st==='ready')return `<span class="docst ready">${sv('check',13)}Ready${d.note?`<span class="docsub">${d.note}</span>`:''}</span>`;
  if(d.st==='failed')return `<span class="docst failed">${sv('alert',13)}Failed<span class="docsub">${d.reason} · <button class="lnk">Retry</button></span></span>`;
  if(d.st==='blocked')return `<span class="docst blocked">${sv('shield',13)}Blocked<span class="docsub">${d.reason}</span></span>`;
- const label={scanning:'Scanning for malware',validating:'Validating',extracting:'Extracting text',chunking:'Indexing'}[d.st]||'Processing';
+ const label={scanning:'Scanning for malware',validating:'Validating',converting:'Converting',extracting:'Extracting text',chunking:'Indexing'}[d.st]||'Processing';
  return `<span class="docst proc"><span class="spin" aria-hidden="true"></span>${label}</span>`;
 };
 const docId=(n,ic)=>`<div class="dv-id"><span class="dv-av">${sv(ic,14)}</span><span class="t"><b>${n}</b></span></div>`;
@@ -1317,7 +1407,7 @@ const docRows=(list,viewer)=>list.map(d=>({cells:[
 ],m:{lead:`<span class="dv-av">${sv('file',14)}</span>`,title:d.n,sub:`${d.type} · ${d.size}`,meta:`${d.by} · ${d.at} · v${d.v}`,badge:docStatus(d),menu:!viewer}}));
 const docCols=[{label:'Name'},{label:'Type',w:'84px',mut:true},{label:'Size',w:'86px',mut:true},{label:'Uploaded by',w:'128px',mut:true},{label:'Uploaded',w:'104px',mut:true,sort:'down'},{label:'Version',w:'76px',mut:true},{label:'Status',w:'180px'},{label:'',w:'56px',cls:'w-menu'}];
 function docsCard(kind,viewer=false){
- if(kind==='empty') return dvCard({head:dvCHead('Documents','',viewer?'':btn('upload','Upload documents','outline sm'),{n:0}),body:dvEmpty('file','No documents yet','Upload PDF or DOCX files — contracts, evidence, reference — to keep them with this matter. Lexon scans every file for malware before anyone can open it.',viewer?'':btn('upload','Upload documents','primary'))});
+ if(kind==='empty') return dvCard({head:dvCHead('Documents','',viewer?'':btn('upload','Upload documents','outline sm'),{n:0}),body:dvEmpty('file','No documents yet','Upload PDF, DOCX, DOC, PNG, JPEG, or TIFF files — contracts, evidence, reference — to keep them with this matter. Lexon scans every file for malware before anyone can open it.',viewer?'':btn('upload','Upload documents','primary'))});
  const list=kind==='processing'?DOCS_PROC:DOCS;
  return dvCard({head:dvCHead('Documents','',viewer?'':btn('upload','Upload documents','outline sm'),{n:list.length}),table:dvTable({cols:docCols,rows:docRows(list,viewer)}),foot:dvFoot({count:`${list.length} documents`})});
 }
@@ -1343,15 +1433,15 @@ function uploadDialog(kind){
   upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  if(kind==='refusals') rows=
   upRow('Scan putusan pengadilan.pdf','68.4 MB',upRefuse('Over the 50 MB file limit'))+
-  upRow('template-simulasi.xlsm','2.0 MB',upRefuse('Only PDF and DOCX are supported'))+
+  upRow('template-simulasi.xlsm','2.0 MB',upRefuse('Only PDF, DOCX, DOC, PNG, JPEG, and TIFF are supported'))+
   upRow('KTP Direksi — scan.pdf','1.1 MB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  if(kind==='duplicate') rows=
   upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',`<span class="up-dup"><span class="up-why" style="color:var(--fg)">${sv('alert',13)}A document with this name exists (v2, ready).</span><span class="up-seg" role="group" aria-label="Duplicate handling"><button type="button" aria-pressed="true">Keep both</button><button type="button" aria-pressed="false">New version</button></span></span>`)+
   upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  const foot=kind==='empty'
-  ?`<div class="up-foot"><span class="fhint">PDF or DOCX · 50 MB per file · 20 files · 500 MB per batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
+  ?`<div class="up-foot"><span class="fhint">PDF, Word, or images · 50&nbsp;MB&nbsp;per&nbsp;file · 20&nbsp;files · 500&nbsp;MB&nbsp;per&nbsp;batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
   :`<div class="up-foot"><span class="fhint">Lexon scans every file for malware before anyone can open it.</span><span class="up-footbtn"><button class="btn outline">Cancel</button>${btn('upload',kind==='progress'?'Uploading…':'Upload','primary')}</span></div>`;
- return `<div class="overlay"></div><div class="dialog upd" role="dialog" aria-modal="true" aria-labelledby="upt"><h2 id="upt">Upload documents</h2><div class="up-drop"><span class="ic">${sv('upload',20)}</span><b>Drop PDF or DOCX files here</b><span>or</span><button class="btn outline sm">Choose files</button></div>${rows?`<div class="up-list">${rows}</div>`:''}${foot}</div>`;
+ return `<div class="overlay"></div><div class="dialog upd" role="dialog" aria-modal="true" aria-labelledby="upt"><div style="display:flex;align-items:center;justify-content:space-between"><h2 id="upt">Upload documents</h2><button class="ib" aria-label="Close upload dialog">${sv('x',16)}</button></div><div class="up-drop"><span class="ic">${sv('upload',20)}</span><b>Drop PDF, DOCX, DOC, PNG, JPEG, or TIFF files here</b><span>or</span><button class="btn outline sm">Choose files</button></div>${rows?`<div class="up-list">${rows}</div>`:''}${foot}</div>`;
 }
 function matterDocsUpload(kind){
  return matterDocsPage(kind==='empty'?'empty':'ready').replace(/<\/div>$/,'')+uploadDialog(kind)+'</div>';
@@ -1362,15 +1452,15 @@ const pdfScanSheet=()=>`<div class="pdfpage"><div class="pdfscanimg">${scanlines
 const pdfSheet=()=>`<div class="pdfpage"><div class="pdftext"><b>PERJANJIAN JUAL BELI TANAH</b><span>Para pihak yang bertandatangan di bawah ini sepakat mengadakan perjanjian jual beli tanah dengan ketentuan sebagai berikut.</span><span>Pasal 1 — Objek perjanjian adalah sebidang tanah berikut sertifikat hak milik yang tercatat atas nama penjual.</span><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span><span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span></div></div>`;
 const docTopbar=(t)=>`<header class="top"><div class="lft"><button class="ib" aria-label="Toggle sidebar">${sv('panel')}</button><div class="vsep"></div><a class="mchip" href="#"><span>${MATTERS[0].n}</span></a><span style="color:var(--mfg);flex:none">›</span><span class="ttl">${t}</span></div><div class="acts" style="display:flex;gap:8px"><button class="ib" aria-label="Download document">${sv('download',16)}</button>${C.menu()}</div></header>`;
 function pdfViewer(lowtext=false){
- const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14${lowtext?`<span class="pgnotext" role="img" aria-label="No text on this page" title="No text on this page">${sv('info',13)}</span>`:''}</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
- const note=lowtext?`<div class="pdfnotice">${sv('alert',14)}No text on 3 pages of this document — scanned pages are not searchable yet. OCR arrives in a later release.</div>`:'';
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=lowtext?`<div class="pdfnotice" data-ocr-notread>${sv('alert',14)}<span style="flex:1">3 scanned pages couldn't be read: OCR failed on 1 page and 2 are over the 500-page OCR limit. Their text isn't searchable.</span><button class="btn outline sm">Retry OCR</button></div>`:'';
  const pages=lowtext?pdfScanSheet()+pdfSheet():pdfSheet()+pdfSheet();
- const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pages}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pages}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 function docxPending(){
- const body=`<div class="docview"><div class="docpending"><span class="ic">${sv('filetext',24)}</span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>DOCX preview arrives with conversion in a later release. Download the file to read it — it passed the malware scan.</p><div style="display:flex;gap:8px;margin-top:8px">${btn('download','Download','primary')}<button class="btn outline">Back to documents</button></div></div></div>`;
+ const body=`<div class="docview"><div class="docpending"><span class="ic">${sv('filetext',24)}</span><h2>Akta Pendirian PT Sinar Abadi.docx</h2><p>The preview could not be prepared — the conversion service reported an error. The file itself is ready and passed the malware scan: download it to read it, or retry the preview.</p><div style="display:flex;gap:8px;margin-top:8px" data-preview-unavailable>${btn('download','Download','primary')}<button class="btn outline" data-retry-preview>Retry preview</button><button class="btn outline">Back to documents</button></div></div></div>`;
  const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
@@ -1380,7 +1470,7 @@ function docVersions(){
   {cells:[`<b style="font-weight:500">v2</b> <span class="dv-tag">current</span>`,'Andi Wijaya','Today 09:12','4.2 MB',`<span class="docst ready">${sv('check',13)}Ready</span>`,C.menu()],m:{title:'v2 · current',meta:'Andi Wijaya · Today 09:12 · 4.2 MB',badge:`<span class="docst ready">${sv('check',13)}Ready</span>`}},
   {cells:[`<b style="font-weight:500">v1</b>`,'Budi Santoso','Nov 10','3.9 MB',`<span class="docst ready">${sv('check',13)}Ready</span>`,C.menu()],m:{title:'v1',meta:'Budi Santoso · Nov 10 · 3.9 MB',badge:`<span class="docst ready">${sv('check',13)}Ready</span>`}}
  ];
- const card=dvCard({head:dvCHead('Versions','','',{n:2}),table:dvTable({cols,rows}),foot:dvFoot({count:'2 versions'})});
+ const card=dvCard({head:dvCHead('Versions','','',{n:2}),table:dvTable({cols,rows}),foot:dvFoot({count:'2 versions',hideSingle:true})});
  const body=`<div class="dv-page" style="max-width:920px;margin:0 auto">${card}</div>`;
  const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
@@ -1400,7 +1490,7 @@ const GROUPS=[
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
  ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
- ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found']],
+ ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
@@ -1457,6 +1547,19 @@ function render(){
  const picker=isShot?'':`<nav class="picker" aria-label="Prototype states">${GROUPS.map(([g,ks])=>`<b style="width:64px">${g}</b>${ks.map(k=>`<a class="${k===st?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span>`).join('')}<b style="width:64px">Kit</b>${KITPAGES.map(([k,t])=>`<a class="${st===k?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span><b style="width:64px">View</b><a class="${MOB?'':'cur'}" href="${href(st,false)}">Desktop 1440×900</a><a class="${MOB?'cur':''}" href="${href(st,true)}">Mobile 390×844</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='light';render()">Light</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='dark';render()">Dark</a><span style="color:var(--chrome-fg);font-size:12px;margin-left:8px">State names match the F4.1 capture ids.</span></nav>`;
  document.getElementById('root').innerHTML=picker+`<div class="stage" id="stage">${inner}</div>`;
  document.querySelectorAll('.scrolldown').forEach(b=>{const cw=b.parentElement.querySelector('.cw');if(cw)cw.prepend(b);});
+ // Per-state setup — part of the state definition; app captures replicate the same scroll.
+ // matter-documents-ocr: open scrolled so the Documents card sits at the top of the frame.
+ if(st==='matter-documents-ocr'){
+  const card=document.querySelector('[data-docs-card]');
+  if(card){
+   let scroller=card.parentElement;
+   while(scroller&&!(scroller.scrollHeight>scroller.clientHeight&&['auto','scroll'].includes(getComputedStyle(scroller).overflowY)))scroller=scroller.parentElement;
+   if(scroller){
+    const delta=card.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+    scroller.scrollTop+=delta-12;
+   }
+  }
+ }
  // PDF viewer: the zoom label shows the effective fit-width scale (A4 at 794px = 100%).
  const pg=document.querySelector('.pdfpage'),zl=document.querySelector('.pdfzoompct');
  if(pg&&zl)zl.textContent=Math.round(pg.getBoundingClientRect().width/794*100)+'%';
