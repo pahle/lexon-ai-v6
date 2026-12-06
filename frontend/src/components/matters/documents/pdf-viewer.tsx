@@ -94,7 +94,10 @@ export const PdfViewer: FC<{
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, []);
+    // isMobile in the deps: the unresolved window renders null, so the root
+    // element only exists after resolution — the measurement must re-run
+    // then or fit-width never gets its container width.
+  }, [isMobile]);
 
   useEffect(() => {
     if (!doc.pageSize) return;
@@ -126,6 +129,10 @@ export const PdfViewer: FC<{
     const canvas = canvasRef.current;
     if (!canvas) return;
     if (zoom === 'fit-width' && (containerWidth <= 0 || pageWidth <= 0)) return;
+    // No paint while the breakpoint is unresolved — the resolution re-render
+    // re-fires this effect with the correct zoom, and no scale-1 task is
+    // ever scheduled on a phone-width viewport.
+    if (isMobile === undefined) return;
     const gen = ++renderGen.current;
     const task = renderChain.current.then(async () => {
       if (gen !== renderGen.current) return;
@@ -135,7 +142,7 @@ export const PdfViewer: FC<{
     return () => {
       if (gen === renderGen.current) renderGen.current += 1;
     };
-  }, [doc, pageNumber, scale, zoom, containerWidth, pageWidth]);
+  }, [doc, pageNumber, scale, zoom, containerWidth, pageWidth, isMobile]);
 
   const goTo = useCallback(
     (page: number) => {
@@ -181,6 +188,13 @@ export const PdfViewer: FC<{
       return next;
     });
   };
+
+  // Never render while the viewport breakpoint is unresolved: the first
+  // synchronous render would derive zoom=100 on what may be a phone-width
+  // viewport, flashing desktop chrome and firing a scale-1 paint before the
+  // correct fit-width render. The window is one effect tick — waiting costs
+  // nothing, the wrong first paint costs a cropped flash.
+  if (isMobile === undefined) return null;
 
   return (
     <div

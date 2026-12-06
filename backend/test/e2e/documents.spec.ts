@@ -257,17 +257,22 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
   await expect(
     page.getByRole('button', { name: /reset zoom to 100%/i }),
   ).toHaveText('Fit width');
-  // And the geometry is honest: the rendered page fits inside the scroll
-  // container — nothing is cut off.
-  const widths = await page.evaluate(() => {
-    const el = document.querySelector('canvas');
-    return {
-      canvas: el?.getBoundingClientRect().width ?? 0,
-      viewport: innerWidth,
-    };
-  });
-  expect(widths.canvas).toBeGreaterThan(0);
-  expect(widths.canvas).toBeLessThanOrEqual(widths.viewport);
+  // And the geometry is honest — measured as a settled state, not a
+  // one-shot sample: the unresolved-isMobile first paint (task 0f) could
+  // transiently present a scale-1 canvas before the fit-width render, so a
+  // single measurement races the correction. Poll until the geometry
+  // converges: the rendered page fits inside the viewport, nothing cut off.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const el = document.querySelector('canvas');
+          const width = el?.getBoundingClientRect().width ?? 0;
+          return width > 0 && width <= innerWidth ? width : 0;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
   // The bitmap must be painted — the round-3 capture defect rendered the
   // canvas as a black unpainted rectangle when overlapping pdf.js renders
   // corrupted each other. After settle, the canvas backing must contain

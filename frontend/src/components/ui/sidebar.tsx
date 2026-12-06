@@ -66,7 +66,9 @@ function SidebarProvider({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const isMobile = useIsMobile();
+  // Layout-only consumer: the unresolved pre-effect window renders as
+  // desktop, exactly the hook's historical behavior.
+  const isMobile = useIsMobile() ?? false;
   const [openMobile, setOpenMobile] = React.useState(false);
 
   // This is the internal state of the sidebar.

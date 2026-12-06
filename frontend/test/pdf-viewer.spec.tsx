@@ -10,6 +10,20 @@ import { PdfViewer } from '../src/components/matters/documents/pdf-viewer';
 import type { PdfDocumentHandle } from '../src/components/matters/documents/pdf-viewer';
 import { render, settle, settleUntil } from './render';
 
+// useIsMobile is module-mocked so specs control the resolution window
+// directly: undefined reproduces the pre-effect first render honestly.
+const mockIsMobile = { current: 'real' as boolean | undefined | 'real' };
+vi.mock('../src/hooks/use-mobile', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../src/hooks/use-mobile')>();
+  return {
+    ...mod,
+    useIsMobile: () =>
+      mockIsMobile.current === 'real'
+        ? mod.useIsMobile()
+        : mockIsMobile.current,
+  };
+});
+
 function fakeDocument(pageCount: number): PdfDocumentHandle {
   return {
     pageCount,
@@ -162,6 +176,36 @@ it('renders the low-text notice naming the page count', async () => {
   );
   await settleUntil(() => view.container.textContent!.includes('/ 5'));
   expect(view.container.textContent).toMatch(/no text on 3 pages/i);
+  await view.unmount();
+});
+
+it('renders no desktop-default chrome while the mobile breakpoint is unresolved', async () => {
+  // Regression evidence for the fit-width first-paint race: useIsMobile
+  // resolves in an effect after mount. While unresolved the viewer must not
+  // present zoom=100 chrome or fire a scale-1 paint on what may be a
+  // phone-width viewport — the intermittent documents.spec.ts geometry
+  // failure measured exactly that leak (canvas at the 612pt letter width).
+  // The hook returning undefined IS the unresolved window, honestly
+  // represented; desktop resolution is a distinct boolean.
+  const doc = fakeDocument(2);
+  mockIsMobile.current = undefined;
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settle();
+  expect(view.container.textContent ?? '').not.toContain('100%');
+  expect(vi.mocked(doc.renderPage).mock.calls).toHaveLength(0);
+  mockIsMobile.current = 'real';
+  await view.unmount();
+});
+
+it('paints fit-width once the mobile breakpoint resolves', async () => {
+  mockIsMobile.current = true;
+  const doc = fakeDocument(2);
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settle();
+  // Mobile resolution must never produce a 100% readout.
+  expect(view.container.textContent ?? '').not.toContain('100%');
+  expect(view.container.textContent ?? '').toMatch(/fit width/i);
+  mockIsMobile.current = 'real';
   await view.unmount();
 });
 

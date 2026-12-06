@@ -17,5 +17,9 @@ export function useIsMobile() {
     return () => mql?.removeEventListener('change', onChange);
   }, []);
 
-  return !!isMobile;
+  // undefined means the breakpoint has not resolved yet (the pre-effect
+  // first render); consumers that only need a layout hint may treat it as
+  // desktop, but consumers whose render correctness depends on the
+  // breakpoint — like the PDF viewer's zoom default — must gate on it.
+  return isMobile;
 }
