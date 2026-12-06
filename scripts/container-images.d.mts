@@ -3,6 +3,7 @@ export function readContainerImages(
 ): Readonly<
   Record<
     | 'node'
+    | 'debian'
     | 'postgres'
     | 'valkey'
     | 'seaweedfs'

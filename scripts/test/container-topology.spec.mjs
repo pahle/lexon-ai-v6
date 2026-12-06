@@ -95,9 +95,10 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
         target: 8333,
       },
     ]);
-    // ClamAV split topology: eight pinned images total, clamd sandbox-only,
-    // freshclam the sole controlled-egress sidecar on the signature volume.
-    assert.equal(Object.keys(images).length, 8);
+    // ClamAV split topology plus the LibreOffice sandbox: nine pinned images
+    // total. clamd is sandbox-only, freshclam the sole controlled-egress
+    // sidecar on the signature volume.
+    assert.equal(Object.keys(images).length, 9);
     assert.equal(services.clamav.image, images.clamav);
     assert.equal(services['clamav-freshclam'].image, images.clamav);
     assert.deepEqual(Object.keys(services.clamav.networks), ['sandbox']);
@@ -126,6 +127,38 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
         !Object.keys(services[service].networks ?? {}).includes('egress'),
         `${service} must not reach egress`,
       );
+    // LibreOffice conversion sandbox: locally built like the backend images,
+    // with only its digest-pinned Debian base coming through the manifest.
+    const libreoffice = services['libreoffice-sandbox'];
+    assert.equal(
+      libreoffice.build.args.DEBIAN_IMAGE,
+      images.debian,
+      'sandbox build must use the digest-pinned Debian base',
+    );
+    assert.equal(libreoffice.image, undefined);
+    assert.deepEqual(Object.keys(libreoffice.networks), ['sandbox']);
+    assert.equal(libreoffice.ports, undefined);
+    assert.equal(libreoffice.read_only, true);
+    assert.deepEqual(libreoffice.cap_drop, ['ALL']);
+    assert.ok(
+      libreoffice.security_opt?.some((value) =>
+        value.startsWith('no-new-privileges'),
+      ),
+    );
+    assert.equal(libreoffice.user, '1001:1001');
+    assert.equal(libreoffice.mem_limit, String(2 * 1024 * 1024 * 1024));
+    assert.equal(libreoffice.cpus, 1);
+    assert.ok(
+      libreoffice.tmpfs.includes(
+        '/tmp:size=67108864,uid=1001,gid=1001,mode=0700',
+      ),
+    );
+    assert.ok(
+      libreoffice.tmpfs.includes(
+        '/work:size=536870912,uid=1001,gid=1001,mode=0700',
+      ),
+    );
+    assert.ok(libreoffice.healthcheck.test.join(' ').includes('/health'));
     const configFile = JSON.parse(await readFile(env.S3_CONFIG_PATH, 'utf8'));
     assert.equal(
       configFile.identities[0].credentials[0].secretKey,

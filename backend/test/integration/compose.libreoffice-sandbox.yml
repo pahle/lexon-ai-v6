@@ -1,0 +1,28 @@
+# Integration-test-only ingress: the production Compose service is reachable
+# only on the internal sandbox network, and Docker cannot publish a port from
+# a container attached only to that internal network. A disposable dual-homed
+# byte-forwarding client gives the host-side Vitest client network access in
+# exactly the way a sandbox-network consumer would have it, without changing
+# the sandbox service's own egress posture.
+services:
+  libreoffice-sandbox:
+    environment:
+      SANDBOX_KILL_TIMEOUT_MS: ${LIBREOFFICE_SANDBOX_TEST_KILL_TIMEOUT_MS:-4000}
+      SANDBOX_QUEUE_TIMEOUT_MS: ${LIBREOFFICE_SANDBOX_TEST_QUEUE_TIMEOUT_MS:-250}
+  libreoffice-sandbox-client:
+    image: ${NODE_IMAGE:?}
+    user: node
+    read_only: true
+    command: [node, /libreoffice-sandbox-proxy.mjs]
+    volumes:
+      - ${LIBREOFFICE_SANDBOX_PROXY_PATH:?}:/libreoffice-sandbox-proxy.mjs:ro
+    ports:
+      - '127.0.0.1:${LIBREOFFICE_SANDBOX_TEST_HOST_PORT:?}:8081'
+    networks: [sandbox, edge]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 64m
+    cpus: 0.1
+    depends_on:
+      libreoffice-sandbox:
+        condition: service_healthy
