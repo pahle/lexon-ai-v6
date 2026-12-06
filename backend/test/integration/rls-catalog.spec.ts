@@ -121,6 +121,9 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
         sha256: "decode(repeat('ab',32),'hex')",
       },
       document_chunks: { search_vector: "to_tsvector('english','seed')" },
+      // F7.1: OCR outcomes are enum-fenced; `not_read` legitimately carries
+      // no confidence, so the generic dummy row satisfies the outcome check.
+      document_version_ocr_pages: { outcome: "'not_read'" },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.
