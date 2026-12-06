@@ -666,6 +666,7 @@ export const documentVersions = app.table(
     ocrAttempts: integer('ocr_attempts'),
     ocrArtifactObjectId: uuid('ocr_artifact_object_id'),
     convertedPdfObjectId: uuid('converted_pdf_object_id'),
+    processingMetadata: jsonb('processing_metadata').notNull().default({}),
     previewState: text('preview_state').notNull().default('not_needed'),
     previewFailureReason: text('preview_failure_reason'),
     previewRenditionObjectId: uuid('preview_rendition_object_id'),

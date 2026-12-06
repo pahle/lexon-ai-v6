@@ -78,6 +78,7 @@ function decodeListCursor(
 const STAGE_WIRE: Readonly<Record<string, string>> = {
   scanning: 'scan',
   validating: 'validate',
+  converting: 'convert',
   extracting: 'extract',
   chunking: 'chunk',
 };

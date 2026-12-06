@@ -1,6 +1,6 @@
 // F7 task 11 / prototype r19 — the upload dialog. Drop zone plus picker,
-// client-side prevalidation (PDF or DOCX, 50 MB per file, 20 files, 500 MB
-// per session) with refusals named inline without failing the batch,
+// client-side prevalidation (the shared PDF/DOCX/DOC/image accepted list, 50 MB
+// per file, 20 files, 500 MB per session) with refusals named inline without failing the batch,
 // duplicate names resolved per file with the Keep both / New version
 // segment, per-file progress, and cancel-session semantics when the
 // dialog closes mid-upload. Files queue when dropped and the batch starts
@@ -30,34 +30,43 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { DocumentsApi } from '@/lib/documents-api';
+import {
+  DOCUMENT_ACCEPTED_EXTENSIONS,
+  DOCUMENT_ACCEPTED_TYPE_LABELS,
+  DOCUMENT_ACCEPTED_TYPES,
+  type DocumentMediaType,
+} from '@lexon/contracts';
 
 const FILE_SIZE_MAX = 50 * 1024 * 1024;
 const BATCH_SIZE_MAX = 500 * 1024 * 1024;
 const FILE_COUNT_MAX = 20;
 
-const MEDIA_TYPES = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]);
+const MEDIA_TYPES = new Set<string>(
+  DOCUMENT_ACCEPTED_TYPES.map((type) => type.mediaType),
+);
+// r20-approved refusal copy uses the serial "and": "PDF, DOCX, DOC, PNG,
+// JPEG, and TIFF".
+const ACCEPTED_LABELS_SERIAL_AND = `${DOCUMENT_ACCEPTED_TYPE_LABELS.slice(
+  0,
+  -1,
+).join(', ')}, and ${DOCUMENT_ACCEPTED_TYPE_LABELS.at(-1)}`;
+const ACCEPTED_EXTENSIONS = DOCUMENT_ACCEPTED_EXTENSIONS.join(',');
 
 function accepts(file: File): boolean {
   if (MEDIA_TYPES.has(file.type)) return true;
   const lower = file.name.toLowerCase();
-  return lower.endsWith('.pdf') || lower.endsWith('.docx');
+  return DOCUMENT_ACCEPTED_EXTENSIONS.some((extension) =>
+    lower.endsWith(extension),
+  );
 }
 
-function mediaTypeOf(
-  file: File,
-):
-  | 'application/pdf'
-  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' {
-  if (MEDIA_TYPES.has(file.type))
-    return file.type as
-      | 'application/pdf'
-      | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-  return file.name.toLowerCase().endsWith('.pdf')
-    ? 'application/pdf'
-    : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+function mediaTypeOf(file: File): DocumentMediaType {
+  if (MEDIA_TYPES.has(file.type)) return file.type as DocumentMediaType;
+  const lower = file.name.toLowerCase();
+  const matched = DOCUMENT_ACCEPTED_TYPES.find((type) =>
+    type.extensions.some((extension) => lower.endsWith(extension)),
+  );
+  return (matched?.mediaType ?? 'application/pdf') as DocumentMediaType;
 }
 
 function formatSize(bytes: number): string {
@@ -146,7 +155,7 @@ function validate(
   acceptedCount: number,
   acceptedBytes: number,
 ): string | null {
-  if (!accepts(file)) return 'Only PDF and DOCX are supported';
+  if (!accepts(file)) return `Only ${ACCEPTED_LABELS_SERIAL_AND} are supported`;
   if (file.size > FILE_SIZE_MAX) return 'Over the 50 MB file limit';
   if (acceptedCount >= FILE_COUNT_MAX) return 'Over the 20-file session limit';
   if (acceptedBytes + file.size > BATCH_SIZE_MAX)
@@ -465,7 +474,7 @@ export const UploadDialog: FC<{
           <input
             ref={inputRef}
             type="file"
-            accept=".pdf,.docx"
+            accept={ACCEPTED_EXTENSIONS}
             multiple
             className="sr-only"
             aria-label="Choose files to upload"
