@@ -4,6 +4,8 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
+**2026-12-06 09:20Z — PR #173 (benchmark normalization) approved conditionally by reviewer.** Scope verified clean (test/evidence infra only). Proof accepted w/ recorded caveat: catastrophic-red e2e proven, moderate-regression path proven by unit tests+construction only. Merge gates: benchmark green on real CI hardware w/ cpuModel+ratio+normalized p95s quoted, all required green, main benchmark green post-merge. THEN: implementer standby for F7.1 brief. Owner prototype-authorship answer still pending (recommendation: agent updates r19->r20).
+
 **2026-12-06 09:05Z — file-type scope DECIDED by owner:** images PNG/JPG/TIFF YES, legacy .doc YES, XLSX DEFERRED (no spec extraction path; revisit at F13/tabular time). Owner asked back when prototype is needed — answered: needed for F7.1 itself; concrete new states listed; authorship question repeated with recommendation.
 
 **2026-12-06 08:55Z — owner answered F7.1 scope Q1-4:** (1) OCR local tetap lanjut; (2) eng+ind dari awal; (3) batas sumber daya ADA (angka diusulkan brief); (4) vision fallback ditunda sampai terukur. Q5 berbalik jadi pertanyaan owner: FACT-CHECKED on main — F7 accepts ONLY application/pdf + DOCX (shared/src/documents.ts enum; upload-sessions + validate-stage enforce; frontend accept .pdf/.docx). NO images, XLSX, legacy .doc, or others. Spec notes: images PNG/JPG/TIFF are spec-covered (convert-to-PDF then OCR); legacy Office conversion spec-covered via LibreOffice; XLSX has NO extraction path in spec (PDF.js+Mammoth only) — adding it = spec revision. Owner must now decide the F7.1 file-type scope. Q6 prototype authorship STILL UNANSWERED — re-asked.
