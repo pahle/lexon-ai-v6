@@ -9,6 +9,7 @@ export async function composeEnvironment(input, directory) {
   const env = {
     ...input,
     NODE_IMAGE: images.node,
+    DEBIAN_IMAGE: images.debian,
     POSTGRES_IMAGE: images.postgres,
     VALKEY_IMAGE: images.valkey,
     SEAWEEDFS_IMAGE: images.seaweedfs,
