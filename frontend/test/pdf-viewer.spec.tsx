@@ -14,8 +14,7 @@ import { render, settle, settleUntil } from './render';
 // directly: undefined reproduces the pre-effect first render honestly.
 const mockIsMobile = { current: 'real' as boolean | undefined | 'real' };
 vi.mock('../src/hooks/use-mobile', async (importOriginal) => {
-  const mod =
-    await importOriginal<typeof import('../src/hooks/use-mobile')>();
+  const mod = await importOriginal<typeof import('../src/hooks/use-mobile')>();
   return {
     ...mod,
     useIsMobile: () =>

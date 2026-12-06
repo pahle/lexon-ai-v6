@@ -94,7 +94,10 @@ export const PdfViewer: FC<{
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, []);
+    // isMobile in the deps: the unresolved window renders null, so the root
+    // element only exists after resolution — the measurement must re-run
+    // then or fit-width never gets its container width.
+  }, [isMobile]);
 
   useEffect(() => {
     if (!doc.pageSize) return;
