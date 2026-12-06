@@ -549,7 +549,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .up-why{display:inline-flex;align-items:center;gap:5px;color:var(--redtext);font-size:12.5px}
 .up-dup{display:flex;flex-direction:column;gap:8px;margin-top:2px}
 .up-choice{display:flex;gap:8px}
-.docview{display:flex;flex-direction:column;height:100%;min-height:0}
+.docview{display:flex;flex-direction:column;height:100%;min-height:0;width:100%}
 .pdfbar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pdfbar .sp{flex:1}
 .pgnav{display:inline-flex;align-items:center;gap:4px}
@@ -562,9 +562,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .pdftext{display:flex;flex-direction:column;gap:1.8cqw;font-size:2cqw;line-height:1.65}
 .pdftext b{font-size:2.2cqw;letter-spacing:.02em}
 .pdfscan{margin-top:auto;border:1px dashed #d8d8d2;border-radius:8px;padding:1.4cqw 1.8cqw;color:#8a8a84;font-size:1.9cqw;text-align:center}
-.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:#f4f4f2;border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:#9a9a94}
-.pdfpage[data-image-page] .pdfscanimg{justify-content:space-evenly}
-.pdfpage[data-image-page] .pdfscanimg i{flex:1;max-height:3cqw}
+.pdfscanimg{flex:1;min-height:0;transform:rotate(-.5deg);background:#f4f4f2;border-radius:2px;padding:4.5cqw 4cqw;display:flex;flex-direction:column;gap:2cqw;color:#9a9a94;justify-content:space-evenly}.pdfscanimg i{flex:none}
 .pdfscanimg i{display:block;height:1.3cqw;background:currentColor;opacity:.45;border-radius:1px}
 .pdfbar .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--mfg) 12%,transparent);color:var(--fg);border-color:var(--mfg)}
 .pgnotext{display:inline-flex;align-items:center;color:var(--mfg);margin-left:5px;flex:none}
@@ -1267,11 +1265,10 @@ const ocrStatus=d=>{
  return null;
 };
 const DOCS_OCR=[
- {n:'Putusan PN Jakarta 2019 — scan.pdf',type:'PDF',size:'6.8 MB',by:'Budi Santoso',at:'09:20',v:1,st:'ready',ocr:'running',ocrprog:7,ocrtotal:20,note:''},
- {n:'KTP Direksi — scan.png',type:'PNG',size:'2.4 MB',by:'Budi Santoso',at:'09:18',v:1,st:'ready',ocr:'waiting',ocrtotal:1,note:''},
+ {n:'Putusan PN Jkt 2019.pdf',type:'PDF',size:'6.8 MB',by:'Budi Santoso',at:'09:20',v:1,st:'ready',ocr:'running',ocrprog:7,ocrtotal:20,note:''},
+ {n:'KTP Direksi scan.png',type:'PNG',size:'2.4 MB',by:'Budi Santoso',at:'09:18',v:1,st:'ready',ocr:'waiting',ocrtotal:1,note:''},
  {n:'Akta jual beli 2009.tif',type:'TIFF',size:'11.2 MB',by:'Andi Wijaya',at:'09:05',v:1,st:'ready',ocr:'lowconf',ocrpages:'4, 7',note:''},
- {n:'Dokumen pengadaan lengkap.pdf',type:'PDF',size:'48.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'partial',ocrread:500,ocrtotal:640,note:''},
- {n:'Surat pernyataan 2009.doc',type:'DOC',size:'188 KB',by:'Budi Santoso',at:'Yesterday',v:1,st:'ready',ocr:'unavailable',note:''},
+ {n:'Kompilasi scan 2009.doc',type:'DOC',size:'48.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'partial',ocrread:500,ocrtotal:640,note:''},
  {n:'Foto lokasi sengketa.jpg',type:'JPEG',size:'3.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'failed',note:''}
 ];
 const ocrRow=(d,viewer)=>({cells:[
@@ -1288,7 +1285,7 @@ function matterDocsOcr(){
  const chatCols=[{label:'Chat'},{label:'Owner',w:'140px',mut:true},{label:'Last activity',w:'130px',mut:true,sort:'down'},{label:'',w:'56px',cls:'w-menu'}];
  const chatsCard=dvCard({head:dvCHead('Chats','','',{n:MCHATS.length}),table:dvTable({cols:chatCols,rows:MCHATS.map(c=>({cells:[`<b style="font-weight:500">${c.t}</b>`,c.o,c.a,C.menu()],m:{title:c.t,meta:`${c.o} · ${c.a}`,menu:true}}))}),foot:dvFoot({count:`${MCHATS.length} chats`})});
  const instrCard=dvCard({head:dvCHead('Instructions','',btn('pen','Edit','outline sm')),body:`<div style="padding:0 20px 18px;font-size:14px;line-height:1.6"><div class="mclamp">${INSTR}</div><button class="lnk m-more">Show more</button></div>`});
- const docs=dvCard({head:dvCHead('Documents','',btn('upload','Upload documents','outline sm'),{n:DOCS_OCR.length}),table:dvTable({cols:docCols,rows:DOCS_OCR.map(d=>ocrRow(d,viewer))}),foot:dvFoot({count:`${DOCS_OCR.length} documents`})});
+ const docs=dvCard({head:dvCHead('Documents','',btn('upload','Upload documents','outline sm'),{n:DOCS_OCR.length}),table:dvTable({cols:docCols,rows:DOCS_OCR.map(d=>ocrRow(d,viewer))}),foot:dvFoot({count:`${DOCS_OCR.length} documents`})}).replace('class="dv-card"','class="dv-card" data-docs-card');
  const page=dvPage(M.n,[M.num,M.pa].filter(Boolean).join(' · '),acts,matterComp+`<div class="dv-split"><div>${chatsCard}</div><div class="m-aside">${instrCard}</div></div>`+docs);
  const side={org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null};
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${pmain(page)}</div>`;
@@ -1313,7 +1310,8 @@ function pdfViewerOcrLowConf(){
 // Image viewer — portrait photo geometry, after OCR (searchable)
 function imageViewer(){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><span class="pgnum" style="padding:0 8px">Single image</span></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
- const photo=`<div class="pdfpage" data-image-page style="aspect-ratio:3/4;width:min(520px,88%);padding:0"><div class="pdfscanimg" style="transform:none;border-radius:3px;margin:0;padding:5cqw 4.5cqw">${scanlines}</div></div>`;
+ const photoArt=`<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><rect width="300" height="400" fill="#e8e6e1"/><rect width="300" height="190" fill="#d4d9dc"/><rect y="150" width="300" height="90" fill="#c2c8c9" opacity=".7"/><ellipse cx="88" cy="232" rx="130" ry="46" fill="#b8b3a8" opacity=".8"/><ellipse cx="238" cy="270" rx="120" ry="52" fill="#a9a499" opacity=".8"/><rect y="282" width="300" height="118" fill="#96907f"/><circle cx="228" cy="82" r="30" fill="#c9c4bb" opacity=".9"/><path d="M0 282 L300 262 L300 400 L0 400 Z" fill="#8a8577" opacity=".55"/></svg>`;
+const photo=`<div class="pdfpage" data-image-page style="aspect-ratio:3/4;padding:0;position:relative;overflow:hidden">${photoArt}</div>`;
  const body=`<div class="docview">${toolbar}<div class="pdfstage">${photo}</div></div>`;
  const main=`<div class="main">${docTopbar('Foto lokasi sengketa.jpg')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
@@ -1440,7 +1438,7 @@ function uploadDialog(kind){
   upRow('Perjanjian Jual Beli Tanah.pdf','4.2 MB',`<span class="up-dup"><span class="up-why" style="color:var(--fg)">${sv('alert',13)}A document with this name exists (v2, ready).</span><span class="up-seg" role="group" aria-label="Duplicate handling"><button type="button" aria-pressed="true">Keep both</button><button type="button" aria-pressed="false">New version</button></span></span>`)+
   upRow('Bukti transfer DP.pdf','860 KB',`<span class="up-queued">${sv('clockh',13)}Queued</span>`);
  const foot=kind==='empty'
-  ?`<div class="up-foot"><span class="fhint">PDF, DOCX, DOC, PNG, JPEG, TIFF · 50 MB per file · 20 files · 500 MB per batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
+  ?`<div class="up-foot"><span class="fhint">PDF, Word, or images · 50&nbsp;MB&nbsp;per&nbsp;file · 20&nbsp;files · 500&nbsp;MB&nbsp;per&nbsp;batch</span><span class="up-footbtn"><button class="btn outline">Cancel</button><button class="btn primary" aria-disabled="true" style="opacity:.5">Upload</button></span></div>`
   :`<div class="up-foot"><span class="fhint">Lexon scans every file for malware before anyone can open it.</span><span class="up-footbtn"><button class="btn outline">Cancel</button>${btn('upload',kind==='progress'?'Uploading…':'Upload','primary')}</span></div>`;
  return `<div class="overlay"></div><div class="dialog upd" role="dialog" aria-modal="true" aria-labelledby="upt"><div style="display:flex;align-items:center;justify-content:space-between"><h2 id="upt">Upload documents</h2><button class="ib" aria-label="Close upload dialog">${sv('x',16)}</button></div><div class="up-drop"><span class="ic">${sv('upload',20)}</span><b>Drop PDF, DOCX, DOC, PNG, JPEG, or TIFF files here</b><span>or</span><button class="btn outline sm">Choose files</button></div>${rows?`<div class="up-list">${rows}</div>`:''}${foot}</div>`;
 }
@@ -1453,8 +1451,8 @@ const pdfScanSheet=()=>`<div class="pdfpage"><div class="pdfscanimg">${scanlines
 const pdfSheet=()=>`<div class="pdfpage"><div class="pdftext"><b>PERJANJIAN JUAL BELI TANAH</b><span>Para pihak yang bertandatangan di bawah ini sepakat mengadakan perjanjian jual beli tanah dengan ketentuan sebagai berikut.</span><span>Pasal 1 — Objek perjanjian adalah sebidang tanah berikut sertifikat hak milik yang tercatat atas nama penjual.</span><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span><span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span></div></div>`;
 const docTopbar=(t)=>`<header class="top"><div class="lft"><button class="ib" aria-label="Toggle sidebar">${sv('panel')}</button><div class="vsep"></div><a class="mchip" href="#"><span>${MATTERS[0].n}</span></a><span style="color:var(--mfg);flex:none">›</span><span class="ttl">${t}</span></div><div class="acts" style="display:flex;gap:8px"><button class="ib" aria-label="Download document">${sv('download',16)}</button>${C.menu()}</div></header>`;
 function pdfViewer(lowtext=false){
- const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14${lowtext?`<span class="pgnotext" role="img" aria-label="No text on this page" title="No text on this page">${sv('info',13)}</span>`:''}</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
- const note=lowtext?`<div class="pdfnotice" data-ocr-notread>${sv('alert',14)}<span style="flex:1">3 pages could not be read — OCR failed on 1 and 2 are over the page limit. Their text is not searchable.</span><button class="btn outline sm">Retry OCR</button></div>`:'';
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const note=lowtext?`<div class="pdfnotice" data-ocr-notread>${sv('alert',14)}<span style="flex:1">3 scanned pages couldn't be read: OCR failed on 1 page and 2 are over the 500-page OCR limit. Their text isn't searchable.</span><button class="btn outline sm">Retry OCR</button></div>`:'';
  const pages=lowtext?pdfScanSheet()+pdfSheet():pdfSheet()+pdfSheet();
  const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pages}</div></div>`;
  const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
@@ -1548,6 +1546,19 @@ function render(){
  const picker=isShot?'':`<nav class="picker" aria-label="Prototype states">${GROUPS.map(([g,ks])=>`<b style="width:64px">${g}</b>${ks.map(k=>`<a class="${k===st?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span>`).join('')}<b style="width:64px">Kit</b>${KITPAGES.map(([k,t])=>`<a class="${st===k?'cur':''}" href="${href(k,MOB)}">${k}</a>`).join('')}<span style="flex-basis:100%;height:0"></span><b style="width:64px">View</b><a class="${MOB?'':'cur'}" href="${href(st,false)}">Desktop 1440×900</a><a class="${MOB?'cur':''}" href="${href(st,true)}">Mobile 390×844</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='light';render()">Light</a><a href="javascript:void 0" onclick="document.documentElement.dataset.theme='dark';render()">Dark</a><span style="color:var(--chrome-fg);font-size:12px;margin-left:8px">State names match the F4.1 capture ids.</span></nav>`;
  document.getElementById('root').innerHTML=picker+`<div class="stage" id="stage">${inner}</div>`;
  document.querySelectorAll('.scrolldown').forEach(b=>{const cw=b.parentElement.querySelector('.cw');if(cw)cw.prepend(b);});
+ // Per-state setup — part of the state definition; app captures replicate the same scroll.
+ // matter-documents-ocr: open scrolled so the Documents card sits at the top of the frame.
+ if(st==='matter-documents-ocr'){
+  const card=document.querySelector('[data-docs-card]');
+  if(card){
+   let scroller=card.parentElement;
+   while(scroller&&!(scroller.scrollHeight>scroller.clientHeight&&['auto','scroll'].includes(getComputedStyle(scroller).overflowY)))scroller=scroller.parentElement;
+   if(scroller){
+    const delta=card.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+    scroller.scrollTop+=delta-12;
+   }
+  }
+ }
  // PDF viewer: the zoom label shows the effective fit-width scale (A4 at 794px = 100%).
  const pg=document.querySelector('.pdfpage'),zl=document.querySelector('.pdfzoompct');
  if(pg&&zl)zl.textContent=Math.round(pg.getBoundingClientRect().width/794*100)+'%';

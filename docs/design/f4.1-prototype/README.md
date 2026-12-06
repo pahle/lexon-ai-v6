@@ -16,6 +16,15 @@ gate is in §5.6.
 - `source/prototype.src.html`: the same markup, CSS, and script as
   `prototype.html` without the embedded fonts and marks (about 110 KB instead of
   380 KB). **Read this file for values**; open `prototype.html` to view states.
+- Regenerating `prototype.html` from `prototype.src.html`: the html is the src
+  with nine placeholders substituted — `__FONT_INTER__`, `__FONT_GARAMOND__`,
+  `__FONT_GARAMOND_IT__`, `__FONT_BONUM__`, `__FONT_BONUM_B__` (base64 woff2 in
+  the `@font-face` urls), `__MONO__`, `__WM_INK__`, `__WM_WHITE__` (data urls in
+  the first script line). `__DOCK__` is a runtime token of the prototype's own
+  script — never substitute it. Extraction must align the committed src/html
+  pair and verify the roundtrip byte-for-byte: the Garamond regular/italic
+  `@font-face` blocks share a context prefix, so naive context matching grabs
+  the wrong values and corrupts the script (F7.1 lesson, 2026-12-06).
 - `screens/r14/<state>-<d|m>[-dark].png`: every state of the current
   revision at 1440×900 (`d`) and 390×844 (`m`), light and dark (540 files).
   The folder keeps its name; it always holds the current revision.
@@ -293,6 +302,11 @@ New and revised states carry distinguishing DOM markers (`data-ocr-progress`,
 `data-rendition-notice`, `data-preview-preparing`, `data-preview-unavailable`,
 `data-retry-preview`) so captures can prove the product really renders them.
 
+- **Per-state setup is part of the state definition** (new mechanism in revision 20):
+  `render()` applies recorded per-state adjustments after building the screen, and app
+  captures replicate them exactly. `matter-documents-ocr` opens scrolled so the
+  Documents card sits at the top of the frame — the scroll targets the card's real
+  scrollable ancestor and the capture must apply the same before shooting.
 - **Documents table with OCR rows** (`matter-documents-ocr`): OCR runs after the
   document is already usable — rows show post-Ready OCR states: reading with page
   progress ("Reading scanned pages — 7 of 20"), waiting for capacity, done with
