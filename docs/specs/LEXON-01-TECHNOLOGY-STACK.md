@@ -4,10 +4,10 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-TS-001 |
-| **Version** | 1.15 |
+| **Version** | 1.16 |
 | **Status** | **LOCKED** — subject to validation prerequisites (§9) |
-| **Date** | 3 December 2026 |
-| **Supersedes** | v1.14 (24 November 2026) |
+| **Date** | 6 December 2026 |
+| **Supersedes** | v1.15 (3 December 2026) |
 | **Product** | Lexon — Indonesian Legal AI Workspace |
 | **Classification** | Internal · Product & Engineering |
 
@@ -127,8 +127,8 @@ The full list is in §11. Business and legal decisions remain open and are recor
 | Storage client | AWS SDK for JavaScript v3 | Storage access, presigned uploads, and object lifecycle |
 | Object encryption | Node.js `crypto`: segmented AES-256-GCM with a per-organization DEK (envelope encryption) | Application-level encryption of client content in object storage; supports `Range` reads and crypto-shredding (Architecture §5.6) |
 | Upload scanning | ClamAV (`clamd`, separate service) | Malware scanning before documents are processed |
-| OCR | OCRmyPDF + Tesseract (v1: language `eng`; next `eng+ind`) | Turns scanned PDFs/images into PDFs with a text layer |
-| Office conversion | LibreOffice Headless in a separate sandbox container | Isolated conversion of Office document formats |
+| OCR | OCRmyPDF + Tesseract (v1: languages `eng+ind`; exact versions pinned in the F7.1 spec review) | Turns scanned PDFs/images into PDFs with a text layer |
+| Office conversion | LibreOffice Headless in a separate sandbox container (exact version pinned in the F7.1 spec review) | Isolated conversion of Office document formats |
 | Document text extraction | `pdfjs-dist` (legacy build for Node) + a bounded Lexon OOXML extractor using `fflate` and `fast-xml-parser` | Extracting PDF and DOCX content with positions/anchors for citations. Mammoth is not used because its documented raw-text API does not expose paragraph indexes or offsets |
 | DOCX generation | `docx` | Programmatic creation of Word documents |
 
@@ -371,3 +371,4 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.13 | **Changed (product owner, F4.2, 2026-11-19):**<br>• fonts and brand assets now record what F4.1 shipped: Inter, EB Garamond, and TeX Gyre Bonum through `next/font/local`, and brand assets from `docs/brand/lexon-2026-v4.1/`<br>• Georgia and the v1.0 brand package are retired; the v1.0 package was removed from the repository in F4.2<br>**Added:** `eslint-plugin-react-hooks` 7.1.1 for `frontend/`, with two rules only (§7, F4.2 additions) |
 | 1.14 | **Changed (product owner, F4.4, 2026-11-24):** dependency upgrades that close the 16 OSV-Scanner findings of the supply-chain baseline: OpenTelemetry SDK `0.219.0` → `0.223.2`, Next.js `16.4.3` → `16.4.6`, `mdast-util-to-hast` `13.2.0` → `13.2.1`, ESLint `10.15.0`, `typescript-eslint` `8.73.0`, `@nestjs/cli` `12.0.13`, and scoped overrides for `qs`, `glob`, `minimatch` and `esbuild` (§7, F4.4 dependency upgrades). The OSV allowlist is empty |
 | 1.15 | **Changed (accepted in F7 spec review, 2026-12-03):** Mammoth is removed as the DOCX text-extraction baseline because its documented API does not expose positional citation anchors. **Added:** exact pins `pdfjs-dist` 6.5.438 (Apache-2.0), `fflate` 0.8.3 (MIT), and `fast-xml-parser` 5.12.1 (MIT) for PDF extraction/rendering and bounded OOXML extraction (§7, F7 additions). Licenses are inside the MIT/Apache-2.0/BSD/ISC allowlist |
+| 1.16 | **Changed (product owner, F7.1 brief, 2026-12-06):** OCR ships with English and Indonesian (`eng+ind`) from its first release instead of English only. OCRmyPDF, Tesseract (with its language data tier), and LibreOffice exact versions are pinned in the F7.1 spec review. |
