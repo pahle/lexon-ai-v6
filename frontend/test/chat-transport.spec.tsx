@@ -2376,3 +2376,66 @@ it('a literal null frame keeps the same skip path as before type-first dispatch'
     await stream.cancel().catch(() => {});
   }
 });
+
+it('clears the in-flight submission flag at caller abort even when the mutation POST never settles', async () => {
+  const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
+  let postInit: RequestInit | undefined;
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/messages')) {
+      postInit = init;
+      // Never settles on its own; like a real fetch it rejects if the
+      // request signal aborts.
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        );
+      });
+    }
+    return Promise.resolve(
+      new Response('', {
+        headers: { 'x-lexon-stream-recovery-result': 'snapshot' },
+      }),
+    );
+  });
+  const transport = new LexonChatTransport({
+    baseUrl: '/api',
+    chatId,
+    actorScope: 'tenant-1:user-1',
+    fetch: fetch as typeof globalThis.fetch,
+  });
+  const controller = new AbortController();
+  const pending = transport
+    .sendMessages({
+      trigger: 'submit-message',
+      chatId,
+      messageId: undefined,
+      messages: [
+        {
+          id: userId,
+          role: 'user',
+          parts: [{ type: 'text', text: 'hung submission' }],
+        },
+      ],
+      abortSignal: controller.signal,
+    })
+    .then(
+      (stream) => ({ outcome: 'stream' as const, stream }),
+      (error: unknown) => ({ outcome: 'error' as const, error }),
+    );
+
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(transport.hasInFlightSubmission).toBe(true);
+
+  controller.abort();
+  // The POST promise never settles. The in-flight window must close at the
+  // caller's abort — otherwise a stuck mutation deadlock-protects the
+  // terminal pass forever (F6 edit-clobber carry-over).
+  await vi.waitFor(() => expect(transport.hasInFlightSubmission).toBe(false));
+  const settled = await pending;
+  expect(settled.outcome).toBe('error');
+  // The mutation POST carries the caller's abort signal (composed with the
+  // request timeout inside requestJson) so the abandoned fetch can clean up
+  // locally instead of hanging until the server or the timeout settles it.
+  expect(postInit?.signal).toBeDefined();
+  expect(postInit?.signal?.aborted).toBe(true);
+});

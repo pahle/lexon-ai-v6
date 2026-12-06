@@ -28,10 +28,18 @@ x-runtime-env: &runtime-env
   JOB_RECEIPT_RETENTION_SECONDS: ${JOB_RECEIPT_RETENTION_SECONDS:-2592000}
 x-storage-env: &storage-env
   S3_ENDPOINT: http://seaweedfs:8333
+  # Browsers never resolve the internal endpoint: presigned upload URLs are
+  # signed against the host-reachable one. Defaults to the internal endpoint
+  # so an unset variable preserves exact pre-browser-upload behavior.
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://seaweedfs:8333}
+  S3_CORS_ORIGINS: ${S3_CORS_ORIGINS:-}
   S3_BUCKET: ${S3_BUCKET:?}
   S3_REGION: ${S3_REGION:-us-east-1}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
   S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+x-document-keys-env: &document-keys-env
+  DOCUMENT_OBJECT_KEK: ${DOCUMENT_OBJECT_KEK:?}
+  DOCUMENT_OBJECT_KEK_KID: ${DOCUMENT_OBJECT_KEK_KID:-local-v1}
 x-runtime-dependencies: &runtime-dependencies
   migrate:
     condition: service_completed_successfully
@@ -132,7 +140,14 @@ services:
     volumes:
       - seaweed-data:/data
       - ${S3_CONFIG_PATH:?Use the manifest loader}:/etc/lexon-s3.json:ro
-    networks: [core]
+    # Edge membership is deliberate: browsers write presigned objects
+    # directly to the gateway in every deployment shape, so it must be
+    # host-reachable like the api and frontend edges. An internal-only
+    # network cannot publish ports at all. The service holds encrypted
+    # objects only and has no path to plaintext or credentials beyond its
+    # own S3 pair.
+    networks: [core, edge]
+    ports: ['127.0.0.1:${SEAWEEDFS_HOST_PORT:-8333}:8333']
     mem_limit: 256m
     cpus: 0.5
     healthcheck:
@@ -180,13 +195,79 @@ services:
     depends_on:
       seaweedfs:
         condition: service_healthy
+  clamav-seed:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # One-shot offline fixture seed: the scanning daemon must detect EICAR
+    # without waiting for a freshclam download (CI determinism). freshclam
+    # only manages its own cvd files and never touches custom hdb entries.
+    command:
+      [
+        sh,
+        -c,
+        'cp /fixtures/eicar.hdb /var/lib/clamav/eicar.hdb && chown clamav:clamav /var/lib/clamav/eicar.hdb',
+      ]
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+      - ./infra/clamav/eicar.hdb:/fixtures/eicar.hdb:ro
+    networks: [sandbox]
+    mem_limit: 64m
+    cpus: 0.25
+  clamav:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # Dash-prefixed commands are passed straight to clamd by the image init,
+    # which bypasses the initial-download bootstrap path entirely: the split
+    # topology forbids this container egress, so a download attempt could
+    # never succeed. Signature reload relies on clamd's self-check.
+    command: ['--foreground']
+    environment:
+      # Reachable inside the internal sandbox network only; clamd's TCP
+      # protocol is unauthenticated and unencrypted by design.
+      CLAMD_CONF_TCPAddr: 0.0.0.0
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    networks: [sandbox]
+    mem_limit: 1536m
+    cpus: 0.5
+    depends_on:
+      clamav-seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, clamdcheck.sh]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+  clamav-freshclam:
+    image: ${CLAMAV_IMAGE:?Use the manifest loader}
+    # Executable command path: the init execs freshclam alone with clamd
+    # disabled. This is the only controlled-egress sidecar; it maintains the
+    # shared signature volume and cannot reach clamd, which self-checks.
+    command: [freshclam, --daemon, --foreground, --stdout]
+    # The image's inherited HEALTHCHECK is clamdcheck.sh, which probes clamd —
+    # and clamd never runs in this container, so the inherited check sits in
+    # "health: starting" forever and `compose up --wait` times out (empirically
+    # reproduced: "application not healthy after 3m0s"). Disabling the check is
+    # not an option either: compose --wait refuses long-running services with
+    # no healthcheck configured. The honest check is the updater process
+    # itself — nothing may synchronously depend on signature currency.
+    healthcheck:
+      test: [CMD, sh, -c, 'pidof freshclam >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    networks: [egress]
+    mem_limit: 512m
+    cpus: 0.25
   api:
     <<: *runtime
     build:
       <<: *backend-build
       target: api
     environment:
-      <<: [*runtime-env, *storage-env]
+      <<: [*runtime-env, *storage-env, *document-keys-env]
       DATABASE_AUTH_URL: ${DATABASE_AUTH_URL:?}
       AUTH_PUBLIC_ORIGIN: ${AUTH_PUBLIC_ORIGIN:-http://localhost:3000}
       AUTH_LOCAL_DEVELOPMENT: ${AUTH_LOCAL_DEVELOPMENT:-true}
@@ -235,7 +316,10 @@ services:
       <<: *backend-build
       target: document-worker
     environment:
-      <<: [*runtime-env, *storage-env]
+      <<: [*runtime-env, *storage-env, *document-keys-env]
+      # The compose service is named clamav; the backend default (clamd)
+      # never resolves here. Scan convergence hangs without this.
+      CLAMD_HOST: ${CLAMD_HOST:-clamav}
     networks: [core, sandbox]
     depends_on:
       <<: *runtime-dependencies
@@ -343,3 +427,4 @@ volumes:
   postgres-data:
   valkey-data:
   seaweed-data:
+  clamav-signatures:

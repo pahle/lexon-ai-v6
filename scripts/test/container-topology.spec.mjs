@@ -27,6 +27,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
           'S3_ACCESS_KEY',
           'S3_SECRET_KEY',
           'S3_BUCKET',
+          'DOCUMENT_OBJECT_KEK',
         ].map((key) => [key, 'test-only-' + key]),
       ),
       directory,
@@ -77,7 +78,54 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       assert.doesNotMatch(name, /DATABASE|VALKEY|S3_|API_KEY/);
     assert.equal(services.postgres.ports, undefined);
     assert.equal(services.valkey.ports, undefined);
-    assert.equal(services.seaweedfs.ports, undefined);
+    // SeaweedFS is the deliberate exception to the no-published-ports rule:
+    // browsers write presigned objects directly to the gateway in every
+    // deployment shape, so the S3 port publishes loopback-scoped on the edge
+    // network (an internal-only network cannot publish at all).
+    assert.deepEqual(Object.keys(services.seaweedfs.networks).sort(), [
+      'core',
+      'edge',
+    ]);
+    assert.deepEqual(services.seaweedfs.ports, [
+      {
+        host_ip: '127.0.0.1',
+        mode: 'ingress',
+        protocol: 'tcp',
+        published: '8333',
+        target: 8333,
+      },
+    ]);
+    // ClamAV split topology: eight pinned images total, clamd sandbox-only,
+    // freshclam the sole controlled-egress sidecar on the signature volume.
+    assert.equal(Object.keys(images).length, 8);
+    assert.equal(services.clamav.image, images.clamav);
+    assert.equal(services['clamav-freshclam'].image, images.clamav);
+    assert.deepEqual(Object.keys(services.clamav.networks), ['sandbox']);
+    assert.deepEqual(Object.keys(services['clamav-freshclam'].networks), [
+      'egress',
+    ]);
+    assert.equal(services.clamav.ports, undefined);
+    assert.equal(services['clamav-freshclam'].ports, undefined);
+    const signatureVolume = (service) =>
+      service.volumes.find((volume) => volume.target === '/var/lib/clamav');
+    assert.equal(signatureVolume(services.clamav).source, 'clamav-signatures');
+    assert.equal(
+      signatureVolume(services['clamav-freshclam']).source,
+      'clamav-signatures',
+    );
+    assert.equal(config.volumes['clamav-signatures'].driver, undefined);
+    // The seed populates the offline fixture database before clamd starts so
+    // EICAR detection never depends on freshclam completing a download.
+    assert.equal(services['clamav-seed'].image, images.clamav);
+    assert.ok(
+      services.clamav.depends_on?.['clamav-seed']?.condition ===
+        'service_completed_successfully',
+    );
+    for (const service of ['clamav', 'clamav-seed'])
+      assert.ok(
+        !Object.keys(services[service].networks ?? {}).includes('egress'),
+        `${service} must not reach egress`,
+      );
     const configFile = JSON.parse(await readFile(env.S3_CONFIG_PATH, 'utf8'));
     assert.equal(
       configFile.identities[0].credentials[0].secretKey,

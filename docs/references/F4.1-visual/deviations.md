@@ -2,6 +2,28 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F7 document states (task 15) — owner rulings ahead of the packet
+
+**Dark-mode pdf pages — owner ruling 2026-12-04: WHITE PAPER.** Pdf pages render as the original document (pdf.js default) inside the dark viewer chrome; there is no inversion feature. The prototype r19 dark-themed pages were an idealization — the prototype correction lands as a separate docs PR by the reviewer. No code change. This ruling covers the dark-theme divergence component of `document-pdf-viewer`, `document-pdf-low-text`, and `document-versions` dark variants (d-dark, m-dark); the per-variant acceptances land with the visual packet adjudication.
+
+## F7 document states (visual fix round 2, 2026-12-05) — reviewer rulings
+
+**Versions as a standalone view — ACCEPTED (reviewer decision).** The versions list lives at `/matters/:id/documents/:docId/versions`, reached from the document overflow menu, matching r19's `docVersions()` framing exactly. Brief line 70's "version list" is satisfied by a list reachable from the detail page. This supersedes pre-accepted class 3 below — the implementation no longer renders the versions card on every document page.
+
+**Upload rows stay boxed — reviewer item withdrawn.** The prototype r19 `.up-row` CSS (single definition) is `border:1px solid var(--line);border-radius:10px;padding:10px 12px`; the implementation matches it exactly. The reviewer's unboxed-memory did not match the r19 source; the citation stands.
+
+## F7 document states (visual fix round 1, 2026-12-05) — pre-accepted deviation classes
+
+The owner ruled the first document packet "still very far from the prototype" and ordered one fix round (two at most). For the re-captured packet the owner pre-accepted these classes — everything else must match prototype r19 element by element:
+
+1. **Dark-mode pdf pages stay white** (owner ruling 2026-12-04, recorded above).
+2. **Fixture content**: real fixture PDFs, file names, and page text differ from the prototype's placeholder content (the fixture PDF renders its real pages, not r19's drawn scan lines).
+3. **DOCX document page**: shows its version list where r19 draws only the preview-unavailable placeholder, because the implementation renders the versions card on every document page and r19 has no equivalent drawing.
+4. **Small mobile shell offsets in F6-owned areas** (sidebar/topbar) outside the document surface.
+5. **Text anti-aliasing / font-rasterization noise.**
+
+Additional implementation-truth notes for the packet review: uploads are sequential by design (bounded memory), so `document-upload-progress` honestly shows one bar in flight with the remaining rows queued where r19 idealizes two concurrent bars; the upload batch is committed with the footer Upload action (r19's footer implies manual start — rows sit Queued under an active Upload button in the duplicate and refusals drawings, which no auto-start renders honestly).
+
 ## Comparison deviations (round 4)
 
 Variants over the 1.5% gate that the owner accepted (`scripts/visual-compare-prototype.mjs --gate` skips the listed rows). Variant: `d` desktop, `m` mobile, `-dark` dark.
@@ -272,3 +294,46 @@ Every row of the F4 ledger was marked for F4.1 polish review. Evidence is the ac
 | platform-organization-provision | d-dark                                                                                                                                       | 3.01 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
 | platform-organization-provision | m                                                                                                                                            | 5.03 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
 | platform-organization-provision | m-dark                                                                                                                                       | 5.82 | owner accepted 2026-11-23 (autofocus ring on a dialog field (approved); small dialog offset moved to F4.4)                                                      |
+
+## Round 3 — prototype correction (reviewer-ruled, reference changed)
+
+r19 used an undefined `var(--line)` for the drop-zone border, upload row border, progress
+track and pdfbar/pdfpage borders, so the rendered prototype drew NO border there. Reviewer
+ruling (2026-12-05T0833Z): intent is clearly a 1px hairline — fix the PROTOTYPE, not the
+app. `--line` is now defined as the LEX-DS-001 border token in `prototype.src.html` and
+`prototype.html` was regenerated roundtrip-verified (the only diff is the one token
+definition). App and prototype now both draw the hairline; the reference itself changed
+in this round, recorded here so the owner sees it.
+
+## C1 — line-height rhythm — ACCEPTED DEVIATION (owner-ruled 2026-12-05)
+
+r19 uses `line-height: normal` throughout; LEX-DS-001's type scale carries explicit
+line-heights and the implementation keeps them. The resulting slightly looser vertical
+rhythm vs r19 (e.g. dropzone ~155px proto vs ~160.6px app, upload-dialog row spacing)
+is an accepted deviation: the owner explicitly tolerates these small vertical shifts
+and ruled against adopting `line-height: normal` anywhere. No line-height changes.
+
+## C2 — duplicate-choice default — OWNER-RULED 2026-12-05
+
+r19 frames "Keep both" as the pressed default of the unresolved duplicate segment while
+tested product behavior gated Upload on an explicit click. The owner ruled for the
+prototype: "Keep both" is the pressed default per file and Upload is NOT gated on the
+click; the user can still switch any file to "New version". Implemented: the pressed
+state follows the per-file decision (pre-seeded keep_both), choice rows count as
+uploadable, and the explicit-choice gate is removed.
+
+## C3 — pdf zoom-state composition — ACCEPTED BY DESIGN (reviewer-ruled 2026-12-05)
+
+The app's pdf viewer opens fit-width on mobile and 100% on desktop, while r19
+frames static 41–50% multi-page thumbnail zoom compositions. This divergence is
+accepted by design: static HTML cannot model zoom logic, so the prototype's
+framing is not implementable intent, and the white paper is owner-ruled. The
+mobile captures correctly show the fit-width readout active with the page
+fitting the container. Presented honestly in the owner packet; no code change.
+
+## Accepted micro-deviations — reviewer-ruled 2026-12-05 (owner-delegated adjudication)
+
+- Versions view hides pagination chrome when a single page exists; r19 frames
+  the pager always, but hiding a useless pager is correct UX — accepted.
+- The upload dialog carries a close X that r19 omits — an accessibility
+  addition — accepted.

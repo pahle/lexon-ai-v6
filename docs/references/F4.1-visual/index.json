@@ -3960,6 +3960,454 @@
       "state": "Matter page in the personal workspace",
       "prototypeReference": "r14/matter-personal-m-dark.png",
       "replaces": []
+    },
+    "matter-documents-empty-desktop-light": {
+      "path": "review/matter-documents-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page, documents empty",
+      "prototypeReference": "r14/matter-documents-empty-d.png",
+      "replaces": []
+    },
+    "matter-documents-empty-desktop-dark": {
+      "path": "review/matter-documents-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page, documents empty",
+      "prototypeReference": "r14/matter-documents-empty-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-empty-mobile-light": {
+      "path": "review/matter-documents-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page, documents empty",
+      "prototypeReference": "r14/matter-documents-empty-m.png",
+      "replaces": []
+    },
+    "matter-documents-empty-mobile-dark": {
+      "path": "review/matter-documents-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page, documents empty",
+      "prototypeReference": "r14/matter-documents-empty-m-dark.png",
+      "replaces": []
+    },
+    "matter-documents-ready-desktop-light": {
+      "path": "review/matter-documents-ready-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page, documents table",
+      "prototypeReference": "r14/matter-documents-ready-d.png",
+      "replaces": []
+    },
+    "matter-documents-ready-desktop-dark": {
+      "path": "review/matter-documents-ready-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page, documents table",
+      "prototypeReference": "r14/matter-documents-ready-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-ready-mobile-light": {
+      "path": "review/matter-documents-ready-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page, documents table",
+      "prototypeReference": "r14/matter-documents-ready-m.png",
+      "replaces": []
+    },
+    "matter-documents-ready-mobile-dark": {
+      "path": "review/matter-documents-ready-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page, documents table",
+      "prototypeReference": "r14/matter-documents-ready-m-dark.png",
+      "replaces": []
+    },
+    "matter-documents-processing-desktop-light": {
+      "path": "review/matter-documents-processing-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page, documents processing",
+      "prototypeReference": "r14/matter-documents-processing-d.png",
+      "replaces": []
+    },
+    "matter-documents-processing-desktop-dark": {
+      "path": "review/matter-documents-processing-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page, documents processing",
+      "prototypeReference": "r14/matter-documents-processing-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-processing-mobile-light": {
+      "path": "review/matter-documents-processing-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page, documents processing",
+      "prototypeReference": "r14/matter-documents-processing-m.png",
+      "replaces": []
+    },
+    "matter-documents-processing-mobile-dark": {
+      "path": "review/matter-documents-processing-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page, documents processing",
+      "prototypeReference": "r14/matter-documents-processing-m-dark.png",
+      "replaces": []
+    },
+    "matter-documents-viewer-desktop-light": {
+      "path": "review/matter-documents-viewer-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page, documents as viewer",
+      "prototypeReference": "r14/matter-documents-viewer-d.png",
+      "replaces": []
+    },
+    "matter-documents-viewer-desktop-dark": {
+      "path": "review/matter-documents-viewer-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page, documents as viewer",
+      "prototypeReference": "r14/matter-documents-viewer-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-viewer-mobile-light": {
+      "path": "review/matter-documents-viewer-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page, documents as viewer",
+      "prototypeReference": "r14/matter-documents-viewer-m.png",
+      "replaces": []
+    },
+    "matter-documents-viewer-mobile-dark": {
+      "path": "review/matter-documents-viewer-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page, documents as viewer",
+      "prototypeReference": "r14/matter-documents-viewer-m-dark.png",
+      "replaces": []
+    },
+    "document-upload-empty-desktop-light": {
+      "path": "review/document-upload-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Upload documents dialog, empty",
+      "prototypeReference": "r14/document-upload-empty-d.png",
+      "replaces": []
+    },
+    "document-upload-empty-desktop-dark": {
+      "path": "review/document-upload-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Upload documents dialog, empty",
+      "prototypeReference": "r14/document-upload-empty-d-dark.png",
+      "replaces": []
+    },
+    "document-upload-empty-mobile-light": {
+      "path": "review/document-upload-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Upload documents dialog, empty",
+      "prototypeReference": "r14/document-upload-empty-m.png",
+      "replaces": []
+    },
+    "document-upload-empty-mobile-dark": {
+      "path": "review/document-upload-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Upload documents dialog, empty",
+      "prototypeReference": "r14/document-upload-empty-m-dark.png",
+      "replaces": []
+    },
+    "document-upload-progress-desktop-light": {
+      "path": "review/document-upload-progress-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Upload documents dialog, progress",
+      "prototypeReference": "r14/document-upload-progress-d.png",
+      "replaces": []
+    },
+    "document-upload-progress-desktop-dark": {
+      "path": "review/document-upload-progress-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Upload documents dialog, progress",
+      "prototypeReference": "r14/document-upload-progress-d-dark.png",
+      "replaces": []
+    },
+    "document-upload-progress-mobile-light": {
+      "path": "review/document-upload-progress-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Upload documents dialog, progress",
+      "prototypeReference": "r14/document-upload-progress-m.png",
+      "replaces": []
+    },
+    "document-upload-progress-mobile-dark": {
+      "path": "review/document-upload-progress-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Upload documents dialog, progress",
+      "prototypeReference": "r14/document-upload-progress-m-dark.png",
+      "replaces": []
+    },
+    "document-upload-refusals-desktop-light": {
+      "path": "review/document-upload-refusals-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Upload documents dialog, refusals",
+      "prototypeReference": "r14/document-upload-refusals-d.png",
+      "replaces": []
+    },
+    "document-upload-refusals-desktop-dark": {
+      "path": "review/document-upload-refusals-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Upload documents dialog, refusals",
+      "prototypeReference": "r14/document-upload-refusals-d-dark.png",
+      "replaces": []
+    },
+    "document-upload-refusals-mobile-light": {
+      "path": "review/document-upload-refusals-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Upload documents dialog, refusals",
+      "prototypeReference": "r14/document-upload-refusals-m.png",
+      "replaces": []
+    },
+    "document-upload-refusals-mobile-dark": {
+      "path": "review/document-upload-refusals-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Upload documents dialog, refusals",
+      "prototypeReference": "r14/document-upload-refusals-m-dark.png",
+      "replaces": []
+    },
+    "document-upload-duplicate-desktop-light": {
+      "path": "review/document-upload-duplicate-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Upload documents dialog, duplicate name",
+      "prototypeReference": "r14/document-upload-duplicate-d.png",
+      "replaces": []
+    },
+    "document-upload-duplicate-desktop-dark": {
+      "path": "review/document-upload-duplicate-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Upload documents dialog, duplicate name",
+      "prototypeReference": "r14/document-upload-duplicate-d-dark.png",
+      "replaces": []
+    },
+    "document-upload-duplicate-mobile-light": {
+      "path": "review/document-upload-duplicate-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Upload documents dialog, duplicate name",
+      "prototypeReference": "r14/document-upload-duplicate-m.png",
+      "replaces": []
+    },
+    "document-upload-duplicate-mobile-dark": {
+      "path": "review/document-upload-duplicate-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Upload documents dialog, duplicate name",
+      "prototypeReference": "r14/document-upload-duplicate-m-dark.png",
+      "replaces": []
+    },
+    "document-pdf-viewer-desktop-light": {
+      "path": "review/document-pdf-viewer-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "PDF document viewer",
+      "prototypeReference": "r14/document-pdf-viewer-d.png",
+      "replaces": []
+    },
+    "document-pdf-viewer-desktop-dark": {
+      "path": "review/document-pdf-viewer-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "PDF document viewer",
+      "prototypeReference": "r14/document-pdf-viewer-d-dark.png",
+      "replaces": []
+    },
+    "document-pdf-viewer-mobile-light": {
+      "path": "review/document-pdf-viewer-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "PDF document viewer",
+      "prototypeReference": "r14/document-pdf-viewer-m.png",
+      "replaces": []
+    },
+    "document-pdf-viewer-mobile-dark": {
+      "path": "review/document-pdf-viewer-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "PDF document viewer",
+      "prototypeReference": "r14/document-pdf-viewer-m-dark.png",
+      "replaces": []
+    },
+    "document-pdf-low-text-desktop-light": {
+      "path": "review/document-pdf-low-text-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "PDF viewer, low-text notice",
+      "prototypeReference": "r14/document-pdf-low-text-d.png",
+      "replaces": []
+    },
+    "document-pdf-low-text-desktop-dark": {
+      "path": "review/document-pdf-low-text-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "PDF viewer, low-text notice",
+      "prototypeReference": "r14/document-pdf-low-text-d-dark.png",
+      "replaces": []
+    },
+    "document-pdf-low-text-mobile-light": {
+      "path": "review/document-pdf-low-text-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "PDF viewer, low-text notice",
+      "prototypeReference": "r14/document-pdf-low-text-m.png",
+      "replaces": []
+    },
+    "document-pdf-low-text-mobile-dark": {
+      "path": "review/document-pdf-low-text-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "PDF viewer, low-text notice",
+      "prototypeReference": "r14/document-pdf-low-text-m-dark.png",
+      "replaces": []
+    },
+    "document-versions-desktop-light": {
+      "path": "review/document-versions-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document versions",
+      "prototypeReference": "r14/document-versions-d.png",
+      "replaces": []
+    },
+    "document-versions-desktop-dark": {
+      "path": "review/document-versions-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document versions",
+      "prototypeReference": "r14/document-versions-d-dark.png",
+      "replaces": []
+    },
+    "document-versions-mobile-light": {
+      "path": "review/document-versions-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document versions",
+      "prototypeReference": "r14/document-versions-m.png",
+      "replaces": []
+    },
+    "document-versions-mobile-dark": {
+      "path": "review/document-versions-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document versions",
+      "prototypeReference": "r14/document-versions-m-dark.png",
+      "replaces": []
+    },
+    "document-docx-preview-unavailable-desktop-light": {
+      "path": "review/document-docx-preview-unavailable-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX preview unavailable",
+      "prototypeReference": "r14/document-docx-preview-unavailable-d.png",
+      "replaces": []
+    },
+    "document-docx-preview-unavailable-desktop-dark": {
+      "path": "review/document-docx-preview-unavailable-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX preview unavailable",
+      "prototypeReference": "r14/document-docx-preview-unavailable-d-dark.png",
+      "replaces": []
+    },
+    "document-docx-preview-unavailable-mobile-light": {
+      "path": "review/document-docx-preview-unavailable-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX preview unavailable",
+      "prototypeReference": "r14/document-docx-preview-unavailable-m.png",
+      "replaces": []
+    },
+    "document-docx-preview-unavailable-mobile-dark": {
+      "path": "review/document-docx-preview-unavailable-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX preview unavailable",
+      "prototypeReference": "r14/document-docx-preview-unavailable-m-dark.png",
+      "replaces": []
+    },
+    "document-delete-desktop-light": {
+      "path": "review/document-delete-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Delete document confirmation",
+      "prototypeReference": "r14/document-delete-d.png",
+      "replaces": []
+    },
+    "document-delete-desktop-dark": {
+      "path": "review/document-delete-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Delete document confirmation",
+      "prototypeReference": "r14/document-delete-d-dark.png",
+      "replaces": []
+    },
+    "document-delete-mobile-light": {
+      "path": "review/document-delete-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Delete document confirmation",
+      "prototypeReference": "r14/document-delete-m.png",
+      "replaces": []
+    },
+    "document-delete-mobile-dark": {
+      "path": "review/document-delete-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Delete document confirmation",
+      "prototypeReference": "r14/document-delete-m-dark.png",
+      "replaces": []
+    },
+    "document-not-found-desktop-light": {
+      "path": "review/document-not-found-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document not found",
+      "prototypeReference": "r14/document-not-found-d.png",
+      "replaces": []
+    },
+    "document-not-found-desktop-dark": {
+      "path": "review/document-not-found-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document not found",
+      "prototypeReference": "r14/document-not-found-d-dark.png",
+      "replaces": []
+    },
+    "document-not-found-mobile-light": {
+      "path": "review/document-not-found-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document not found",
+      "prototypeReference": "r14/document-not-found-m.png",
+      "replaces": []
+    },
+    "document-not-found-mobile-dark": {
+      "path": "review/document-not-found-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document not found",
+      "prototypeReference": "r14/document-not-found-m-dark.png",
+      "replaces": []
     }
   },
   "planned": []

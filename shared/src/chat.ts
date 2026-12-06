@@ -52,6 +52,12 @@ const assistantMessageSchema = z.strictObject({
   role: z.literal('assistant'),
   parentId: uuid,
   runId: uuid,
+  // The idempotency key of the mutation that created this answer: the user
+  // message id for send/edit, the client regenerate requestId for
+  // regenerate. Lets a client whose mutation fetch died after the server
+  // committed match (and cancel) the orphaned run. Optional in the contract
+  // for pre-existing rows; the server always emits it.
+  requestId: uuid.nullable().optional(),
   text: z.string(),
   status: RunStatusSchema,
   reasoningSummary: z.string().nullable(),
@@ -555,11 +561,20 @@ export interface ChatApi {
     messageId: string,
     input: SetChatFeedbackInput,
   ): Promise<void>;
-  send(chatId: string, input: SendMessageInput): Promise<ChatMutationResult>;
-  edit(chatId: string, input: EditMessageInput): Promise<ChatMutationResult>;
+  send(
+    chatId: string,
+    input: SendMessageInput,
+    signal?: AbortSignal,
+  ): Promise<ChatMutationResult>;
+  edit(
+    chatId: string,
+    input: EditMessageInput,
+    signal?: AbortSignal,
+  ): Promise<ChatMutationResult>;
   regenerate(
     chatId: string,
     input: RegenerateInput,
+    signal?: AbortSignal,
   ): Promise<ChatMutationResult>;
   setViewedLeaf(chatId: string, input: ViewedLeafInput): Promise<void>;
   rename(chatId: string, input: RenameChatInput): Promise<void>;

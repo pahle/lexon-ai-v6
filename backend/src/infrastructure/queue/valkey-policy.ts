@@ -19,9 +19,54 @@ const connect = (url: string): PolicyClient => {
   client.on('error', () => undefined);
   return client;
 };
+
+type Factory = (url: string) => PolicyClient;
+// Health probes run on every health-write cycle (default 5s) in every
+// runtime. Clients are memoized per factory and target so a steady-state
+// probe reuses one connection instead of opening and tearing down a TCP
+// connection per target per cycle. Production only ever uses the default
+// factory, so the strong factory key pins exactly one memo space there.
+// A client whose probe throws is evicted and disconnected — never memoized
+// failure — while a healthy client behind a policy-mismatched server is
+// reused (reconnecting cannot change the server's config).
+const memos = new Map<Factory, Map<string, PolicyClient>>();
+
+function clientFor(
+  factory: Factory,
+  memoKey: string,
+  url: string,
+): { client: PolicyClient; memo: Map<string, PolicyClient> } {
+  let memo = memos.get(factory);
+  if (!memo) {
+    memo = new Map();
+    memos.set(factory, memo);
+  }
+  let client = memo.get(memoKey);
+  if (!client) {
+    client = factory(url);
+    memo.set(memoKey, client);
+  }
+  return { client, memo };
+}
+
+/** Runtime shutdown: disconnect every memoized probe client exactly once. */
+export async function closeValkeyPolicyClients(): Promise<void> {
+  const clients = new Set<PolicyClient>();
+  for (const memo of memos.values())
+    for (const client of memo.values()) clients.add(client);
+  memos.clear();
+  for (const client of clients) {
+    try {
+      client.disconnect();
+    } catch {
+      // Disconnect is best-effort shutdown hygiene only.
+    }
+  }
+}
+
 export async function checkValkeyPolicy(
   targets: Targets,
-  factory: (url: string) => PolicyClient = connect,
+  factory: Factory = connect,
   streamsMaxMemoryBytes?: number,
 ): Promise<{
   queue: 'up' | 'down';
@@ -34,9 +79,8 @@ export async function checkValkeyPolicy(
     let pending = results.get(key);
     if (!pending) {
       pending = (async () => {
-        let client: PolicyClient | undefined;
+        const { client, memo } = clientFor(factory, key, url);
         try {
-          client = factory(url);
           if ((await client.ping()) !== 'PONG') return 'down';
           const values = await client.config(
             'GET',
@@ -62,9 +106,15 @@ export async function checkValkeyPolicy(
             ? 'up'
             : 'down';
         } catch {
+          // A thrown probe means the connection cannot be trusted: evict it
+          // so the next probe reconstructs instead of caching failure.
+          if (memo.get(key) === client) memo.delete(key);
+          try {
+            client.disconnect();
+          } catch {
+            // eviction hygiene only
+          }
           return 'down';
-        } finally {
-          client?.disconnect();
         }
       })();
       results.set(key, pending);

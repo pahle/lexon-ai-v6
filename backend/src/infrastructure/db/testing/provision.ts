@@ -82,13 +82,25 @@ export function ignoreTeardownTermination(pool: Pool): void {
 /** A raw client held open across a drop, e.g. to assert the forced drop
  * drains its backend. Carries the same 57P01-tolerant socket handler as
  * pooled clients; a kill still surfaces as a query rejection. */
+// Test-only session factory: unit tests that drive code paths requiring a
+// registered tenant session wrap their fake clients here instead of reaching
+// into the private tenant-session module — the boundary-sanctioned surface.
+export { beginSession as beginTestSession } from '../tenant-session.js';
+
 export async function openBackendClient(
   connectionString: string,
+  onError?: (error: Error & { code?: string }) => void,
 ): Promise<Client> {
   const client = new Client({ connectionString });
-  client.on('error', (error: Error & { code?: string }) => {
-    if (error.code !== '57P01') throw error;
-  });
+  // The default surfaces unexpected deaths loudly; callers that deliberately
+  // kill a connection pass their own scoped handler — never a global swallow.
+  client.on(
+    'error',
+    onError ??
+      ((error: Error & { code?: string }) => {
+        if (error.code !== '57P01') throw error;
+      }),
+  );
   await client.connect();
   return client;
 }
@@ -254,9 +266,822 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentRetryLatestTarget0064ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0064_document_retry_latest_target',
+    );
+    if (!migration) throw new Error('Migration 0064 journal entry missing');
+    // 0064 replaced the retry definer in place. The rewind restores the
+    // 0061 body so replay re-applies 0064 cleanly — the same discipline as
+    // the processing-definer restoration in the 0063 rewind.
+    await client.query('DROP FUNCTION ops.document_retry(uuid,uuid,uuid,uuid)');
+    await client.query(`
+CREATE FUNCTION ops.document_retry(input_org_id uuid,input_user_id uuid,input_document_id uuid,input_version_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE
+  context_org uuid; context_user uuid;
+  locked_document app.documents%ROWTYPE;
+  row_version app.document_versions%ROWTYPE;
+  target uuid;
+  access text;
+  resume_stage text;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL OR input_document_id IS NULL
+    OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
+    OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
+    RETURN jsonb_build_object('result','not_found');
+  END IF;
+  SELECT * INTO locked_document FROM app.documents
+    WHERE org_id=context_org AND id=input_document_id AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  access:=ops.lexon_project_access(context_org,locked_document.project_id,context_user);
+  IF access='none' THEN
+    RETURN jsonb_build_object('result','not_found');
+  END IF;
+  IF access NOT IN ('owner','editor') THEN
+    RETURN jsonb_build_object('result','forbidden');
+  END IF;
+  target:=COALESCE(input_version_id,locked_document.current_version_id);
+  IF target IS NULL THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  SELECT * INTO row_version FROM app.document_versions
+    WHERE org_id=context_org AND id=target AND document_id=input_document_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('result','not_found'); END IF;
+  IF row_version.status IS DISTINCT FROM 'failed' THEN
+    RETURN jsonb_build_object('result','not_retryable');
+  END IF;
+  resume_stage:=COALESCE(row_version.stage,'scanning');
+  IF resume_stage NOT IN ('scanning','validating','extracting','chunking') THEN
+    resume_stage:='scanning';
+  END IF;
+  UPDATE app.document_versions SET
+    status=resume_stage,
+    stage=NULL,
+    reason_code=NULL,
+    processing_attempts=0,
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+    WHERE org_id=context_org AND id=target;
+  RETURN jsonb_build_object('result','retried','versionId',target);
+END $$;
+`);
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_retry(uuid,uuid,uuid,uuid) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_retry(uuid,uuid,uuid,uuid) TO lexon_app',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0064 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentPipelineAudit0063ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0064 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentRetryLatestTarget0064ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0063_document_pipeline_audit',
+    );
+    if (!migration) throw new Error('Migration 0063 journal entry missing');
+    // 0063 dropped and recreated the processing definers. The rewind must
+    // restore the pre-0063 (0053) bodies, not merely drop: replay re-applies
+    // 0063 whose first statements DROP the pair, and a plain DROP errors when
+    // nothing exists — the same discipline as project_delete in the 0060
+    // rewind.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_fail(uuid,uuid,uuid,text,text)',
+    );
+    await client.query(`
+CREATE OR REPLACE FUNCTION ops.document_processing_complete(
+  input_org_id uuid, input_document_version_id uuid, input_claim_token uuid,
+  input_status text, input_object_key text, input_page_count integer,
+  input_low_text_pages jsonb, input_language text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid; owner_document uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NOT NULL
+    OR input_org_id IS DISTINCT FROM context_org
+    OR input_document_version_id IS NULL OR input_claim_token IS NULL
+    OR input_status NOT IN ('ready','blocked') THEN
+    RETURN jsonb_build_object('completed',false); END IF;
+  UPDATE app.document_versions SET
+    status=input_status,
+    object_key=COALESCE(input_object_key,object_key),
+    page_count=COALESCE(input_page_count,page_count),
+    low_text_pages=COALESCE(input_low_text_pages,low_text_pages),
+    language=COALESCE(input_language,language),
+    processed_at=clock_timestamp(),
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+   WHERE org_id=input_org_id AND id=input_document_version_id
+     AND processing_claim_token=input_claim_token
+   RETURNING document_id INTO owner_document;
+  IF NOT FOUND THEN RETURN jsonb_build_object('completed',false); END IF;
+  -- Highest ready version becomes current in the same transaction, so a
+  -- version is never promoted before its chunks exist (chunks are written
+  -- first through document_chunks_replace inside the claim).
+  UPDATE app.documents d SET current_version_id=(
+    SELECT v.id FROM app.document_versions v
+     WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.status='ready'
+     ORDER BY v.version_number DESC LIMIT 1), updated_at=clock_timestamp()
+   WHERE d.org_id=input_org_id AND d.id=owner_document;
+  RETURN jsonb_build_object('completed',true);
+END $$;
+`);
+    await client.query(`
+CREATE OR REPLACE FUNCTION ops.document_processing_fail(
+  input_org_id uuid, input_document_version_id uuid, input_claim_token uuid,
+  input_stage text, input_reason_code text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NOT NULL
+    OR input_org_id IS DISTINCT FROM context_org
+    OR input_document_version_id IS NULL OR input_claim_token IS NULL THEN
+    RETURN jsonb_build_object('failed',false); END IF;
+  UPDATE app.document_versions SET
+    status='failed',
+    stage=input_stage,
+    reason_code=input_reason_code,
+    processed_at=clock_timestamp(),
+    processing_claim_token=NULL,
+    processing_claimed_at=NULL,
+    updated_at=clock_timestamp()
+   WHERE org_id=input_org_id AND id=input_document_version_id
+     AND processing_claim_token=input_claim_token;
+  IF NOT FOUND THEN RETURN jsonb_build_object('failed',false); END IF;
+  RETURN jsonb_build_object('failed',true);
+END $$;
+`);
+    // 0053's grant posture must be restored or the recreated definers keep
+    // default PUBLIC EXECUTE — same REVOKE/GRANT the migration applies.
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.document_processing_fail(uuid,uuid,uuid,text,text) FROM PUBLIC,lexon_auth',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text) TO lexon_app',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_processing_fail(uuid,uuid,uuid,text,text) TO lexon_app',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0063 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentFirstView0062ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0063 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentPipelineAudit0063ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0062_document_first_view',
+    );
+    if (!migration) throw new Error('Migration 0062 journal entry missing');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_record_first_view(uuid,uuid,uuid,uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0062 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentRetry0061ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0062 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentFirstView0062ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0061_document_retry',
+    );
+    if (!migration) throw new Error('Migration 0061 journal entry missing');
+    // Reverses 0061 exactly: the retry definer is new and dropped outright;
+    // nothing else in the migration mutates existing objects.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_retry(uuid,uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0061 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentCleanup0060ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0061 is newer and drizzle's migrator applies only entries newer than the
+  // journal tip — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentRetry0061ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0060_document_cleanup',
+    );
+    if (!migration) throw new Error('Migration 0060 journal entry missing');
+    // Reverses 0060 exactly: the cleanup functions are new and dropped
+    // outright; project_delete reverts to its 0049 shape (the document
+    // fanout lines are the only delta, so dropping and recreating from the
+    // original body would be equivalent — simplest honest rewind is the
+    // fanout-free original signature recreated verbatim).
+    for (const fn of [
+      'ops.document_cleanup_pending(timestamptz)',
+      'ops.document_cleanup_finish(uuid,uuid)',
+      'ops.document_mark_deleted(uuid,uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    await client.query('DROP TABLE IF EXISTS app.document_deletion_work');
+    await client.query(
+      'DROP FUNCTION ops.project_delete(uuid,uuid,uuid,integer)',
+    );
+    await client.query(
+      `CREATE FUNCTION ops.project_delete(input_org_id uuid,input_user_id uuid,input_project_id uuid,input_grace_ms integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+DECLARE
+  context_org uuid; context_user uuid;
+  locked_project app.projects%ROWTYPE;
+  chat_row app.chats%ROWTYPE;
+  chat_run_ids uuid[];
+  chat_permit_refs jsonb;
+  run_id uuid;
+  chats jsonb := '[]'::jsonb;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL OR input_project_id IS NULL
+    OR context_org IS DISTINCT FROM input_org_id OR context_user IS DISTINCT FROM input_user_id
+    OR input_grace_ms IS NULL OR input_grace_ms < 1
+    OR NOT ops.lexon_org_member(input_org_id,input_user_id) THEN
+    RETURN NULL;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('lexon.ai_step_claim:' || context_org::text,0));
+  SELECT * INTO locked_project FROM app.projects
+    WHERE org_id=context_org AND id=input_project_id FOR UPDATE;
+  IF NOT FOUND OR locked_project.owner_user_id IS DISTINCT FROM context_user THEN
+    RETURN NULL;
+  END IF;
+  FOR chat_row IN
+    SELECT * FROM app.chats
+      WHERE org_id=context_org AND project_id=input_project_id AND deleted_at IS NULL
+      ORDER BY id FOR UPDATE
+  LOOP
+    UPDATE app.chats SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
+      WHERE org_id=chat_row.org_id AND id=chat_row.id;
+    SELECT array_agg(cr.run_id ORDER BY cr.run_id) INTO chat_run_ids
+      FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id AND cr.chat_id=chat_row.id;
+    chat_run_ids:=COALESCE(chat_run_ids,'{}'::uuid[]);
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'orgId',p.org_id,'runId',p.run_id,'sequence',p.sequence,
+        'expectedVersion',p.expected_version,'stepId',p.step_id,
+        'fence',p.fence,'slot',p.slot,'ownerToken',p.owner_token)
+        ORDER BY p.run_id,p.sequence),'[]'::jsonb) INTO chat_permit_refs
+      FROM app.ai_step_permit_references p
+      WHERE p.org_id=chat_row.org_id AND p.user_id=chat_row.owner_user_id
+        AND p.run_id=ANY(chat_run_ids);
+    INSERT INTO app.chat_deletion_work
+      (org_id,owner_user_id,chat_id,phase,run_ids,permit_refs,grace_until)
+      VALUES (chat_row.org_id,chat_row.owner_user_id,chat_row.id,'grace',
+        chat_run_ids,chat_permit_refs,clock_timestamp()+input_grace_ms*interval '1 millisecond');
+    UPDATE app.ai_runs r SET status='cancelling',run_version=run_version+1,updated_at=clock_timestamp()
+      WHERE r.org_id=chat_row.org_id AND r.initiating_user_id=chat_row.owner_user_id
+        AND r.status IN ('queued','running','awaiting_approval')
+        AND EXISTS (SELECT 1 FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id
+          AND cr.chat_id=chat_row.id AND cr.run_id=r.id AND cr.kind='answer');
+    FOREACH run_id IN ARRAY chat_run_ids LOOP
+      PERFORM pg_notify('lexon_chat_deleted',run_id::text);
+    END LOOP;
+    chats:=chats || jsonb_build_object(
+      'chatId',chat_row.id,'ownerUserId',chat_row.owner_user_id,'runIds',chat_run_ids);
+  END LOOP;
+  DELETE FROM app.projects WHERE org_id=context_org AND id=input_project_id;
+  RETURN jsonb_build_object('chatCount',jsonb_array_length(chats),'chats',chats);
+END $$;`,
+    );
+    // 0049's grant posture must be restored or the recreated definer keeps
+    // default PUBLIC EXECUTE — same REVOKE/GRANT the migration applies.
+    await client.query(
+      'REVOKE ALL ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) FROM PUBLIC,lexon_auth,lexon_migrator',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0060 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentExtraction0059ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0060 is newer and drizzle's migrator applies only entries newer
+  // than the last recorded migration, so the cleanup lane must be unwound
+  // first or the extraction replay would be skipped entirely.
+  await revertDocumentCleanup0060ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0059_document_extraction',
+    );
+    if (!migration) throw new Error('Migration 0059 journal entry missing');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_extracted(uuid,uuid,uuid,integer,jsonb,text)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0059 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentStageAdvance0058ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0060 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the cleanup lane must be unwound first or
+  // the stage-advance replay would be skipped entirely.
+  await revertDocumentExtraction0059ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0058_document_stage_advance',
+    );
+    if (!migration) throw new Error('Migration 0058 journal entry missing');
+    // Reverses 0058 exactly: both functions are new in 0058, so rewinding
+    // drops them outright; the journal row is removed so the forward
+    // migration replays cleanly.
+    for (const fn of [
+      'ops.document_processing_advance(uuid,uuid,uuid,text)',
+      'ops.document_processing_quarantine_key(uuid,uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0058 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentReconcile0057ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0058 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the stage-advance lane must be unwound first
+  // or the reconcile replay would be skipped entirely.
+  await revertDocumentStageAdvance0058ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: { tag: string }[] };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0057_document_reconcile',
+    );
+    if (!migration) throw new Error('Migration 0057 journal entry missing');
+    // Reverses 0057_document_reconcile exactly: the functions are new in
+    // 0057, so rewinding drops them outright; the journal row is removed so
+    // the forward migration replays cleanly.
+    for (const fn of [
+      'ops.document_reconcile_dead_files(timestamptz)',
+      'ops.document_reconcile_object_live(text)',
+      'ops.document_reconcile_cancel_file(uuid,uuid,uuid)',
+      'ops.document_reconcile_stuck_versions(timestamptz)',
+      'ops.document_reconcile_tombstones(timestamptz)',
+      'ops.document_reconcile_tombstone_keys(uuid,uuid)',
+      'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    const removed = await client.query(
+      `DELETE FROM drizzle.__drizzle_migrations
+       WHERE hash=(SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1)
+       RETURNING hash`,
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0057 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentAuditEvents0056ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0057 is newer and drizzle's migrator applies only entries newer than the
+  // last recorded migration, so the reconcile lane must be unwound first or
+  // the audit-validator replay would be skipped entirely.
+  await revertDocumentReconcile0057ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0056_document_audit_events',
+    );
+    if (!migration) throw new Error('Migration 0056 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0056_document_audit_events exactly: the document-extended
+    // validator drops and the 0049 body returns so migrateDatabase replays
+    // 0056 cleanly.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb);');
+    await replayMigrationFunctions(client, '0049_project_delete.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0056 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOutboxDocumentQueue0055ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // The 0056 document-audit validator rewrite is newest — it unwinds first,
+  // same newest-to-oldest rule the rest of the chain follows.
+  await revertDocumentAuditEvents0056ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0055_outbox_document_queue',
+    );
+    if (!migration) throw new Error('Migration 0055 journal entry missing');
+    await client.query('BEGIN');
+    // Reverses 0055_outbox_document_queue exactly: the widened constraint
+    // drops and the 0015 two-queue check returns, restoring the pre-F7
+    // routing surface.
+    await client.query(`
+      ALTER TABLE ops.outbox DROP CONSTRAINT IF EXISTS outbox_queue_name_check;
+      ALTER TABLE ops.outbox ADD CONSTRAINT outbox_queue_name_check
+        CHECK (queue_name IS NULL OR queue_name IN ('ai-interactive','ai-batch'));
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0055 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOrganizationKeysApp0054ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0054_organization_keys_app',
+    );
+    if (!migration) throw new Error('Migration 0054 journal entry missing');
+    // The 0055 document-queue widening unwinds before this migration so the
+    // replay reaches it after 0054 — newest-to-oldest, same as every link.
+    await revertOutboxDocumentQueue0055ForUpgradeTest(migratorUrl);
+    await client.query('BEGIN');
+    // Reverses 0054_organization_keys_app exactly: the policies drop and
+    // the 0000 default privileges the migration subtracted are restored,
+    // returning the table to its post-0053 state (full default grants, no
+    // lexon_app policies). The table itself belongs to 0053 and stays.
+    await client.query(`
+      DROP POLICY IF EXISTS organization_keys_app_select ON app.organization_keys;
+      DROP POLICY IF EXISTS organization_keys_app_insert ON app.organization_keys;
+      GRANT UPDATE, DELETE ON app.organization_keys TO lexon_app;
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0054 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocuments0053ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0053_documents',
+    );
+    if (!migration) throw new Error('Migration 0053 journal entry missing');
+    // The 0054 organization-keys access path unwinds before this migration
+    // so the replay reaches it after 0053 — the same newest-to-oldest rule
+    // the 0052 caller documents.
+    await revertOrganizationKeysApp0054ForUpgradeTest(migratorUrl);
+    await client.query('BEGIN');
+    // Reverses 0053_documents: the tables drop with their policies, indexes
+    // and constraints; the processing definers drop by signature. The
+    // pg_trgm extension predates 0053 in shared use and stays.
+    await client.query(`
+      DROP TABLE IF EXISTS app.document_upload_session_files;
+      DROP TABLE IF EXISTS app.document_upload_sessions;
+      DROP TABLE IF EXISTS app.document_chunks;
+      ALTER TABLE IF EXISTS app.documents
+        DROP CONSTRAINT IF EXISTS documents_current_version_fk;
+      DROP TABLE IF EXISTS app.document_versions;
+      DROP TABLE IF EXISTS app.documents;
+      DROP TABLE IF EXISTS app.organization_keys;
+      DROP FUNCTION IF EXISTS ops.document_processing_claim(uuid,uuid,uuid,integer);
+      DROP FUNCTION IF EXISTS ops.document_processing_heartbeat(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.document_processing_complete(uuid,uuid,uuid,text,text,integer,jsonb,text);
+      DROP FUNCTION IF EXISTS ops.document_processing_fail(uuid,uuid,uuid,text,text);
+      DROP FUNCTION IF EXISTS ops.document_chunks_replace(uuid,uuid,uuid,jsonb);
+    `);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0053 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertChatMutationAssistantUnique0052ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0052_chat_mutation_assistant_unique',
+    );
+    if (!migration) throw new Error('Migration 0052 journal entry missing');
+    // The 0053 document schema unwinds before this migration so the replay
+    // reaches it after 0052 — same newest-to-oldest rule the 0042 caller
+    // documents. Without this link drizzle sees 0053 as the last recorded
+    // migration and skips replaying 0042..0052 entirely.
+    await revertDocuments0053ForUpgradeTest(migratorUrl);
+    await client.query('BEGIN');
+    // Reverses 0052_chat_mutation_assistant_unique: the unique index drops;
+    // the duplicate-proof DO block creates no persistent object.
+    await client.query(
+      'DROP INDEX IF EXISTS app.chat_mutation_requests_assistant_unique;',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if (removed.rowCount !== 1)
+      throw new Error('Expected to remove the 0052 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertFixBatch20051ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // The 0052 chat-mutation unique index unwinds first so the replay below
+  // reaches it after the older entries — same newest-to-oldest rule the
+  // 0042 caller documents. Without this link drizzle sees 0052 as the last
+  // recorded migration and skips replaying 0042..0051 entirely. The 0052
+  // helper itself unwinds 0053 first; the chain is 0051 -> 0052 -> 0053.
+  await revertChatMutationAssistantUnique0052ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -1013,3 +1838,5 @@ export async function chatMutationSendReceiptRows(
     await client.end();
   }
 }
+
+export { DISPATCHER_LOCK as DISPATCHER_LOCK_KEY } from '../dispatcher-session.js';

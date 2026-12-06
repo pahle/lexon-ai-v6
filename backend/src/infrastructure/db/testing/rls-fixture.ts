@@ -229,6 +229,40 @@ export function createRlsInspector(options: {
         if (!(await contextCount(table))) remaining[table] = message;
       return remaining;
     },
+    /** F7: organization_keys has no lexon_app policy, so seedEmptyTables can
+     * never probe it as non-empty. The catalog spec seeds one row through
+     * this migrator-side helper purely so the no-context invisibility proof
+     * is non-vacuous. */
+    async seedOrganizationKeysRow() {
+      const tenant = (
+        await migrator.query<{ org_id: string }>(
+          'SELECT org_id FROM app.ai_runs ORDER BY created_at, id LIMIT 1',
+        )
+      ).rows[0]!;
+      await migrator.query(
+        `INSERT INTO app.organization_keys (org_id,dek_id,kek_kid,wrapped_dek)
+         VALUES ($1,gen_random_uuid(),'test-kek',decode(repeat('cd',32),'hex'))
+         ON CONFLICT (org_id) DO NOTHING`,
+        [tenant.org_id],
+      );
+    },
+    /** document_deletion_work is lane-internal like organization_keys (the
+     * 0060 policy is migrator-only), so the app lane never seeds or probes
+     * it as non-empty — one migrator-side row keeps the no-context
+     * invisibility proof non-vacuous. */
+    async seedDocumentDeletionWorkRow() {
+      const tenant = (
+        await migrator.query<{ org_id: string }>(
+          'SELECT org_id FROM app.ai_runs ORDER BY created_at, id LIMIT 1',
+        )
+      ).rows[0]!;
+      await migrator.query(
+        `INSERT INTO app.document_deletion_work (org_id,document_id,object_keys)
+         VALUES ($1,gen_random_uuid(),'[]'::jsonb)
+         ON CONFLICT DO NOTHING`,
+        [tenant.org_id],
+      );
+    },
     async close() {
       await Promise.all([app.end(), migrator.end()]);
     },

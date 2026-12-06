@@ -18,6 +18,14 @@ export type { AuthCommandSession } from './auth/auth-types.js';
 export type { AuthIntegration } from './auth/auth-types.js';
 export { appendAuthAuditRecord } from './auth/auth-functions.js';
 export { OutboxRepository } from './outbox.repository.js';
+export {
+  DocumentUploadRepository,
+  type UploadSessionRow,
+  type UploadSessionFileRow,
+} from './document-upload.repository.js';
+export { documentProcessJobId } from './document-process-job-id.js';
+export { documentCleanupJobId } from './document-cleanup-job-id.js';
+export { DocumentReconcileLane } from './document-reconcile.lane.js';
 export { ProcessedJobsRepository } from './processed-jobs.repository.js';
 export { AiRunRepository } from './ai-run.repository.js';
 export { AiChatResourceRepository } from './ai-chat-resource.repository.js';

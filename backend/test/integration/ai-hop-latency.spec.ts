@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { durableRunState } from '../../src/infrastructure/db/testing/durable-state.js';
 import {
   AiCapacityRepository,
@@ -12,6 +14,8 @@ import {
   DispatcherSession,
   RunActorFactsRepository,
   AiRunRepository,
+  requireSession,
+  type JobEnvelope,
 } from '../../src/infrastructure/db/index.js';
 import {
   ModelAllowlistSchema,
@@ -129,6 +133,8 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     ),
   );
   const claimAt = new Map<string, number>();
+  const claimOutcomes = new Map<string, string[]>();
+  const repoTraces: string[] = [];
   const readyAt = new Map<string, number>();
   const waiters = new Map<string, (at: number) => void>();
   const scripts = Array.from({ length: 21 }, () => ({
@@ -172,6 +178,15 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
         claimAt.set(outboxId, at);
         const ready = readyAt.get(outboxId);
         if (ready !== undefined) waiters.get(outboxId)?.(at);
+      },
+      onClaimOutcome(outboxId, kind, envelopeUserId) {
+        const list = claimOutcomes.get(outboxId) ?? [];
+        list.push(envelopeUserId ? kind : `${kind}|envelope-user-missing`);
+        claimOutcomes.set(outboxId, list);
+      },
+      onStepRepoTrace(op, input, result) {
+        repoTraces.push(`${op}(${input.slice(0, 120)})->${result}`);
+        if (repoTraces.length > 200) repoTraces.splice(0, 100);
       },
     },
     { cancelSignals: signals },
@@ -242,6 +257,109 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
       enqueueTimeoutMs: 2000,
     },
   );
+  // The claim waiter is bounded: a hop that never lands must fail with the
+  // phase-specific state of every link in the dispatch chain, not the bare
+  // 30s test timeout. Normal hops are ~14ms and the poll fallback bounds a
+  // missed wake at ~1-2s, so 8s is far beyond every healthy path yet early
+  // enough to beat the test budget with diagnostics attached. F3 task 0e.
+  const introspect = new Queue('ai-interactive', {
+    prefix,
+    connection: { url: services.valkey.queueUrl, maxRetriesPerRequest: 1 },
+  });
+  const waitForClaimWithDiagnostics = async (
+    outboxId: string,
+    ready: number,
+    runId: string,
+  ): Promise<number> => {
+    const claim = new Promise<number>((resolve) => {
+      waiters.set(outboxId, (at) => resolve(at - ready));
+    });
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('claim-timeout')), 8000),
+    );
+    try {
+      return await Promise.race([claim, timeout]);
+    } catch {
+      // Diagnostics through the migrator-lane probe: ops.outbox is
+      // dispatcher-internal state without tenant RLS read paths, so the
+      // honest read is the same probe lane other migration tests use.
+      const probe = await openBackendClient(services.migratorUrl).catch(
+        () => null,
+      );
+      let outboxRow: unknown = 'probe-unavailable';
+      let runRow: unknown = 'probe-unavailable';
+      let stepRows: unknown = 'probe-unavailable';
+      if (probe) {
+        try {
+          // The discriminating evidence for f3 task 0e: if the step row is
+          // claimed the durable claim LANDED and the failure is in the
+          // harness observation path; if it is pending on a live run the
+          // worker completed the job without claiming (silent stall); if
+          // the run is cancelled the access-loss settle fired.
+          [outboxRow, runRow, stepRows] = await Promise.all([
+            probe
+              .query(
+                `SELECT id, sent_at, claimed_at, next_attempt_at, last_error_code,
+                        claim_expires_at, attempts, user_id, org_id
+                 FROM ops.outbox WHERE id=$1`,
+                [outboxId],
+              )
+              .then((r) => r.rows[0] ?? null),
+            probe
+              .query(
+                `SELECT status, run_version, next_sequence, initiating_user_id,
+                        updated_at
+                 FROM app.ai_runs WHERE id=$1`,
+                [runId],
+              )
+              .then((r) => r.rows[0] ?? null),
+            probe
+              .query(
+                `SELECT sequence, state, fence, expected_version, lease_until,
+                        updated_at
+                 FROM app.ai_steps WHERE run_id=$1
+                 ORDER BY sequence ASC LIMIT 4`,
+                [runId],
+              )
+              .then((r) => r.rows),
+          ]);
+        } catch (error) {
+          outboxRow = `outbox-query-failed: ${error}`;
+        } finally {
+          await probe.end().catch(() => undefined);
+        }
+      }
+      const [job, jobState] = await Promise.all([
+        introspect.getJob(outboxId).catch(() => null),
+        introspect
+          .getJobState(outboxId)
+          .catch((error: unknown) => `jobstate-failed: ${error}`),
+      ]);
+      const diagnostics = {
+        event: 'f3_hop_claim_never',
+        outboxId,
+        outbox: outboxRow,
+        run: runRow,
+        steps: stepRows,
+        claimHookSeen: claimAt.get(outboxId) ?? null,
+        claimOutcomes: claimOutcomes.get(outboxId) ?? [],
+        repoTraces: repoTraces.slice(-40),
+        bullmq: {
+          present: job !== null,
+          state: jobState,
+          attemptsMade: job?.attemptsMade ?? null,
+        },
+        dispatcher: {
+          status: dispatcher.status(),
+          progressing: dispatcher.isProgressing(5000),
+        },
+      };
+      console.error(JSON.stringify(diagnostics));
+      throw new Error(
+        `step claim never landed within 8s: ${JSON.stringify(diagnostics)}`,
+      );
+    }
+  };
   const abort = new AbortController();
   let dispatcherTask: Promise<void> | undefined;
   try {
@@ -265,9 +383,7 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             if (seen !== undefined) samples.push(seen - ready);
             else
               samples.push(
-                await new Promise<number>((resolve) => {
-                  waiters.set(outboxId, (at) => resolve(at - ready));
-                }),
+                await waitForClaimWithDiagnostics(outboxId, ready, run.runId),
               );
             // The hop ended at the durable claim — end the run through the
             // product cancel path (scripted 'length' keeps step 1
@@ -277,14 +393,76 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
             await actorScope(tenant, authorization, (actor) =>
               cancelService.cancel(actor, run.runId),
             );
-            await expect
-              .poll(
-                async () =>
-                  (await durableRunState(services.migratorUrl, run.runId))
-                    ?.status,
-                { interval: 100, timeout: 10_000 },
-              )
-              .toBe('cancelled');
+            try {
+              await expect
+                .poll(
+                  async () =>
+                    (await durableRunState(services.migratorUrl, run.runId))
+                      ?.status,
+                  { interval: 100, timeout: 10_000 },
+                )
+                .toBe('cancelled');
+            } catch (error) {
+              // Stuck-cancelling diagnostics: the settle path is deferred to
+              // the worker when cancel() returns early on a live claim, so
+              // the dump captures every link — run row version/status, step
+              // claim/lease, BullMQ job position, dispatcher health, and
+              // permit retention — to identify which one broke.
+              const probe = await openBackendClient(services.migratorUrl);
+              try {
+                const [runRow, stepRows, outboxRows] = await Promise.all([
+                  probe.query(
+                    `SELECT status, run_version, next_sequence, updated_at
+                     FROM app.ai_runs WHERE org_id=$1 AND id=$2`,
+                    [tenant.orgId, run.runId],
+                  ),
+                  probe.query(
+                    `SELECT sequence, state, fence, lease_until, expected_version,
+                            updated_at
+                     FROM app.ai_steps WHERE org_id=$1 AND run_id=$2
+                     ORDER BY sequence DESC LIMIT 3`,
+                    [tenant.orgId, run.runId],
+                  ),
+                  probe.query(
+                    `SELECT id, type, sent_at, claimed_at, attempts,
+                            last_error_code, next_attempt_at
+                     FROM ops.outbox
+                     WHERE type='ai.run.step.v1' AND created_at > now() - interval '2 minutes'
+                     ORDER BY created_at DESC LIMIT 5`,
+                  ),
+                ]);
+                // Permits live in Valkey (the limiter lane), not postgres —
+                // the same probe the release-wait uses.
+                const permitRows = {
+                  rows: await permitProbe.keys(
+                    `${prefix}:limiter:ai-step:${tenant.orgId}:*`,
+                  ),
+                };
+                const diagnostics = {
+                  event: 'f3_hop_stuck_cancelling',
+                  runId: run.runId,
+                  run: runRow.rows[0] ?? null,
+                  steps: stepRows.rows,
+                  outbox: outboxRows.rows,
+                  permits: permitRows.rows,
+                  job: await introspect
+                    .getJobState(stepJobId(run.runId, 1))
+                    .catch(() => 'jobstate-failed'),
+                  dispatcher: {
+                    status: dispatcher.status(),
+                    progressing: dispatcher.isProgressing(5000),
+                  },
+                };
+                console.error(JSON.stringify(diagnostics));
+                throw new Error(
+                  `run stuck cancelling past 10s: ${JSON.stringify(diagnostics)}`,
+                  { cause: error },
+                );
+              } finally {
+                await probe.end().catch(() => undefined);
+              }
+              throw error;
+            }
             // The durable cancellation commit precedes the permit release
             // (the consumer releases in its finally after the handler
             // returns), so a sample can observe 'cancelled' while the slot
@@ -336,9 +514,85 @@ test('measureHop records commit-ready to durable run claim across actual dispatc
     abort.abort();
     await dispatcherTask;
     await consumer.close();
+    await introspect.close();
     permitProbe.disconnect();
     await producer.close();
     await signals.close();
     await ai.close();
+  }
+});
+
+// f3 task 0e: deterministic reproduction of the binding-race window. A run
+// whose chat_runs binding is not yet committed is exactly what the worker
+// snapshot sees when it executes inside the race window. The coordinator
+// must NOT silently noop — that strands the run permanently. It must defer
+// (busy) so the delivery retries once the binding commits.
+test('coordinator defers instead of stranding a run whose binding is not yet visible', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const tenant = ai.tenants[0]!;
+  const allowlist = ModelAllowlistSchema.parse(
+    JSON.parse(
+      readFileSync(
+        new URL('../../config/model-allowlist.json', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+  const scripts = [
+    {
+      events: [
+        { type: 'text' as const, text: 'ok' },
+        {
+          type: 'usage' as const,
+          usage: { inputTokens: 20, outputTokens: 1 },
+        },
+      ],
+    },
+  ];
+  const authorization = new RunAuthorizationService();
+  const database = ai.database as TenantDatabase;
+  const harness = await createAiHarness(
+    {
+      database,
+      capacity: ai.capacity as AiCapacityRepository,
+      capacityConfig: ai.capacityConfig,
+      allowlist,
+      authorization,
+      close: async () => undefined,
+    },
+    { profiles: [profile], contexts: [], tools: [] },
+    createScriptedModelGateway(scripts),
+  );
+  try {
+    const outcome = await actorScope(tenant, authorization, async (actor) => {
+      const chatId = randomUUID();
+      await database.withTenant(actor, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'INSERT INTO app.chats(id,org_id,owner_user_id) VALUES($1,$2,$3)',
+          [chatId, actor.orgId, actor.userId],
+        );
+      });
+      // Race-window reproduction: the run is created with resourceIds naming
+      // the chat but the chat_runs binding NEVER commits — the exact database
+      // shape the worker sees when it executes before the binding transaction.
+      const run = await harness.runService.start(actor, {
+        profileId: profile.id,
+        prompt: 'binding race probe',
+        resourceIds: [chatId],
+      });
+      const job: JobEnvelope = {
+        outboxId: stepJobId(run.runId, 1),
+        type: 'run.start.v1',
+        ctx: { orgId: actor.orgId, userId: actor.userId },
+        payload: { runId: run.runId, sequence: 1, expectedVersion: 1 },
+      };
+      return harness.dispatch(job);
+    });
+    expect(outcome.kind).toBe('busy');
+  } finally {
+    await harness.close();
   }
 });

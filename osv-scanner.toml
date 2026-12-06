@@ -3,11 +3,15 @@
 # expiry the vulnerability fails the gate again. Ignore by vulnerability id only.
 
 [[IgnoredVulns]]
-id = "GHSA-ghv9-86vm-4v8m"
-# cross-spawn 7.0.6 (transitive via ai, @modelcontextprotocol/client, eslint):
-# command injection when spawning Windows batch files. Lexon builds and runs on
-# Linux only and no code path spawns .bat/.cmd, so the advisory does not apply.
-# The fix release 7.1.2 (2026-11-29) becomes eligible under the 7-day minimum-age
-# rule on 2026-12-06; replace this entry with scoped pnpm overrides then.
-reason = "Windows-only batch-file command injection; Lexon is Linux-only and spawns no .bat/.cmd. Superseded by the cross-spawn 7.1.2 override once it passes the 7-day rule (2026-12-06)."
-effectiveUntil = 2026-12-07
+id = "GHSA-3924-r96c-gp9w"
+# minimatch 11.0.8+11.0.9 (transitive dev tooling only: eslint config-array,
+# @nestjs/cli, @stryker-mutator/core, @ts-morph/common, typescript-eslint, glob):
+# the cache-poisoning primitive requires an attacker-controlled OPTIONS OBJECT
+# passed to minimatch(); every Lexon consumer is a build/test-time glob over
+# developer-controlled config patterns, the options object never carries
+# external input, and nothing in this chain ships to the production runtime.
+# The fix release 11.0.10 (2026-11-30) becomes eligible under the 7-day
+# minimum-age rule on 2026-12-07; replace this entry with scoped overrides
+# upgrading the three existing minimatch pins (11.0.8 -> 11.0.10) then.
+reason = "Dev-only transitive cache poisoning requiring attacker-controlled options object, which no Lexon consumer exposes. Superseded by the minimatch 11.0.10 override once it passes the 7-day rule (2026-12-07)."
+effectiveUntil = 2026-12-08

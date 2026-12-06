@@ -52,6 +52,31 @@ function readIndex() {
 }
 
 /** False for an index view whose lock is an SVG snapshot, not a pixel golden. */
+/** Supplementary evidence captures: written next to the review captures so
+ * they land in the same CI artifact, but never registered in the index —
+ * they do not gate. Round-2 reviewer ask: mobile matter-documents states
+ * with the Documents card scrolled into view, paired against the prototype
+ * so the owner can judge the mobile list. */
+export async function captureSupplementaryShot(
+  page: Page,
+  name: string,
+): Promise<string> {
+  const output = resolve(
+    captureDirectory,
+    'review',
+    `supplementary-${name}.png`,
+  );
+  await mkdir(resolve(output, '..'), { recursive: true });
+  await page.screenshot({
+    path: output,
+    fullPage: false,
+    caret: 'hide',
+    animations: 'disabled',
+    scale: 'css',
+  });
+  return output;
+}
+
 export async function isBrandViewPixelLocked(id: string) {
   const view = (await readIndex()).views[id];
   if (!view) throw new Error(`F4.1 visual index has no entry for "${id}".`);
@@ -170,6 +195,22 @@ export function startHeldClockStepper(page: Page) {
       return stepperError;
     },
   };
+}
+
+/**
+ * Teardown-safe held-clock step for measurement loops. Stepping only feeds
+ * page timers, so when the target has died — runner-contention teardown or
+ * the test-end close racing an in-flight retry — the clock fault must not
+ * replace the measurement's own error: the step is skipped and the
+ * measurement runs to its own failure. A live target rethrows the fault
+ * unchanged, matching rethrowLiveStepperError.
+ */
+export async function runHeldClockFor(page: Page, ms: number) {
+  try {
+    await page.clock.runFor(ms);
+  } catch (error) {
+    if (!page.isClosed()) throw error;
+  }
 }
 
 /** Rethrows a stepper error unless the target died — teardown is not a clock fault. */

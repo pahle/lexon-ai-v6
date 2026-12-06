@@ -1,0 +1,204 @@
+// F7 task 9 — extraction stage. PDF text comes from the pdfjs legacy Node
+// build with per-item positions; DOCX from the bounded OOXML parser the
+// validation stage already constrains (fflate zip members, fast-xml-parser
+// with entities disabled). Positional output feeds chunk citation anchors;
+// coverage and language metadata land on the version row at completion.
+import { unzipSync, type Unzipped } from 'fflate';
+import { XMLParser } from 'fast-xml-parser';
+
+export interface PdfTextItem {
+  str: string;
+  transform: number[];
+  width: number;
+  height: number;
+}
+export interface PdfPageContent {
+  pageNumber: number;
+  items: PdfTextItem[];
+}
+export interface PdfExtraction {
+  pageCount: number;
+  lowTextPages: number[];
+  pages: PdfPageContent[];
+}
+export interface DocxParagraph {
+  index: number;
+  text: string;
+  offset: number;
+  hints: { style?: string; numbered: boolean };
+}
+export interface DocxExtraction {
+  paragraphs: DocxParagraph[];
+}
+
+/** Pages with fewer extracted characters than this are advisory low-text —
+ * scanned/image pages yield almost nothing even when renderable. The UI
+ * surfaces "No text on N pages"; readiness is never blocked. */
+const LOW_TEXT_CHAR_THRESHOLD = 20;
+
+export async function extractPdfContent(
+  bytes: Uint8Array,
+): Promise<PdfExtraction> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = pdfjs.getDocument({
+    data: bytes,
+    disableFontFace: true,
+    verbosity: 0,
+  });
+  try {
+    const document = await task.promise;
+    const pages: PdfPageContent[] = [];
+    const lowTextPages: number[] = [];
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items: PdfTextItem[] = [];
+      let chars = 0;
+      for (const raw of content.items) {
+        if (!('str' in raw)) continue;
+        const item = raw as {
+          str: string;
+          transform: number[];
+          width: number;
+          height: number;
+        };
+        chars += item.str.trim().length;
+        items.push({
+          str: item.str,
+          transform: item.transform,
+          width: item.width,
+          height: item.height,
+        });
+      }
+      if (chars < LOW_TEXT_CHAR_THRESHOLD) lowTextPages.push(pageNumber);
+      pages.push({ pageNumber, items });
+    }
+    return { pageCount: document.numPages, lowTextPages, pages };
+  } finally {
+    await task.destroy();
+  }
+}
+
+interface XmlNode {
+  [key: string]: unknown;
+}
+
+function asArray<T>(value: T | T[] | undefined): T[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+/** Ordered paragraphs/runs with paragraph indexes, cumulative character
+ * offsets, and the structural hints (style, numbering) structure-aware
+ * chunking consumes. Offsets count text characters only, paragraph by
+ * paragraph in document order. */
+export function extractDocxContent(bytes: Uint8Array): DocxExtraction {
+  let entries: Unzipped;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    throw new Error('invalid_docx');
+  }
+  const documentEntry = entries['word/document.xml'];
+  if (!documentEntry) throw new Error('invalid_docx');
+  const xml = new TextDecoder().decode(documentEntry);
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    processEntities: false,
+    removeNSPrefix: true,
+  });
+  let parsed: XmlNode;
+  try {
+    parsed = parser.parse(xml) as XmlNode;
+  } catch {
+    throw new Error('invalid_docx');
+  }
+  const document = parsed['document'] as XmlNode | undefined;
+  const body = document?.['body'] as XmlNode | undefined;
+  if (!body) throw new Error('invalid_docx');
+  const paragraphs: DocxParagraph[] = [];
+  let offset = 0;
+  for (const paragraphNode of asArray(body['p'] as XmlNode | XmlNode[])) {
+    const hints: { style?: string; numbered: boolean } = { numbered: false };
+    const properties = paragraphNode['pPr'] as XmlNode | undefined;
+    if (properties) {
+      const styleNode = properties['pStyle'] as XmlNode | undefined;
+      const style = styleNode?.['@_val'];
+      if (typeof style === 'string') hints.style = style;
+      if (properties['numPr'] !== undefined) hints.numbered = true;
+    }
+    let text = '';
+    for (const run of asArray(paragraphNode['r'] as XmlNode | XmlNode[])) {
+      for (const textNode of asArray(run['t'] as unknown)) {
+        if (typeof textNode === 'string') text += textNode;
+        else if (textNode && typeof textNode === 'object') {
+          const inner = (textNode as XmlNode)['#text'];
+          if (typeof inner === 'string') text += inner;
+          else if (typeof inner === 'number') text += String(inner);
+        }
+      }
+      if (run['tab'] !== undefined) text += '\t';
+      if (run['br'] !== undefined) text += '\n';
+    }
+    const index = paragraphs.length;
+    paragraphs.push({ index, text, offset, hints });
+    // One separator per paragraph boundary keeps offsets stable for anchors
+    // that span paragraphs — chunk text joins with the same separator.
+    offset += text.length + 1;
+  }
+  return { paragraphs };
+}
+
+const COMMON_ENGLISH = new Set([
+  'the',
+  'of',
+  'and',
+  'to',
+  'in',
+  'is',
+  'that',
+  'for',
+  'on',
+  'with',
+  'as',
+  'are',
+  'was',
+  'at',
+  'be',
+  'by',
+  'this',
+  'have',
+  'from',
+  'or',
+  'an',
+]);
+
+/** Conservative script heuristic per spec: eng only when the evidence is
+ * confidently English-like — ASCII Latin letters dominating the text and at
+ * least two common English function words present — otherwise unknown. No
+ * dependency, never throws, never blocks processing. */
+export function detectLanguageHeuristic(text: string): 'eng' | 'unknown' {
+  if (!text || text.length < 20) return 'unknown';
+  let latin = 0;
+  let letters = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) latin++;
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      code > 128
+    ) {
+      if (/[\p{L}]/u.test(char)) letters++;
+    }
+  }
+  if (letters === 0 || latin / letters < 0.9) return 'unknown';
+  const words = text
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length > 1);
+  if (words.length < 5) return 'unknown';
+  const hits = words.filter((word) => COMMON_ENGLISH.has(word)).length;
+  return hits >= 2 ? 'eng' : 'unknown';
+}

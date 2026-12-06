@@ -14,5 +14,6 @@ export * from './chat-tools.js';
 export * from './job-title.js';
 export * from './device.js';
 export * from './numbered-page.js';
+export * from './documents.js';
 export * from './platform.js';
 export * from './calendar/index.js';

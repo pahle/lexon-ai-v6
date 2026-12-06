@@ -31,7 +31,9 @@ it.each([
     limiter: 'down',
   });
 });
-it('checks distinct targets and closes every client', async () => {
+it('checks distinct targets through shared clients that survive the probe', async () => {
+  const { closeValkeyPolicyClients } =
+    await import('../../src/infrastructure/queue/valkey-policy.js');
   const disconnect = vi.fn();
   const factory = vi.fn(() => ({
     ping: async () => 'PONG',
@@ -42,6 +44,10 @@ it('checks distinct targets and closes every client', async () => {
     await checkValkeyPolicy({ ...urls, streamsUrl: urls.queueUrl }, factory),
   ).toEqual({ queue: 'up', streams: 'up', limiter: 'up' });
   expect(factory).toHaveBeenCalledTimes(2);
+  // Health clients are shared across probes: the probe itself must not tear
+  // them down. Closing is lifecycle-owned.
+  expect(disconnect).not.toHaveBeenCalled();
+  await closeValkeyPolicyClients();
   expect(disconnect).toHaveBeenCalledTimes(2);
 });
 it('returns down on unavailable connections', async () => {
@@ -83,3 +89,72 @@ it.each(['0', '734003200', '805306367'])(
     });
   },
 );
+
+it('reuses memoized health clients across repeated probes for the same target', async () => {
+  const factory = vi.fn(() => ({
+    ping: async () => 'PONG',
+    config: async () => valid,
+    disconnect: vi.fn(),
+  }));
+  await checkValkeyPolicy(urls, factory);
+  const afterFirst = factory.mock.calls.length;
+  expect(afterFirst).toBe(3);
+  await checkValkeyPolicy(urls, factory);
+  await checkValkeyPolicy(urls, factory);
+  expect(factory.mock.calls.length).toBe(afterFirst);
+});
+
+it('closes every memoized client exactly once on lifecycle close and reconstructs after', async () => {
+  const { closeValkeyPolicyClients } =
+    await import('../../src/infrastructure/queue/valkey-policy.js');
+  const disconnects: ReturnType<typeof vi.fn>[] = [];
+  const factory = vi.fn(() => {
+    const disconnect = vi.fn();
+    disconnects.push(disconnect);
+    return {
+      ping: async () => 'PONG',
+      config: async () => valid,
+      disconnect,
+    };
+  });
+  await checkValkeyPolicy(urls, factory);
+  expect(disconnects.length).toBe(3);
+  await closeValkeyPolicyClients();
+  for (const disconnect of disconnects)
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  await closeValkeyPolicyClients();
+  for (const disconnect of disconnects)
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  await checkValkeyPolicy(urls, factory);
+  expect(factory.mock.calls.length).toBe(6);
+  await closeValkeyPolicyClients();
+});
+
+it('replaces a memoized client whose probe failed instead of caching failure forever', async () => {
+  const { closeValkeyPolicyClients } =
+    await import('../../src/infrastructure/queue/valkey-policy.js');
+  let failFirst = true;
+  const factory = vi.fn(() => ({
+    ping: async () => {
+      if (failFirst) throw new Error('connection reset');
+      return 'PONG';
+    },
+    config: async () => valid,
+    disconnect: vi.fn(),
+  }));
+  expect(await checkValkeyPolicy(urls, factory)).toEqual({
+    queue: 'down',
+    streams: 'down',
+    limiter: 'down',
+  });
+  failFirst = false;
+  // Failed entries must not be memoized: the next probe constructs fresh
+  // clients and can observe recovery.
+  expect(await checkValkeyPolicy(urls, factory)).toEqual({
+    queue: 'up',
+    streams: 'up',
+    limiter: 'up',
+  });
+  expect(factory.mock.calls.length).toBe(6);
+  await closeValkeyPolicyClients();
+});

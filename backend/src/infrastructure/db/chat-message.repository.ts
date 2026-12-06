@@ -18,6 +18,7 @@ export interface ChatMessageRecord {
   readonly reasoningDurationMs: number | null;
   readonly feedback: 'good' | 'bad' | null;
   readonly runId: string | null;
+  readonly requestId: string | null;
   readonly status: string | null;
   readonly operations: readonly unknown[];
   readonly createdAt: Date;
@@ -50,6 +51,7 @@ interface TreeRow {
   user_text: string | null;
   effort: 'high' | 'max' | null;
   run_id: string | null;
+  request_id: string | null;
   status: string | null;
   assistant_text: string | null;
   reasoning_summary: string | null;
@@ -90,7 +92,7 @@ export const TREE_SELECTED_COLUMNS = [
 export function treeSql(
   scope: Pick<ChatAuthorizationPredicate, 'where'>,
 ): string {
-  return `SELECT m.id,m.parent_message_id,m.role,m.user_text,m.effort,m.run_id,r.status,
+  return `SELECT m.id,m.parent_message_id,m.role,m.user_text,m.effort,m.run_id,mutation.request_id,r.status,
     CASE WHEN m.role='user' THEN NULL
       WHEN r.final_output IS NOT NULL THEN r.final_output
       WHEN r.status IN ('queued','running','awaiting_approval','cancelling')
@@ -103,6 +105,8 @@ export function treeSql(
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
   LEFT JOIN app.ai_runs r ON r.org_id=m.org_id AND r.id=m.run_id
+  LEFT JOIN app.chat_mutation_requests mutation ON mutation.org_id=m.org_id
+    AND mutation.chat_id=m.chat_id AND mutation.assistant_message_id=m.id
   LEFT JOIN app.message_feedback feedback ON feedback.org_id=m.org_id
     AND feedback.chat_id=m.chat_id AND feedback.message_id=m.id
     AND feedback.owner_user_id=c.owner_user_id
@@ -390,6 +394,7 @@ export class ChatMessageRepository {
         reasoningDurationMs: row.reasoning_duration_ms,
         feedback: row.feedback,
         runId: row.run_id,
+        requestId: row.request_id,
         status: row.status,
         operations: row.operations ?? [],
         createdAt: row.created_at,
