@@ -321,7 +321,9 @@ it('refuses unsupported types and oversized files inline with the r19 reasons', 
     /template-simulasi/.test(document.body.textContent ?? ''),
   );
   const text = document.body.textContent ?? '';
-  expect(text).toContain('Only PDF, DOCX, DOC, PNG, JPEG, TIFF are supported');
+  expect(text).toContain(
+    'Only PDF, DOCX, DOC, PNG, JPEG, and TIFF are supported',
+  );
   expect(text).toContain('Over the 50 MB file limit');
   // Refusals never start a batch, even after the commit action.
   clickUpload();

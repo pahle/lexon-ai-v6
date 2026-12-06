@@ -4627,5 +4627,11 @@
     "matter-documents-ocr-desktop-light",
     "matter-documents-ocr-mobile-dark",
     "matter-documents-ocr-mobile-light"
+  ],
+  "pending": [
+    "document-upload-refusals-desktop-dark",
+    "document-upload-refusals-desktop-light",
+    "document-upload-refusals-mobile-dark",
+    "document-upload-refusals-mobile-light"
   ]
 }

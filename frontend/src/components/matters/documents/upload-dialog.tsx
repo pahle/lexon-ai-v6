@@ -44,7 +44,12 @@ const FILE_COUNT_MAX = 20;
 const MEDIA_TYPES = new Set<string>(
   DOCUMENT_ACCEPTED_TYPES.map((type) => type.mediaType),
 );
-const ACCEPTED_LABELS = DOCUMENT_ACCEPTED_TYPE_LABELS.join(', ');
+// r20-approved refusal copy uses the serial "and": "PDF, DOCX, DOC, PNG,
+// JPEG, and TIFF".
+const ACCEPTED_LABELS_SERIAL_AND = `${DOCUMENT_ACCEPTED_TYPE_LABELS.slice(
+  0,
+  -1,
+).join(', ')}, and ${DOCUMENT_ACCEPTED_TYPE_LABELS.at(-1)}`;
 const ACCEPTED_EXTENSIONS = DOCUMENT_ACCEPTED_EXTENSIONS.join(',');
 
 function accepts(file: File): boolean {
@@ -150,7 +155,7 @@ function validate(
   acceptedCount: number,
   acceptedBytes: number,
 ): string | null {
-  if (!accepts(file)) return `Only ${ACCEPTED_LABELS} are supported`;
+  if (!accepts(file)) return `Only ${ACCEPTED_LABELS_SERIAL_AND} are supported`;
   if (file.size > FILE_SIZE_MAX) return 'Over the 50 MB file limit';
   if (acceptedCount >= FILE_COUNT_MAX) return 'Over the 20-file session limit';
   if (acceptedBytes + file.size > BATCH_SIZE_MAX)
