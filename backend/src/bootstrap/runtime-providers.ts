@@ -26,6 +26,7 @@ import {
   DocumentReconcileService,
 } from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
+import { Img2pdfImageConverter } from '../modules/documents/pipeline/convert-stage.js';
 import { ClamdClient } from '../modules/documents/pipeline/clamd-client.js';
 import {
   EncryptedObjectStorage,
@@ -140,6 +141,13 @@ export function runtimeProviders(
               activeKekKid: config.documentObjectKeys.kekKid,
               resolveKek: () => config.documentObjectKeys.kek,
             }),
+            imageConverter: new Img2pdfImageConverter({
+              pythonPath: config.documents.img2pdfPython,
+              runnerPath: config.documents.img2pdfRunner,
+              timeoutMs: config.documents.imageConversionTimeoutMs,
+            }),
+            imageLimits: config.documents.imageLimits,
+            imageDefaultDpi: config.documents.imageDefaultDpi,
           });
         },
       });

@@ -158,6 +158,38 @@ const documentsSchema = z.object({
   // infrastructure wiring, never user-facing or logged.
   CLAMD_HOST: z.string().min(1).default('clamd'),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  DOCUMENT_IMG2PDF_PYTHON: z
+    .string()
+    .min(1)
+    .default('/opt/lexon/ocr-venv/bin/python'),
+  DOCUMENT_IMG2PDF_RUNNER: z
+    .string()
+    .min(1)
+    .default('/opt/lexon/ocr-driver/img2pdf_convert.py'),
+  DOCUMENT_IMAGE_CONVERSION_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(300000)
+    .default(60000),
+  DOCUMENT_IMAGE_DEFAULT_DPI: z.coerce
+    .number()
+    .int()
+    .min(72)
+    .max(1200)
+    .default(300),
+  DOCUMENT_IMAGE_MAX_MEGAPIXELS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(50),
+  DOCUMENT_IMAGE_MAX_DIMENSION_PIXELS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .default(32768),
 });
 function readDocuments(env: Record<string, string | undefined>) {
   const values = read(documentsSchema, env);
@@ -165,6 +197,14 @@ function readDocuments(env: Record<string, string | undefined>) {
     reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
     clamdHost: values.CLAMD_HOST,
     clamdPort: values.CLAMD_PORT,
+    img2pdfPython: values.DOCUMENT_IMG2PDF_PYTHON,
+    img2pdfRunner: values.DOCUMENT_IMG2PDF_RUNNER,
+    imageConversionTimeoutMs: values.DOCUMENT_IMAGE_CONVERSION_TIMEOUT_MS,
+    imageDefaultDpi: values.DOCUMENT_IMAGE_DEFAULT_DPI,
+    imageLimits: {
+      maxMegapixels: values.DOCUMENT_IMAGE_MAX_MEGAPIXELS,
+      maxDimensionPixels: values.DOCUMENT_IMAGE_MAX_DIMENSION_PIXELS,
+    },
   };
 }
 function readDispatcher(env: Record<string, string | undefined>) {

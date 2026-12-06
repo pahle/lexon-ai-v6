@@ -289,7 +289,7 @@ test('document_version_ocr_pages has the spec shape, constraints, and FORCE RLS 
   }
 });
 
-test('migration rewind converges newest-first through 0065 and replays forward', async ({
+test('migration rewind converges newest-first through 0065 and replays forward to the 0066 tip', async ({
   services,
 }) => {
   const cloned = await cloneUpgradeDb(services);
@@ -297,6 +297,7 @@ test('migration rewind converges newest-first through 0065 and replays forward',
   const when0063 = 1793438400063;
   const when0064 = 1793438400064;
   const when0065 = 1793438400065;
+  const when0066 = 1793438400066;
   try {
     // Calling the 0064 rewind must first unwind 0065; otherwise drizzle sees
     // 0065 as the journal tip and replays neither migration.
@@ -339,7 +340,7 @@ test('migration rewind converges newest-first through 0065 and replays forward',
       });
 
       await migrateDatabase(migratorUrl);
-      expect(await journalTip()).toBe(String(when0065));
+      expect(await journalTip()).toBe(String(when0066));
       expect(await objectCounts()).toEqual({
         tables: 1,
         columns: 1,

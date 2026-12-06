@@ -1,5 +1,5 @@
 // F7 task 11 / prototype r19 — the upload dialog: drop zone with batch
-// limits in the footer (PDF or DOCX, 50 MB per file, 20 files, 500 MB per
+// limits in the footer (accepted types, 50 MB per file, 20 files, 500 MB per
 // session), per-file progress, refusals that name their reason inline
 // without failing the batch, duplicate names resolved per file with
 // Keep both / New version, and cancel-session semantics when the
@@ -156,6 +156,7 @@ it('renders the footer batch limits and Cancel + Upload actions, Upload disabled
   await dialog();
   await settle();
   const text = document.body.textContent ?? '';
+  expect(text).toContain('PDF, DOCX, DOC, PNG, JPEG, TIFF');
   expect(text).toContain('50 MB per file');
   expect(text).toContain('20 files');
   expect(text).toContain('500 MB per session');
@@ -175,7 +176,9 @@ it('drop zone draws the r19 heading line, or, and Choose files', async () => {
   await settle();
   const zone = document.body.querySelector<HTMLElement>('[data-dropzone]')!;
   const bold = zone.querySelector('b');
-  expect(bold?.textContent).toBe('Drop PDF or DOCX files here');
+  expect(bold?.textContent).toBe(
+    'Drop PDF, DOCX, DOC, PNG, JPEG, or TIFF files here',
+  );
   expect(zone.textContent).toContain('or');
   const choose = [...zone.querySelectorAll('button')].find((el) =>
     /choose files/i.test(el.textContent ?? ''),
@@ -320,7 +323,7 @@ it('refuses unsupported types and oversized files inline with the r19 reasons', 
     /template-simulasi/.test(document.body.textContent ?? ''),
   );
   const text = document.body.textContent ?? '';
-  expect(text).toContain('Only PDF and DOCX are supported');
+  expect(text).toContain('Only PDF, DOCX, DOC, PNG, JPEG, TIFF are supported');
   expect(text).toContain('Over the 50 MB file limit');
   // Refusals never start a batch, even after the commit action.
   clickUpload();
@@ -520,12 +523,14 @@ it('closing mid-upload cancels the session', async () => {
   release?.();
 });
 
-it('the picker input accepts only pdf and docx and is keyboard reachable', async () => {
+it('the picker input accepts the shared accepted document types and is keyboard reachable', async () => {
   await dialog();
   await settle();
   const input =
     document.body.querySelector<HTMLInputElement>('input[type="file"]');
-  expect(input?.getAttribute('accept')).toBe('.pdf,.docx');
+  expect(input?.getAttribute('accept')).toBe(
+    '.pdf,.docx,.doc,.png,.jpg,.jpeg,.tif,.tiff',
+  );
 });
 
 it('a close and reopen after completion resets the machine — the next batch completes again', async () => {

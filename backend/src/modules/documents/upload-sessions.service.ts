@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
+  DOCUMENT_ACCEPTED_TYPES,
+  documentMediaTypeMatchesMagic,
   DocumentUploadSessionCreateInputSchema,
   type DocumentUploadSession,
   type DocumentUploadSessionFile,
@@ -31,55 +33,26 @@ const conflict = () => new IdentityError('CONFLICT', 409);
 const PRESIGN_EXPIRY_SECONDS = 3600;
 const MAGIC_RANGE_BYTES = 64 * 1024;
 
-const PDF_MEDIA = 'application/pdf';
-const DOCX_MEDIA =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
 
 function extensionMatchesType(name: string, mediaType: string): boolean {
-  const extension = extensionOf(name);
-  if (mediaType === PDF_MEDIA) return extension === 'pdf';
-  if (mediaType === DOCX_MEDIA) return extension === 'docx';
-  return false;
+  const extension = `.${extensionOf(name)}`;
+  return DOCUMENT_ACCEPTED_TYPES.some(
+    (type) =>
+      type.mediaType === mediaType &&
+      (type.extensions as readonly string[]).includes(extension),
+  );
 }
 
 function sha256HexToBase64(hex: string): string {
   return Buffer.from(hex, 'hex').toString('base64');
 }
 
-/** Bounded magic-byte interpretation of the first chunk of the object. PDF
- * carries `%PDF-` at offset zero; DOCX is a ZIP whose local header stream must
- * include the `[Content_Types].xml` part — in practice the first entry, but
- * the scan covers the bounded prefix so reordered archives still pass. The
- * worker remains the full validation authority (spec §6.5). */
 function magicMatches(mediaType: string, prefix: Uint8Array): boolean {
-  if (mediaType === PDF_MEDIA) {
-    return (
-      prefix.length >= 5 &&
-      prefix[0] === 0x25 &&
-      prefix[1] === 0x50 &&
-      prefix[2] === 0x44 &&
-      prefix[3] === 0x46 &&
-      prefix[4] === 0x2d
-    );
-  }
-  if (mediaType === DOCX_MEDIA) {
-    if (
-      prefix.length < 4 ||
-      prefix[0] !== 0x50 ||
-      prefix[1] !== 0x4b ||
-      prefix[2] !== 0x03 ||
-      prefix[3] !== 0x04
-    )
-      return false;
-    const needle = Buffer.from('[Content_Types].xml', 'ascii');
-    return Buffer.from(prefix).includes(needle);
-  }
-  return false;
+  return documentMediaTypeMatchesMagic(mediaType, prefix);
 }
 
 function toWireFile(row: UploadSessionFileRow): DocumentUploadSessionFile {

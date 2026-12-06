@@ -17,6 +17,45 @@ const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const DOC = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const VER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
+/** Minimal valid one-page PDF used by conversion-order tests. */
+function minimalPdf(): Uint8Array {
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += '0000000000 65535 f \n';
+  for (const offset of offsets)
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(pdf, 'latin1'));
+}
+
+const REAL_PNG = new Uint8Array(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAB4AAAAYCAIAAABiC9roAAAAM0lEQVR4nGO8IyLHQBvARCNzGUaNxgCjYY0GRgMEDYwGCBoYDRA0MBogaGA0QNAADQMEANPhAT4/1uiDAAAAAElFTkSuQmCC',
+    'base64',
+  ),
+);
+
+function pngWithDimensions(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+  new DataView(bytes.buffer).setUint32(16, width, false);
+  new DataView(bytes.buffer).setUint32(20, height, false);
+  bytes.set([8, 2, 0, 0, 0], 24);
+  return bytes;
+}
+
 function envelope(versionId: string) {
   return {
     outboxId: randomUUID(),
@@ -41,12 +80,25 @@ interface FakeState {
   attempts: number;
   existingObjectKey: string | null;
   corruptStorage?: boolean;
+  conversionAttempts: number;
+  convertedPdf: Uint8Array | null;
 }
 
 function harness(
   scanBehavior: FakeState['scanBehavior'],
   attempts = 1,
   claimStatus = 'scanning',
+  options: {
+    mediaType?: string;
+    plaintext?: Uint8Array;
+    convertedPdfObjectId?: string | null;
+    imageConverter?: {
+      convertImageToPdf(input: {
+        mediaType: string;
+        plaintext: Uint8Array;
+      }): Promise<{ bytes: Uint8Array; dpiFallbackUsed: boolean }>;
+    };
+  } = {},
 ) {
   const state: FakeState = {
     scannedStreams: 0,
@@ -57,8 +109,11 @@ function harness(
     scanBehavior,
     attempts,
     existingObjectKey: null,
+    conversionAttempts: 0,
+    convertedPdf: null,
   };
-  const plaintext = new Uint8Array([37, 80, 68, 70, 1, 2, 3]);
+  const plaintext =
+    options.plaintext ?? new Uint8Array([37, 80, 68, 70, 1, 2, 3]);
   const sha = createHash('sha256').update(plaintext).digest('hex');
   const scanPort: ClamdScanPort = {
     async probe() {
@@ -73,17 +128,18 @@ function harness(
   };
   const claimFacts = {
     claimed: true,
-    mediaType: 'application/pdf',
+    mediaType: options.mediaType ?? 'application/pdf',
     sizeBytes: plaintext.length,
     sha256: sha,
     objectKey: state.existingObjectKey,
+    convertedPdfObjectId: options.convertedPdfObjectId ?? null,
     stage: null,
     status: claimStatus,
     documentId: DOC,
     processingAttempts: attempts,
   };
   const fakeClient = {
-    query: async (sql: string) => {
+    query: async (sql: string, values?: unknown[]) => {
       if (sql.includes('document_processing_claim')) {
         state.outcomes.push({ action: 'claim' });
         return {
@@ -95,15 +151,25 @@ function harness(
           rows: [{ r: { found: true, quarantineKey: 'quarantine/x' } }],
         };
       if (sql.includes('_advance')) {
-        const stage = sql.split('$4')[0];
-        void stage;
-        state.outcomes.push({ action: 'advance' });
+        state.outcomes.push({ action: 'advance', stage: String(values?.[3]) });
         return { rows: [{ r: { advanced: true } }] };
       }
       if (sql.includes('_fail')) {
-        state.outcomes.push({ action: 'fail' });
+        state.outcomes.push({
+          action: 'fail',
+          stage: String(values?.[3]),
+          reason: String(values?.[4]),
+        });
         return { rows: [{ r: { failed: true } }] };
       }
+      if (sql.includes('document_processing_converted')) {
+        state.outcomes.push({ action: 'converted' });
+        return { rows: [{ r: { converted: true } }] };
+      }
+      if (sql.includes('document_processing_extracted'))
+        return { rows: [{ r: { recorded: true } }] };
+      if (sql.includes('document_chunks_replace'))
+        return { rows: [{ r: { replaced: true } }] };
       if (sql.includes('_complete')) {
         state.outcomes.push({ action: 'complete-blocked' });
         return { rows: [{ r: { completed: true } }] };
@@ -140,7 +206,10 @@ function harness(
     writeActive: async (input: { key: string }) => {
       state.activeWritten.push(input.key);
     },
-    readActive: async () => new Uint8Array([0]),
+    readActive: async (input: { range?: unknown }) =>
+      input.range
+        ? new Uint8Array([0])
+        : (state.convertedPdf ?? new Uint8Array([0])),
     openActive: async () => {
       throw new Error('unused');
     },
@@ -152,13 +221,27 @@ function harness(
       created: false,
     }),
   };
-  const processor = new DocumentProcessor({
-    database: database as never,
-    storage: storage as never,
-    encrypted: encrypted as never,
+  const processorDeps: Record<string, unknown> = {
+    database,
+    storage,
+    encrypted,
     scanPort,
-    keys: keys as never,
-  });
+    keys,
+  };
+  if (options.imageConverter)
+    processorDeps.imageConverter = {
+      convertImageToPdf: async (input: {
+        mediaType: string;
+        plaintext: Uint8Array;
+      }) => {
+        state.conversionAttempts += 1;
+        const converted =
+          await options.imageConverter!.convertImageToPdf(input);
+        state.convertedPdf = converted.bytes;
+        return converted;
+      },
+    };
+  const processor = new DocumentProcessor(processorDeps as never);
   return { processor, state };
 }
 
@@ -228,6 +311,86 @@ describe('DocumentProcessor orchestration', () => {
     const { processor, state } = harness('clean', 1, 'validating');
     await processor.execute(envelope(VER)).catch(() => undefined);
     expect(state.scannedStreams).toBe(0);
+  });
+
+  it('advances an image through original validation, conversion, converted validation, and extraction in strict order', async () => {
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      imageConverter: {
+        convertImageToPdf: async () => ({
+          bytes: minimalPdf(),
+          dpiFallbackUsed: true,
+        }),
+      },
+    });
+    const result = await processor.execute(envelope(VER));
+    expect(result).toBe('complete');
+    expect(
+      state.outcomes
+        .filter((outcome) => outcome.action === 'advance')
+        .map((outcome) => outcome.stage),
+    ).toEqual([
+      'scanning',
+      'validating',
+      'converting',
+      'validating',
+      'extracting',
+      'chunking',
+    ]);
+  });
+
+  it('rejects a malformed image at original validation before conversion is attempted', async () => {
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: pngWithDimensions(10000, 5001),
+      imageConverter: {
+        convertImageToPdf: async () => ({
+          bytes: minimalPdf(),
+          dpiFallbackUsed: true,
+        }),
+      },
+    });
+    const result = await processor.execute(envelope(VER));
+    expect(result).toBe('complete');
+    expect(state.conversionAttempts).toBe(0);
+    expect(
+      state.outcomes
+        .filter((outcome) => outcome.action === 'advance')
+        .map((outcome) => outcome.stage),
+    ).toEqual(['scanning', 'validating']);
+    expect(state.outcomes.find((outcome) => outcome.action === 'fail')).toEqual(
+      expect.objectContaining({
+        stage: 'validating',
+        reason: 'image_decode_failed',
+      }),
+    );
+  });
+
+  it('reuses an existing converted PDF on a converting-stage retry instead of reconverting', async () => {
+    const convertedId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const { processor, state } = harness('clean', 1, 'converting', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      convertedPdfObjectId: convertedId,
+      imageConverter: {
+        convertImageToPdf: async () => ({
+          bytes: minimalPdf(),
+          dpiFallbackUsed: true,
+        }),
+      },
+    });
+    state.existingObjectKey = 'active/original';
+    state.convertedPdf = minimalPdf();
+    const result = await processor.execute(envelope(VER));
+    expect(result).toBe('complete');
+    expect(state.scannedStreams).toBe(0);
+    expect(state.conversionAttempts).toBe(0);
+    expect(
+      state.outcomes
+        .filter((outcome) => outcome.action === 'advance')
+        .map((outcome) => outcome.stage),
+    ).toEqual(['converting', 'validating', 'extracting', 'chunking']);
   });
 });
 

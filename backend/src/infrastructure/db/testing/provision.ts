@@ -266,9 +266,75 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentAcceptedTypes0066ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0066_document_accepted_types',
+    );
+    if (!migration) throw new Error('Migration 0066 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_converted(uuid,uuid,uuid,uuid,jsonb)',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP COLUMN IF EXISTS processing_metadata',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP CONSTRAINT IF EXISTS document_versions_media_type_check',
+    );
+    await client.query(
+      "ALTER TABLE app.document_versions ADD CONSTRAINT document_versions_media_type_check CHECK (media_type IN ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'))",
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP CONSTRAINT IF EXISTS document_versions_status_check',
+    );
+    await client.query(
+      "ALTER TABLE app.document_versions ADD CONSTRAINT document_versions_status_check CHECK (status IN ('uploaded','scanning','validating','extracting','chunking','ready','failed','blocked'))",
+    );
+    await replayMigrationFunctions(client, '0053_documents.sql', [
+      'ops.document_processing_claim',
+    ]);
+    await replayMigrationFunctions(client, '0058_document_stage_advance.sql', [
+      'ops.document_processing_advance',
+    ]);
+    await client.query('DROP FUNCTION ops.document_retry(uuid,uuid,uuid,uuid)');
+    await replayMigrationFunctions(
+      client,
+      '0064_document_retry_latest_target.sql',
+      ['ops.document_retry'],
+    );
+    await replayMigrationFunctions(client, '0056_document_audit_events.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0066 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentEnrichment0065ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertDocumentAcceptedTypes0066ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

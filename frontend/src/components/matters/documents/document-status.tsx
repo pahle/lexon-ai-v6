@@ -19,6 +19,7 @@ import type {
 const STAGE_LABEL: Record<DocumentStage, string> = {
   scan: 'Scanning for malware',
   validate: 'Validating',
+  convert: 'Converting',
   extract: 'Extracting text',
   chunk: 'Indexing',
 };
@@ -27,6 +28,7 @@ const PROCESSING_LABEL: Partial<Record<DocumentVersionStatus, string>> = {
   uploaded: 'Queued',
   scanning: 'Scanning for malware',
   validating: 'Validating',
+  converting: 'Converting',
   extracting: 'Extracting text',
   chunking: 'Indexing',
 };
@@ -43,6 +45,8 @@ const REASON_LABEL: Partial<Record<DocumentReasonCode, string>> = {
   malware_detected: 'Malware detected',
   invalid_pdf: 'Invalid PDF',
   invalid_docx: 'Not a valid DOCX',
+  image_decode_failed: 'Image could not be decoded',
+  conversion_failed: 'Conversion failed',
   password_protected: 'Password-protected files are not supported',
 };
 

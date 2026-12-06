@@ -21,14 +21,94 @@ export type DocumentAcceptedMediaType = z.infer<
   typeof DocumentAcceptedMediaTypeSchema
 >;
 
-export const DocumentMediaTypeSchema = z.enum([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/msword',
-  'image/png',
-  'image/jpeg',
-  'image/tiff',
-]);
+/** One accepted-type list shared by the upload dialog, session schema,
+ * complete-time magic verification, and refusal copy. Short type order is
+ * contractual and stable. */
+export const DOCUMENT_ACCEPTED_TYPES = [
+  {
+    shortType: 'pdf',
+    mediaType: 'application/pdf',
+    extensions: ['.pdf'],
+    label: 'PDF',
+  },
+  {
+    shortType: 'docx',
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    extensions: ['.docx'],
+    label: 'DOCX',
+  },
+  {
+    shortType: 'doc',
+    mediaType: 'application/msword',
+    extensions: ['.doc'],
+    label: 'DOC',
+  },
+  {
+    shortType: 'png',
+    mediaType: 'image/png',
+    extensions: ['.png'],
+    label: 'PNG',
+  },
+  {
+    shortType: 'jpeg',
+    mediaType: 'image/jpeg',
+    extensions: ['.jpg', '.jpeg'],
+    label: 'JPEG',
+  },
+  {
+    shortType: 'tiff',
+    mediaType: 'image/tiff',
+    extensions: ['.tif', '.tiff'],
+    label: 'TIFF',
+  },
+] as const;
+export const DOCUMENT_ACCEPTED_EXTENSIONS = DOCUMENT_ACCEPTED_TYPES.flatMap(
+  (type) => type.extensions,
+);
+export const DOCUMENT_ACCEPTED_TYPE_LABELS = DOCUMENT_ACCEPTED_TYPES.map(
+  (type) => type.label,
+);
+
+function startsWith(bytes: Uint8Array, magic: readonly number[]): boolean {
+  return magic.every((byte, index) => bytes[index] === byte);
+}
+
+/** Complete-time magic-byte verification over the bounded first range. The
+ * container check intentionally remains shallow: ZIP only proves DOCX shape
+ * here; structural OOXML validation happens inside the isolated pipeline. */
+export function documentMediaTypeMatchesMagic(
+  mediaType: string,
+  prefix: Uint8Array,
+): boolean {
+  if (mediaType === 'application/pdf')
+    return startsWith(prefix, [0x25, 0x50, 0x44, 0x46, 0x2d]);
+  if (
+    mediaType ===
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  )
+    return startsWith(prefix, [0x50, 0x4b]);
+  if (mediaType === 'application/msword')
+    return startsWith(prefix, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  if (mediaType === 'image/png')
+    return startsWith(prefix, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (mediaType === 'image/jpeg') return startsWith(prefix, [0xff, 0xd8, 0xff]);
+  if (mediaType === 'image/tiff')
+    return (
+      startsWith(prefix, [0x49, 0x49, 0x2a, 0x00]) ||
+      startsWith(prefix, [0x4d, 0x4d, 0x00, 0x2a])
+    );
+  return false;
+}
+
+type AcceptedDocumentMediaType =
+  (typeof DOCUMENT_ACCEPTED_TYPES)[number]['mediaType'];
+export const DocumentMediaTypeSchema = z.enum(
+  DOCUMENT_ACCEPTED_TYPES.map((type) => type.mediaType) as [
+    AcceptedDocumentMediaType,
+    ...AcceptedDocumentMediaType[],
+  ],
+);
 export type DocumentMediaType = z.infer<typeof DocumentMediaTypeSchema>;
 
 export const DocumentOcrStateSchema = z.enum([
@@ -98,6 +178,7 @@ export const DocumentVersionStatusSchema = z.enum([
   'uploaded',
   'scanning',
   'validating',
+  'converting',
   'extracting',
   'chunking',
   'ready',
@@ -111,6 +192,7 @@ export type DocumentVersionStatus = z.infer<typeof DocumentVersionStatusSchema>;
 export const DocumentStageSchema = z.enum([
   'scan',
   'validate',
+  'convert',
   'extract',
   'chunk',
 ]);
