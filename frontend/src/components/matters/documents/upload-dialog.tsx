@@ -45,10 +45,6 @@ const MEDIA_TYPES = new Set<string>(
   DOCUMENT_ACCEPTED_TYPES.map((type) => type.mediaType),
 );
 const ACCEPTED_LABELS = DOCUMENT_ACCEPTED_TYPE_LABELS.join(', ');
-const ACCEPTED_LABELS_NATURAL = `${DOCUMENT_ACCEPTED_TYPE_LABELS.slice(
-  0,
-  -1,
-).join(', ')}, or ${DOCUMENT_ACCEPTED_TYPE_LABELS.at(-1)}`;
 const ACCEPTED_EXTENSIONS = DOCUMENT_ACCEPTED_EXTENSIONS.join(',');
 
 function accepts(file: File): boolean {
@@ -459,7 +455,7 @@ export const UploadDialog: FC<{
         >
           <UploadIcon className="text-muted-foreground size-5" aria-hidden />
           <b className="text-foreground text-sm font-medium">
-            Drop {ACCEPTED_LABELS_NATURAL} files here
+            Drop PDF or DOCX files here
           </b>
           <span className="text-muted-foreground text-[13px]">or</span>
           <Button
@@ -591,7 +587,7 @@ export const UploadDialog: FC<{
           <p className="text-muted-foreground text-xs">
             {hasRows
               ? 'Lexon scans every file for malware before anyone can open it.'
-              : `${ACCEPTED_LABELS} · 50 MB per file · 20 files · 500 MB per session`}
+              : 'PDF or DOCX · 50 MB per file · 20 files · 500 MB per session'}
           </p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={close}>
