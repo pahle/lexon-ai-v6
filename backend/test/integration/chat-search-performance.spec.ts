@@ -12,7 +12,9 @@ import { createChatFixture } from '../../src/infrastructure/db/testing/chat-fixt
 import { explainChatSearch } from '../../src/infrastructure/db/testing/chat-search-benchmark.js';
 import {
   assessSearchClass,
+  calibrationRatio,
   formatSearchGateMarkdown,
+  normalizeSearchSamples,
   isCompleteSearchRun,
   SEARCH_GATE_POLICY,
   selectPostgresContainerId,
@@ -89,6 +91,22 @@ test(
       expect(seeded.messageCount).toBe(50_000);
       expect(seeded.foreignMessageCount).toBeGreaterThanOrEqual(1_000_000);
       expect(seeded.foreignChatCount).toBeGreaterThanOrEqual(40_000);
+      // Calibration probe at benchmark start: deterministic PK point-lookup
+      // loop — scales with machine speed, insensitive to the search indexes.
+      const probeIds = (
+        await fixture.inspect.query(
+          'SELECT id FROM app.chat_messages ORDER BY id LIMIT 100',
+        )
+      ).rows.map((row) => (row as { id: string }).id);
+      const probeAtStart = await runCalibrationProbe(fixture.inspect, probeIds);
+      // Recorded immediately: even a catastrophic regression that fails the
+      // run before measurement leaves the probe evidence in the artifact —
+      // the normalization-masking question is answerable either way.
+      await record({
+        type: 'calibration-start',
+        referenceMedianMs: CALIBRATION_REFERENCE_MEDIAN_MS,
+        probeAtStart,
+      });
       const messageBytesBefore = await fixture.inspect.query(
         `SELECT pg_total_relation_size('app.chat_messages') AS bytes,
                 pg_relation_size('app.chat_messages') AS heap_bytes`,
@@ -253,6 +271,15 @@ test(
           `Search warmup failed; incomplete gate artifact: ${artifactPath}`,
         );
 
+      // Probe again in the warm measurement environment: the ratio used for
+      // normalization comes from the warm probe — it shares cache state with
+      // the measurement it corrects. Both probes are recorded either way.
+      const probeWarm = await runCalibrationProbe(fixture.inspect, probeIds);
+      const ratio = calibrationRatio(
+        probeWarm.medianPerQueryMs,
+        CALIBRATION_REFERENCE_MEDIAN_MS,
+      );
+
       let requestFailed = false;
       for (const [name, query] of queryTypes) {
         const samples: Array<{
@@ -278,15 +305,28 @@ test(
         if (requestFailed) break;
       }
 
+      await record({
+        type: 'calibration',
+        referenceMedianMs: CALIBRATION_REFERENCE_MEDIAN_MS,
+        probeAtStart,
+        probeWarm,
+        ratio,
+      });
+
       const metrics = Object.fromEntries(
         queryTypes.map(([name]) => {
-          const samples = timings.get(name) ?? [];
-          const assessment = assessSearchClass(samples, SEARCH_GATE_POLICY);
+          const rawSamples = timings.get(name) ?? [];
+          const normalizedSamples = normalizeSearchSamples(rawSamples, ratio);
+          const assessment = assessSearchClass(
+            normalizedSamples,
+            SEARCH_GATE_POLICY,
+          );
           return [
             name,
             {
-              ...summarizeSearchSamples(samples),
+              ...summarizeSearchSamples(normalizedSamples),
               ...assessment,
+              raw: summarizeSearchSamples(rawSamples),
             },
           ];
         }),
@@ -316,6 +356,12 @@ test(
       console.log(gateMarkdown);
       await record({
         type: 'performance-summary',
+        normalization: {
+          referenceMedianMs: CALIBRATION_REFERENCE_MEDIAN_MS,
+          probeWarmMedianPerQueryMs: probeWarm.medianPerQueryMs,
+          ratio,
+          gatedOn: 'normalized',
+        },
         policy: SEARCH_GATE_POLICY,
         assessments,
         metrics,
@@ -459,6 +505,41 @@ function dockerOutput(args: string[]): string {
   } catch {
     throw new Error('Docker resource metadata could not be collected');
   }
+}
+
+// Environment normalization reference: the median per-query milliseconds of
+// the calibration probe measured on the reference environment (Apple Silicon
+// dev machine, colima docker, 2026-12-06: warm-probe median 0.1053ms/query
+// over 5x100 PK lookups, measured on the normalization commit itself). The absolute choice only fixes what hardware the gate speaks in —
+// the 1000ms blocking limit now reads as "on reference-equivalent hardware" —
+// because normalization divides by the probe ratio either way. Probe shape:
+// 100 deterministic primary-key point lookups per round, 5 rounds, median
+// round — CPU+parse+round-trip combined, scaling with machine speed exactly
+// like the search workload, but insensitive to the search indexes so a
+// query-path regression cannot hide inside the normalization factor.
+const CALIBRATION_REFERENCE_MEDIAN_MS = 0.1053;
+
+async function runCalibrationProbe(
+  inspect: {
+    query: (
+      sql: string,
+      params?: readonly unknown[],
+    ) => Promise<{ rows: unknown[] }>;
+  },
+  ids: readonly string[],
+  rounds = 5,
+): Promise<{ medianPerQueryMs: number; roundMs: number[] }> {
+  const roundMs: number[] = [];
+  for (let round = 0; round < rounds; round++) {
+    const started = performance.now();
+    for (const id of ids) {
+      await inspect.query('SELECT id FROM app.chat_messages WHERE id=$1', [id]);
+    }
+    roundMs.push(performance.now() - started);
+  }
+  const sorted = [...roundMs].sort((a, b) => a - b);
+  const medianRound = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  return { medianPerQueryMs: medianRound / Math.max(1, ids.length), roundMs };
 }
 
 async function readIdentity(

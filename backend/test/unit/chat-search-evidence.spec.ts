@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import {
   assessSearchClass,
+  calibrationRatio,
+  normalizeSearchSamples,
   formatSearchClassSummary,
   formatSearchGateMarkdown,
   isCompleteSearchRun,
@@ -8,6 +10,23 @@ import {
   summarizeSearchSamples,
   whitelistRuntimeEvidence,
 } from '../../src/infrastructure/db/testing/chat-search-evidence.js';
+
+test('calibrationRatio scales normalization by machine speed', () => {
+  // A machine twice as slow as the reference measures probe latencies at
+  // twice the reference median: ratio 2. A machine twice as fast: 0.5.
+  expect(calibrationRatio(2, 1)).toBe(2);
+  expect(calibrationRatio(0.5, 1)).toBe(0.5);
+  expect(calibrationRatio(1, 1)).toBe(1);
+});
+
+test('normalizeSearchSamples divides elapsed times by the ratio', () => {
+  const samples = samplesAt(800);
+  const normalized = normalizeSearchSamples(samples, 2);
+  expect(normalized[0]!.elapsedMs).toBe(400);
+  // ratio 1 leaves values untouched; status passes through.
+  expect(normalizeSearchSamples(samples, 1)[0]!.elapsedMs).toBe(800);
+  expect(normalized[0]!.status).toBe(200);
+});
 
 const samplesAt = (elapsedMs: number, status = 200) =>
   Array.from({ length: 30 }, () => ({ status, elapsedMs }));

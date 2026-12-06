@@ -31,6 +31,32 @@ export interface SearchClassAssessment {
   readonly blockingStatus: 'pass' | 'fail';
 }
 
+// Environment normalization: CI runners allocate across mixed CPU
+// generations (2026-12-06 incident: the same commit measured p95 846ms on
+// EPYC 9V74/Zen5 and 1164ms on EPYC 7763/Zen3 — a uniform 1.39-1.40x scaling
+// with zero code or plan change). A fixed indexed-lookup probe measured in
+// the same process/environment scales with machine speed, so dividing raw
+// latencies by the probe ratio factors hardware out of the gate. The gate
+// value itself never changes; both raw and normalized values are recorded.
+export function calibrationRatio(
+  measuredMedianMs: number,
+  referenceMedianMs: number,
+): number {
+  if (measuredMedianMs <= 0 || referenceMedianMs <= 0) return 1;
+  return measuredMedianMs / referenceMedianMs;
+}
+
+export function normalizeSearchSamples(
+  samples: readonly SearchSample[],
+  ratio: number,
+): SearchSample[] {
+  if (ratio <= 0) return samples.map((sample) => ({ ...sample }));
+  return samples.map((sample) => ({
+    ...sample,
+    elapsedMs: sample.elapsedMs / ratio,
+  }));
+}
+
 export function assessSearchClass(
   samples: readonly SearchSample[],
   policy: SearchGatePolicy,
