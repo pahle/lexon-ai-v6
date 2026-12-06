@@ -4408,7 +4408,224 @@
       "state": "Document not found",
       "prototypeReference": "r14/document-not-found-m-dark.png",
       "replaces": []
+    },
+    "document-docx-preview-desktop-dark": {
+      "path": "review/document-docx-preview-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX preview",
+      "prototypeReference": "r14/document-docx-preview-d-dark.png",
+      "replaces": []
+    },
+    "document-docx-preview-desktop-light": {
+      "path": "review/document-docx-preview-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX preview",
+      "prototypeReference": "r14/document-docx-preview-d.png",
+      "replaces": []
+    },
+    "document-docx-preview-mobile-dark": {
+      "path": "review/document-docx-preview-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX preview",
+      "prototypeReference": "r14/document-docx-preview-m-dark.png",
+      "replaces": []
+    },
+    "document-docx-preview-mobile-light": {
+      "path": "review/document-docx-preview-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX preview",
+      "prototypeReference": "r14/document-docx-preview-m.png",
+      "replaces": []
+    },
+    "document-image-viewer-desktop-dark": {
+      "path": "review/document-image-viewer-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Image document viewer",
+      "prototypeReference": "r14/document-image-viewer-d-dark.png",
+      "replaces": []
+    },
+    "document-image-viewer-desktop-light": {
+      "path": "review/document-image-viewer-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Image document viewer",
+      "prototypeReference": "r14/document-image-viewer-d.png",
+      "replaces": []
+    },
+    "document-image-viewer-mobile-dark": {
+      "path": "review/document-image-viewer-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Image document viewer",
+      "prototypeReference": "r14/document-image-viewer-m-dark.png",
+      "replaces": []
+    },
+    "document-image-viewer-mobile-light": {
+      "path": "review/document-image-viewer-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Image document viewer",
+      "prototypeReference": "r14/document-image-viewer-m.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-low-confidence-desktop-dark": {
+      "path": "review/document-pdf-ocr-low-confidence-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "PDF document viewer, OCR low confidence",
+      "prototypeReference": "r14/document-pdf-ocr-low-confidence-d-dark.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-low-confidence-desktop-light": {
+      "path": "review/document-pdf-ocr-low-confidence-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "PDF document viewer, OCR low confidence",
+      "prototypeReference": "r14/document-pdf-ocr-low-confidence-d.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-low-confidence-mobile-dark": {
+      "path": "review/document-pdf-ocr-low-confidence-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "PDF document viewer, OCR low confidence",
+      "prototypeReference": "r14/document-pdf-ocr-low-confidence-m-dark.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-low-confidence-mobile-light": {
+      "path": "review/document-pdf-ocr-low-confidence-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "PDF document viewer, OCR low confidence",
+      "prototypeReference": "r14/document-pdf-ocr-low-confidence-m.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-running-desktop-dark": {
+      "path": "review/document-pdf-ocr-running-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "PDF document viewer, OCR running",
+      "prototypeReference": "r14/document-pdf-ocr-running-d-dark.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-running-desktop-light": {
+      "path": "review/document-pdf-ocr-running-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "PDF document viewer, OCR running",
+      "prototypeReference": "r14/document-pdf-ocr-running-d.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-running-mobile-dark": {
+      "path": "review/document-pdf-ocr-running-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "PDF document viewer, OCR running",
+      "prototypeReference": "r14/document-pdf-ocr-running-m-dark.png",
+      "replaces": []
+    },
+    "document-pdf-ocr-running-mobile-light": {
+      "path": "review/document-pdf-ocr-running-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "PDF document viewer, OCR running",
+      "prototypeReference": "r14/document-pdf-ocr-running-m.png",
+      "replaces": []
+    },
+    "document-preview-preparing-desktop-dark": {
+      "path": "review/document-preview-preparing-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document preview preparing",
+      "prototypeReference": "r14/document-preview-preparing-d-dark.png",
+      "replaces": []
+    },
+    "document-preview-preparing-desktop-light": {
+      "path": "review/document-preview-preparing-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document preview preparing",
+      "prototypeReference": "r14/document-preview-preparing-d.png",
+      "replaces": []
+    },
+    "document-preview-preparing-mobile-dark": {
+      "path": "review/document-preview-preparing-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document preview preparing",
+      "prototypeReference": "r14/document-preview-preparing-m-dark.png",
+      "replaces": []
+    },
+    "document-preview-preparing-mobile-light": {
+      "path": "review/document-preview-preparing-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document preview preparing",
+      "prototypeReference": "r14/document-preview-preparing-m.png",
+      "replaces": []
+    },
+    "matter-documents-ocr-desktop-dark": {
+      "path": "review/matter-documents-ocr-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page, documents table with OCR rows",
+      "prototypeReference": "r14/matter-documents-ocr-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-ocr-desktop-light": {
+      "path": "review/matter-documents-ocr-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page, documents table with OCR rows",
+      "prototypeReference": "r14/matter-documents-ocr-d.png",
+      "replaces": []
+    },
+    "matter-documents-ocr-mobile-dark": {
+      "path": "review/matter-documents-ocr-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page, documents table with OCR rows",
+      "prototypeReference": "r14/matter-documents-ocr-m-dark.png",
+      "replaces": []
+    },
+    "matter-documents-ocr-mobile-light": {
+      "path": "review/matter-documents-ocr-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page, documents table with OCR rows",
+      "prototypeReference": "r14/matter-documents-ocr-m.png",
+      "replaces": []
     }
   },
-  "planned": []
+  "planned": [
+    "document-docx-preview-desktop-dark",
+    "document-docx-preview-desktop-light",
+    "document-docx-preview-mobile-dark",
+    "document-docx-preview-mobile-light",
+    "document-image-viewer-desktop-dark",
+    "document-image-viewer-desktop-light",
+    "document-image-viewer-mobile-dark",
+    "document-image-viewer-mobile-light",
+    "document-pdf-ocr-low-confidence-desktop-dark",
+    "document-pdf-ocr-low-confidence-desktop-light",
+    "document-pdf-ocr-low-confidence-mobile-dark",
+    "document-pdf-ocr-low-confidence-mobile-light",
+    "document-pdf-ocr-running-desktop-dark",
+    "document-pdf-ocr-running-desktop-light",
+    "document-pdf-ocr-running-mobile-dark",
+    "document-pdf-ocr-running-mobile-light",
+    "document-preview-preparing-desktop-dark",
+    "document-preview-preparing-desktop-light",
+    "document-preview-preparing-mobile-dark",
+    "document-preview-preparing-mobile-light",
+    "matter-documents-ocr-desktop-dark",
+    "matter-documents-ocr-desktop-light",
+    "matter-documents-ocr-mobile-dark",
+    "matter-documents-ocr-mobile-light"
+  ]
 }
