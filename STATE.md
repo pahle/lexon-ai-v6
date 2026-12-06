@@ -4,6 +4,8 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
+**2026-12-06 15:20Z — F7.1 tasks 2-5 merged into f7.1-ocr** (#181 contracts, #183 migration 0065, #180 OCR toolchain, #182 LibreOffice sandbox — reviewer spot-checked sandbox controls + tests: OK). #179 r20 index fix accepted (planned = 24 new views; revised states not planned), finalizing merge. Process correction sent: brand-visual-chat 'indicator frames at fixed times' flake was rerun before recording -> record with evidence, count prior occurrences, root-cause task if recurs. Task 6 dispatched. Next stop (d).
+
 **2026-12-06 — OWNER DIRECTION (standing):** 'lanjutkan terus sampai F selanjutnya, saya tidak akan banyak review' — reviewer continues autonomously through F7.1 and the following slices (brief writing, adjudication, merges under delegation); owner reviews rarely, at some later slice. Also: Playbooks (F15) and MCP connectors (F16) DEFERRED to after F20 (not planned for development yet) — PR #184 merged moves them to a 'Deferred slices' section of docs/briefs/README.md, IDs unchanged. Slice order after F7.1: F7.2 -> F8 -> F9 -> F10 -> F11 -> F12 -> F13 -> F14 -> F17 -> F18 -> F19 -> F20, then F15/F16 if the owner revives them.
 
 **2026-12-06 — F7.1 stop (c) CLOSED: prototype r20 APPROVED (#179 @ 19ee8699)** after 2 fix rounds (reviewer-adjudicated under owner delegation). Viewer column = shipped F7 composition; pixel-diff table verified; adjudication recorded: zoom % / page width in viewer states illustrative (interactive-zoom category). Implementer self-merges #179 when fully green; task 13 unblocked after merge. NEXT reviewer stop (d): backend tasks 4-12 merged. Tasks 0 (#178), 2+3, 4, 5 in flight; minimatch PR to main 2026-12-07.
