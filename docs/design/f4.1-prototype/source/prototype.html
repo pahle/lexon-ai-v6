@@ -549,7 +549,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .up-why{display:inline-flex;align-items:center;gap:5px;color:var(--redtext);font-size:12.5px}
 .up-dup{display:flex;flex-direction:column;gap:8px;margin-top:2px}
 .up-choice{display:flex;gap:8px}
-.docview{display:flex;flex-direction:column;height:100%;min-height:0;width:100%}
+.docview{display:flex;flex-direction:column;height:100%;min-height:0;width:100%;align-items:center}
+.doccol{width:fit-content;max-width:100%;display:flex;flex-direction:column;height:100%;min-height:0}
 .pdfbar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pdfbar .sp{flex:1}
 .pgnav{display:inline-flex;align-items:center;gap:4px}
@@ -557,7 +558,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .pgnum .inp{width:44px;height:28px;text-align:center;padding:0 4px}
 .pdfnotice{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--mfg)}
 .pdfstage{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px 16px 32px}
-.pdfpage{width:min(680px,92%);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pdfpage{width:min(680px,92vw);aspect-ratio:210/297;overflow:hidden;container-type:inline-size;background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 3px rgb(0 0 0/.08);padding:5.5cqw 7cqw;display:flex;flex-direction:column;gap:2.2cqw}
 .pdfpage .pdftext{color:#1a1a1a}
 .pdftext{display:flex;flex-direction:column;gap:1.8cqw;font-size:2cqw;line-height:1.65}
 .pdftext b{font-size:2.2cqw;letter-spacing:.02em}
@@ -1257,18 +1258,18 @@ Object.assign(I,{scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 
 // OCR status rendering for document rows — queued/running/done states sit after Ready in the pipeline
 const ocrStatus=d=>{
  if(d.ocr==='running')return `<span class="docst proc" data-ocr-running><span class="spin" aria-hidden="true"></span>Reading scanned pages<span class="docsub">${d.ocrprog} of ${d.ocrtotal} pages</span></span>`;
- if(d.ocr==='waiting')return `<span class="docst proc" data-ocr-waiting>${sv('clockh',13)}Waiting for OCR capacity<span class="docsub">${d.ocrtotal} pages queued</span></span>`;
- if(d.ocr==='lowconf')return `<span class="docst ready" data-ocr-lowconf>${sv('check',13)}Ready<span class="docsub">Low-confidence text on pages ${d.ocrpages}</span></span>`;
- if(d.ocr==='partial')return `<span class="docst ready" data-ocr-partial>${sv('check',13)}Ready<span class="docsub">${d.ocrread} of ${d.ocrtotal} pages read — rest over the limit</span></span>`;
+ if(d.ocr==='waiting')return `<span class="docst proc" data-ocr-waiting>${sv('clockh',13)}Waiting for OCR capacity<span class="docsub">${d.ocrtotal} page${d.ocrtotal===1?'':'s'} queued</span></span>`;
+ if(d.ocr==='lowconf')return `<span class="docst ready" data-ocr-lowconf>${sv('check',13)}Ready<span class="docsub">Low confidence: ${d.ocrpages==='1'?'page 1':'pages '+d.ocrpages}</span></span>`;
+ if(d.ocr==='partial')return `<span class="docst ready" data-ocr-partial>${sv('check',13)}Ready<span class="docsub">${d.ocrread} of ${d.ocrtotal} pages read</span></span>`;
  if(d.ocr==='failed')return `<span class="docst ready" data-ocr-failed>${sv('check',13)}Ready<span class="docsub">OCR failed · <button class="lnk">Retry OCR</button></span></span>`;
  if(d.ocr==='unavailable')return `<span class="docst ready" data-preview-unavailable>${sv('check',13)}Ready<span class="docsub">Preview unavailable · <button class="lnk">Retry preview</button></span></span>`;
  return null;
 };
 const DOCS_OCR=[
  {n:'Putusan PN Jkt 2019.pdf',type:'PDF',size:'6.8 MB',by:'Budi Santoso',at:'09:20',v:1,st:'ready',ocr:'running',ocrprog:7,ocrtotal:20,note:''},
- {n:'KTP Direksi scan.png',type:'PNG',size:'2.4 MB',by:'Budi Santoso',at:'09:18',v:1,st:'ready',ocr:'waiting',ocrtotal:1,note:''},
- {n:'Akta jual beli 2009.tif',type:'TIFF',size:'11.2 MB',by:'Andi Wijaya',at:'09:05',v:1,st:'ready',ocr:'lowconf',ocrpages:'4, 7',note:''},
- {n:'Kompilasi scan 2009.doc',type:'DOC',size:'48.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'partial',ocrread:500,ocrtotal:640,note:''},
+ {n:'Surat pernyataan 2011.doc',type:'DOC',size:'1.9 MB',by:'Budi Santoso',at:'09:18',v:1,st:'ready',ocr:'waiting',ocrtotal:3,note:''},
+ {n:'Akta kompilasi 2009.tif',type:'TIFF',size:'48.1 MB',by:'Andi Wijaya',at:'09:05',v:1,st:'ready',ocr:'partial',ocrread:500,ocrtotal:640,note:''},
+ {n:'KTP Direksi scan.png',type:'PNG',size:'2.4 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'lowconf',ocrpages:'1',note:''},
  {n:'Foto lokasi sengketa.jpg',type:'JPEG',size:'3.1 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',ocr:'failed',note:''}
 ];
 const ocrRow=(d,viewer)=>({cells:[
@@ -1294,7 +1295,7 @@ function matterDocsOcr(){
 function pdfViewerOcrRunning(){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 20</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
  const note=`<div class="pdfnotice" data-ocr-progress>${sv('scan',14)}<span style="flex:1">Reading scanned pages — <b>7 of 20</b>. Text becomes searchable as pages finish; the document is already usable.</span><span class="spin" aria-hidden="true"></span></div>`;
- const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pdfScanSheet()}${pdfSheet()}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfScanSheet()}${pdfSheet()}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Putusan PN Jakarta 2019 — scan.pdf')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
@@ -1303,7 +1304,7 @@ const pdfScanSheetLowConf=()=>`<div class="pdfpage" data-lowconf-page><div class
 function pdfViewerOcrLowConf(){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="4" aria-label="Page number"> / 12</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
  const note=`<div class="pdfnotice" data-ocr-lowconf-notice>${sv('alert',14)}<span style="flex:1">Text on pages <b>4</b> and <b>7</b> was read with low confidence — verify citations against the scan. All pages are searchable.</span></div>`;
- const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pdfScanSheetLowConf()}${pdfSheet()}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfScanSheetLowConf()}${pdfSheet()}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Akta jual beli 2009.tif')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
@@ -1312,7 +1313,7 @@ function imageViewer(){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><span class="pgnum" style="padding:0 8px">Single image</span></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
  const photoArt=`<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><rect width="300" height="400" fill="#e8e6e1"/><rect width="300" height="190" fill="#d4d9dc"/><rect y="150" width="300" height="90" fill="#c2c8c9" opacity=".7"/><ellipse cx="88" cy="232" rx="130" ry="46" fill="#b8b3a8" opacity=".8"/><ellipse cx="238" cy="270" rx="120" ry="52" fill="#a9a499" opacity=".8"/><rect y="282" width="300" height="118" fill="#96907f"/><circle cx="228" cy="82" r="30" fill="#c9c4bb" opacity=".9"/><path d="M0 282 L300 262 L300 400 L0 400 Z" fill="#8a8577" opacity=".55"/></svg>`;
 const photo=`<div class="pdfpage" data-image-page style="aspect-ratio:3/4;padding:0;position:relative;overflow:hidden">${photoArt}</div>`;
- const body=`<div class="docview">${toolbar}<div class="pdfstage">${photo}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}<div class="pdfstage">${photo}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Foto lokasi sengketa.jpg')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
@@ -1320,7 +1321,7 @@ const photo=`<div class="pdfpage" data-image-page style="aspect-ratio:3/4;paddin
 function docxPreview(){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="1" aria-label="Page number"> / 6</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
  const note=`<div class="pdfnotice" data-rendition-notice>${sv('info',14)}<span style="flex:1">Preview rendition — layout may differ slightly from the original Word file. Download gives you the original .docx.</span></div>`;
- const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pdfSheet()}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pdfSheet()}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Akta Pendirian PT Sinar Abadi.docx')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
@@ -1454,7 +1455,7 @@ function pdfViewer(lowtext=false){
  const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
  const note=lowtext?`<div class="pdfnotice" data-ocr-notread>${sv('alert',14)}<span style="flex:1">3 scanned pages couldn't be read: OCR failed on 1 page and 2 are over the 500-page OCR limit. Their text isn't searchable.</span><button class="btn outline sm">Retry OCR</button></div>`:'';
  const pages=lowtext?pdfScanSheet()+pdfSheet():pdfSheet()+pdfSheet();
- const body=`<div class="docview">${toolbar}${note}<div class="pdfstage">${pages}</div></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}${note}<div class="pdfstage">${pages}</div></div></div>`;
  const main=`<div class="main">${docTopbar('Perjanjian Jual Beli Tanah.pdf')}<div class="view">${body}</div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
