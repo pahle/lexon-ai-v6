@@ -1,0 +1,51 @@
+{
+  "defaultTier": "fast",
+  "resolvedAt": "2026-12-06",
+  "tessconfigs": {
+    "repository": "tessconfigs",
+    "commit": "3decf1c8252ba6dbeef0bf908f4b0aab7f18d113",
+    "commitSource": "tessdata_fast and tessdata_best submodule pin at the commits below",
+    "files": {
+      "configs/hocr": {
+        "sha256": "d6a7ec7c5143317a59fce2393054f6b7a8261824b934e7426fdd24febc929ad6",
+        "bytes": 40
+      },
+      "configs/txt": {
+        "sha256": "7489fb4951fd181914271408577809f8747445adb9d498332b96928afd72a650",
+        "bytes": 166
+      }
+    }
+  },
+  "tiers": {
+    "fast": {
+      "repository": "tessdata_fast",
+      "commit": "87416418657359cb625c412a48b6e1d6d41c29bd",
+      "commitDate": "2024-08-01T19:41:24Z",
+      "files": {
+        "eng": {
+          "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+          "bytes": 4113088
+        },
+        "ind": {
+          "sha256": "69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88",
+          "bytes": 1122661
+        }
+      }
+    },
+    "best": {
+      "repository": "tessdata_best",
+      "commit": "e12c65a915945e4c28e237a9b52bc4a8f39a0cec",
+      "commitDate": "2024-03-09T10:04:42Z",
+      "files": {
+        "eng": {
+          "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+          "bytes": 15400601
+        },
+        "ind": {
+          "sha256": "1f6596041ffb4cd5094e5f98764db43cfde04edb8f02b988f90ebc1353ac73b8",
+          "bytes": 8253606
+        }
+      }
+    }
+  }
+}

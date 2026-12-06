@@ -3,14 +3,70 @@ import { z } from 'zod';
 const uuid = z.uuid();
 const timestamp = z.iso.datetime();
 
-// F7 — documents in matters. Wire-safe contracts only: no object keys, no
-// parser output, no file content. Reason codes are the safe vocabulary the
+// F7/F7.1 — documents in matters. Wire-safe contracts only: no object keys,
+// no parser output, no file content. Reason codes are the safe vocabulary the
 // wire may carry (spec §5).
+export const DOCUMENT_ACCEPTED_MEDIA_TYPES = [
+  'pdf',
+  'docx',
+  'doc',
+  'png',
+  'jpeg',
+  'tiff',
+] as const;
+export const DocumentAcceptedMediaTypeSchema = z.enum(
+  DOCUMENT_ACCEPTED_MEDIA_TYPES,
+);
+export type DocumentAcceptedMediaType = z.infer<
+  typeof DocumentAcceptedMediaTypeSchema
+>;
+
 export const DocumentMediaTypeSchema = z.enum([
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+  'image/png',
+  'image/jpeg',
+  'image/tiff',
 ]);
 export type DocumentMediaType = z.infer<typeof DocumentMediaTypeSchema>;
+
+export const DocumentOcrStateSchema = z.enum([
+  'not_needed',
+  'queued',
+  'waiting_capacity',
+  'running',
+  'done',
+  'done_partial',
+  'failed',
+]);
+export type DocumentOcrState = z.infer<typeof DocumentOcrStateSchema>;
+
+export const DocumentOcrPageOutcomeSchema = z.enum([
+  'text',
+  'low_confidence',
+  'blank',
+  'unavailable',
+  'not_read',
+]);
+export type DocumentOcrPageOutcome = z.infer<
+  typeof DocumentOcrPageOutcomeSchema
+>;
+
+export const DocumentPreviewStateSchema = z.enum([
+  'not_needed',
+  'preparing',
+  'ready',
+  'unavailable',
+]);
+export type DocumentPreviewState = z.infer<typeof DocumentPreviewStateSchema>;
+
+export const DocumentContentSourceSchema = z.enum([
+  'original',
+  'ocr',
+  'rendition',
+]);
+export type DocumentContentSource = z.infer<typeof DocumentContentSourceSchema>;
 
 export const DocumentReasonCodeSchema = z.enum([
   'unsupported_type',
@@ -31,6 +87,10 @@ export const DocumentReasonCodeSchema = z.enum([
   'parser_timeout',
   'parser_memory',
   'processing_unavailable',
+  'image_decode_failed',
+  'conversion_failed',
+  'ocr_failed',
+  'preview_failed',
 ]);
 export type DocumentReasonCode = z.infer<typeof DocumentReasonCodeSchema>;
 
@@ -231,3 +291,13 @@ export const DocumentRetryInputSchema = z.strictObject({
   versionId: uuid.optional(),
 });
 export type DocumentRetryInput = z.infer<typeof DocumentRetryInputSchema>;
+
+// F7.1 enrichment retries address the version in the route path, so their
+// bodies are deliberately empty strict objects (spec §4.5).
+export const DocumentOcrRetryInputSchema = z.strictObject({});
+export type DocumentOcrRetryInput = z.infer<typeof DocumentOcrRetryInputSchema>;
+
+export const DocumentPreviewRetryInputSchema = z.strictObject({});
+export type DocumentPreviewRetryInput = z.infer<
+  typeof DocumentPreviewRetryInputSchema
+>;

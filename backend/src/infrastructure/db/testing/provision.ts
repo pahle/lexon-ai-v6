@@ -266,9 +266,63 @@ async function replayMigrationFunctions(
   }
 }
 
+export async function revertDocumentEnrichment0065ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0065_document_enrichment',
+    );
+    if (!migration) throw new Error('Migration 0065 journal entry missing');
+    // Reverses 0065 exactly: the OCR page table is new and dropped outright;
+    // every enrichment column is additive on document_versions and dropped in
+    // reverse declaration order. No existing table or function body changes.
+    await client.query('DROP TABLE IF EXISTS app.document_version_ocr_pages');
+    for (const column of [
+      'preview_rendition_object_id',
+      'preview_failure_reason',
+      'preview_state',
+      'converted_pdf_object_id',
+      'ocr_artifact_object_id',
+      'ocr_attempts',
+      'ocr_failure_reason',
+      'ocr_page_limit_total',
+      'ocr_pages_total',
+      'ocr_pages_done',
+      'ocr_state',
+    ])
+      await client.query(
+        `ALTER TABLE app.document_versions DROP COLUMN IF EXISTS ${column}`,
+      );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0065 migration journal row');
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentRetryLatestTarget0064ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0065 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentEnrichment0065ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

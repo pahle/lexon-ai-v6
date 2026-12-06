@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DOCUMENT_ACCEPTED_MEDIA_TYPES,
+  DocumentAcceptedMediaTypeSchema,
+  DocumentContentSourceSchema,
   DocumentDetailSchema,
   DocumentListQuerySchema,
   DocumentMediaTypeSchema,
+  DocumentOcrPageOutcomeSchema,
+  DocumentOcrRetryInputSchema,
+  DocumentOcrStateSchema,
   DocumentPageSchema,
+  DocumentPreviewRetryInputSchema,
+  DocumentPreviewStateSchema,
   DocumentReasonCodeSchema,
   DocumentRenameInputSchema,
   DocumentRetryInputSchema,
@@ -22,6 +30,10 @@ const sha256 = 'a'.repeat(64);
 const pdf = 'application/pdf';
 const docx =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const doc = 'application/msword';
+const png = 'image/png';
+const jpeg = 'image/jpeg';
+const tiff = 'image/tiff';
 
 function fileInput(overrides: Record<string, unknown> = {}) {
   return {
@@ -57,14 +69,39 @@ function versionSummary(overrides: Record<string, unknown> = {}) {
 }
 
 describe('document media type and reason codes', () => {
-  it('accepts exactly the PDF and DOCX media types', () => {
-    expect(DocumentMediaTypeSchema.parse(pdf)).toBe(pdf);
-    expect(DocumentMediaTypeSchema.parse(docx)).toBe(docx);
-    expect(() => DocumentMediaTypeSchema.parse('text/plain')).toThrow();
-    expect(() => DocumentMediaTypeSchema.parse('application/exe')).toThrow();
+  it('exports the accepted type list once in the canonical order', () => {
+    expect(DOCUMENT_ACCEPTED_MEDIA_TYPES).toEqual([
+      'pdf',
+      'docx',
+      'doc',
+      'png',
+      'jpeg',
+      'tiff',
+    ]);
+    expect(new Set(DOCUMENT_ACCEPTED_MEDIA_TYPES).size).toBe(
+      DOCUMENT_ACCEPTED_MEDIA_TYPES.length,
+    );
+    expect(DocumentAcceptedMediaTypeSchema.options).toEqual(
+      DOCUMENT_ACCEPTED_MEDIA_TYPES,
+    );
   });
 
-  it('covers every refusal and processing reason code', () => {
+  it('accepts exactly the canonical type vocabulary', () => {
+    for (const type of DOCUMENT_ACCEPTED_MEDIA_TYPES)
+      expect(DocumentAcceptedMediaTypeSchema.parse(type)).toBe(type);
+    for (const rejected of ['jpg', 'tif', 'xlsx', 'PDF', pdf])
+      expect(() => DocumentAcceptedMediaTypeSchema.parse(rejected)).toThrow();
+  });
+
+  it('accepts exactly the PDF, DOCX, DOC, PNG, JPEG, and TIFF wire media types', () => {
+    for (const mediaType of [pdf, docx, doc, png, jpeg, tiff])
+      expect(DocumentMediaTypeSchema.parse(mediaType)).toBe(mediaType);
+    expect(() => DocumentMediaTypeSchema.parse('text/plain')).toThrow();
+    expect(() => DocumentMediaTypeSchema.parse('application/exe')).toThrow();
+    expect(() => DocumentMediaTypeSchema.parse('image/jpg')).toThrow();
+  });
+
+  it('covers every refusal, processing, decoding, conversion, OCR, and preview reason code', () => {
     for (const code of [
       'unsupported_type',
       'file_too_large',
@@ -84,10 +121,59 @@ describe('document media type and reason codes', () => {
       'parser_timeout',
       'parser_memory',
       'processing_unavailable',
+      'image_decode_failed',
+      'conversion_failed',
+      'ocr_failed',
+      'preview_failed',
     ])
       expect(DocumentReasonCodeSchema.parse(code)).toBe(code);
     expect(() => DocumentReasonCodeSchema.parse('virus_found')).toThrow();
+    expect(() => DocumentReasonCodeSchema.parse('ocr_crashed')).toThrow();
     expect(() => DocumentReasonCodeSchema.parse('')).toThrow();
+  });
+});
+
+describe('document OCR, preview, and content-source vocabularies', () => {
+  it('covers exactly the OCR state vocabulary', () => {
+    for (const state of [
+      'not_needed',
+      'queued',
+      'waiting_capacity',
+      'running',
+      'done',
+      'done_partial',
+      'failed',
+    ])
+      expect(DocumentOcrStateSchema.parse(state)).toBe(state);
+    for (const rejected of ['pending', 'partial', 'unavailable', ''])
+      expect(() => DocumentOcrStateSchema.parse(rejected)).toThrow();
+  });
+
+  it('covers exactly the per-page OCR outcome vocabulary', () => {
+    for (const outcome of [
+      'text',
+      'low_confidence',
+      'blank',
+      'unavailable',
+      'not_read',
+    ])
+      expect(DocumentOcrPageOutcomeSchema.parse(outcome)).toBe(outcome);
+    for (const rejected of ['low-confidence', 'failed', 'empty', ''])
+      expect(() => DocumentOcrPageOutcomeSchema.parse(rejected)).toThrow();
+  });
+
+  it('covers exactly the preview state vocabulary', () => {
+    for (const state of ['not_needed', 'preparing', 'ready', 'unavailable'])
+      expect(DocumentPreviewStateSchema.parse(state)).toBe(state);
+    for (const rejected of ['queued', 'failed', 'done', ''])
+      expect(() => DocumentPreviewStateSchema.parse(rejected)).toThrow();
+  });
+
+  it('covers exactly the server-resolved content sources', () => {
+    for (const source of ['original', 'ocr', 'rendition'])
+      expect(DocumentContentSourceSchema.parse(source)).toBe(source);
+    for (const rejected of ['object_key', 'active/org/object', ''])
+      expect(() => DocumentContentSourceSchema.parse(rejected)).toThrow();
   });
 });
 
@@ -536,5 +622,17 @@ describe('rename and retry inputs', () => {
     expect(() =>
       DocumentRetryInputSchema.parse({ versionId: 'not-a-uuid' }),
     ).toThrow();
+  });
+
+  it('accepts empty OCR and preview retry inputs and rejects object keys or extras', () => {
+    expect(DocumentOcrRetryInputSchema.parse({})).toEqual({});
+    expect(DocumentPreviewRetryInputSchema.parse({})).toEqual({});
+    for (const schema of [
+      DocumentOcrRetryInputSchema,
+      DocumentPreviewRetryInputSchema,
+    ]) {
+      expect(() => schema.parse({ versionId })).toThrow();
+      expect(() => schema.parse({ objectKey: 'active/org/object' })).toThrow();
+    }
   });
 });
