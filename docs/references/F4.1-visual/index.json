@@ -4668,6 +4668,14 @@
     "matter-members-desktop-light",
     "matter-members-desktop-dark",
     "matter-members-mobile-light",
-    "matter-members-mobile-dark"
+    "matter-members-mobile-dark",
+    "matter-delete-desktop-light",
+    "matter-delete-desktop-dark",
+    "matter-delete-mobile-light",
+    "matter-delete-mobile-dark",
+    "matter-personal-desktop-light",
+    "matter-personal-desktop-dark",
+    "matter-personal-mobile-light",
+    "matter-personal-mobile-dark"
   ]
 }
