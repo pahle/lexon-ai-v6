@@ -36,12 +36,19 @@ third-party product.
 | F12 | Subagents: delegated child runs with depth, budget, and permission limits; streaming of child progress | F5 | — | — |
 | F13 | Tabular Review: review / columns / cells, per-document jobs, cell states, citations per cell, live grid, chat over a table, sharing a review, XLSX export | F8 | S4 | — |
 | F14 | DOCX Editor: EigenPal behind `EditorPort`, versions, soft lock, tracked changes and comments, AI suggestions as tracked changes, export | F7, F5 | S1 | — |
-| F15 | Playbooks: contract review rules, import, applying a playbook to a document review | F13, F14 | — | — |
-| F16 | MCP connectors: connector management, OAuth / bearer / headers, tool discovery and policies, write approval | F5 | — | — |
 | F17 | Usage, quotas & audit: per-org quotas and rate limits, cost estimates, audit log views (org admin and "my activity"), audit export | F3 | — | — |
 | F18 | Retention, deletion & personal data export: retention policies, hard delete with deletion ledger, legal hold, account deletion, organization archive and deletion, personal data export | F17 | — | — |
 | F19 | Word add-in: Office.js task pane, Bearer login via Dialog API (web-to-add-in sign-in handoff), chat in Word, attributed OOXML suggestions | F14 | S1 | — |
 | F20 | Production operations: Caddy, production Compose, sandbox hardening, backups and restore drill, OTel Collector, Sentry Relay | F0 | S5 | — |
+
+## Deferred slices (product owner, 2026-12-06)
+
+Built after F20, not in numeric order: they are not planned for development yet. Their IDs stay unchanged so existing references remain valid; nothing in F7.2–F20 depends on them.
+
+| ID | Slice | Depends on | Spike | Brief |
+|---|---|---|---|---|
+| F15 | Playbooks: contract review rules, import, applying a playbook to a document review | F13, F14 | — | — |
+| F16 | MCP connectors: connector management, OAuth / bearer / headers, tool discovery and policies, write approval | F5 | — | — |
 
 ## Cross-cutting rules (apply to every slice, not deferred to F17/F20)
 
@@ -53,7 +60,7 @@ third-party product.
 - **AI features plug into the engine:** every AI-facing slice adds behavior by
   registering a run profile, context provider, or tool provider (LEX-ARC-001
   §4.7). It never adds parameters or branches inside the engine.
-- **Evals:** every AI-facing slice (F3–F5, F8–F13, F15) adds eval cases to
+- **Evals:** every AI-facing slice (F3–F5, F8–F13, and F15 when it is built) adds eval cases to
   `evals/` for its behavior, including prompt-injection cases.
 - **Privacy:** no K1 content in logs, traces, or errors (LEX-ARC-001 §6).
 - **Accessibility:** every new page passes the axe check (LEX-DS-001 §6).
