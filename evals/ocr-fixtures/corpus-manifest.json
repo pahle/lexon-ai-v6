@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "generator": "evals/ocr-fixtures/generate_corpus.py",
+  "font": {
+    "file": "NotoSans-Regular.ttf from ocrmypdf==17.14.2",
+    "sha256": "2ec33f84606cbaa0a1a944488e14f97faf2f6a25ecdd8354f5358f06da13c7d9"
+  },
+  "sources": [
+    {
+      "id": "indonesian-uud1945",
+      "file": "sources/indonesian-uud1945-excerpt.txt",
+      "title": "Undang-Undang Dasar Negara Republik Indonesia Tahun 1945",
+      "url": "https://jdih.mpr.go.id/common/dokumen/1945uud.pdf",
+      "rights": "No copyright subsists in Indonesian statutory text: Undang-Undang Republik Indonesia Nomor 28 Tahun 2014 tentang Hak Cipta, Pasal 42(b) (peraturan perundang-undangan).",
+      "sha256": "0d36cd83e370fd6c295d13a43c12306db6610c0ee25e8e68d683a6543ca098a4",
+      "bytes": 2447
+    },
+    {
+      "id": "english-us-constitution",
+      "file": "sources/english-us-constitution-excerpt.txt",
+      "title": "The Constitution of the United States: A Transcription",
+      "url": "https://www.archives.gov/founding-docs/constitution-transcript",
+      "rights": "United States founding-document transcription published by the US National Archives; the underlying United States government work is public domain.",
+      "sha256": "ccbbaeaf46754f514d73745df52d6752f213e5e82d6df6dc445415301533c971",
+      "bytes": 2365
+    }
+  ],
+  "fixtures": [
+    {
+      "file": "ind-scan-300dpi.jpg",
+      "sha256": "3fd5a13de8f9055006e8399448a03db5563c06e7c127e8eb880ea95e52bf4074",
+      "bytes": 1412416,
+      "width": 2480,
+      "height": 3508,
+      "language": "ind",
+      "dpi": 300,
+      "style": "scan-skew-noise",
+      "groundTruth": "ind-scan-300dpi.gt.txt",
+      "groundTruthSha256": "ea28a7ccbe7a35968ebdc8c85d656f410a77ecfc78ff2f8304530fc1095cf51b",
+      "source": "indonesian-uud1945",
+      "seed": 11300
+    },
+    {
+      "file": "ind-scan-200dpi.jpg",
+      "sha256": "ff78f13be25028814fb5a384fe9ead837bbbc78b8a22dc21ef0d3a9806e7b84a",
+      "bytes": 736620,
+      "width": 1654,
+      "height": 2339,
+      "language": "ind",
+      "dpi": 200,
+      "style": "scan-skew-noise",
+      "groundTruth": "ind-scan-200dpi.gt.txt",
+      "groundTruthSha256": "ea28a7ccbe7a35968ebdc8c85d656f410a77ecfc78ff2f8304530fc1095cf51b",
+      "source": "indonesian-uud1945",
+      "seed": 11200
+    },
+    {
+      "file": "eng-scan-300dpi.jpg",
+      "sha256": "3fb152fc9a728365e737d95ec61c6ed302d509383bb3cafb122bb073c17d0425",
+      "bytes": 1271193,
+      "width": 2480,
+      "height": 3508,
+      "language": "eng",
+      "dpi": 300,
+      "style": "scan-skew-noise",
+      "groundTruth": "eng-scan-300dpi.gt.txt",
+      "groundTruthSha256": "1d23ba1c4667d352486b2f5a7431a3a0e5ee1035be82db63179fcab5a4f52b11",
+      "source": "english-us-constitution",
+      "seed": 23300
+    },
+    {
+      "file": "eng-scan-200dpi.jpg",
+      "sha256": "6eba5285f94c521a9fbbe62430df6187444d9394ed885581465e5b993c0a4481",
+      "bytes": 650770,
+      "width": 1654,
+      "height": 2339,
+      "language": "eng",
+      "dpi": 200,
+      "style": "scan-skew-noise",
+      "groundTruth": "eng-scan-200dpi.gt.txt",
+      "groundTruthSha256": "1d23ba1c4667d352486b2f5a7431a3a0e5ee1035be82db63179fcab5a4f52b11",
+      "source": "english-us-constitution",
+      "seed": 23200
+    },
+    {
+      "file": "ind-phone-photo.jpg",
+      "sha256": "1ad9785dc2cfe7a717a5127e68d074a82333752af2b7ff70851452eede69ca5e",
+      "bytes": 862954,
+      "width": 2700,
+      "height": 3600,
+      "language": "ind",
+      "dpi": null,
+      "style": "phone-photo",
+      "groundTruth": "ind-phone-photo.gt.txt",
+      "groundTruthSha256": "93582ce47fc063cc47a2f066fb76cfba0074d3b7c875d298aab6753c4a7e89ed",
+      "source": "indonesian-uud1945",
+      "seed": 7701
+    }
+  ]
+}
