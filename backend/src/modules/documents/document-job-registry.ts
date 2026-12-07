@@ -19,6 +19,19 @@ export class DocumentJobRegistry implements JobHandlerRegistry {
     this.#inner.register('document.cleanup.v1', handler);
   }
 
+  /** F7.1: the OCR lane handler — the only registration valid for
+   * document.ocr.v1, keeping heavy child-process work isolated on doc-ocr. */
+  registerDocumentOcr(handler: QueueJobHandler): void {
+    this.#inner.register('document.ocr.v1', handler);
+  }
+
+  /** F7.1 task 11: the preview lane handler — the only registration valid
+   * for document.preview.v1, keeping sandbox conversion work isolated on
+   * doc-convert. */
+  registerDocumentPreview(handler: QueueJobHandler): void {
+    this.#inner.register('document.preview.v1', handler);
+  }
+
   resolve(type: string): QueueJobHandler {
     return this.#inner.resolve(type);
   }

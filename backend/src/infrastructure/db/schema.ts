@@ -658,6 +658,19 @@ export const documentVersions = app.table(
     pageCount: integer('page_count'),
     lowTextPages: jsonb('low_text_pages').notNull().default([]),
     language: text('language'),
+    ocrState: text('ocr_state').notNull().default('not_needed'),
+    ocrPagesDone: integer('ocr_pages_done'),
+    ocrPagesTotal: integer('ocr_pages_total'),
+    ocrPageLimitTotal: integer('ocr_page_limit_total'),
+    ocrFailureReason: text('ocr_failure_reason'),
+    ocrAttempts: integer('ocr_attempts'),
+    ocrArtifactObjectId: uuid('ocr_artifact_object_id'),
+    convertedPdfObjectId: uuid('converted_pdf_object_id'),
+    processingMetadata: jsonb('processing_metadata').notNull().default({}),
+    previewState: text('preview_state').notNull().default('not_needed'),
+    previewFailureReason: text('preview_failure_reason'),
+    previewRenditionObjectId: uuid('preview_rendition_object_id'),
+    previewAttempts: integer('preview_attempts'),
     processingAttempts: integer('processing_attempts').notNull().default(0),
     processingClaimedAt: timestamp('processing_claimed_at', {
       withTimezone: true,
@@ -685,6 +698,25 @@ export const documentVersions = app.table(
   ],
 );
 
+export const documentVersionOcrPages = app.table(
+  'document_version_ocr_pages',
+  {
+    orgId: uuid('org_id').notNull(),
+    versionId: uuid('version_id').notNull(),
+    pageNo: integer('page_no').notNull(),
+    outcome: text('outcome').notNull(),
+    confidence: integer('confidence'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.versionId, table.pageNo] }),
+    foreignKey({
+      name: 'document_version_ocr_pages_version_fk',
+      columns: [table.orgId, table.versionId],
+      foreignColumns: [documentVersions.orgId, documentVersions.id],
+    }).onDelete('cascade'),
+  ],
+);
+
 export const documentChunks = app.table(
   'document_chunks',
   {
@@ -695,6 +727,7 @@ export const documentChunks = app.table(
     searchConfig: text('search_config').notNull().default('english'),
     searchVector: tsvector('search_vector').notNull(),
     anchor: jsonb('anchor').notNull(),
+    pageNo: integer('page_no'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [

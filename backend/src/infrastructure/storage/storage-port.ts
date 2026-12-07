@@ -1,3 +1,5 @@
+import type { Readable } from 'node:stream';
+
 export interface PresignPutOptions {
   expiresInSeconds: number;
   contentType?: string;
@@ -7,6 +9,23 @@ export interface PresignPutOptions {
 
 export abstract class StoragePort {
   abstract put(key: string, body: Uint8Array): Promise<void>;
+  /** Streaming put with an exact already-known content length. The default
+   * preserves correctness for simple test backends; production S3 overrides
+   * it so multi-hundred-megabyte ciphertexts never materialize in the worker
+   * merely to be uploaded. */
+  async putStream(
+    key: string,
+    body: Readable,
+    contentLength: number,
+  ): Promise<void> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of body as AsyncIterable<Uint8Array>)
+      chunks.push(Buffer.from(chunk));
+    const bytes = Buffer.concat(chunks);
+    if (bytes.length !== contentLength)
+      throw new Error('Storage operation failed');
+    await this.put(key, bytes);
+  }
   abstract get(
     key: string,
     range?: { start: number; endInclusive: number },

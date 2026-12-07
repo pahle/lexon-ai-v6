@@ -14,3 +14,25 @@ export {
   type DocumentReconcileOptions,
   type DocumentReconcileResult,
 } from './document-reconcile.service.js';
+export {
+  OcrProcessor,
+  ocrArtifactObjectKey,
+  type OcrProcessorDeps,
+  type OcrProcessorRunner,
+} from './ocr-processor.js';
+export {
+  PreviewProcessor,
+  previewRenditionObjectKey,
+  type PreviewProcessorDeps,
+} from './preview-processor.js';
+export { DocumentMetrics, getDocumentMetrics } from './document-metrics.js';
+export {
+  OcrAllowance,
+  type OcrAllowanceOptions,
+  type OcrAllowanceConsume,
+} from './ocr-allowance.js';
+export { OcrProgressThrottle } from './ocr-progress-throttle.js';
+export {
+  DocumentOcrBackfillService,
+  type DocumentOcrBackfillResult,
+} from './ocr-backfill.service.js';

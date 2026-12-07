@@ -97,6 +97,17 @@ jobs:
             pnpm --filter "@lexon/$package" build
             pnpm --filter "@lexon/$package" typecheck
           done
+      - name: Install tesseract for the OCR driver integration proofs
+        if: env.LEXON_RUN_ALL == 'true'
+        # The OCR driver suite executes real OCRmyPDF+Tesseract. The pinned
+        # eng+ind traineddata is provisioned by the test itself through the
+        # hash-locked installer; only the binary comes from the distribution.
+        # Production runs Debian bookworm's tesseract-ocr 5.3.0-2 inside the
+        # document-worker image — the container proof is a later boundary and
+        # is recorded in the F7.1 acceptance ledger.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr python3-venv
       - name: Unit and isolated Testcontainers integration
         if: env.LEXON_RUN_ALL == 'true'
         run: pnpm test

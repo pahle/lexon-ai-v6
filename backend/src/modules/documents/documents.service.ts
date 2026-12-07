@@ -18,6 +18,8 @@ import { AuditService } from '../audit/index.js';
 import {
   OutboxRepository,
   documentCleanupJobId,
+  documentOcrRetryJobId,
+  documentPreviewRetryJobId,
   documentProcessJobId,
 } from '../../infrastructure/db/index.js';
 import { weakMatch } from './etag.js';
@@ -28,6 +30,7 @@ import {
   type TenantRequestContext,
   type VerifiedIdentity,
 } from '../identity-access/index.js';
+import type { DocumentContentSource } from '@lexon/contracts';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -78,6 +81,7 @@ function decodeListCursor(
 const STAGE_WIRE: Readonly<Record<string, string>> = {
   scanning: 'scan',
   validating: 'validate',
+  converting: 'convert',
   extracting: 'extract',
   chunking: 'chunk',
 };
@@ -87,6 +91,7 @@ const STAGE_WIRE: Readonly<Record<string, string>> = {
 function versionSummaryWire(
   version: DocumentVersionRow,
   names?: ReadonlyMap<string, string>,
+  lowConfidencePages?: readonly number[],
 ) {
   return {
     id: version.id,
@@ -102,6 +107,16 @@ function versionSummaryWire(
     reasonCode: version.reasonCode,
     pageCount: version.pageCount,
     lowTextPages: version.lowTextPages ?? [],
+    // F7.1 enrichment state — states, counts, and page numbers only; the
+    // artifact presence is a boolean because the object id is storage
+    // internals and never leaves this layer.
+    ocrState: version.ocrState,
+    ocrPagesDone: version.ocrPagesDone,
+    ocrPagesTotal: version.ocrPagesTotal,
+    ocrPageLimitTotal: version.ocrPageLimitTotal,
+    ocrLowConfidencePages: lowConfidencePages ?? [],
+    ocrArtifactAvailable: version.ocrArtifactObjectId !== null,
+    previewState: version.previewState,
     language: version.language,
     processingAttempts: version.processingAttempts,
     originalFileName: version.originalFileName,
@@ -222,7 +237,12 @@ export class DocumentsService {
               )
             : null;
         const versionMap = await this.#currentVersionMap(tx, pageRows);
-        return { pageRows, versionMap, nextCursor };
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            [...versionMap.values()].map((version) => version.id),
+          );
+        return { pageRows, versionMap, nextCursor, lowConfidenceMap };
       },
     );
     // Uploader display names resolve through the member directory AFTER the
@@ -241,7 +261,12 @@ export class DocumentsService {
     );
     const body = {
       items: fetched.pageRows.map((row) =>
-        this.#wire(row, fetched.versionMap.get(row.id) ?? null, names),
+        this.#wire(
+          row,
+          fetched.versionMap.get(row.id) ?? null,
+          names,
+          fetched.lowConfidenceMap,
+        ),
       ),
       pageInfo: { nextCursor: fetched.nextCursor },
     };
@@ -271,7 +296,12 @@ export class DocumentsService {
           (await this.documents.latestVersionsByDocumentIds(tx, [row.id])).get(
             row.id,
           ) ?? null;
-        return { row, currentVersion };
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            currentVersion ? [currentVersion.id] : [],
+          );
+        return { row, currentVersion, lowConfidenceMap };
       },
     );
     const uploaderIds = new Set<string>([fetched.row.uploadedByUserId]);
@@ -282,13 +312,19 @@ export class DocumentsService {
       ctx.orgId,
       uploaderIds,
     );
-    return this.#wire(fetched.row, fetched.currentVersion, names);
+    return this.#wire(
+      fetched.row,
+      fetched.currentVersion,
+      names,
+      fetched.lowConfidenceMap,
+    );
   }
 
   #wire(
     row: DocumentRow,
     currentVersion: DocumentVersionRow | null,
     names?: ReadonlyMap<string, string>,
+    lowConfidenceMap?: ReadonlyMap<string, number[]>,
   ) {
     return {
       id: row.id,
@@ -298,7 +334,11 @@ export class DocumentsService {
       currentVersion:
         currentVersion === null
           ? null
-          : versionSummaryWire(currentVersion, names),
+          : versionSummaryWire(
+              currentVersion,
+              names,
+              lowConfidenceMap?.get(currentVersion.id),
+            ),
       uploadedByUserId: row.uploadedByUserId,
       ...(names?.get(row.uploadedByUserId) !== undefined
         ? { uploadedByName: names.get(row.uploadedByUserId) }
@@ -332,7 +372,7 @@ export class DocumentsService {
     projectId: string,
     documentId: string,
   ) {
-    const rows = await this.database.withTenant(
+    const fetched = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
@@ -341,11 +381,18 @@ export class DocumentsService {
           documentId,
         });
         if (!row) throw notFound();
-        return this.documents.versionsOfDocument(tx, {
+        const versions = await this.documents.versionsOfDocument(tx, {
           documentId,
         });
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            versions.map((version) => version.id),
+          );
+        return { versions, lowConfidenceMap };
       },
     );
+    const rows = fetched.versions;
     const uploaderIds = new Set(rows.map((row) => row.uploadedByUserId));
     const names = await this.#memberNames(
       currentVerifiedIdentity(),
@@ -353,7 +400,13 @@ export class DocumentsService {
       uploaderIds,
     );
     return {
-      items: rows.map((version) => versionSummaryWire(version, names)),
+      items: rows.map((version) =>
+        versionSummaryWire(
+          version,
+          names,
+          fetched.lowConfidenceMap.get(version.id),
+        ),
+      ),
       pageInfo: { nextCursor: null },
     };
   }
@@ -369,6 +422,7 @@ export class DocumentsService {
       projectId: string;
       documentId: string;
       versionNumber: number;
+      source?: DocumentContentSource;
     },
     range?:
       | { kind: 'span'; start: number; endInclusive: number | null }
@@ -412,10 +466,49 @@ export class DocumentsService {
         });
         if (!version || version.status !== 'ready' || !version.objectKey)
           throw notFound();
+
+        // F7.1 source resolution is server-side only: the request carries
+        // original|ocr|rendition, never an object key. rendition prefers the
+        // DOCX preview rendition and falls back to the OCR conversion PDF
+        // for image/scanned inputs. A missing selected object is the same
+        // invisible NOT_FOUND as a missing document.
+        const source = input.source ?? 'original';
+        let objectKey: string = version.objectKey;
+        let objectId = version.id;
+        let mediaType = version.mediaType;
+        if (source !== 'original') {
+          let derivedObjectId: string | null;
+          let kind: string;
+          if (source === 'ocr') {
+            derivedObjectId = version.ocrArtifactObjectId;
+            kind = 'ocr-artifact';
+          } else if (version.previewRenditionObjectId) {
+            derivedObjectId = version.previewRenditionObjectId;
+            kind = 'preview-rendition';
+          } else {
+            derivedObjectId = version.convertedPdfObjectId;
+            kind = 'converted-pdf';
+          }
+          if (!derivedObjectId || !kind) throw notFound();
+          objectKey = `active/${ctx.orgId}/${input.documentId}/${version.id}/${kind}/${derivedObjectId}`;
+          objectId = derivedObjectId;
+          mediaType = 'application/pdf';
+        }
+
         const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
-        const totalLength = version.sizeBytes;
+        const encryptedInput = {
+          key: objectKey,
+          orgId: ctx.orgId,
+          objectId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        };
+        const totalLength =
+          source === 'original'
+            ? version.sizeBytes
+            : (await this.encrypted.headActive(encryptedInput)).plaintextLength;
         const base = {
-          mediaType: version.mediaType,
+          mediaType,
           fileName: row.displayName,
           totalLength,
         };
@@ -435,11 +528,7 @@ export class DocumentsService {
           if (start >= totalLength)
             return { kind: 'unsatisfiable' as const, ...base };
           const bytes = await this.encrypted.readActive({
-            key: version.objectKey,
-            orgId: ctx.orgId,
-            objectId: version.id,
-            dekId: dek.dekId,
-            dek: dek.dek,
+            ...encryptedInput,
             range: { start, endInclusive },
           });
           return {
@@ -450,13 +539,7 @@ export class DocumentsService {
             ...base,
           };
         }
-        const opened = await this.encrypted.openActive({
-          key: version.objectKey,
-          orgId: ctx.orgId,
-          objectId: version.id,
-          dekId: dek.dekId,
-          dek: dek.dek,
-        });
+        const opened = await this.encrypted.openActive(encryptedInput);
         return { kind: 'full' as const, stream: opened.stream, ...base };
       },
     );
@@ -511,7 +594,12 @@ export class DocumentsService {
    * response streams, carrying the caller session for the view trail. */
   async viewVersionBytes(
     ctx: TenantRequestContext,
-    input: { projectId: string; documentId: string; versionNumber: number },
+    input: {
+      projectId: string;
+      documentId: string;
+      versionNumber: number;
+      source?: DocumentContentSource;
+    },
     range?:
       | { kind: 'span'; start: number; endInclusive: number | null }
       | { kind: 'suffix'; length: number },
@@ -656,6 +744,91 @@ export class DocumentsService {
           {
             id: documentProcessJobId(retried.versionId!),
             queue: 'document',
+          },
+        );
+      },
+    );
+  }
+
+  /** Enrichment retries mirror the F7 retry composition: the SQL definer is
+   * the authorization and state-transition choke point, and its generation
+   * feeds the deterministic retry outbox id inside the same transaction. */
+  async retryOcr(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const retried = await this.documents.composeOcrRetry(tx, {
+          documentId,
+          versionId,
+        });
+        if (retried.result === 'not_found') throw notFound();
+        if (retried.result === 'forbidden') throw forbidden();
+        if (retried.result === 'not_retryable')
+          throw new IdentityError('CONFLICT', 409);
+        if (typeof retried.generation !== 'number')
+          throw new Error('OCR retry generation missing');
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.ocr.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentVersionId: versionId },
+          },
+          {
+            id: documentOcrRetryJobId(versionId, retried.generation),
+            queue: 'doc-ocr',
+          },
+        );
+      },
+    );
+  }
+
+  async retryPreview(
+    ctx: TenantRequestContext,
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        await this.#access(tx as never, ctx, projectId);
+        const row = await this.documents.documentInProject(tx, {
+          projectId,
+          documentId,
+        });
+        if (!row) throw notFound();
+        const retried = await this.documents.composePreviewRetry(tx, {
+          documentId,
+          versionId,
+        });
+        if (retried.result === 'not_found') throw notFound();
+        if (retried.result === 'forbidden') throw forbidden();
+        if (retried.result === 'not_retryable')
+          throw new IdentityError('CONFLICT', 409);
+        if (typeof retried.generation !== 'number')
+          throw new Error('Preview retry generation missing');
+        await this.outbox.append(
+          tx,
+          {
+            type: 'document.preview.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId! },
+            payload: { documentVersionId: versionId },
+          },
+          {
+            id: documentPreviewRetryJobId(versionId, retried.generation),
+            queue: 'doc-convert',
           },
         );
       },

@@ -38,10 +38,21 @@ const LOW_TEXT_CHAR_THRESHOLD = 20;
 
 export async function extractPdfContent(
   bytes: Uint8Array,
+  onlyPages?: readonly number[],
+  options?: { copyData?: boolean },
 ): Promise<PdfExtraction> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({
-    data: bytes,
+    // pdfjs transfers the backing buffer into its worker transport, which
+    // neuters the caller's array — a second extraction of the same bytes (an
+    // idempotent OCR integration retry) would otherwise see a detached,
+    // zero-length buffer. Copy so extraction never mutates the caller's input.
+    // Default-preserving copy: pdfjs transfers/neuters the backing buffer.
+    // Batch OCR checkpoint integration may explicitly donate the artifact
+    // because the durable encrypted checkpoint — not this JS buffer — is the
+    // next batch's input. That removes one full-document copy at the memory
+    // peak without weakening the general extraction contract.
+    data: options?.copyData === false ? bytes : bytes.slice(),
     disableFontFace: true,
     verbosity: 0,
   });
@@ -49,7 +60,11 @@ export async function extractPdfContent(
     const document = await task.promise;
     const pages: PdfPageContent[] = [];
     const lowTextPages: number[] = [];
-    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+    const pageNumbers = onlyPages
+      ? [...new Set(onlyPages)].sort((a, b) => a - b)
+      : Array.from({ length: document.numPages }, (_, index) => index + 1);
+    for (const pageNumber of pageNumbers) {
+      if (pageNumber < 1 || pageNumber > document.numPages) continue;
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
       const items: PdfTextItem[] = [];

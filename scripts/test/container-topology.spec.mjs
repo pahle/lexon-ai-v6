@@ -52,6 +52,19 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       'core',
       'sandbox',
     ]);
+    // LEX-ARC-001 §5.3 / F7.1 task 10b: the Document Worker is the OCR
+    // envelope — 3 GiB, 2 CPU, with /tmp explicitly sized at the same 3 GiB
+    // boundary (tmpfs pages count inside the memory cgroup).
+    assert.equal(
+      services['document-worker'].mem_limit,
+      String(3 * 1024 * 1024 * 1024),
+    );
+    assert.equal(services['document-worker'].cpus, 2);
+    assert.ok(
+      services['document-worker'].tmpfs.includes(
+        '/tmp:size=3221225472,uid=1000,gid=1000,mode=0700',
+      ),
+    );
     for (const service of Object.values(services)) {
       assert.ok(service.mem_limit > 0);
       assert.ok(service.cpus > 0);
@@ -82,6 +95,21 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
     // browsers write presigned objects directly to the gateway in every
     // deployment shape, so the S3 port publishes loopback-scoped on the edge
     // network (an internal-only network cannot publish at all).
+    // F7.1 task 10b worst-case OCR proof: one encrypted 500-page object is
+    // larger than the old 256 MiB SeaweedFS cgroup all by itself. The object
+    // gateway is proof infrastructure, not the OCR memory envelope; it needs
+    // enough headroom to accept and serve that object while the document
+    // worker remains capped at exactly 3 GiB.
+    assert.equal(services.seaweedfs.mem_limit, String(2 * 1024 * 1024 * 1024));
+    // Batched redo checkpoints intentionally leave superseded objects for
+    // the reconciliation/retention lane. A 500-page worst-case proof can
+    // therefore hold more than 11 GB of checkpoint generations before task
+    // 14 exists; 128 volumes x 128 MiB gives the local gateway 16 GiB of
+    // allocatable capacity rather than the stock 4 GiB ceiling that filled
+    // after eleven checkpoint batches in the measured proof.
+    const seaweedCommand = services.seaweedfs.command.join(' ');
+    assert.ok(seaweedCommand.includes('-volume.max=128'));
+    assert.ok(seaweedCommand.includes('-master.volumeSizeLimitMB=128'));
     assert.deepEqual(Object.keys(services.seaweedfs.networks).sort(), [
       'core',
       'edge',
@@ -95,9 +123,10 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
         target: 8333,
       },
     ]);
-    // ClamAV split topology: eight pinned images total, clamd sandbox-only,
-    // freshclam the sole controlled-egress sidecar on the signature volume.
-    assert.equal(Object.keys(images).length, 8);
+    // ClamAV split topology plus the LibreOffice sandbox: nine pinned images
+    // total. clamd is sandbox-only, freshclam the sole controlled-egress
+    // sidecar on the signature volume.
+    assert.equal(Object.keys(images).length, 9);
     assert.equal(services.clamav.image, images.clamav);
     assert.equal(services['clamav-freshclam'].image, images.clamav);
     assert.deepEqual(Object.keys(services.clamav.networks), ['sandbox']);
@@ -126,6 +155,38 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
         !Object.keys(services[service].networks ?? {}).includes('egress'),
         `${service} must not reach egress`,
       );
+    // LibreOffice conversion sandbox: locally built like the backend images,
+    // with only its digest-pinned Debian base coming through the manifest.
+    const libreoffice = services['libreoffice-sandbox'];
+    assert.equal(
+      libreoffice.build.args.DEBIAN_IMAGE,
+      images.debian,
+      'sandbox build must use the digest-pinned Debian base',
+    );
+    assert.equal(libreoffice.image, undefined);
+    assert.deepEqual(Object.keys(libreoffice.networks), ['sandbox']);
+    assert.equal(libreoffice.ports, undefined);
+    assert.equal(libreoffice.read_only, true);
+    assert.deepEqual(libreoffice.cap_drop, ['ALL']);
+    assert.ok(
+      libreoffice.security_opt?.some((value) =>
+        value.startsWith('no-new-privileges'),
+      ),
+    );
+    assert.equal(libreoffice.user, '1001:1001');
+    assert.equal(libreoffice.mem_limit, String(2 * 1024 * 1024 * 1024));
+    assert.equal(libreoffice.cpus, 1);
+    assert.ok(
+      libreoffice.tmpfs.includes(
+        '/tmp:size=67108864,uid=1001,gid=1001,mode=0700',
+      ),
+    );
+    assert.ok(
+      libreoffice.tmpfs.includes(
+        '/work:size=536870912,uid=1001,gid=1001,mode=0700',
+      ),
+    );
+    assert.ok(libreoffice.healthcheck.test.join(' ').includes('/health'));
     const configFile = JSON.parse(await readFile(env.S3_CONFIG_PATH, 'utf8'));
     assert.equal(
       configFile.identities[0].credentials[0].secretKey,

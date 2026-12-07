@@ -35,6 +35,13 @@ function version(
     lowTextPages: [],
     language: 'eng',
     processingAttempts: 1,
+    ocrState: 'not_needed' as const,
+    ocrPagesDone: null,
+    ocrPagesTotal: null,
+    ocrPageLimitTotal: null,
+    ocrLowConfidencePages: [],
+    ocrArtifactAvailable: false,
+    previewState: 'not_needed' as const,
     createdAt: '2026-12-01T09:00:00.000Z',
     activatedAt: '2026-12-01T09:00:05.000Z',
     processedAt: '2026-12-01T09:00:05.000Z',
@@ -110,6 +117,8 @@ it('renders the DOCX preview-unavailable panel with a download action', async ()
   const docxVersion = version({
     mediaType:
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
+    // r20: the unavailable panel is the failed-rendition state.
+    previewState: 'unavailable' as never,
   });
   const client = clientWith(detail(docxVersion), {
     items: [docxVersion],
@@ -126,7 +135,9 @@ it('renders the DOCX preview-unavailable panel with a download action', async ()
     ),
   );
   await settleUntil(() => /preview/i.test(view.container.textContent ?? ''));
-  expect(view.container.textContent).toMatch(/conversion/i);
+  expect(view.container.textContent).toContain(
+    'The preview could not be prepared — the conversion service reported an error.',
+  );
   const download = [...view.container.querySelectorAll('button, a')].find(
     (el) => /download/i.test(el.textContent ?? ''),
   );

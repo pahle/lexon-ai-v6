@@ -14,6 +14,9 @@ import {
 import { pipeline } from 'node:stream/promises';
 import type { Response } from 'express';
 import {
+  DocumentContentSourceSchema,
+  DocumentOcrRetryInputSchema,
+  DocumentPreviewRetryInputSchema,
   DocumentRenameInputSchema,
   DocumentRetryInputSchema,
   UuidSchema,
@@ -137,16 +140,22 @@ export class DocumentsController {
     @Param('projectId') projectId: string,
     @Param('documentId') documentId: string,
     @Param('version') version: string,
+    @Query('source') source: string | undefined,
     @Headers('range') rangeHeader: string | undefined,
     @Res() res: Response,
   ) {
     const parsed = parseRangeHeader(rangeHeader);
+    const contentSource =
+      source === undefined
+        ? undefined
+        : DocumentContentSourceSchema.parse(source);
     const result = await this.documents.viewVersionBytes(
       currentTenantContext(),
       {
         projectId: UuidSchema.parse(projectId),
         documentId: UuidSchema.parse(documentId),
         versionNumber: Number.parseInt(version, 10),
+        ...(contentSource !== undefined ? { source: contentSource } : {}),
       },
       parsed ?? undefined,
     );
@@ -215,6 +224,42 @@ export class DocumentsController {
       UuidSchema.parse(projectId),
       UuidSchema.parse(documentId),
       input.displayName,
+    );
+    return { ok: true };
+  }
+
+  @Post(':documentId/versions/:versionId/ocr:retry')
+  @HttpCode(202)
+  async retryOcr(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: unknown,
+  ) {
+    DocumentOcrRetryInputSchema.parse(body ?? {});
+    await this.documents.retryOcr(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(versionId),
+    );
+    return { ok: true };
+  }
+
+  @Post(':documentId/versions/:versionId/preview:retry')
+  @HttpCode(202)
+  async retryPreview(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: unknown,
+  ) {
+    DocumentPreviewRetryInputSchema.parse(body ?? {});
+    await this.documents.retryPreview(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(versionId),
     );
     return { ok: true };
   }

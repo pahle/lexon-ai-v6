@@ -29,6 +29,14 @@ export interface DocumentVersionRow {
   sizeBytes: number;
   originalFileName: string;
   objectKey: string | null;
+  ocrArtifactObjectId: string | null;
+  convertedPdfObjectId: string | null;
+  previewRenditionObjectId: string | null;
+  ocrState: string;
+  ocrPagesDone: number | null;
+  ocrPagesTotal: number | null;
+  ocrPageLimitTotal: number | null;
+  previewState: string;
   pageCount: number | null;
   lowTextPages: number[] | null;
   language: string | null;
@@ -51,6 +59,14 @@ interface VersionQueryRow {
   size_bytes: string;
   original_file_name: string;
   object_key: string | null;
+  ocr_artifact_object_id: string | null;
+  converted_pdf_object_id: string | null;
+  preview_rendition_object_id: string | null;
+  ocr_state: string;
+  ocr_pages_done: number | null;
+  ocr_pages_total: number | null;
+  ocr_page_limit_total: number | null;
+  preview_state: string;
   page_count: number | null;
   low_text_pages: number[] | null;
   language: string | null;
@@ -62,7 +78,10 @@ interface VersionQueryRow {
 }
 
 const VERSION_COLUMNS = `id, version_number, status, stage, reason_code, media_type,
-       size_bytes, original_file_name, object_key, page_count,
+       size_bytes, original_file_name, object_key, ocr_artifact_object_id,
+       converted_pdf_object_id, preview_rendition_object_id, ocr_state,
+       ocr_pages_done, ocr_pages_total, ocr_page_limit_total, preview_state,
+       page_count,
        low_text_pages, language, processing_attempts, created_at,
        activated_at, processed_at, created_by_user_id`;
 
@@ -77,6 +96,14 @@ function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
     sizeBytes: Number(row.size_bytes),
     originalFileName: row.original_file_name,
     objectKey: row.object_key,
+    ocrArtifactObjectId: row.ocr_artifact_object_id,
+    convertedPdfObjectId: row.converted_pdf_object_id,
+    previewRenditionObjectId: row.preview_rendition_object_id,
+    ocrState: row.ocr_state,
+    ocrPagesDone: row.ocr_pages_done,
+    ocrPagesTotal: row.ocr_pages_total,
+    ocrPageLimitTotal: row.ocr_page_limit_total,
+    previewState: row.preview_state,
     pageCount: row.page_count,
     lowTextPages: row.low_text_pages,
     language: row.language,
@@ -299,6 +326,36 @@ export class DocumentRepository {
     return result.rows.map((row) => mapVersionRow(row));
   }
 
+  /** Low-confidence OCR page numbers per version, batched for the list and
+   * detail lanes. The user-lane SELECT policy on document_version_ocr_pages
+   * scopes rows to versions the caller may see (0065), so the query carries
+   * no extra access predicate — the page numbers are reading-copy metadata,
+   * never content. Bounded by the 500-page OCR cap. */
+  async ocrLowConfidencePagesByVersionIds(
+    tx: TenantSession,
+    ids: readonly string[],
+  ): Promise<Map<string, number[]>> {
+    const map = new Map<string, number[]>();
+    if (ids.length === 0) return map;
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      version_id: string;
+      page_no: number;
+    }>(
+      `SELECT version_id, page_no FROM app.document_version_ocr_pages
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND version_id = ANY($1::uuid[]) AND outcome='low_confidence'
+       ORDER BY version_id, page_no ASC`,
+      [ids],
+    );
+    for (const row of result.rows) {
+      const list = map.get(row.version_id) ?? [];
+      list.push(row.page_no);
+      map.set(row.version_id, list);
+    }
+    return map;
+  }
+
   /** Batch-fetch the LATEST version per document — the wire's currentVersion
    * is the newest committed version in any status: the polling hook keys off
    * nonterminal states and retry/open target the newest upload, neither of
@@ -361,6 +418,43 @@ export class DocumentRepository {
       ctx.userId,
       input.documentId,
       input.versionId ?? null,
+    ]);
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
+  /** User-facing enrichment retry lanes. The 0071 definers bind the tenant
+   * session user and enforce the project owner/editor discipline inside SQL;
+   * this repository method only transports the outcome. */
+  async composeOcrRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId: string },
+  ): Promise<{ result: string; versionId?: string; generation?: number }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{
+      r: { result: string; versionId?: string; generation?: number };
+    }>('SELECT ops.document_ocr_user_requeue($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId,
+    ]);
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
+  async composePreviewRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId: string },
+  ): Promise<{ result: string; versionId?: string; generation?: number }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{
+      r: { result: string; versionId?: string; generation?: number };
+    }>('SELECT ops.document_preview_user_requeue($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId,
     ]);
     return result.rows[0]?.r ?? { result: 'not_found' };
   }

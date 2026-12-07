@@ -17,7 +17,11 @@ import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { documentHeaderContent } from './document-header';
 import { useDocumentActionDialogs } from './document-action-dialogs';
 import { useRouter } from 'next/navigation';
-import { DocxPending } from './docx-pending';
+import {
+  DocxPending,
+  PreviewPreparing,
+  PreviewUnavailable,
+} from './docx-pending';
 import {
   loadPdfDocument,
   PdfViewer,
@@ -46,6 +50,22 @@ export const DocumentPage: FC<{
     queryKey: ['documents', projectId, documentId, 'detail'],
     queryFn: () => client.detail(projectId, documentId),
     retry: false,
+    // F7.1 task 13 — the viewer follows post-ready enrichment: while OCR is
+    // queued/waiting/running or the preview prepares, refetch on a slow
+    // cadence (4s, never a hot loop); terminal states stop the timer.
+    refetchInterval: (query) => {
+      const version = query.state.data?.currentVersion;
+      if (!version) return false;
+      if (version.status !== 'ready')
+        return version.status === 'failed' || version.status === 'blocked'
+          ? false
+          : 4000;
+      const ocrLive =
+        version.ocrState === 'queued' ||
+        version.ocrState === 'waiting_capacity' ||
+        version.ocrState === 'running';
+      return ocrLive || version.previewState === 'preparing' ? 4000 : false;
+    },
   });
 
   const setHeader = useContext(ShellHeaderContext);
@@ -129,30 +149,143 @@ export const DocumentPage: FC<{
     <div className="flex min-h-0 flex-1 flex-col">
       {current !== null &&
         current.status === 'ready' &&
-        current.mediaType === 'application/pdf' && (
-          <PdfViewerLoader
-            src={client.contentUrl(
-              projectId,
-              documentId,
-              current.versionNumber,
-            )}
-            lowTextPages={current.lowTextPages}
-            loadDocument={loadDocument}
-          />
-        )}
-      {current !== null &&
-        current.status === 'ready' &&
-        current.mediaType !== 'application/pdf' && (
-          <DocxPending
-            projectId={projectId}
-            displayName={document.displayName}
-            downloadUrl={client.downloadUrl(
-              projectId,
-              documentId,
-              current.versionNumber,
-            )}
-          />
-        )}
+        (() => {
+          const isPdf = current.mediaType === 'application/pdf';
+          const isWord =
+            current.mediaType ===
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+            current.mediaType === 'application/msword';
+          const isImage =
+            current.mediaType === 'image/png' ||
+            current.mediaType === 'image/jpeg' ||
+            current.mediaType === 'image/tiff';
+          const downloadUrl = client.downloadUrl(
+            projectId,
+            documentId,
+            current.versionNumber,
+          );
+          // Word documents gate on the rendition pipeline: preparing and
+          // unavailable are panels, never a viewer. Images and legacy .doc
+          // convert through the pipeline itself, so they always have a
+          // rendition once ready.
+          if (
+            current.mediaType ===
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          ) {
+            if (current.previewState === 'preparing')
+              return (
+                <PreviewPreparing
+                  projectId={projectId}
+                  displayName={document.displayName}
+                  downloadUrl={downloadUrl}
+                />
+              );
+            if (current.previewState === 'unavailable')
+              return (
+                <PreviewUnavailable
+                  projectId={projectId}
+                  displayName={document.displayName}
+                  downloadUrl={downloadUrl}
+                  {...(canMutate
+                    ? {
+                        onRetry: () => {
+                          void client
+                            .retryPreview(projectId, documentId, current.id)
+                            .then(() => detail.refetch());
+                        },
+                      }
+                    : {})}
+                />
+              );
+            if (current.previewState === 'not_needed')
+              return (
+                <DocxPending
+                  projectId={projectId}
+                  displayName={document.displayName}
+                  downloadUrl={downloadUrl}
+                />
+              );
+          }
+          // Source selection: the OCR artifact is the best reading copy
+          // whenever one exists (lossless plus text layer); otherwise Word
+          // and image content views through the server-resolved rendition;
+          // plain PDFs open the original. Downloads never use this lane —
+          // they are always the original.
+          const source = current.ocrArtifactAvailable
+            ? ('ocr' as const)
+            : isPdf
+              ? undefined
+              : ('rendition' as const);
+          if (!isPdf && !isWord && !isImage) return null;
+          // The r20 notices. running carries page progress; failed and
+          // over-limit pages compose the not-read copy; low-confidence pages
+          // name themselves. The legacy low-text notice only renders for
+          // versions OCR has never reached (not_needed).
+          const notices = [];
+          if (current.ocrState === 'running' && current.ocrPagesTotal !== null)
+            notices.push({
+              kind: 'running' as const,
+              done: current.ocrPagesDone ?? 0,
+              total: current.ocrPagesTotal,
+            });
+          const overLimit = current.ocrPageLimitTotal ?? 0;
+          const failedPages =
+            current.ocrState === 'failed'
+              ? Math.max(
+                  0,
+                  (current.ocrPagesTotal ?? 0) - (current.ocrPagesDone ?? 0),
+                )
+              : 0;
+          if (
+            (current.ocrState === 'failed' ||
+              current.ocrState === 'done_partial') &&
+            failedPages + overLimit > 0
+          )
+            notices.push({
+              kind: 'not-read' as const,
+              failedPages,
+              overLimitPages: overLimit,
+            });
+          if (
+            (current.ocrState === 'done' ||
+              current.ocrState === 'done_partial') &&
+            current.ocrLowConfidencePages.length > 0
+          )
+            notices.push({
+              kind: 'lowconf' as const,
+              pages: current.ocrLowConfidencePages,
+            });
+          return (
+            <PdfViewerLoader
+              src={client.contentUrl(
+                projectId,
+                documentId,
+                current.versionNumber,
+                source,
+              )}
+              lowTextPages={
+                current.ocrState === 'not_needed' ? current.lowTextPages : []
+              }
+              ocrNotice={notices}
+              renditionNotice={
+                current.mediaType ===
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document' &&
+                source === 'rendition'
+              }
+              singleImage={isImage && (current.pageCount ?? 1) === 1}
+              {...(canMutate && current.ocrState === 'failed'
+                ? {
+                    onRetryOcr: () => {
+                      void client
+                        .retryOcr(projectId, documentId, current.id)
+                        .then(() => detail.refetch());
+                    },
+                  }
+                : {})}
+              loadDocument={loadDocument}
+            />
+          );
+        })()}
       {current !== null && current.status !== 'ready' && (
         <p className="text-muted-foreground border-border bg-background rounded-[12px] border px-6 py-10 text-center text-sm">
           {current.status === 'blocked'
@@ -171,7 +304,19 @@ const PdfViewerLoader: FC<{
   src: string;
   lowTextPages: readonly number[];
   loadDocument: (src: string) => Promise<PdfDocumentHandle>;
-}> = ({ src, lowTextPages, loadDocument }) => {
+  ocrNotice?: import('./pdf-viewer').PdfOcrNotice[];
+  onRetryOcr?: () => void;
+  renditionNotice?: boolean;
+  singleImage?: boolean;
+}> = ({
+  src,
+  lowTextPages,
+  loadDocument,
+  ocrNotice,
+  onRetryOcr,
+  renditionNotice = false,
+  singleImage = false,
+}) => {
   const [handle, setHandle] = useState<PdfDocumentHandle | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -201,5 +346,14 @@ const PdfViewerLoader: FC<{
       </p>
     );
   if (!handle) return <LoadingState message="Preparing the preview…" />;
-  return <PdfViewer document={handle} lowTextPages={lowTextPages} />;
+  return (
+    <PdfViewer
+      document={handle}
+      lowTextPages={lowTextPages}
+      {...(ocrNotice !== undefined ? { ocrNotice } : {})}
+      {...(onRetryOcr !== undefined ? { onRetryOcr } : {})}
+      renditionNotice={renditionNotice}
+      singleImage={singleImage}
+    />
+  );
 };
