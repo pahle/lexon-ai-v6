@@ -257,7 +257,7 @@ export class DocumentProcessor {
             });
           }
           const stream = await this.#openQuarantine(quarantineKey!);
-          return activateDocument({
+          const activation = await activateDocument({
             encrypted: this.deps.encrypted,
             storage: this.deps.storage,
             quarantineKey: quarantineKey!,
@@ -270,6 +270,24 @@ export class DocumentProcessor {
             dek: dek.dek,
             existingObjectKey: objectKey,
           });
+          // The active key must be durable the moment activation commits:
+          // quarantine is already gone, so a retry that re-enters after a
+          // conversion/extraction failure would otherwise find the version
+          // without object_key and the active object orphaned at an
+          // unrecoverable random key. Persisting inside this transaction
+          // narrows the loss window to a crash between quarantine deletion
+          // and commit; reconciliation owns that residue (task 14).
+          if (activation.activated) {
+            // document_versions is FORCE RLS with a user-scoped policy — a
+            // plain client statement here would be silently filtered in the
+            // machine context. The key write must go through the definer.
+            await this.#queryJson(
+              tx,
+              'SELECT ops.document_processing_record_activation($1,$2,$3,$4)',
+              [orgId, versionId, token, activation.objectKey],
+            );
+          }
+          return activation;
         },
       );
       objectKey = activated.objectKey;

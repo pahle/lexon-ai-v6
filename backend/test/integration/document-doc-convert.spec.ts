@@ -18,6 +18,14 @@ import type { FileServices } from '../setup/provided-context.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import {
+  cloneDatabase,
+  dropDatabase,
+  migrateDatabase,
+  openBackendClient,
+  revertDocumentActivationDurability0067ForUpgradeTest,
+  roleUrl,
+} from '../../src/infrastructure/db/testing/provision.js';
 import { createTestApi } from '../setup/test-api.js';
 import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
 import { createAuthEnvironment } from '../setup/auth-environment.js';
@@ -68,7 +76,12 @@ shutil.rmtree(prof, ignore_errors=True)
 env = '-env:UserInstallation=file://' + prof
 seed = os.path.join(work, 'seed.txt')
 open(seed, 'w').write('profile init')
-subprocess.run(['soffice','--headless','--norestore',env,'--convert-to','txt:Text','--outdir',work,seed], capture_output=True, timeout=120)
+# The init conversion must not collide with its own input name: converting
+# seed.txt to txt in the same directory makes LibreOffice store over the open
+# input, which fails with a write error and leaves the profile unusable for
+# the seeded macro library below.
+os.makedirs(os.path.join(work, 'initout'))
+subprocess.run(['soffice','--headless','--norestore',env,'--convert-to','txt:Text','--outdir',os.path.join(work, 'initout'),seed], capture_output=True, timeout=120)
 os.makedirs(prof + '/user/basic/Standard', exist_ok=True)
 module = open('/work/genmodule.xba').read()
 open(prof + '/user/basic/Standard/Module1.xba','w').write(module)
@@ -276,6 +289,9 @@ async function startSandbox(killTimeoutMs: number) {
     'Dockerfile',
   )
     .withBuildArgs({ DEBIAN_IMAGE: images.debian })
+    // The sandbox Dockerfile uses BuildKit cache mounts; without this the
+    // legacy builder is used and the image never materialises.
+    .withBuildkit()
     .build();
   const container = await built
     .withEnvironment({
@@ -303,7 +319,10 @@ async function generateFixtures(container: StartedTestContainer) {
   const fixtures = new Map<string, Uint8Array>();
   for (const line of run.output.trim().split('\n')) {
     const separator = line.indexOf(':');
-    if (separator < 4 || !line.endsWith('=')) continue;
+    // Padding is not a fixture discriminator: base64 only ends with '='
+    // when the byte length is not divisible by 3, so filtering on it drops
+    // fixtures at random. The .doc name check below is the real filter.
+    if (separator < 4) continue;
     const name = line.slice(0, separator);
     if (!name.endsWith('.doc')) continue;
     fixtures.set(
@@ -381,28 +400,75 @@ function processorDeps(
   return { db, storage, processor };
 }
 
+test('migration 0067 rewinds activation durability and replays forward', async ({
+  services,
+}) => {
+  const id = randomBytes(12).toString('hex');
+  const dbName = `lexon_test_${id}`;
+  const adminUrl = new URL(services.migratorUrl);
+  adminUrl.username = 'postgres';
+  adminUrl.pathname = '/postgres';
+  const adminConnection = adminUrl.toString();
+  const password = decodeURIComponent(adminUrl.password);
+  const migratorUrl = roleUrl(
+    adminConnection,
+    'lexon_migrator',
+    password,
+    dbName,
+  );
+  await cloneDatabase(adminConnection, services.dbName, dbName);
+  try {
+    await revertDocumentActivationDurability0067ForUpgradeTest(migratorUrl);
+    const probe = await openBackendClient(migratorUrl);
+    try {
+      const facts = async () =>
+        (
+          await probe.query<{
+            tip: string;
+            hasDefiner: number;
+          }>(
+            `SELECT (SELECT max(created_at)::text FROM drizzle.__drizzle_migrations) AS tip,
+                    (SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                      WHERE n.nspname='ops' AND p.proname='document_processing_record_activation') AS "hasDefiner"`,
+          )
+        ).rows[0]!;
+      const rewound = await facts();
+      expect(rewound.hasDefiner).toBe(0);
+      expect(rewound.tip).not.toBe('1793808000067');
+      await migrateDatabase(migratorUrl);
+      const replayed = await facts();
+      expect(replayed.tip).toBe('1793808000067');
+      expect(replayed.hasDefiner).toBe(1);
+    } finally {
+      await probe.end().catch(() => undefined);
+    }
+  } finally {
+    await dropDatabase(adminConnection, dbName).catch(() => undefined);
+  }
+}, 120000);
+
 test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macro artifacts', async ({
   services,
 }) => {
   const api = await boot(services);
   const clamd = await startClamd();
   const sandbox = await startSandbox(8000);
-  const hangSandbox = await startSandbox(700);
+  const hangSandbox = await startSandbox(50);
   try {
     const fixtures = await generateFixtures(sandbox);
     const versionRow = async (versionId: string) =>
       (
         await api.pools.migrator.query<{
           status: string;
-          failure_reason: string | null;
-          failure_stage: string | null;
+          reason_code: string | null;
+          stage: string | null;
           processing_attempts: number;
           page_count: number | null;
           converted_pdf_object_id: string | null;
           processing_metadata: Record<string, unknown> | null;
           document_id: string;
         }>(
-          `SELECT status,failure_reason,failure_stage,processing_attempts,page_count,converted_pdf_object_id,processing_metadata,document_id
+          `SELECT status,reason_code,stage,processing_attempts,page_count,converted_pdf_object_id,processing_metadata,document_id
              FROM app.document_versions WHERE id=$1`,
           [versionId],
         )
@@ -416,7 +482,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       mediaType: 'application/msword',
       bytes: plain,
     });
-    expect(plainUpload.completed.state).toBe('accepted');
+    expect(plainUpload.completed.state).toBe('completed');
     const plainVersionId = plainUpload.completed.documentVersionId!;
     {
       const { db, storage, processor } = processorDeps(
@@ -445,10 +511,10 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       const key = convertedPdfObjectKey({
         orgId: api.team.id,
         documentId: row.document_id,
-        documentVersionId: plainVersionId,
+        versionId: plainVersionId,
         objectId: row.converted_pdf_object_id!,
       });
-      const head = await storage.headObject(key).catch(() => null);
+      const head = await storage.head(key).catch(() => null);
       expect(head).not.toBeNull();
       // Chunks carry page anchors and the extracted text is the document body.
       const chunks = await api.pools.migrator.query<{
@@ -476,7 +542,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       mediaType: 'application/msword',
       bytes: fixtures.get('protected.doc')!,
     });
-    expect(protectedUpload.completed.state).toBe('accepted');
+    expect(protectedUpload.completed.state).toBe('completed');
     const protectedVersionId = protectedUpload.completed.documentVersionId!;
     {
       const { db, processor } = processorDeps(services, clamd, sandbox, 8000);
@@ -489,28 +555,30 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       expect(outcome).toBe('complete');
       const row = await versionRow(protectedVersionId);
       expect(row.status).toBe('failed');
-      expect(row.failure_stage).toBe('converting');
-      expect(row.failure_reason).toBe('password_protected');
+      expect(row.stage).toBe('converting');
+      expect(row.reason_code).toBe('password_protected');
       // Non-retryable: exactly one attempt was consumed — the bounded retry
       // loop never runs for a failure no retry can fix.
       expect(row.processing_attempts).toBe(1);
     }
 
     // ---- 3. A conversion killed at the wrapper timeout is retryable.
+    // The kill window must be deterministic: measured warm conversions of
+    // this fixture complete in ~170ms (cold ~670ms), so any margin near
+    // real conversion times is flaky. 50ms is below process-spawn time.
     const hangUpload = await uploadAndComplete(api, {
       name: 'hanging.doc',
       mediaType: 'application/msword',
-      bytes: fixtures.get('plain.doc')!,
+      // Distinct bytes from scenario 1: reusing byte-identical content across
+      // scenarios interacts with content-addressed upload state. One trailing
+      // byte is enough — the conversion is killed at 50ms regardless, so OLE
+      // trailing garbage never matters.
+      bytes: new Uint8Array([...fixtures.get('plain.doc')!, 0]),
     });
-    expect(hangUpload.completed.state).toBe('accepted');
+    expect(hangUpload.completed.state).toBe('completed');
     const hangVersionId = hangUpload.completed.documentVersionId!;
     {
-      const { db, processor } = processorDeps(
-        services,
-        clamd,
-        hangSandbox,
-        700,
-      );
+      const { db, processor } = processorDeps(services, clamd, hangSandbox, 50);
       // First attempt: the wrapper kills the in-flight conversion at its
       // timeout, the client surfaces the retryable failure, and execute
       // rethrows for the bounded BullMQ backoff.
@@ -524,7 +592,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       ).rejects.toThrow('conversion_failed');
       const midRow = await versionRow(hangVersionId);
       expect(midRow.status).toBe('converting');
-      expect(midRow.failure_reason).toBeNull();
+      expect(midRow.reason_code).toBeNull();
       // Drive the retry as BullMQ would: the claim lease is released for the
       // next attempt, and the third execution terminates conversion_failed.
       await api.pools.migrator.query(
@@ -552,8 +620,8 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       expect(finalOutcome).toBe('complete');
       const row = await versionRow(hangVersionId);
       expect(row.status).toBe('failed');
-      expect(row.failure_stage).toBe('converting');
-      expect(row.failure_reason).toBe('conversion_failed');
+      expect(row.stage).toBe('converting');
+      expect(row.reason_code).toBe('conversion_failed');
       expect(row.processing_attempts).toBe(3);
     }
 
@@ -563,7 +631,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       mediaType: 'application/msword',
       bytes: fixtures.get('macro-carrier.doc')!,
     });
-    expect(macroUpload.completed.state).toBe('accepted');
+    expect(macroUpload.completed.state).toBe('completed');
     const macroVersionId = macroUpload.completed.documentVersionId!;
     {
       const { db, storage, processor } = processorDeps(
