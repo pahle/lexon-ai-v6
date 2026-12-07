@@ -75,20 +75,16 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           node --input-type=module <<'NODE'
-          import { execFileSync } from 'node:child_process';
+          import { resolvePushChangedPaths } from './scripts/chat-load-changed-paths.mjs';
           import { shouldRunChatLoad } from './scripts/chat-load-paths.mjs';
 
           const eventName = process.env.GITHUB_EVENT_NAME;
           let changedPaths = [];
           if (eventName === 'push') {
-            const before = process.env.PUSH_BEFORE ?? '';
-            const head = process.env.GITHUB_SHA;
-            const args = /^0+$/.test(before)
-              ? ['ls-tree', '-r', '--name-only', head]
-              : ['diff', '--name-only', before, head];
-            changedPaths = execFileSync('git', args, { encoding: 'utf8' })
-              .split(/\r?\n/u)
-              .filter(Boolean);
+            changedPaths = resolvePushChangedPaths({
+              before: process.env.PUSH_BEFORE ?? '',
+              head: process.env.GITHUB_SHA,
+            });
           }
           if (!shouldRunChatLoad({ eventName, changedPaths }))
             throw new Error('GitHub trigger did not qualify for chat SSE load');
