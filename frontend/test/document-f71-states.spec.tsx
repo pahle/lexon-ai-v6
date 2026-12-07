@@ -353,6 +353,57 @@ it('renders the preview-unavailable row with the retry action for editors', asyn
   expect(vi.mocked(client.retryPreview).mock.calls.length).toBe(1);
 });
 
+it('wraps the enrichment sub copy onto its own line per the r20 .docst structure', async () => {
+  // r20 `.docst` is inline-flex with flex-wrap and `.docsub` is flex-basis
+  // 100%: the sub copy drops below the label, which is why the compact copy
+  // reads fully inside the fixed 180px desktop status column. When the sub
+  // rides the label's line instead, the column clips it — the reviewer
+  // STOP (e) must-fix on matter-documents-ocr desktop. jsdom has no layout
+  // engine, so this pins the structural contract; the captures prove pixels.
+  const states: Array<[Partial<DocumentVersionSummary>, string]> = [
+    [
+      { ocrState: 'running', ocrPagesDone: 7, ocrPagesTotal: 20 },
+      '[data-ocr-running]',
+    ],
+    [{ ocrState: 'waiting_capacity', ocrPagesTotal: 3 }, '[data-ocr-waiting]'],
+    [{ ocrState: 'done', ocrLowConfidencePages: [1] }, '[data-ocr-lowconf]'],
+    [
+      {
+        ocrState: 'done_partial',
+        ocrPagesDone: 500,
+        ocrPagesTotal: 500,
+        ocrPageLimitTotal: 140,
+      },
+      '[data-ocr-partial]',
+    ],
+    [{ ocrState: 'failed' }, '[data-ocr-failed]'],
+    [
+      {
+        mediaType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        previewState: 'unavailable',
+      },
+      '[data-preview-unavailable]',
+    ],
+  ];
+  for (const [overrides, marker] of states) {
+    document.body.innerHTML = '';
+    const { view } = await renderCard(makeDocument(version(overrides)));
+    const row = view.container.querySelector(marker);
+    expect(row, `${marker} renders`).toBeTruthy();
+    expect(
+      row!.className,
+      `${marker} shell is a wrapping flex row (r20 .docst)`,
+    ).toContain('flex-wrap');
+    const spans = row!.querySelectorAll(':scope > span');
+    const subline = spans[spans.length - 1];
+    expect(
+      subline?.className ?? '',
+      `${marker} sub copy spans the full row width (r20 .docsub)`,
+    ).toContain('basis-full');
+  }
+});
+
 it('renders the r20 empty-state copy naming all accepted types', async () => {
   const client = clientWith({ items: [], pageInfo: { nextCursor: null } });
   const view = await render(

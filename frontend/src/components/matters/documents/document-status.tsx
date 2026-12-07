@@ -125,21 +125,23 @@ export const DocumentStatus: FC<{
 // surfaces Preview unavailable. Everything else falls back to the pipeline
 // DocumentStatus. Copy is verbatim from the r20 prototype.
 
+// The shell reuses the r19 `cell`/`sub` classes: they are exactly r20's
+// `.docst` (inline-flex, flex-wrap) and `.docsub` (flex-basis 100%), so the
+// sub copy drops below the label and the compact copy reads fully inside the
+// fixed 180px desktop status column. A nowrap shell rides the sub on the
+// label's line and the column clips it (reviewer STOP (e) must-fix).
 function rowShell(
   marker: string,
   processing: boolean,
   icon: ReactNode,
   label: string,
-  sub: ReactNode,
+  subcopy: ReactNode,
 ) {
   return (
-    <span
-      {...{ [marker]: '' }}
-      className="inline-flex items-center gap-1.5 text-[13px]"
-    >
+    <span {...{ [marker]: '' }} className={cell}>
       {icon}
       <span className={processing ? 'text-muted-foreground' : ''}>{label}</span>
-      <span className="text-muted-foreground block text-xs">{sub}</span>
+      <span className={sub}>{subcopy}</span>
     </span>
   );
 }
