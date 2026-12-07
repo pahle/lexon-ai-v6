@@ -565,6 +565,9 @@ const documentReason = z.enum([
   'parser_timeout',
   'parser_memory',
   'processing_unavailable',
+  'conversion_failed',
+  'ocr_failed',
+  'preview_failed',
 ]);
 const documentBase = {
   ...base,
@@ -678,6 +681,72 @@ const documentDekCreated = z.strictObject({
   outcome: z.literal('success'),
   metadata: z.strictObject({ dekId: UuidSchema }),
 });
+const enrichmentIds = {
+  projectId: UuidSchema,
+  documentId: UuidSchema,
+  documentVersionId: UuidSchema,
+};
+const ocrFailureReason = z.enum([
+  'source_missing',
+  'artifact_missing',
+  'artifact_store_failed',
+  'invalid_args',
+  'spawn_failed',
+  'no_envelope',
+  'envelope_malformed',
+  'timeout',
+  'driver_failed',
+  'encrypted_pdf',
+  'fillable_form',
+  'input_invalid_pdf',
+  'page_out_of_range',
+  'hocr_missing',
+  'ocrmypdf_failed',
+  'ocrmypdf_spawn_failed',
+  'output_missing',
+  'ocr_failed',
+]);
+const documentOcrCompleted = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.ocr_completed.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({
+    ...enrichmentIds,
+    pagesDone: z.number().int().nonnegative().safe(),
+    pagesTotal: z.number().int().nonnegative().safe(),
+    lowConfidencePages: z.number().int().nonnegative().safe(),
+  }),
+});
+const documentOcrFailed = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.ocr_failed.v1'),
+  outcome: z.literal('failure'),
+  metadata: z.strictObject({ ...enrichmentIds, reason: ocrFailureReason }),
+});
+const documentOcrLimitReached = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.ocr_limit_reached.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({
+    ...enrichmentIds,
+    pagesTotal: z.number().int().nonnegative().safe(),
+    pagesOverLimit: z.number().int().nonnegative().safe(),
+  }),
+});
+const documentPreviewFailed = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.preview_failed.v1'),
+  outcome: z.literal('failure'),
+  metadata: z.strictObject({
+    ...enrichmentIds,
+    reason: z.enum([
+      'conversion_failed',
+      'conversion_timeout',
+      'conversion_unavailable',
+      'source_missing',
+    ]),
+  }),
+});
 const documentKekRewrapped = z.strictObject({
   ...documentBase,
   type: z.literal('document.kek_rewrapped.v1'),
@@ -739,6 +808,10 @@ export const AuditEventSchema = z.union([
   documentViewed,
   documentDeleted,
   documentDekCreated,
+  documentOcrCompleted,
+  documentOcrFailed,
+  documentOcrLimitReached,
+  documentPreviewFailed,
   documentKekRewrapped,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;

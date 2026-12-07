@@ -437,9 +437,105 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
+export async function revertDocumentLifecycle0073ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0073_document_lifecycle',
+    );
+    if (!migration) throw new Error('Migration 0073 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_derived_object_state(uuid,uuid,uuid,text,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_ocr_finish(uuid,uuid,text,text)',
+    );
+    await replayMigrationFunctions(
+      client,
+      '0069_document_ocr_orchestration.sql',
+      ['ops.document_ocr_finish'],
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_ocr_finish(uuid,uuid,text,text) TO lexon_app',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_finish(uuid,uuid,text,text,uuid)',
+    );
+    await replayMigrationFunctions(client, '0070_document_preview.sql', [
+      'ops.document_preview_finish',
+    ]);
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_preview_finish(uuid,uuid,text,text,uuid) TO lexon_app',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_cleanup_finish(uuid,uuid)',
+    );
+    await replayMigrationFunctions(client, '0060_document_cleanup.sql', [
+      'ops.document_cleanup_finish',
+    ]);
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_cleanup_finish(uuid,uuid) TO lexon_app',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_reconcile_delete_tombstone(uuid,uuid)',
+    );
+    await replayMigrationFunctions(client, '0057_document_reconcile.sql', [
+      'ops.document_reconcile_delete_tombstone',
+    ]);
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_reconcile_delete_tombstone(uuid,uuid) TO lexon_app',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_mark_deleted(uuid,uuid,uuid)',
+    );
+    await replayMigrationFunctions(client, '0060_document_cleanup.sql', [
+      'ops.document_mark_deleted',
+    ]);
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.document_mark_deleted(uuid,uuid,uuid) TO lexon_app',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer)',
+    );
+    await replayMigrationFunctions(client, '0060_document_cleanup.sql', [
+      'ops.project_delete',
+    ]);
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.project_delete(uuid,uuid,uuid,integer) TO lexon_app',
+    );
+    await replayMigrationFunctions(client, '0066_document_accepted_types.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0073 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentOcrBatching0072ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0073 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentLifecycle0073ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

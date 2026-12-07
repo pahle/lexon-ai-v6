@@ -196,3 +196,142 @@ test('reconcile expires quarantine objects older than 24h independent of bucket 
     await pools.close();
   }
 });
+
+test('reconcile sweeps orphaned enrichment objects but retains pointed objects and in-flight checkpoint generations', async ({
+  services,
+}) => {
+  const pools = await seedBase(services);
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    const documentId = randomUUID();
+    const doneVersionId = randomUUID();
+    const runningVersionId = randomUUID();
+    const ids = {
+      activeOcr: randomUUID(),
+      orphanOcr: randomUUID(),
+      runningCheckpoint: randomUUID(),
+      liveConverted: randomUUID(),
+      orphanConverted: randomUUID(),
+      liveRendition: randomUUID(),
+      orphanRendition: randomUUID(),
+    };
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'enriched.pdf',2)`,
+      [ORG, documentId, PROJECT, USER],
+    );
+    const insertVersion = `
+      INSERT INTO app.document_versions(
+        org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,
+        object_key,status,created_by_user_id,ocr_state,ocr_artifact_object_id,
+        converted_pdf_object_id,preview_state,preview_rendition_object_id)
+      VALUES ($1,$2,$3,$4,'enriched.pdf','application/pdf',3,decode($5,'hex'),
+        $6,'ready',$7,$8,$9,$10,$11,$12)`;
+    await pools.migrator.query(insertVersion, [
+      ORG,
+      doneVersionId,
+      documentId,
+      1,
+      'ab'.repeat(32),
+      `active/${ORG}/${documentId}/${doneVersionId}/original/${doneVersionId}`,
+      USER,
+      'done',
+      ids.activeOcr,
+      ids.liveConverted,
+      'ready',
+      ids.liveRendition,
+    ]);
+    await pools.migrator.query(insertVersion, [
+      ORG,
+      runningVersionId,
+      documentId,
+      2,
+      'ab'.repeat(32),
+      `active/${ORG}/${documentId}/${runningVersionId}/original/${runningVersionId}`,
+      USER,
+      'running',
+      null,
+      null,
+      'not_needed',
+      null,
+    ]);
+    const key = (
+      versionId: string,
+      kind: 'ocr-artifact' | 'converted-pdf' | 'preview-rendition',
+      objectId: string,
+    ) => `active/${ORG}/${documentId}/${versionId}/${kind}/${objectId}`;
+    const keys = {
+      activeOcr: key(doneVersionId, 'ocr-artifact', ids.activeOcr),
+      orphanOcr: key(doneVersionId, 'ocr-artifact', ids.orphanOcr),
+      runningCheckpoint: key(
+        runningVersionId,
+        'ocr-artifact',
+        ids.runningCheckpoint,
+      ),
+      liveConverted: key(doneVersionId, 'converted-pdf', ids.liveConverted),
+      orphanConverted: key(doneVersionId, 'converted-pdf', ids.orphanConverted),
+      liveRendition: key(doneVersionId, 'preview-rendition', ids.liveRendition),
+      orphanRendition: key(
+        doneVersionId,
+        'preview-rendition',
+        ids.orphanRendition,
+      ),
+    };
+    for (const objectKey of Object.values(keys))
+      await storage.put(objectKey, new Uint8Array([9]));
+
+    const reconcile = new DocumentReconcileService(
+      db,
+      storage,
+      { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+      services.appUrl,
+    );
+    // Like the F7 orphan lane, a structurally orphaned derived object is
+    // garbage immediately once SQL proves no live/in-flight owner. Age is
+    // not what protects the store-before-attach race; the nonterminal state
+    // classifier does.
+    const result = await reconcile.reconcile(new Date());
+
+    expect(result.orphanObjects).toBe(3);
+    for (const objectKey of [
+      keys.orphanOcr,
+      keys.orphanConverted,
+      keys.orphanRendition,
+    ])
+      expect(await storage.head(objectKey)).toBeNull();
+    // Zero false positives: pointed derivations stay live, and a non-pointed
+    // OCR generation is retained while its version is still nonterminal —
+    // it may be the in-flight batch boundary's next input.
+    for (const objectKey of [
+      keys.activeOcr,
+      keys.liveConverted,
+      keys.liveRendition,
+      keys.runningCheckpoint,
+    ])
+      expect(await storage.head(objectKey)).not.toBeNull();
+
+    await pools.migrator.query(
+      `UPDATE app.document_versions SET ocr_state='done'
+       WHERE org_id=$1 AND id=$2`,
+      [ORG, runningVersionId],
+    );
+    await reconcile.reconcile(new Date(Date.now() + 49 * 60 * 60 * 1000));
+    expect(await storage.head(keys.runningCheckpoint)).toBeNull();
+    await reconcile.close();
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});

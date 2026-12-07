@@ -29,6 +29,7 @@ import {
   DocumentOcrBackfillService,
   PreviewProcessor,
 } from '../modules/documents/index.js';
+import { getDocumentMetrics } from '../modules/documents/index.js';
 import { OcrRunner } from '../modules/documents/pipeline/ocr-runner.js';
 import { tmpdir } from 'node:os';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
@@ -95,8 +96,9 @@ export function runtimeProviders(
     providers.push({
       provide: QueueConsumer,
       inject: [TenantDatabase],
-      useFactory: (db: TenantDatabase) =>
-        new QueueConsumer(
+      useFactory: (db: TenantDatabase) => {
+        const documentMetrics = getDocumentMetrics();
+        return new QueueConsumer(
           {
             url: config.valkey.queueUrl,
             limiterUrl: config.valkey.limiterUrl,
@@ -116,7 +118,9 @@ export function runtimeProviders(
           // on doc-convert. Before this the lane split routed jobs the
           // worker never consumed.
           { queues: ['document', 'doc-ocr', 'doc-convert'] },
-        ),
+          (_jobType, waitMs) => documentMetrics.recordOcrQueueWait(waitMs),
+        );
+      },
     });
     providers.push({
       provide: DocumentReconcileService,

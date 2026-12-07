@@ -85,8 +85,8 @@ export class DocumentReconcileService {
    * most an hour old), but both are enforced so neither a broken lifecycle
    * nor a lost record can retain bytes. */
   async #deleteOrphanObjects(graceBefore: Date): Promise<number> {
-    const objects = await this.storage.list('quarantine/');
     let deleted = 0;
+    const objects = await this.storage.list('quarantine/');
     for (const object of objects) {
       const expired = object.lastModified < graceBefore;
       if (!expired && (await this.#lane.objectLive(object.key))) continue;
@@ -96,6 +96,40 @@ export class DocumentReconcileService {
       } catch {
         // A deletion failure must not stall the sweep — the object is
         // re-examined next pass.
+      }
+    }
+
+    // F7.1 task 14: enumerate the structural active kind dimension for
+    // enrichment objects. Superseded OCR checkpoints are garbage only once
+    // their version is terminal/gone; the SQL classifier encodes that rule.
+    // Unlike quarantine bytes there is no age condition here: the narrow
+    // store-before-attach race is protected by the nonterminal-state
+    // classifier, and once SQL says orphan the object can never become live.
+    const activeObjects = await this.storage.list('active/');
+    for (const object of activeObjects) {
+      const parts = object.key.split('/');
+      if (parts.length !== 6 || parts[0] !== 'active') continue;
+      const [, orgId, documentId, versionId, kind, objectId] = parts;
+      if (!orgId || !documentId || !versionId || !objectId) continue;
+      if (
+        kind !== 'ocr-artifact' &&
+        kind !== 'converted-pdf' &&
+        kind !== 'preview-rendition'
+      )
+        continue;
+      const state = await this.#lane.derivedObjectState({
+        orgId,
+        documentId,
+        versionId,
+        kind,
+        objectId,
+      });
+      if (state !== 'orphan') continue;
+      try {
+        await this.storage.delete(object.key);
+        deleted += 1;
+      } catch {
+        // Retried by the next pass.
       }
     }
     return deleted;
@@ -165,6 +199,14 @@ export class DocumentReconcileService {
           bytesGone = false;
         }
       }
+      try {
+        const objects = await this.storage.list(
+          `active/${document.org_id}/${document.id}/`,
+        );
+        for (const object of objects) await this.storage.delete(object.key);
+      } catch {
+        bytesGone = false;
+      }
       if (!bytesGone) continue;
       if (await this.#lane.deleteTombstone(document.org_id, document.id))
         cleaned += 1;
@@ -189,6 +231,14 @@ export class DocumentReconcileService {
         } catch {
           bytesGone = false;
         }
+      }
+      try {
+        const objects = await this.storage.list(
+          `active/${row.org_id}/${row.document_id}/`,
+        );
+        for (const object of objects) await this.storage.delete(object.key);
+      } catch {
+        bytesGone = false;
       }
       if (!bytesGone) continue;
       if (await this.#lane.cleanupFinish(row.org_id, row.document_id))
