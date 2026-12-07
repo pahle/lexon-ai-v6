@@ -107,6 +107,12 @@ const OPS_INVENTORY: ReadonlyArray<{
     privileges: ['INSERT'],
   },
   {
+    relname: 'document_ocr_backfill',
+    relkind: 'r',
+    columns: [],
+    privileges: [],
+  },
+  {
     relname: 'outbox',
     relkind: 'r',
     columns: [

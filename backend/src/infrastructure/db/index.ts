@@ -24,8 +24,13 @@ export {
   type UploadSessionFileRow,
 } from './document-upload.repository.js';
 export { documentProcessJobId } from './document-process-job-id.js';
+export {
+  documentOcrJobId,
+  documentOcrRetryJobId,
+} from './document-ocr-job-id.js';
 export { documentCleanupJobId } from './document-cleanup-job-id.js';
 export { DocumentReconcileLane } from './document-reconcile.lane.js';
+export { DocumentOcrBackfillLane } from './document-ocr-backfill.lane.js';
 export { ProcessedJobsRepository } from './processed-jobs.repository.js';
 export { AiRunRepository } from './ai-run.repository.js';
 export { AiChatResourceRepository } from './ai-chat-resource.repository.js';

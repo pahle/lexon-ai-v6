@@ -18,7 +18,13 @@ export type DurableJobHandler = (
 export type QueueJobHandler =
   | Readonly<{
       strategy: 'cleanup-work';
-      handle: (job: JobEnvelope) => Promise<'pending' | 'complete'>;
+      handle: (
+        job: JobEnvelope,
+      ) => Promise<
+        | 'pending'
+        | 'complete'
+        | Readonly<{ kind: 'pending'; retryAtMs: number }>
+      >;
     }>
   | Readonly<{
       strategy: 'short-transaction';
