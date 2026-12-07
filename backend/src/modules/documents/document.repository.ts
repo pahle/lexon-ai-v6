@@ -29,6 +29,9 @@ export interface DocumentVersionRow {
   sizeBytes: number;
   originalFileName: string;
   objectKey: string | null;
+  ocrArtifactObjectId: string | null;
+  convertedPdfObjectId: string | null;
+  previewRenditionObjectId: string | null;
   pageCount: number | null;
   lowTextPages: number[] | null;
   language: string | null;
@@ -51,6 +54,9 @@ interface VersionQueryRow {
   size_bytes: string;
   original_file_name: string;
   object_key: string | null;
+  ocr_artifact_object_id: string | null;
+  converted_pdf_object_id: string | null;
+  preview_rendition_object_id: string | null;
   page_count: number | null;
   low_text_pages: number[] | null;
   language: string | null;
@@ -62,7 +68,8 @@ interface VersionQueryRow {
 }
 
 const VERSION_COLUMNS = `id, version_number, status, stage, reason_code, media_type,
-       size_bytes, original_file_name, object_key, page_count,
+       size_bytes, original_file_name, object_key, ocr_artifact_object_id,
+       converted_pdf_object_id, preview_rendition_object_id, page_count,
        low_text_pages, language, processing_attempts, created_at,
        activated_at, processed_at, created_by_user_id`;
 
@@ -77,6 +84,9 @@ function mapVersionRow(row: VersionQueryRow): DocumentVersionRow {
     sizeBytes: Number(row.size_bytes),
     originalFileName: row.original_file_name,
     objectKey: row.object_key,
+    ocrArtifactObjectId: row.ocr_artifact_object_id,
+    convertedPdfObjectId: row.converted_pdf_object_id,
+    previewRenditionObjectId: row.preview_rendition_object_id,
     pageCount: row.page_count,
     lowTextPages: row.low_text_pages,
     language: row.language,
@@ -361,6 +371,43 @@ export class DocumentRepository {
       ctx.userId,
       input.documentId,
       input.versionId ?? null,
+    ]);
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
+  /** User-facing enrichment retry lanes. The 0071 definers bind the tenant
+   * session user and enforce the project owner/editor discipline inside SQL;
+   * this repository method only transports the outcome. */
+  async composeOcrRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId: string },
+  ): Promise<{ result: string; versionId?: string; generation?: number }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{
+      r: { result: string; versionId?: string; generation?: number };
+    }>('SELECT ops.document_ocr_user_requeue($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId,
+    ]);
+    return result.rows[0]?.r ?? { result: 'not_found' };
+  }
+
+  async composePreviewRetry(
+    tx: TenantSession,
+    input: { documentId: string; versionId: string },
+  ): Promise<{ result: string; versionId?: string; generation?: number }> {
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return { result: 'not_found' };
+    const result = await client.query<{
+      r: { result: string; versionId?: string; generation?: number };
+    }>('SELECT ops.document_preview_user_requeue($1,$2,$3,$4) AS r', [
+      ctx.orgId,
+      ctx.userId,
+      input.documentId,
+      input.versionId,
     ]);
     return result.rows[0]?.r ?? { result: 'not_found' };
   }

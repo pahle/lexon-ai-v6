@@ -172,6 +172,18 @@ export class EncryptedObjectStorage {
     }
   }
 
+  /** Reads and binds only the authenticated object header. Derived document
+   * objects do not have their plaintext length on document_versions, so the
+   * content route uses this to establish Range totals without decrypting the
+   * object body. */
+  async headActive(
+    input: Omit<ActiveObjectReadInput, 'range'>,
+  ): Promise<{ plaintextLength: number }> {
+    const header = await this.#header(input.key);
+    bindOrFail(header, input);
+    return { plaintextLength: header.plaintextLength };
+  }
+
   async readActive(input: ActiveObjectReadInput): Promise<Uint8Array> {
     if (!input.range) {
       const whole = await this.storage.get(input.key);

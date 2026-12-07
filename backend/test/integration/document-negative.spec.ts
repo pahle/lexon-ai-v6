@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
@@ -516,6 +516,174 @@ test('org-admin non-member and platform admin are denied identically', async ({
   }
 });
 
+test('F7.1 enrichment source and retry routes preserve the negative matrix and log hygiene', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  const originalStdout = process.stdout.write.bind(process.stdout);
+  const logLines: string[] = [];
+  const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(((
+    chunk: unknown,
+    ...args: unknown[]
+  ) => {
+    const value = String(chunk);
+    if (value.startsWith('{')) {
+      logLines.push(value);
+      const callback = args.find((x) => typeof x === 'function') as
+        (() => void) | undefined;
+      callback?.();
+      return true;
+    }
+    return originalStdout(chunk as string);
+  }) as typeof process.stdout.write);
+  try {
+    const s = await h.scenario();
+    const seeded = await h.seedReadyDocument({
+      orgId: s.team.id,
+      projectId: s.projectId,
+      uploaderUserId: s.owner.userId,
+    });
+    const ocrObjectId = randomUUID();
+    const renditionObjectId = randomUUID();
+    const convertedObjectId = randomUUID();
+    const artifactKey = `active/${s.team.id}/${seeded.documentId}/${seeded.versionId}/ocr-artifact/${ocrObjectId}`;
+    const renditionKey = `active/${s.team.id}/${seeded.documentId}/${seeded.versionId}/preview-rendition/${renditionObjectId}`;
+    const convertedKey = `active/${s.team.id}/${seeded.documentId}/${seeded.versionId}/converted-pdf/${convertedObjectId}`;
+    const setupPools = createPlatformPools(services);
+    try {
+      await setupPools.migrator.query(
+        `UPDATE app.document_versions
+         SET ocr_state='failed', ocr_failure_reason='ocr_failed', ocr_attempts=1,
+             ocr_artifact_object_id=$4, converted_pdf_object_id=$5,
+             preview_state='unavailable', preview_failure_reason='conversion_failed',
+             preview_rendition_object_id=$6, preview_attempts=1
+         WHERE org_id=$1 AND document_id=$2 AND id=$3`,
+        [
+          s.team.id,
+          seeded.documentId,
+          seeded.versionId,
+          ocrObjectId,
+          convertedObjectId,
+          renditionObjectId,
+        ],
+      );
+      // Editor remains a member but is explicitly denied: deny must beat
+      // membership and collapse to invisibility before any source/retry lane.
+      await setupPools.migrator.query(
+        `INSERT INTO app.project_denies(org_id,project_id,user_id,set_by_user_id)
+         VALUES ($1,$2,$3,$4)`,
+        [s.team.id, s.projectId, s.editor.userId, s.owner.userId],
+      );
+    } finally {
+      await setupPools.close();
+    }
+
+    const otherProject = await fetch(`${h.origin}/api/projects`, {
+      method: 'POST',
+      headers: h.jsonHeaders(s.owner.cookieHeaders),
+      body: JSON.stringify({ name: 'Other negative matter' }),
+    });
+    expect(otherProject.status).toBe(201);
+    const otherProjectId = ((await otherProject.json()) as { id: string }).id;
+
+    async function probe(
+      headers: Headers,
+      projectId: string,
+    ): Promise<Array<{ status: number; body: string }>> {
+      const base = `${h.origin}/api/projects/${projectId}/documents/${seeded.documentId}`;
+      const rows = [
+        {
+          path: `${base}/versions/1/content?source=ocr`,
+          init: undefined as RequestInit | undefined,
+        },
+        {
+          path: `${base}/versions/1/content?source=rendition`,
+          init: undefined as RequestInit | undefined,
+        },
+        {
+          path: `${base}/versions/${seeded.versionId}/ocr:retry`,
+          init: { method: 'POST', body: '{}' },
+        },
+        {
+          path: `${base}/versions/${seeded.versionId}/preview:retry`,
+          init: { method: 'POST', body: '{}' },
+        },
+      ];
+      const out: Array<{ status: number; body: string }> = [];
+      for (const row of rows) {
+        const response = await fetch(row.path, { headers, ...row.init });
+        out.push({ status: response.status, body: await response.text() });
+      }
+      return out;
+    }
+    function expectIdentical404(rows: Array<{ status: number; body: string }>) {
+      const envelopes = new Set<string>();
+      for (const row of rows) {
+        expect(row.status).toBe(404);
+        const body = JSON.parse(row.body) as Record<string, unknown>;
+        delete body.requestId;
+        delete body.request_id;
+        envelopes.add(JSON.stringify(body));
+        expect(row.body).not.toContain(seeded.documentId);
+        expect(row.body).not.toContain(seeded.versionId);
+        expect(row.body).not.toContain('active/');
+      }
+      expect(envelopes.size).toBe(1);
+    }
+
+    // Cross-org, cross-project, explicitly denied member, and org-admin
+    // non-member rows all cover artifact/rendition source reads plus both
+    // retry routes. The converted PDF is behind source=rendition for image
+    // inputs and shares exactly the same predicates.
+    expectIdentical404(
+      await probe(h.jsonHeaders(s.intruder.cookieHeaders), s.projectId),
+    );
+    expectIdentical404(
+      await probe(h.jsonHeaders(s.owner.cookieHeaders), otherProjectId),
+    );
+    expectIdentical404(
+      await probe(h.jsonHeaders(s.editor.cookieHeaders), s.projectId),
+    );
+    const orgAdmin = await h.orgAdminNonMember(s.team.id);
+    expectIdentical404(
+      await probe(h.jsonHeaders(orgAdmin.cookieHeaders), s.projectId),
+    );
+
+    // Platform administrators are orgless staff in the F7 posture: denial is
+    // mandatory, while 403/404 both honestly occur before tenant visibility.
+    const platform = await h.platformAdmin();
+    for (const row of await probe(
+      h.jsonHeaders(platform.cookieHeaders),
+      s.projectId,
+    )) {
+      expect([403, 404]).toContain(row.status);
+      expect(row.body).not.toContain(seeded.documentId);
+      expect(row.body).not.toContain('negative.pdf');
+      expect(row.body).not.toContain('active/');
+    }
+
+    // Log hygiene on the negative run: source values are query data and are
+    // redacted by the HTTP logger; object keys/ids and file names must never
+    // appear even in refusal logs.
+    const logs = logLines.join('');
+    for (const secret of [
+      seeded.objectKey,
+      artifactKey,
+      renditionKey,
+      convertedKey,
+      ocrObjectId,
+      renditionObjectId,
+      convertedObjectId,
+      'negative.pdf',
+      'active/',
+    ])
+      expect(logs).not.toContain(secret);
+  } finally {
+    stdoutSpy.mockRestore();
+    await h.app.close();
+  }
+});
+
 test('audit payloads never contain file names, object keys, or checksums', async ({
   services,
 }) => {
@@ -576,6 +744,51 @@ test('audit payloads never contain file names, object keys, or checksums', async
     } finally {
       await rewrapPools.close();
     }
+    // F7.1 boundary: positive enrichment retries are task-12 API behavior,
+    // while OCR/preview completion/failure audit events are task-14 scope and
+    // deliberately do not exist yet. Drive both retries anyway and extend the
+    // payload grep to their artifact/rendition/converted object references so
+    // any premature event or accidental metadata leak is caught here.
+    const retrySeed = await h.seedReadyDocument({
+      orgId: s.team.id,
+      projectId: s.projectId,
+      uploaderUserId: s.owner.userId,
+    });
+    const retryOcrObjectId = randomUUID();
+    const retryRenditionObjectId = randomUUID();
+    const retryConvertedObjectId = randomUUID();
+    const retrySetupPools = createPlatformPools(services);
+    try {
+      await retrySetupPools.migrator.query(
+        `UPDATE app.document_versions
+         SET ocr_state='failed', ocr_failure_reason='ocr_failed', ocr_attempts=2,
+             ocr_artifact_object_id=$4, converted_pdf_object_id=$5,
+             preview_state='unavailable', preview_failure_reason='conversion_failed',
+             preview_rendition_object_id=$6, preview_attempts=2
+         WHERE org_id=$1 AND document_id=$2 AND id=$3`,
+        [
+          s.team.id,
+          retrySeed.documentId,
+          retrySeed.versionId,
+          retryOcrObjectId,
+          retryConvertedObjectId,
+          retryRenditionObjectId,
+        ],
+      );
+    } finally {
+      await retrySetupPools.close();
+    }
+    for (const action of ['ocr:retry', 'preview:retry']) {
+      const retried = await fetch(
+        `${h.origin}/api/projects/${s.projectId}/documents/${retrySeed.documentId}/versions/${retrySeed.versionId}/${action}`,
+        {
+          method: 'POST',
+          headers: h.jsonHeaders(s.owner.cookieHeaders),
+          body: '{}',
+        },
+      );
+      expect(retried.status).toBe(202);
+    }
     // Serialize every document audit row for the org and grep the payload.
     const pools = createPlatformPools(services);
     try {
@@ -596,6 +809,12 @@ test('audit payloads never contain file names, object keys, or checksums', async
       // payload — the rewrap event must carry the dek id only.
       expect(serialized).not.toContain('test-v1');
       expect(serialized).not.toContain('test-v2');
+      expect(serialized).not.toContain(retryOcrObjectId);
+      expect(serialized).not.toContain(retryRenditionObjectId);
+      expect(serialized).not.toContain(retryConvertedObjectId);
+      expect(serialized).not.toContain('ocr-artifact');
+      expect(serialized).not.toContain('preview-rendition');
+      expect(serialized).not.toContain('converted-pdf');
     } finally {
       await pools.close();
     }
