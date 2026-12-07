@@ -304,6 +304,8 @@ export async function revertDocumentActivationDurability0067ForUpgradeTest(
 export async function revertDocumentAcceptedTypes0066ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0067 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentActivationDurability0067ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
