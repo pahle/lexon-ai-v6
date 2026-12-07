@@ -5,10 +5,11 @@
 // axe scans of the documents card, upload dialog, and viewer. No route
 // fixtures anywhere — the document pipeline runs for real against clamd,
 // SeaweedFS, and the document worker.
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { descriptor } from './runtime-support.js';
+import { containerId, descriptor, docker } from './runtime-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import {
   adilWorld,
@@ -78,6 +79,216 @@ async function minimalDocx(text: string): Promise<Buffer> {
   return Buffer.from(zipped);
 }
 
+/** JPEG pixel dimensions from the SOF marker — enough to build an honest
+ * image-only PDF without any image dependency. Throws on non-JPEG input. */
+function jpegDimensions(jpeg: Buffer): { width: number; height: number } {
+  if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8)
+    throw new Error('not a JPEG');
+  let offset = 2;
+  while (offset + 9 < jpeg.length) {
+    if (jpeg[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = jpeg[offset + 1]!;
+    const length = jpeg.readUInt16BE(offset + 2);
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      marker !== 0xc4 &&
+      marker !== 0xc8 &&
+      marker !== 0xcc
+    )
+      return {
+        height: jpeg.readUInt16BE(offset + 5),
+        width: jpeg.readUInt16BE(offset + 7),
+      };
+    offset += 2 + length;
+  }
+  throw new Error('JPEG dimensions not found');
+}
+
+/** One-page image-only PDF embedding a JPEG losslessly as a DCT XObject.
+ * With `fillable` the catalog registers one widget in AcroForm.Fields —
+ * structurally valid, indexable bytes that the OCR driver must refuse as a
+ * fillable form (the deterministic non-retryable OCR failure fixture). */
+function imageOnlyPdf(
+  jpeg: Buffer,
+  options: { fillable?: boolean } = {},
+): Buffer {
+  const { width, height } = jpegDimensions(jpeg);
+  const content = `q\n${width} 0 0 ${height} 0 0 cm\n/Im0 Do\nQ`;
+  const objects: Buffer[] = [];
+  const textObject = (body: string) => Buffer.from(body, 'latin1');
+  objects.push(
+    textObject(
+      `<</Type/Catalog/Pages 2 0 R${options.fillable ? '/AcroForm<</Fields[6 0 R]>>' : ''}>>`,
+    ),
+    textObject('<</Type/Pages/Kids[3 0 R]/Count 1>>'),
+    textObject(
+      `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R${options.fillable ? '/Annots[6 0 R]' : ''}>>`,
+    ),
+    Buffer.concat([
+      textObject(
+        `<</Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>\nstream\n`,
+      ),
+      jpeg,
+      textObject('\nendstream'),
+    ]),
+    textObject(`<</Length ${content.length}>>\nstream\n${content}\nendstream`),
+  );
+  if (options.fillable)
+    objects.push(
+      textObject(
+        '<</Type/Annot/Subtype/Widget/FT/Tx/T(LegacyName)/Rect[32 32 420 72]/F 4/P 3 0 R>>',
+      ),
+    );
+  const parts: Buffer[] = [
+    Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1'),
+  ];
+  const offsets: number[] = [];
+  let position = parts[0]!.length;
+  objects.forEach((body, index) => {
+    offsets.push(position);
+    const prefix = Buffer.from(`${index + 1} 0 obj\n`, 'latin1');
+    const suffix = Buffer.from('\nendobj\n', 'latin1');
+    parts.push(prefix, body, suffix);
+    position += prefix.length + body.length + suffix.length;
+  });
+  const xrefAt = position;
+  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets)
+    xref += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  xref += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  parts.push(Buffer.from(xref, 'latin1'));
+  return Buffer.concat(parts);
+}
+
+/** Generate a real legacy .doc with the exact LibreOffice build inside the
+ * compose sandbox. This is fixture generation only, before the upload under
+ * test; the conversion path itself still runs through the production sandbox
+ * API. The fixture never lives in the repository as opaque binary data. */
+async function legacyDocFixture(text: string): Promise<Buffer> {
+  const docxPath = await fixtureFile(
+    'legacy-input.docx',
+    await minimalDocx(text),
+  );
+  const outputPath = '/tmp/lexon-e2e-fixtures/legacy-generated.doc';
+  const sandbox = await containerId('libreoffice-sandbox');
+  await docker(['cp', docxPath, `${sandbox}:/work/legacy-input.docx`]);
+  await docker([
+    'exec',
+    sandbox,
+    'sh',
+    '-c',
+    'rm -f /work/legacy-input.doc && soffice --headless --convert-to doc --outdir /work /work/legacy-input.docx >/dev/null 2>&1',
+  ]);
+  await docker(['cp', `${sandbox}:/work/legacy-input.doc`, outputPath]);
+  const bytes = await readFile(outputPath);
+  if (bytes.length < 512 || bytes[0] !== 0xd0 || bytes[1] !== 0xcf)
+    throw new Error('LibreOffice did not produce an OLE .doc fixture');
+  return bytes;
+}
+
+function sha256(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** Text-layer proof for OCR artifacts. pdfminer.six is already part of the
+ * pinned OCR closure inside the document-worker image; extracting the served
+ * bytes there proves the artifact carries machine-selectable/searchable text
+ * without adding a test-only parser dependency or crossing the frontend
+ * package boundary. */
+async function pdfText(bytes: Buffer): Promise<string> {
+  const host = '/tmp/lexon-e2e-fixtures/text-proof.pdf';
+  await writeFile(host, bytes);
+  const worker = await containerId('document-worker');
+  const guest = '/tmp/lexon-text-proof.pdf';
+  await docker(['cp', host, `${worker}:${guest}`]);
+  try {
+    const text = await docker([
+      'exec',
+      worker,
+      '/opt/lexon/ocr-venv/bin/python3',
+      '-c',
+      "import sys;from pdfminer.high_level import extract_text;sys.stdout.write(extract_text('/tmp/lexon-text-proof.pdf'))",
+    ]);
+    return text.replace(/\s+/g, ' ');
+  } finally {
+    await docker(['exec', worker, 'rm', '-f', guest]).catch(() => '');
+  }
+}
+
+type WireDocument = {
+  id: string;
+  displayName: string;
+  currentVersion: {
+    versionNumber: number;
+    ocrState: string;
+    previewState: string;
+    [key: string]: unknown;
+  } | null;
+};
+
+async function detailByName(
+  page: Page,
+  matterId: string,
+  fileName: string,
+): Promise<WireDocument> {
+  const listResponse = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matterId}/documents`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(listResponse.status()).toBe(200);
+  const list = (await listResponse.json()) as { items: WireDocument[] };
+  const row = list.items.find((item) => item.displayName === fileName);
+  expect(row, `document row for ${fileName}`).toBeTruthy();
+  const detailResponse = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${row!.id}`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(detailResponse.status()).toBe(200);
+  return (await detailResponse.json()) as WireDocument;
+}
+
+async function waitForWireField(
+  page: Page,
+  matterId: string,
+  fileName: string,
+  field: 'ocrState' | 'previewState',
+  expected: string,
+  timeoutMs = 240_000,
+): Promise<WireDocument> {
+  let latest: WireDocument | undefined;
+  await expect
+    .poll(
+      async () => {
+        latest = await detailByName(page, matterId, fileName);
+        return latest.currentVersion?.[field];
+      },
+      { timeout: timeoutMs, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe(expected);
+  return latest!;
+}
+
+async function openDocumentRow(page: Page, fileName: string) {
+  const row = page.locator('tr, [data-slot="data-mobile-row"]', {
+    hasText: fileName,
+  });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.getByRole('button', { name: /actions for/i }).click();
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}/);
+}
+
+async function fetchedBytes(
+  response: Awaited<ReturnType<Page['request']['get']>>,
+) {
+  expect(response.status()).toBe(200);
+  return Buffer.from(await response.body());
+}
+
 async function fixtureFile(name: string, body: Buffer): Promise<string> {
   const dir = '/tmp/lexon-e2e-fixtures';
   await mkdir(dir, { recursive: true });
@@ -143,7 +354,7 @@ async function openUploadDialog(page: Page, matterId: string) {
   ).toBeVisible();
 }
 
-async function uploadFile(page: Page, path: string) {
+async function uploadFile(page: Page, path: string | string[]) {
   await page.getByLabel('Choose files to upload').setInputFiles(path);
 }
 
@@ -384,6 +595,246 @@ test('duplicate name flow: keep both and upload as new version', async ({
   await commitUpload(page);
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   await expect(rows).toHaveCount(3, { timeout: 15_000 });
+});
+
+test('F7.1 scanned PDF, JPEG photo, DOC, and DOCX preview end-to-end', async ({
+  page,
+  playwright,
+}) => {
+  // One batch keeps the browser evidence compact while the real pipeline
+  // fans out: two OCR inputs, one legacy-DOC conversion, and one DOCX
+  // rendition. OCRmyPDF/Tesseract and LibreOffice all run in the compose
+  // worker/sandbox — no route fixtures, no pipeline doubles.
+  test.setTimeout(480_000);
+  await setupDewi(page, playwright);
+  const matter = await createMatter(page, 'Documents E2E F7.1 conversion');
+
+  const scanJpeg = await readFile('evals/ocr-fixtures/eng-scan-200dpi.jpg');
+  const scanPdf = imageOnlyPdf(scanJpeg);
+  const photoBytes = await readFile('evals/ocr-fixtures/ind-phone-photo.jpg');
+  const legacyBytes = await legacyDocFixture(
+    'Surat pernyataan legacy conversion witness',
+  );
+  const docxBytes = await minimalDocx('Akta pendirian DOCX preview witness');
+
+  const scanPath = await fixtureFile('putusan-scan.pdf', scanPdf);
+  const photoPath = await fixtureFile('foto-lokasi.jpg', photoBytes);
+  const legacyPath = await fixtureFile('surat-pernyataan.doc', legacyBytes);
+  const docxPath = await fixtureFile('akta-pendirian.docx', docxBytes);
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, [scanPath, photoPath, legacyPath, docxPath]);
+  await commitUpload(page);
+  await waitUploadDone(page, 'akta-pendirian.docx');
+  await page.keyboard.press('Escape');
+
+  // Every row reaches the ready base state; post-ready OCR/rendition
+  // convergence is asserted through the wire fields rather than timing copy.
+  for (const name of [
+    'putusan-scan.pdf',
+    'foto-lokasi.jpg',
+    'surat-pernyataan.doc',
+    'akta-pendirian.docx',
+  ])
+    await waitForStatus(page, name, /ready/i, 180_000);
+  const scanDetail = await waitForWireField(
+    page,
+    matter.id,
+    'putusan-scan.pdf',
+    'ocrState',
+    'done',
+  );
+  await waitForWireField(
+    page,
+    matter.id,
+    'foto-lokasi.jpg',
+    'ocrState',
+    'done',
+  );
+  const docxDetail = await waitForWireField(
+    page,
+    matter.id,
+    'akta-pendirian.docx',
+    'previewState',
+    'ready',
+  );
+
+  // Scanned PDF: the viewer opens the OCR artifact, and the two served
+  // sources prove the selectable-text claim honestly. The original image-only
+  // bytes expose no text to pdfjs; the OCR artifact does.
+  await openDocumentRow(page, 'putusan-scan.pdf');
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-ocr-progress]')).toHaveCount(0);
+  const scanVersion = scanDetail.currentVersion!.versionNumber;
+  const originalResponse = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matter.id}/documents/${scanDetail.id}/versions/${scanVersion}/content?source=original`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  const ocrResponse = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matter.id}/documents/${scanDetail.id}/versions/${scanVersion}/content?source=ocr`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  const originalBytes = await fetchedBytes(originalResponse);
+  const ocrBytes = await fetchedBytes(ocrResponse);
+  expect(sha256(ocrBytes)).not.toBe(sha256(originalBytes));
+  expect(await pdfText(originalBytes)).not.toMatch(/we the people/i);
+  expect(await pdfText(ocrBytes)).toMatch(/we the people/i);
+  await page.goBack();
+
+  // JPEG photo flow: conversion produces a one-page PDF view with the r20
+  // single-image chrome after OCR converges.
+  await openDocumentRow(page, 'foto-lokasi.jpg');
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-image-page]')).toBeVisible();
+  await expect(page.getByText('Single image')).toBeVisible();
+  await page.goBack();
+
+  // Legacy DOC conversion: the converted PDF renders, while Download is the
+  // byte-exact original .doc.
+  const legacyDetail = await detailByName(
+    page,
+    matter.id,
+    'surat-pernyataan.doc',
+  );
+  await openDocumentRow(page, 'surat-pernyataan.doc');
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  const legacyDownload = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matter.id}/documents/${legacyDetail.id}/versions/${legacyDetail.currentVersion!.versionNumber}/download`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(sha256(await fetchedBytes(legacyDownload))).toBe(sha256(legacyBytes));
+  await page.goBack();
+
+  // DOCX preview: the PDF rendition renders behind the fidelity notice; the
+  // rendition bytes are PDF while download remains the original DOCX bytes.
+  await openDocumentRow(page, 'akta-pendirian.docx');
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-rendition-notice]')).toContainText(
+    'Preview rendition — layout may differ slightly',
+  );
+  const renditionResponse = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matter.id}/documents/${docxDetail.id}/versions/${docxDetail.currentVersion!.versionNumber}/content?source=rendition`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(
+    (await fetchedBytes(renditionResponse)).subarray(0, 5).toString(),
+  ).toBe('%PDF-');
+  const docxDownload = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matter.id}/documents/${docxDetail.id}/versions/${docxDetail.currentVersion!.versionNumber}/download`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(sha256(await fetchedBytes(docxDownload))).toBe(sha256(docxBytes));
+});
+
+test('F7.1 OCR failure: keyboard retry, terminal recurrence, viewer role', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(420_000);
+  const { orgId } = await setupDewi(page, playwright);
+  const matter = await createMatter(page, 'Documents E2E OCR retry');
+  const scanJpeg = await readFile('evals/ocr-fixtures/eng-scan-200dpi.jpg');
+  // A fillable scan is valid PDF input, so it passes malware/validation and
+  // reaches OCR; redo-mode OCR then fails permanently because rebuilding the
+  // form would destroy user data. This exercises a real product failure, not
+  // an induced environment fault.
+  const formPdf = imageOnlyPdf(scanJpeg, { fillable: true });
+  const formPath = await fixtureFile('fillable-scan.pdf', formPdf);
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, formPath);
+  await commitUpload(page);
+  await waitUploadDone(page, 'fillable-scan.pdf');
+  await page.keyboard.press('Escape');
+  await waitForStatus(page, 'fillable-scan.pdf', /ready/i, 180_000);
+  const failedDetail = await waitForWireField(
+    page,
+    matter.id,
+    'fillable-scan.pdf',
+    'ocrState',
+    'failed',
+  );
+
+  // The list row carries the r20 editor action.
+  const row = page.locator('tr', { hasText: 'fillable-scan.pdf' });
+  await expect(row.locator('[data-ocr-failed]')).toContainText('OCR failed');
+  await expect(row.getByRole('button', { name: 'Retry OCR' })).toBeVisible();
+
+  // Keyboard-only retry in the viewer: focus the inline action directly and
+  // activate it with Enter, with the real 202 response as evidence.
+  await openDocumentRow(page, 'fillable-scan.pdf');
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-ocr-notread]')).toContainText(
+    "1 scanned page couldn't be read",
+  );
+  const retryResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes('/ocr:retry') && response.status() === 202,
+    { timeout: 15_000 },
+  );
+  await page.getByRole('button', { name: 'Retry OCR' }).focus();
+  await page.keyboard.press('Enter');
+  await retryResponse;
+  await expect(page.locator('[data-ocr-notread]')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  // The input property is permanent: the retry runs and converges back to
+  // the same honest terminal failure instead of disappearing or succeeding.
+  await expect
+    .poll(
+      async () =>
+        (await detailByName(page, matter.id, 'fillable-scan.pdf'))
+          .currentVersion?.ocrState,
+      { timeout: 180_000, intervals: [1_000, 2_000, 4_000] },
+    )
+    .toBe('failed');
+
+  // A viewer sees the same safety notice but no mutation affordance.
+  const andiContext = await playwright.request.newContext();
+  const andiId: string = await (async () => {
+    try {
+      const signIn = await andiContext.post(
+        `${stack().apiUrl}/api/auth/sign-in/email`,
+        {
+          headers: { origin: stack().frontendUrl },
+          data: { email: andi.email, password: worldPassword },
+        },
+      );
+      expect(signIn.status()).toBe(200);
+      return ((await signIn.json()) as { user: { id: string } }).user.id;
+    } finally {
+      await andiContext.dispose();
+    }
+  })();
+  const memberAdd = await page.request.post(
+    `${stack().apiUrl}/api/projects/${matter.id}/members`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: { userId: andiId, role: 'viewer' },
+    },
+  );
+  expect(memberAdd.status()).toBeLessThan(300);
+  await signInAs(page, andi);
+  await activateOrg(page, orgId);
+  await page.goto(
+    `${stack().frontendUrl}/matters/${matter.id}/documents/${failedDetail.id}`,
+  );
+  await expect(page.locator('canvas').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('[data-ocr-notread]')).toContainText(
+    "1 scanned page couldn't be read",
+  );
+  await expect(page.getByRole('button', { name: 'Retry OCR' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Upload' })).toHaveCount(0);
 });
 
 test('retry after induced validation failure', async ({ page, playwright }) => {
