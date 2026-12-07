@@ -5,7 +5,10 @@ import type {
 } from '../../../infrastructure/db/index.js';
 import { requireSession } from '../../../infrastructure/db/index.js';
 import type { OutboxRepository } from '../../../infrastructure/db/index.js';
-import { documentOcrJobId } from '../../../infrastructure/db/index.js';
+import {
+  documentOcrJobId,
+  documentPreviewJobId,
+} from '../../../infrastructure/db/index.js';
 import type { JobEnvelope } from '../../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,
@@ -650,6 +653,34 @@ export class DocumentProcessor {
                 payload: { documentVersionId: versionId },
               },
               { id: documentOcrJobId(versionId), queue: 'doc-ocr' },
+            );
+        }
+        // F7.1 §4.4 trigger: a DOCX version completing ready enqueues exactly
+        // one preview job in the SAME transaction — the preparing transition
+        // and the outbox row are atomic, and the deterministic job id makes
+        // any re-execution converge. Only DOCX: PDFs are read directly and
+        // images read through their converted PDF, so their preview state
+        // stays not_needed; the SQL definer re-guards the media type.
+        if (
+          (result as { completed: boolean }).completed &&
+          this.deps.outbox &&
+          claim.mediaType ===
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ) {
+          const preparing = await this.#queryJson(
+            tx,
+            'SELECT ops.document_preview_mark_preparing($1,$2) AS r',
+            [orgId, versionId],
+          );
+          if ((preparing as { marked: boolean }).marked)
+            await this.deps.outbox.append(
+              tx,
+              {
+                type: 'document.preview.v1',
+                ctx: { orgId },
+                payload: { documentVersionId: versionId },
+              },
+              { id: documentPreviewJobId(versionId), queue: 'doc-convert' },
             );
         }
         return result;

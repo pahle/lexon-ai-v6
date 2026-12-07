@@ -28,6 +28,10 @@ export {
   documentOcrJobId,
   documentOcrRetryJobId,
 } from './document-ocr-job-id.js';
+export {
+  documentPreviewJobId,
+  documentPreviewRetryJobId,
+} from './document-preview-job-id.js';
 export { documentCleanupJobId } from './document-cleanup-job-id.js';
 export { DocumentReconcileLane } from './document-reconcile.lane.js';
 export { DocumentOcrBackfillLane } from './document-ocr-backfill.lane.js';

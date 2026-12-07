@@ -350,7 +350,7 @@ export async function revertDocumentOcrOrchestration0069ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   // 0070 is newer — rewind newest-first so replay re-applies the whole chain.
-  await revertDocumentOcrBatching0070ForUpgradeTest(migratorUrl);
+  await revertDocumentPreview0070ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -437,7 +437,7 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
-export async function revertDocumentOcrBatching0070ForUpgradeTest(
+export async function revertDocumentOcrBatching0072ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -450,9 +450,9 @@ export async function revertDocumentOcrBatching0070ForUpgradeTest(
       ),
     ) as { entries: Array<{ tag: string; when: number }> };
     const migration = journal.entries.find(
-      (entry) => entry.tag === '0070_document_ocr_batching',
+      (entry) => entry.tag === '0072_document_ocr_batching',
     );
-    if (!migration) throw new Error('Migration 0070 journal entry missing');
+    if (!migration) throw new Error('Migration 0072 journal entry missing');
     const integration0068 = await readFile(
       new URL(
         '../../../../drizzle/0068_document_ocr_integration.sql',
@@ -476,6 +476,97 @@ export async function revertDocumentOcrBatching0070ForUpgradeTest(
     ];
     await client.query('BEGIN');
     for (const sql of restores) await client.query(sql);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0072 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentEnrichmentRetry0071ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0072 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentOcrBatching0072ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0071_document_enrichment_retry',
+    );
+    if (!migration) throw new Error('Migration 0071 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_ocr_user_requeue(uuid,uuid,uuid,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_user_requeue(uuid,uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0071 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentPreview0070ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // Newest-first rewind chain: rewinding 0070 must first remove the 0071
+  // user-facing retry lane (whose own rewind first removes 0072), then
+  // replay reaches both newer migrations.
+  await revertDocumentEnrichmentRetry0071ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0070_document_preview',
+    );
+    if (!migration) throw new Error('Migration 0070 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_mark_preparing(uuid,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_facts(uuid,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_finish(uuid,uuid,text,text,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_preview_requeue(uuid,uuid)',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP COLUMN IF EXISTS preview_attempts',
+    );
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],

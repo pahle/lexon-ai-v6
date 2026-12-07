@@ -20,7 +20,7 @@ import {
   cloneDatabase,
   dropDatabase,
   migrateDatabase,
-  revertDocumentOcrBatching0070ForUpgradeTest,
+  revertDocumentOcrBatching0072ForUpgradeTest,
   roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
 import {
@@ -68,10 +68,10 @@ const PROJECT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 // TEMPLATE fails while connections are open on the template, and the
 // pool-heavy tests below hold theirs.
 test(
-  'migration 0070 rewind and replay restores the batched OCR definers newest-first',
+  'migration 0072 rewind and replay restores the batched OCR definers newest-first',
   { timeout: 240000 },
   async ({ services }) => {
-    const cloneName = `ocr70_rewind_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const cloneName = `ocr72_rewind_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const adminUrl = new URL(services.migratorUrl);
     adminUrl.username = 'postgres';
     adminUrl.pathname = '/postgres';
@@ -115,7 +115,7 @@ test(
       );
       expect(constraint.rows[0]?.def).toContain('doc-ocr');
 
-      await revertDocumentOcrBatching0070ForUpgradeTest(migratorUrl);
+      await revertDocumentOcrBatching0072ForUpgradeTest(migratorUrl);
       expect((await probe(migratorUrl)).rows[0]?.count).toBe(5);
       expect(await factsBody(migratorUrl)).not.toContain('completedPages');
       const reverted = await createPlatformPools({
