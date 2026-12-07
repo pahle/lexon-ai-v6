@@ -78,11 +78,18 @@ def parse_pages(raw: str) -> list[int] | None:
 def parse_hocr(path: Path) -> dict:
     """Length-weighted confidence raw material from one shadowed hOCR.
 
-    Parsing is lenient: a malformed file downgrades the page to hocr malformed
-    instead of failing the job (spec §3.2).
+    Parsing is lenient (spec §3.2): the recover-mode parser tolerates imperfect
+    XML, but any entry in the parser error log means the confidence evidence
+    was recovered from damaged input and cannot be trusted — the page is
+    hocr-malformed rather than blank, so a corrupted file can never
+    masquerade as a legitimately wordless scan. A malformed file downgrades
+    the page instead of failing the job.
     """
     try:
-        tree = etree.parse(str(path), etree.XMLParser(recover=True, no_network=True))
+        parser = etree.XMLParser(recover=True, no_network=True)
+        tree = etree.parse(str(path), parser)
+        if len(parser.error_log) > 0:
+            return {'hocr': 'malformed', 'wordCount': 0, 'weightedConfidenceSum': 0, 'weightedLengthSum': 0}
         words = tree.findall('.//{*}span[@class="ocrx_word"]')
         weighted_sum = 0
         length_sum = 0
@@ -108,6 +115,28 @@ def parse_hocr(path: Path) -> dict:
         }
     except (OSError, ValueError, etree.XMLSyntaxError):
         return {'hocr': 'malformed', 'wordCount': 0, 'weightedConfidenceSum': 0, 'weightedLengthSum': 0}
+
+
+def classify_page(parsed: dict, threshold: float) -> dict:
+    """The must-fix M2 outcome of one selected page (spec §3.2). Every OCR'd
+    page ends with exactly one outcome: unavailable (hOCR missing or
+    malformed — missing shadows never reach here, they fail the job), blank
+    (OCR ran, zero words recognized — no confidence, never low confidence),
+    or the length-weighted mean confidence rounding halves up —
+    round(sum + 0.5 floor) — against the configured threshold. not_read is
+    never driver-emitted: it is the orchestration-level outcome of pages the
+    job never reached."""
+    if parsed['hocr'] != 'ok':
+        return {**parsed, 'outcome': 'unavailable', 'confidence': None}
+    if parsed['wordCount'] == 0 or parsed['weightedLengthSum'] <= 0:
+        return {**parsed, 'outcome': 'blank', 'confidence': None}
+    import math
+
+    confidence = math.floor(
+        parsed['weightedConfidenceSum'] / parsed['weightedLengthSum'] + 0.5
+    )
+    outcome = 'text' if confidence >= threshold else 'low_confidence'
+    return {**parsed, 'outcome': outcome, 'confidence': confidence}
 
 
 def main(argv: list[str]) -> int:
@@ -138,9 +167,15 @@ def main(argv: list[str]) -> int:
         tesseract_timeout = float(args.get('tesseract-timeout', '180'))
         jobs = int(args.get('jobs', '1'))
         skip_big = float(args.get('skip-big', '250'))
+        confidence_threshold = float(args.get('confidence-threshold', '60'))
     except ValueError:
         return failure('environmental', 'invalid_args')
-    if tesseract_timeout <= 0 or jobs < 1 or skip_big <= 0:
+    if (
+        tesseract_timeout <= 0
+        or jobs < 1
+        or skip_big <= 0
+        or not 0 <= confidence_threshold <= 100
+    ):
         return failure('environmental', 'invalid_args')
 
     input_path = Path(input_raw)
@@ -153,6 +188,29 @@ def main(argv: list[str]) -> int:
             if pdf.is_encrypted:
                 return failure('corrupt_input', 'encrypted_pdf')
             page_count = len(pdf.pages)
+            # Task-9 mapping decision (spec §3.1, ledger task 8): redo mode is
+            # impossible on fillable forms — OCRmyPDF raises InputFileError
+            # whenever the catalog AcroForm carries a non-empty Fields array
+            # or XFA, because redo cannot rebuild form structure. That is a
+            # permanent property of the input bytes, never a transient
+            # environment fault, so it is corrupt input with its own precise
+            # detail rather than an environmental retry storm. The predicate
+            # mirrors ocrmypdf.pdfinfo exactly; the detection runs here so the
+            # failure is fast and the detail honest instead of the generic
+            # input-invalid exit-code mapping.
+            root = pdf.Root
+            acroform = root.get('/AcroForm')
+            has_fillable_form = False
+            if acroform is not None:
+                fields = acroform.get('/Fields')
+                try:
+                    has_fillable_form = fields is not None and len(fields) > 0
+                except TypeError:
+                    has_fillable_form = False
+                if '/XFA' in acroform:
+                    has_fillable_form = True
+            if has_fillable_form:
+                return failure('corrupt_input', 'fillable_form')
     except pikepdf.PasswordError:
         return failure('corrupt_input', 'encrypted_pdf')
     except Exception:
@@ -219,7 +277,9 @@ def main(argv: list[str]) -> int:
         shadow = shadow_dir / f'{page:06d}_ocr_hocr.hocr'
         if not shadow.is_file() or shadow.stat().st_size == 0:
             return failure('environmental', 'hocr_missing')
-        outcomes.append({'page': page, **parse_hocr(shadow)})
+        outcomes.append(
+            {'page': page, **classify_page(parse_hocr(shadow), confidence_threshold)}
+        )
 
     return emit(
         {

@@ -470,6 +470,13 @@
       "when": 1793438400066,
       "tag": "0066_document_accepted_types",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1793808000068,
+      "tag": "0068_document_ocr_integration",
+      "breakpoints": true
     }
   ]
 }
