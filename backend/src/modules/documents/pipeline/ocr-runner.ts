@@ -28,6 +28,8 @@ export interface OcrPageFact {
   wordCount: number;
   weightedConfidenceSum: number;
   weightedLengthSum: number;
+  outcome: string;
+  confidence: number | null;
 }
 
 export interface OcrRunSuccess {
@@ -57,6 +59,8 @@ export interface OcrRunnerOptions {
   jobs?: number;
   tesseractTimeoutSec?: number;
   skipBigMp?: number;
+  /** Low-confidence threshold per spec §3.2 — configuration, default 60. */
+  confidenceThreshold?: number;
   env?: Record<string, string | undefined>;
 }
 
@@ -152,7 +156,9 @@ function pageFacts(value: unknown): OcrPageFact[] | null {
       typeof record.hocr !== 'string' ||
       typeof record.wordCount !== 'number' ||
       typeof record.weightedConfidenceSum !== 'number' ||
-      typeof record.weightedLengthSum !== 'number'
+      typeof record.weightedLengthSum !== 'number' ||
+      typeof record.outcome !== 'string' ||
+      !(record.confidence === null || typeof record.confidence === 'number')
     )
       return null;
     facts.push({
@@ -161,6 +167,8 @@ function pageFacts(value: unknown): OcrPageFact[] | null {
       wordCount: record.wordCount,
       weightedConfidenceSum: record.weightedConfidenceSum,
       weightedLengthSum: record.weightedLengthSum,
+      outcome: record.outcome,
+      confidence: record.confidence as number | null,
     });
   }
   return facts;
@@ -176,6 +184,7 @@ export class OcrRunner {
     jobs: number;
     tesseractTimeoutSec: number;
     skipBigMp: number;
+    confidenceThreshold: number;
     env: Record<string, string | undefined>;
   };
 
@@ -189,6 +198,7 @@ export class OcrRunner {
       jobs: options.jobs ?? 1,
       tesseractTimeoutSec: options.tesseractTimeoutSec ?? 180,
       skipBigMp: options.skipBigMp ?? 250,
+      confidenceThreshold: options.confidenceThreshold ?? 60,
       env: options.env ?? ({} as Record<string, string | undefined>),
     };
   }
@@ -226,6 +236,8 @@ export class OcrRunner {
         String(options.jobs),
         '--skip-big',
         String(options.skipBigMp),
+        '--confidence-threshold',
+        String(options.confidenceThreshold),
       ];
       let command = options.pythonPath;
       let args = driverArgs;

@@ -726,6 +726,7 @@ export const documentChunks = app.table(
     searchConfig: text('search_config').notNull().default('english'),
     searchVector: tsvector('search_vector').notNull(),
     anchor: jsonb('anchor').notNull(),
+    pageNo: integer('page_no'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [

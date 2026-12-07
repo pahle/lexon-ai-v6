@@ -477,6 +477,13 @@
       "when": 1793808000067,
       "tag": "0067_document_activation_durability",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1793808000068,
+      "tag": "0068_document_ocr_integration",
+      "breakpoints": true
     }
   ]
 }

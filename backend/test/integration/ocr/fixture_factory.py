@@ -24,6 +24,7 @@ Writes fixture.pdf, signed.pdf and fixture-facts.json into the directory.
 """
 import io
 import json
+import random
 import re
 import sys
 import datetime
@@ -33,7 +34,7 @@ import pikepdf
 from pikepdf import Pdf, Name, Dictionary, Array, String
 from fpdf import FPDF
 from fpdf.enums import TextMode
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
@@ -46,6 +47,33 @@ SCAN_LINES = {
     'stamped': ['UNDANG-UNDANG REPUBLIK', 'nomor satu tahun ini', 'tentang pokok bahasan'],
     'preocr': ['lorem ipsum dolor', 'sit amet consectetur'],
 }
+# F7.1 task 9 — the confidence fixture's noisy scan. Tesseract 5.x is robust
+# to clean-rendered text under every single stressor measured (blur, skew,
+# low contrast, jpeg artifacts, downscaling, italic shear all still read at
+# 88-96 weighted confidence on host tesseract 5.5.5 AND ubuntu-24.04 5.3.4),
+# and heavy random erosion/noise is bimodal — words either survive confident
+# or vanish outright. The stable low-confidence band comes from content the
+# recognizer is intrinsically uncertain about: long mixed confusable-glyph
+# tokens (l/1/I, 0/O, 5/S, 2/z/Z) embedded with a few real words, degraded by
+# blur and salt noise — a toner-starved scan of hard alphanumeric print.
+# Measured through the real driver pipeline: weighted mean 46 on the host,
+# 39 reading the same pixels with ubuntu-24.04 tesseract 5.3.4 — comfortably
+# below the default threshold 60 on both platforms, with a dozen surviving
+# words so the blank boundary is never triggered.
+NOISY_SCAN_LINES = [
+    'l1I0O5S8zZ2lI0O5S8zZ REPUBLIK',
+    '0O1Il5S8zZ20O1Il5S8 the fox',
+    'Il10O5S8zZ2lI0O5S8zZ2 lazy',
+]
+# F7.1 task 9 — the chunk fixture: page 1 is digital Indonesian prose (the
+# language heuristic stays 'unknown' — none of its words are English function
+# words) and pages 2-3 are clear English scans, so OCR both gains positioned
+# text and flips the re-detected version language to 'eng'.
+CHUNKS_TEXT_LINES = [
+    'Ketentuan umum undang undang dasar negara republik',
+    'pasal dan ayat berikut menjelaskan pokok bahasan',
+    'dengan hormat menyampaikan hal kepada rakyat',
+]
 STAMP_TEXT = '42'
 STALE_TEXT = 'STALEOCRLAYER garbage text'
 CMS_LEN = 8192
@@ -219,11 +247,96 @@ def sign_pdf_file(src: Path, out: Path, key, cert, register_field: bool) -> None
     out.write_bytes(bytes(data))
 
 
+def noisy_scan_image(lines, size=(900, 1200), seed=42):
+    """The degraded low-quality scan: confusable-glyph-dominated lines under
+    gaussian blur and salt noise. Deterministic per seed — the classification
+    margin is measured, not assumed (see NOISY_SCAN_LINES above)."""
+    random.seed(seed)
+    image = Image.new('RGB', size, 'white')
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(noto_font_path(), 44)
+    y = 100
+    for line in lines:
+        draw.text((30, y), line, fill=(70, 70, 70), font=font)
+        y += 80
+    image = image.filter(ImageFilter.GaussianBlur(1.8))
+    pixels = image.load()
+    width, height = size
+    for _ in range(30000):
+        x = random.randrange(width)
+        noise_y = random.randrange(height)
+        value = random.randrange(256)
+        pixels[x, noise_y] = (value, value, value)
+    buffer = io.BytesIO()
+    image.save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+def blank_scan_image(size=(900, 1200)):
+    """A pure-white scanned page — the blank-back/separator-sheet case."""
+    image = Image.new('RGB', size, 'white')
+    buffer = io.BytesIO()
+    image.save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+def build_confidence_fixture(path: Path) -> None:
+    """Task 9 (M2): page 1 blank scan, page 2 clear scan, page 3 noisy scan —
+    the blank/text/low_confidence classification triangle in one document."""
+    pdf = FPDF(unit='pt', format=(PAGE_W, PAGE_H))
+    pdf.add_page()  # page 1 — blank scan
+    pdf.image(io.BytesIO(blank_scan_image()), x=0, y=0, w=PAGE_W, h=PAGE_H)
+    pdf.add_page()  # page 2 — clear scan
+    pdf.image(io.BytesIO(scan_image(SCAN_LINES['plain'])), x=0, y=0, w=PAGE_W, h=PAGE_H)
+    pdf.add_page()  # page 3 — noisy low-quality scan
+    pdf.image(io.BytesIO(noisy_scan_image(NOISY_SCAN_LINES)), x=0, y=0, w=PAGE_W, h=PAGE_H)
+    pdf.output(str(path))
+
+
+def build_chunks_fixture(path: Path) -> None:
+    """Task 9: page 1 digital Indonesian prose (extracted and chunked by the
+    pipeline, language 'unknown'); pages 2-3 clear English scans (low-text,
+    OCR'd, re-detecting the version language 'eng')."""
+    pdf = FPDF(unit='pt', format=(PAGE_W, PAGE_H))
+    pdf.set_font('helvetica', size=14)
+    pdf.add_page()  # page 1 — digital Indonesian prose
+    y = 60
+    for line in CHUNKS_TEXT_LINES:
+        pdf.text(40, y, line)
+        y += 30
+    # The scan lines keep the Indonesian header words other assertions rely
+    # on and add English prose dense in function words: the language heuristic
+    # needs at least two common-English hits, and three short headline lines
+    # cannot carry them. Real scans are dense prose; the fixture mirrors that.
+    chunks_scan_lines = (
+        [
+            'REPUBLIK INDONESIA',
+            'the agreement is made',
+            'and the parties agree',
+            'to the terms of the',
+            'contract as of this date',
+        ],
+        [
+            'UNDANG-UNDANG REPUBLIK',
+            'nomor satu tahun ini',
+            'the parties have read',
+            'and agree to all of',
+            'the provisions herein',
+        ],
+    )
+    for lines in chunks_scan_lines:
+        pdf.add_page()  # pages 2-3 — clear English scans
+        pdf.image(io.BytesIO(scan_image(lines)), x=0, y=0, w=PAGE_W, h=PAGE_H)
+    pdf.output(str(path))
+
+
 def main() -> int:
     outdir = Path(sys.argv[1])
     outdir.mkdir(parents=True, exist_ok=True)
     fixture = outdir / 'fixture.pdf'
     build_fixture(fixture)
+    build_confidence_fixture(outdir / 'confidence.pdf')
+    build_chunks_fixture(outdir / 'chunks.pdf')
 
     key, cert = selfsigned_cert()
     signed_base = outdir / 'signed-base.pdf'
@@ -241,6 +354,10 @@ def main() -> int:
         'staleText': STALE_TEXT,
         'pageSize': [PAGE_W, PAGE_H],
         'selectedPages': [2, 3, 4],
+        'confidencePages': {'blank': 1, 'clear': 2, 'noisy': 3},
+        'noisyScanLines': NOISY_SCAN_LINES,
+        'chunksTextLines': CHUNKS_TEXT_LINES,
+        'chunksScanPages': [2, 3],
     }
     (outdir / 'fixture-facts.json').write_text(json.dumps(facts, indent=2))
     print('fixtures built')

@@ -41,7 +41,11 @@ export async function extractPdfContent(
 ): Promise<PdfExtraction> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({
-    data: bytes,
+    // pdfjs transfers the backing buffer into its worker transport, which
+    // neuters the caller's array — a second extraction of the same bytes (an
+    // idempotent OCR integration retry) would otherwise see a detached,
+    // zero-length buffer. Copy so extraction never mutates the caller's input.
+    data: bytes.slice(),
     disableFontFace: true,
     verbosity: 0,
   });

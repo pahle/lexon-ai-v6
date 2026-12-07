@@ -186,7 +186,6 @@ test('migration 0066 rewinds accepted types/conversion state and replays forward
   const migratorUrl = cloned.services.migratorUrl;
   const when0065 = 1793438400065;
   const when0066 = 1793438400066;
-  const when0067 = 1793808000067;
   try {
     await revertDocumentAcceptedTypes0066ForUpgradeTest(migratorUrl);
     const probe = await openBackendClient(migratorUrl);
@@ -233,7 +232,17 @@ test('migration 0066 rewinds accepted types/conversion state and replays forward
 
       await migrateDatabase(migratorUrl);
       const replayed = await facts();
-      expect(replayed.tip).toBe(String(when0067));
+      // The final tip is the newest journal entry by construction — the
+      // assertion tracks the migration chain rather than a hardcoded when,
+      // because every newer migration shifts it.
+      const journal = JSON.parse(
+        await readFile(
+          new URL('../../drizzle/meta/_journal.json', import.meta.url),
+          'utf8',
+        ),
+      ) as { entries: Array<{ when: number }> };
+      const newestWhen = Math.max(...journal.entries.map((e) => e.when));
+      expect(replayed.tip).toBe(String(newestWhen));
       expect(replayed.processingMetadata).toBe(1);
       expect(replayed.migration0066).toBe(1);
       for (const mediaType of [
