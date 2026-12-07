@@ -297,7 +297,6 @@ test('migration rewind converges newest-first through 0065 and replays forward t
   const when0063 = 1793438400063;
   const when0064 = 1793438400064;
   const when0065 = 1793438400065;
-  const when0066 = 1793438400066;
   const when0067 = 1793808000067;
   try {
     // Calling the 0064 rewind must first unwind 0065; otherwise drizzle sees
