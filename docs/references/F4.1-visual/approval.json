@@ -631,85 +631,85 @@
       "id": "chat-approval",
       "variant": "d",
       "percent": 1.55,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "d-dark",
       "percent": 1.59,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m",
       "percent": 4.96,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m-dark",
       "percent": 5.22,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m",
       "percent": 6.61,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m-dark",
       "percent": 6.86,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m",
       "percent": 5.93,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m-dark",
       "percent": 6.21,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d-dark",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m-dark",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m",
       "percent": 3,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m-dark",
       "percent": 3.14,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval-approved",
@@ -3895,42 +3895,42 @@
     },
     "matter-delete-desktop-dark": {
       "path": "review/matter-delete-desktop-dark.png",
-      "sha256": "fe9ddf2da770d838802e9aa63caf6496994d822f6e58d332a77b9b6bdafe1201",
+      "sha256": "a7b581b4c8b6ab413698a62c85a876d1d88005b1b3495effc57b58dbcd271bc3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-delete-desktop-light": {
       "path": "review/matter-delete-desktop-light.png",
-      "sha256": "954fb9c1f907a6ab19127b1de4459e3308b97cd7674c23b55ee7c22db371f90b",
+      "sha256": "a0fedac8e22fe8b27f934a8400fe8e534915c079c0a214f48ff1b51846955a6b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-delete-mobile-dark": {
       "path": "review/matter-delete-mobile-dark.png",
-      "sha256": "c8f3f16d1074cfc5afd622ba59b83dbe083511b616b12d1fa12dd70d4b4413dd",
+      "sha256": "0210f5e460e21ddd8abc42468a77c663751fdfc936eeed072ab05b7f4d55ecaa",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-delete-mobile-light": {
       "path": "review/matter-delete-mobile-light.png",
-      "sha256": "f650cb3810213f1a85311e64c218e89fc6335105657b1f227d34042241ef96b4",
+      "sha256": "97527c3016bff20f3b31fd574b8025a8525719092ea242a694d68e658325d061",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-instructions-edit-desktop-dark": {
       "path": "review/matter-instructions-edit-desktop-dark.png",
-      "sha256": "598cf58fa1698d4686401969198fa5a0231d2fa06e36da04dce244392d619da6",
+      "sha256": "9dcda54d7e72d746c0e861207e6a298de27fae5c0f751efbb8eccac041c0d158",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-instructions-edit-desktop-light": {
       "path": "review/matter-instructions-edit-desktop-light.png",
-      "sha256": "2000592c8fae91430cc1416fdfb1df83796576de6f009e1de88e36f6ea15b54c",
+      "sha256": "9383fd580b36f3c39bf00fde34b11229ab58e4408f3722c87134412b8985d47e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3951,28 +3951,28 @@
     },
     "matter-members-desktop-dark": {
       "path": "review/matter-members-desktop-dark.png",
-      "sha256": "3e0320aec7a76575c38f4fe462f51d1fb33bcba697e9799f1eff19a47926f3bf",
+      "sha256": "8c0df42b955c15143afb7dc53c7c77379caac45ee39e65ae98f65442d4d87ecf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-members-desktop-light": {
       "path": "review/matter-members-desktop-light.png",
-      "sha256": "c26f99c4c1f0b16be3439089b9200b5dfe0f1a9d4703b5b612044142c32a16c7",
+      "sha256": "65fa82f06b1cf18bbf76ace679278fe6e186ab74903a6cd3dc2ead8c95a9f5fa",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-members-mobile-dark": {
       "path": "review/matter-members-mobile-dark.png",
-      "sha256": "25a0043ffa43bffefa61ec653d9585bcd0ee242702f3e1cfb8454c86c2c56454",
+      "sha256": "bc28d23e83ddaf32fe15a46bfb9aecd33f94681e8143abfee149ed911643594e",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-members-mobile-light": {
       "path": "review/matter-members-mobile-light.png",
-      "sha256": "3b40ec179a47b0a5d06515c6f1fffd90f06ed709d17e9db34788ee4df88a9c94",
+      "sha256": "20be54f3f3178eb41888f1633e2c0dca42d0671dc3df6e82aa95c9ee227838c4",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4007,14 +4007,14 @@
     },
     "matter-owner-desktop-dark": {
       "path": "review/matter-owner-desktop-dark.png",
-      "sha256": "6a9ff0b436ec89c1cdc12f70d1849bb1fc83bead7b438dd7749b638563e1f2f1",
+      "sha256": "2cdf5b58259f6eec4b5add6082fe316ff65894019f604472f3a8b952ce1b298a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-owner-desktop-light": {
       "path": "review/matter-owner-desktop-light.png",
-      "sha256": "910957ed9c4fc3c0b2abb0da8343bc283109370432d27dc449a83f66033d8b06",
+      "sha256": "3d4456291522a79b29eae2bf9e9816451b4c76e8f716e95a2c1caf9ad2ae54d3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4035,14 +4035,14 @@
     },
     "matter-personal-desktop-dark": {
       "path": "review/matter-personal-desktop-dark.png",
-      "sha256": "46ff3afc218924b541e9725f5978a1a3dcadbbb20638579b8d07f7bd13a3c211",
+      "sha256": "1cdd6aadaf42d1f0c88497be901d7ea3b15952ec62065329071f792c9060abe5",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-personal-desktop-light": {
       "path": "review/matter-personal-desktop-light.png",
-      "sha256": "f9fe982a47371d0c9091f9fda58b127149513fa91cdb8a928e177a6dab9d0ef0",
+      "sha256": "c05542e4b76e504755eec808fa6a3b21fc1ef92d81a3048fea06337395c8488f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4063,14 +4063,14 @@
     },
     "matter-viewer-desktop-dark": {
       "path": "review/matter-viewer-desktop-dark.png",
-      "sha256": "2265a5a01aa3f6c164165151989de14ffc2599754cb2b5ef97ad73814710bfb0",
+      "sha256": "3814429c29bdd6f7095dff5f7947332553e7ca8f9114ab0846c86dcef4b07f5a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-viewer-desktop-light": {
       "path": "review/matter-viewer-desktop-light.png",
-      "sha256": "f0059438b4f956c2cab6de8d93b846f253368a420f9867d760bf0f826aada731",
+      "sha256": "4f849e6266dfbb7438a432848bd60cdcd2e854926c6367aca8d24bf885e96b82",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4231,14 +4231,14 @@
     },
     "matter-documents-empty-desktop-light": {
       "path": "review/matter-documents-empty-desktop-light.png",
-      "sha256": "fbd6a3f02c386af6e336ecf676f929af6178b4e424bbcdbf9a7a9cb20c069b42",
+      "sha256": "9e6d7957139ec5e14914855567d58c00e2fe19962e732eae961419f7f1824efd",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-empty-desktop-dark": {
       "path": "review/matter-documents-empty-desktop-dark.png",
-      "sha256": "4eaf42a1c5ff338c6b479d1adc008e1cc54928a5b7ea5b2909b0cb7d7ba9a10f",
+      "sha256": "03ff56deba6b1fafec22836c05e7aa995a1d4921bf794d181082258300163f22",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4252,21 +4252,21 @@
     },
     "matter-documents-empty-mobile-dark": {
       "path": "review/matter-documents-empty-mobile-dark.png",
-      "sha256": "c195b6de3f976f5ec1af175756a19ffeb15ec4e3a75d7869f5f7840d89a77b56",
+      "sha256": "c7fe93c5775e556a18ce2d610191d036d20246143319a3e1c393076b1e43099d",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-processing-desktop-light": {
       "path": "review/matter-documents-processing-desktop-light.png",
-      "sha256": "a6d26ea648fdea1849e62db5abb586a9ec401d2b79642f5b8ad6a2fd8fe6816b",
+      "sha256": "585db518b833379157870e7de81b1a557a40bffd491981c455a9c562fb4cd8de",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-processing-desktop-dark": {
       "path": "review/matter-documents-processing-desktop-dark.png",
-      "sha256": "05095289ea5e8fa3fbd5aada64373b21dac6bff46c353a68b6473a2983bb1436",
+      "sha256": "c12768164d57da90e25d360d3c7c07419ace553b884895b29533f314b0baff85",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4315,28 +4315,28 @@
     },
     "document-upload-empty-desktop-light": {
       "path": "review/document-upload-empty-desktop-light.png",
-      "sha256": "ca22a7a685839bc0ce8dd06fcb85e58a2c0469e04339e56d1b6d391bf52c0b5d",
+      "sha256": "3384c639773b2684a2430565dadc9da99273808571ff636bcaa513be748ab7d6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-empty-desktop-dark": {
       "path": "review/document-upload-empty-desktop-dark.png",
-      "sha256": "b7493d367b696dc44ce0c9c5310d8284fb935d8db88f409aec5fe07c83ded7cd",
+      "sha256": "87219ac928985d641b1feb60c52e0747ad85b7fd758d4fd71823826978ffea01",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-empty-mobile-light": {
       "path": "review/document-upload-empty-mobile-light.png",
-      "sha256": "b4d631dfc19f670d38db0ef122fe61e41a447289ca06591916153e4c965c9bd6",
+      "sha256": "f77ea6d10694ca1aad8641168d9979b0a3626d2be246bfbc80d68a9a9bfdb8e8",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-empty-mobile-dark": {
       "path": "review/document-upload-empty-mobile-dark.png",
-      "sha256": "a4428cf47a55d6f74c2d9904ab4a341d10b6bdbf5d90c969167ad662e916e894",
+      "sha256": "92a62d82793ffbb35f3b8e60234ec46cb6431d938a6f4e3cb6f79d08e3afcd09",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4371,56 +4371,56 @@
     },
     "document-pdf-low-text-desktop-light": {
       "path": "review/document-pdf-low-text-desktop-light.png",
-      "sha256": "44a0d229b647a441cf385df701fc784a220bcc41ca239cffb05ffe0fe2f200ba",
+      "sha256": "3f0d07b8ca5898c612814afa07ddbdb92fc28536680ac9d914e8fdddd4003f5d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-low-text-desktop-dark": {
       "path": "review/document-pdf-low-text-desktop-dark.png",
-      "sha256": "7c0935968b8f956dc13015ecf3488f2c35a1e595b14cfe6b4d85aabe297a0540",
+      "sha256": "4f254fe1fd34e8804e6f87a09fa68300bad422f34a76116ca307918d8710be66",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-low-text-mobile-light": {
       "path": "review/document-pdf-low-text-mobile-light.png",
-      "sha256": "36f145245f2c57addfd4c372acf94463669fa2177774486626b4c1db3ef3c147",
+      "sha256": "f6b85496263c6fb62a4195f5c3f920ed364e74cffbce336bf3536f82b083e5a6",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-pdf-low-text-mobile-dark": {
       "path": "review/document-pdf-low-text-mobile-dark.png",
-      "sha256": "6ee77fa74f8e3bf7f31a0cafa170d12b261c885e1577a20a6cc1f934145e56f9",
+      "sha256": "1f020e6d6966f8cbcd5d9342ce212800a9bf1addfd4d0a0d0611612bba054fd4",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-unavailable-desktop-light": {
       "path": "review/document-docx-preview-unavailable-desktop-light.png",
-      "sha256": "22d0b2c2be06222a033c4453352aa8233034a7facdc4f132c1d4a558ccc5cd03",
+      "sha256": "01ae257c3ba9047c2143b5b9aefc817505bc2a21a51d92fe5b234dc8adc27871",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-unavailable-desktop-dark": {
       "path": "review/document-docx-preview-unavailable-desktop-dark.png",
-      "sha256": "63ed875a392da6ab16faff5120be3746097ca81d8fd6f9d4c0f0798a9da0abfc",
+      "sha256": "017c5abaebb1636c2a1576f35e10922a4de22da0a9d8a853286495601d5b4ef2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-unavailable-mobile-light": {
       "path": "review/document-docx-preview-unavailable-mobile-light.png",
-      "sha256": "fd725a9de02024d4519909ca1dd07a6f9f5991b17629665484d690a3850702a8",
+      "sha256": "106c2a2e1bd551a0287e2a9d87d37334040d9fe983f90631909b9a895dd7035e",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-unavailable-mobile-dark": {
       "path": "review/document-docx-preview-unavailable-mobile-dark.png",
-      "sha256": "e76bf5d0aee8ace867395de936be0c5bf7d25be8bbcf8207da25f9f0164f0235",
+      "sha256": "adf4d2162e0ef99ed1bf88959b046ee1fb7a05cd665e5b788a576e8c7389c138",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4539,84 +4539,252 @@
     },
     "document-upload-duplicate-desktop-light": {
       "path": "review/document-upload-duplicate-desktop-light.png",
-      "sha256": "292561fe878f9e05e2100004c04b8635d0225afa8821da7f4d3c31e5b37ef11e",
+      "sha256": "572841baea4a97f4fd6aa5e3eeec084c8b978b2c1119a9529e9f2b90a816e926",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-duplicate-desktop-dark": {
       "path": "review/document-upload-duplicate-desktop-dark.png",
-      "sha256": "c5dc8eae2945a01f4221e08a704c4961fd4efbbcd7325ee800188a6d76028ada",
+      "sha256": "70579c1ce53227a2f1129d24c4c7ea64e4522a8291775d154220baed918a5ba7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-duplicate-mobile-light": {
       "path": "review/document-upload-duplicate-mobile-light.png",
-      "sha256": "0dcee8760344048ee1f8cd6dc07f9da247a7123ea3fd4eb535e13fbd4fb9b6d8",
+      "sha256": "e74be6dc1961eeb2fd8b8e551559db2d305a01473d87957729136597cd484e0b",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-duplicate-mobile-dark": {
       "path": "review/document-upload-duplicate-mobile-dark.png",
-      "sha256": "138aa70350c65282143f23e0b6104ee6bcc83be77f802ba991328749e1bdc6e4",
+      "sha256": "99517468ad2a37ce8ee95500f6df75f87ec42e662d38ec22c54111bd414ae780",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-refusals-desktop-light": {
       "path": "review/document-upload-refusals-desktop-light.png",
-      "sha256": "f63a189bebf3248b9a9eeb74911552d52242fa16891ccb73d09765488fd73626",
+      "sha256": "66d8e55b90280be4a5e9bddc18d43c19011c75a15f3c5bc1922f2d4b78d9f006",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-refusals-desktop-dark": {
       "path": "review/document-upload-refusals-desktop-dark.png",
-      "sha256": "a177db8b03b6f5218985cc87a535eb8dd35f853072ba6b507d791ff288416390",
+      "sha256": "f363cd429e90e65c25c645309ebd3c97e05c3d2e70fccc9a53770edb6680da83",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-refusals-mobile-light": {
       "path": "review/document-upload-refusals-mobile-light.png",
-      "sha256": "ca64b01dd8bfffabf863e1854df35d49fbb6d029755cec1a6dee5de347d8630a",
+      "sha256": "2b0c079c5b0ff625879d20a3ce60e883cc051a6eaab2d43cd61370f5194dff13",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-refusals-mobile-dark": {
       "path": "review/document-upload-refusals-mobile-dark.png",
-      "sha256": "8baa0fb3de4b0c19533ee64781f80cf6eb4b5f171fc0a57a629bc71fd7b7b54e",
+      "sha256": "77ae0ea9cfeb00494e022a9cf845692df3a16592365f49425acfe8b5727a2fe5",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-progress-desktop-light": {
       "path": "review/document-upload-progress-desktop-light.png",
-      "sha256": "a9b08666a156d1178f456cace7df4b1a6ee961e71b3516e15d6a44594f57618f",
+      "sha256": "a511b8264ccbe7581dbfc34baf70d0b755ae8106a91740746627c2d6725d30cb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-progress-desktop-dark": {
       "path": "review/document-upload-progress-desktop-dark.png",
-      "sha256": "8ba8f6ed729a8b20374a1d49ec9c97bb21bbecff05eb75bd8f423e93010a3189",
+      "sha256": "c14f1d23b8e31a6c0541516e0df0389183d8be22fa72417d9c82d50595e48abb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-progress-mobile-light": {
       "path": "review/document-upload-progress-mobile-light.png",
-      "sha256": "d181167ecc27a1a51811ef9419c2426385fb27be85fc431e2c4ad423fc4bf903",
+      "sha256": "b2e4bb0c7593d61553ca7d62bc2e54fcebc5d78320c08884e8c31a4bd60d2bee",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-progress-mobile-dark": {
       "path": "review/document-upload-progress-mobile-dark.png",
-      "sha256": "f9fb2b0fc5f8b05446176b7be15184d44033b72e4eb057ee2abcb23fbf5e3c4a",
+      "sha256": "a3f79160d2dfd4fe83a370fd6ee9cec76310f361af621bf2c81cfb528d23f52d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-preview-desktop-dark": {
+      "path": "review/document-docx-preview-desktop-dark.png",
+      "sha256": "ab8ce46652e9c41924105ba0fe2a92ca19ebcf570956ef11499ad2de54159cb4",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-preview-desktop-light": {
+      "path": "review/document-docx-preview-desktop-light.png",
+      "sha256": "4227173b42ba7979a357a6a0b34e313dc5e8602a45711d853a4bb1aa080cedf4",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-preview-mobile-dark": {
+      "path": "review/document-docx-preview-mobile-dark.png",
+      "sha256": "899089a242db3aeb0d7c1ad5acdd7e2690a84e8714a4c16f8a467074dfdfaea7",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-preview-mobile-light": {
+      "path": "review/document-docx-preview-mobile-light.png",
+      "sha256": "f832b22b4a675784f01638acab260588d01cfc5b422c9995c96afcc5be9c2141",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-image-viewer-desktop-dark": {
+      "path": "review/document-image-viewer-desktop-dark.png",
+      "sha256": "1d348d65f512aea29fa30bc9c2588d615b4a3bd3d7f8824faa3473eef709fcf3",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-image-viewer-desktop-light": {
+      "path": "review/document-image-viewer-desktop-light.png",
+      "sha256": "24a3467b7ed6d7f936f25a5757bb9e26f943ded4842a088dc2e7cdc948ce0c33",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-image-viewer-mobile-dark": {
+      "path": "review/document-image-viewer-mobile-dark.png",
+      "sha256": "717fb378a49c1501a5c0c47af8add3e3a3358c26f27ab43c9e617c5f0af2923b",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-image-viewer-mobile-light": {
+      "path": "review/document-image-viewer-mobile-light.png",
+      "sha256": "65b1d05ad71a2cdd5b08a8cebd023652ee11d4cbef4bea456cbeb127a850e306",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-low-confidence-desktop-dark": {
+      "path": "review/document-pdf-ocr-low-confidence-desktop-dark.png",
+      "sha256": "0a2350a9be32de99107ba8cdaf7ec45c1b058ff70104ee41f025815f5d220db8",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-low-confidence-desktop-light": {
+      "path": "review/document-pdf-ocr-low-confidence-desktop-light.png",
+      "sha256": "c70c2ac18ecb8ee3558049e02c178d5adc814e24a1815e074d6245df5173a3b4",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-low-confidence-mobile-dark": {
+      "path": "review/document-pdf-ocr-low-confidence-mobile-dark.png",
+      "sha256": "fad8589649e0ef69c20b11a36e8f889c92b2ddbb5f6bd3d8943d1c9018ad88c0",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-low-confidence-mobile-light": {
+      "path": "review/document-pdf-ocr-low-confidence-mobile-light.png",
+      "sha256": "2bb1bc719d7c343f803eb0550998d0e7d603e10ebc3e9afe8d068c79527a5b9f",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-running-desktop-dark": {
+      "path": "review/document-pdf-ocr-running-desktop-dark.png",
+      "sha256": "4d617b21c51523d9fccc3f7e87d60c47b908bea9c937d04647ae32cc27b02cd0",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-running-desktop-light": {
+      "path": "review/document-pdf-ocr-running-desktop-light.png",
+      "sha256": "82f282f13f7be15ab64879e28a17a353e78a474a047c77cefb0fc2766877de30",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-running-mobile-dark": {
+      "path": "review/document-pdf-ocr-running-mobile-dark.png",
+      "sha256": "cd1c07f546b5a337d0f1e6382c1e0af42d4dd119a7e0f8c331ece1c242898f5c",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-pdf-ocr-running-mobile-light": {
+      "path": "review/document-pdf-ocr-running-mobile-light.png",
+      "sha256": "29df8a7a1921c7259fe56e1a4896079dec6391b13059f2bc3dcd3cc2a54d14d7",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-preview-preparing-desktop-dark": {
+      "path": "review/document-preview-preparing-desktop-dark.png",
+      "sha256": "404c42aab995b1382b20de2484c49a84316abf91ceeac6afdbf5a58583ef9aea",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-preview-preparing-desktop-light": {
+      "path": "review/document-preview-preparing-desktop-light.png",
+      "sha256": "69faa522f69ca1b25ca4a51f9e6641cafa0385c9c8d35019f2f7bf0d68926f77",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-preview-preparing-mobile-dark": {
+      "path": "review/document-preview-preparing-mobile-dark.png",
+      "sha256": "aece212f983bda335b20cca8ccd7a5766ae7a001ab14c145c5c8788ad2031eb0",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-preview-preparing-mobile-light": {
+      "path": "review/document-preview-preparing-mobile-light.png",
+      "sha256": "043711be92923bc8100db7ce59a44541676c066bd92ac5c5f15e1f9885658c9b",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-ocr-desktop-dark": {
+      "path": "review/matter-documents-ocr-desktop-dark.png",
+      "sha256": "b754db3944d018a275b45d79721b262491cfaee74e5b8b3df4138c02bee15b95",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-ocr-desktop-light": {
+      "path": "review/matter-documents-ocr-desktop-light.png",
+      "sha256": "938a1ebba93d89c805bee6b3bfdf075e6ece69f34a125f68b88237d85fd63c35",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-ocr-mobile-dark": {
+      "path": "review/matter-documents-ocr-mobile-dark.png",
+      "sha256": "eeb7555d8a53cfc68edbfa9750502690d359d320a658d7fd8c9aaa4c8d6a5b57",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-ocr-mobile-light": {
+      "path": "review/matter-documents-ocr-mobile-light.png",
+      "sha256": "cbbb2a255f9e420bfd58a597be41e355443e7fd7cfa193924be357b1acb35af2",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4907,7 +5075,7 @@
       ]
     },
     {
-      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only \u2014 no pixel baselines, locks unchanged",
+      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only — no pixel baselines, locks unchanged",
       "date": "2026-11-26",
       "sourceSha": "0accec6cbf12566f25ca37f26a26d3382b9fdc74",
       "viewIds": [
@@ -5161,7 +5329,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 7 \u2014 owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
+      "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
       "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
@@ -5452,7 +5620,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged \u2014 no desktop goldens written",
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
       "date": "2026-12-01",
       "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
       "viewIds": [
@@ -5463,7 +5631,7 @@
       ]
     },
     {
-      "reference": "F7 documents visual packet \u2014 reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
+      "reference": "F7 documents visual packet — reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
       "date": "2026-12-05",
       "sourceSha": "d9231cdfdef7a436ef98efb9b14497a83344bdf5",
       "viewIds": [
@@ -5523,6 +5691,89 @@
         "document-upload-progress-desktop-dark",
         "document-upload-progress-mobile-light",
         "document-upload-progress-mobile-dark"
+      ]
+    },
+    {
+      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z — all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
+      "date": "2026-12-07",
+      "sourceSha": "d2759d6cfcfc55288e50bafc70ab9b2424da4482",
+      "viewIds": [
+        "document-docx-preview-desktop-dark",
+        "document-docx-preview-desktop-light",
+        "document-docx-preview-mobile-dark",
+        "document-docx-preview-mobile-light",
+        "document-docx-preview-unavailable-desktop-dark",
+        "document-docx-preview-unavailable-desktop-light",
+        "document-docx-preview-unavailable-mobile-dark",
+        "document-docx-preview-unavailable-mobile-light",
+        "document-image-viewer-desktop-dark",
+        "document-image-viewer-desktop-light",
+        "document-image-viewer-mobile-dark",
+        "document-image-viewer-mobile-light",
+        "document-pdf-low-text-desktop-dark",
+        "document-pdf-low-text-desktop-light",
+        "document-pdf-low-text-mobile-dark",
+        "document-pdf-low-text-mobile-light",
+        "document-pdf-ocr-low-confidence-desktop-dark",
+        "document-pdf-ocr-low-confidence-desktop-light",
+        "document-pdf-ocr-low-confidence-mobile-dark",
+        "document-pdf-ocr-low-confidence-mobile-light",
+        "document-pdf-ocr-running-desktop-dark",
+        "document-pdf-ocr-running-desktop-light",
+        "document-pdf-ocr-running-mobile-dark",
+        "document-pdf-ocr-running-mobile-light",
+        "document-preview-preparing-desktop-dark",
+        "document-preview-preparing-desktop-light",
+        "document-preview-preparing-mobile-dark",
+        "document-preview-preparing-mobile-light",
+        "document-upload-duplicate-desktop-dark",
+        "document-upload-duplicate-desktop-light",
+        "document-upload-duplicate-mobile-dark",
+        "document-upload-duplicate-mobile-light",
+        "document-upload-empty-desktop-dark",
+        "document-upload-empty-desktop-light",
+        "document-upload-empty-mobile-dark",
+        "document-upload-empty-mobile-light",
+        "document-upload-progress-desktop-dark",
+        "document-upload-progress-desktop-light",
+        "document-upload-progress-mobile-dark",
+        "document-upload-progress-mobile-light",
+        "document-upload-refusals-desktop-dark",
+        "document-upload-refusals-desktop-light",
+        "document-upload-refusals-mobile-dark",
+        "document-upload-refusals-mobile-light",
+        "matter-delete-desktop-dark",
+        "matter-delete-desktop-light",
+        "matter-delete-mobile-dark",
+        "matter-delete-mobile-light",
+        "matter-documents-empty-desktop-dark",
+        "matter-documents-empty-desktop-light",
+        "matter-documents-empty-mobile-dark",
+        "matter-documents-empty-mobile-light",
+        "matter-documents-ocr-desktop-dark",
+        "matter-documents-ocr-desktop-light",
+        "matter-documents-ocr-mobile-dark",
+        "matter-documents-ocr-mobile-light",
+        "matter-documents-processing-desktop-dark",
+        "matter-documents-processing-desktop-light",
+        "matter-documents-processing-mobile-dark",
+        "matter-documents-processing-mobile-light",
+        "matter-instructions-edit-desktop-dark",
+        "matter-instructions-edit-desktop-light",
+        "matter-instructions-edit-mobile-dark",
+        "matter-instructions-edit-mobile-light",
+        "matter-members-desktop-dark",
+        "matter-members-desktop-light",
+        "matter-members-mobile-dark",
+        "matter-members-mobile-light",
+        "matter-owner-desktop-dark",
+        "matter-owner-desktop-light",
+        "matter-personal-desktop-dark",
+        "matter-personal-desktop-light",
+        "matter-personal-mobile-dark",
+        "matter-personal-mobile-light",
+        "matter-viewer-desktop-dark",
+        "matter-viewer-desktop-light"
       ]
     }
   ]
