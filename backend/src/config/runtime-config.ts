@@ -190,9 +190,39 @@ const documentsSchema = z.object({
     .min(1)
     .max(65535)
     .default(32768),
+  // The LibreOffice conversion sandbox lives on the isolated sandbox network
+  // next to clamd; the address is infrastructure wiring, never user-facing
+  // or logged.
+  LIBREOFFICE_SANDBOX_HOST: z.string().min(1).default('libreoffice-sandbox'),
+  LIBREOFFICE_SANDBOX_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .default(8080),
+  // The wrapper kill timeout the sandbox is deployed with (spec §3.5
+  // invariant): the client timeout below must strictly exceed it so the
+  // wrapper always answers first and a killed conversion arrives as the
+  // distinct timeout outcome rather than a client abort.
+  LIBREOFFICE_KILL_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(600000)
+    .default(120000),
+  LIBREOFFICE_CLIENT_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(600000)
+    .default(150000),
 });
 function readDocuments(env: Record<string, string | undefined>) {
   const values = read(documentsSchema, env);
+  if (
+    values.LIBREOFFICE_CLIENT_TIMEOUT_MS <= values.LIBREOFFICE_KILL_TIMEOUT_MS
+  )
+    throw new RuntimeConfigurationError(['LIBREOFFICE_CLIENT_TIMEOUT_MS']);
   return {
     reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
     clamdHost: values.CLAMD_HOST,
@@ -205,6 +235,10 @@ function readDocuments(env: Record<string, string | undefined>) {
       maxMegapixels: values.DOCUMENT_IMAGE_MAX_MEGAPIXELS,
       maxDimensionPixels: values.DOCUMENT_IMAGE_MAX_DIMENSION_PIXELS,
     },
+    libreofficeHost: values.LIBREOFFICE_SANDBOX_HOST,
+    libreofficePort: values.LIBREOFFICE_SANDBOX_PORT,
+    libreofficeKillTimeoutMs: values.LIBREOFFICE_KILL_TIMEOUT_MS,
+    libreofficeClientTimeoutMs: values.LIBREOFFICE_CLIENT_TIMEOUT_MS,
   };
 }
 function readDispatcher(env: Record<string, string | undefined>) {

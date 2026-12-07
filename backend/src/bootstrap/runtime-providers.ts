@@ -26,7 +26,11 @@ import {
   DocumentReconcileService,
 } from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
-import { Img2pdfImageConverter } from '../modules/documents/pipeline/convert-stage.js';
+import {
+  Img2pdfImageConverter,
+  SandboxDocConverter,
+} from '../modules/documents/pipeline/convert-stage.js';
+import { LibreOfficeClient } from '../modules/documents/pipeline/libreoffice-client.js';
 import { ClamdClient } from '../modules/documents/pipeline/clamd-client.js';
 import {
   EncryptedObjectStorage,
@@ -146,6 +150,14 @@ export function runtimeProviders(
               runnerPath: config.documents.img2pdfRunner,
               timeoutMs: config.documents.imageConversionTimeoutMs,
             }),
+            docConverter: new SandboxDocConverter(
+              new LibreOfficeClient({
+                host: config.documents.libreofficeHost,
+                port: config.documents.libreofficePort,
+                killTimeoutMs: config.documents.libreofficeKillTimeoutMs,
+                clientTimeoutMs: config.documents.libreofficeClientTimeoutMs,
+              }),
+            ),
             imageLimits: config.documents.imageLimits,
             imageDefaultDpi: config.documents.imageDefaultDpi,
           });

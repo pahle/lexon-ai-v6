@@ -353,6 +353,10 @@ services:
       # The compose service is named clamav; the backend default (clamd)
       # never resolves here. Scan convergence hangs without this.
       CLAMD_HOST: ${CLAMD_HOST:-clamav}
+      # The sandbox timeouts must move together: the client timeout strictly
+      # exceeding the wrapper kill timeout is a startup-checked invariant.
+      LIBREOFFICE_KILL_TIMEOUT_MS: ${LIBREOFFICE_SANDBOX_KILL_TIMEOUT_MS:-120000}
+      LIBREOFFICE_CLIENT_TIMEOUT_MS: ${LIBREOFFICE_CLIENT_TIMEOUT_MS:-150000}
     networks: [core, sandbox]
     depends_on:
       <<: *runtime-dependencies

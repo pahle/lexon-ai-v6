@@ -470,6 +470,13 @@
       "when": 1793438400066,
       "tag": "0066_document_accepted_types",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1793808000067,
+      "tag": "0067_document_activation_durability",
+      "breakpoints": true
     }
   ]
 }
