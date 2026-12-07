@@ -5,8 +5,10 @@
 // axe scans of the documents card, upload dialog, and viewer. No route
 // fixtures anywhere — the document pipeline runs for real against clamd,
 // SeaweedFS, and the document worker.
+import { execFile } from 'node:child_process';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { containerId, descriptor, docker } from './runtime-support.js';
@@ -169,22 +171,86 @@ function imageOnlyPdf(
  * test; the conversion path itself still runs through the production sandbox
  * API. The fixture never lives in the repository as opaque binary data. */
 async function legacyDocFixture(text: string): Promise<Buffer> {
-  const docxPath = await fixtureFile(
-    'legacy-input.docx',
-    await minimalDocx(text),
-  );
-  const outputPath = '/tmp/lexon-e2e-fixtures/legacy-generated.doc';
+  const docxBytes = await minimalDocx(text);
+  await mkdir('/tmp/lexon-e2e-fixtures', { recursive: true });
+  const token = randomUUID();
+  const inputName = `legacy-input-${token}.docx`;
+  const outputName = `legacy-input-${token}.doc`;
   const sandbox = await containerId('libreoffice-sandbox');
-  await docker(['cp', docxPath, `${sandbox}:/work/legacy-input.docx`]);
+  // Docker refuses `cp` into a read-only rootfs even when /work itself is a
+  // writable tmpfs. The input is tiny, so write it through the sandbox shell
+  // as base64 instead; reading the generated result out through the shell is allowed.
   await docker([
     'exec',
     sandbox,
     'sh',
     '-c',
-    'rm -f /work/legacy-input.doc && soffice --headless --convert-to doc --outdir /work /work/legacy-input.docx >/dev/null 2>&1',
+    `echo '${docxBytes.toString('base64')}' | base64 -d > /work/${inputName}`,
   ]);
-  await docker(['cp', `${sandbox}:/work/legacy-input.doc`, outputPath]);
-  const bytes = await readFile(outputPath);
+  // Give fixture generation its own isolated LibreOffice profile and a
+  // fixture-generation timeout. The shared docker helper intentionally has a
+  // short bounded exec for container assertions; using it here races the
+  // first-run profile creation and can copy a transient output before the
+  // conversion finishes. This is still the real pinned LibreOffice binary in
+  // the real sandbox container, just invoked with an appropriate timeout.
+  const profileName = `legacy-profile-${token}`;
+  await promisify(execFile)(
+    'docker',
+    [
+      'exec',
+      sandbox,
+      'sh',
+      '-c',
+      `rm -rf /work/${outputName} /work/${profileName} && soffice --headless --norestore -env:UserInstallation=file:///work/${profileName} --convert-to doc --outdir /work /work/${inputName}`,
+    ],
+    { timeout: 180_000, maxBuffer: 1024 * 1024 },
+  );
+  // The soffice launcher can return after handing conversion to its child.
+  // Wait for a non-empty output whose size is stable and for the conversion
+  // processes to exit; copying merely on first sight of the output races the
+  // final rename/flush inside LibreOffice.
+  const statSize = async () =>
+    Number(
+      (await docker([
+        'exec',
+        sandbox,
+        'sh',
+        '-c',
+        `stat -c %s /work/${outputName} 2>/dev/null || echo 0`,
+      ]).catch(() => '0')) || 0,
+    );
+  const conversionRunning = async () =>
+    Boolean(
+      await docker([
+        'exec',
+        sandbox,
+        'sh',
+        '-c',
+        "ps aux | grep -E '[s]office|[o]osplash'",
+      ]).catch(() => ''),
+    );
+  let settled = false;
+  const deadline = Date.now() + 45_000;
+  while (!settled && Date.now() < deadline) {
+    const first = await statSize();
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    settled =
+      first > 0 && first === (await statSize()) && !(await conversionRunning());
+    if (!settled) await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  if (!settled)
+    throw new Error('LibreOffice did not finish the legacy .doc fixture');
+  // Docker cp copies through the container rootfs and cannot see the /work
+  // tmpfs mount at all (its "missing file" error is a mount-visibility lie).
+  // The fixture is small, so read it through the sandbox shell as base64.
+  const encoded = await docker([
+    'exec',
+    sandbox,
+    'sh',
+    '-c',
+    `base64 /work/${outputName}`,
+  ]);
+  const bytes = Buffer.from(encoded, 'base64');
   if (bytes.length < 512 || bytes[0] !== 0xd0 || bytes[1] !== 0xcf)
     throw new Error('LibreOffice did not produce an OLE .doc fixture');
   return bytes;
@@ -200,23 +266,45 @@ function sha256(bytes: Buffer): string {
  * without adding a test-only parser dependency or crossing the frontend
  * package boundary. */
 async function pdfText(bytes: Buffer): Promise<string> {
-  const host = '/tmp/lexon-e2e-fixtures/text-proof.pdf';
-  await writeFile(host, bytes);
   const worker = await containerId('document-worker');
-  const guest = '/tmp/lexon-text-proof.pdf';
-  await docker(['cp', host, `${worker}:${guest}`]);
-  try {
-    const text = await docker([
-      'exec',
-      worker,
-      '/opt/lexon/ocr-venv/bin/python3',
-      '-c',
-      "import sys;from pdfminer.high_level import extract_text;sys.stdout.write(extract_text('/tmp/lexon-text-proof.pdf'))",
-    ]);
-    return text.replace(/\s+/g, ' ');
-  } finally {
-    await docker(['exec', worker, 'rm', '-f', guest]).catch(() => '');
-  }
+  const guest = `/tmp/lexon-text-proof-${randomUUID()}.pdf`;
+  // document-worker is read-only, so docker cp cannot write even into its
+  // /tmp tmpfs. Stream the bytes to python stdin instead; pdfminer requires a
+  // seekable file, which the Python snippet creates inside the container.
+  return await new Promise<string>((resolve, reject) => {
+    const child = execFile(
+      'docker',
+      [
+        'exec',
+        '-i',
+        worker,
+        'python3',
+        '-c',
+        `import sys,os
+from pdfminer.high_level import extract_text
+data=sys.stdin.buffer.read()
+path=${JSON.stringify(guest)}
+open(path,'wb').write(data)
+try:
+ sys.stdout.write(extract_text(path))
+finally:
+ os.unlink(path)`,
+      ],
+      { timeout: 30_000, maxBuffer: 4 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(
+            new Error(
+              `pdfminer text proof failed: ${stderr.trim() || error.message}`,
+            ),
+          );
+          return;
+        }
+        resolve(stdout);
+      },
+    );
+    child.stdin!.end(bytes);
+  });
 }
 
 type WireDocument = {

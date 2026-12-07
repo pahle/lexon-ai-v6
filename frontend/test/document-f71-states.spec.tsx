@@ -266,6 +266,58 @@ it('renders the OCR failed row with an editor retry action', async () => {
   );
 });
 
+it('renders the mobile OCR failed row with the editor retry action', async () => {
+  // DataTable switches below 640px from its own ResizeObserver measurement.
+  // jsdom has no layout engine, so the test supplies exactly that measured
+  // width; the row markup and retry wiring are then the real product paths.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly #callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.#callback = callback;
+      }
+      observe(target: Element) {
+        this.#callback(
+          [
+            {
+              target,
+              contentRect: { width: 390, height: 844 },
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const doc = makeDocument(version({ ocrState: 'failed' }));
+    const { view, client } = await renderCard(doc, 'editor');
+    await settleUntil(
+      () =>
+        view.container.querySelector('[data-slot="data-mobile-row"]') !== null,
+    );
+    const row = view.container.querySelector(
+      '[data-slot="data-mobile-row"] [data-ocr-failed]',
+    );
+    expect(row, 'mobile failed marker renders').toBeTruthy();
+    const retry = [...row!.querySelectorAll('button')].find((el) =>
+      el.textContent?.includes('Retry OCR'),
+    );
+    expect(
+      retry,
+      'mobile editor sees the inline Retry OCR action',
+    ).toBeTruthy();
+    retry!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+    expect(vi.mocked(client.retryOcr).mock.calls.length).toBe(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('renders the OCR failed row without a retry action for viewers', async () => {
   const { view } = await renderCard(
     makeDocument(version({ ocrState: 'failed' })),

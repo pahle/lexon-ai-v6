@@ -191,7 +191,7 @@ export function enrichmentStatus({
             {' · '}
             <button
               type="button"
-              className="text-primary hover:underline"
+              className="text-foreground underline underline-offset-2"
               onClick={(event) => {
                 event.stopPropagation();
                 onRetryOcr();
@@ -239,7 +239,7 @@ export function enrichmentStatus({
             {' · '}
             <button
               type="button"
-              className="text-primary hover:underline"
+              className="text-foreground underline underline-offset-2"
               onClick={(event) => {
                 event.stopPropagation();
                 onRetryPreview();

@@ -1,5 +1,5 @@
-// F7 task 15 — the 14 document capture states (56 planned ids in the F4.1
-// visual index). Real auth/org/shell; deterministic document payloads by
+// F7 task 15 + F7.1 task 16 — the document capture states in the F4.1
+// visual index. Real auth/org/shell; deterministic document payloads by
 // route interception — processing states are transient in a live pipeline,
 // so captures must drive them by fixture exactly like the F6 matters set.
 // The PDF viewer canvas is real: the content route fixture serves valid
@@ -618,7 +618,8 @@ test('F7 document capture states — card, upload, viewer', async ({
     open: async () => {
       env.state = 'processing';
       await openMatter();
-      await expect(page.getByText('Bukti transfer bank.pdf')).toBeVisible();
+      await expect(page.getByText('Surat pernyataan 2009.doc')).toBeVisible();
+      await expect(page.getByText('Converting')).toBeVisible();
     },
   });
 
@@ -1092,24 +1093,28 @@ test('F7 document capture states — card, upload, viewer', async ({
         page,
         `matter-documents-${state}-mobile-${theme}-app`,
       );
-      // Prototype side, same scroll framing.
-      const proto = await page.context().newPage();
-      await proto.setViewportSize({ width: 390, height: 844 });
-      await proto.goto(
-        `${pathToFileURL(prototypeHtml).href}?shot=1&m=1${theme === 'dark' ? '&theme=dark' : ''}#matter-documents-${state}`,
-      );
-      await proto.evaluate(() => document.fonts.ready);
-      await proto.waitForTimeout(400);
-      await proto
-        .getByText('Documents', { exact: false })
-        .first()
-        .evaluate((el) => el.scrollIntoView({ block: 'start' }))
-        .catch(() => undefined);
-      await captureSupplementaryShot(
-        proto,
-        `matter-documents-${state}-mobile-${theme}-prototype`,
-      );
-      await proto.close();
+      // Prototype side, same scroll framing. A remote Linux browser cannot
+      // resolve the host file: URL; the authoritative Linux prototype pairs
+      // are the sheets visual-compare-prototype.mjs writes after this test.
+      if (!process.env.PW_TEST_CONNECT_WS_ENDPOINT) {
+        const proto = await page.context().newPage();
+        await proto.setViewportSize({ width: 390, height: 844 });
+        await proto.goto(
+          `${pathToFileURL(prototypeHtml).href}?shot=1&m=1${theme === 'dark' ? '&theme=dark' : ''}#matter-documents-${state}`,
+        );
+        await proto.evaluate(() => document.fonts.ready);
+        await proto.waitForTimeout(400);
+        await proto
+          .getByText('Documents', { exact: false })
+          .first()
+          .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+          .catch(() => undefined);
+        await captureSupplementaryShot(
+          proto,
+          `matter-documents-${state}-mobile-${theme}-prototype`,
+        );
+        await proto.close();
+      }
     }
   }
 });

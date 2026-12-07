@@ -374,6 +374,16 @@ export const DocumentsCard: FC<{
               ? (enrichmentStatus({
                   version: row.currentVersion,
                   canMutate,
+                  onRetryOcr: () => {
+                    void client
+                      .retryOcr(projectId, row.id, row.currentVersion!.id)
+                      .then(invalidate);
+                  },
+                  onRetryPreview: () => {
+                    void client
+                      .retryPreview(projectId, row.id, row.currentVersion!.id)
+                      .then(invalidate);
+                  },
                 }) ?? (
                   <DocumentStatus
                     status={row.currentVersion.status}
