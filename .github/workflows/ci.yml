@@ -36,7 +36,7 @@ jobs:
       mutation_contracts: ${{ steps.classify.outputs.mutation_contracts }}
       mutation_indicator: ${{ steps.classify.outputs.mutation_indicator }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: List the changed files
         if: github.event_name == 'pull_request'
         env:
@@ -67,11 +67,11 @@ jobs:
       # read docs) and skip the code gates.
       LEXON_RUN_ALL: ${{ needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true' }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 10.33.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24.22.1
           cache: pnpm
@@ -158,13 +158,13 @@ jobs:
       - name: Docs-only change, E2E not needed
         if: env.LEXON_RUN_E2E != 'true'
         run: echo "Docs-only change. The Compose E2E shard has nothing to run."
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         if: env.LEXON_RUN_E2E == 'true'
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         if: env.LEXON_RUN_E2E == 'true'
         with:
           version: 10.33.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         if: env.LEXON_RUN_E2E == 'true'
         with:
           node-version: 24.22.1
@@ -217,7 +217,7 @@ jobs:
           fi
       - name: Upload compose service logs
         if: failure() && env.LEXON_RUN_E2E == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: compose-logs-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: test-results/compose-logs.txt
@@ -225,7 +225,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload Playwright blob report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: blob-${{ github.run_id }}-${{ matrix.shard }}
           path: blob-report
@@ -233,7 +233,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload F4 chat preview captures
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: f4-chat-preview-${{ github.sha }}-shard-${{ matrix.shard }}
           path: |
@@ -255,7 +255,7 @@ jobs:
         run: node scripts/visual-compare-prototype.mjs --pending --ids "${{ steps.visual-pending.outputs.ids }}" --capture-dir docs/references/F4.1-visual/review --out-dir docs/references/F4.1-visual/pending-compare
       - name: Upload pending visual captures
         if: always() && steps.visual-pending.outputs.ids != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visual-pending-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: |
@@ -268,7 +268,7 @@ jobs:
           if-no-files-found: error
       - name: Upload visual compare sheets
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visual-compare-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: |
@@ -284,7 +284,7 @@ jobs:
           find . -type f -newer "$GITHUB_WORKSPACE/.cache/shard-start" -print0 | xargs -0 -r cp --parents -t "$GITHUB_WORKSPACE/.cache/shard-visual"
       - name: Upload F4.1 Linux visual set
         if: always() && github.event_name == 'workflow_dispatch' && inputs.visual_mode != 'compare'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: f4.1-visual-${{ inputs.visual_mode }}-${{ github.sha }}-shard-${{ matrix.shard }}
           # Only the files this shard wrote, under one root: shards never overlap.
@@ -293,7 +293,7 @@ jobs:
           if-no-files-found: ignore
       - name: Sanitized test artifacts
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lexon-e2e-results-${{ github.run_id }}-shard-${{ matrix.shard }}
           path: test-results/
@@ -307,16 +307,16 @@ jobs:
     env:
       CI: true
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 10.33.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: blob-*
           path: blob
@@ -328,7 +328,7 @@ jobs:
         run: |
           pending_count="$(node -e 'const { readFileSync } = require("node:fs"); process.stdout.write(String((JSON.parse(readFileSync("docs/references/F4.1-visual/index.json", "utf8")).pending ?? []).length))')"
           printf 'count=%s\n' "$pending_count" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: steps.pending.outputs.count != '0'
         with:
           pattern: visual-pending-${{ github.run_id }}-shard-*
@@ -340,7 +340,7 @@ jobs:
         run: node scripts/test/verify-pending-captures.mjs --shards-dir pending-shards
       - name: Upload merged Playwright report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report-${{ github.run_id }}
           path: playwright-report
@@ -354,11 +354,11 @@ jobs:
     env:
       CI: true
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 10.33.1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24.22.1
           cache: pnpm
@@ -383,7 +383,7 @@ jobs:
         if: inputs.visual_mode == 'capture'
         run: |
           node -e 'const { mkdirSync, writeFileSync } = require("node:fs"); mkdirSync(".cache/f4.1-visual", { recursive: true }); writeFileSync(".cache/f4.1-visual/start-epoch-ms.txt", `${Date.now()}\n`);'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: f4.1-visual-${{ inputs.visual_mode }}-${{ github.sha }}-shard-*
           path: .cache/shard-in
@@ -409,7 +409,7 @@ jobs:
         run: node scripts/test/write-visual-baseline-manifest.mjs --set F4.1-visual
       - name: Upload F4.1 Linux visual set
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: f4.1-visual-${{ inputs.visual_mode }}-${{ github.sha }}
           path: |

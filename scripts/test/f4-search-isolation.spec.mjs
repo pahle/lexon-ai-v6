@@ -104,7 +104,7 @@ test('the isolated search workflow captures automatic triggers and failure evide
   );
   assert.match(
     workflow,
-    /pnpm\/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1/u,
+    /pnpm\/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320/u,
   );
   assert.match(
     workflow,
@@ -142,7 +142,7 @@ test('evidence initializes immediately after checkout and before tool setup', ()
     'run: node scripts/test/prepare-f4-search-evidence.mjs',
   );
   const pnpmSetupIndex = workflow.indexOf(
-    'uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1',
+    'uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320',
   );
   const nodeSetupIndex = workflow.indexOf(
     'uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38',
