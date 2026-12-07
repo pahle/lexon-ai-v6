@@ -78,3 +78,33 @@ PYTHONPATH=evals/ocr_measure python3 -m unittest \
   evals/ocr_measure/test_ocr_metrics.py \
   evals/ocr_measure/test_fixture_corpus.py
 ```
+
+## Realistic 50 MiB worst-case scan fixture
+
+`generate_bitonal_scan_pdf.py` builds the 500-page 300-DPI scan used for the
+post-task-10b realistic worst-case envelope row. It is a standalone script
+inside the production document-worker python closure, not part of the
+`ocr-measure.ts` envelope runner, because the batched worst case is measured
+through the real Compose document-worker lane (see
+`docs/references/F7.1-ocr-measurements.md` §6):
+
+```sh
+docker run --rm \
+  -v "$PWD/evals/ocr-fixtures:/probe:ro" \
+  -v "$PWD/evals/ocr_measure/generate_bitonal_scan_pdf.py:/gen.py:ro" \
+  -v /tmp/t15-worstcase-50mb:/out \
+  --entrypoint /opt/lexon/ocr-venv/bin/python \
+  <document-worker-image> /gen.py /probe /out/input-500.pdf 40000 /out/generation.json 500
+```
+
+At 300 DPI a dense-text grayscale or color JPEG scan cannot reach the 50 MiB
+upload limit at any quality (even a noise-free q30 page exceeds 300 KB, which
+is over 150 MB at 500 pages), so the realistic compression shape at the limit
+is bitonal CCITT Group 4 — the dominant real-world format for scanned text
+and legal documents. The script renders dense statutory text, degrades it
+with per-page sensor noise, skew, blur, and dust/paper specks, binarizes at a
+fixed scanner-style threshold, and assembles CCITT Group 4 image streams
+losslessly through img2pdf. The speck count parameter scales the compressed
+page size; 40,000 nominal specks/page lands the 500-page input just under the
+52,428,800-byte limit. Generated inputs are measurement artifacts and are
+never committed.
