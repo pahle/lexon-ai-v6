@@ -247,8 +247,10 @@ if (command === 'up') {
         [
           resolve(root, 'node_modules/@playwright/test/cli.js'),
           'test',
-          '--project',
-          'brand-visual',
+          // Playwright's --project option is variadic when separated from its
+          // value; without `=` it consumes the following spec path as another
+          // project selector and the capture never starts.
+          '--project=brand-visual',
           '--output',
           resolve(stackDirectory, `pw-${group}`),
           `backend/test/e2e/brand-visual-${group}.spec.ts`,

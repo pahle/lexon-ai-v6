@@ -1,5 +1,5 @@
-// F7 task 15 — the 14 document capture states (56 planned ids in the F4.1
-// visual index). Real auth/org/shell; deterministic document payloads by
+// F7 task 15 + F7.1 task 16 — the document capture states in the F4.1
+// visual index. Real auth/org/shell; deterministic document payloads by
 // route interception — processing states are transient in a live pipeline,
 // so captures must drive them by fixture exactly like the F6 matters set.
 // The PDF viewer canvas is real: the content route fixture serves valid
@@ -33,9 +33,16 @@ const DOC2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd02';
 const DOCX1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddd03';
 const VER1 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01';
 const VER2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee02';
-// The low-text state captures a divergent document explicitly: its detail
-// payload advertises the low-text pages its content bytes actually carry.
+// r20 repurposes the former low-text capture as the terminal not-read
+// state; DOCLOW's detail payload carries the failed/over-limit OCR fields.
 const DOCLOW = 'dddddddd-dddd-4ddd-8ddd-dddddddddd04';
+// F7.1 task 16 / r20 ids: OCR running and low-confidence viewers, the
+// single-image viewer, the ready DOCX rendition, and the preparing panel.
+const DOCSCAN = 'dddddddd-dddd-4ddd-8ddd-dddddddddd05';
+const DOCLOWCONF = 'dddddddd-dddd-4ddd-8ddd-dddddddddd06';
+const DOCIMAGE = 'dddddddd-dddd-4ddd-8ddd-dddddddddd07';
+const DOCDOCXREADY = 'dddddddd-dddd-4ddd-8ddd-dddddddddd08';
+const DOCPREPARING = 'dddddddd-dddd-4ddd-8ddd-dddddddddd09';
 
 /** Valid n-page PDF built from per-page text lines. The default — a full
  * first page and a nearly empty second — serves the plain viewer; the
@@ -155,36 +162,151 @@ function listPayload(state: string) {
     case 'empty':
       return [];
     case 'processing':
+      // r20's changed processing composition: the widened pipeline now
+      // demonstrates Converting for a legacy DOC alongside scanning,
+      // extraction, and one already-ready row.
       return [
         documentRow({
+          displayName: 'Surat pernyataan 2009.doc',
           currentVersion: versionRow({
-            status: 'scanning',
-            stage: null,
+            mediaType: 'application/msword',
+            sizeBytes: 192_512,
+            status: 'converting',
+            stage: 'convert',
             pageCount: null,
           }),
         }),
         documentRow({
           id: DOC2,
-          displayName: 'Bukti transfer bank.pdf',
+          displayName: 'Akta Pendirian PT Sinar Abadi.docx',
           currentVersion: versionRow({
-            id: VER2,
-            status: 'extracting',
+            mediaType:
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            sizeBytes: 319_488,
+            status: 'scanning',
             stage: null,
             pageCount: null,
           }),
+          uploadedByUserId: andi.userId,
+          uploadedByName: andi.name,
         }),
         documentRow({
           id: DOCX1,
-          displayName: 'Kwitansi palsu.pdf',
+          displayName: 'Surat kuasa khusus.pdf',
           currentVersion: versionRow({
-            status: 'failed',
-            stage: null,
-            reasonCode: 'invalid_pdf',
+            sizeBytes: 655_360,
+            status: 'extracting',
+            stage: 'extract',
             pageCount: null,
           }),
+          uploadedByUserId: andi.userId,
+          uploadedByName: andi.name,
         }),
-        ready2,
+        documentRow({
+          displayName: 'Perjanjian Jual Beli Tanah.pdf',
+          currentVersion: versionRow({
+            id: VER2,
+            versionNumber: 2,
+            sizeBytes: 4_400_000,
+          }),
+          uploadedByUserId: andi.userId,
+          uploadedByName: andi.name,
+        }),
       ];
+    case 'ocr': {
+      // r20's mixed enrichment list, with wire values exactly as the API
+      // carries them. Names/media types/sizes mirror the prototype drawing;
+      // the enrichment counters are what the status cells render.
+      const enrichment = (
+        id: string,
+        displayName: string,
+        mediaType: string,
+        sizeBytes: number,
+        uploadedBy: typeof dewi,
+        versionOverrides: Record<string, unknown>,
+      ) =>
+        documentRow({
+          id,
+          displayName,
+          currentVersion: versionRow({
+            mediaType,
+            sizeBytes,
+            ...versionOverrides,
+          }),
+          uploadedByUserId: uploadedBy.userId,
+          uploadedByName: uploadedBy.name,
+        });
+      return [
+        enrichment(
+          DOCSCAN,
+          'Putusan PN Jkt 2019.pdf',
+          'application/pdf',
+          7_128_000,
+          andi,
+          {
+            pageCount: 20,
+            ocrState: 'running',
+            ocrPagesDone: 7,
+            ocrPagesTotal: 20,
+          },
+        ),
+        enrichment(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddd0a',
+          'Surat pernyataan 2011.doc',
+          'application/msword',
+          1_990_000,
+          andi,
+          {
+            pageCount: 3,
+            ocrState: 'waiting_capacity',
+            ocrPagesTotal: 3,
+          },
+        ),
+        enrichment(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddd0b',
+          'Akta kompilasi 2009.tif',
+          'image/tiff',
+          50_400_000,
+          andi,
+          {
+            pageCount: 640,
+            ocrState: 'done_partial',
+            ocrPagesDone: 500,
+            ocrPagesTotal: 500,
+            ocrPageLimitTotal: 140,
+            ocrArtifactAvailable: true,
+          },
+        ),
+        enrichment(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddd0c',
+          'KTP Direksi scan.png',
+          'image/png',
+          2_510_000,
+          andi,
+          {
+            pageCount: 1,
+            ocrState: 'done',
+            ocrPagesDone: 1,
+            ocrPagesTotal: 1,
+            ocrLowConfidencePages: [1],
+            ocrArtifactAvailable: true,
+          },
+        ),
+        enrichment(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddd0d',
+          'Foto lokasi sengketa.jpg',
+          'image/jpeg',
+          3_250_000,
+          andi,
+          {
+            pageCount: 1,
+            ocrState: 'failed',
+            ocrPagesDone: 0,
+            ocrPagesTotal: 1,
+          },
+        ),
+      ];
+    }
     case 'ready':
       return [ready1, ready2];
     default:
@@ -197,11 +319,30 @@ function listPayload(state: string) {
  * AFTER the matter fixtures so it wins route order for document paths. */
 async function installDocumentFixtures(page: Page, getState: () => string) {
   const pdf = capturePdf();
-  const lowTextPdf = capturePdf([
-    'Perjanjian ini mengikat para pihak sejak ditandatangani.',
-    'x',
-    'y',
-  ]);
+  const lowTextPdf = capturePdf(
+    Array.from(
+      { length: 14 },
+      (_, index) => `Halaman ${index + 1} perjanjian jual beli tanah.`,
+    ),
+  );
+  // The wire page counts and the bytes must agree: pdfjs takes its toolbar
+  // count from the served document, so the r20 captures serve honestly
+  // paginated PDFs even though every page's text is fixture-simple.
+  const manyPagePdf = (count: number) =>
+    capturePdf(
+      Array.from(
+        { length: count },
+        (_, index) => `Halaman ${index + 1} dokumen pemindaian.`,
+      ),
+    );
+  const contentPdf = (path: string) => {
+    if (path.includes(DOCLOW)) return lowTextPdf;
+    if (path.includes(DOCSCAN)) return manyPagePdf(20);
+    if (path.includes(DOCLOWCONF)) return manyPagePdf(12);
+    if (path.includes(DOCDOCXREADY)) return manyPagePdf(6);
+    if (path.includes(DOCIMAGE)) return manyPagePdf(1);
+    return pdf;
+  };
   await page.route(
     /\/api\/projects\/[0-9a-f-]{36}\/documents/,
     async (route: Route) => {
@@ -219,7 +360,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
       // Content bytes — range-aware so pdfjs fetches exactly like the
       // production endpoint.
       if (method === 'GET' && /\/content$/.test(path)) {
-        const bytes = path.includes(DOCLOW) ? lowTextPdf : pdf;
+        const bytes = contentPdf(path);
         const range = /bytes=(\d+)-(\d*)/.exec(
           request.headers()['range'] ?? '',
         );
@@ -293,8 +434,86 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
               currentVersion: versionRow({
                 id: VER2,
                 versionNumber: 2,
-                pageCount: 3,
-                lowTextPages: [2, 3],
+                pageCount: 14,
+                ocrState: 'failed',
+                ocrPagesDone: 0,
+                ocrPagesTotal: 1,
+                ocrPageLimitTotal: 2,
+              }),
+            }),
+          );
+        if (id === DOCSCAN)
+          return json(
+            200,
+            documentRow({
+              id: DOCSCAN,
+              displayName: 'Putusan PN Jakarta 2019 — scan.pdf',
+              currentVersion: versionRow({
+                pageCount: 20,
+                ocrState: 'running',
+                ocrPagesDone: 7,
+                ocrPagesTotal: 20,
+              }),
+            }),
+          );
+        if (id === DOCLOWCONF)
+          return json(
+            200,
+            documentRow({
+              id: DOCLOWCONF,
+              displayName: 'Akta jual beli 2009.tif',
+              currentVersion: versionRow({
+                mediaType: 'image/tiff',
+                pageCount: 12,
+                ocrState: 'done',
+                ocrPagesDone: 12,
+                ocrPagesTotal: 12,
+                ocrLowConfidencePages: [4, 7],
+                ocrArtifactAvailable: true,
+              }),
+            }),
+          );
+        if (id === DOCIMAGE)
+          return json(
+            200,
+            documentRow({
+              id: DOCIMAGE,
+              displayName: 'Foto lokasi sengketa.jpg',
+              currentVersion: versionRow({
+                mediaType: 'image/jpeg',
+                pageCount: 1,
+                ocrState: 'done',
+                ocrPagesDone: 1,
+                ocrPagesTotal: 1,
+                ocrArtifactAvailable: true,
+              }),
+            }),
+          );
+        if (id === DOCDOCXREADY)
+          return json(
+            200,
+            documentRow({
+              id: DOCDOCXREADY,
+              displayName: 'Akta Pendirian PT Sinar Abadi.docx',
+              currentVersion: versionRow({
+                mediaType:
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                pageCount: 6,
+                previewState: 'ready',
+              }),
+            }),
+          );
+        if (id === DOCPREPARING)
+          return json(
+            200,
+            documentRow({
+              id: DOCPREPARING,
+              displayName: 'Rencana kerja sama.docx',
+              currentVersion: versionRow({
+                mediaType:
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                pageCount: null,
+                previewState: 'preparing',
               }),
             }),
           );
@@ -399,7 +618,8 @@ test('F7 document capture states — card, upload, viewer', async ({
     open: async () => {
       env.state = 'processing';
       await openMatter();
-      await expect(page.getByText('Bukti transfer bank.pdf')).toBeVisible();
+      await expect(page.getByText('Surat pernyataan 2009.doc')).toBeVisible();
+      await expect(page.getByText('Converting')).toBeVisible();
     },
   });
 
@@ -408,6 +628,111 @@ test('F7 document capture states — card, upload, viewer', async ({
       env.state = 'ready';
       await openMatter();
       await expect(page.getByText('Perjanjian kerja sama.pdf')).toBeVisible();
+    },
+  });
+
+  // r20's per-state scroll setup is part of the state definition: the
+  // Documents card frames at the top, exactly as the prototype's own
+  // matter-documents-ocr setup scrolls it into view.
+  const scrollDocumentsCard = async () => {
+    await page
+      .getByRole('heading', { name: /^Documents(\s+\d+)?$/ })
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  };
+
+  await captureBrandViews(page, 'matter-documents-ocr', {
+    open: async () => {
+      env.state = 'ocr';
+      await openMatter();
+      await expect(page.getByText('Putusan PN Jkt 2019.pdf')).toBeVisible();
+      await expect(page.getByText('Reading scanned pages')).toBeVisible();
+      await expect(page.getByText('7 of 20 pages')).toBeVisible();
+      await expect(page.getByText('Waiting for OCR capacity')).toBeVisible();
+      await expect(page.getByText('500 of 640 pages read')).toBeVisible();
+      await expect(page.getByText('Low confidence: page 1')).toBeVisible();
+      await expect(page.getByText('OCR failed')).toBeVisible();
+      // Editor authority is visible in every form factor: r20's failed row
+      // carries the inline Retry OCR action on desktop and mobile alike.
+      await expect(
+        page.getByRole('button', { name: 'Retry OCR' }),
+      ).toBeVisible();
+      await scrollDocumentsCard();
+    },
+  });
+
+  await captureBrandViews(page, 'document-pdf-ocr-running', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCSCAN}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.locator('[data-ocr-progress]')).toContainText(
+        'Reading scanned pages — 7 of 20.',
+      );
+    },
+  });
+
+  await captureBrandViews(page, 'document-pdf-ocr-low-confidence', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCLOWCONF}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.locator('[data-ocr-lowconf-notice]')).toContainText(
+        'Text on pages 4 and 7 was read with low confidence',
+      );
+      // r20 frames page 4: the notice names it and the page itself carries
+      // the citation-verification marker.
+      await page.getByLabel('Page number').fill('4');
+      await page.getByLabel('Page number').press('Enter');
+      await expect(page.locator('[data-lowconf-page]')).toContainText(
+        'Text on this page was read with low confidence',
+      );
+    },
+  });
+
+  await captureBrandViews(page, 'document-image-viewer', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCIMAGE}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.locator('[data-image-page]')).toBeVisible();
+      await expect(page.getByText('Single image')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'document-docx-preview', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCDOCXREADY}`);
+      await expect(page.locator('canvas').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.locator('[data-rendition-notice]')).toContainText(
+        'Preview rendition — layout may differ slightly from the original Word file',
+      );
+    },
+  });
+
+  await captureBrandViews(page, 'document-preview-preparing', {
+    open: async () => {
+      env.state = 'ready';
+      await page.goto(`${matterUrl(sinarId)}/documents/${DOCPREPARING}`);
+      await expect(page.locator('[data-preview-preparing]')).toBeVisible();
+      await expect(
+        page.getByText(
+          'Preparing the preview — the document is already ready',
+          {
+            exact: false,
+          },
+        ),
+      ).toBeVisible();
+      await expect(page.locator('canvas')).toHaveCount(0);
     },
   });
 
@@ -455,19 +780,19 @@ test('F7 document capture states — card, upload, viewer', async ({
   await captureBrandViews(page, 'document-pdf-low-text', {
     open: async () => {
       env.state = 'ready';
-      // Explicit fixture divergence: DOCLOW's detail payload advertises the
-      // low-text pages its content bytes honestly carry ([2, 3] — two
-      // near-empty pages in the served pdf), so the banner renders exactly
-      // as the product behaves for a scanned document.
+      // r20 repurposes this capture id as the terminal not-read state: one
+      // OCR failure plus two over-limit pages compose the exact safety copy,
+      // with the editor Retry OCR action in-frame.
       await page.goto(`${matterUrl(sinarId)}/documents/${DOCLOW}`);
       await expect(page.locator('canvas').first()).toBeVisible({
         timeout: 30_000,
       });
-      await expect(
-        page.getByText('No text on 2 pages of this document', {
-          exact: false,
-        }),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-ocr-notread]')).toContainText(
+        "3 scanned pages couldn't be read: OCR failed on 1 page and 2 are over the 500-page OCR limit",
+      );
+      await expect(page.getByRole('button', { name: 'Retry OCR' })).toBeVisible(
+        { timeout: 15_000 },
+      );
     },
   });
 
@@ -768,24 +1093,28 @@ test('F7 document capture states — card, upload, viewer', async ({
         page,
         `matter-documents-${state}-mobile-${theme}-app`,
       );
-      // Prototype side, same scroll framing.
-      const proto = await page.context().newPage();
-      await proto.setViewportSize({ width: 390, height: 844 });
-      await proto.goto(
-        `${pathToFileURL(prototypeHtml).href}?shot=1&m=1${theme === 'dark' ? '&theme=dark' : ''}#matter-documents-${state}`,
-      );
-      await proto.evaluate(() => document.fonts.ready);
-      await proto.waitForTimeout(400);
-      await proto
-        .getByText('Documents', { exact: false })
-        .first()
-        .evaluate((el) => el.scrollIntoView({ block: 'start' }))
-        .catch(() => undefined);
-      await captureSupplementaryShot(
-        proto,
-        `matter-documents-${state}-mobile-${theme}-prototype`,
-      );
-      await proto.close();
+      // Prototype side, same scroll framing. A remote Linux browser cannot
+      // resolve the host file: URL; the authoritative Linux prototype pairs
+      // are the sheets visual-compare-prototype.mjs writes after this test.
+      if (!process.env.PW_TEST_CONNECT_WS_ENDPOINT) {
+        const proto = await page.context().newPage();
+        await proto.setViewportSize({ width: 390, height: 844 });
+        await proto.goto(
+          `${pathToFileURL(prototypeHtml).href}?shot=1&m=1${theme === 'dark' ? '&theme=dark' : ''}#matter-documents-${state}`,
+        );
+        await proto.evaluate(() => document.fonts.ready);
+        await proto.waitForTimeout(400);
+        await proto
+          .getByText('Documents', { exact: false })
+          .first()
+          .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+          .catch(() => undefined);
+        await captureSupplementaryShot(
+          proto,
+          `matter-documents-${state}-mobile-${theme}-prototype`,
+        );
+        await proto.close();
+      }
     }
   }
 });

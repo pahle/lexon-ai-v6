@@ -266,6 +266,58 @@ it('renders the OCR failed row with an editor retry action', async () => {
   );
 });
 
+it('renders the mobile OCR failed row with the editor retry action', async () => {
+  // DataTable switches below 640px from its own ResizeObserver measurement.
+  // jsdom has no layout engine, so the test supplies exactly that measured
+  // width; the row markup and retry wiring are then the real product paths.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly #callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.#callback = callback;
+      }
+      observe(target: Element) {
+        this.#callback(
+          [
+            {
+              target,
+              contentRect: { width: 390, height: 844 },
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const doc = makeDocument(version({ ocrState: 'failed' }));
+    const { view, client } = await renderCard(doc, 'editor');
+    await settleUntil(
+      () =>
+        view.container.querySelector('[data-slot="data-mobile-row"]') !== null,
+    );
+    const row = view.container.querySelector(
+      '[data-slot="data-mobile-row"] [data-ocr-failed]',
+    );
+    expect(row, 'mobile failed marker renders').toBeTruthy();
+    const retry = [...row!.querySelectorAll('button')].find((el) =>
+      el.textContent?.includes('Retry OCR'),
+    );
+    expect(
+      retry,
+      'mobile editor sees the inline Retry OCR action',
+    ).toBeTruthy();
+    retry!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+    expect(vi.mocked(client.retryOcr).mock.calls.length).toBe(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('renders the OCR failed row without a retry action for viewers', async () => {
   const { view } = await renderCard(
     makeDocument(version({ ocrState: 'failed' })),
@@ -299,6 +351,57 @@ it('renders the preview-unavailable row with the retry action for editors', asyn
   retry!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await settle();
   expect(vi.mocked(client.retryPreview).mock.calls.length).toBe(1);
+});
+
+it('wraps the enrichment sub copy onto its own line per the r20 .docst structure', async () => {
+  // r20 `.docst` is inline-flex with flex-wrap and `.docsub` is flex-basis
+  // 100%: the sub copy drops below the label, which is why the compact copy
+  // reads fully inside the fixed 180px desktop status column. When the sub
+  // rides the label's line instead, the column clips it — the reviewer
+  // STOP (e) must-fix on matter-documents-ocr desktop. jsdom has no layout
+  // engine, so this pins the structural contract; the captures prove pixels.
+  const states: Array<[Partial<DocumentVersionSummary>, string]> = [
+    [
+      { ocrState: 'running', ocrPagesDone: 7, ocrPagesTotal: 20 },
+      '[data-ocr-running]',
+    ],
+    [{ ocrState: 'waiting_capacity', ocrPagesTotal: 3 }, '[data-ocr-waiting]'],
+    [{ ocrState: 'done', ocrLowConfidencePages: [1] }, '[data-ocr-lowconf]'],
+    [
+      {
+        ocrState: 'done_partial',
+        ocrPagesDone: 500,
+        ocrPagesTotal: 500,
+        ocrPageLimitTotal: 140,
+      },
+      '[data-ocr-partial]',
+    ],
+    [{ ocrState: 'failed' }, '[data-ocr-failed]'],
+    [
+      {
+        mediaType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        previewState: 'unavailable',
+      },
+      '[data-preview-unavailable]',
+    ],
+  ];
+  for (const [overrides, marker] of states) {
+    document.body.innerHTML = '';
+    const { view } = await renderCard(makeDocument(version(overrides)));
+    const row = view.container.querySelector(marker);
+    expect(row, `${marker} renders`).toBeTruthy();
+    expect(
+      row!.className,
+      `${marker} shell is a wrapping flex row (r20 .docst)`,
+    ).toContain('flex-wrap');
+    const spans = row!.querySelectorAll(':scope > span');
+    const subline = spans[spans.length - 1];
+    expect(
+      subline?.className ?? '',
+      `${marker} sub copy spans the full row width (r20 .docsub)`,
+    ).toContain('basis-full');
+  }
 });
 
 it('renders the r20 empty-state copy naming all accepted types', async () => {
