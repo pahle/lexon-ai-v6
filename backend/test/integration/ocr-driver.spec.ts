@@ -659,13 +659,19 @@ test.describe('F7.1 task 8 — OCR driver', () => {
     expect(run.result.classification).toBe('environmental');
     expect(run.result.detail).toBe('timeout');
     expect(elapsed).toBeLessThan(30000);
-    // the sleeper must really be dead
-    await expect(
-      execFileAsync('sh', ['-c', `pgrep -f sleeper.py`]).then(
+    // the sleeper must really be dead — poll briefly because a SIGKILLed
+    // child can still appear in the process table as an unreaped zombie for a
+    // few milliseconds after the runner observes the exit. pgrep is invoked
+    // directly so no wrapping shell carries the pattern in its own cmdline.
+    const sleeperAlive = async () =>
+      execFileAsync('pgrep', ['-f', 'sleeper.py']).then(
         () => true,
         () => false,
-      ),
-    ).resolves.toBe(false);
+      );
+    const deadline = Date.now() + 5000;
+    while ((await sleeperAlive()) && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await sleeperAlive()).toBe(false);
   });
 
   test(
