@@ -133,6 +133,32 @@ export class DocumentReconcileLane {
     return result.rows[0]?.document_cleanup_finish ?? false;
   }
 
+  /** F7.1 task 14: classifies a derived active object by its structural key
+   * parts. The SQL definer is the authorization choke point for this
+   * cross-tenant sweep; object bytes and keys never enter SQL. */
+  async derivedObjectState(input: {
+    orgId: string;
+    documentId: string;
+    versionId: string;
+    kind: string;
+    objectId: string;
+  }): Promise<'live' | 'retain' | 'orphan'> {
+    const client = await this.#connection();
+    const result = await client.query<{
+      document_derived_object_state: string;
+    }>('SELECT ops.document_derived_object_state($1,$2,$3,$4,$5)', [
+      input.orgId,
+      input.documentId,
+      input.versionId,
+      input.kind,
+      input.objectId,
+    ]);
+    const state = result.rows[0]?.document_derived_object_state;
+    if (state === 'live' || state === 'retain' || state === 'orphan')
+      return state;
+    return 'retain';
+  }
+
   async deleteTombstone(org: string, document: string): Promise<boolean> {
     const client = await this.#connection();
     const result = await client.query<{

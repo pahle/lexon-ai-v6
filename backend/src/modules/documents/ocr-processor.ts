@@ -14,6 +14,7 @@ import type {
 } from '../../infrastructure/storage/index.js';
 import type { OcrAllowance } from './ocr-allowance.js';
 import { OcrProgressThrottle } from './ocr-progress-throttle.js';
+import { getDocumentMetrics, DocumentMetrics } from './document-metrics.js';
 import { integrateOcrResult } from './pipeline/ocr-integrate.js';
 import type { OcrRunResult } from './pipeline/ocr-runner.js';
 
@@ -76,6 +77,7 @@ export interface OcrProcessorDeps {
   maxAttempts?: number;
   progressIntervalMs?: number;
   now?: () => number;
+  metrics?: DocumentMetrics;
 }
 
 export function ocrArtifactObjectKey(input: {
@@ -114,12 +116,14 @@ export class OcrProcessor {
   readonly #batchPages: number;
   readonly #progressIntervalMs: number;
   readonly #now: () => number;
+  readonly #metrics: DocumentMetrics;
 
   constructor(private readonly deps: OcrProcessorDeps) {
     this.#maxAttempts = deps.maxAttempts ?? 3;
     this.#batchPages = Math.max(1, deps.batchPages ?? 15);
     this.#progressIntervalMs = deps.progressIntervalMs ?? 2000;
     this.#now = deps.now ?? Date.now;
+    this.#metrics = deps.metrics ?? getDocumentMetrics();
   }
 
   async execute(job: JobEnvelope): Promise<CleanupOutcome> {
@@ -214,6 +218,9 @@ export class OcrProcessor {
     let latestCheckpointObjectId: string | null = null;
     let finalArtifact: Uint8Array | null = null;
     let integratedCount = selected.length - remaining.length;
+    let ocrDurationMs = 0;
+    let measuredPages = 0;
+    const measuredConfidences: number[] = [];
     const throttle = new OcrProgressThrottle({
       intervalMs: this.#progressIntervalMs,
       now: this.#now,
@@ -231,6 +238,7 @@ export class OcrProcessor {
       const checkpointObjectId = randomUUID();
       let checkpoint: Uint8Array | undefined;
       const completedBeforeBatch = integratedCount;
+      const batchStartedAt = this.#now();
       const run = this.deps.runner.run({
         writeInput: writeBatchInput,
         pages: batch,
@@ -252,6 +260,7 @@ export class OcrProcessor {
           ),
       });
       const result = await run;
+      ocrDurationMs += Math.max(0, this.#now() - batchStartedAt);
 
       if (result.outcome === 'failed') {
         await throttle.flush().catch(() => undefined);
@@ -295,6 +304,10 @@ export class OcrProcessor {
       );
       if (!integration.integrated) return 'complete';
       integratedCount += batch.length;
+      measuredPages += result.pages.length;
+      for (const page of result.pages)
+        if (typeof page.confidence === 'number')
+          measuredConfidences.push(page.confidence);
       latestCheckpointObjectId = checkpointObjectId;
       if (excluded.length > 0) finalArtifact = artifact;
       writeBatchInput = this.#checkpointWriter(
@@ -343,6 +356,11 @@ export class OcrProcessor {
     }
 
     await throttle.flush().catch(() => undefined);
+    this.#metrics.recordOcrRun({
+      pages: measuredPages,
+      durationMs: ocrDurationMs,
+      confidences: measuredConfidences,
+    });
     const finished = await this.#finish(
       orgId,
       versionId,

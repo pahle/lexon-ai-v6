@@ -87,6 +87,7 @@ export class QueueConsumer {
   readonly #timing: QueueConsumerTiming;
   readonly #queues: readonly string[];
   readonly #permitReferences?: StepPermitReferenceRepository;
+  readonly #queueWaitRecorder?: (jobType: string, waitMs: number) => void;
 
   constructor(
     private readonly options: QueueOptions,
@@ -94,7 +95,9 @@ export class QueueConsumer {
     timing: Partial<QueueConsumerTiming> = {},
     database?: TenantDatabase,
     workerSet: QueueConsumerWorkerSet = {},
+    queueWaitRecorder?: (jobType: string, waitMs: number) => void,
   ) {
+    if (queueWaitRecorder) this.#queueWaitRecorder = queueWaitRecorder;
     this.#timing = { ...DEFAULT_TIMING, ...timing };
     this.#queues = workerSet.queues ?? DEFAULT_WORKER_SET;
     if (database)
@@ -314,6 +317,15 @@ export class QueueConsumer {
       try {
         envelope = parseJobEnvelope(job.data);
         if (job.name !== envelope.type) throw new Error('Job type mismatch');
+        // Queue wait is the enqueue-to-first-dispatch measurement. Delayed
+        // cleanup-work re-entry (notably OCR capacity waits) is orchestration
+        // time, not initial queue wait, and attemptsStarted is incremented by
+        // BullMQ every time the same job becomes active.
+        if (envelope.type === 'document.ocr.v1' && job.attemptsStarted === 1)
+          this.#queueWaitRecorder?.(
+            envelope.type,
+            Math.max(0, Date.now() - job.timestamp),
+          );
       } catch {
         throw new Error('Invalid job');
       }

@@ -25,6 +25,7 @@ export {
   previewRenditionObjectKey,
   type PreviewProcessorDeps,
 } from './preview-processor.js';
+export { DocumentMetrics, getDocumentMetrics } from './document-metrics.js';
 export {
   OcrAllowance,
   type OcrAllowanceOptions,

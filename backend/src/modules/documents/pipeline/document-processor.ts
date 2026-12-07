@@ -42,6 +42,7 @@ import {
   type ImageConversionPort,
 } from './convert-stage.js';
 import { LibreOfficeUnavailableError } from './libreoffice-client.js';
+import { getDocumentMetrics, DocumentMetrics } from '../document-metrics.js';
 
 const PARSER_TIMEOUT_MS = 60_000;
 
@@ -65,6 +66,7 @@ export interface DocumentProcessorDeps {
   /** Per-version OCR page cap (spec §4.3: 500) — the totals recorded at
    * enqueue time split into pages OCRed and pages the cap excludes. */
   ocrPageCap?: number;
+  metrics?: DocumentMetrics;
 }
 
 /** The scan/validate/activate pipeline driver (spec §7). Runs as a
@@ -77,11 +79,13 @@ export interface DocumentProcessorDeps {
 export class DocumentProcessor {
   readonly #maxAttempts: number;
   readonly #leaseSeconds: number;
+  readonly #metrics: DocumentMetrics;
 
   private readonly audit = new AuditService();
   constructor(private readonly deps: DocumentProcessorDeps) {
     this.#maxAttempts = deps.maxAttempts ?? 3;
     this.#leaseSeconds = deps.leaseSeconds ?? 300;
+    this.#metrics = deps.metrics ?? getDocumentMetrics();
   }
 
   async execute(envelope: JobEnvelope): Promise<'complete' | 'pending'> {
@@ -121,6 +125,13 @@ export class DocumentProcessor {
         error instanceof DocConversionBusyError ||
         error instanceof LibreOfficeUnavailableError
       ) {
+        this.#metrics.recordConversionFailure({
+          kind: 'doc',
+          reason:
+            error instanceof DocConversionFailedError
+              ? 'conversion_failed'
+              : 'conversion_unavailable',
+        });
         // Decision 12: a failed DOC conversion is retryable because nothing
         // can be read without it. Busy is the retryable wait and a killed
         // conversion the retryable timeout; all three ride the bounded
@@ -379,14 +390,23 @@ export class DocumentProcessor {
         let conversion: { bytes: Uint8Array };
         let conversionMetadata: Record<string, unknown>;
         if (isDoc) {
+          const conversionStartedAt = Date.now();
           try {
             conversion = await this.deps.docConverter!.convertDocToPdf({
               plaintext: originalPlaintext,
+            });
+            this.#metrics.recordConversion({
+              kind: 'doc',
+              durationMs: Date.now() - conversionStartedAt,
             });
           } catch (error) {
             // Password protection is proven by the OLE probe and no retry
             // can change it — the only non-retryable conversion failure.
             if (error instanceof DocPasswordProtectedError) {
+              this.#metrics.recordConversionFailure({
+                kind: 'doc',
+                reason: 'password_protected',
+              });
               await this.#fail(
                 orgId,
                 versionId,
@@ -402,6 +422,7 @@ export class DocumentProcessor {
             doc_conversion: { converter: 'libreoffice-sandbox' },
           };
         } else {
+          const conversionStartedAt = Date.now();
           try {
             const imageConversion =
               await this.deps.imageConverter!.convertImageToPdf({
@@ -410,6 +431,10 @@ export class DocumentProcessor {
                 defaultDpi: this.deps.imageDefaultDpi ?? 300,
               });
             conversion = imageConversion;
+            this.#metrics.recordConversion({
+              kind: 'image',
+              durationMs: Date.now() - conversionStartedAt,
+            });
             conversionMetadata = {
               image_conversion: {
                 dpi_default: imageConversion.dpiDefault,
@@ -419,6 +444,10 @@ export class DocumentProcessor {
             };
           } catch (error) {
             if (error instanceof ImageDecodeError) {
+              this.#metrics.recordConversionFailure({
+                kind: 'image',
+                reason: 'image_decode_failed',
+              });
               await this.#fail(
                 orgId,
                 versionId,
