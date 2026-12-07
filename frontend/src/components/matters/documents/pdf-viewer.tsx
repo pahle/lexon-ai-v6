@@ -14,6 +14,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleAlertIcon,
+  Loader2Icon,
   ZoomInIcon,
   ZoomOutIcon,
 } from 'lucide-react';
@@ -35,6 +36,19 @@ export interface PdfDocumentHandle {
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300, 400];
 
+// F7.1 task 13 / prototype r20 — the OCR notices the viewer chrome carries.
+// running: progress while scanned pages are read; lowconf: pages named with
+// the citation-verify warning; not-read: unreadable pages with composed
+// counts. Copy verbatim from r20 — the viewer never paraphrases it.
+export type PdfOcrNotice =
+  | { readonly kind: 'running'; readonly done: number; readonly total: number }
+  | { readonly kind: 'lowconf'; readonly pages: readonly number[] }
+  | {
+      readonly kind: 'not-read';
+      readonly failedPages: number;
+      readonly overLimitPages: number;
+    };
+
 export const PdfViewer: FC<{
   document: PdfDocumentHandle;
   initialPage?: number;
@@ -44,12 +58,24 @@ export const PdfViewer: FC<{
   initialZoom?: number | 'fit-width';
   /** Test seam for the viewport width decision. */
   isMobile?: boolean;
+  /** r20 OCR notices — one or several; they stack above the stage. */
+  ocrNotice?: PdfOcrNotice | readonly PdfOcrNotice[];
+  /** Editor retry wiring for the not-read notice; absent for viewers. */
+  onRetryOcr?: () => void;
+  /** r20 fidelity notice for a Word rendition view. */
+  renditionNotice?: boolean;
+  /** Single-image chrome replaces the page navigation for one-page images. */
+  singleImage?: boolean;
 }> = ({
   document: doc,
   initialPage = 1,
   lowTextPages = [],
   initialZoom,
   isMobile: isMobileProp,
+  ocrNotice,
+  onRetryOcr,
+  renditionNotice = false,
+  singleImage = false,
 }) => {
   const isMobileHook = useIsMobile();
   const isMobile = isMobileProp ?? isMobileHook;
@@ -207,74 +233,80 @@ export const PdfViewer: FC<{
           role="toolbar"
           aria-label="PDF navigation"
         >
-          <span className="inline-flex items-center gap-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="First page"
-              disabled={pageNumber <= 1}
-              onClick={() => goTo(1)}
-            >
-              <ChevronFirstIcon className="size-4" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Previous page"
-              disabled={pageNumber <= 1}
-              onClick={() => goTo(pageNumber - 1)}
-            >
-              <ChevronLeftIcon className="size-4" aria-hidden />
-            </Button>
-            <span className="text-muted-foreground flex items-center gap-1 text-[13px] tabular-nums">
-              <input
-                type="number"
-                min={1}
-                max={doc.pageCount}
-                aria-label="Page number"
-                value={draftPage}
-                onChange={(event) => setDraftPage(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return;
-                  const target = Number.parseInt(draftPage, 10);
-                  if (Number.isNaN(target)) {
-                    setDraftPage(String(pageNumber));
-                    return;
-                  }
-                  goTo(target);
-                }}
-                onBlur={() => setDraftPage(String(pageNumber))}
-                className="border-border bg-background h-7 w-11 rounded-md border px-1.5 text-center text-[13px] tabular-nums"
-              />
-              / {doc.pageCount}
+          {singleImage ? (
+            <span className="text-muted-foreground inline-flex items-center gap-1 px-2 text-[13px]">
+              Single image
             </span>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Next page"
-              disabled={pageNumber >= doc.pageCount}
-              onClick={() => goTo(pageNumber + 1)}
-            >
-              <ChevronRightIcon className="size-4" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Last page"
-              disabled={pageNumber >= doc.pageCount}
-              onClick={() => goTo(doc.pageCount)}
-            >
-              <ChevronLastIcon className="size-4" aria-hidden />
-            </Button>
-          </span>
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-md"
+                aria-label="First page"
+                disabled={pageNumber <= 1}
+                onClick={() => goTo(1)}
+              >
+                <ChevronFirstIcon className="size-4" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-md"
+                aria-label="Previous page"
+                disabled={pageNumber <= 1}
+                onClick={() => goTo(pageNumber - 1)}
+              >
+                <ChevronLeftIcon className="size-4" aria-hidden />
+              </Button>
+              <span className="text-muted-foreground flex items-center gap-1 text-[13px] tabular-nums">
+                <input
+                  type="number"
+                  min={1}
+                  max={doc.pageCount}
+                  aria-label="Page number"
+                  value={draftPage}
+                  onChange={(event) => setDraftPage(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    const target = Number.parseInt(draftPage, 10);
+                    if (Number.isNaN(target)) {
+                      setDraftPage(String(pageNumber));
+                      return;
+                    }
+                    goTo(target);
+                  }}
+                  onBlur={() => setDraftPage(String(pageNumber))}
+                  className="border-border bg-background h-7 w-11 rounded-md border px-1.5 text-center text-[13px] tabular-nums"
+                />
+                / {doc.pageCount}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-md"
+                aria-label="Next page"
+                disabled={pageNumber >= doc.pageCount}
+                onClick={() => goTo(pageNumber + 1)}
+              >
+                <ChevronRightIcon className="size-4" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-md"
+                aria-label="Last page"
+                disabled={pageNumber >= doc.pageCount}
+                onClick={() => goTo(doc.pageCount)}
+              >
+                <ChevronLastIcon className="size-4" aria-hidden />
+              </Button>
+            </span>
+          )}
           <span className="flex-1" aria-hidden />
           <span className="inline-flex items-center gap-1">
             <Button
@@ -321,13 +353,96 @@ export const PdfViewer: FC<{
             </Button>
           </span>
         </div>
+        {renditionNotice && (
+          <div
+            data-rendition-notice
+            className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]"
+          >
+            <CircleAlertIcon className="size-3.5" aria-hidden />
+            <span className="flex-1">
+              Preview rendition — layout may differ slightly from the original
+              Word file. Download gives you the original .docx.
+            </span>
+          </div>
+        )}
+        {(ocrNotice === undefined
+          ? []
+          : Array.isArray(ocrNotice)
+            ? ocrNotice
+            : [ocrNotice]
+        ).map((notice) => {
+          if (notice.kind === 'running')
+            return (
+              <div
+                key="running"
+                data-ocr-progress
+                className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]"
+              >
+                <span className="flex-1">
+                  Reading scanned pages — {notice.done} of {notice.total}. Text
+                  becomes searchable as pages finish; the document is already
+                  usable.
+                </span>
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              </div>
+            );
+          if (notice.kind === 'lowconf')
+            return (
+              <div
+                key="lowconf"
+                data-ocr-lowconf-notice
+                className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]"
+              >
+                <CircleAlertIcon className="size-3.5" aria-hidden />
+                <span className="flex-1">
+                  Text on {notice.pages.length === 1 ? 'page' : 'pages'}{' '}
+                  {notice.pages.join(' and ')} was read with low confidence —
+                  verify citations against the scan. All pages are searchable.
+                </span>
+              </div>
+            );
+          const totalUnread = notice.failedPages + notice.overLimitPages;
+          if (totalUnread <= 0) return null;
+          const clauses: string[] = [];
+          if (notice.failedPages > 0)
+            clauses.push(
+              `OCR failed on ${notice.failedPages} page${notice.failedPages === 1 ? '' : 's'}`,
+            );
+          if (notice.overLimitPages > 0)
+            clauses.push(
+              `${notice.overLimitPages} ${notice.overLimitPages === 1 ? 'is' : 'are'} over the 500-page OCR limit`,
+            );
+          return (
+            <div
+              key="not-read"
+              data-ocr-notread
+              className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]"
+            >
+              <CircleAlertIcon className="size-3.5" aria-hidden />
+              <span className="flex-1">
+                {totalUnread} scanned page{totalUnread === 1 ? '' : 's'}{' '}
+                couldn&apos;t be read: {clauses.join(' and ')}. Their text
+                isn&apos;t searchable.
+              </span>
+              {onRetryOcr ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onRetryOcr}
+                >
+                  Retry OCR
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
         {lowTextPages.length > 0 && (
           <div className="border-border text-muted-foreground mx-4 mt-2.5 flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px]">
             <CircleAlertIcon className="size-3.5" aria-hidden />
             No text on {lowTextPages.length}{' '}
             {lowTextPages.length === 1 ? 'page' : 'pages'} of this document —
-            scanned pages are not searchable yet. OCR arrives in a later
-            release.
+            scanned pages are not searchable yet.
           </div>
         )}
         <div
@@ -338,11 +453,34 @@ export const PdfViewer: FC<{
           role="region"
           aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
         >
-          <canvas
-            ref={canvasRef}
-            aria-label={`Page ${pageNumber}`}
-            className="border-border border bg-white shadow-sm"
-          />
+          <div
+            className="flex flex-col items-center gap-1.5"
+            {...(singleImage ? { 'data-image-page': '' } : {})}
+          >
+            <canvas
+              ref={canvasRef}
+              aria-label={`Page ${pageNumber}`}
+              className="border-border border bg-white shadow-sm"
+            />
+            {(ocrNotice === undefined
+              ? []
+              : Array.isArray(ocrNotice)
+                ? ocrNotice
+                : [ocrNotice]
+            ).some(
+              (notice) =>
+                notice.kind === 'lowconf' && notice.pages.includes(pageNumber),
+            ) && (
+              <div
+                data-lowconf-page
+                className="text-muted-foreground flex items-center gap-1.5 text-xs"
+              >
+                <CircleAlertIcon className="size-3" aria-hidden />
+                Text on this page was read with low confidence — verify
+                citations against the scan.
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

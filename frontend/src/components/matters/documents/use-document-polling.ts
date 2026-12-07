@@ -20,12 +20,29 @@ const TERMINAL: ReadonlySet<DocumentVersionStatus> = new Set([
   'blocked',
 ]);
 
+// F7.1 task 13 — enrichment continues after the pipeline reaches ready:
+// OCR queued/waiting/running and a preparing preview are nonterminal for
+// polling purposes, or a scan-heavy list would freeze mid-read. The cadence
+// is unchanged — the same conditional fetch backs off 2s toward 10s, and
+// the server throttles OCR progress writes into the ETag stream.
+const OCR_IN_FLIGHT: ReadonlySet<string> = new Set([
+  'queued',
+  'waiting_capacity',
+  'running',
+]);
+
 function hasNonTerminalRow(page: DocumentPage | null): boolean {
   if (!page) return false;
-  return page.items.some(
-    (item) =>
-      item.currentVersion !== null && !TERMINAL.has(item.currentVersion.status),
-  );
+  return page.items.some((item) => {
+    const version = item.currentVersion;
+    if (version === null) return false;
+    if (!TERMINAL.has(version.status)) return true;
+    if (version.status !== 'ready') return false;
+    return (
+      OCR_IN_FLIGHT.has(version.ocrState) ||
+      version.previewState === 'preparing'
+    );
+  });
 }
 
 export interface DocumentPolling {

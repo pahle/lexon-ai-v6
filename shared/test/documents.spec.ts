@@ -63,6 +63,13 @@ function versionSummary(overrides: Record<string, unknown> = {}) {
     createdAt: stamp,
     activatedAt: stamp,
     processedAt: stamp,
+    ocrState: 'not_needed',
+    ocrPagesDone: null,
+    ocrPagesTotal: null,
+    ocrPageLimitTotal: null,
+    ocrLowConfidencePages: [],
+    ocrArtifactAvailable: false,
+    previewState: 'not_needed',
     uploadedByUserId: id,
     ...overrides,
   };

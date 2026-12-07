@@ -36,6 +36,7 @@ import {
   DOCUMENT_ACCEPTED_TYPES,
   type DocumentMediaType,
 } from '@lexon/contracts';
+import { UPLOAD_DROP_LINE, UPLOAD_LIMITS_LINE } from './upload-copy';
 
 const FILE_SIZE_MAX = 50 * 1024 * 1024;
 const BATCH_SIZE_MAX = 500 * 1024 * 1024;
@@ -460,7 +461,7 @@ export const UploadDialog: FC<{
         >
           <UploadIcon className="text-muted-foreground size-5" aria-hidden />
           <b className="text-foreground text-sm font-medium">
-            Drop PDF or DOCX files here
+            {UPLOAD_DROP_LINE}
           </b>
           <span className="text-muted-foreground text-[13px]">or</span>
           <Button
@@ -592,7 +593,7 @@ export const UploadDialog: FC<{
           <p className="text-muted-foreground text-xs">
             {hasRows
               ? 'Lexon scans every file for malware before anyone can open it.'
-              : 'PDF or DOCX · 50 MB per file · 20 files · 500 MB per session'}
+              : UPLOAD_LIMITS_LINE}
           </p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={close}>

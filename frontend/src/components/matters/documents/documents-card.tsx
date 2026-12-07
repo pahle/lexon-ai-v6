@@ -37,7 +37,7 @@ import {
   type RowMenuItem,
 } from '@/components/data-views';
 import type { DocumentsApi } from '@/lib/documents-api';
-import { DocumentStatus } from './document-status';
+import { DocumentStatus, enrichmentStatus } from './document-status';
 import { useDocumentPolling } from './use-document-polling';
 import { UploadDialog } from './upload-dialog';
 
@@ -64,8 +64,25 @@ function formatUploaded(iso: string): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+// F7.1 task 13 — the type labels widen with conversion: the r20 drawings
+// name PDF, DOCX, DOC, PNG, JPEG, and TIFF in the type column.
 function mediaLabel(mediaType: string): string {
-  return mediaType === 'application/pdf' ? 'PDF' : 'DOCX';
+  switch (mediaType) {
+    case 'application/pdf':
+      return 'PDF';
+    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      return 'DOCX';
+    case 'application/msword':
+      return 'DOC';
+    case 'image/png':
+      return 'PNG';
+    case 'image/jpeg':
+      return 'JPEG';
+    case 'image/tiff':
+      return 'TIFF';
+    default:
+      return 'PDF';
+  }
 }
 
 export type DocumentAccess = 'owner' | 'editor' | 'viewer';
@@ -221,28 +238,49 @@ export const DocumentsCard: FC<{
       width: '180px',
       cell: (row) =>
         row.currentVersion ? (
-          <DocumentStatus
-            status={row.currentVersion.status}
-            stage={row.currentVersion.stage}
-            reasonCode={row.currentVersion.reasonCode}
-            {...(row.currentVersion.status === 'ready' &&
-            row.currentVersion.lowTextPages.length > 0
-              ? {
-                  note: `No text on ${row.currentVersion.lowTextPages.length} ${
-                    row.currentVersion.lowTextPages.length === 1
-                      ? 'page'
-                      : 'pages'
-                  }`,
-                }
-              : {})}
-            {...(row.currentVersion.status === 'failed' && canMutate
-              ? {
-                  onRetry: () => {
-                    void client.retry(projectId, row.id, {}).then(invalidate);
-                  },
-                }
-              : {})}
-          />
+          (() => {
+            const enrichment = enrichmentStatus({
+              version: row.currentVersion,
+              canMutate,
+              onRetryOcr: () => {
+                void client
+                  .retryOcr(projectId, row.id, row.currentVersion!.id)
+                  .then(invalidate);
+              },
+              onRetryPreview: () => {
+                void client
+                  .retryPreview(projectId, row.id, row.currentVersion!.id)
+                  .then(invalidate);
+              },
+            });
+            if (enrichment !== null) return enrichment;
+            return (
+              <DocumentStatus
+                status={row.currentVersion.status}
+                stage={row.currentVersion.stage}
+                reasonCode={row.currentVersion.reasonCode}
+                {...(row.currentVersion.status === 'ready' &&
+                row.currentVersion.lowTextPages.length > 0
+                  ? {
+                      note: `No text on ${row.currentVersion.lowTextPages.length} ${
+                        row.currentVersion.lowTextPages.length === 1
+                          ? 'page'
+                          : 'pages'
+                      }`,
+                    }
+                  : {})}
+                {...(row.currentVersion.status === 'failed' && canMutate
+                  ? {
+                      onRetry: () => {
+                        void client
+                          .retry(projectId, row.id, {})
+                          .then(invalidate);
+                      },
+                    }
+                  : {})}
+              />
+            );
+          })()
         ) : (
           <span className="text-muted-foreground">No version yet</span>
         ),
@@ -298,9 +336,9 @@ export const DocumentsCard: FC<{
           </span>
           <p className="text-[15px] font-semibold">No documents yet</p>
           <p className="text-muted-foreground max-w-[360px] text-[13px] leading-normal">
-            Upload PDF or DOCX files — contracts, evidence, reference — to keep
-            them with this matter. Lexon scans every file for malware before
-            anyone can open it.
+            Upload PDF, DOCX, DOC, PNG, JPEG, or TIFF files — contracts,
+            evidence, reference — to keep them with this matter. Lexon scans
+            every file for malware before anyone can open it.
           </p>
           {canMutate && (
             <Button
@@ -332,23 +370,28 @@ export const DocumentsCard: FC<{
             meta: row.currentVersion
               ? `${row.uploadedByName ?? 'Former member'} · ${formatUploaded(row.currentVersion.createdAt)} · v${row.currentVersion.versionNumber}`
               : undefined,
-            badge: row.currentVersion ? (
-              <DocumentStatus
-                status={row.currentVersion.status}
-                stage={row.currentVersion.stage}
-                reasonCode={row.currentVersion.reasonCode}
-                {...(row.currentVersion.status === 'ready' &&
-                row.currentVersion.lowTextPages.length > 0
-                  ? {
-                      note: `No text on ${row.currentVersion.lowTextPages.length} ${
-                        row.currentVersion.lowTextPages.length === 1
-                          ? 'page'
-                          : 'pages'
-                      }`,
-                    }
-                  : {})}
-              />
-            ) : undefined,
+            badge: row.currentVersion
+              ? (enrichmentStatus({
+                  version: row.currentVersion,
+                  canMutate,
+                }) ?? (
+                  <DocumentStatus
+                    status={row.currentVersion.status}
+                    stage={row.currentVersion.stage}
+                    reasonCode={row.currentVersion.reasonCode}
+                    {...(row.currentVersion.status === 'ready' &&
+                    row.currentVersion.lowTextPages.length > 0
+                      ? {
+                          note: `No text on ${row.currentVersion.lowTextPages.length} ${
+                            row.currentVersion.lowTextPages.length === 1
+                              ? 'page'
+                              : 'pages'
+                          }`,
+                        }
+                      : {})}
+                  />
+                ))
+              : undefined,
             trailing: canMutate ? (
               <RowMenu
                 items={menuItems(row)}

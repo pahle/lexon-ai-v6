@@ -70,7 +70,23 @@ export interface DocumentsApi {
   ): Promise<contracts.DocumentUploadSessionFile>;
   cancelUploadSession(projectId: string, sessionId: string): Promise<void>;
   downloadUrl(projectId: string, documentId: string, version: number): string;
-  contentUrl(projectId: string, documentId: string, version: number): string;
+  contentUrl(
+    projectId: string,
+    documentId: string,
+    version: number,
+    source?: contracts.DocumentContentSource,
+  ): string;
+  // F7.1 enrichment retries — version-id routes returning 202 with no body.
+  retryOcr(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<void>;
+  retryPreview(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<void>;
 }
 
 export function createDocumentsClient(
@@ -219,7 +235,28 @@ export function createDocumentsClient(
       ),
     downloadUrl: (projectId, documentId, version) =>
       `${documents(projectId)}/${id(documentId)}/versions/${version}/download`,
-    contentUrl: (projectId, documentId, version) =>
-      `${documents(projectId)}/${id(documentId)}/versions/${version}/content`,
+    // Download has no source parameter by design — it always serves the
+    // original. Content is the viewer lane: ocr / rendition resolve
+    // server-side (F7.1 §4.5), original is the default.
+    contentUrl: (projectId, documentId, version, source) =>
+      `${documents(projectId)}/${id(documentId)}/versions/${version}/content${
+        source === undefined ? '' : `?source=${source}`
+      }`,
+    retryOcr: async (projectId, documentId, versionId) => {
+      await call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}/versions/${id(versionId)}/ocr:retry`,
+        null,
+        'POST',
+        contracts.DocumentOcrRetryInputSchema.parse({}),
+      );
+    },
+    retryPreview: async (projectId, documentId, versionId) => {
+      await call(
+        `/projects/${id(projectId)}/documents/${id(documentId)}/versions/${id(versionId)}/preview:retry`,
+        null,
+        'POST',
+        contracts.DocumentPreviewRetryInputSchema.parse({}),
+      );
+    },
   };
 }

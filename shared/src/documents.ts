@@ -294,6 +294,18 @@ export const DocumentVersionSummarySchema = z.strictObject({
   lowTextPages: z.array(z.number().int().positive()),
   language: z.string().nullable(),
   processingAttempts: z.number().int().nonnegative(),
+  // F7.1 enrichment state (spec §4.1/§4.6): the wire carries states, counts,
+  // and page numbers only — never object keys, object ids, or error text.
+  // ocrArtifactAvailable is a boolean rather than the object id because the
+  // viewer only needs the source-selection fact, and the id itself is
+  // storage internals.
+  ocrState: DocumentOcrStateSchema,
+  ocrPagesDone: z.number().int().nonnegative().nullable(),
+  ocrPagesTotal: z.number().int().positive().nullable(),
+  ocrPageLimitTotal: z.number().int().nonnegative().nullable(),
+  ocrLowConfidencePages: z.array(z.number().int().positive()),
+  ocrArtifactAvailable: z.boolean(),
+  previewState: DocumentPreviewStateSchema,
   // T11-R1: the uploader identity is always carried by id; the display
   // name resolves only while the uploader is an org member — absent for a
   // departed user, the UI falls back to "Former member" (ownerName rule).
