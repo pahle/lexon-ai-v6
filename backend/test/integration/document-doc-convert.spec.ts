@@ -485,7 +485,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
     expect(plainUpload.completed.state).toBe('completed');
     const plainVersionId = plainUpload.completed.documentVersionId!;
     {
-      const { db, storage, processor } = processorDeps(
+      const { storage, processor } = processorDeps(
         services,
         clamd,
         sandbox,
@@ -545,7 +545,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
     expect(protectedUpload.completed.state).toBe('completed');
     const protectedVersionId = protectedUpload.completed.documentVersionId!;
     {
-      const { db, processor } = processorDeps(services, clamd, sandbox, 8000);
+      const { processor } = processorDeps(services, clamd, sandbox, 8000);
       const outcome = await processor.execute({
         outboxId: randomUUID(),
         type: 'document.process.v1',
@@ -578,7 +578,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
     expect(hangUpload.completed.state).toBe('completed');
     const hangVersionId = hangUpload.completed.documentVersionId!;
     {
-      const { db, processor } = processorDeps(services, clamd, hangSandbox, 50);
+      const { processor } = processorDeps(services, clamd, hangSandbox, 50);
       // First attempt: the wrapper kills the in-flight conversion at its
       // timeout, the client surfaces the retryable failure, and execute
       // rethrows for the bounded BullMQ backoff.
@@ -634,12 +634,7 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
     expect(macroUpload.completed.state).toBe('completed');
     const macroVersionId = macroUpload.completed.documentVersionId!;
     {
-      const { db, storage, processor } = processorDeps(
-        services,
-        clamd,
-        sandbox,
-        8000,
-      );
+      const { processor } = processorDeps(services, clamd, sandbox, 8000);
       const outcome = await processor.execute({
         outboxId: randomUUID(),
         type: 'document.process.v1',

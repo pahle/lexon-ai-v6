@@ -4,7 +4,7 @@
 // busy (503), timeout (504), or conversion_failed (422). These tests pin the
 // client mapping against a local mock server; the compose-backed integration
 // specs prove the same mappings against the real sandbox.
-import { createServer, type Server, type IncomingMessage } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
@@ -243,7 +243,9 @@ describe('LibreOfficeClient conversion contract', () => {
     });
     const client = new LibreOfficeClient(clientOptions(port));
     const oversized = new Uint8Array(50 * 1024 * 1024 + 1);
-    await expect(client.convertToPdf(oversized)).rejects.toThrow();
+    await expect(client.convertToPdf(oversized)).rejects.toThrow(
+      'Conversion input exceeds the contract cap',
+    );
     expect(requests).toHaveLength(0);
   });
 });
