@@ -30,8 +30,13 @@ import { chunkUnits, type PositionedUnit } from './chunk.js';
 import {
   convertedPdfObjectKey,
   ImageDecodeError,
+  DocPasswordProtectedError,
+  DocConversionFailedError,
+  DocConversionBusyError,
+  type DocConversionPort,
   type ImageConversionPort,
 } from './convert-stage.js';
+import { LibreOfficeUnavailableError } from './libreoffice-client.js';
 
 const PARSER_TIMEOUT_MS = 60_000;
 
@@ -42,6 +47,7 @@ export interface DocumentProcessorDeps {
   scanPort: ClamdScanPort;
   keys: OrganizationKeyProvider;
   imageConverter?: ImageConversionPort;
+  docConverter?: DocConversionPort;
   imageLimits?: ImageValidationLimits;
   imageDefaultDpi?: number;
   /** BullMQ-level automatic attempts bound (default 3 per queue options). */
@@ -96,6 +102,29 @@ export class DocumentProcessor {
         }
         // BullMQ retries with exponential backoff — the bounded automatic
         // retry of the spec. The claim lease expires if the worker dies.
+        throw error;
+      }
+      if (
+        error instanceof DocConversionFailedError ||
+        error instanceof DocConversionBusyError ||
+        error instanceof LibreOfficeUnavailableError
+      ) {
+        // Decision 12: a failed DOC conversion is retryable because nothing
+        // can be read without it. Busy is the retryable wait and a killed
+        // conversion the retryable timeout; all three ride the bounded
+        // BullMQ backoff exactly like scan_unavailable.
+        if (attempts >= this.#maxAttempts) {
+          await this.#fail(
+            orgId,
+            versionId,
+            token,
+            'converting',
+            error instanceof DocConversionFailedError
+              ? 'conversion_failed'
+              : 'processing_unavailable',
+          );
+          return 'complete';
+        }
         throw error;
       }
       throw error;
@@ -228,7 +257,7 @@ export class DocumentProcessor {
             });
           }
           const stream = await this.#openQuarantine(quarantineKey!);
-          return activateDocument({
+          const activation = await activateDocument({
             encrypted: this.deps.encrypted,
             storage: this.deps.storage,
             quarantineKey: quarantineKey!,
@@ -241,6 +270,24 @@ export class DocumentProcessor {
             dek: dek.dek,
             existingObjectKey: objectKey,
           });
+          // The active key must be durable the moment activation commits:
+          // quarantine is already gone, so a retry that re-enters after a
+          // conversion/extraction failure would otherwise find the version
+          // without object_key and the active object orphaned at an
+          // unrecoverable random key. Persisting inside this transaction
+          // narrows the loss window to a crash between quarantine deletion
+          // and commit; reconciliation owns that residue (task 14).
+          if (activation.activated) {
+            // document_versions is FORCE RLS with a user-scoped policy — a
+            // plain client statement here would be silently filtered in the
+            // machine context. The key write must go through the definer.
+            await this.#queryJson(
+              tx,
+              'SELECT ops.document_processing_record_activation($1,$2,$3,$4)',
+              [orgId, versionId, token, activation.objectKey],
+            );
+          }
+          return activation;
         },
       );
       objectKey = activated.objectKey;
@@ -254,18 +301,9 @@ export class DocumentProcessor {
       // the legal original.
       await this.#advance(orgId, versionId, token, 'converting');
       if (isDoc) {
-        // DOC conversion is task 7's sandbox path. The type is accepted and
-        // original-side bounded here, but no sandbox client is wired yet.
-        await this.#fail(
-          orgId,
-          versionId,
-          token,
-          'converting',
-          'conversion_failed',
-        );
-        return 'complete';
-      }
-      if (!this.deps.imageConverter)
+        if (!this.deps.docConverter)
+          throw new Error('Document conversion unavailable');
+      } else if (!this.deps.imageConverter)
         throw new Error('Image conversion unavailable');
       let reusable = false;
       if (convertedObjectId) {
@@ -326,25 +364,60 @@ export class DocumentProcessor {
           key: objectKey!,
           objectId: versionId,
         });
-        let conversion;
-        try {
-          conversion = await this.deps.imageConverter!.convertImageToPdf({
-            mediaType: claim.mediaType,
-            plaintext: originalPlaintext,
-            defaultDpi: this.deps.imageDefaultDpi ?? 300,
-          });
-        } catch (error) {
-          if (error instanceof ImageDecodeError) {
-            await this.#fail(
-              orgId,
-              versionId,
-              token,
-              'converting',
-              'image_decode_failed',
-            );
-            return 'complete';
+        let conversion: { bytes: Uint8Array };
+        let conversionMetadata: Record<string, unknown>;
+        if (isDoc) {
+          try {
+            conversion = await this.deps.docConverter!.convertDocToPdf({
+              plaintext: originalPlaintext,
+            });
+          } catch (error) {
+            // Password protection is proven by the OLE probe and no retry
+            // can change it — the only non-retryable conversion failure.
+            if (error instanceof DocPasswordProtectedError) {
+              await this.#fail(
+                orgId,
+                versionId,
+                token,
+                'converting',
+                'password_protected',
+              );
+              return 'complete';
+            }
+            throw error;
           }
-          throw error;
+          conversionMetadata = {
+            doc_conversion: { converter: 'libreoffice-sandbox' },
+          };
+        } else {
+          try {
+            const imageConversion =
+              await this.deps.imageConverter!.convertImageToPdf({
+                mediaType: claim.mediaType,
+                plaintext: originalPlaintext,
+                defaultDpi: this.deps.imageDefaultDpi ?? 300,
+              });
+            conversion = imageConversion;
+            conversionMetadata = {
+              image_conversion: {
+                dpi_default: imageConversion.dpiDefault,
+                dpi_fallback_used: imageConversion.dpiFallbackUsed,
+                frame_count: imageConversion.frames,
+              },
+            };
+          } catch (error) {
+            if (error instanceof ImageDecodeError) {
+              await this.#fail(
+                orgId,
+                versionId,
+                token,
+                'converting',
+                'image_decode_failed',
+              );
+              return 'complete';
+            }
+            throw error;
+          }
         }
         convertedObjectId = randomUUID();
         const convertedKey = convertedPdfObjectKey({
@@ -375,13 +448,7 @@ export class DocumentProcessor {
           if (probe.length !== 1)
             throw new Error('Encrypted object access failed');
         });
-        const metadata = {
-          image_conversion: {
-            dpi_default: conversion.dpiDefault,
-            dpi_fallback_used: conversion.dpiFallbackUsed,
-            frame_count: conversion.frames,
-          },
-        };
+        const metadata = conversionMetadata;
         const recorded = await this.deps.database.withTenant({ orgId }, (tx) =>
           this.#queryJson(
             tx,
