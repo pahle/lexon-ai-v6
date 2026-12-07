@@ -156,7 +156,7 @@ it('renders the footer batch limits and Cancel + Upload actions, Upload disabled
   await dialog();
   await settle();
   const text = document.body.textContent ?? '';
-  expect(text).toContain('PDF, DOCX, DOC, PNG, JPEG, TIFF');
+  expect(text).toContain('PDF or DOCX');
   expect(text).toContain('50 MB per file');
   expect(text).toContain('20 files');
   expect(text).toContain('500 MB per session');
@@ -176,9 +176,7 @@ it('drop zone draws the r19 heading line, or, and Choose files', async () => {
   await settle();
   const zone = document.body.querySelector<HTMLElement>('[data-dropzone]')!;
   const bold = zone.querySelector('b');
-  expect(bold?.textContent).toBe(
-    'Drop PDF, DOCX, DOC, PNG, JPEG, or TIFF files here',
-  );
+  expect(bold?.textContent).toBe('Drop PDF or DOCX files here');
   expect(zone.textContent).toContain('or');
   const choose = [...zone.querySelectorAll('button')].find((el) =>
     /choose files/i.test(el.textContent ?? ''),
@@ -323,7 +321,9 @@ it('refuses unsupported types and oversized files inline with the r19 reasons', 
     /template-simulasi/.test(document.body.textContent ?? ''),
   );
   const text = document.body.textContent ?? '';
-  expect(text).toContain('Only PDF, DOCX, DOC, PNG, JPEG, TIFF are supported');
+  expect(text).toContain(
+    'Only PDF, DOCX, DOC, PNG, JPEG, and TIFF are supported',
+  );
   expect(text).toContain('Over the 50 MB file limit');
   // Refusals never start a batch, even after the commit action.
   clickUpload();

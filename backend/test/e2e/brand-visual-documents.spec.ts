@@ -647,7 +647,9 @@ test('F7 document capture states — card, upload, viewer', async ({
         timeout: 15_000,
       });
       await expect(
-        page.getByText('Only PDF and DOCX are supported'),
+        page.getByText(
+          'Only PDF, DOCX, DOC, PNG, JPEG, and TIFF are supported',
+        ),
       ).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText('Queued').first()).toBeVisible();
     },
