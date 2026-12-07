@@ -4656,6 +4656,8 @@
     "matter-documents-empty-desktop-dark",
     "matter-documents-empty-desktop-light",
     "matter-documents-empty-mobile-dark",
-    "matter-documents-empty-mobile-light"
+    "matter-documents-empty-mobile-light",
+    "matter-owner-desktop-light",
+    "matter-viewer-desktop-light"
   ]
 }
