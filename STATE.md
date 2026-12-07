@@ -4,6 +4,8 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
+**2026-12-07 — F7.1 MERGED to main (`d7879b65`, PR #175).** All checkpoints adjudicated; review record in reviews/F7.1-review.md. Known carried issues: scan-stall flake candidate, OTel metrics no-ops, image fixture cosmetic. NEXT: write F7.2 Library brief (research /tmp/lexon-f72-research.md; owner decisions: shared firm library + admin templates, copy-not-move into matters).
+
 **2026-12-07 — F7.1 stop (e) adjudication.** Approved all pending/r20 views EXCEPT matter-documents-ocr desktop light+dark: status column truncates r20 copy; fix+recapture then promote all goldens in one pass, merge PR #200, stop (f) = final integration.
 
 **2026-12-07 — F7.1 stop (d) APPROVED.** Tasks 4-12 merged (integration 007414cb); 10b batched OCR worst case passed (500/500, cgroup peak 72.67% B=15, 897 s, streaming object I/O); 72.67% > 60% target accepted because fixture input 323 MB is >6x the 50 MB upload limit — extra row required: 500-page scan at 50 MB must peak <=60%. Task 13 (UI) cleared. Next notify = stop (e).
