@@ -27,6 +27,7 @@ import {
   OcrProcessor,
   OcrAllowance,
   DocumentOcrBackfillService,
+  PreviewProcessor,
 } from '../modules/documents/index.js';
 import { OcrRunner } from '../modules/documents/pipeline/ocr-runner.js';
 import { tmpdir } from 'node:os';
@@ -102,9 +103,19 @@ export function runtimeProviders(
             prefix: config.queuePrefix,
           },
           new JobExecutor(db),
-          {},
+          {
+            // F7.1: the lane concurrency caps are configuration-driven so
+            // heavy child-process work stays bounded off the chat/search
+            // capacity gates (§4.9); the document lane keeps its default.
+            ocrConcurrency: config.documents.ocrConcurrency,
+            convertConcurrency: config.documents.convertConcurrency,
+          },
           db,
-          { queues: ['document'] },
+          // F7.1 task 11: the worker subscribes to all three document-family
+          // lanes — pipeline on document, OCR on doc-ocr, preview conversion
+          // on doc-convert. Before this the lane split routed jobs the
+          // worker never consumed.
+          { queues: ['document', 'doc-ocr', 'doc-convert'] },
         ),
     });
     providers.push({
@@ -234,6 +245,29 @@ export function runtimeProviders(
       },
     });
     providers.push({
+      provide: PreviewProcessor,
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new PreviewProcessor({
+          database: db,
+          storage,
+          encrypted: new EncryptedObjectStorage(storage),
+          keys: createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+          conversion: new LibreOfficeClient({
+            host: config.documents.libreofficeHost,
+            port: config.documents.libreofficePort,
+            killTimeoutMs: config.documents.libreofficeKillTimeoutMs,
+            clientTimeoutMs: config.documents.libreofficeClientTimeoutMs,
+          }),
+        });
+      },
+    });
+    providers.push({
       provide: DocumentOcrBackfillService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
@@ -271,6 +305,7 @@ export function runtimeProviders(
             DocumentProcessor,
             DocumentCleanupWorker,
             OcrProcessor,
+            PreviewProcessor,
             DocumentOcrBackfillService,
           ]
         : config.runtime === 'ai-worker'
@@ -309,6 +344,7 @@ export function runtimeProviders(
         | DocumentProcessor
         | DocumentCleanupWorker
         | OcrProcessor
+        | PreviewProcessor
         | DocumentOcrBackfillService
       )[]
     ) =>
@@ -356,6 +392,9 @@ export function runtimeProviders(
           (x): x is DocumentCleanupWorker => x instanceof DocumentCleanupWorker,
         ),
         dependencies.find((x): x is OcrProcessor => x instanceof OcrProcessor),
+        dependencies.find(
+          (x): x is PreviewProcessor => x instanceof PreviewProcessor,
+        ),
         dependencies.find(
           (x): x is DocumentOcrBackfillService =>
             x instanceof DocumentOcrBackfillService,
