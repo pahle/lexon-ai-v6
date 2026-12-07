@@ -8,7 +8,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ import {
   cloneDatabase,
   dropDatabase,
   migrateDatabase,
-  revertDocumentOcrOrchestration0069ForUpgradeTest,
+  revertDocumentOcrBatching0072ForUpgradeTest,
   roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
 import {
@@ -36,7 +36,11 @@ import { readContainerImages } from '../../../scripts/container-images.mjs';
 import { DocumentProcessor } from '../../src/modules/documents/pipeline/document-processor.js';
 import { ClamdClient } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { OcrRunner } from '../../src/modules/documents/pipeline/ocr-runner.js';
-import { OcrProcessor } from '../../src/modules/documents/ocr-processor.js';
+import {
+  OcrProcessor,
+  ocrArtifactObjectKey,
+  type OcrProcessorRunner,
+} from '../../src/modules/documents/ocr-processor.js';
 import { OcrAllowance } from '../../src/modules/documents/ocr-allowance.js';
 import { OcrProgressThrottle } from '../../src/modules/documents/ocr-progress-throttle.js';
 import { documentOcrJobId } from '../../src/infrastructure/db/index.js';
@@ -64,10 +68,10 @@ const PROJECT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 // TEMPLATE fails while connections are open on the template, and the
 // pool-heavy tests below hold theirs.
 test(
-  'migration 0069 rewind and replay restores the OCR orchestration definers',
+  'migration 0072 rewind and replay restores the batched OCR definers newest-first',
   { timeout: 240000 },
   async ({ services }) => {
-    const cloneName = `ocr69_rewind_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const cloneName = `ocr72_rewind_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const adminUrl = new URL(services.migratorUrl);
     adminUrl.username = 'postgres';
     adminUrl.pathname = '/postgres';
@@ -89,7 +93,19 @@ test(
          WHERE n.nspname='ops' AND p.proname IN
            ('document_ocr_mark_queued','document_ocr_begin','document_ocr_finish','document_ocr_requeue','document_ocr_backfill_scan')`,
         );
+      const factsBody = async (url: string) =>
+        (
+          await createPlatformPools({
+            ...services,
+            migratorUrl: url,
+          }).migrator.query(
+            `SELECT pg_get_functiondef(p.oid) AS def FROM pg_proc p
+               JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='ops' AND p.proname='document_ocr_facts'`,
+          )
+        ).rows[0]?.def as string | undefined;
       expect((await probe(migratorUrl)).rows[0]?.count).toBe(5);
+      expect(await factsBody(migratorUrl)).toContain('completedPages');
       const constraint = await createPlatformPools({
         ...services,
         migratorUrl,
@@ -99,8 +115,9 @@ test(
       );
       expect(constraint.rows[0]?.def).toContain('doc-ocr');
 
-      await revertDocumentOcrOrchestration0069ForUpgradeTest(migratorUrl);
-      expect((await probe(migratorUrl)).rows[0]?.count).toBe(0);
+      await revertDocumentOcrBatching0072ForUpgradeTest(migratorUrl);
+      expect((await probe(migratorUrl)).rows[0]?.count).toBe(5);
+      expect(await factsBody(migratorUrl)).not.toContain('completedPages');
       const reverted = await createPlatformPools({
         ...services,
         migratorUrl,
@@ -108,10 +125,11 @@ test(
         `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
          WHERE conname='outbox_queue_name_check'`,
       );
-      expect(reverted.rows[0]?.def).not.toContain('doc-ocr');
+      expect(reverted.rows[0]?.def).toContain('doc-ocr');
 
       await migrateDatabase(migratorUrl);
       expect((await probe(migratorUrl)).rows[0]?.count).toBe(5);
+      expect(await factsBody(migratorUrl)).toContain('completedPages');
     } finally {
       await dropDatabase(adminUrl.toString(), cloneName).catch(() => undefined);
     }
@@ -600,6 +618,249 @@ test(
         [ORG, seeded.versionId],
       );
       expect(chunks.rows[0]?.count).toBeGreaterThanOrEqual(1);
+    } finally {
+      await allowance.close();
+      await db.close();
+      pools.close();
+    }
+  },
+);
+
+test(
+  'batched OCR checkpoints resume after a mid-batch crash without re-OCRing or mutating the original',
+  { timeout: 600000 },
+  async ({ services }) => {
+    const python = await ensureExactOcrPython();
+    const tessdata = await ensureTessdata(python);
+    const fixtureDir = await mkdtemp(join(tmpdir(), 'lexon-ocr-t10b-'));
+    await execFileAsync(
+      python,
+      [join(OCR_DIR, 'fixture_factory.py'), fixtureDir],
+      { timeout: 120000 },
+    );
+    const chunksPdf = new Uint8Array(
+      await readFile(join(fixtureDir, 'chunks.pdf')),
+    );
+    const originalSha256 = createHash('sha256').update(chunksPdf).digest('hex');
+    const pools = createPlatformPools(services);
+    const db = new TenantDatabase({
+      appUrl: services.appUrl,
+      poolMax: 2,
+      statementTimeoutMs: 10000,
+    });
+    const storage = new S3Storage({
+      endpoint: services.s3.endpoint,
+      bucket: services.s3.bucket,
+      region: 'us-east-1',
+      credentials: services.s3.credentials,
+      healthTimeoutMs: 2000,
+    });
+    const allowance = await OcrAllowance.create({
+      url: services.valkey.limiterUrl,
+      prefix: `rl:test-ocrjob:${randomUUID()}:`,
+      capacityPages: 2000,
+      windowSeconds: 3600,
+    });
+    try {
+      const keys = createOrganizationKeyProvider({
+        activeKekKid: 'test-kek',
+        resolveKek: () => new Uint8Array(32).fill(7),
+      });
+      const encrypted = new EncryptedObjectStorage(storage);
+      const workdir = await mkdtemp(join(tmpdir(), 'lexon-ocr-work-'));
+      const runnerEnv = {
+        TESSDATA_PREFIX: tessdata,
+        PYTHONPATH: PLUGIN_DIR,
+        PATH: process.env.PATH ?? '',
+      };
+      const realRunner = new OcrRunner({
+        pythonPath: python,
+        driverPath: DRIVER,
+        workdirRoot: workdir,
+        timeoutMs: 300000,
+        env: runnerEnv,
+      });
+      const crashRunner = new OcrRunner({
+        pythonPath: python,
+        driverPath: DRIVER,
+        workdirRoot: workdir,
+        timeoutMs: 1,
+        env: runnerEnv,
+      });
+      const calls: Array<{ pages: number[]; plaintext: Uint8Array }> = [];
+      const runner: OcrProcessorRunner = {
+        run: async (input) => {
+          // Production streams large sources through writeInput. Capture those
+          // bytes once, then hand the real runner a replayable writer so the
+          // assertion compares the exact input PDF regardless of transport.
+          let plaintext: Uint8Array;
+          if (input.writeInput) {
+            const capture = join(
+              workdir,
+              `runner-capture-${calls.length + 1}.pdf`,
+            );
+            await input.writeInput(capture);
+            plaintext = new Uint8Array(await readFile(capture));
+            await rm(capture, { force: true });
+            const replay = plaintext;
+            input.writeInput = async (path) => {
+              await writeFile(path, replay, { mode: 0o600 });
+            };
+          } else {
+            plaintext = new Uint8Array(input.plaintext ?? new Uint8Array());
+          }
+          calls.push({
+            pages: [...input.pages],
+            plaintext,
+          });
+          // The second batch really starts and is then killed by the child-process
+          // timeout — a crash mid-batch, after batch one's checkpoint commit.
+          if (calls.length === 2) return crashRunner.run(input);
+          return realRunner.run(input);
+        },
+      };
+      const processor = new OcrProcessor({
+        database: db,
+        storage,
+        encrypted,
+        keys,
+        allowance,
+        runner,
+        pageCap: 500,
+        batchPages: 1,
+        progressIntervalMs: 500,
+      });
+      const seeded = await seedReadyVersion(pools, {
+        bytes: chunksPdf,
+        lowTextPages: [2, 3],
+        pageCount: 3,
+        ocrState: 'queued',
+      });
+      const originalKey = `active/${ORG}/${seeded.documentId}/${seeded.versionId}/original/${seeded.versionId}`;
+      await db.withTenant({ orgId: ORG }, async (tx) => {
+        const dek = await keys.getOrCreateDek(tx, ORG);
+        await encrypted.writeActive({
+          key: originalKey,
+          orgId: ORG,
+          objectId: seeded.versionId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+          plaintext: chunksPdf,
+          plaintextLength: chunksPdf.length,
+        });
+      });
+      await pools.migrator.query(
+        `UPDATE app.document_versions
+         SET ocr_pages_total=2, ocr_pages_done=0, ocr_page_limit_total=0
+         WHERE org_id=$1 AND id=$2`,
+        [ORG, seeded.versionId],
+      );
+
+      await expect(
+        processor.execute(ocrEnvelope(seeded.versionId)),
+      ).rejects.toThrow('Job execution failed');
+      expect(calls.map((call) => call.pages)).toEqual([[2], [3]]);
+      const midway = await pools.migrator.query(
+        `SELECT ocr_state, ocr_pages_done, ocr_artifact_object_id
+         FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+        [ORG, seeded.versionId],
+      );
+      expect(midway.rows[0]?.ocr_state).toBe('running');
+      expect(midway.rows[0]?.ocr_pages_done).toBe(1);
+      const firstCheckpointId = midway.rows[0]
+        ?.ocr_artifact_object_id as string;
+      expect(firstCheckpointId).toMatch(/^[0-9a-f-]{36}$/);
+      const midwayPages = await pools.migrator.query(
+        `SELECT page_no, outcome FROM app.document_version_ocr_pages
+         WHERE org_id=$1 AND version_id=$2 ORDER BY page_no`,
+        [ORG, seeded.versionId],
+      );
+      expect(midwayPages.rows.map((row) => row.page_no)).toEqual([2]);
+      const midwayChunks = await pools.migrator.query(
+        `SELECT DISTINCT page_no FROM app.document_chunks
+         WHERE org_id=$1 AND document_version_id=$2 AND page_no IS NOT NULL`,
+        [ORG, seeded.versionId],
+      );
+      expect(midwayChunks.rows.map((row) => row.page_no)).toEqual([2]);
+
+      const checkpointKey = ocrArtifactObjectKey({
+        orgId: ORG,
+        documentId: seeded.documentId,
+        versionId: seeded.versionId,
+        objectId: firstCheckpointId,
+      });
+      const checkpointPlaintext = await db.withTenant(
+        { orgId: ORG },
+        async (tx) => {
+          const dek = await keys.getOrCreateDek(tx, ORG);
+          return encrypted.readActive({
+            key: checkpointKey,
+            orgId: ORG,
+            objectId: firstCheckpointId,
+            dekId: dek.dekId,
+            dek: dek.dek,
+          });
+        },
+      );
+
+      expect(await processor.execute(ocrEnvelope(seeded.versionId))).toBe(
+        'complete',
+      );
+      expect(calls.map((call) => call.pages)).toEqual([[2], [3], [3]]);
+      // Resume input is byte-for-byte the first checkpoint artifact: page 2 was
+      // not re-OCRed and the original was not used as the batch-2 input.
+      expect(
+        Buffer.from(calls[2]!.plaintext).equals(
+          Buffer.from(checkpointPlaintext),
+        ),
+      ).toBe(true);
+
+      const finalRow = await pools.migrator.query(
+        `SELECT ocr_state, ocr_pages_done, ocr_pages_total, ocr_artifact_object_id
+         FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+        [ORG, seeded.versionId],
+      );
+      expect(finalRow.rows[0]?.ocr_state).toBe('done');
+      expect(finalRow.rows[0]?.ocr_pages_done).toBe(2);
+      expect(finalRow.rows[0]?.ocr_pages_total).toBe(2);
+      expect(finalRow.rows[0]?.ocr_artifact_object_id).not.toBe(
+        firstCheckpointId,
+      );
+      const finalPages = await pools.migrator.query(
+        `SELECT page_no, outcome FROM app.document_version_ocr_pages
+         WHERE org_id=$1 AND version_id=$2 ORDER BY page_no`,
+        [ORG, seeded.versionId],
+      );
+      expect(finalPages.rows.map((row) => row.page_no)).toEqual([2, 3]);
+      const finalChunks = await pools.migrator.query(
+        `SELECT DISTINCT page_no FROM app.document_chunks
+         WHERE org_id=$1 AND document_version_id=$2 AND page_no IS NOT NULL
+         ORDER BY page_no`,
+        [ORG, seeded.versionId],
+      );
+      expect(finalChunks.rows.map((row) => row.page_no)).toEqual([2, 3]);
+      // A running resume does not consume the M6 allowance a second time: the
+      // original two-page charge is still the only charge in the window.
+      expect(await allowance.consumePages(ORG, 1998)).toEqual({
+        consumed: true,
+      });
+      expect(await allowance.consumePages(ORG, 1)).toMatchObject({
+        consumed: false,
+      });
+
+      const originalAfter = await db.withTenant({ orgId: ORG }, async (tx) => {
+        const dek = await keys.getOrCreateDek(tx, ORG);
+        return encrypted.readActive({
+          key: originalKey,
+          orgId: ORG,
+          objectId: seeded.versionId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+      });
+      expect(createHash('sha256').update(originalAfter).digest('hex')).toBe(
+        originalSha256,
+      );
     } finally {
       await allowance.close();
       await db.close();

@@ -505,6 +505,13 @@
       "when": 1793808000071,
       "tag": "0071_document_enrichment_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1793808000072,
+      "tag": "0072_document_ocr_batching",
+      "breakpoints": true
     }
   ]
 }

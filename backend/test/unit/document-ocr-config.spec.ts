@@ -32,6 +32,7 @@ describe('OCR orchestration configuration', () => {
     expect(config.documents.ocrAllowanceWindowSeconds).toBe(86400);
     expect(config.documents.ocrConcurrency).toBe(1);
     expect(config.documents.convertConcurrency).toBe(1);
+    expect(config.documents.ocrBatchPages).toBe(15);
   });
 
   it('fails closed at startup when the page cap exceeds the org rolling allowance', () => {
@@ -50,6 +51,24 @@ describe('OCR orchestration configuration', () => {
     });
     expect(valid.documents.ocrPageCap).toBe(500);
     expect(valid.documents.ocrOrgAllowancePages).toBe(500);
+  });
+
+  it('fails closed when the OCR batch size exceeds the per-version page cap', () => {
+    expect(() =>
+      loadRuntimeConfig('document-worker', {
+        ...common,
+        DOCUMENT_OCR_PAGE_CAP: '20',
+        DOCUMENT_OCR_ORG_ALLOWANCE_PAGES: '20',
+        DOCUMENT_OCR_BATCH_PAGES: '21',
+      }),
+    ).toThrow(/DOCUMENT_OCR_BATCH_PAGES/);
+    const valid = loadRuntimeConfig('document-worker', {
+      ...common,
+      DOCUMENT_OCR_PAGE_CAP: '20',
+      DOCUMENT_OCR_ORG_ALLOWANCE_PAGES: '20',
+      DOCUMENT_OCR_BATCH_PAGES: '20',
+    });
+    expect(valid.documents.ocrBatchPages).toBe(20);
   });
 
   it('bounds the lane concurrency to the spec maximum of two', () => {

@@ -124,8 +124,7 @@ services:
       retries: 30
   seaweedfs:
     image: ${SEAWEEDFS_IMAGE:?Use the manifest loader}
-    command:
-      [
+    command: [
         server,
         -s3,
         -filer,
@@ -133,8 +132,12 @@ services:
         -ip=seaweedfs,
         -ip.bind=0.0.0.0,
         -master.telemetry=false,
-        -volume.max=64,
-        -master.volumeSizeLimitMB=64,
+        # Task-10b checkpoint generations are deliberately retained for the
+        # later reconciliation lane. The 500-page worst case can exceed 11 GB
+        # before superseded artifacts are collectible; keep the local gateway
+        # at 16 GiB of allocatable volume capacity for that proof.
+        -volume.max=128,
+        -master.volumeSizeLimitMB=128,
         -s3.config=/etc/lexon-s3.json,
       ]
     volumes:
@@ -148,7 +151,12 @@ services:
     # own S3 pair.
     networks: [core, edge]
     ports: ['127.0.0.1:${SEAWEEDFS_HOST_PORT:-8333}:8333']
-    mem_limit: 256m
+    # The worst-case document object is hundreds of megabytes even before
+    # OCR. SeaweedFS buffers S3 object bodies in its own cgroup, so the local
+    # object-gateway envelope must admit one such object; this infrastructure
+    # bound is deliberately separate from the Document Worker's 3 GiB OCR
+    # envelope below.
+    mem_limit: 2g
     cpus: 0.5
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9333/cluster/status]
@@ -357,7 +365,19 @@ services:
       # exceeding the wrapper kill timeout is a startup-checked invariant.
       LIBREOFFICE_KILL_TIMEOUT_MS: ${LIBREOFFICE_SANDBOX_KILL_TIMEOUT_MS:-120000}
       LIBREOFFICE_CLIENT_TIMEOUT_MS: ${LIBREOFFICE_CLIENT_TIMEOUT_MS:-150000}
+      # The measured task-10b batch envelope uses both OCR workers of the
+      # 2-CPU document-worker cgroup (default batch size comes from config).
+      DOCUMENT_OCR_JOBS: ${DOCUMENT_OCR_JOBS:-2}
     networks: [core, sandbox]
+    # F7.1 task 10b: OCR is batched inside a hard 3 GiB / 2 CPU envelope.
+    # /tmp is explicitly sized to the same boundary because plaintext PDFs,
+    # OCR rasters, and checkpoint artifacts are tmpfs pages and therefore
+    # already count inside the container memory cgroup.
+    tmpfs:
+      - /run/lexon/health:size=1048576,uid=1000,gid=1000,mode=0700
+      - /tmp:size=3221225472,uid=1000,gid=1000,mode=0700
+    mem_limit: 3221225472
+    cpus: 2
     depends_on:
       <<: *runtime-dependencies
       storage-bootstrap:

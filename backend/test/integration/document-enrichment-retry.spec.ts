@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
@@ -216,7 +217,19 @@ test('0071 enrichment retry migration rewinds and replays newest-first', async (
     }).migrator.query<{ tip: string }>(
       'SELECT max(created_at)::text AS tip FROM drizzle.__drizzle_migrations',
     );
-    expect(Number(replayed.rows[0]?.tip)).toBe(1793808000071);
+    // The final tip is the newest journal entry by construction — newer
+    // migrations shift it, so read it rather than hardcoding.
+    const newestJournalWhen = Math.max(
+      ...(
+        JSON.parse(
+          readFileSync(
+            new URL('../../drizzle/meta/_journal.json', import.meta.url),
+            'utf8',
+          ),
+        ) as { entries: Array<{ when: number }> }
+      ).entries.map((entry) => entry.when),
+    );
+    expect(Number(replayed.rows[0]?.tip)).toBe(newestJournalWhen);
   } finally {
     await dropDatabase(adminConnection, cloneName).catch(() => undefined);
   }

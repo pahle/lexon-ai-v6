@@ -240,6 +240,7 @@ export function runtimeProviders(
             },
           }),
           pageCap: config.documents.ocrPageCap,
+          batchPages: config.documents.ocrBatchPages,
           progressIntervalMs: config.documents.ocrProgressIntervalMs,
         });
       },

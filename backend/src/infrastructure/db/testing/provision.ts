@@ -420,9 +420,82 @@ export async function revertDocumentOcrOrchestration0069ForUpgradeTest(
   }
 }
 
+function originalOcrFunctionBlock(
+  migrationSql: string,
+  functionPrefix: string,
+): string {
+  const marker = `CREATE FUNCTION ops.${functionPrefix}`;
+  const start = migrationSql.indexOf(marker);
+  if (start < 0)
+    throw new Error(`Original OCR function ${functionPrefix} missing`);
+  const end = migrationSql.indexOf('--> statement-breakpoint', start);
+  if (end < 0)
+    throw new Error(`Original OCR function ${functionPrefix} unterminated`);
+  return migrationSql
+    .slice(start, end)
+    .trim()
+    .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
+}
+
+export async function revertDocumentOcrBatching0072ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0072_document_ocr_batching',
+    );
+    if (!migration) throw new Error('Migration 0072 journal entry missing');
+    const integration0068 = await readFile(
+      new URL(
+        '../../../../drizzle/0068_document_ocr_integration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const orchestration0069 = await readFile(
+      new URL(
+        '../../../../drizzle/0069_document_ocr_orchestration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const restores = [
+      originalOcrFunctionBlock(integration0068, 'document_ocr_chunk_texts('),
+      originalOcrFunctionBlock(integration0068, 'document_ocr_integrate('),
+      originalOcrFunctionBlock(orchestration0069, 'document_ocr_facts('),
+      originalOcrFunctionBlock(orchestration0069, 'document_ocr_begin('),
+      originalOcrFunctionBlock(orchestration0069, 'document_ocr_requeue('),
+    ];
+    await client.query('BEGIN');
+    for (const sql of restores) await client.query(sql);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0072 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentEnrichmentRetry0071ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0072 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertDocumentOcrBatching0072ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -462,7 +535,8 @@ export async function revertDocumentPreview0070ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   // Newest-first rewind chain: rewinding 0070 must first remove the 0071
-  // user-facing retry lane, then replay reaches 0071 again on migration.
+  // user-facing retry lane (whose own rewind first removes 0072), then
+  // replay reaches both newer migrations.
   await revertDocumentEnrichmentRetry0071ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {

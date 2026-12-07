@@ -118,14 +118,10 @@ export class EncryptedObjectStorage {
   constructor(private readonly storage: StoragePort) {}
 
   async writeActive(input: ActiveObjectWriteInput): Promise<void> {
-    const collected: Buffer[] = [];
-    if (input.plaintext instanceof Uint8Array)
-      collected.push(Buffer.from(input.plaintext));
-    else
-      for await (const chunk of input.plaintext)
-        collected.push(Buffer.from(chunk));
-    const plaintext = Buffer.concat(collected);
-    if (plaintext.length !== input.plaintextLength) fail();
+    // Large OCR checkpoints are multi-hundred-megabyte objects inside a hard
+    // 3 GiB cgroup. Encrypt one 64 KiB segment at a time straight into the
+    // storage stream: neither a second plaintext copy nor a whole-object
+    // ciphertext buffer is ever materialized in the worker.
     const segmentCount = segmentCountFor(input.plaintextLength);
     const headerBytes = buildObjectHeader({
       dekId: new Uint8Array(
@@ -139,24 +135,66 @@ export class EncryptedObjectStorage {
       segmentCount,
     });
     const header = parseObjectHeader(headerBytes);
-    const parts: Uint8Array[] = [headerBytes];
-    for (let index = 0; index < segmentCount; index += 1) {
-      const isFinal = index === segmentCount - 1;
-      const start = index * OBJECT_SEGMENT_SIZE;
-      const end = Math.min(start + OBJECT_SEGMENT_SIZE, input.plaintextLength);
-      parts.push(
-        encryptSegment({
+
+    const plaintextSegments = async function* (): AsyncGenerator<Uint8Array> {
+      if (input.plaintext instanceof Uint8Array) {
+        for (
+          let start = 0;
+          start < input.plaintext.length;
+          start += OBJECT_SEGMENT_SIZE
+        ) {
+          yield input.plaintext.subarray(
+            start,
+            Math.min(start + OBJECT_SEGMENT_SIZE, input.plaintext.length),
+          );
+        }
+        return;
+      }
+      let pending = new Uint8Array();
+      for await (const chunk of input.plaintext) {
+        let bytes =
+          pending.length === 0
+            ? chunk
+            : new Uint8Array(
+                Buffer.concat([Buffer.from(pending), Buffer.from(chunk)]),
+              );
+        while (bytes.length >= OBJECT_SEGMENT_SIZE) {
+          yield bytes.subarray(0, OBJECT_SEGMENT_SIZE);
+          bytes = bytes.subarray(OBJECT_SEGMENT_SIZE);
+        }
+        pending = new Uint8Array(bytes);
+      }
+      if (pending.length > 0) yield pending;
+    };
+
+    const ciphertextLength =
+      OBJECT_HEADER_LENGTH +
+      input.plaintextLength +
+      segmentCount * OBJECT_TAG_LENGTH;
+    const ciphertext = async function* (): AsyncGenerator<Uint8Array> {
+      yield headerBytes;
+      let index = 0;
+      let plaintextLength = 0;
+      for await (const plaintext of plaintextSegments()) {
+        if (index >= segmentCount) fail();
+        plaintextLength += plaintext.length;
+        const isFinal = index === segmentCount - 1;
+        yield encryptSegment({
           dek: input.dek,
           header,
           segmentIndex: index,
-          plaintext: new Uint8Array(plaintext.subarray(start, end)),
+          plaintext,
           isFinal,
-        }),
-      );
-    }
-    await this.storage.put(
+        });
+        index += 1;
+      }
+      if (index !== segmentCount || plaintextLength !== input.plaintextLength)
+        fail();
+    };
+    await this.storage.putStream(
       input.key,
-      new Uint8Array(Buffer.concat(parts.map((p) => Buffer.from(p)))),
+      Readable.from(ciphertext(), { objectMode: false }),
+      ciphertextLength,
     );
   }
 
@@ -194,14 +232,29 @@ export class EncryptedObjectStorage {
         fail();
       }
       bindOrFail(header, input);
-      const segments = decryptSpan(
-        header,
-        input.dek,
-        whole.subarray(OBJECT_HEADER_LENGTH),
-        0,
-        header.segmentCount - 1,
-      );
-      return new Uint8Array(Buffer.concat(segments.map((s) => Buffer.from(s))));
+      // Same large-object discipline on read: ciphertext + exactly one
+      // plaintext output, with only one decrypted segment live at a time.
+      const plaintext = Buffer.allocUnsafe(header.plaintextLength);
+      let cursor = OBJECT_HEADER_LENGTH;
+      for (let index = 0; index < header.segmentCount; index += 1) {
+        const isFinal = index === header.segmentCount - 1;
+        const plainLength = isFinal
+          ? header.plaintextLength - index * OBJECT_SEGMENT_SIZE
+          : OBJECT_SEGMENT_SIZE;
+        const storedLength = plainLength + OBJECT_TAG_LENGTH;
+        if (cursor + storedLength > whole.length) fail();
+        const decrypted = decryptSegment({
+          dek: input.dek,
+          header,
+          segmentIndex: index,
+          encrypted: whole.subarray(cursor, cursor + storedLength),
+          isFinal,
+        });
+        plaintext.set(decrypted, index * OBJECT_SEGMENT_SIZE);
+        cursor += storedLength;
+      }
+      if (cursor !== whole.length) fail();
+      return new Uint8Array(plaintext);
     }
     const { start, endInclusive } = input.range;
     if (
@@ -234,18 +287,29 @@ export class EncryptedObjectStorage {
     const storage = this.storage;
     const key = input.key;
     const dek = input.dek;
-    // Segment-at-a-time ranged reads: peak plaintext memory is one segment
-    // regardless of object size.
+    // Small-span ranged reads: peak plaintext memory is bounded independent
+    // of object size (128 segments, about 8 MiB, per storage round trip).
     const stream = Readable.from(
       (async function* () {
-        for (let index = 0; index < header.segmentCount; index += 1) {
-          const span = storedSpan(header, index, index);
+        // Bound memory without turning a large object into thousands of
+        // object-store round trips: 128 segments are about 8.5 MiB ciphertext.
+        const segmentsPerRead = 128;
+        for (
+          let first = 0;
+          first < header.segmentCount;
+          first += segmentsPerRead
+        ) {
+          const last = Math.min(
+            first + segmentsPerRead - 1,
+            header.segmentCount - 1,
+          );
+          const span = storedSpan(header, first, last);
           const bytes = await storage.get(key, span);
-          const [segment] = decryptSpan(header, dek, bytes, index, index);
-          if (!segment) fail();
-          yield segment;
+          for (const segment of decryptSpan(header, dek, bytes, first, last))
+            yield segment;
         }
       })(),
+      { objectMode: false },
     );
     return { plaintextLength: header.plaintextLength, stream };
   }
