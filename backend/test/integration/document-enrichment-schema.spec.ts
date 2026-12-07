@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import type { FileServices } from '../setup/provided-context.js';
@@ -297,7 +298,18 @@ test('migration rewind converges newest-first through 0065 and replays forward t
   const when0063 = 1793438400063;
   const when0064 = 1793438400064;
   const when0065 = 1793438400065;
-  const when0067 = 1793808000067;
+  // The final tip is the newest journal entry by construction, not a
+  // hardcoded when — every newer migration shifts it.
+  const newestJournalWhen = Math.max(
+    ...(
+      JSON.parse(
+        await readFile(
+          new URL('../../drizzle/meta/_journal.json', import.meta.url),
+          'utf8',
+        ),
+      ) as { entries: Array<{ when: number }> }
+    ).entries.map((entry) => entry.when),
+  );
   try {
     // Calling the 0064 rewind must first unwind 0065; otherwise drizzle sees
     // 0065 as the journal tip and replays neither migration.
@@ -340,7 +352,7 @@ test('migration rewind converges newest-first through 0065 and replays forward t
       });
 
       await migrateDatabase(migratorUrl);
-      expect(await journalTip()).toBe(String(when0067));
+      expect(await journalTip()).toBe(String(newestJournalWhen));
       expect(await objectCounts()).toEqual({
         tables: 1,
         columns: 1,
