@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import type { TenantSession } from './tenant-session.js';
 
-export type JobQueue = 'ai-interactive' | 'ai-batch' | 'document';
+export type JobQueue =
+  'ai-interactive' | 'ai-batch' | 'document' | 'doc-ocr' | 'doc-convert';
 
 export function isJobQueue(value: unknown): value is JobQueue {
   return (
-    value === 'ai-interactive' || value === 'ai-batch' || value === 'document'
+    value === 'ai-interactive' ||
+    value === 'ai-batch' ||
+    value === 'document' ||
+    value === 'doc-ocr' ||
+    value === 'doc-convert'
   );
 }
 
@@ -75,6 +80,22 @@ export const JobEnvelopeSchema = z.discriminatedUnion('type', [
     ctx: runContextSchema,
     payload: z.strictObject({ documentId: z.uuid() }),
   }),
+  // F7.1: OCR and preview jobs are enqueued machine-side — by the processing
+  // pipeline completion transaction, the boot-time backfill sweep, or the
+  // editor retry endpoint — so the context carries no mandatory user. Their
+  // payloads are ids only.
+  z.strictObject({
+    outboxId: z.uuid(),
+    type: z.literal('document.ocr.v1'),
+    ctx: contextSchema,
+    payload: z.strictObject({ documentVersionId: z.uuid() }),
+  }),
+  z.strictObject({
+    outboxId: z.uuid(),
+    type: z.literal('document.preview.v1'),
+    ctx: contextSchema,
+    payload: z.strictObject({ documentVersionId: z.uuid() }),
+  }),
 ]);
 export type JobEnvelope = Readonly<
   | {
@@ -119,6 +140,12 @@ export type JobEnvelope = Readonly<
       type: 'document.cleanup.v1';
       ctx: Readonly<{ orgId: string; userId: string }>;
       payload: Readonly<{ documentId: string }>;
+    }
+  | {
+      outboxId: string;
+      type: 'document.ocr.v1' | 'document.preview.v1';
+      ctx: Readonly<{ orgId: string; userId?: string }>;
+      payload: Readonly<{ documentVersionId: string }>;
     }
 >;
 

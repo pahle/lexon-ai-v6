@@ -35,6 +35,8 @@ export interface QueueConsumerTiming {
   interactiveConcurrency: number;
   batchConcurrency: number;
   documentConcurrency: number;
+  ocrConcurrency: number;
+  convertConcurrency: number;
   stepLeaseMs: number;
   busyRetryMs: number;
 }
@@ -45,6 +47,11 @@ const DEFAULT_TIMING: QueueConsumerTiming = {
   interactiveConcurrency: 4,
   batchConcurrency: 2,
   documentConcurrency: 2,
+  // F7.1 §4.9: the OCR lane defaults to concurrency one (configuration may
+  // raise it to at most two) so OCRmyPDF child processes stay off the
+  // chat/search capacity gates; the conversion lane is capped likewise.
+  ocrConcurrency: 1,
+  convertConcurrency: 1,
   stepLeaseMs: 30000,
   busyRetryMs: 500,
 };
@@ -54,7 +61,9 @@ const DEFAULT_TIMING: QueueConsumerTiming = {
  * worker only `document`, so a job can never execute in the wrong runtime
  * even if a row is misrouted around the producer-side matrix. */
 export interface QueueConsumerWorkerSet {
-  readonly queues?: readonly ('ai-interactive' | 'ai-batch' | 'document')[];
+  readonly queues?: readonly (
+    'ai-interactive' | 'ai-batch' | 'document' | 'doc-ocr' | 'doc-convert'
+  )[];
 }
 
 const DEFAULT_WORKER_SET: readonly ('ai-interactive' | 'ai-batch')[] = [
@@ -107,7 +116,9 @@ export class QueueConsumer {
         (name) =>
           name !== 'ai-interactive' &&
           name !== 'ai-batch' &&
-          name !== 'document',
+          name !== 'document' &&
+          name !== 'doc-ocr' &&
+          name !== 'doc-convert',
       )
     )
       throw new Error('Invalid queue consumer configuration');
@@ -139,6 +150,18 @@ export class QueueConsumer {
         return process(job);
       }
     }
+    @Processor('doc-ocr', workerOptions(this.#timing.ocrConcurrency))
+    class OcrProcessor extends WorkerHost {
+      async process(job: Job): Promise<unknown> {
+        return process(job);
+      }
+    }
+    @Processor('doc-convert', workerOptions(this.#timing.convertConcurrency))
+    class ConvertProcessor extends WorkerHost {
+      async process(job: Job): Promise<unknown> {
+        return process(job);
+      }
+    }
     // The decorators are static, so isolation is enforced at module assembly:
     // only the processors for this instance's worker set are registered.
     const processors = [
@@ -147,6 +170,8 @@ export class QueueConsumer {
         : []),
       ...(this.#queues.includes('ai-batch') ? [BatchProcessor] : []),
       ...(this.#queues.includes('document') ? [DocumentProcessor] : []),
+      ...(this.#queues.includes('doc-ocr') ? [OcrProcessor] : []),
+      ...(this.#queues.includes('doc-convert') ? [ConvertProcessor] : []),
     ];
     @Module({
       imports: [
@@ -298,6 +323,19 @@ export class QueueConsumer {
         const outcome = await handler.handle(envelope);
         if (outcome === 'pending')
           await this.#delay(job, Date.now() + this.#timing.busyRetryMs);
+        else if (typeof outcome === 'object') {
+          // F7.1: a cleanup-work handler may carry a re-check time with its
+          // pending outcome — the OCR capacity wait uses the bucket's
+          // refill hint instead of hot-polling every busyRetryMs. The worker
+          // slot is released either way; only the delayed re-entry differs.
+          if (
+            outcome.kind !== 'pending' ||
+            !Number.isSafeInteger(outcome.retryAtMs) ||
+            outcome.retryAtMs < 0
+          )
+            throw new Error('Invalid job outcome');
+          await this.#delay(job, outcome.retryAtMs);
+        }
         return 'processed';
       }
       const outcome = await this.#executeDurable(envelope, handler);

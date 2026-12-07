@@ -484,6 +484,13 @@
       "when": 1793808000068,
       "tag": "0068_document_ocr_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1793808000069,
+      "tag": "0069_document_ocr_orchestration",
+      "breakpoints": true
     }
   ]
 }

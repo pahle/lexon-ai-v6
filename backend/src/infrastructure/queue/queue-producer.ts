@@ -19,7 +19,30 @@ export const QUEUE_NAMES: readonly JobQueue[] = [
   'ai-interactive',
   'ai-batch',
   'document',
+  'doc-ocr',
+  'doc-convert',
 ];
+
+/**
+ * F7.1 queue family matrix: every job type maps to exactly one family. The
+ * document processing lanes are split so OCRmyPDF child processes
+ * (`doc-ocr`) and LibreOffice conversions (`doc-convert`) can be capped at
+ * concurrency one independently of the lightweight `document` lane, keeping
+ * heavy work off the AI queues (isolation) and off each other. A misrouted
+ * row fails at enqueue rather than executing in the wrong worker.
+ */
+export function queueFamilyForJobType(type: string): JobQueue | 'ai' {
+  if (type === 'document.ocr.v1') return 'doc-ocr';
+  if (type === 'document.preview.v1') return 'doc-convert';
+  if (type.startsWith('document.')) return 'document';
+  return 'ai';
+}
+
+function queueMatchesFamily(queueName: JobQueue, family: JobQueue | 'ai') {
+  if (family === 'ai')
+    return queueName === 'ai-interactive' || queueName === 'ai-batch';
+  return queueName === family;
+}
 export class QueueProducer {
   readonly #queues: ReadonlyMap<JobQueue, Queue>;
   constructor(options: QueueOptions) {
@@ -65,10 +88,11 @@ export class QueueProducer {
           options.priority < 1 ||
           options.priority > 10)) ||
       // The queue family matrix is fixed: document jobs never share the AI
-      // queues (isolation boundary) and AI/platform jobs never land on the
-      // document queue, so a misrouted row fails at enqueue rather than
-      // executing in the wrong worker.
-      (queueName === 'document') !== job.type.startsWith('document.')
+      // queues (isolation boundary), AI/platform jobs never land on the
+      // document-family queues, and each document job type is bound to its
+      // own lane, so a misrouted row fails at enqueue rather than executing
+      // in the wrong worker.
+      !queueMatchesFamily(queueName, queueFamilyForJobType(job.type))
     )
       throw new Error('Invalid enqueue options');
     const queue = this.#queues.get(queueName);

@@ -1,5 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** F7.1 task 8 — the Node side of the OCR driver boundary. The decrypted
@@ -207,6 +214,12 @@ export class OcrRunner {
     plaintext: Uint8Array;
     pages: number[];
     sink: OcrArtifactSink;
+    /** F7.1 task 10: per-page progress observation. The driver emits no
+     * incremental output, but the plugin shadows each page's hOCR into
+     * `<workdir>/hocr-shadow` as the page completes — counting those files
+     * is the real progress signal, polled on this interval. */
+    onProgress?: (pagesDone: number) => void;
+    progressPollMs?: number;
   }): Promise<OcrRunResult> {
     const options = this.#options;
     if (input.pages.length === 0)
@@ -250,18 +263,47 @@ export class OcrRunner {
           ...driverArgs,
         ];
       }
-      const ran = await spawnBounded({
-        command,
-        args,
-        timeoutMs: options.timeoutMs,
-        cwd: directory,
-        // TMPDIR is pinned inside the per-run workdir so every intermediate —
-        // rasterized page images included — stays on the tmpfs mount with the
-        // plaintext it derives from. This is load-bearing beyond hygiene:
-        // without TMPDIR the platform default can break the OCR subprocess
-        // (leptonica fails to re-open its own rasters on macOS /tmp).
-        env: { ...options.env, TMPDIR: directory },
-      });
+      const progressPollMs = input.progressPollMs ?? 1000;
+      let progressTimer: ReturnType<typeof setInterval> | undefined;
+      if (input.onProgress) {
+        const shadowDir = join(directory, 'hocr-shadow');
+        const report = input.onProgress;
+        let lastCount = 0;
+        progressTimer = setInterval(
+          () => {
+            readdir(shadowDir)
+              .then((entries) => {
+                const count = entries.filter((entry) =>
+                  entry.endsWith('_ocr_hocr.hocr'),
+                ).length;
+                if (count > lastCount) {
+                  lastCount = count;
+                  report(count);
+                }
+              })
+              .catch(() => undefined);
+          },
+          Math.max(250, progressPollMs),
+        );
+        progressTimer.unref?.();
+      }
+      let ran: SpawnedResult;
+      try {
+        ran = await spawnBounded({
+          command,
+          args,
+          timeoutMs: options.timeoutMs,
+          cwd: directory,
+          // TMPDIR is pinned inside the per-run workdir so every intermediate —
+          // rasterized page images included — stays on the tmpfs mount with the
+          // plaintext it derives from. This is load-bearing beyond hygiene:
+          // without TMPDIR the platform default can break the OCR subprocess
+          // (leptonica fails to re-open its own rasters on macOS /tmp).
+          env: { ...options.env, TMPDIR: directory },
+        });
+      } finally {
+        if (progressTimer) clearInterval(progressTimer);
+      }
 
       if (ran.timedOut) return failure('environmental', 'timeout');
       if (ran.spawnError) return failure('environmental', 'spawn_failed');

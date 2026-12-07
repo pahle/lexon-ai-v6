@@ -24,7 +24,12 @@ import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import {
   DocumentCleanupWorker,
   DocumentReconcileService,
+  OcrProcessor,
+  OcrAllowance,
+  DocumentOcrBackfillService,
 } from '../modules/documents/index.js';
+import { OcrRunner } from '../modules/documents/pipeline/ocr-runner.js';
+import { tmpdir } from 'node:os';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
 import {
   Img2pdfImageConverter,
@@ -129,8 +134,12 @@ export function runtimeProviders(
     if (config.runtime === 'document-worker')
       providers.push({
         provide: DocumentProcessor,
-        inject: [TenantDatabase, StoragePort],
-        useFactory: (db: TenantDatabase, storage: StoragePort) => {
+        inject: [TenantDatabase, StoragePort, OutboxRepository],
+        useFactory: (
+          db: TenantDatabase,
+          storage: StoragePort,
+          outbox: OutboxRepository,
+        ) => {
           if (config.runtime !== 'document-worker')
             throw new Error('Invalid runtime');
           return new DocumentProcessor({
@@ -160,9 +169,83 @@ export function runtimeProviders(
             ),
             imageLimits: config.documents.imageLimits,
             imageDefaultDpi: config.documents.imageDefaultDpi,
+            outbox,
+            ocrPageCap: config.documents.ocrPageCap,
           });
         },
       });
+    providers.push({
+      provide: OcrAllowance,
+      useFactory: async () => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return OcrAllowance.create({
+          url: config.valkey.limiterUrl,
+          prefix: `${config.queuePrefix}:ocr:`,
+          capacityPages: config.documents.ocrOrgAllowancePages,
+          windowSeconds: config.documents.ocrAllowanceWindowSeconds,
+        });
+      },
+    });
+    providers.push({
+      provide: OcrProcessor,
+      inject: [TenantDatabase, StoragePort, OcrAllowance],
+      useFactory: (
+        db: TenantDatabase,
+        storage: StoragePort,
+        allowance: OcrAllowance,
+      ) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new OcrProcessor({
+          database: db,
+          storage,
+          encrypted: new EncryptedObjectStorage(storage),
+          keys: createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+          allowance,
+          runner: new OcrRunner({
+            pythonPath: config.documents.ocrPython,
+            driverPath: config.documents.ocrDriver,
+            workdirRoot: tmpdir(),
+            timeoutMs: config.documents.ocrJobTimeoutMs,
+            ...(config.documents.ocrMemoryLimitBytes === undefined
+              ? {}
+              : { memoryLimitBytes: config.documents.ocrMemoryLimitBytes }),
+            jobs: config.documents.ocrJobs,
+            tesseractTimeoutSec: config.documents.ocrTesseractTimeoutSec,
+            skipBigMp: config.documents.ocrSkipBigMp,
+            confidenceThreshold: config.documents.ocrConfidenceThreshold,
+            env: {
+              PATH: process.env.PATH ?? '',
+              ...(process.env.PYTHONPATH === undefined
+                ? {}
+                : { PYTHONPATH: process.env.PYTHONPATH }),
+              ...(process.env.TESSDATA_PREFIX === undefined
+                ? {}
+                : { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX }),
+            },
+          }),
+          pageCap: config.documents.ocrPageCap,
+          progressIntervalMs: config.documents.ocrProgressIntervalMs,
+        });
+      },
+    });
+    providers.push({
+      provide: DocumentOcrBackfillService,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new DocumentOcrBackfillService(
+          db,
+          config.database.appUrl,
+          config.documents.ocrPageCap,
+        );
+      },
+    });
   }
   if (config.runtime === 'dispatcher')
     providers.push({
@@ -187,6 +270,8 @@ export function runtimeProviders(
             DocumentReconcileService,
             DocumentProcessor,
             DocumentCleanupWorker,
+            OcrProcessor,
+            DocumentOcrBackfillService,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -223,6 +308,8 @@ export function runtimeProviders(
         | DocumentReconcileService
         | DocumentProcessor
         | DocumentCleanupWorker
+        | OcrProcessor
+        | DocumentOcrBackfillService
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -267,6 +354,11 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is DocumentCleanupWorker => x instanceof DocumentCleanupWorker,
+        ),
+        dependencies.find((x): x is OcrProcessor => x instanceof OcrProcessor),
+        dependencies.find(
+          (x): x is DocumentOcrBackfillService =>
+            x instanceof DocumentOcrBackfillService,
         ),
       ),
   });

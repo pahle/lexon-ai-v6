@@ -24,6 +24,8 @@ import {
   DocumentJobRegistry,
   DocumentCleanupWorker,
   DocumentReconcileService,
+  OcrProcessor,
+  DocumentOcrBackfillService,
 } from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
@@ -56,6 +58,8 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly documentReconcile?: DocumentReconcileService,
     private readonly documentProcessor?: DocumentProcessor,
     private readonly documentCleanup?: DocumentCleanupWorker,
+    private readonly ocrProcessor?: OcrProcessor,
+    private readonly ocrBackfill?: DocumentOcrBackfillService,
   ) {}
   async onModuleInit(): Promise<void> {
     try {
@@ -95,7 +99,31 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
               strategy: 'cleanup-work',
               handle: (job) => this.documentCleanup!.advance(job),
             });
+          // F7.1: the OCR orchestrator runs as cleanup-work on the doc-ocr
+          // lane — it manages its own capacity gate, state machine, and
+          // bounded retry count, needing neither step permits nor a
+          // wrapping transaction.
+          if (this.ocrProcessor) {
+            const ocr = this.ocrProcessor;
+            documents.registerDocumentOcr({
+              strategy: 'cleanup-work',
+              handle: (job) => ocr.execute(job),
+            });
+          }
           await this.consumer.start(documents);
+          // F7.1 §4.3 decision 15: the one-time backfill sweep runs at boot
+          // after the consumer is up, resumable and idempotent — its durable
+          // completion marker makes every later boot a no-op. Fire-and-
+          // forget with logging, exactly like the reconcile cadence.
+          if (this.ocrBackfill) {
+            const backfill = this.ocrBackfill;
+            void backfill
+              .sweep()
+              .then((counts) =>
+                this.logger.info({ event: 'ocr_backfill_done', ...counts }),
+              )
+              .catch(() => this.logger.error({ event: 'ocr_backfill_failed' }));
+          }
         }
         const registry = new JobRegistry();
         registry.register('platform.noop.v1', {
@@ -203,6 +231,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     await this.#dispatchTask;
     await this.documentReconcile?.close();
     await this.documentCleanup?.close();
+    await this.ocrBackfill?.close();
     await this.consumer?.close();
     await this.cancelSignals?.close();
     await this.chatCleanupWorker?.close();
