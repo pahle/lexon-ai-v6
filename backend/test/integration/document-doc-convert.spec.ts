@@ -434,10 +434,22 @@ test('migration 0067 rewinds activation durability and replays forward', async (
         ).rows[0]!;
       const rewound = await facts();
       expect(rewound.hasDefiner).toBe(0);
-      expect(rewound.tip).not.toBe('1793808000067');
+      expect(Number(rewound.tip)).toBeLessThan(1793808000067);
       await migrateDatabase(migratorUrl);
       const replayed = await facts();
-      expect(replayed.tip).toBe('1793808000067');
+      // The final tip is the newest journal entry by construction — newer
+      // migrations shift it, so read it rather than hardcoding.
+      const newestJournalWhen = Math.max(
+        ...(
+          JSON.parse(
+            readFileSync(
+              new URL('../../drizzle/meta/_journal.json', import.meta.url),
+              'utf8',
+            ),
+          ) as { entries: Array<{ when: number }> }
+        ).entries.map((entry) => entry.when),
+      );
+      expect(replayed.tip).toBe(String(newestJournalWhen));
       expect(replayed.hasDefiner).toBe(1);
     } finally {
       await probe.end().catch(() => undefined);
