@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 import {
   S3Client,
   PutObjectCommand,
@@ -44,6 +45,24 @@ export class S3Storage extends StoragePort {
           Bucket: this.options.bucket,
           Key: key,
           Body: body,
+        }),
+      );
+    } catch {
+      throw new Error('Storage operation failed');
+    }
+  }
+  override async putStream(
+    key: string,
+    body: Readable,
+    contentLength: number,
+  ): Promise<void> {
+    try {
+      await this.#client.send(
+        new PutObjectCommand({
+          Bucket: this.options.bucket,
+          Key: key,
+          Body: body,
+          ContentLength: contentLength,
         }),
       );
     } catch {

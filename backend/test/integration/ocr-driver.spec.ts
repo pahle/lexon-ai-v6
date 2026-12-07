@@ -419,6 +419,92 @@ test.describe('F7.1 task 8 — OCR driver', () => {
   );
 
   test(
+    'batched redo chain — M7 lossless per batch and earlier-batch pages byte-identical end to end',
+    { timeout: 600000 },
+    async () => {
+      const tools = await toolchain();
+      const fixtures = await buildFixtures(tools.python);
+      try {
+        const workdirRoot = await mkdtemp(join(tmpdir(), 'lexon-ocr-work-'));
+        const runner = makeRunner(tools, workdirRoot);
+        const original = new Uint8Array(await readFile(fixtures.fixturePdf));
+        const batch1Pages = [2];
+        const batch2Pages = [3, 4];
+
+        const first = await runDriverAndAssertOriginalUntouched(runner, {
+          plaintext: original,
+          pages: batch1Pages,
+          expectArtifact: true,
+        });
+        const firstArtifact = first.artifact!;
+        const firstPath = join(fixtures.directory, 'artifact-batch1.pdf');
+        await writeFile(firstPath, firstArtifact);
+        const firstVerdict = (await losslessVerdict(
+          tools.python,
+          fixtures.fixturePdf,
+          firstPath,
+          batch1Pages,
+        )) as { pages: Record<string, Record<string, unknown>> };
+        expect(firstVerdict.pages['2']!.role).toBe('selected');
+        expect(firstVerdict.pages['2']!.imagesRawIdentical).toBe(true);
+        expect(
+          firstVerdict.pages['2']!.visibleContentCanonicallyIdentical,
+        ).toBe(true);
+        expect(firstVerdict.pages['2']!.exactlyOneNewInvisibleLayer).toBe(true);
+        for (const page of ['1', '3', '4', '5']) {
+          expect(firstVerdict.pages[page]!.contentRawIdentical).toBe(true);
+          expect(firstVerdict.pages[page]!.imagesRawIdentical).toBe(true);
+        }
+
+        // Batch two receives batch one's artifact. This is the exact chain the
+        // orchestrator uses for its durable checkpoints.
+        const second = await runDriverAndAssertOriginalUntouched(runner, {
+          plaintext: firstArtifact,
+          pages: batch2Pages,
+          expectArtifact: true,
+        });
+        const secondArtifact = second.artifact!;
+        const secondPath = join(fixtures.directory, 'artifact-batch2.pdf');
+        await writeFile(secondPath, secondArtifact);
+        const secondVerdict = (await losslessVerdict(
+          tools.python,
+          firstPath,
+          secondPath,
+          batch2Pages,
+        )) as { pages: Record<string, Record<string, unknown>> };
+
+        // Per-batch M7 on the newly selected pages.
+        for (const page of ['3', '4']) {
+          expect(secondVerdict.pages[page]!.role).toBe('selected');
+          expect(secondVerdict.pages[page]!.imagesRawIdentical).toBe(true);
+          expect(secondVerdict.pages[page]!.imagesDecodedIdentical).toBe(true);
+          expect(
+            secondVerdict.pages[page]!.visibleContentCanonicallyIdentical,
+          ).toBe(true);
+          expect(secondVerdict.pages[page]!.exactlyOneNewInvisibleLayer).toBe(
+            true,
+          );
+          expect(
+            secondVerdict.pages[page]!.noInlineInvisibleTextOutsideLayer,
+          ).toBe(true);
+        }
+        // End-to-end byte identity of the earlier batch page after the later
+        // batch: raw AND decoded content streams and image bytes are unchanged.
+        expect(secondVerdict.pages['2']!.role).toBe('non-selected');
+        expect(secondVerdict.pages['2']!.contentRawIdentical).toBe(true);
+        expect(secondVerdict.pages['2']!.contentDecodedIdentical).toBe(true);
+        expect(secondVerdict.pages['2']!.imagesRawIdentical).toBe(true);
+        expect(secondVerdict.pages['2']!.imagesDecodedIdentical).toBe(true);
+        expect(secondVerdict.pages['2']!.noInvisibleLayerAdded).toBe(true);
+      } finally {
+        await rm(fixtures.directory, { recursive: true, force: true }).catch(
+          () => undefined,
+        );
+      }
+    },
+  );
+
+  test(
     'signed input — the artifact is produced and the signed original is untouched',
     { timeout: 480000 },
     async () => {

@@ -216,6 +216,87 @@ const documentsSchema = z.object({
     .min(1000)
     .max(600000)
     .default(150000),
+  // F7.1 §4: OCR orchestration knobs. The per-version page cap (§4.3: 500
+  // pages — a version at the cap is OCRed partially and completes
+  // `done_partial`) and the per-org rolling 24h allowance interact through
+  // the anti-deadlock invariant validated in readDocuments below (M6).
+  DOCUMENT_OCR_PAGE_CAP: z.coerce.number().int().min(1).max(2000).default(500),
+  // F7.1 task 10b: one OCRmyPDF child processes at most this many selected
+  // pages. Each batch is checkpointed before the next begins; the measured
+  // cgroup bound determining the default is recorded in the acceptance ledger.
+  DOCUMENT_OCR_BATCH_PAGES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(2000)
+    .default(15),
+  DOCUMENT_OCR_ORG_ALLOWANCE_PAGES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100000)
+    .default(2000),
+  DOCUMENT_OCR_ALLOWANCE_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(604800)
+    .default(86400),
+  // §4.9: lane concurrency is the isolation mechanism keeping OCR load off
+  // the chat/search capacity gates — default one, configuration may raise
+  // to at most two.
+  DOCUMENT_OCR_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
+  DOCUMENT_CONVERT_CONCURRENCY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(2)
+    .default(1),
+  DOCUMENT_OCR_PYTHON: z
+    .string()
+    .min(1)
+    .default('/opt/lexon/ocr-venv/bin/python'),
+  DOCUMENT_OCR_DRIVER: z
+    .string()
+    .min(1)
+    .default('/opt/lexon/ocr-driver/ocr_driver.py'),
+  // A 500-page OCRmyPDF run is slow by nature; the job-level timeout bounds
+  // it generously. Per-page tesseract timeout stays inside the driver.
+  DOCUMENT_OCR_JOB_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(60000)
+    .max(7200000)
+    .default(1800000),
+  DOCUMENT_OCR_MEMORY_LIMIT_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .safe()
+    .optional(),
+  DOCUMENT_OCR_JOBS: z.coerce.number().int().min(1).max(4).default(1),
+  DOCUMENT_OCR_TESSERACT_TIMEOUT_SEC: z.coerce
+    .number()
+    .int()
+    .min(10)
+    .max(1800)
+    .default(180),
+  DOCUMENT_OCR_SKIP_BIG_MP: z.coerce.number().min(1).max(2000).default(250),
+  DOCUMENT_OCR_CONFIDENCE_THRESHOLD: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .default(60),
+  // §4.5: progress invalidations ride the F7 polling channel, throttled —
+  // writes are coalesced to at most one per interval so a 500-page OCR
+  // emits a handful of mutations rather than one per page.
+  DOCUMENT_OCR_PROGRESS_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(500)
+    .max(60000)
+    .default(2000),
 });
 function readDocuments(env: Record<string, string | undefined>) {
   const values = read(documentsSchema, env);
@@ -223,6 +304,16 @@ function readDocuments(env: Record<string, string | undefined>) {
     values.LIBREOFFICE_CLIENT_TIMEOUT_MS <= values.LIBREOFFICE_KILL_TIMEOUT_MS
   )
     throw new RuntimeConfigurationError(['LIBREOFFICE_CLIENT_TIMEOUT_MS']);
+  // M6 anti-deadlock: a version at the page cap consumes the full remaining
+  // page count of the bucket atomically or nothing. If the cap exceeded the
+  // org rolling allowance, a version at the cap could never fit and would
+  // wait in `waiting_capacity` forever — fail startup closed instead.
+  if (values.DOCUMENT_OCR_PAGE_CAP > values.DOCUMENT_OCR_ORG_ALLOWANCE_PAGES)
+    throw new RuntimeConfigurationError(['DOCUMENT_OCR_PAGE_CAP']);
+  // A batch larger than the version cap is never useful and violates the
+  // bounded-incremental checkpoint contract — fail closed at startup.
+  if (values.DOCUMENT_OCR_BATCH_PAGES > values.DOCUMENT_OCR_PAGE_CAP)
+    throw new RuntimeConfigurationError(['DOCUMENT_OCR_BATCH_PAGES']);
   return {
     reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
     clamdHost: values.CLAMD_HOST,
@@ -239,6 +330,21 @@ function readDocuments(env: Record<string, string | undefined>) {
     libreofficePort: values.LIBREOFFICE_SANDBOX_PORT,
     libreofficeKillTimeoutMs: values.LIBREOFFICE_KILL_TIMEOUT_MS,
     libreofficeClientTimeoutMs: values.LIBREOFFICE_CLIENT_TIMEOUT_MS,
+    ocrPageCap: values.DOCUMENT_OCR_PAGE_CAP,
+    ocrBatchPages: values.DOCUMENT_OCR_BATCH_PAGES,
+    ocrOrgAllowancePages: values.DOCUMENT_OCR_ORG_ALLOWANCE_PAGES,
+    ocrAllowanceWindowSeconds: values.DOCUMENT_OCR_ALLOWANCE_WINDOW_SECONDS,
+    ocrConcurrency: values.DOCUMENT_OCR_CONCURRENCY,
+    convertConcurrency: values.DOCUMENT_CONVERT_CONCURRENCY,
+    ocrPython: values.DOCUMENT_OCR_PYTHON,
+    ocrDriver: values.DOCUMENT_OCR_DRIVER,
+    ocrJobTimeoutMs: values.DOCUMENT_OCR_JOB_TIMEOUT_MS,
+    ocrMemoryLimitBytes: values.DOCUMENT_OCR_MEMORY_LIMIT_BYTES,
+    ocrJobs: values.DOCUMENT_OCR_JOBS,
+    ocrTesseractTimeoutSec: values.DOCUMENT_OCR_TESSERACT_TIMEOUT_SEC,
+    ocrSkipBigMp: values.DOCUMENT_OCR_SKIP_BIG_MP,
+    ocrConfidenceThreshold: values.DOCUMENT_OCR_CONFIDENCE_THRESHOLD,
+    ocrProgressIntervalMs: values.DOCUMENT_OCR_PROGRESS_INTERVAL_MS,
   };
 }
 function readDispatcher(env: Record<string, string | undefined>) {

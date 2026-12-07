@@ -670,6 +670,7 @@ export const documentVersions = app.table(
     previewState: text('preview_state').notNull().default('not_needed'),
     previewFailureReason: text('preview_failure_reason'),
     previewRenditionObjectId: uuid('preview_rendition_object_id'),
+    previewAttempts: integer('preview_attempts'),
     processingAttempts: integer('processing_attempts').notNull().default(0),
     processingClaimedAt: timestamp('processing_claimed_at', {
       withTimezone: true,

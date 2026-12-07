@@ -1,5 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** F7.1 task 8 — the Node side of the OCR driver boundary. The decrypted
@@ -204,9 +211,20 @@ export class OcrRunner {
   }
 
   async run(input: {
-    plaintext: Uint8Array;
+    plaintext?: Uint8Array;
+    /** Streaming alternative used by production for multi-hundred-megabyte
+     * OCR inputs: write the plaintext directly into the bounded tmpfs source
+     * file without materializing it in the worker JS heap. Exactly one of
+     * plaintext/writeInput is required. */
+    writeInput?: (path: string) => Promise<void>;
     pages: number[];
     sink: OcrArtifactSink;
+    /** F7.1 task 10: per-page progress observation. The driver emits no
+     * incremental output, but the plugin shadows each page's hOCR into
+     * `<workdir>/hocr-shadow` as the page completes — counting those files
+     * is the real progress signal, polled on this interval. */
+    onProgress?: (pagesDone: number) => void;
+    progressPollMs?: number;
   }): Promise<OcrRunResult> {
     const options = this.#options;
     if (input.pages.length === 0)
@@ -220,7 +238,20 @@ export class OcrRunner {
     try {
       const source = join(directory, 'input.pdf');
       const output = join(directory, 'artifact.pdf');
-      await writeFile(source, input.plaintext, { mode: 0o600 });
+      if (input.writeInput) {
+        await input.writeInput(source);
+      } else if (input.plaintext !== undefined) {
+        await writeFile(source, input.plaintext, { mode: 0o600 });
+        // The multi-hundred-megabyte plaintext now lives as a tmpfs file
+        // inside the bounded workdir. Drop the runner's JS reference before
+        // the long child process starts; the caller releases its own
+        // reference after invoking run(). This is load-bearing for the 3 GiB
+        // document-worker cgroup — otherwise every batch carries input
+        // plaintext, output artifact, ciphertext, and OCR rasters at once.
+        input.plaintext = new Uint8Array();
+      } else {
+        return failure('environmental', 'invalid_args');
+      }
 
       const driverArgs = [
         options.driverPath,
@@ -250,18 +281,47 @@ export class OcrRunner {
           ...driverArgs,
         ];
       }
-      const ran = await spawnBounded({
-        command,
-        args,
-        timeoutMs: options.timeoutMs,
-        cwd: directory,
-        // TMPDIR is pinned inside the per-run workdir so every intermediate —
-        // rasterized page images included — stays on the tmpfs mount with the
-        // plaintext it derives from. This is load-bearing beyond hygiene:
-        // without TMPDIR the platform default can break the OCR subprocess
-        // (leptonica fails to re-open its own rasters on macOS /tmp).
-        env: { ...options.env, TMPDIR: directory },
-      });
+      const progressPollMs = input.progressPollMs ?? 1000;
+      let progressTimer: ReturnType<typeof setInterval> | undefined;
+      if (input.onProgress) {
+        const shadowDir = join(directory, 'hocr-shadow');
+        const report = input.onProgress;
+        let lastCount = 0;
+        progressTimer = setInterval(
+          () => {
+            readdir(shadowDir)
+              .then((entries) => {
+                const count = entries.filter((entry) =>
+                  entry.endsWith('_ocr_hocr.hocr'),
+                ).length;
+                if (count > lastCount) {
+                  lastCount = count;
+                  report(count);
+                }
+              })
+              .catch(() => undefined);
+          },
+          Math.max(250, progressPollMs),
+        );
+        progressTimer.unref?.();
+      }
+      let ran: SpawnedResult;
+      try {
+        ran = await spawnBounded({
+          command,
+          args,
+          timeoutMs: options.timeoutMs,
+          cwd: directory,
+          // TMPDIR is pinned inside the per-run workdir so every intermediate —
+          // rasterized page images included — stays on the tmpfs mount with the
+          // plaintext it derives from. This is load-bearing beyond hygiene:
+          // without TMPDIR the platform default can break the OCR subprocess
+          // (leptonica fails to re-open its own rasters on macOS /tmp).
+          env: { ...options.env, TMPDIR: directory },
+        });
+      } finally {
+        if (progressTimer) clearInterval(progressTimer);
+      }
 
       if (ran.timedOut) return failure('environmental', 'timeout');
       if (ran.spawnError) return failure('environmental', 'spawn_failed');
@@ -282,6 +342,12 @@ export class OcrRunner {
 
       let artifact: Uint8Array;
       try {
+        // The child has exited: neither its input nor the artifact file is
+        // needed again once read. Free those two full-document tmpfs copies
+        // before the encrypting sink runs — the checkpoint sink is the memory
+        // peak inside the 3 GiB document-worker cgroup, and the recursive
+        // workdir cleanup in `finally` would otherwise happen only after it.
+        await rm(source, { force: true }).catch(() => undefined);
         const bytes = await readFile(output);
         if (
           bytes.length < 5 ||
@@ -289,6 +355,7 @@ export class OcrRunner {
         )
           return failure('environmental', 'artifact_missing');
         artifact = new Uint8Array(bytes);
+        await rm(output, { force: true }).catch(() => undefined);
       } catch {
         return failure('environmental', 'artifact_missing');
       }

@@ -4,6 +4,11 @@ import type {
   TenantSession,
 } from '../../../infrastructure/db/index.js';
 import { requireSession } from '../../../infrastructure/db/index.js';
+import type { OutboxRepository } from '../../../infrastructure/db/index.js';
+import {
+  documentOcrJobId,
+  documentPreviewJobId,
+} from '../../../infrastructure/db/index.js';
 import type { JobEnvelope } from '../../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,
@@ -53,6 +58,13 @@ export interface DocumentProcessorDeps {
   /** BullMQ-level automatic attempts bound (default 3 per queue options). */
   maxAttempts?: number;
   leaseSeconds?: number;
+  /** F7.1 §4.3 trigger wiring: when present, pipeline completion enqueues
+   * the OCR enrichment job in the same transaction for versions with
+   * low-text pages. */
+  outbox?: OutboxRepository;
+  /** Per-version OCR page cap (spec §4.3: 500) — the totals recorded at
+   * enqueue time split into pages OCRed and pages the cap excludes. */
+  ocrPageCap?: number;
 }
 
 /** The scan/validate/activate pipeline driver (spec §7). Runs as a
@@ -596,21 +608,83 @@ export class DocumentProcessor {
     );
     if (!(replaced as { replaced: boolean }).replaced)
       throw new Error('Claim lost');
-    const completed = await this.deps.database.withTenant({ orgId }, (tx) =>
-      this.#queryJson(
-        tx,
-        'SELECT ops.document_processing_complete($1,$2,$3,$4,$5,$6,$7,$8) AS r',
-        [
-          orgId,
-          versionId,
-          token,
-          'ready',
-          objectKey,
-          pageCount,
-          JSON.stringify(lowTextPages),
-          language,
-        ],
-      ),
+    const completed = await this.deps.database.withTenant(
+      { orgId },
+      async (tx) => {
+        const result = await this.#queryJson(
+          tx,
+          'SELECT ops.document_processing_complete($1,$2,$3,$4,$5,$6,$7,$8) AS r',
+          [
+            orgId,
+            versionId,
+            token,
+            'ready',
+            objectKey,
+            pageCount,
+            JSON.stringify(lowTextPages),
+            language,
+          ],
+        );
+        // F7.1 §4.3 trigger: a version completing with low-text pages
+        // enqueues exactly one OCR job in the SAME transaction that flips it
+        // ready — the state transition and the outbox row are atomic, so a
+        // crash can never leave one without the other. The deterministic job
+        // id makes a re-executed pipeline converge on the same row. Versions
+        // without low-text pages simply keep ocr_state=not_needed.
+        if (
+          (result as { completed: boolean }).completed &&
+          this.deps.outbox &&
+          lowTextPages.length > 0
+        ) {
+          const cap = this.deps.ocrPageCap ?? 500;
+          const total = Math.min(lowTextPages.length, cap);
+          const limitTotal = Math.max(0, lowTextPages.length - cap);
+          const marked = await this.#queryJson(
+            tx,
+            'SELECT ops.document_ocr_mark_queued($1,$2,$3,$4) AS r',
+            [orgId, versionId, total, limitTotal],
+          );
+          if ((marked as { marked: boolean }).marked)
+            await this.deps.outbox.append(
+              tx,
+              {
+                type: 'document.ocr.v1',
+                ctx: { orgId },
+                payload: { documentVersionId: versionId },
+              },
+              { id: documentOcrJobId(versionId), queue: 'doc-ocr' },
+            );
+        }
+        // F7.1 §4.4 trigger: a DOCX version completing ready enqueues exactly
+        // one preview job in the SAME transaction — the preparing transition
+        // and the outbox row are atomic, and the deterministic job id makes
+        // any re-execution converge. Only DOCX: PDFs are read directly and
+        // images read through their converted PDF, so their preview state
+        // stays not_needed; the SQL definer re-guards the media type.
+        if (
+          (result as { completed: boolean }).completed &&
+          this.deps.outbox &&
+          claim.mediaType ===
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ) {
+          const preparing = await this.#queryJson(
+            tx,
+            'SELECT ops.document_preview_mark_preparing($1,$2) AS r',
+            [orgId, versionId],
+          );
+          if ((preparing as { marked: boolean }).marked)
+            await this.deps.outbox.append(
+              tx,
+              {
+                type: 'document.preview.v1',
+                ctx: { orgId },
+                payload: { documentVersionId: versionId },
+              },
+              { id: documentPreviewJobId(versionId), queue: 'doc-convert' },
+            );
+        }
+        return result;
+      },
     );
     if (!(completed as { completed: boolean }).completed)
       throw new Error('Claim lost');

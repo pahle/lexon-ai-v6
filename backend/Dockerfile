@@ -59,6 +59,7 @@ RUN --mount=type=bind,source=backend/ocr-driver/install_tessdata.py,target=/tmp/
       --tier "${TESSDATA_TIER}" \
       --output /opt/lexon/tessdata
 COPY backend/ocr-driver/ocrmypdf_lexon.py /opt/lexon/ocr-driver/ocrmypdf_lexon.py
+COPY backend/ocr-driver/ocr_driver.py /opt/lexon/ocr-driver/ocr_driver.py
 COPY backend/ocr-driver/img2pdf_convert.py /opt/lexon/ocr-driver/img2pdf_convert.py
 ENV PATH=/opt/lexon/ocr-venv/bin:$PATH \
     PYTHONPATH=/opt/lexon/ocr-driver \
