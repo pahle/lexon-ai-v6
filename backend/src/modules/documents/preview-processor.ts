@@ -11,6 +11,7 @@ import type {
   StoragePort,
 } from '../../infrastructure/storage/index.js';
 import type { LibreOfficeConversionPort } from './pipeline/libreoffice-client.js';
+import { getDocumentMetrics, DocumentMetrics } from './document-metrics.js';
 
 /** F7.1 task 11 — the DOCX preview rendition job (design spec §4.4). Runs as
  * a cleanup-work job on the doc-convert lane:
@@ -48,6 +49,7 @@ export interface PreviewProcessorDeps {
   encrypted: EncryptedObjectStorage;
   keys: OrganizationKeyProvider;
   conversion: LibreOfficeConversionPort;
+  metrics?: DocumentMetrics;
 }
 
 export function previewRenditionObjectKey(input: {
@@ -74,7 +76,11 @@ type CleanupOutcome =
   'complete' | 'pending' | Readonly<{ kind: 'pending'; retryAtMs: number }>;
 
 export class PreviewProcessor {
-  constructor(private readonly deps: PreviewProcessorDeps) {}
+  readonly #metrics: DocumentMetrics;
+
+  constructor(private readonly deps: PreviewProcessorDeps) {
+    this.#metrics = deps.metrics ?? getDocumentMetrics();
+  }
 
   async execute(job: JobEnvelope): Promise<CleanupOutcome> {
     if (job.type !== 'document.preview.v1') throw new Error('Invalid job');
@@ -122,9 +128,18 @@ export class PreviewProcessor {
       | { status: 'busy' }
       | { status: 'timeout' }
       | { status: 'conversion_failed' };
+    const conversionStarted = Date.now();
     try {
       outcome = await this.deps.conversion.convertToPdf(plaintext);
+      this.#metrics.recordConversion({
+        kind: 'preview',
+        durationMs: Date.now() - conversionStarted,
+      });
     } catch {
+      this.#metrics.recordConversionFailure({
+        kind: 'preview',
+        reason: 'conversion_unavailable',
+      });
       // Transport and protocol failures — the sandbox never produced a
       // verdict for these bytes. Terminal with the environmental reason;
       // the editor retry is the recovery path.
@@ -135,10 +150,20 @@ export class PreviewProcessor {
     // pending — the worker slot is released and the state machine stays
     // preparing without a failure reason.
     if (outcome.status === 'busy') return 'pending';
-    if (outcome.status === 'conversion_failed')
+    if (outcome.status === 'conversion_failed') {
+      this.#metrics.recordConversionFailure({
+        kind: 'preview',
+        reason: 'conversion_failed',
+      });
       return this.#failTerminal(orgId, versionId, 'conversion_failed');
-    if (outcome.status === 'timeout')
+    }
+    if (outcome.status === 'timeout') {
+      this.#metrics.recordConversionFailure({
+        kind: 'preview',
+        reason: 'conversion_timeout',
+      });
       return this.#failTerminal(orgId, versionId, 'conversion_timeout');
+    }
 
     // Post-conversion boundary: a document deleted while the sandbox ran
     // stops here — nothing is stored and no terminal state is written.

@@ -4,6 +4,7 @@ import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { createTestApi } from '../setup/test-api.js';
 import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
 import { createAuthEnvironment } from '../setup/auth-environment.js';
@@ -440,6 +441,263 @@ test('the full lifecycle audit trail carries no names, keys, or checksums', asyn
           `${row.type} metadata must not contain ${needle}`,
         ).toBe(false);
       }
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
+async function seedAuditVersion(
+  services: FileServices,
+  input: {
+    orgId: string;
+    projectId: string;
+    userId: string;
+    ocrState?: string;
+    previewState?: string;
+    status?: string;
+    pagesTotal?: number;
+    pageLimitTotal?: number;
+  },
+) {
+  const pools = createPlatformPools(services);
+  const documentId = randomUUID();
+  const versionId = randomUUID();
+  try {
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'secret-enrichment-name.pdf',1)`,
+      [input.orgId, documentId, input.projectId, input.userId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions(
+         org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,
+         object_key,status,created_by_user_id,ocr_state,ocr_pages_total,ocr_pages_done,
+         ocr_page_limit_total,preview_state)
+       VALUES ($1,$2,$3,1,'secret-enrichment-name.pdf','application/pdf',3,decode($4,'hex'),
+         'active/secret-object-key','ready',$5,$6,$7,0,$8,$9)`,
+      [
+        input.orgId,
+        versionId,
+        documentId,
+        'ab'.repeat(32),
+        input.userId,
+        input.ocrState ?? 'not_needed',
+        input.pagesTotal ?? 0,
+        input.pageLimitTotal ?? 0,
+        input.previewState ?? 'not_needed',
+      ],
+    );
+  } finally {
+    await pools.close();
+  }
+  return { documentId, versionId };
+}
+
+async function machineCall(
+  services: FileServices,
+  orgId: string,
+  sql: string,
+  params: unknown[],
+) {
+  const lane = await openBackendClient(services.appUrl);
+  try {
+    await lane.query('BEGIN');
+    await lane.query(`SELECT set_config('app.org_id',$1,true)`, [orgId]);
+    const result = await lane.query(sql, params);
+    await lane.query('COMMIT');
+    return result.rows[0]?.r;
+  } catch (error) {
+    await lane.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await lane.end().catch(() => undefined);
+  }
+}
+
+test('OCR terminal transitions emit completion, failure, and cap audit events with counts/reasons only', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const completed = await seedAuditVersion(services, {
+      orgId: s.team.id,
+      projectId: s.projectId,
+      userId: s.owner.userId,
+      ocrState: 'running',
+      pagesTotal: 2,
+    });
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.document_version_ocr_pages(org_id,version_id,page_no,outcome,confidence)
+         VALUES ($1,$2,1,'text',92),($1,$2,2,'low_confidence',41)`,
+        [s.team.id, completed.versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    await machineCall(
+      services,
+      s.team.id,
+      'SELECT ops.document_ocr_finish($1,$2,$3,$4) AS r',
+      [s.team.id, completed.versionId, 'done', null],
+    );
+    const rows = await auditRows(services, 'document.ocr_completed.v1', {
+      documentId: completed.documentId,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.outcome).toBe('success');
+    expect(rows[0]?.metadata).toMatchObject({
+      projectId: s.projectId,
+      documentId: completed.documentId,
+      documentVersionId: completed.versionId,
+      pagesDone: 2,
+      pagesTotal: 2,
+      lowConfidencePages: 1,
+    });
+    const serialized = JSON.stringify(rows[0]?.metadata);
+    expect(serialized).not.toContain('secret-enrichment-name.pdf');
+    expect(serialized).not.toContain('secret-object-key');
+
+    const failed = await seedAuditVersion(services, {
+      orgId: s.team.id,
+      projectId: s.projectId,
+      userId: s.owner.userId,
+      ocrState: 'running',
+      pagesTotal: 1,
+    });
+    await machineCall(
+      services,
+      s.team.id,
+      'SELECT ops.document_ocr_finish($1,$2,$3,$4) AS r',
+      [s.team.id, failed.versionId, 'failed', 'source_missing'],
+    );
+    const failureRows = await auditRows(services, 'document.ocr_failed.v1', {
+      documentId: failed.documentId,
+    });
+    expect(failureRows).toHaveLength(1);
+    expect(failureRows[0]?.metadata).toMatchObject({
+      documentVersionId: failed.versionId,
+      reason: 'source_missing',
+    });
+
+    const limited = await seedAuditVersion(services, {
+      orgId: s.team.id,
+      projectId: s.projectId,
+      userId: s.owner.userId,
+      ocrState: 'running',
+      pagesTotal: 500,
+      pageLimitTotal: 140,
+    });
+    await machineCall(
+      services,
+      s.team.id,
+      'SELECT ops.document_ocr_finish($1,$2,$3,$4) AS r',
+      [s.team.id, limited.versionId, 'done_partial', null],
+    );
+    const limitRows = await auditRows(
+      services,
+      'document.ocr_limit_reached.v1',
+      { documentId: limited.documentId },
+    );
+    expect(limitRows).toHaveLength(1);
+    expect(limitRows[0]?.metadata).toMatchObject({
+      documentVersionId: limited.versionId,
+      pagesTotal: 500,
+      pagesOverLimit: 140,
+    });
+    for (const row of [...failureRows, ...limitRows]) {
+      const payload = JSON.stringify(row.metadata);
+      expect(payload).not.toContain('secret-enrichment-name.pdf');
+      expect(payload).not.toContain('secret-object-key');
+    }
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('preview and conversion failures emit reason-coded audit events without K1', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const preview = await seedAuditVersion(services, {
+      orgId: s.team.id,
+      projectId: s.projectId,
+      userId: s.owner.userId,
+      previewState: 'preparing',
+    });
+    await machineCall(
+      services,
+      s.team.id,
+      'SELECT ops.document_preview_finish($1,$2,$3,$4,$5) AS r',
+      [s.team.id, preview.versionId, 'unavailable', 'conversion_failed', null],
+    );
+    const previewRows = await auditRows(
+      services,
+      'document.preview_failed.v1',
+      {
+        documentId: preview.documentId,
+      },
+    );
+    expect(previewRows).toHaveLength(1);
+    expect(previewRows[0]?.outcome).toBe('failure');
+    expect(previewRows[0]?.metadata).toMatchObject({
+      projectId: s.projectId,
+      documentId: preview.documentId,
+      documentVersionId: preview.versionId,
+      reason: 'conversion_failed',
+    });
+
+    // Conversion failure at the pipeline's converting stage is the existing
+    // F7 in-SQL choke point: document.processing_failed.v1 with the fixed
+    // conversion_failed reason. This audit row is the conversion-failure
+    // event required by the brief — no duplicate event family.
+    const conversion = await seedAuditVersion(services, {
+      orgId: s.team.id,
+      projectId: s.projectId,
+      userId: s.owner.userId,
+    });
+    const token = randomUUID();
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `UPDATE app.document_versions SET status='converting', processing_claim_token=$3
+         WHERE org_id=$1 AND id=$2`,
+        [s.team.id, conversion.versionId, token],
+      );
+    } finally {
+      await pools.close();
+    }
+    await machineCall(
+      services,
+      s.team.id,
+      'SELECT ops.document_processing_fail($1,$2,$3,$4,$5) AS r',
+      [
+        s.team.id,
+        conversion.versionId,
+        token,
+        'converting',
+        'conversion_failed',
+      ],
+    );
+    const conversionRows = await auditRows(
+      services,
+      'document.processing_failed.v1',
+      { documentId: conversion.documentId },
+    );
+    expect(conversionRows).toHaveLength(1);
+    expect(conversionRows[0]?.metadata).toMatchObject({
+      documentVersionId: conversion.versionId,
+      reason: 'conversion_failed',
+    });
+    for (const row of [...previewRows, ...conversionRows]) {
+      const payload = JSON.stringify(row.metadata);
+      expect(payload).not.toContain('secret-enrichment-name.pdf');
+      expect(payload).not.toContain('secret-object-key');
     }
   } finally {
     await h.app.close();

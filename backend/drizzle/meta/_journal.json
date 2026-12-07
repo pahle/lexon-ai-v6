@@ -512,6 +512,13 @@
       "when": 1793808000072,
       "tag": "0072_document_ocr_batching",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1793808000073,
+      "tag": "0073_document_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -60,6 +60,12 @@ export class DocumentCleanupWorker {
         bytesGone = false;
       }
     }
+    try {
+      const objects = await this.storage.list(`active/${orgId}/${documentId}/`);
+      for (const object of objects) await this.storage.delete(object.key);
+    } catch {
+      bytesGone = false;
+    }
     if (!bytesGone) return 'pending';
     if (!(await this.#lane.cleanupFinish(orgId, documentId)))
       throw new Error('Document cleanup finish failed');
