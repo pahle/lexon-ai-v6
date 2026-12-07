@@ -52,6 +52,19 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       'core',
       'sandbox',
     ]);
+    // LEX-ARC-001 §5.3 / F7.1 task 10b: the Document Worker is the OCR
+    // envelope — 3 GiB, 2 CPU, with /tmp explicitly sized at the same 3 GiB
+    // boundary (tmpfs pages count inside the memory cgroup).
+    assert.equal(
+      services['document-worker'].mem_limit,
+      String(3 * 1024 * 1024 * 1024),
+    );
+    assert.equal(services['document-worker'].cpus, 2);
+    assert.ok(
+      services['document-worker'].tmpfs.includes(
+        '/tmp:size=3221225472,uid=1000,gid=1000,mode=0700',
+      ),
+    );
     for (const service of Object.values(services)) {
       assert.ok(service.mem_limit > 0);
       assert.ok(service.cpus > 0);
@@ -82,6 +95,21 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
     // browsers write presigned objects directly to the gateway in every
     // deployment shape, so the S3 port publishes loopback-scoped on the edge
     // network (an internal-only network cannot publish at all).
+    // F7.1 task 10b worst-case OCR proof: one encrypted 500-page object is
+    // larger than the old 256 MiB SeaweedFS cgroup all by itself. The object
+    // gateway is proof infrastructure, not the OCR memory envelope; it needs
+    // enough headroom to accept and serve that object while the document
+    // worker remains capped at exactly 3 GiB.
+    assert.equal(services.seaweedfs.mem_limit, String(2 * 1024 * 1024 * 1024));
+    // Batched redo checkpoints intentionally leave superseded objects for
+    // the reconciliation/retention lane. A 500-page worst-case proof can
+    // therefore hold more than 11 GB of checkpoint generations before task
+    // 14 exists; 128 volumes x 128 MiB gives the local gateway 16 GiB of
+    // allocatable capacity rather than the stock 4 GiB ceiling that filled
+    // after eleven checkpoint batches in the measured proof.
+    const seaweedCommand = services.seaweedfs.command.join(' ');
+    assert.ok(seaweedCommand.includes('-volume.max=128'));
+    assert.ok(seaweedCommand.includes('-master.volumeSizeLimitMB=128'));
     assert.deepEqual(Object.keys(services.seaweedfs.networks).sort(), [
       'core',
       'edge',

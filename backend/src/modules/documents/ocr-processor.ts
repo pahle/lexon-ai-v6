@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import type {
   TenantDatabase,
   TenantSession,
@@ -49,7 +51,8 @@ import type { OcrRunResult } from './pipeline/ocr-runner.js';
 
 export interface OcrProcessorRunner {
   run(input: {
-    plaintext: Uint8Array;
+    plaintext?: Uint8Array;
+    writeInput?: (path: string) => Promise<void>;
     pages: number[];
     sink: { storeArtifact(plaintext: Uint8Array): Promise<void> };
     onProgress?: (pagesDone: number) => void;
@@ -66,6 +69,10 @@ export interface OcrProcessorDeps {
   /** Spec §4.3 per-version page cap — default 500, startup-validated never
    * to exceed the org rolling allowance (M6 anti-deadlock). */
   pageCap: number;
+  /** F7.1 task 10b: maximum selected pages in one OCRmyPDF child. Every
+   * batch commits its encrypted artifact, page outcomes, chunks, and exact
+   * progress before the next batch starts. */
+  batchPages?: number;
   maxAttempts?: number;
   progressIntervalMs?: number;
   now?: () => number;
@@ -93,6 +100,8 @@ interface OcrFacts {
   objectKey?: string | null;
   convertedPdfObjectId?: string | null;
   lowTextPages?: unknown;
+  artifactObjectId?: string | null;
+  completedPages?: unknown;
   superseded?: boolean;
   documentDeleted?: boolean;
 }
@@ -102,11 +111,13 @@ type CleanupOutcome =
 
 export class OcrProcessor {
   readonly #maxAttempts: number;
+  readonly #batchPages: number;
   readonly #progressIntervalMs: number;
   readonly #now: () => number;
 
   constructor(private readonly deps: OcrProcessorDeps) {
     this.#maxAttempts = deps.maxAttempts ?? 3;
+    this.#batchPages = Math.max(1, deps.batchPages ?? 15);
     this.#progressIntervalMs = deps.progressIntervalMs ?? 2000;
     this.#now = deps.now ?? Date.now;
   }
@@ -136,10 +147,32 @@ export class OcrProcessor {
     )
       return 'complete';
 
+    const lowText = Array.isArray(facts.lowTextPages)
+      ? facts.lowTextPages.filter(
+          (page): page is number => typeof page === 'number' && page >= 1,
+        )
+      : [];
+    const selected = [...lowText]
+      .sort((a, b) => a - b)
+      .slice(0, this.deps.pageCap);
+    if (selected.length === 0) return 'complete';
+    const excluded = lowText.filter((page) => !selected.includes(page));
+    const completedPages = new Set(
+      Array.isArray(facts.completedPages)
+        ? facts.completedPages.filter(
+            (page): page is number => typeof page === 'number' && page >= 1,
+          )
+        : [],
+    );
+    const remaining = selected.filter((page) => !completedPages.has(page));
+
     // Capacity gate — only while the state machine says the bucket has not
-    // been charged for this run yet.
+    // been charged for this run yet. The charge is the whole REMAINING capped
+    // selection, never one batch: M6's all-or-nothing anti-deadlock rule is
+    // unchanged by batching, and a resumed/requeued run does not repay for
+    // pages already checkpointed.
     if (state === 'queued' || state === 'waiting_capacity') {
-      const needed = facts.pagesTotal ?? 0;
+      const needed = remaining.length;
       if (needed < 1) return 'complete';
       const consume = await this.deps.allowance.consumePages(orgId, needed);
       if (!consume.consumed) {
@@ -156,27 +189,31 @@ export class OcrProcessor {
     const attempts = begun.attempts ?? 1;
 
     // The OCR source: the converted PDF when the pipeline produced one, the
-    // original otherwise — exactly the extraction source rule of §4.2.
-    const plaintext = await this.#readSource(orgId, versionId, facts).catch(
+    // original otherwise — exactly the extraction source rule of §4.2. The
+    // writer streams segmented plaintext straight into the runner's tmpfs
+    // input file; a 500-page scan must never occupy the worker JS heap merely
+    // to reach OCRmyPDF.
+    const writeSource = await this.#sourceWriter(orgId, versionId, facts).catch(
       () => null,
     );
-    if (plaintext === null)
+    if (writeSource === null)
       return this.#failRun(orgId, versionId, attempts, 'source_missing');
 
-    const lowText = Array.isArray(facts.lowTextPages)
-      ? facts.lowTextPages.filter(
-          (page): page is number => typeof page === 'number' && page >= 1,
-        )
-      : [];
-    const selected = [...lowText]
-      .sort((a, b) => a - b)
-      .slice(0, this.deps.pageCap);
-    if (selected.length === 0)
-      return this.#failRun(orgId, versionId, attempts, 'invalid_args');
-    const excluded = lowText.filter((page) => !selected.includes(page));
-
-    const artifactObjectId = randomUUID();
-    let artifact: Uint8Array | null = null;
+    // Batched incremental execution (task 10b). Batch k+1 receives batch
+    // k's artifact bytes, never the original again; redo mode therefore only
+    // touches the newly selected pages. Every successful batch is first
+    // written as a versioned encrypted checkpoint object and then committed
+    // through the integration definer (outcomes + chunks + artifact pointer +
+    // exact progress in one transaction). Superseded checkpoint objects are
+    // deliberate garbage for the task-14 retention lane.
+    // After every commit the durable encrypted checkpoint is the authoritative
+    // next input. Streaming it back for the next batch avoids carrying a
+    // full-document JS buffer through the OCR child and makes the batch chain
+    // exactly the committed artifact chain, including after a crash/resume.
+    let writeBatchInput = writeSource;
+    let latestCheckpointObjectId: string | null = null;
+    let finalArtifact: Uint8Array | null = null;
+    let integratedCount = selected.length - remaining.length;
     const throttle = new OcrProgressThrottle({
       intervalMs: this.#progressIntervalMs,
       now: this.#now,
@@ -184,67 +221,126 @@ export class OcrProcessor {
         await this.#progress(orgId, versionId, done);
       },
     });
-    const result = await this.deps.runner.run({
-      plaintext,
-      pages: selected,
-      sink: {
-        storeArtifact: async (bytes) => {
-          artifact = bytes;
-          await this.#storeArtifact(
-            orgId,
-            versionId,
-            facts,
-            artifactObjectId,
-            bytes,
-          );
-        },
-      },
-      onProgress: (done) => throttle.report(done),
-    });
 
-    if (result.outcome === 'failed') {
-      await throttle.flush().catch(() => undefined);
-      return this.#failRun(
+    for (
+      let offset = 0;
+      offset < remaining.length;
+      offset += this.#batchPages
+    ) {
+      const batch = remaining.slice(offset, offset + this.#batchPages);
+      const checkpointObjectId = randomUUID();
+      let checkpoint: Uint8Array | undefined;
+      const completedBeforeBatch = integratedCount;
+      const run = this.deps.runner.run({
+        writeInput: writeBatchInput,
+        pages: batch,
+        sink: {
+          storeArtifact: async (bytes) => {
+            checkpoint = bytes;
+            await this.#storeArtifact(
+              orgId,
+              versionId,
+              facts,
+              checkpointObjectId,
+              bytes,
+            );
+          },
+        },
+        onProgress: (done) =>
+          throttle.report(
+            Math.min(selected.length, completedBeforeBatch + done),
+          ),
+      });
+      const result = await run;
+
+      if (result.outcome === 'failed') {
+        await throttle.flush().catch(() => undefined);
+        return this.#failRun(
+          orgId,
+          versionId,
+          attempts,
+          result.detail,
+          result.classification,
+        );
+      }
+      const artifact = checkpoint as Uint8Array | undefined;
+      if (!artifact) {
+        await throttle.flush().catch(() => undefined);
+        return this.#failRun(orgId, versionId, attempts, 'artifact_missing');
+      }
+
+      // Per-batch pre-integration boundary: deletion stops before this batch's
+      // checkpoint attaches. Earlier committed batches remain durable facts.
+      const lateFacts = await this.#facts(orgId, versionId);
+      if (!lateFacts.found || lateFacts.documentDeleted === true)
+        return 'complete';
+
+      const integration = await integrateOcrResult(
+        { database: this.deps.database },
+        {
+          orgId,
+          versionId,
+          artifact,
+          pages: result.pages.map((page) => ({
+            page: page.page,
+            outcome: page.outcome,
+            confidence: page.confidence,
+          })),
+          artifactObjectId: checkpointObjectId,
+          // When no cap-excluded terminal integration needs the bytes again,
+          // pdfjs may consume the only JS copy. Later batches stream the
+          // committed encrypted checkpoint instead of retaining this buffer.
+          artifactTransferable: excluded.length === 0,
+        },
+      );
+      if (!integration.integrated) return 'complete';
+      integratedCount += batch.length;
+      latestCheckpointObjectId = checkpointObjectId;
+      if (excluded.length > 0) finalArtifact = artifact;
+      writeBatchInput = this.#checkpointWriter(
         orgId,
         versionId,
-        attempts,
-        result.detail,
-        result.classification,
+        facts,
+        checkpointObjectId,
       );
+      await throttle.flush().catch(() => undefined);
     }
 
-    // Pre-integration boundary: re-read deletion state — a document deleted
-    // while the driver ran stops here, before the artifact attaches.
-    const lateFacts = await this.#facts(orgId, versionId);
-    if (!lateFacts.found || lateFacts.documentDeleted === true)
-      return 'complete';
-
-    // Integration: selected pages with driver outcomes plus the cap-excluded
-    // pages recorded unread (decision 9), artifact object reference, chunk
-    // replacement and language re-detection in one definer transaction.
-    const integrationPages = [
-      ...result.pages.map((page) => ({
-        page: page.page,
-        outcome: page.outcome,
-        confidence: page.confidence,
-      })),
-      ...excluded.map((page) => ({
-        page,
-        outcome: 'not_read',
-        confidence: null,
-      })),
-    ];
-    const integration = await integrateOcrResult(
-      { database: this.deps.database },
-      {
-        orgId,
-        versionId,
-        artifact: artifact ?? new Uint8Array(),
-        pages: integrationPages,
-        artifactObjectId,
-      },
-    );
-    if (!integration.integrated) return 'complete';
+    // Cap-excluded pages are orchestration outcomes, not driver work. Record
+    // them against the final checkpoint after the batch loop so the terminal
+    // done_partial state has the same atomic outcome/chunk/artifact commit.
+    if (excluded.length > 0) {
+      const lateFacts = await this.#facts(orgId, versionId);
+      if (!lateFacts.found || lateFacts.documentDeleted === true)
+        return 'complete';
+      const integration = await integrateOcrResult(
+        { database: this.deps.database },
+        {
+          orgId,
+          versionId,
+          artifact:
+            finalArtifact ??
+            (await this.#readCheckpointBytes(
+              orgId,
+              versionId,
+              facts,
+              latestCheckpointObjectId,
+            )),
+          pages: excluded.map((page) => ({
+            page,
+            outcome: 'not_read',
+            confidence: null,
+          })),
+          artifactObjectId:
+            latestCheckpointObjectId ??
+            (typeof facts.artifactObjectId === 'string' &&
+            remaining.length === 0
+              ? facts.artifactObjectId
+              : null),
+        },
+      );
+      if (!integration.integrated) return 'complete';
+    }
 
     await throttle.flush().catch(() => undefined);
     const finished = await this.#finish(
@@ -335,22 +431,105 @@ export class OcrProcessor {
     );
   }
 
-  async #readSource(
+  async #sourceWriter(
     orgId: string,
     versionId: string,
     facts: OcrFacts,
-  ): Promise<Uint8Array> {
+  ): Promise<(path: string) => Promise<void>> {
     const documentId = facts.documentId;
     if (!documentId) throw new Error('source_missing');
-    const useConverted = typeof facts.convertedPdfObjectId === 'string';
-    const objectId = useConverted
-      ? (facts.convertedPdfObjectId as string)
-      : versionId;
-    const key = useConverted
-      ? `active/${orgId}/${documentId}/${versionId}/converted-pdf/${objectId}`
-      : (facts.objectKey ??
-        `active/${orgId}/${documentId}/${versionId}/original/${versionId}`);
+    // Resume input precedence: once a batch checkpoint has committed, the next
+    // execution continues from that artifact rather than the original/converted
+    // source. This is the incremental chain the reviewer-mandated design rests
+    // on; the original object itself is never mutated.
+    const checkpointObjectId =
+      typeof facts.artifactObjectId === 'string'
+        ? facts.artifactObjectId
+        : null;
+    const useConverted =
+      checkpointObjectId === null &&
+      typeof facts.convertedPdfObjectId === 'string';
+    const objectId =
+      checkpointObjectId ??
+      (useConverted ? (facts.convertedPdfObjectId as string) : versionId);
+    const key =
+      checkpointObjectId !== null
+        ? ocrArtifactObjectKey({
+            orgId,
+            documentId,
+            versionId,
+            objectId: checkpointObjectId,
+          })
+        : useConverted
+          ? `active/${orgId}/${documentId}/${versionId}/converted-pdf/${objectId}`
+          : (facts.objectKey ??
+            `active/${orgId}/${documentId}/${versionId}/original/${versionId}`);
     if (!key) throw new Error('source_missing');
+    if ((await this.deps.storage.head(key)) === null)
+      throw new Error('source_missing');
+    return async (path) => {
+      await this.deps.database.withTenant({ orgId }, async (tx) => {
+        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+        const opened = await this.deps.encrypted.openActive({
+          key,
+          orgId,
+          objectId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+        await pipeline(opened.stream, createWriteStream(path, { mode: 0o600 }));
+      });
+    };
+  }
+
+  #checkpointWriter(
+    orgId: string,
+    versionId: string,
+    facts: OcrFacts,
+    objectId: string,
+  ): (path: string) => Promise<void> {
+    const documentId = facts.documentId;
+    if (!documentId) throw new Error('artifact_missing');
+    const key = ocrArtifactObjectKey({
+      orgId,
+      documentId,
+      versionId,
+      objectId,
+    });
+    return async (path) => {
+      await this.deps.database.withTenant({ orgId }, async (tx) => {
+        const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+        const opened = await this.deps.encrypted.openActive({
+          key,
+          orgId,
+          objectId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+        await pipeline(opened.stream, createWriteStream(path, { mode: 0o600 }));
+      });
+    };
+  }
+
+  async #readCheckpointBytes(
+    orgId: string,
+    versionId: string,
+    facts: OcrFacts,
+    objectIdOverride?: string | null,
+  ): Promise<Uint8Array> {
+    const documentId = facts.documentId;
+    const objectId =
+      objectIdOverride ??
+      (typeof facts.artifactObjectId === 'string'
+        ? facts.artifactObjectId
+        : null);
+    if (!documentId || !objectId) throw new Error('artifact_missing');
+    const key = ocrArtifactObjectKey({
+      orgId,
+      documentId,
+      versionId,
+      objectId,
+    });
     return this.deps.database.withTenant({ orgId }, async (tx) => {
       const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
       return this.deps.encrypted.readActive({

@@ -49,6 +49,9 @@ export interface OcrIntegrateParams {
   pages: OcrIntegrationPage[];
   /** The artifact object id once stored, or null when not yet stored. */
   artifactObjectId: string | null;
+  /** True when the caller will never read this artifact buffer again; pdfjs
+   * may transfer/neuter it instead of copying the whole document. */
+  artifactTransferable?: boolean;
 }
 
 export interface OcrIntegrateResult {
@@ -74,8 +77,14 @@ async function queryJson(
 async function positionedUnitsPerPage(
   artifact: Uint8Array,
   selectedPages: number[],
+  artifactTransferable: boolean,
 ): Promise<Map<number, PositionedUnit[]>> {
-  const extraction = await extractPdfContent(artifact);
+  // A checkpointed artifact grows toward hundreds of pages. Chunking needs
+  // only the pages committed by this batch, so do not pay a whole-document
+  // text extraction for every incremental checkpoint.
+  const extraction = await extractPdfContent(artifact, selectedPages, {
+    copyData: !artifactTransferable,
+  });
   const selected = new Set(selectedPages);
   const perPage = new Map<number, PositionedUnit[]>();
   for (const page of extraction.pages) {
@@ -110,7 +119,11 @@ export async function integrateOcrResult(
   params: OcrIntegrateParams,
 ): Promise<OcrIntegrateResult> {
   const selectedPages = params.pages.map((page) => page.page);
-  const perPage = await positionedUnitsPerPage(params.artifact, selectedPages);
+  const perPage = await positionedUnitsPerPage(
+    params.artifact,
+    selectedPages,
+    params.artifactTransferable === true,
+  );
 
   // Chunk each OCR'd page in isolation — a chunk never spans pages here, so
   // every OCR chunk is single-page and carries the precise bounding-box union

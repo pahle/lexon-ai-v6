@@ -15,6 +15,9 @@ import {
   QueueConsumer,
 } from '../../src/infrastructure/queue/index.js';
 import type { JobEnvelope } from '../../src/infrastructure/db/index.js';
+import { runtimeEnvironment } from '../setup/runtime-environment.js';
+import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
+import { runtimeProviders } from '../../src/bootstrap/runtime-providers.js';
 
 function ocrJob(): JobEnvelope {
   return {
@@ -164,13 +167,27 @@ test('the document-worker consumer picks up doc-ocr and doc-convert jobs with co
   await producer.enqueue(first, { queue: 'doc-ocr', timeoutMs: 2000 });
   await producer.enqueue(second, { queue: 'doc-ocr', timeoutMs: 2000 });
   await producer.enqueue(preview, { queue: 'doc-convert', timeoutMs: 2000 });
-  const consumer = new QueueConsumer(
-    { url: services.valkey.queueUrl, prefix },
-    new JobExecutor(db),
-    { ocrConcurrency: 1, convertConcurrency: 1 },
-    undefined,
-    { queues: ['document', 'doc-ocr', 'doc-convert'] },
+  // Use the production document-worker provider itself, not a hand-built
+  // consumer: the lane split is only real if runtime composition subscribes
+  // to all three document-family queues.
+  const environment = runtimeEnvironment(
+    services,
+    `/tmp/lexon-ocr-routing-${randomUUID()}.json`,
   );
+  environment.QUEUE_PREFIX = prefix;
+  environment.DOCUMENT_OCR_CONCURRENCY = '1';
+  environment.DOCUMENT_CONVERT_CONCURRENCY = '1';
+  const config = loadRuntimeConfig('document-worker', environment);
+  const provider = runtimeProviders(config).find(
+    (candidate) =>
+      typeof candidate === 'object' &&
+      candidate !== null &&
+      'provide' in candidate &&
+      candidate.provide === QueueConsumer,
+  ) as { useFactory?: (...dependencies: unknown[]) => unknown } | undefined;
+  if (!provider?.useFactory)
+    throw new Error('Document-worker QueueConsumer provider unavailable');
+  const consumer = (await provider.useFactory(db)) as QueueConsumer;
   // Concurrency proof: the first OCR job blocks on a latch; the second OCR
   // job must not start while the first is held (concurrency 1), while the
   // preview job on its own lane is free to run.

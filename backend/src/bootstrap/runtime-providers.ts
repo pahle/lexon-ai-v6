@@ -102,9 +102,12 @@ export function runtimeProviders(
             prefix: config.queuePrefix,
           },
           new JobExecutor(db),
-          {},
+          {
+            ocrConcurrency: config.documents.ocrConcurrency,
+            convertConcurrency: config.documents.convertConcurrency,
+          },
           db,
-          { queues: ['document'] },
+          { queues: ['document', 'doc-ocr', 'doc-convert'] },
         ),
     });
     providers.push({
@@ -229,6 +232,7 @@ export function runtimeProviders(
             },
           }),
           pageCap: config.documents.ocrPageCap,
+          batchPages: config.documents.ocrBatchPages,
           progressIntervalMs: config.documents.ocrProgressIntervalMs,
         });
       },

@@ -221,6 +221,15 @@ const documentsSchema = z.object({
   // `done_partial`) and the per-org rolling 24h allowance interact through
   // the anti-deadlock invariant validated in readDocuments below (M6).
   DOCUMENT_OCR_PAGE_CAP: z.coerce.number().int().min(1).max(2000).default(500),
+  // F7.1 task 10b: one OCRmyPDF child processes at most this many selected
+  // pages. Each batch is checkpointed before the next begins; the measured
+  // cgroup bound determining the default is recorded in the acceptance ledger.
+  DOCUMENT_OCR_BATCH_PAGES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(2000)
+    .default(15),
   DOCUMENT_OCR_ORG_ALLOWANCE_PAGES: z.coerce
     .number()
     .int()
@@ -301,6 +310,10 @@ function readDocuments(env: Record<string, string | undefined>) {
   // wait in `waiting_capacity` forever — fail startup closed instead.
   if (values.DOCUMENT_OCR_PAGE_CAP > values.DOCUMENT_OCR_ORG_ALLOWANCE_PAGES)
     throw new RuntimeConfigurationError(['DOCUMENT_OCR_PAGE_CAP']);
+  // A batch larger than the version cap is never useful and violates the
+  // bounded-incremental checkpoint contract — fail closed at startup.
+  if (values.DOCUMENT_OCR_BATCH_PAGES > values.DOCUMENT_OCR_PAGE_CAP)
+    throw new RuntimeConfigurationError(['DOCUMENT_OCR_BATCH_PAGES']);
   return {
     reconcileIntervalMs: values.DOCUMENT_RECONCILE_INTERVAL_MS,
     clamdHost: values.CLAMD_HOST,
@@ -318,6 +331,7 @@ function readDocuments(env: Record<string, string | undefined>) {
     libreofficeKillTimeoutMs: values.LIBREOFFICE_KILL_TIMEOUT_MS,
     libreofficeClientTimeoutMs: values.LIBREOFFICE_CLIENT_TIMEOUT_MS,
     ocrPageCap: values.DOCUMENT_OCR_PAGE_CAP,
+    ocrBatchPages: values.DOCUMENT_OCR_BATCH_PAGES,
     ocrOrgAllowancePages: values.DOCUMENT_OCR_ORG_ALLOWANCE_PAGES,
     ocrAllowanceWindowSeconds: values.DOCUMENT_OCR_ALLOWANCE_WINDOW_SECONDS,
     ocrConcurrency: values.DOCUMENT_OCR_CONCURRENCY,
