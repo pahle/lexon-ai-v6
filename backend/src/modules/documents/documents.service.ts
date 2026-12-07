@@ -91,6 +91,7 @@ const STAGE_WIRE: Readonly<Record<string, string>> = {
 function versionSummaryWire(
   version: DocumentVersionRow,
   names?: ReadonlyMap<string, string>,
+  lowConfidencePages?: readonly number[],
 ) {
   return {
     id: version.id,
@@ -106,6 +107,16 @@ function versionSummaryWire(
     reasonCode: version.reasonCode,
     pageCount: version.pageCount,
     lowTextPages: version.lowTextPages ?? [],
+    // F7.1 enrichment state — states, counts, and page numbers only; the
+    // artifact presence is a boolean because the object id is storage
+    // internals and never leaves this layer.
+    ocrState: version.ocrState,
+    ocrPagesDone: version.ocrPagesDone,
+    ocrPagesTotal: version.ocrPagesTotal,
+    ocrPageLimitTotal: version.ocrPageLimitTotal,
+    ocrLowConfidencePages: lowConfidencePages ?? [],
+    ocrArtifactAvailable: version.ocrArtifactObjectId !== null,
+    previewState: version.previewState,
     language: version.language,
     processingAttempts: version.processingAttempts,
     originalFileName: version.originalFileName,
@@ -226,7 +237,12 @@ export class DocumentsService {
               )
             : null;
         const versionMap = await this.#currentVersionMap(tx, pageRows);
-        return { pageRows, versionMap, nextCursor };
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            [...versionMap.values()].map((version) => version.id),
+          );
+        return { pageRows, versionMap, nextCursor, lowConfidenceMap };
       },
     );
     // Uploader display names resolve through the member directory AFTER the
@@ -245,7 +261,12 @@ export class DocumentsService {
     );
     const body = {
       items: fetched.pageRows.map((row) =>
-        this.#wire(row, fetched.versionMap.get(row.id) ?? null, names),
+        this.#wire(
+          row,
+          fetched.versionMap.get(row.id) ?? null,
+          names,
+          fetched.lowConfidenceMap,
+        ),
       ),
       pageInfo: { nextCursor: fetched.nextCursor },
     };
@@ -275,7 +296,12 @@ export class DocumentsService {
           (await this.documents.latestVersionsByDocumentIds(tx, [row.id])).get(
             row.id,
           ) ?? null;
-        return { row, currentVersion };
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            currentVersion ? [currentVersion.id] : [],
+          );
+        return { row, currentVersion, lowConfidenceMap };
       },
     );
     const uploaderIds = new Set<string>([fetched.row.uploadedByUserId]);
@@ -286,13 +312,19 @@ export class DocumentsService {
       ctx.orgId,
       uploaderIds,
     );
-    return this.#wire(fetched.row, fetched.currentVersion, names);
+    return this.#wire(
+      fetched.row,
+      fetched.currentVersion,
+      names,
+      fetched.lowConfidenceMap,
+    );
   }
 
   #wire(
     row: DocumentRow,
     currentVersion: DocumentVersionRow | null,
     names?: ReadonlyMap<string, string>,
+    lowConfidenceMap?: ReadonlyMap<string, number[]>,
   ) {
     return {
       id: row.id,
@@ -302,7 +334,11 @@ export class DocumentsService {
       currentVersion:
         currentVersion === null
           ? null
-          : versionSummaryWire(currentVersion, names),
+          : versionSummaryWire(
+              currentVersion,
+              names,
+              lowConfidenceMap?.get(currentVersion.id),
+            ),
       uploadedByUserId: row.uploadedByUserId,
       ...(names?.get(row.uploadedByUserId) !== undefined
         ? { uploadedByName: names.get(row.uploadedByUserId) }
@@ -336,7 +372,7 @@ export class DocumentsService {
     projectId: string,
     documentId: string,
   ) {
-    const rows = await this.database.withTenant(
+    const fetched = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#access(tx as never, ctx, projectId);
@@ -345,11 +381,18 @@ export class DocumentsService {
           documentId,
         });
         if (!row) throw notFound();
-        return this.documents.versionsOfDocument(tx, {
+        const versions = await this.documents.versionsOfDocument(tx, {
           documentId,
         });
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            versions.map((version) => version.id),
+          );
+        return { versions, lowConfidenceMap };
       },
     );
+    const rows = fetched.versions;
     const uploaderIds = new Set(rows.map((row) => row.uploadedByUserId));
     const names = await this.#memberNames(
       currentVerifiedIdentity(),
@@ -357,7 +400,13 @@ export class DocumentsService {
       uploaderIds,
     );
     return {
-      items: rows.map((version) => versionSummaryWire(version, names)),
+      items: rows.map((version) =>
+        versionSummaryWire(
+          version,
+          names,
+          fetched.lowConfidenceMap.get(version.id),
+        ),
+      ),
       pageInfo: { nextCursor: null },
     };
   }

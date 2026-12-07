@@ -91,6 +91,13 @@ function versionRow(overrides: Record<string, unknown>) {
     lowTextPages: [],
     language: 'id',
     processingAttempts: 1,
+    ocrState: 'not_needed',
+    ocrPagesDone: null,
+    ocrPagesTotal: null,
+    ocrPageLimitTotal: null,
+    ocrLowConfidencePages: [],
+    ocrArtifactAvailable: false,
+    previewState: 'not_needed',
     uploadedByUserId: dewi.userId,
     uploadedByName: dewi.name,
     createdAt: '2026-11-20T08:30:00.000Z',
@@ -268,6 +275,10 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
                 mediaType:
                   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                 pageCount: null,
+                // F7.1 task 13 / r20: the capture's distinguishing state is
+                // the failed rendition — the panel copy and the retry
+                // surface are what the view adjudicates.
+                previewState: 'unavailable',
               }),
             }),
           );
@@ -465,7 +476,9 @@ test('F7 document capture states — card, upload, viewer', async ({
       env.state = 'ready';
       await page.goto(`${matterUrl(sinarId)}/documents/${DOCX1}`);
       await expect(page.locator('canvas')).toHaveCount(0);
-      await expect(page.getByText(/preview|conversion/i).first()).toBeVisible();
+      await expect(
+        page.getByText('The preview could not be prepared', { exact: false }),
+      ).toBeVisible();
     },
   });
 

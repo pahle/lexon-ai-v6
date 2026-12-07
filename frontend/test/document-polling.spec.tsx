@@ -35,6 +35,13 @@ function summary(
       lowTextPages: [],
       language: null,
       processingAttempts: 1,
+      ocrState: 'not_needed' as const,
+      ocrPagesDone: null,
+      ocrPagesTotal: null,
+      ocrPageLimitTotal: null,
+      ocrLowConfidencePages: [],
+      ocrArtifactAvailable: false,
+      previewState: 'not_needed' as const,
       createdAt: '2026-12-01T09:00:00.000Z',
       activatedAt: null,
       processedAt: null,
@@ -239,4 +246,118 @@ it('an empty list is terminal — no polling', async () => {
   await advance(30_000);
   expect(client.list).toHaveBeenCalledTimes(1);
   await view.unmount();
+});
+
+// F7.1 task 13 — polling must stay alive for post-ready enrichment: OCR
+// runs after the pipeline status reaches ready, so a row whose version is
+// ready with OCR queued/waiting/running (or a preview still preparing) is
+// nonterminal for polling purposes. The ETag/backoff mechanics are
+// unchanged — the invalidation channel is the same conditional fetch.
+function enrich(
+  status: 'ready',
+  enrichment: {
+    ocrState?:
+      | 'not_needed'
+      | 'queued'
+      | 'waiting_capacity'
+      | 'running'
+      | 'done'
+      | 'done_partial'
+      | 'failed';
+    previewState?: 'not_needed' | 'preparing' | 'ready' | 'unavailable';
+  },
+): DocumentSummary {
+  const base = summary(status);
+  return {
+    ...base,
+    currentVersion: {
+      ...base.currentVersion!,
+      ...(enrichment.ocrState !== undefined
+        ? { ocrState: enrichment.ocrState }
+        : {}),
+      ...(enrichment.previewState !== undefined
+        ? { previewState: enrichment.previewState }
+        : {}),
+    },
+  };
+}
+
+it('keeps polling while OCR runs on a ready row, stops when OCR is done', async () => {
+  const client = clientReturning([
+    {
+      page: pageOf([enrich('ready', { ocrState: 'running' })]),
+      etag: 'W/"e1"',
+    },
+    'not-modified',
+    { page: pageOf([enrich('ready', { ocrState: 'done' })]), etag: 'W/"e2"' },
+    'not-modified',
+  ]);
+  await render(wrapper(<Probe client={client} onUpdate={() => undefined} />));
+  const callsAfterFirst = vi.mocked(client.list).mock.calls.length;
+  expect(callsAfterFirst).toBe(1);
+  // OCR running — the poll chain must be alive: advancing past the backoff
+  // fires another conditional fetch.
+  await advance(11_000);
+  expect(vi.mocked(client.list).mock.calls.length).toBeGreaterThan(1);
+  // Once the page reports OCR done, the chain stops: no further fetches.
+  const callsAfterDone = vi.mocked(client.list).mock.calls.length;
+  await advance(30_000);
+  expect(vi.mocked(client.list).mock.calls.length).toBe(callsAfterDone);
+});
+
+it('keeps polling while a preview prepares on a ready row', async () => {
+  const client = clientReturning([
+    {
+      page: pageOf([enrich('ready', { previewState: 'preparing' })]),
+      etag: 'W/"e1"',
+    },
+    'not-modified',
+    'not-modified',
+  ]);
+  await render(wrapper(<Probe client={client} onUpdate={() => undefined} />));
+  expect(vi.mocked(client.list).mock.calls.length).toBe(1);
+  await advance(11_000);
+  expect(
+    vi.mocked(client.list).mock.calls.length,
+    'preparing preview keeps the poll alive',
+  ).toBeGreaterThan(1);
+});
+
+it('stops polling when OCR is terminal on ready rows', async () => {
+  const client = clientReturning([
+    { page: pageOf([enrich('ready', { ocrState: 'done' })]), etag: 'W/"e1"' },
+    'not-modified',
+  ]);
+  await render(wrapper(<Probe client={client} onUpdate={() => undefined} />));
+  expect(vi.mocked(client.list).mock.calls.length).toBe(1);
+  await advance(30_000);
+  expect(
+    vi.mocked(client.list).mock.calls.length,
+    'terminal OCR never polls',
+  ).toBe(1);
+});
+
+it('throttles the poll cadence — never faster than the initial interval', async () => {
+  // Throttling evidence: while OCR runs, fetch count grows at most once per
+  // interval step — OCR progress writes are server-side throttled, and the
+  // client backoff (2s → 10s) bounds the request rate independently.
+  const client = clientReturning([
+    {
+      page: pageOf([enrich('ready', { ocrState: 'running' })]),
+      etag: 'W/"e1"',
+    },
+    'not-modified',
+    'not-modified',
+    'not-modified',
+    'not-modified',
+    'not-modified',
+  ]);
+  await render(wrapper(<Probe client={client} onUpdate={() => undefined} />));
+  await advance(2_000);
+  const after2s = vi.mocked(client.list).mock.calls.length;
+  expect(after2s).toBeLessThanOrEqual(2);
+  await advance(20_000);
+  const total = vi.mocked(client.list).mock.calls.length;
+  // 22 seconds of running OCR yields a handful of fetches, never a hot loop.
+  expect(total).toBeLessThanOrEqual(5);
 });

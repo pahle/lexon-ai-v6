@@ -156,10 +156,10 @@ it('renders the footer batch limits and Cancel + Upload actions, Upload disabled
   await dialog();
   await settle();
   const text = document.body.textContent ?? '';
-  expect(text).toContain('PDF or DOCX');
+  expect(text).toContain('PDF, Word, or images');
   expect(text).toContain('50 MB per file');
   expect(text).toContain('20 files');
-  expect(text).toContain('500 MB per session');
+  expect(text).toContain('500 MB per batch');
   const cancel = dialogButtons().find((el) =>
     /^cancel$/i.test(el.textContent?.trim() ?? ''),
   );
@@ -171,12 +171,14 @@ it('renders the footer batch limits and Cancel + Upload actions, Upload disabled
   ).toBe(true);
 });
 
-it('drop zone draws the r19 heading line, or, and Choose files', async () => {
+it('drop zone draws the r20 heading line, or, and Choose files', async () => {
   await dialog();
   await settle();
   const zone = document.body.querySelector<HTMLElement>('[data-dropzone]')!;
   const bold = zone.querySelector('b');
-  expect(bold?.textContent).toBe('Drop PDF or DOCX files here');
+  expect(bold?.textContent).toBe(
+    'Drop PDF, DOCX, DOC, PNG, JPEG, or TIFF files here',
+  );
   expect(zone.textContent).toContain('or');
   const choose = [...zone.querySelectorAll('button')].find((el) =>
     /choose files/i.test(el.textContent ?? ''),
