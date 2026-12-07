@@ -21,6 +21,11 @@ export {
   type OcrProcessorRunner,
 } from './ocr-processor.js';
 export {
+  PreviewProcessor,
+  previewRenditionObjectKey,
+  type PreviewProcessorDeps,
+} from './preview-processor.js';
+export {
   OcrAllowance,
   type OcrAllowanceOptions,
   type OcrAllowanceConsume,

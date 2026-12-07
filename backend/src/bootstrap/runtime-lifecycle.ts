@@ -25,6 +25,7 @@ import {
   DocumentCleanupWorker,
   DocumentReconcileService,
   OcrProcessor,
+  PreviewProcessor,
   DocumentOcrBackfillService,
 } from '../modules/documents/index.js';
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
@@ -59,6 +60,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly documentProcessor?: DocumentProcessor,
     private readonly documentCleanup?: DocumentCleanupWorker,
     private readonly ocrProcessor?: OcrProcessor,
+    private readonly previewProcessor?: PreviewProcessor,
     private readonly ocrBackfill?: DocumentOcrBackfillService,
   ) {}
   async onModuleInit(): Promise<void> {
@@ -108,6 +110,17 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
             documents.registerDocumentOcr({
               strategy: 'cleanup-work',
               handle: (job) => ocr.execute(job),
+            });
+          }
+          // F7.1 task 11: the preview rendition job runs as cleanup-work on
+          // the doc-convert lane — the sandbox conversion is the only work,
+          // busy is a delayed re-entry, and every other outcome terminates
+          // through the state machine in one execution.
+          if (this.previewProcessor) {
+            const preview = this.previewProcessor;
+            documents.registerDocumentPreview({
+              strategy: 'cleanup-work',
+              handle: (job) => preview.execute(job),
             });
           }
           await this.consumer.start(documents);
