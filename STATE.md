@@ -4,6 +4,8 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
+**2026-12-07 — F7.1 stop (d) APPROVED.** Tasks 4-12 merged (integration 007414cb); 10b batched OCR worst case passed (500/500, cgroup peak 72.67% B=15, 897 s, streaming object I/O); 72.67% > 60% target accepted because fixture input 323 MB is >6x the 50 MB upload limit — extra row required: 500-page scan at 50 MB must peak <=60%. Task 13 (UI) cleared. Next notify = stop (e).
+
 **2026-12-07 — RULING: 500-page OCR worst case failed 3 GiB envelope (cgroup peak 3 GiB, tmpfs = RAM; 20-page run 19.5 s/506 MB; tessdata_fast kept). Decision: incremental batches on the artifact (batch k runs OCRmyPDF --pages on batch k-1's artifact; no merge step), cap stays 500, batch size B measured (<=60% envelope), per-batch durable checkpoint + resume, Compose document-worker aligned to §5.3 (3g/2cpu, sized tmpfs). New task 10b; task 10 merge ok; task 15 merge held until 500-page rerun passes. Rejected: lower cap, plaintext temp on disk, raise §5.3.**
 
 **2026-12-07 — OWNER: F7.2 Q1 YES (shared firm library + admin-managed templates), Q2 COPY (library -> matter copies). OWNER: reviewer must save usage — NO per-task review; review only at checkpoints/stops ((d) backend, (e) captures, (f) final) and blocking escalations; implementer told to notify only then.** Watchdog fixed: awaiting-reviewer marker suppressed nudges forever after informational reports (implementer idle 17:52Z-02:05Z); now 30-min cap (backup lexon-watchdog.sh.bak-20261207). Implementer resumed: minimatch PR to main first (due today), then task 7 scenario-3 'Active object missing' instrumentation, then task 8.
