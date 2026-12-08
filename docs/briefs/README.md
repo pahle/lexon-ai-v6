@@ -28,7 +28,7 @@ third-party product.
 | F6 | Projects & ethical wall: projects (shown as Matters) with instructions and project-scoped chats, viewer/editor members, organization-level deny list, read-only sharing of standalone chats | F5 | — | [F6](F6-projects-ethical-wall.md) |
 | F7 | Documents in Matters: upload sessions, quarantine, ClamAV, validation, PDF/DOCX extraction, chunking and indexes, object encryption, versions, PDF viewer, downloads, delete; prototype revision 19 | F6 | S5 | [F7](F7-documents.md) |
 | F7.1 | OCR and conversion: OCRmyPDF + Tesseract (`eng+ind`) for pages without text and for images (PNG, JPEG, TIFF), legacy Word (DOC) through the LibreOffice sandbox, PDF rendition for DOCX viewing, per-page OCR confidence, OCR limits; prototype revision 20 | F7 | S3 (OCR) | [F7.1](F7.1-ocr-conversion.md) |
-| F7.2 | Library: personal and organization files outside matters, folders (Library and Matters), document templates and presets, moving documents | F7 | — | — |
+| F7.2 | Library: personal and organization files outside matters, folders (Library and Matters), document templates and presets, moving documents | F7 | — | [F7.2](F7.2-library.md) |
 | F8 | Retrieval & citations: FTS + trigram with RRF, full-context path, structured citations, server-side verification, citation UI that opens the source | F7, F5 | S3 | — |
 | F9 | Memory: user and project memory, AI-proposed memories with approval, editing, injection into context | F5, F6 | — | — |
 | F10 | Workflows & Quick Actions: built-in, org, and personal workflows, sharing, running a workflow in chat, quick actions | F5, F6 | — | — |
