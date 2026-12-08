@@ -77,6 +77,9 @@ export function DataTable<T>({
   mobileRow,
   rowLabel = () => 'Select row',
   openLabel = () => 'Open row',
+  rowAttributes,
+  rowClassName,
+  isOpenable,
 }: {
   columns: DataColumn<T>[];
   rows: T[];
@@ -88,16 +91,23 @@ export function DataTable<T>({
   mobileRow?: (row: T) => MobileRow;
   rowLabel?: (row: T) => string;
   openLabel?: (row: T) => string;
+  /** Per-row attributes such as data markers or a tinted row class. */
+  rowAttributes?: (row: T) => Record<string, string | undefined>;
+  /** Per-row tint or state class, merged with the kit row classes. */
+  rowClassName?: (row: T) => string | undefined;
+  /** Rows without an open action do not receive row keyboard focus or pointer affordance. */
+  isOpenable?: (row: T) => boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(ref);
   const mobile = width !== null && width < MOBILE_BELOW;
+  const openable = (row: T) => onOpen && (isOpenable?.(row) ?? true);
   const open = (row: T) => (event: MouseEvent) => {
-    if (onOpen && !(event.target as HTMLElement).closest(interactive))
-      onOpen(row);
+    if (openable(row) && !(event.target as HTMLElement).closest(interactive))
+      onOpen!(row);
   };
   const openProps = (row: T) =>
-    onOpen
+    openable(row)
       ? {
           tabIndex: 0,
           'aria-label': openLabel(row),
@@ -105,7 +115,7 @@ export function DataTable<T>({
             if (event.target !== event.currentTarget) return;
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onOpen(row);
+              onOpen!(row);
             }
           },
         }
@@ -137,8 +147,10 @@ export function DataTable<T>({
                 {...openProps(row)}
                 className={cn(
                   'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset border-border flex items-start gap-3 border-b py-3 pr-2 pl-4 last:border-b-0 data-[state=selected]:bg-muted/70',
-                  onOpen && 'cursor-pointer',
+                  openable(row) && 'cursor-pointer',
+                  rowClassName?.(row),
                 )}
+                {...rowAttributes?.(row)}
               >
                 {selection ? (
                   <span className="pt-2">
@@ -242,8 +254,10 @@ export function DataTable<T>({
                   {...openProps(row)}
                   className={cn(
                     'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset data-[state=selected]:bg-muted/70',
-                    onOpen && 'cursor-pointer',
+                    openable(row) && 'cursor-pointer',
+                    rowClassName?.(row),
                   )}
+                  {...rowAttributes?.(row)}
                 >
                   {selection ? (
                     <TableCell className="w-[52px] pr-0 pl-5">

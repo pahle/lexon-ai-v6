@@ -634,6 +634,19 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   });
   const newChat = primary.getByRole('link', { name: 'New chat', exact: true });
   const chats = primary.getByRole('link', { name: 'Chats', exact: true });
+  const library = primary.getByRole('link', { name: 'Library', exact: true });
+  const libraryToggle = primary.getByRole('button', {
+    name: 'Toggle Library navigation',
+    exact: true,
+  });
+  const libraryFiles = primary.getByRole('link', {
+    name: 'Files',
+    exact: true,
+  });
+  const libraryTemplates = primary.getByRole('link', {
+    name: 'Templates',
+    exact: true,
+  });
   const matters = primary.getByRole('link', { name: 'Matters', exact: true });
   const mattersToggle = primary.getByRole('button', {
     name: 'Toggle Matters navigation',
@@ -658,12 +671,16 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
       links.map((link) => (link as HTMLAnchorElement).getAttribute('href')),
     );
   // Assistant (links to New chat), its sub-items New chat and Chats, then the
-  // Matters group — open by default as in r18 — whose trigger and "All
-  // matters" sub-item both link to /matters while no matters exist.
+  // Library group — open by default in r21 — whose trigger and Files sub-item
+  // both link to the personal files collection, then the Matters group, also
+  // open by default as in r18.
   expect(primaryHrefs).toEqual([
     '/workspace',
     '/workspace',
     '/chats',
+    '/library/personal/files',
+    '/library/personal/files',
+    '/library/personal/templates',
     '/matters',
     '/matters',
   ]);
@@ -701,8 +718,18 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(chats).toHaveAttribute('aria-current', 'page');
   await chats.focus();
   await page.keyboard.press('Tab');
-  // The Matters group sits between Assistant and Recent chats and stays open
-  // by default (r18), so its sub-items are tabbable before Recent.
+  // The Library and Matters groups sit between Assistant and Recent chats and
+  // stay open by default (r21/r18), so their sub-items are tabbable before
+  // Recent.
+  await expect(library).toBeFocused();
+  await expect(library).toHaveAttribute('href', '/library/personal/files');
+  await page.keyboard.press('Tab');
+  await expect(libraryToggle).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(libraryFiles).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(libraryTemplates).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await expect(matters).toHaveAttribute('href', '/matters');
   await page.keyboard.press('Tab');
@@ -723,11 +750,15 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
 
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await expect(recentGroup).toHaveCount(0);
-  // Collapsed (F4.1 prototype screen 32): one Assistant icon plus the Matters
-  // icon. Each opens a menu with its destinations, so they stay reachable by
-  // keyboard without expanding the sidebar.
+  // Collapsed (F4.1 prototype screen 32): one Assistant icon plus the Library
+  // and Matters icons. Each opens a menu with its destinations, so they stay
+  // reachable by keyboard without expanding the sidebar.
   const assistantMenu = primary.getByRole('button', {
     name: 'Assistant navigation',
+    exact: true,
+  });
+  const libraryMenu = primary.getByRole('button', {
+    name: 'Library navigation',
     exact: true,
   });
   const mattersMenu = primary.getByRole('button', {
@@ -758,6 +789,29 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(page).toHaveURL(`${stack.publicUrl}/chats`);
   await expect(recentGroup).toHaveCount(0);
 
+  await expect(libraryMenu).toBeVisible();
+  await libraryMenu.focus();
+  await page.keyboard.press('Enter');
+  const menuLibraryFiles = page.getByRole('menuitem', {
+    name: 'Files',
+    exact: true,
+  });
+  const menuLibraryTemplates = page.getByRole('menuitem', {
+    name: 'Templates',
+    exact: true,
+  });
+  await expect(menuLibraryFiles).toBeVisible();
+  await expect(menuLibraryFiles).toHaveAttribute(
+    'href',
+    '/library/personal/files',
+  );
+  await expect(menuLibraryTemplates).toHaveAttribute(
+    'href',
+    '/library/personal/templates',
+  );
+  await page.keyboard.press('Escape');
+  await expect(recentGroup).toHaveCount(0);
+
   await expect(mattersMenu).toBeVisible();
   await mattersMenu.focus();
   await page.keyboard.press('Enter');
@@ -774,6 +828,14 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(recentGroup).toBeVisible();
   await expect(recentLink).toHaveAttribute('href', `/chats/${chatId}`);
   await chats.focus();
+  await page.keyboard.press('Tab');
+  await expect(library).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(libraryToggle).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(libraryFiles).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(libraryTemplates).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await page.keyboard.press('Tab');
