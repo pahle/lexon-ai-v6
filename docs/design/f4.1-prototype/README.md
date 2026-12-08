@@ -294,8 +294,10 @@ with a small amount of script; LEX-DS-001 §5.4 describes it, and the
 Seventeen new states for [F7.2](../../briefs/F7.2-library.md), drawn from the
 brief and the design spec on top of revision 20. Their 68 views (17 states ×
 desktop/mobile × light/dark) are listed in `docs/references/F4.1-visual/index.json`
-under `planned` until the slice builds them; `PROTOTYPE_REVISION` in
-`scripts/visual-compare-prototype.mjs` names revision 21.
+under `planned` until the slice builds them. A planned id is still an indexed
+view entry — the `planned` list alone is not a valid index — but it has no review
+capture, comparison, or approval until the slice builds it.
+`PROTOTYPE_REVISION` in `scripts/visual-compare-prototype.mjs` names revision 21.
 
 - **Library shell** (`library-files`, `library-templates`, `library-firm-files`):
   the Library sits in the sidebar with Files and Templates. In an organization,
