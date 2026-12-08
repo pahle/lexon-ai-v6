@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 19</title>
+<title>Lexon v4.1 Prototype, revision 21</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -574,6 +574,87 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .mobile .dialog.upd{width:calc(100% - 24px)}
 .mobile .up-choice{flex-direction:column}
 .mobile .pdfbar{padding:8px 10px}
+
+/* ===== Revision 21 (F7.2): Library folders, templates, presets, and moves ===== */
+.lib-scope{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lib-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--border);border-radius:10px;background:var(--muted)}
+.lib-seg button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:7px;font-size:13px;font-weight:500;color:var(--mfg);cursor:pointer;white-space:nowrap}
+.lib-seg button.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 2px rgba(8,6,6,.14)}
+.lib-mini{width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--sb-accent);color:var(--fg);font-size:9px;font-weight:600;flex:none}
+.lib-mini.sq{border-radius:5px;background:var(--sb-primary);color:var(--sb-pfg)}
+.lib-own{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mfg);line-height:1.35}
+.lib-head{align-items:flex-start}
+.lib-crumbs{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap;color:var(--mfg);font-size:15px;line-height:1.4}
+.lib-crumbs button{all:unset;box-sizing:border-box;color:var(--mfg);font-weight:500;cursor:pointer;border-radius:4px;padding:1px 2px}
+.lib-crumbs button:hover{color:var(--fg);background:var(--accent)}
+.lib-crumbs h2{margin:0;font-size:15px;font-weight:600;color:var(--fg);line-height:1.4}
+.lib-crumbs svg{flex:none;color:var(--mfg)}
+.lib-countsummary{flex:none;display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:var(--muted);color:var(--mfg);font-size:12px;font-weight:500;white-space:nowrap;margin-top:1px}
+.lib-toolbtns{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dv-table tr.lib-folder td{background:color-mix(in srgb,var(--muted) 28%,transparent)}
+.dv-table tr.lib-folder td:first-child,.dv-table tr.lib-inline-row td:first-child{box-shadow:inset 2px 0 0 transparent}
+.dv-table tr.lib-current td:first-child{box-shadow:inset 2px 0 0 var(--redtext)}
+.lib-fav{background:color-mix(in srgb,var(--tint) 62%,var(--muted));color:var(--redtext)}
+.lib-open{margin-left:auto;color:var(--mfg);display:inline-flex;flex:none}
+.lib-inlineedit{display:flex;align-items:center;gap:6px;width:min(430px,100%)}
+.lib-inline-input{box-sizing:border-box;flex:1;min-width:130px;height:28px;border:1px solid var(--ring);border-radius:6px;background:var(--bg);padding:0 8px;font-size:13px;outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 20%,transparent)}
+.lib-ia{all:unset;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--mfg);cursor:pointer;flex:none}
+.lib-ia:hover{background:var(--accent);color:var(--fg)}
+.lib-ia.ok{color:var(--redtext)}
+.dv-table tr.lib-inline-row td{background:color-mix(in srgb,var(--tint) 34%,transparent)}
+.dv-table tr.lib-drop td{background:var(--tint);box-shadow:inset 0 1px 0 var(--redtext),inset 0 -1px 0 var(--redtext)}
+.dv-table tr.lib-drop td:first-child{box-shadow:inset 3px 0 0 var(--redtext),inset 0 1px 0 var(--redtext),inset 0 -1px 0 var(--redtext)}
+.dv-table tr.lib-dragging td{opacity:.58}
+.lib-droptag{display:inline-flex;align-items:center;height:18px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--redtext);color:#fff;font-size:11px;font-weight:600}
+.lib-draghint{position:absolute;top:126px;right:20px;z-index:6;display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:500;box-shadow:0 12px 28px -10px rgba(8,6,6,.42);white-space:nowrap}
+.dialog.libdlg{width:min(600px,calc(100% - 32px))}
+.dialog.libdlg.wide{width:min(680px,calc(100% - 32px))}
+.lib-impact{display:flex;gap:10px;align-items:flex-start;margin-top:10px;border:1px solid color-mix(in srgb,var(--redtext) 34%,var(--border));background:var(--flag);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
+.lib-impact svg{color:var(--redtext);flex:none;margin-top:1px}
+.lib-impact div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.lib-impact b{font-weight:600;color:var(--redtext)}
+.lib-impact span{color:var(--fg)}
+.lib-impact.neutral{border-color:var(--border);background:var(--muted)}
+.lib-impact.neutral svg,.lib-impact.neutral b{color:var(--fg)}
+.lib-keyhint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mfg)}
+.lib-picker{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);overflow:hidden}
+.lib-picker.scroll{max-height:248px;overflow:auto}
+.lib-trow{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:7px 10px;font-size:14px;line-height:1.3;cursor:pointer;color:var(--fg)}
+.lib-trow+.lib-trow{border-top:1px solid var(--border)}
+.lib-trow:hover{background:var(--accent)}
+.lib-trow.sel{background:var(--tint);box-shadow:inset 2px 0 0 var(--redtext)}
+.lib-trow.dis{background:var(--muted);opacity:.62;cursor:not-allowed}
+.lib-trow svg{flex:none;color:var(--mfg)}
+.lib-trow.sel>svg:first-child,.lib-trow.sel>.ck{color:var(--redtext)}
+.lib-trow .txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.lib-trow .txt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-trow .txt small{font-size:12px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-trow .ck{margin-left:auto;color:var(--redtext)}
+.lib-trow .dv-tag{margin-left:auto;flex:none}
+.lib-pickerfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:8px 10px;background:var(--muted)}
+.lib-pickerfoot .fhint{font-size:12px}
+.lib-dest{display:flex;align-items:center;gap:8px;min-width:0;margin-top:10px;border-radius:8px;background:var(--muted);padding:8px 10px;font-size:13px;color:var(--mfg);line-height:1.4}
+.lib-dest span{flex:none}
+.lib-dest b{color:var(--fg);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-copynote{display:flex;gap:9px;align-items:flex-start;margin-top:8px;border:1px solid var(--border);border-radius:10px;background:var(--muted);padding:9px 11px;font-size:13px;line-height:1.45;color:var(--fg)}
+.lib-copynote svg{flex:none;color:var(--mfg);margin-top:1px}
+.lib-copygrid{display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:14px;margin-top:12px}
+.lib-copygrid>div{min-width:0;display:flex;flex-direction:column}
+.lib-listlabel{font-size:13px;font-weight:500;color:var(--fg);margin-bottom:6px}
+.lib-copygrid .inp{margin-bottom:8px}
+.lib-copygrid .lib-picker{margin-top:0}
+.lib-rowactions{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+.lib-rowactions .btn{height:28px;padding:0 8px;font-size:12px;gap:4px}
+.lib-mactions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lib-mactions .btn{height:28px;padding:0 8px;font-size:12px;gap:4px}
+.app.mobile .lib-head{gap:8px}
+.app.mobile .lib-countsummary{align-self:flex-start}
+.app.mobile .lib-toolbtns{width:100%}
+.app.mobile .lib-inlineedit{width:100%}
+.app.mobile .lib-draghint{top:118px;right:12px;max-width:calc(100% - 24px);white-space:normal;border-radius:12px}
+.app.mobile .dialog.libdlg,.app.mobile .dialog.libdlg.wide{width:calc(100% - 24px);max-height:calc(100% - 28px);overflow:auto;padding:20px}
+.app.mobile .lib-copygrid{grid-template-columns:1fr}
+.app.mobile .lib-keyhint .kbd2{display:inline-flex}
 </style>
 <div id="root"></div>
 <script>
@@ -621,7 +702,7 @@ function sidebar(S,c){
   <div style="position:relative"><button class="nb big">${S==='personal'?`<span class="ini" style="background:var(--bg);box-shadow:0 0 0 1px var(--border)"><img src="${MONO}" alt="" style="width:20px;height:20px"></span><span class="two"><span class="a">Personal</span><span class="b">Your private workspace</span></span>`:c.org?`<span class="ini">${c.org.ini}</span><span class="two"><span class="a">${c.org.name}</span><span class="b">${c.org.sub}</span></span>`:`<span class="ini">HN</span><span class="two"><span class="a">Hukum Nusantara</span><span class="b">3 members</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${orgMenu}</div>
   <div style="height:8px"></div>
   <button class="nb ${!c.page&&!c.home?'':''}">${sv('chats')}<span class="t" style="font-weight:500">Assistant</span>${sv('down2',16,'style="color:var(--mfg)"')}</button>
-  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
+  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
   <div class="glabel">Recent</div>${rec}
   <div style="margin-top:auto;position:relative"><button class="nb big">${c.platform?`<span class="avatar">DP</span><span class="two"><span class="a">Dimas Prasetyo</span><span class="b">Platform administrator</span></span>`:c.user?`<span class="avatar">${c.user.ini}</span><span class="two"><span class="a">${c.user.name}</span><span class="b">${c.user.sub}</span></span>`:`<span class="avatar">AW</span><span class="two"><span class="a">Ayu Wardani</span><span class="b">Senior Associate</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${userMenu}</div>
  </aside>`;
@@ -943,8 +1024,8 @@ const C={
 };
 function dvTable({cols,rows,select=false,selected=[],hover=-1}){
  const head=`<thead><tr>${select?`<th class="w-cb">${dvCb(selected.length&&selected.length===rows.length)}</th>`:''}${cols.map(c=>`<th class="${c.num?'num':''} ${c.cls||''}" style="${c.w?`width:${c.w}`:''}" ${c.sort?`aria-sort="${c.sort==='down'?'descending':'ascending'}"`:''}>${c.sort?`<span class="srt">${c.label}${sv(c.sort==='down'?'arrowdown':'arrowup2',14)}</span>`:c.label}</th>`).join('')}</tr></thead>`;
- const body=rows.map((r,i)=>`<tr class="${selected.includes(i)?'sel':''} ${hover===i?'hov':''}">${select?`<td class="w-cb">${dvCb(selected.includes(i))}</td>`:''}${r.cells.map((v,j)=>`<td class="${cols[j].num?'num':''} ${cols[j].mut?'mut':''} ${cols[j].cls||''}">${v}</td>`).join('')}</tr>`).join('');
- const mob=`<div class="dv-mlist">${rows.map((r,i)=>`<div class="dv-mrow ${selected.includes(i)?'sel':''}">${select?`<span style="padding-top:8px">${dvCb(selected.includes(i))}</span>`:''}${r.m.lead||''}<span class="t"><b>${r.m.title}</b>${r.m.sub?`<small>${r.m.sub}</small>`:''}${r.m.badge?`<span class="s">${r.m.badge}</span>`:''}${r.m.meta?`<span class="s">${r.m.meta}</span>`:''}</span>${r.m.menu===false?'':`<button class="ib" aria-label="Row actions">${sv('dots')}</button>`}</div>`).join('')}</div>`;
+ const body=rows.map((r,i)=>`<tr class="${r.cls||''} ${selected.includes(i)?'sel':''} ${hover===i?'hov':''}">${select?`<td class="w-cb">${dvCb(selected.includes(i))}</td>`:''}${r.cells.map((v,j)=>`<td class="${cols[j].num?'num':''} ${cols[j].mut?'mut':''} ${cols[j].cls||''}">${v}</td>`).join('')}</tr>`).join('');
+ const mob=`<div class="dv-mlist">${rows.map((r,i)=>`<div class="dv-mrow ${r.cls||''} ${selected.includes(i)?'sel':''}">${select?`<span style="padding-top:8px">${dvCb(selected.includes(i))}</span>`:''}${r.m.lead||''}<span class="t"><b>${r.m.title}</b>${r.m.sub?`<small>${r.m.sub}</small>`:''}${r.m.badge?`<span class="s">${r.m.badge}</span>`:''}${r.m.meta?`<span class="s">${r.m.meta}</span>`:''}</span>${r.m.menu===false?'':`<button class="ib" aria-label="Row actions">${sv('dots')}</button>`}</div>`).join('')}</div>`;
  return `<table class="dv-table">${head}<tbody>${body}</tbody></table>${mob}`;
 }
 const dvFoot=({count,page=1,pages=1,per=10,hideSingle=false})=>`<div class="dv-foot"><span>${count}</span><span class="sp"></span>${hideSingle&&pages<=1?'':`<span class="dv-per">Rows per page <span class="dv-sel">${per}${sv('chev',14)}</span></span><span>Page ${page} of ${pages}</span>`}<span class="dv-pg" ${hideSingle&&pages<=1?'hidden':''}><button class="ib ${page===1?'off':''}" aria-label="First page">${sv('left2',16)}</button><button class="ib ${page===1?'off':''}" aria-label="Previous page">${sv('left',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Next page">${sv('right',16)}</button><button class="ib ${page===pages?'off':''}" aria-label="Last page">${sv('right2',16)}</button></span></div>`;
@@ -1332,7 +1413,7 @@ function previewPreparing(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 
-const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing']);
+const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing']);
 function matterScreen(st){
  if(st==='matters-list'||st==='matters-empty'||st==='matter-new'){
   const main=`<div class="main">${topbar('',{nopill:true})}<div class="view">${mattersList(st==='matters-empty'?'empty':'list')}</div></div>`;
@@ -1358,6 +1439,7 @@ function matterScreen(st){
  if(st==='matter-documents-ready') return matterDocsPage('ready');
  if(st==='matter-documents-processing') return matterDocsPage('processing');
  if(st==='matter-documents-viewer') return matterDocsPage('ready',true);
+ if(st==='matter-documents-folders') return matterDocumentsFolders();
  if(st==='document-upload-empty') return matterDocsUpload('empty');
  if(st==='document-upload-progress') return matterDocsUpload('progress');
  if(st==='document-upload-refusals') return matterDocsUpload('refusals');
@@ -1484,13 +1566,230 @@ function docNotFound(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.citra,matters:mnav([0],0),active:null})}${main}</div>`;
 }
 
+
+// ---- Revision 21 (F7.2): Library, folders, templates, presets, copies and moves ----
+Object.assign(I,{
+ library:'<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+ folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+ folderplus:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/>',
+ move:'<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/>',
+ book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+ keyboard:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/>'
+});
+function libraryNav(lib){
+ return `<button class="nb">${sv('library')}<span class="t" style="font-weight:500">Library</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${lib.on==='files'?'on':''}"><span class="t">Files</span></button><button class="nb ${lib.on==='templates'?'on':''}"><span class="t">Templates</span></button></div>`;
+}
+const libSide=(libOn,user=MU.andi,mattersOn=-1)=>({org:KA,user,matters:mnav([0,1,2,3,4],mattersOn),library:{on:libOn},active:null});
+const plural=(n,one,many=one+'s')=>`${n} ${n===1?one:many}`;
+const LIB_FOLDERS=[
+ {n:'Precedents',docs:8,sub:'2 folders'},
+ {n:'Research notes',docs:4,sub:'1 folder'},
+ {n:'Closing checklists',docs:0}
+];
+const LIB_DOCS=[
+ {n:'Putusan PN Jakarta Pusat 2019.pdf',type:'PDF',size:'6.8 MB',by:'Andi Wijaya',at:'09:20',v:1,st:'ready',note:''},
+ {n:'Checklist due diligence PT.docx',type:'DOCX',size:'184 KB',by:'Andi Wijaya',at:'Yesterday',v:2,st:'ready',note:''},
+ {n:'Analisis perjanjian franchise.docx',type:'DOCX',size:'246 KB',by:'Andi Wijaya',at:'Nov 12',v:1,st:'ready',note:''},
+ {n:'Putusan MA — pengalihan utang.pdf',type:'PDF',size:'3.4 MB',by:'Andi Wijaya',at:'Nov 10',v:1,st:'ready',note:''}
+];
+const LIB_TEMPLATE_FOLDERS=[
+ {n:'Contracts',docs:6,sub:'2 folders'},
+ {n:'Litigation',docs:4},
+ {n:'Employment',docs:3}
+];
+const LIB_TEMPLATE_DOCS=[
+ {n:'Template Perjanjian Sewa.docx',type:'DOCX',size:'118 KB',by:'Andi Wijaya',at:'09:04',v:3,st:'ready',note:''},
+ {n:'Template NDA timbal balik.docx',type:'DOCX',size:'96 KB',by:'Andi Wijaya',at:'Yesterday',v:2,st:'ready',note:''},
+ {n:'Template Surat Kuasa Khusus.docx',type:'DOCX',size:'84 KB',by:'Andi Wijaya',at:'Nov 11',v:1,st:'ready',note:''},
+ {n:'Template Perjanjian Jasa.pdf',type:'PDF',size:'412 KB',by:'Andi Wijaya',at:'Nov 8',v:1,st:'ready',note:''}
+];
+const FIRM_FOLDERS=[
+ {n:'Standard contracts',docs:9,sub:'2 folders'},
+ {n:'Litigation practice',docs:5},
+ {n:'Compliance',docs:2}
+];
+const FIRM_DOCS=[
+ {n:'Klausul standar wanprestasi.docx',type:'DOCX',size:'102 KB',by:'Dewi Lestari',at:'08:52',v:4,st:'ready',note:''},
+ {n:'Template engagement letter.pdf',type:'PDF',size:'388 KB',by:'Dewi Lestari',at:'Yesterday',v:2,st:'ready',note:''},
+ {n:'Panduan sita jaminan.pdf',type:'PDF',size:'2.8 MB',by:'Rina Kusuma',at:'Nov 12',v:1,st:'ready',note:''},
+ {n:'Standar penandatanganan akta.docx',type:'DOCX',size:'146 KB',by:'Dewi Lestari',at:'Nov 9',v:1,st:'ready',note:''}
+];
+const LIB_PRECEDENT_FOLDERS=[
+ {n:'Termination',docs:8,sub:'2 folders'},
+ {n:'Commercial leases',docs:5},
+ {n:'Deadlines',docs:0}
+];
+const LIB_PRECEDENT_DOCS=[
+ {n:'Putusan wanprestasi 2021.pdf',type:'PDF',size:'5.1 MB',by:'Andi Wijaya',at:'09:12',v:1,st:'ready',note:''},
+ {n:'Contoh somasi wanprestasi.docx',type:'DOCX',size:'92 KB',by:'Andi Wijaya',at:'Yesterday',v:2,st:'ready',note:''},
+ {n:'Ringkasan kaidah wanprestasi.docx',type:'DOCX',size:'138 KB',by:'Andi Wijaya',at:'Nov 11',v:1,st:'ready',note:''}
+];
+const LIB_NESTED_FOLDERS=[
+ {n:'Supreme court',docs:4},
+ {n:'District court',docs:6},
+ {n:'Drafts',docs:0}
+];
+const LIB_NESTED_DOCS=[
+ {n:'Putusan PN Jakarta Pusat 2019.pdf',type:'PDF',size:'6.8 MB',by:'Andi Wijaya',at:'09:20',v:1,st:'ready',note:''},
+ {n:'Putusan PTUN 2021.pdf',type:'PDF',size:'4.4 MB',by:'Andi Wijaya',at:'Yesterday',v:1,st:'ready',note:''},
+ {n:'Ringkasan termination clause.docx',type:'DOCX',size:'112 KB',by:'Andi Wijaya',at:'Nov 10',v:1,st:'ready',note:''}
+];
+const LIB_SEARCH_RESULTS=[
+ {n:'Perjanjian kerja sama vendor.docx',type:'DOCX',size:'204 KB',by:'Andi Wijaya',at:'09:02',v:1,st:'ready',note:'',path:'Precedents / Commercial leases'},
+ {n:'Analisis perjanjian franchise.docx',type:'DOCX',size:'246 KB',by:'Andi Wijaya',at:'Nov 12',v:1,st:'ready',note:'',path:'Research notes'},
+ {n:'Perjanjian sewa ruko — notes.docx',type:'DOCX',size:'168 KB',by:'Andi Wijaya',at:'Nov 9',v:2,st:'ready',note:'',path:'Precedents / Commercial leases / Retail'}
+];
+const PRESETS=[
+ {title:'Template Perjanjian Sewa',fileName:'Template Perjanjian Sewa.docx',publisher:'Open Legal Library',type:'DOCX',size:'118 KB',updated:'Oct 2026',desc:'Residential and commercial lease starter'},
+ {title:'Template Perjanjian Jasa',fileName:'Template Perjanjian Jasa.docx',publisher:'Open Legal Library',type:'DOCX',size:'126 KB',updated:'Oct 2026',desc:'Services agreement with payment schedule'},
+ {title:'Checklist penutupan transaksi',fileName:'Checklist penutupan transaksi.docx',publisher:'Open Legal Library',type:'DOCX',size:'92 KB',updated:'Sep 2026',desc:'Closing checklist for asset transactions'},
+ {title:'NDA timbal balik',fileName:'NDA timbal balik.docx',publisher:'Contract Commons',type:'DOCX',size:'96 KB',updated:'Aug 2026',desc:'Mutual confidentiality agreement'},
+ {title:'Surat Kuasa Khusus',fileName:'Surat Kuasa Khusus.pdf',publisher:'Lexon curated',type:'PDF',size:'310 KB',updated:'Nov 2026',desc:'Litigation power of attorney starter'}
+];
+const libTypeIcon=t=>t==='DOCX'||t==='DOC'?'filetext':t==='PNG'||t==='JPEG'||t==='TIFF'?'image':'file';
+const libCount=f=>f.docs===0?'No documents yet':plural(f.docs,'direct document');
+const libFolderCell=(f,drop=false)=>`<div class="dv-id lib-id"><span class="dv-av lib-fav">${sv('folder',14)}</span><span class="t"><b>${f.n}${drop?'<span class="lib-droptag">Drop here</span>':''}<span class="lib-open">${sv('right',13)}</span></b><small>${libCount(f)}${f.sub?` · ${f.sub}`:''}</small></span></div>`;
+const libFolderRow=(f,cls='',drop=false)=>({cls:['lib-folder',cls].filter(Boolean).join(' '),cells:[libFolderCell(f,drop),C.tag('Folder'),'—','—','—','—','',C.menu()],m:{lead:`<span class="dv-av lib-fav">${sv('folder',14)}</span>`,title:f.n,sub:libCount(f),meta:'Folder',menu:true}});
+const libDocCell=(d,sub='')=>`<div class="dv-id lib-id"><span class="dv-av">${sv(libTypeIcon(d.type),14)}</span><span class="t"><b>${d.n}</b>${sub?`<small>${sub}</small>`:''}</span></div>`;
+const libDocRow=(d,{path=false,cls='',menu=true}={})=>({cls,cells:[libDocCell(d,path?d.path:''),d.type,d.size,d.by,d.at,`<span class="dv-tag">v${d.v}</span>`,docStatus(d),menu?C.menu():''],m:{lead:`<span class="dv-av">${sv(libTypeIcon(d.type),14)}</span>`,title:d.n,sub:path?d.path:`${d.type} · ${d.size}`,meta:`${d.by} · ${d.at} · v${d.v}`,badge:docStatus(d),menu}});
+const libInlineRow=mode=>{
+ const create=mode==='create', value=create?'Termination':'Precedent library', label=create?'New folder name':'Folder name';
+ const edit=`<span class="lib-inlineedit"><input class="lib-inline-input" aria-label="${label}" value="${value}"><button class="lib-ia ok" aria-label="${create?'Create folder':'Save folder name'}">${sv('check',13)}</button><button class="lib-ia" aria-label="Cancel">${sv('x',13)}</button></span>`;
+ return {cls:'lib-inline-row',cells:[`<div class="dv-id lib-id"><span class="dv-av lib-fav">${sv(create?'folderplus':'folder',14)}</span><span class="t">${edit}<small>${create?'New folder':'Renaming “Precedents”'}</small></span></div>`,C.tag('Folder'),'—','—','—','—','',''],m:{lead:`<span class="dv-av lib-fav">${sv(create?'folderplus':'folder',14)}</span>`,title:edit,sub:create?'New folder':'Renaming “Precedents”',meta:'',menu:false}};
+};
+const libCrumbs=(kind,path=[],flat=false)=>{
+ const root=kind==='templates'?'Templates':'Files';
+ const parts=flat?[root,'Search results']:[root,...path];
+ return `<nav class="lib-crumbs" data-library-breadcrumbs aria-label="Folder path">${parts.map((part,i)=>i===parts.length-1?`<h2>${part}</h2>`:`<button type="button">${part}</button>${sv('right',13)}`).join('')}</nav>`;
+};
+const libScope=(scope,user)=>{
+ const firm=scope==='firm';
+ return `<div class="lib-scope" data-library-scope="${scope}"><div class="lib-seg" role="tablist" aria-label="Library area"><button type="button" role="tab" aria-selected="${!firm}" class="${firm?'':'on'}"><span class="lib-mini">${user.ini}</span>Personal</button><button type="button" role="tab" aria-selected="${firm}" class="${firm?'on':''}"><span class="lib-mini sq">KA</span>Firm library</button></div><span class="lib-own">${firm?`${sv('building',13)}Shared with everyone at Kantor Hukum Adil`:`${sv('lock',13)}Private to you`}</span></div>`;
+};
+const libHead=(kind,path,summary,flat=false)=>`<div class="dv-chead ruled lib-head"><div>${libCrumbs(kind,path,flat)}<p>${flat?'Flat filename results across every folder in this collection.':'Folders open in place; counts are direct documents.'}</p></div><span class="lib-countsummary">${summary}</span></div>`;
+const LIBCOLS=docCols;
+function libRows(o){
+ const rows=[];
+ o.folders.forEach((f,i)=>{
+  if(o.inline==='rename'&&i===0) rows.push(libInlineRow('rename'));
+  else rows.push(libFolderRow(f,i===o.dropIndex?'lib-drop':'',i===o.dropIndex));
+ });
+ if(o.inline==='create') rows.unshift(libInlineRow('create'));
+ rows.push(...o.docs.map((d,i)=>libDocRow(d,{path:o.flat,cls:o.dragging?.includes(i)?'lib-dragging':''})));
+ return rows;
+}
+function libraryCard(o){
+ const rows=libRows(o);
+ const folderTotal=o.folders.length+(o.inline==='create'?1:0);
+ const summary=o.flat?plural(o.docs.length,'result')+' across all folders':`${plural(folderTotal,'folder')} · ${plural(o.docs.length,'document')}`;
+ const typeSel=o.typeSel||[];
+ const typePop=o.facetOpen?dvFacetPop(['PDF','DOCX','DOC','PNG','JPEG','TIFF'],typeSel):'';
+ const tool=dvTool({search:`Search ${o.kind==='templates'?'templates':'files'} by filename`,q:o.search||'',facets:[dvFacet('Type',typeSel,typePop)],reset:Boolean(o.search||typeSel.length),right:`<span class="lib-toolbtns">${o.manage?btn('folderplus','New folder','outline sm'):''}${o.kind==='templates'?btn('book','Preset catalog','outline sm'):''}</span>`});
+ let body='';
+ if(o.empty) body=`<div style="border-top:1px solid var(--border)">${dvEmpty('folder','This folder is empty','Upload documents here, or create a folder to organize them.',`<span class="lib-toolbtns">${btn('upload','Upload documents','primary')}${btn('folderplus','New folder','outline')}</span>`)}</div>`;
+ if(o.drag) body+=`<div class="lib-draghint" data-library-dragging>${sv('move',14)}2 documents — release to move into “Precedents”</div>`;
+ const foot=dvFoot({count:summary});
+ const bar=o.bulk?dvBar(o.selected.length,[['move','Move to…'],['out','Remove from folder'],['trash','Delete',true]]):'';
+ return dvCard({head:libHead(o.kind,o.path,summary,o.flat),tool,table:dvTable({cols:LIBCOLS,rows,select:o.select,selected:o.selected||[]}),body,foot,bar}).replace('class="dv-card"','class="dv-card" data-library-card');
+}
+function libraryPage(o={}){
+ const kind=o.kind||'files', scope=o.scope||'personal', user=o.user||MU.andi, firm=scope==='firm';
+ const def=firm?{folders:FIRM_FOLDERS,docs:FIRM_DOCS}:kind==='templates'?{folders:LIB_TEMPLATE_FOLDERS,docs:LIB_TEMPLATE_DOCS}:{folders:LIB_FOLDERS,docs:LIB_DOCS};
+ const cfg={kind,path:o.path||[],folders:o.folders??def.folders,docs:o.docs??def.docs,manage:o.manage??true,search:o.search||'',typeSel:o.typeSel||[],facetOpen:o.facetOpen||false,flat:o.flat||false,select:o.select||false,selected:o.selected||[],inline:o.inline||'',dropIndex:o.dropIndex??-1,drag:o.drag||false,dragging:o.dragging||[],empty:o.empty||false,bulk:o.bulk||false};
+ const collection=kind==='templates'?'Templates':'Files';
+ const desc=firm?'The firm library shared with everyone at Kantor Hukum Adil. Owners and admins can organize it.':'Your private library in Kantor Hukum Adil. Only you can open it.';
+ const acts=cfg.manage?btn('upload',kind==='templates'?'Upload templates':'Upload documents','primary'):'';
+ const content=libScope(scope,user)+dvTabs([['Files',18],['Templates',11]],collection)+libraryCard(cfg);
+ const page=dvPage('Library',desc,acts,content).replace('class="dv-page"','class="dv-page" data-library-page');
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',libSide(kind,user))}${pmain(page)}</div>`;
+}
+const withDialog=(base,dialog)=>base.replace(/<\/div>$/,'')+dialog+'</div>';
+const libPickRow=(depth,title,{icon='folder',sub='',sel=false,dis=false,tag=''}={})=>`<button type="button" class="lib-trow ${sel?'sel':''} ${dis?'dis':''}" ${dis?'aria-disabled="true"':''} style="padding-left:${10+depth*18}px">${sv(icon,15)}<span class="txt"><span>${title}</span>${sub?`<small>${sub}</small>`:''}</span>${tag?`<span class="dv-tag">${tag}</span>`:''}${sel?`<span class="ck">${sv('check',14)}</span>`:''}</button>`;
+const folderDeleteDialog=()=>`<div class="overlay"></div><div class="dialog libdlg" role="alertdialog" aria-modal="true" aria-labelledby="lfdt" data-library-folder-delete><h2 id="lfdt">Delete “Precedents” permanently?</h2><p>This permanently deletes the whole folder tree. There is no trash or restore.</p><div class="lib-impact" data-folder-delete-impact>${sv('alert',18)}<div><b>3 folders, 17 documents</b><span>will be permanently deleted. This cannot be undone.</span></div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button>${btn('trash','Delete permanently','danger')}</div></div>`;
+const moveDialog=()=>{
+ const rows=[
+  libPickRow(0,'Files',{sub:'Library root'}),
+  libPickRow(1,'Precedents',{sub:'8 direct documents',dis:true,tag:'Current location'}),
+  libPickRow(2,'Termination',{sub:'8 direct documents',sel:true}),
+  libPickRow(2,'Commercial leases',{sub:'5 direct documents'}),
+  libPickRow(1,'Research notes',{sub:'4 direct documents'}),
+  libPickRow(1,'Closing checklists',{sub:'Empty folder'})
+ ].join('');
+ return `<div class="overlay"></div><div class="dialog libdlg" role="dialog" aria-modal="true" aria-labelledby="lmvt" data-library-move-dialog><h2 id="lmvt">Move 2 documents to…</h2><p>Choose a folder in Files. Moves stay inside this library.</p><div class="lib-keyhint">${sv('keyboard',14)}<span>Keyboard: ↑ ↓ choose · Enter open · Esc close</span></div><input class="inp focus" style="margin-top:8px" aria-label="Filter folders" placeholder="Filter folders"><div class="lib-picker scroll" role="tree" data-move-tree>${rows}</div><div class="lib-pickerfoot">${btn('folderplus','New folder','outline sm')}<span class="fhint">Current location is unavailable</span></div><div class="lib-dest" data-move-destination><span>Destination</span><b>Files / Precedents / Termination</b></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button>${btn('move','Move here','primary')}</div></div>`;
+};
+const copyMatterDialog=()=>{
+ const matters=[
+  libPickRow(0,'PT Sinar Abadi — wanprestasi',{icon:'briefcase',sub:'045/LIT/2026 · Editor',sel:true}),
+  libPickRow(0,'Merger PT Nusantara Logistik',{icon:'briefcase',sub:'112/CORP/2026 · Viewer',dis:true,tag:'Viewer'})
+ ].join('');
+ const targets=[
+  libPickRow(0,'Matter root',{sub:'No folder'}),
+  libPickRow(0,'Pleadings',{sub:'7 direct documents'}),
+  libPickRow(0,'Evidence',{sub:'5 direct documents',sel:true})
+ ].join('');
+ return `<div class="overlay"></div><div class="dialog libdlg wide" role="dialog" aria-modal="true" aria-labelledby="lcmt" data-library-copy-matter><h2 id="lcmt">Copy “Template Perjanjian Sewa.docx” to a matter</h2><div class="lib-copynote">${sv('copy',15)}<span>The original stays in the library. The matter receives an independent copy as version 1, then Lexon scans and prepares it like an upload.</span></div><div class="lib-copygrid"><div><div class="lib-listlabel">Matter</div><input class="inp focus" aria-label="Search matters" placeholder="Search matters" value="PT"><div class="lib-picker scroll" data-copy-matter-list>${matters}</div></div><div><div class="lib-listlabel">Target folder</div><div class="lib-picker" data-copy-target-folder>${targets}</div></div></div><div class="lib-dest"><span>Copy destination</span><b>PT Sinar Abadi — wanprestasi / Evidence</b></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button>${btn('copy','Copy to matter','primary')}</div></div>`;
+};
+const uploadCollisionDialog=()=>`<div class="overlay"></div><div class="dialog libdlg" role="dialog" aria-modal="true" aria-labelledby="luct" data-library-upload-collision><h2 id="luct">Use “Precedents (2)” for this upload?</h2><p>A folder named “Precedents” already exists here. Choose the automatic name or cancel the upload.</p><div class="lib-impact neutral">${sv('folder',18)}<div><b>Precedents (2)</b><span>The dropped folder keeps its structure. Nested folders with the same names merge.</span></div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel upload</button>${btn('upload','Upload as Precedents (2)','primary')}</div></div>`;
+const depthRefusedDialog=()=>`<div class="overlay"></div><div class="dialog libdlg" role="alertdialog" aria-modal="true" aria-labelledby="ldrt" data-library-depth-refused><h2 id="ldrt">This folder tree is too deep</h2><p>Folders can nest up to 10 levels. “Research archive” would add level 11, so these files were not uploaded.</p><div class="lib-impact">${sv('alert',18)}<div><b>Nothing was uploaded</b><span>Move the files into a shallower folder, or remove one level from the folder tree and try again.</span></div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn primary">${sv('check',16)}Got it</button></div></div>`;
+function libraryPresetsPage(){
+ const cols=[{label:'Template'},{label:'Publisher',w:'150px',mut:true,sort:'up'},{label:'Type',w:'72px',mut:true},{label:'Size',w:'82px',mut:true},{label:'Updated',w:'100px',mut:true},{label:'Actions',w:'220px',cls:'w-menu'}];
+ const rows=PRESETS.map(p=>({cells:[libDocCell({n:p.fileName,type:p.type},p.desc),p.publisher,p.type,p.size,p.updated,`<span class="lib-rowactions"><button class="btn outline sm">${sv('eye',14)}Preview</button><button class="ib" aria-label="Download preset">${sv('download',15)}</button><button class="btn primary sm">${sv('plus',14)}Import</button></span>`],m:{lead:`<span class="dv-av">${sv(libTypeIcon(p.type),14)}</span>`,title:p.title,sub:p.publisher,badge:`<span class="lib-mactions"><button class="btn outline sm">${sv('eye',13)}Preview</button><button class="ib" aria-label="Download preset">${sv('download',14)}</button><button class="btn primary sm">${sv('plus',13)}Import</button></span>`,meta:`${p.type} · ${p.size} · Updated ${p.updated}`,menu:false}}));
+ const summary=plural(PRESETS.length,'preset template');
+ const head=`<div class="dv-chead ruled lib-head"><div>${libCrumbs('templates',['Preset catalog'])}<p>Open-licensed starter templates. Imported copies are independent and never updated by the catalog.</p></div><span class="lib-countsummary">${summary}</span></div>`;
+ const tool=dvTool({search:'Search preset templates',facets:[dvFacet('Publisher',[],dvFacetPop(['Open Legal Library','Contract Commons','Lexon curated'],[])),dvFacet('Type')],right:`<span class="lib-toolbtns">${btn('left','Back to Templates','outline sm')}</span>`});
+ const card=dvCard({head,tool,table:dvTable({cols,rows}),foot:dvFoot({count:summary})}).replace('class="dv-card"','class="dv-card" data-library-presets');
+ const content=libScope('personal',MU.andi)+dvTabs([['Files',18],['Templates',11]],'Templates')+card;
+ const page=dvPage('Library','Your private library in Kantor Hukum Adil. Only you can open it.',btn('upload','Upload templates','primary'),content).replace('class="dv-page"','class="dv-page" data-library-page');
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',libSide('templates',MU.andi))}${pmain(page)}</div>`;
+}
+const DEEPPATH=['Archive','2024','Claims','Evidence','Photos','Site','North','Survey','Final','Signed'];
+function libraryScreen(st){
+ if(st==='library-files') return libraryPage();
+ if(st==='library-templates') return libraryPage({kind:'templates'});
+ if(st==='library-firm-files') return libraryPage({scope:'firm',user:MU.dewi});
+ if(st==='library-folder') return libraryPage({path:['Precedents','Termination'],folders:LIB_NESTED_FOLDERS,docs:LIB_NESTED_DOCS});
+ if(st==='library-folder-empty') return libraryPage({path:['Research notes','Arbitration'],folders:[],docs:[],empty:true});
+ if(st==='library-folder-create') return libraryPage({inline:'create'});
+ if(st==='library-folder-rename') return libraryPage({inline:'rename'});
+ if(st==='library-folder-delete') return withDialog(libraryPage(),folderDeleteDialog());
+ if(st==='library-move-dialog') return withDialog(libraryPage({path:['Precedents'],folders:LIB_PRECEDENT_FOLDERS,docs:LIB_PRECEDENT_DOCS}),moveDialog());
+ if(st==='library-copy-matter') return withDialog(libraryPage({kind:'templates'}),copyMatterDialog());
+ if(st==='library-presets') return libraryPresetsPage();
+ if(st==='library-search') return libraryPage({search:'perjanjian',typeSel:['DOCX'],facetOpen:true,flat:true,folders:[],docs:LIB_SEARCH_RESULTS});
+ if(st==='library-upload-collision') return withDialog(libraryPage(),uploadCollisionDialog());
+ if(st==='library-bulk-selected') return libraryPage({path:['Precedents'],folders:LIB_PRECEDENT_FOLDERS,docs:LIB_PRECEDENT_DOCS,select:true,selected:[0,3,4],bulk:true});
+ if(st==='library-drag') return libraryPage({dropIndex:0,drag:true,dragging:[0,1]});
+ if(st==='library-depth-refused') return withDialog(libraryPage({path:DEEPPATH,folders:[],docs:[],empty:true}),depthRefusedDialog());
+}
+const LSTATES=new Set(['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']);
+// Matter documents card reuses the same folder-row language as the Library table.
+const MATTER_FOLDERS=[
+ {n:'Pleadings',docs:7},
+ {n:'Evidence',docs:5},
+ {n:'Client documents',docs:0}
+];
+function matterDocumentsFolders(){
+ const M=MATTERS[0];
+ const acts=avStack+btn('users','Members')+`<button class="ib" aria-label="Matter settings">${sv('gear',16)}</button>${C.menu()}`;
+ const chatCols=[{label:'Chat'},{label:'Owner',w:'140px',mut:true},{label:'Last activity',w:'130px',mut:true,sort:'down'},{label:'',w:'56px',cls:'w-menu'}];
+ const chatsCard=dvCard({head:dvCHead('Chats','','',{n:MCHATS.length}),table:dvTable({cols:chatCols,rows:MCHATS.map(c=>({cells:[`<b style="font-weight:500">${c.t}</b>`,c.o,c.a,C.menu()],m:{title:c.t,meta:`${c.o} · ${c.a}`,menu:true}}))}),foot:dvFoot({count:`${MCHATS.length} chats`})});
+ const instrCard=dvCard({head:dvCHead('Instructions','',btn('pen','Edit','outline sm')),body:`<div style="padding:0 20px 18px;font-size:14px;line-height:1.6"><div class="mclamp">${INSTR}</div><button class="lnk m-more">Show more</button></div>`});
+ const rows=[...MATTER_FOLDERS.map(f=>libFolderRow(f)),...DOCS.map(d=>libDocRow(d))];
+ const headRight=`<span class="lib-toolbtns">${btn('folderplus','New folder','outline sm')}${btn('upload','Upload documents','outline sm')}</span>`;
+ const summary=`${plural(MATTER_FOLDERS.length,'folder')} · ${plural(DOCS.length,'document')}`;
+ const docs=dvCard({head:dvCHead('Documents','Folders and files share one tree; folder counts are direct documents.',headRight,{n:MATTER_FOLDERS.length+DOCS.length}),table:dvTable({cols:LIBCOLS,rows}),foot:dvFoot({count:summary})}).replace('class="dv-card"','class="dv-card" data-docs-card data-matter-folders');
+ const page=dvPage(M.n,[M.num,M.pa].filter(Boolean).join(' · '),acts,matterComp+`<div class="dv-split"><div>${chatsCard}</div><div class="m-aside">${instrCard}</div></div>`+docs);
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',libSide(null,MU.andi,0))}${pmain(page)}</div>`;
+}
+
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
  ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
- ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found']],
+ ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
+ ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
@@ -1503,6 +1802,7 @@ function screen(st){
  chats=CHATS0.slice();crumbT=CRUMB0;
  if(/^chat-(tool|question|approval)/.test(st)) return f5Screen(st);
  if(st==='chats-waiting') return chatsWaiting();
+ if(LSTATES.has(st)) return libraryScreen(st);
  if(MSTATES.has(st)) return matterScreen(st);
  const app=(sb,main,extra='',sheet=false)=>`<div class="app ${MOB?'mobile':''} ${MOB&&sheet?'sheet':''}">${MOB&&sheet?'<div class="overlay"></div>':''}${sb}${main}${extra}</div>`;
  const KF={'kit-table':kitTable,'kit-detail':kitDetail,'kit-states':kitStates,'kit-overlays':kitOverlays};
@@ -1548,8 +1848,8 @@ function render(){
  document.getElementById('root').innerHTML=picker+`<div class="stage" id="stage">${inner}</div>`;
  document.querySelectorAll('.scrolldown').forEach(b=>{const cw=b.parentElement.querySelector('.cw');if(cw)cw.prepend(b);});
  // Per-state setup — part of the state definition; app captures replicate the same scroll.
- // matter-documents-ocr: open scrolled so the Documents card sits at the top of the frame.
- if(st==='matter-documents-ocr'){
+ // matter document-card states: open scrolled so the Documents card sits at the top of the frame.
+ if(st==='matter-documents-ocr'||st==='matter-documents-folders'){
   const card=document.querySelector('[data-docs-card]');
   if(card){
    let scroller=card.parentElement;

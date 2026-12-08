@@ -13,6 +13,7 @@ import {
   DocumentRepository,
   type DocumentRow,
   type DocumentVersionRow,
+  type LibraryDocumentRow,
 } from './document.repository.js';
 import { AuditService } from '../audit/index.js';
 import {
@@ -24,13 +25,18 @@ import {
 } from '../../infrastructure/db/index.js';
 import { weakMatch } from './etag.js';
 import {
+  currentIdentitySummary,
   currentVerifiedIdentity,
   IdentityError,
   type OrganizationAuthPort,
   type TenantRequestContext,
   type VerifiedIdentity,
 } from '../identity-access/index.js';
-import type { DocumentContentSource } from '@lexon/contracts';
+import {
+  LIBRARY_FILE_TYPE_MEDIA_TYPES,
+  type DocumentContentSource,
+  type LibraryFileType,
+} from '@lexon/contracts';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -278,6 +284,110 @@ export class DocumentsService {
     return { notModified: false as const, body, etag };
   }
 
+  /** Flat library filename search. The lane deliberately shares the matter
+   * list's uploaded-descending keyset discipline, opaque cursor tuple, limit+1
+   * fetch, post-transaction member-name resolution, and weak ETag behavior.
+   * Unlike the matter list there is no sort parameter in F7.2 task 7: the
+   * collection-wide search order is fixed. Folder-scoped browse parameters are
+   * task 3 scope and intentionally absent here. Reads are not audited, exactly
+   * mirroring the existing matter document list. */
+  async listLibrary(
+    ctx: TenantRequestContext,
+    collection: {
+      scope: 'personal' | 'firm';
+      kind: 'files' | 'templates';
+    },
+    input: {
+      query?: string;
+      type?: LibraryFileType;
+      cursor?: string;
+      limit?: number;
+      ifNoneMatch?: string;
+    },
+  ): Promise<
+    | {
+        notModified: false;
+        body: { items: unknown[]; pageInfo: { nextCursor: string | null } };
+        etag: string;
+      }
+    | { notModified: true; etag: string }
+  > {
+    if (
+      collection.scope === 'firm' &&
+      currentIdentitySummary().organization.kind !== 'team'
+    )
+      throw notFound();
+    const limit = input.limit ?? 50;
+    const cursorRaw = input.cursor;
+    const decoded =
+      cursorRaw !== undefined ? decodeListCursor(cursorRaw) : null;
+    if (cursorRaw !== undefined && decoded === null)
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    if (decoded !== null && decoded.sort !== 'uploaded')
+      throw new IdentityError('VALIDATION_ERROR', 400);
+    const ownerUserId = collection.scope === 'personal' ? ctx.userId : null;
+    const fetched = await this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const rows = await this.documents.listInLibrary(tx, {
+          scope: collection.scope,
+          kind: collection.kind,
+          ownerUserId,
+          ...(input.query !== undefined ? { query: input.query } : {}),
+          ...(input.type !== undefined
+            ? { mediaTypes: LIBRARY_FILE_TYPE_MEDIA_TYPES[input.type] }
+            : {}),
+          ...(decoded !== null
+            ? { cursor: { sortKey: decoded.sortKey, id: decoded.id } }
+            : {}),
+          limit,
+        });
+        const pageRows = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const tail = pageRows[pageRows.length - 1];
+        const nextCursor =
+          hasMore && tail
+            ? encodeListCursor('uploaded', tail.createdAt, tail.id)
+            : null;
+        const versionMap = await this.#currentVersionMap(tx, pageRows);
+        const lowConfidenceMap =
+          await this.documents.ocrLowConfidencePagesByVersionIds(
+            tx,
+            [...versionMap.values()].map((version) => version.id),
+          );
+        return { pageRows, versionMap, nextCursor, lowConfidenceMap };
+      },
+    );
+    const uploaderIds = new Set<string>();
+    for (const row of fetched.pageRows) {
+      uploaderIds.add(row.uploadedByUserId);
+      const version = fetched.versionMap.get(row.id);
+      if (version) uploaderIds.add(version.uploadedByUserId);
+    }
+    const names = await this.#memberNames(
+      currentVerifiedIdentity(),
+      ctx.orgId,
+      uploaderIds,
+    );
+    const body = {
+      items: fetched.pageRows.map((row) =>
+        this.#libraryWire(
+          row,
+          fetched.versionMap.get(row.id) ?? null,
+          names,
+          fetched.lowConfidenceMap,
+        ),
+      ),
+      pageInfo: { nextCursor: fetched.nextCursor },
+    };
+    const etag = `W/"${createHash('sha256')
+      .update(JSON.stringify(body), 'utf8')
+      .digest('hex')}"`;
+    if (weakMatch(input.ifNoneMatch, etag))
+      return { notModified: true as const, etag };
+    return { notModified: false as const, body, etag };
+  }
+
   async detail(
     ctx: TenantRequestContext,
     projectId: string,
@@ -320,8 +430,20 @@ export class DocumentsService {
     );
   }
 
+  #libraryWire(
+    row: LibraryDocumentRow,
+    currentVersion: DocumentVersionRow | null,
+    names?: ReadonlyMap<string, string>,
+    lowConfidenceMap?: ReadonlyMap<string, number[]>,
+  ) {
+    return {
+      ...this.#wire(row, currentVersion, names, lowConfidenceMap),
+      folderId: row.folderId,
+    };
+  }
+
   #wire(
-    row: DocumentRow,
+    row: Omit<DocumentRow, 'projectId'> & { projectId: string | null },
     currentVersion: DocumentVersionRow | null,
     names?: ReadonlyMap<string, string>,
     lowConfidenceMap?: ReadonlyMap<string, number[]>,
@@ -356,7 +478,7 @@ export class DocumentsService {
    * pipeline's promotion bookkeeping. */
   async #currentVersionMap(
     tx: TenantSession,
-    rows: readonly DocumentRow[],
+    rows: readonly { id: string }[],
   ): Promise<Map<string, DocumentVersionRow>> {
     return this.documents.latestVersionsByDocumentIds(
       tx,

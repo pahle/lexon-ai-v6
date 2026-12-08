@@ -32,6 +32,7 @@ import {
   UploadSessionsService,
   DocumentLimiter,
   DocumentsController,
+  LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
   FolderDeleteService,
@@ -156,6 +157,7 @@ export class ApiRootModule {
               ProjectDocumentsBulkDeleteController,
               LibraryFolderDeleteController,
               LibraryDocumentsBulkDeleteController,
+              LibraryDocumentsController,
             ]
           : []),
       ],
