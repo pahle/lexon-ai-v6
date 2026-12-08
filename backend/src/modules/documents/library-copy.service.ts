@@ -273,6 +273,9 @@ export class LibraryCopyService {
       await this.uploads.insertSession(tx, {
         id: sessionId,
         projectId: target.projectId,
+        libraryScope: null,
+        libraryKind: null,
+        libraryOwnerUserId: null,
         ownerUserId: ctx.userId,
         fileCount: 1,
         totalBytes: source.sizeBytes,
@@ -297,6 +300,7 @@ export class LibraryCopyService {
       sessionId,
       id: fileId,
       declaredName: source.displayName,
+      relativePath: null,
       mediaType: source.mediaType,
       sizeBytes: source.sizeBytes,
       sha256Hex: source.sha256Hex,

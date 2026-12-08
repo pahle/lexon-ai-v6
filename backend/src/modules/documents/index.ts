@@ -1,5 +1,6 @@
 export { UploadSessionsService } from './upload-sessions.service.js';
 export { UploadSessionsController } from './upload-sessions.controller.js';
+export { LibraryUploadSessionsController } from './library-upload-sessions.controller.js';
 export {
   DocumentLimiter,
   type DocumentLimiterOptions,

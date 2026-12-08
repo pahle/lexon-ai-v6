@@ -554,6 +554,13 @@
       "when": 1793808000078,
       "tag": "0078_folder_cascade_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1793808000079,
+      "tag": "0079_upload_directory_audit",
+      "breakpoints": true
     }
   ]
 }

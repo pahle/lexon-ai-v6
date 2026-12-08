@@ -604,6 +604,9 @@ export async function revertFolderAudit0075ForUpgradeTest(
 export async function revertFolderCascade0078ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0079 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertUploadDirectoryAudit0079ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -653,6 +656,49 @@ export async function revertFolderCascade0078ForUpgradeTest(
     );
     if ((removed.rowCount ?? 0) !== 1)
       throw new Error('Expected to remove the 0078 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertUploadDirectoryAudit0079ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0079_upload_directory_audit',
+    );
+    if (!migration) throw new Error('Migration 0079 journal entry missing');
+    await client.query('BEGIN');
+    // The folder foreign-key drop is owned by 0078, which is always older in
+    // the final ordering — rewinding 0079 restores the post-0078 state, so the
+    // constraint stays dropped here; 0078's own rewind restores it.
+    // Capture-delegate: the canonical name is a dispatcher and the
+    // predecessor definition lives under the pre_0079 name. Rewinding drops
+    // the dispatcher and restores the predecessor — correct in any landing
+    // order because the capture is dynamic.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0079(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0079 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

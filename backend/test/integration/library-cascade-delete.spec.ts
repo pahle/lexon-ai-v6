@@ -1716,7 +1716,8 @@ test('api: upload completion into a deleted folder refuses and materializes noth
     expect(controlled.status).toBe(200);
 
     // Deleted folder: the completion transaction revalidates folder liveness
-    // and refuses as a state conflict — no document materializes.
+    // and the file is terminally refused (folder_not_found) — the wire
+    // refusal machine, not a retryable conflict; no document materializes.
     const doomedFolder = randomUUID();
     await seedFolder(h.pools.migrator, {
       orgId: s.team.id,
@@ -1732,7 +1733,13 @@ test('api: upload completion into a deleted folder refuses and materializes noth
       [s.team.id, doomedFolder],
     );
     const refused = await complete(bound.sessionId, bound.fileId);
-    expect(refused.status).toBe(409);
+    expect(refused.status).toBe(200);
+    const refusedBody = (await refused.json()) as {
+      state: string;
+      refusalReason: string | null;
+    };
+    expect(refusedBody.state).toBe('refused');
+    expect(refusedBody.refusalReason).toBe('folder_not_found');
     const documents = await h.pools.migrator.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM app.documents d
        JOIN app.document_upload_session_files f

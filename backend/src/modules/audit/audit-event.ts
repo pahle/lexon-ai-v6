@@ -565,38 +565,21 @@ const documentReason = z.enum([
   'parser_timeout',
   'parser_memory',
   'processing_unavailable',
+  'image_decode_failed',
   'conversion_failed',
   'ocr_failed',
   'preview_failed',
+  'folder_depth_exceeded',
+  'folder_name_collision',
+  'folder_not_found',
+  'move_cross_container',
+  'target_not_accessible',
 ]);
 const documentBase = {
   ...base,
   orgId: UuidSchema,
   actorUserId: UuidSchema.optional(),
 };
-const documentUploaded = z.strictObject({
-  ...documentBase,
-  type: z.literal('document.uploaded.v1'),
-  outcome: z.literal('success'),
-  actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    documentId: UuidSchema,
-    documentVersionId: UuidSchema,
-    versionNumber: z.number().int().positive().safe(),
-    sizeBytes: z.number().int().positive().safe(),
-  }),
-});
-const documentUploadRefused = z.strictObject({
-  ...documentBase,
-  type: z.literal('document.upload_refused.v1'),
-  outcome: z.literal('refused'),
-  actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    reason: documentReason,
-  }),
-});
 const documentBlocked = z.strictObject({
   ...documentBase,
   type: z.literal('document.blocked.v1'),
@@ -617,18 +600,6 @@ const documentProcessingFailed = z.strictObject({
     documentId: UuidSchema,
     documentVersionId: UuidSchema,
     reason: documentReason,
-  }),
-});
-const documentVersionCreated = z.strictObject({
-  ...documentBase,
-  type: z.literal('document.version_created.v1'),
-  outcome: z.literal('success'),
-  actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    documentId: UuidSchema,
-    documentVersionId: UuidSchema,
-    versionNumber: z.number().int().positive().safe(),
   }),
 });
 const documentCopied = z.strictObject({
@@ -893,6 +864,61 @@ const folderRenamed = z.strictObject({
   type: z.literal('folder.renamed.v1'),
   metadata: folderContainerMetadata,
 });
+// F7.2 task 8 — upload audit facts are container-aware. 0079's admission
+// validator enforces the exact container XOR per event: a matter arm, a
+// personal-library arm (owner uuid) or a firm-library arm (owner structurally
+// null). The zod union mirrors it arm-for-arm so the application can never
+// emit an upload event the database would refuse.
+const uploadContainerMetadata = <T extends z.ZodRawShape>(extra: T) =>
+  z.union([
+    z.strictObject({ projectId: UuidSchema, ...extra }),
+    z.strictObject({
+      libraryScope: z.literal('personal'),
+      libraryKind: z.enum(['files', 'templates']),
+      libraryOwnerUserId: UuidSchema,
+      ...extra,
+    }),
+    z.strictObject({
+      libraryScope: z.literal('firm'),
+      libraryKind: z.enum(['files', 'templates']),
+      libraryOwnerUserId: z.null(),
+      ...extra,
+    }),
+  ]);
+
+const documentUploaded = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.uploaded.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: uploadContainerMetadata({
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    versionNumber: z.number().int().positive().safe(),
+    sizeBytes: z.number().int().positive().safe(),
+  }),
+});
+
+const documentVersionCreated = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.version_created.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: uploadContainerMetadata({
+    documentId: UuidSchema,
+    documentVersionId: UuidSchema,
+    versionNumber: z.number().int().positive().safe(),
+  }),
+});
+
+const documentUploadRefused = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.upload_refused.v1'),
+  outcome: z.literal('refused'),
+  actorUserId: UuidSchema,
+  metadata: uploadContainerMetadata({ reason: documentReason }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,

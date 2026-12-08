@@ -4,6 +4,7 @@ import {
   DOCUMENT_ACCEPTED_TYPES,
   documentMediaTypeMatchesMagic,
   DocumentUploadSessionCreateInputSchema,
+  type DocumentReasonCode,
   type DocumentUploadSession,
   type DocumentUploadSessionFile,
 } from '@lexon/contracts';
@@ -12,6 +13,7 @@ import {
   OutboxRepository,
   TenantDatabase,
   documentProcessJobId,
+  type TenantSession,
   type UploadSessionFileRow,
   type UploadSessionRow,
 } from '../../infrastructure/db/index.js';
@@ -23,6 +25,12 @@ import {
   type VerifiedIdentity,
 } from '../identity-access/index.js';
 import { DocumentLimiter } from './document-limiter.js';
+import {
+  UploadDirectoryRepository,
+  containerColumns,
+  type FolderRecord,
+  type UploadContainer,
+} from './upload-directory.repository.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -68,18 +76,22 @@ function toWireFile(row: UploadSessionFileRow): DocumentUploadSessionFile {
     targetDocumentId: row.targetDocumentId,
     documentId: row.resultingDocumentId,
     documentVersionId: row.resultingVersionId,
+    relative_path: row.relativePath,
   };
 }
 
 function toWireSession(
   session: UploadSessionRow,
   files: UploadSessionFileRow[],
-  projectId: string,
   uploadUrls?: Map<string, string>,
 ): DocumentUploadSession {
   return {
     id: session.id,
-    projectId,
+    projectId: session.projectId,
+    folderId: session.folderId,
+    libraryScope: session.libraryScope,
+    libraryKind: session.libraryKind,
+    libraryOwnerUserId: session.libraryOwnerUserId,
     state: session.state,
     files: files.map((file) => {
       const wire = toWireFile(file);
@@ -92,9 +104,50 @@ function toWireSession(
   };
 }
 
+function sessionMatchesContainer(
+  session: UploadSessionRow,
+  container: UploadContainer,
+): boolean {
+  if (container.kind === 'project')
+    return session.projectId === container.projectId;
+  return (
+    session.projectId === null &&
+    session.libraryScope === container.scope &&
+    session.libraryKind === container.libraryKind &&
+    session.libraryOwnerUserId === container.ownerUserId
+  );
+}
+
+function containerAuditMetadata(container: UploadContainer) {
+  if (container.kind === 'project') return { projectId: container.projectId };
+  return {
+    libraryScope: container.scope,
+    libraryKind: container.libraryKind,
+    libraryOwnerUserId: container.ownerUserId,
+  };
+}
+
+function folderSegments(relativePath: string | null): string[] {
+  if (!relativePath) return [];
+  return relativePath.split('/').slice(0, -1);
+}
+
+type MaterializeResult =
+  | {
+      outcome: 'ok';
+      folderId: string | null;
+      createdFolders: Array<{ id: string; parentId: string | null }>;
+    }
+  | {
+      outcome: 'refused';
+      reason:
+        'folder_depth_exceeded' | 'folder_name_collision' | 'folder_not_found';
+    };
+
 @Injectable()
 export class UploadSessionsService {
   private readonly uploads = new DocumentUploadRepository();
+  private readonly directories = new UploadDirectoryRepository();
   private readonly outbox = new OutboxRepository();
   private readonly audit = new AuditService();
   constructor(
@@ -103,53 +156,120 @@ export class UploadSessionsService {
     private readonly limiter: DocumentLimiter,
   ) {}
 
-  /** Project access with the invisible/denied/nonexistent collapse: null is
-   * the identical 404 for every negative. */
-  private async requireProject(
-    ctx: TenantRequestContext,
-    projectId: string,
-    write: boolean,
-  ) {
-    return this.database.withTenant(
-      { orgId: ctx.orgId, userId: ctx.userId },
-      async (tx) => {
-        const access = await this.uploads.projectAccess(tx, projectId);
-        if (!access) throw notFound();
-        if (write && access.access === 'viewer') throw forbidden();
-        return access;
-      },
-    );
+  async #access(tx: TenantSession, container: UploadContainer) {
+    if (container.kind === 'project')
+      return this.uploads.projectAccess(tx, container.projectId);
+    const access = await this.directories.libraryAccess(tx, {
+      scope: container.scope,
+      libraryKind: container.libraryKind,
+      ownerUserId: container.ownerUserId,
+    });
+    return access === 'none' ? null : { access };
+  }
+
+  #canWrite(container: UploadContainer, access: string): boolean {
+    return container.kind === 'project'
+      ? access === 'owner' || access === 'editor'
+      : access === 'owner';
+  }
+
+  async #materialize(
+    tx: TenantSession,
+    container: UploadContainer,
+    session: UploadSessionRow,
+    file: UploadSessionFileRow,
+  ): Promise<MaterializeResult> {
+    const segments = folderSegments(file.relativePath);
+    let parent: FolderRecord | null = null;
+    if (session.folderId) {
+      parent = await this.directories.lockFolderInContainer(
+        tx,
+        container,
+        session.folderId,
+      );
+      if (!parent) return { outcome: 'refused', reason: 'folder_not_found' };
+    } else {
+      await this.directories.lockContainerRoot(tx, container);
+    }
+    const baseDepth = parent?.depth ?? 0;
+    if (baseDepth + segments.length > 10)
+      return { outcome: 'refused', reason: 'folder_depth_exceeded' };
+    const createdFolders: Array<{ id: string; parentId: string | null }> = [];
+    let parentId = session.folderId;
+    let depth = baseDepth;
+    for (const [index, segment] of segments.entries()) {
+      let child = await this.directories.childFolderInContainer(
+        tx,
+        container,
+        parentId,
+        segment,
+      );
+      if (child && index === 0) {
+        const sameUpload = await this.directories.hasCompletedSiblingRoot(
+          tx,
+          session.id,
+          segment,
+        );
+        if (!sameUpload)
+          return { outcome: 'refused', reason: 'folder_name_collision' };
+      }
+      if (!child) {
+        child = await this.directories.insertFolder(tx, container, {
+          id: randomUUID(),
+          parentId,
+          name: segment,
+          depth: depth + 1,
+        });
+        createdFolders.push({ id: child.id, parentId: child.parentId });
+      }
+      parentId = child.id;
+      depth = child.depth;
+      if (index + 1 < segments.length) {
+        child = await this.directories.lockFolderInContainer(
+          tx,
+          container,
+          child.id,
+        );
+        if (!child) return { outcome: 'refused', reason: 'folder_not_found' };
+        parentId = child.id;
+        depth = child.depth;
+      }
+    }
+    return { outcome: 'ok', folderId: parentId, createdFolders };
   }
 
   async create(
     ctx: TenantRequestContext,
     identity: VerifiedIdentity,
-    projectId: string,
+    container: UploadContainer,
     input: unknown,
   ): Promise<DocumentUploadSession> {
     const body = DocumentUploadSessionCreateInputSchema.parse(input);
     if (!(await this.limiter.consumeSession(ctx.userId))) throw rejected();
-    // Declared extension/MIME pairs are validated for the whole manifest
-    // before any row exists — a mismatch is a client contract violation, not
-    // a per-file upload outcome.
     for (const file of body.files)
       if (!extensionMatchesType(file.name, file.mediaType)) throw invalid();
     const sessionId = randomUUID();
     const uploadUrls = new Map<string, string>();
+    const columns = containerColumns(container);
     const session = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.uploads.projectAccess(tx, projectId);
+        const access = await this.#access(tx, container);
         if (!access) throw notFound();
-        if (access.access === 'viewer') throw forbidden();
-        // Duplicate targets must be live documents in this project — a
-        // cross-project or invisible target is a validation failure without
-        // any existence oracle.
+        if (!this.#canWrite(container, access.access)) throw forbidden();
+        if (body.folderId) {
+          const folder = await this.directories.folderInContainer(
+            tx,
+            container,
+            body.folderId,
+          );
+          if (!folder) throw invalid();
+        }
         for (const file of body.files) {
           if (file.duplicateAction !== 'upload_as_new_version') continue;
-          const target = await this.uploads.documentInProject(tx, {
+          const target = await this.uploads.documentInContainer(tx, {
             documentId: file.targetDocumentId!,
-            projectId,
+            ...columns,
           });
           if (!target) throw invalid();
         }
@@ -159,7 +279,8 @@ export class UploadSessionsService {
         );
         await this.uploads.insertSession(tx, {
           id: sessionId,
-          projectId,
+          ...columns,
+          folderId: body.folderId ?? null,
           ownerUserId: ctx.userId,
           fileCount: body.files.length,
           totalBytes,
@@ -173,6 +294,7 @@ export class UploadSessionsService {
             mediaType: file.mediaType,
             sizeBytes: file.sizeBytes,
             sha256Hex: file.sha256,
+            relativePath: file.relative_path ?? null,
             targetDocumentId: file.targetDocumentId ?? null,
             quarantineObjectKey: key,
           });
@@ -193,38 +315,39 @@ export class UploadSessionsService {
       { orgId: ctx.orgId, userId: ctx.userId },
       (tx) => this.uploads.files(tx, sessionId),
     );
-    return toWireSession(session!, files, projectId, uploadUrls);
+    void identity;
+    return toWireSession(session!, files, uploadUrls);
   }
 
   async get(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: UploadContainer,
     sessionId: string,
   ): Promise<DocumentUploadSession> {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.uploads.projectAccess(tx, projectId);
+        const access = await this.#access(tx, container);
         if (!access) throw notFound();
         const session = await this.uploads.session(tx, sessionId);
-        if (!session || session.projectId !== projectId) throw notFound();
-        // Only the session owner or a project owner/editor may read — a
-        // viewer who did not create the session gets the same 404 as a
-        // nonexistent one (spec §5).
+        if (!session || !sessionMatchesContainer(session, container))
+          throw notFound();
         const privileged =
-          session.ownerUserId === ctx.userId ||
-          access.access === 'owner' ||
-          access.access === 'editor';
+          container.kind === 'project'
+            ? session.ownerUserId === ctx.userId ||
+              access.access === 'owner' ||
+              access.access === 'editor'
+            : session.ownerUserId === ctx.userId || access.access === 'owner';
         if (!privileged) throw notFound();
         const files = await this.uploads.files(tx, sessionId);
-        return toWireSession(session, files, projectId);
+        return toWireSession(session, files);
       },
     );
   }
 
   async complete(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: UploadContainer,
     sessionId: string,
     fileId: string,
   ): Promise<DocumentUploadSessionFile> {
@@ -233,18 +356,19 @@ export class UploadSessionsService {
       const result = await this.database.withTenant(
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
-          const access = await this.uploads.projectAccess(tx, projectId);
+          const access = await this.#access(tx, container);
           if (!access) throw notFound();
           const session = await this.uploads.session(tx, sessionId);
-          if (!session || session.projectId !== projectId) throw notFound();
+          if (!session || !sessionMatchesContainer(session, container))
+            throw notFound();
           const actor =
-            session.ownerUserId === ctx.userId ||
-            access.access === 'owner' ||
-            (access.access === 'editor' && session.ownerUserId === ctx.userId);
+            container.kind === 'project'
+              ? session.ownerUserId === ctx.userId ||
+                access.access === 'owner' ||
+                (access.access === 'editor' &&
+                  session.ownerUserId === ctx.userId)
+              : session.ownerUserId === ctx.userId || access.access === 'owner';
           if (!actor) throw notFound();
-          // The row lock is the convergence point for concurrent completes —
-          // the loser blocks here, then observes the winner's committed
-          // state below and returns the same result.
           const file = await this.uploads.fileForUpdate(tx, sessionId, fileId);
           if (!file) throw notFound();
           if (file.state === 'completed')
@@ -256,28 +380,20 @@ export class UploadSessionsService {
             throw conflict();
           if (file.state === 'refused' || file.state === 'cancelled')
             throw conflict();
-          // Folder liveness revalidation (F7.2 must-fix-2): an in-flight
-          // session survives a folder cascade with its reference dangling,
-          // and completion into the deleted folder is a state conflict —
-          // never a document materializing where the user cannot find it.
-          // The placement after the repeat short-circuit is deliberate: a
-          // completed file stays an idempotent replay even when its folder
-          // is gone, because the document already exists.
-          if (session.folderId !== null) {
-            const alive = await this.uploads.folderLockedAlive(
-              tx,
-              session.folderId,
-            );
-            if (!alive) throw conflict();
-          }
+          // Folder liveness is revalidated inside materialization
+          // (F7.2 must-fix-2): an in-flight session survives a folder cascade
+          // with its reference dangling, and completion into the deleted
+          // folder is a terminal refusal (folder_not_found) — never a
+          // document materializing where the user cannot find it. The
+          // materialize-time row lock serializes against a concurrent
+          // cascade. The placement after the repeat short-circuit is
+          // deliberate: a completed file stays an idempotent replay even
+          // when its folder is gone, because the document already exists.
           const key = file.quarantineObjectKey;
           if (!key) throw conflict();
-          const refuse = async (reason: 'size_mismatch' | 'magic_mismatch') => {
-            await this.uploads.refuseFile(tx, {
-              sessionId,
-              fileId,
-              reason,
-            });
+          const auditBase = containerAuditMetadata(container);
+          const refuse = async (reason: DocumentReasonCode) => {
+            await this.uploads.refuseFile(tx, { sessionId, fileId, reason });
             await this.audit.append(tx, {
               version: 1,
               eventId: randomUUID(),
@@ -286,12 +402,11 @@ export class UploadSessionsService {
               outcome: 'refused',
               orgId: ctx.orgId,
               actorUserId: ctx.userId,
-              metadata: { projectId, reason },
+              metadata: { ...auditBase, reason } as never,
             });
             refusalCleanups.push({ key });
             return this.uploads.fileForUpdate(tx, sessionId, fileId);
           };
-          // Exact size first — never read a large object through the API.
           const head = await this.storage.head(key);
           if (!head || head.contentLength !== file.sizeBytes)
             return { file: (await refuse('size_mismatch'))!, session };
@@ -301,8 +416,29 @@ export class UploadSessionsService {
           });
           if (!magicMatches(file.mediaType, prefix))
             return { file: (await refuse('magic_mismatch'))!, session };
-          // Version allocation: new-version uploads lock the target document
-          // and take the next number; keep-both creates a fresh document.
+          const placement = await this.#materialize(
+            tx,
+            container,
+            session,
+            file,
+          );
+          if (placement.outcome === 'refused')
+            return { file: (await refuse(placement.reason))!, session };
+          for (const folder of placement.createdFolders)
+            await this.audit.append(tx, {
+              version: 1,
+              eventId: randomUUID(),
+              occurredAt: new Date().toISOString(),
+              type: 'folder.created.v1',
+              outcome: 'success',
+              orgId: ctx.orgId,
+              actorUserId: ctx.userId,
+              metadata: {
+                ...auditBase,
+                folderId: folder.id,
+                parentFolderId: folder.parentId,
+              },
+            });
           const versionId = randomUUID();
           let documentId: string;
           let versionNumber = 1;
@@ -311,9 +447,6 @@ export class UploadSessionsService {
               tx,
               file.targetDocumentId,
             );
-            // The target was validated at create time; if it is gone now the
-            // document was deleted mid-session — a state conflict, never a
-            // file-content refusal.
             if (!locked) throw conflict();
             documentId = file.targetDocumentId;
             versionNumber = locked.versionCount + 1;
@@ -331,7 +464,8 @@ export class UploadSessionsService {
             documentId = randomUUID();
             await this.uploads.insertDocument(tx, {
               id: documentId,
-              projectId,
+              ...containerColumns(container),
+              folderId: placement.folderId,
               uploadedByUserId: ctx.userId,
               displayName: file.declaredName,
             });
@@ -361,11 +495,11 @@ export class UploadSessionsService {
             orgId: ctx.orgId,
             actorUserId: ctx.userId,
             metadata: {
-              projectId,
+              ...auditBase,
               documentId,
               documentVersionId: versionId,
               versionNumber,
-            },
+            } as never,
           });
           await this.outbox.append(
             tx,
@@ -385,12 +519,12 @@ export class UploadSessionsService {
             orgId: ctx.orgId,
             actorUserId: ctx.userId,
             metadata: {
-              projectId,
+              ...auditBase,
               documentId,
               documentVersionId: versionId,
               versionNumber,
               sizeBytes: file.sizeBytes,
-            },
+            } as never,
           });
           const done = await this.uploads.fileForUpdate(tx, sessionId, fileId);
           return { file: done!, session };
@@ -398,9 +532,6 @@ export class UploadSessionsService {
       );
       return toWireFile(result.file);
     } finally {
-      // Best-effort object deletion after the refusal transaction commits —
-      // a failure here is reconciled by the worker rather than making the
-      // user-visible result inconsistent (spec §6.5).
       for (const cleanup of refusalCleanups)
         await this.storage.delete(cleanup.key).catch(() => undefined);
     }
@@ -408,20 +539,23 @@ export class UploadSessionsService {
 
   async cancel(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: UploadContainer,
     sessionId: string,
   ): Promise<void> {
     const keys = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.uploads.projectAccess(tx, projectId);
+        const access = await this.#access(tx, container);
         if (!access) throw notFound();
         const session = await this.uploads.session(tx, sessionId);
-        if (!session || session.projectId !== projectId) throw notFound();
+        if (!session || !sessionMatchesContainer(session, container))
+          throw notFound();
         const actor =
-          session.ownerUserId === ctx.userId ||
-          access.access === 'owner' ||
-          access.access === 'editor';
+          container.kind === 'project'
+            ? session.ownerUserId === ctx.userId ||
+              access.access === 'owner' ||
+              access.access === 'editor'
+            : session.ownerUserId === ctx.userId || access.access === 'owner';
         if (!actor) throw notFound();
         if (session.state !== 'open') throw conflict();
         const files = await this.uploads.files(tx, sessionId);
