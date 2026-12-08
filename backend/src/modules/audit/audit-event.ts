@@ -814,6 +814,36 @@ const folderMoved = z.strictObject({
   actorUserId: UuidSchema,
   metadata: folderMovedMetadata,
 });
+const folderContainerMetadata = z.union([
+  z.strictObject({
+    projectId: UuidSchema,
+    folderId: UuidSchema,
+    parentFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.enum(['personal', 'firm']),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: UuidSchema.nullable(),
+    folderId: UuidSchema,
+    parentFolderId: UuidSchema.nullable(),
+  }),
+]);
+const folderBase = {
+  ...base,
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  outcome: z.literal('success'),
+};
+const folderCreated = z.strictObject({
+  ...folderBase,
+  type: z.literal('folder.created.v1'),
+  metadata: folderContainerMetadata,
+});
+const folderRenamed = z.strictObject({
+  ...folderBase,
+  type: z.literal('folder.renamed.v1'),
+  metadata: folderContainerMetadata,
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -876,6 +906,8 @@ export const AuditEventSchema = z.union([
   documentKekRewrapped,
   documentMoved,
   folderMoved,
+  folderCreated,
+  folderRenamed,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

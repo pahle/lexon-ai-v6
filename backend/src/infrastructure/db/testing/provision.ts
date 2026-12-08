@@ -477,11 +477,10 @@ export async function revertLibraryMove0076ForUpgradeTest(
     );
     if (!migration) throw new Error('Migration 0076 journal entry missing');
     await client.query('BEGIN');
-    // 0076 adds the two move definers and replaces the audit validator.
-    // Rewinding drops the definers, restores the previous validator body and
+    // 0076 adds the two move definers and the capture-delegate dispatcher.
+    // Rewinding drops the definers, restores the captured predecessor and
     // removes the newest journal row so the drizzle migrator replays 0076 in
-    // upgrade order. The previous validator body is read from the newest
-    // prior migration that defines it: 0075 (folder audit) when the task-3
+    // upgrade order.
     await client.query(
       'DROP FUNCTION IF EXISTS ops.document_move(uuid,uuid,uuid,text,text,uuid,uuid,uuid)',
     );
@@ -511,11 +510,57 @@ export async function revertLibraryMove0076ForUpgradeTest(
   }
 }
 
+export async function revertFolderAudit0075ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0075_folder_audit',
+    );
+    if (!migration) throw new Error('Migration 0075 journal entry missing');
+    await client.query('BEGIN');
+    // 0075 only replaces the audit validator. Rewinding restores the exact
+    // 0073/0074-era body, then removes the newest journal row so the real
+    // drizzle migrator replays 0075 in upgrade order.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb);');
+    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0075 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0076 is newer — rewind newest-first so replay re-applies the whole chain.
+  // 0076 and 0075 are newer — rewind newest-first so replay re-applies the
+  // whole chain.
   await revertLibraryMove0076ForUpgradeTest(migratorUrl);
+  await revertFolderAudit0075ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
