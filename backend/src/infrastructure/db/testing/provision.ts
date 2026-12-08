@@ -455,7 +455,7 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
-export async function revertUploadDirectoryAudit0075ForUpgradeTest(
+export async function revertUploadDirectoryAudit0079ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -468,9 +468,9 @@ export async function revertUploadDirectoryAudit0075ForUpgradeTest(
       ),
     ) as { entries: Array<{ tag: string; when: number }> };
     const migration = journal.entries.find(
-      (entry) => entry.tag === '0075_upload_directory_audit',
+      (entry) => entry.tag === '0079_upload_directory_audit',
     );
-    if (!migration) throw new Error('Migration 0075 journal entry missing');
+    if (!migration) throw new Error('Migration 0079 journal entry missing');
     await client.query('BEGIN');
     await client.query(
       'ALTER TABLE app.document_upload_sessions DROP CONSTRAINT IF EXISTS upload_sessions_folder_fk',
@@ -478,18 +478,20 @@ export async function revertUploadDirectoryAudit0075ForUpgradeTest(
     await client.query(
       'ALTER TABLE app.document_upload_sessions ADD CONSTRAINT upload_sessions_folder_fk FOREIGN KEY (org_id,folder_id) REFERENCES app.folders(org_id,id) ON DELETE RESTRICT',
     );
+    // Capture-delegate: the canonical name is a dispatcher and the
+    // predecessor definition lives under the pre_0079 name. Rewinding drops
+    // the dispatcher and restores the predecessor — correct in any landing
+    // order because the capture is dynamic.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
     await client.query(
-      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0079(jsonb) RENAME TO lexon_validate_audit',
     );
-    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
-      'auth.lexon_validate_audit',
-    ]);
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],
     );
     if ((removed.rowCount ?? 0) !== 1)
-      throw new Error('Expected to remove the 0075 migration journal row');
+      throw new Error('Expected to remove the 0079 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -658,8 +660,8 @@ export async function revertLibrary0074ForUpgradeTest(
 export async function revertDocumentLifecycle0073ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0075 is newer — rewind newest-first so replay re-applies the whole chain.
-  await revertUploadDirectoryAudit0075ForUpgradeTest(migratorUrl);
+  // 0079 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertUploadDirectoryAudit0079ForUpgradeTest(migratorUrl);
   await revertLibrary0074ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
