@@ -9,6 +9,7 @@ import {
   randomUUID,
 } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { join } from 'node:path';
 import { expect } from 'vitest';
@@ -568,7 +569,7 @@ test('copy refuses a viewer target and an absent target folder without creating 
 test('preset manifest integrity and import into a matter uses the same independent copy construction', async ({
   services,
 }) => {
-  const root = join(process.cwd(), 'assets', 'presets');
+  const root = fileURLToPath(new URL('../../assets/presets/', import.meta.url));
   const manifest = JSON.parse(
     readFileSync(join(root, 'manifest.json'), 'utf8'),
   ) as {
@@ -626,7 +627,7 @@ test('preset manifest integrity and import into a matter uses the same independe
 test('preset import into personal and firm template collections creates library-bound independent documents', async ({
   services,
 }) => {
-  const root = join(process.cwd(), 'assets', 'presets');
+  const root = fileURLToPath(new URL('../../assets/presets/', import.meta.url));
   const manifest = JSON.parse(
     readFileSync(join(root, 'manifest.json'), 'utf8'),
   ) as { id: string; fileName: string; sizeBytes: number }[];
@@ -714,7 +715,7 @@ test('preset import into personal and firm template collections creates library-
 test('largest preset copy transaction duration is measured end-to-end inside withTenant', async ({
   services,
 }) => {
-  const root = join(process.cwd(), 'assets', 'presets');
+  const root = fileURLToPath(new URL('../../assets/presets/', import.meta.url));
   const manifest = JSON.parse(
     readFileSync(join(root, 'manifest.json'), 'utf8'),
   ) as { id: string; sizeBytes: number }[];
