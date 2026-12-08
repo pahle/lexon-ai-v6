@@ -895,7 +895,7 @@ export function LibraryPage({
                 onClick={() => updateUrl({ folder: null })}
                 {...dropHandlers('breadcrumb-root', null)}
                 className={cn(
-                  'hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3',
+                  'hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center rounded px-1 font-medium outline-none focus-visible:ring-3',
                   dropTarget === 'breadcrumb-root' &&
                     'bg-lexon-tint/60 text-lexon-red-text',
                 )}
@@ -937,7 +937,7 @@ export function LibraryPage({
                           onClick={() => updateUrl({ folder: crumb.id })}
                           {...dropHandlers(`breadcrumb-${crumb.id}`, crumb.id)}
                           className={cn(
-                            'hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3',
+                            'hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center truncate rounded px-1 outline-none focus-visible:ring-3',
                             dropTarget === `breadcrumb-${crumb.id}` &&
                               'bg-lexon-tint/60 text-lexon-red-text',
                           )}
