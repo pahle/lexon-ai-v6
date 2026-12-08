@@ -79,6 +79,7 @@ export default defineConfig({
         'backend/test/e2e/chat-tools.spec.ts',
         'backend/test/e2e/mobile-sheet.spec.ts',
         'backend/test/e2e/documents.spec.ts',
+        'backend/test/e2e/library.spec.ts',
       ],
       use: {
         trace: 'off',
