@@ -452,18 +452,22 @@ test('the scheduled sweep expires the op, audits actor-null and enqueues the res
           status: 'running',
         }),
       );
-    const events = await streamEvents(
-      redis,
-      services.queuePrefix,
-      seeded.run.id,
-    );
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: 'operation-status',
-        status: 'expired',
-        operationId: seeded.operation.id,
-      }),
-    );
+    // Same discipline as the poll above: the expired publication is a
+    // separate XADD inside the still-in-flight publication step, so the
+    // asserted state is polled rather than read once. A one-shot read here
+    // flakes under load whenever 'running' lands before 'expired'.
+    await expect
+      .poll(() => streamEvents(redis, services.queuePrefix, seeded.run.id), {
+        interval: 100,
+        timeout: 10_000,
+      })
+      .toContainEqual(
+        expect.objectContaining({
+          type: 'operation-status',
+          status: 'expired',
+          operationId: seeded.operation.id,
+        }),
+      );
 
     // A second pass leaves everything untouched (at-most-once via CAS+stepJobId).
     await queue.add('ai.operation-expiry.v1', {});

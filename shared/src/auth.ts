@@ -112,6 +112,7 @@ export const IdentityErrorCodeSchema = z.enum([
   'VALIDATION_ERROR',
   'CONFLICT',
   'REQUEST_REJECTED',
+  'folder_depth_exceeded',
   'INVALID_JSON',
   'INTERNAL_ERROR',
 ]);

@@ -455,6 +455,152 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
+export async function revertLibraryCopyAudit0077ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0078 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertFolderCascade0078ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0077_library_copy_audit',
+    );
+    if (!migration) throw new Error('Migration 0077 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0077(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0077 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLibraryMove0076ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0077 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertLibraryCopyAudit0077ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0076_library_move',
+    );
+    if (!migration) throw new Error('Migration 0076 journal entry missing');
+    await client.query('BEGIN');
+    // 0076 adds the two move definers and the capture-delegate dispatcher.
+    // Rewinding drops the definers, restores the captured predecessor and
+    // removes the newest journal row so the drizzle migrator replays 0076 in
+    // upgrade order.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_move(uuid,uuid,uuid,text,text,uuid,uuid,uuid)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.folder_move(uuid,uuid,uuid,text,text,uuid,uuid,uuid)',
+    );
+    // Capture-delegate: the canonical name is a dispatcher and the
+    // predecessor definition lives under the pre_0076 name. Rewinding drops
+    // the dispatcher and restores the predecessor — correct in any landing
+    // order because the capture is dynamic.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0076(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0076 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertFolderAudit0075ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0076 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertLibraryMove0076ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0075_folder_audit',
+    );
+    if (!migration) throw new Error('Migration 0075 journal entry missing');
+    await client.query('BEGIN');
+    // 0075 only replaces the audit validator. Rewinding restores the exact
+    // 0073/0074-era body, then removes the newest journal row so the real
+    // drizzle migrator replays 0075 in upgrade order.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb);');
+    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0075 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertFolderCascade0078ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -519,8 +665,8 @@ export async function revertFolderCascade0078ForUpgradeTest(
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0078 is newer — rewind newest-first so replay re-applies the whole chain.
-  await revertFolderCascade0078ForUpgradeTest(migratorUrl);
+  // 0075 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertFolderAudit0075ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

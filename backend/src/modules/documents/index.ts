@@ -17,6 +17,12 @@ export {
   LibraryFolderDeleteController,
   LibraryDocumentsBulkDeleteController,
 } from './folder-delete.controller.js';
+export { FolderRepository } from './folder.repository.js';
+export { FoldersService } from './folders.service.js';
+export {
+  ProjectFoldersController,
+  LibraryFoldersController,
+} from './folders.controller.js';
 export {
   DocumentReconcileService,
   type DocumentReconcileOptions,
@@ -44,3 +50,11 @@ export {
   DocumentOcrBackfillService,
   type DocumentOcrBackfillResult,
 } from './ocr-backfill.service.js';
+export { LibraryCopyController } from './library-copy.controller.js';
+export { LibraryCopyService } from './library-copy.service.js';
+export { MoveRepository, type MoveContainer } from './move.repository.js';
+export { MoveService } from './move.service.js';
+export {
+  ProjectMoveController,
+  LibraryMoveController,
+} from './move.controller.js';
