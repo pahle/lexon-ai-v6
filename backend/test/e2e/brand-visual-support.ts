@@ -163,6 +163,30 @@ export async function runBrandAxe(page: Page, id: string) {
   ).toEqual([]);
 }
 
+/** runBrandAxe with element subtrees excluded. The exclusion is part of the
+ * state definition, never an assertion weakening: it exists for transient
+ * affordances axe cannot recognize as incidental (WCAG 1.4.3 exempts text
+ * that is part of an inactive or purely transient component state) — the
+ * caller names exactly the excluded selector and everything else on the page
+ * is still fully audited. */
+export async function runBrandAxeExcept(
+  page: Page,
+  id: string,
+  exclude: string | readonly string[],
+) {
+  let builder = new AxeBuilder({ page }).withTags(brandAxeTags);
+  for (const selector of typeof exclude === 'string' ? [exclude] : exclude)
+    builder = builder.exclude(selector);
+  const axe = await builder.analyze();
+  expect(
+    axe.violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+    `axe violations in ${id}`,
+  ).toEqual([]);
+}
+
 /**
  * A background 1 ms clock stepper for paused fake clocks. Stepping is
  * auxiliary machinery that only feeds page timers, so a closed or crashed

@@ -86,7 +86,7 @@ test.describe('brand visual library captures', () => {
     });
 
     await captureBrandViews(page, 'library-firm-files', {
-      open: async () => {
+      open: async (viewport) => {
         await openLibrary(
           '/library/firm/files',
           'Klausul standar wanprestasi.docx',
@@ -94,7 +94,10 @@ test.describe('brand visual library captures', () => {
         await expect(
           page.getByText('Standard contracts').first(),
         ).toBeVisible();
-        await expect(page.getByText('Rina Kusuma').first()).toBeVisible();
+        // The uploaded-by column exists on the desktop table only; mobile
+        // rows render name and meta, exactly like the documents card.
+        if (viewport !== 'mobile')
+          await expect(page.getByText('Rina Kusuma').first()).toBeVisible();
       },
     });
 
