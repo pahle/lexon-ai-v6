@@ -212,6 +212,24 @@ test.describe('brand visual library action captures', () => {
       },
     });
 
+    await captureBrandViews(page, 'matter-documents-folders', {
+      open: async () => {
+        const response = await page.goto(
+          `${stack().frontendUrl}/matters/${sinarId}`,
+        );
+        expect(response?.status()).toBe(200);
+        await expect(
+          page.getByRole('heading', { name: 'Documents' }),
+        ).toBeVisible({ timeout: 15_000 });
+        // The documents card groups rows under the matter's folders.
+        await expect(page.getByText('Pleadings').first()).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(
+          page.getByText('Perjanjian Jual Beli Tanah.pdf').first(),
+        ).toBeVisible();
+      },
+    });
     await captureBrandViews(page, 'library-depth-refused', {
       open: async () => {
         // Inside Signed — the tenth level of the deep chain — a further
@@ -232,7 +250,12 @@ test.describe('brand visual library action captures', () => {
           .click({ timeout: 15_000 });
         const input = page.getByRole('textbox', { name: 'Folder name' });
         await expect(input).toBeVisible({ timeout: 15_000 });
-        await input.fill('Exhibits');
+        // Char-by-char typing plus the settled-value assertion: the editor's
+        // controlled input must hold the name in React state before the
+        // submit reads it, or the submit races the input events and the
+        // editor reports an empty name instead of the depth refusal.
+        await input.pressSequentially('Exhibits');
+        await expect(input).toHaveValue('Exhibits');
         await page
           .getByRole('button', { name: 'Create folder' })
           .click({ timeout: 15_000 });
@@ -243,25 +266,6 @@ test.describe('brand visual library action captures', () => {
         ).toBeVisible({ timeout: 15_000 });
       },
       keepFocus: true,
-    });
-
-    await captureBrandViews(page, 'matter-documents-folders', {
-      open: async () => {
-        const response = await page.goto(
-          `${stack().frontendUrl}/matters/${sinarId}`,
-        );
-        expect(response?.status()).toBe(200);
-        await expect(
-          page.getByRole('heading', { name: 'Documents' }),
-        ).toBeVisible({ timeout: 15_000 });
-        // The documents card groups rows under the matter's folders.
-        await expect(page.getByText('Pleadings').first()).toBeVisible({
-          timeout: 15_000,
-        });
-        await expect(
-          page.getByText('Perjanjian Jual Beli Tanah.pdf').first(),
-        ).toBeVisible();
-      },
     });
   });
 });
