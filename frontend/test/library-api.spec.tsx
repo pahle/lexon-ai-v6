@@ -255,3 +255,112 @@ describe('library API client', () => {
     expect((failure as LibraryClientError).status).toBe(422);
   });
 });
+
+describe('library delete and preset API client', () => {
+  it('reads exact folder delete counts and confirms them with the cascade delete body', async () => {
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      if ((init?.method ?? 'GET') === 'DELETE')
+        return new Response(null, { status: 204 });
+      return new Response(
+        JSON.stringify({ folderCount: 3, documentCount: 17 }),
+        { status: 200 },
+      );
+    });
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    const counts = await client.folderDeleteCounts(
+      'personal',
+      'files',
+      folderId,
+    );
+    await client.deleteFolder('personal', 'files', folderId, counts);
+    expect(counts).toEqual({ folderCount: 3, documentCount: 17 });
+    expect(calls).toEqual([
+      {
+        url: `/api/library/personal/files/folders/${folderId}/delete-counts`,
+        method: 'GET',
+        body: null,
+      },
+      {
+        url: `/api/library/personal/files/folders/${folderId}`,
+        method: 'DELETE',
+        body: { folderCount: 3, documentCount: 17 },
+      },
+    ]);
+  });
+
+  it('bulk-deletes library documents and validates per-item refusals', async () => {
+    const body = {
+      succeeded: [documentId],
+      refused: [
+        {
+          id: '44444444-4444-4444-8444-444444444446',
+          reason: 'not_found',
+        },
+      ],
+    };
+    const fetcher = fetchReturning(body);
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    const result = await client.deleteDocuments('firm', 'templates', {
+      ids: [documentId, '44444444-4444-4444-8444-444444444446'],
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/library/firm/templates/documents/delete',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(result.refused[0]?.reason).toBe('not_found');
+  });
+
+  it('reads the preset catalog and imports a preset into a templates collection', async () => {
+    const preset = {
+      id: 'nda',
+      title: 'Perjanjian Kerahasiaan Template',
+      fileName: 'nda-template.docx',
+      mediaType:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      sizeBytes: 1047,
+      sha256: 'ab'.repeat(32),
+    };
+    const imported = {
+      documentId,
+      documentVersionId: '44444444-4444-4444-8444-444444444447',
+    };
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      return new Response(
+        JSON.stringify(
+          (init?.method ?? 'GET') === 'POST' ? imported : { items: [preset] },
+        ),
+        { status: (init?.method ?? 'GET') === 'POST' ? 201 : 200 },
+      );
+    });
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    expect(await client.presets()).toEqual({ items: [preset] });
+    const result = await client.importPreset('nda', {
+      targetLibraryScope: 'personal',
+      targetLibraryKind: 'templates',
+    });
+    expect(result).toEqual(imported);
+    expect(calls).toEqual([
+      { url: '/api/library/presets', method: 'GET', body: null },
+      {
+        url: '/api/library/presets/nda/import',
+        method: 'POST',
+        body: {
+          targetLibraryScope: 'personal',
+          targetLibraryKind: 'templates',
+        },
+      },
+    ]);
+  });
+});

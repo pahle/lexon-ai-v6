@@ -79,6 +79,17 @@ function client(over: Partial<LibraryApi> = {}): LibraryApi {
     moveDocuments: vi.fn(async () => ({ succeeded: [], refused: [] })),
     moveFolders: vi.fn(async () => ({ succeeded: [], refused: [] })),
     copyDocuments: vi.fn(async () => ({ succeeded: [], refused: [] })),
+    folderDeleteCounts: vi.fn(async () => ({
+      folderCount: 1,
+      documentCount: 0,
+    })),
+    deleteFolder: vi.fn(async () => undefined),
+    deleteDocuments: vi.fn(async () => ({ succeeded: [], refused: [] })),
+    presets: vi.fn(async () => ({ items: [] })),
+    importPreset: vi.fn(async () => ({
+      documentId: docA,
+      documentVersionId: '44444444-4444-4444-8444-444444444447',
+    })),
     ...over,
   };
 }

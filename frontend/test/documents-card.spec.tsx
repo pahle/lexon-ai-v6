@@ -459,7 +459,10 @@ it('bulk-selects matter documents and moves them through the keyboard-operable f
           updatedAt: '2026-12-01T09:00:00.000Z',
         },
       ],
-      documents: { items: [], pageInfo: { nextCursor: null } },
+      documents: {
+        items: [makeDocument(version({}))],
+        pageInfo: { nextCursor: null },
+      },
     })),
     createFolder: vi.fn(),
   } as unknown as DocumentsApi;

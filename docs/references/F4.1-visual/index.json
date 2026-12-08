@@ -5470,6 +5470,10 @@
     "user-menu-open-mobile-dark",
     "user-menu-open-mobile-light",
     "workspace-error-desktop-dark",
-    "workspace-error-desktop-light"
+    "workspace-error-desktop-light",
+    "matter-documents-empty-mobile-dark",
+    "matter-documents-empty-mobile-light",
+    "matter-documents-viewer-mobile-dark",
+    "matter-documents-viewer-mobile-light"
   ]
 }

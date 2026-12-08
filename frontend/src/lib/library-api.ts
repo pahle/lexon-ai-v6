@@ -1,5 +1,9 @@
 import {
+  BulkDeleteResultSchema,
+  DocumentsBulkDeleteInputSchema,
   FolderCreateInputSchema,
+  FolderDeleteCountsSchema,
+  FolderDeleteInputSchema,
   ErrorResponseSchema,
   FolderSchema,
   FolderTreeLevelSchema,
@@ -7,10 +11,17 @@ import {
   FolderRenameInputSchema,
   LibraryCopyInputSchema,
   LibraryCopyResultSchema,
+  LibraryPresetImportInputSchema,
+  LibraryPresetImportResultSchema,
+  LibraryPresetListSchema,
   MoveInputSchema,
   MoveResultSchema,
+  type BulkDeleteResult,
+  type DocumentsBulkDeleteInput,
   type FolderCreateInput,
+  type FolderDeleteCounts,
   type Folder,
+  type FolderDeleteInput,
   type FolderTreeLevel,
   type LibraryDocumentSearchResult,
   type LibraryFileType,
@@ -19,6 +30,9 @@ import {
   type FolderRenameInput,
   type LibraryCopyInput,
   type LibraryCopyResult,
+  type LibraryPresetImportInput,
+  type LibraryPresetImportResult,
+  type LibraryPresetList,
   type MoveInput,
   type MoveResult,
 } from '@lexon/contracts';
@@ -93,6 +107,31 @@ export type LibraryApi = {
     input: LibraryCopyInput,
     signal?: AbortSignal,
   ): Promise<LibraryCopyResult>;
+  folderDeleteCounts(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    folderId: string,
+    signal?: AbortSignal,
+  ): Promise<FolderDeleteCounts>;
+  deleteFolder(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    folderId: string,
+    input: FolderDeleteInput,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  deleteDocuments(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    input: DocumentsBulkDeleteInput,
+    signal?: AbortSignal,
+  ): Promise<BulkDeleteResult>;
+  presets(signal?: AbortSignal): Promise<LibraryPresetList>;
+  importPreset(
+    presetId: string,
+    input: LibraryPresetImportInput,
+    signal?: AbortSignal,
+  ): Promise<LibraryPresetImportResult>;
 };
 
 const invalidResponse = () =>
@@ -227,6 +266,49 @@ export function createLibraryClient({
         `${collection(scope, kind)}/documents/copy`,
         LibraryCopyResultSchema,
         { method: 'POST', body: LibraryCopyInputSchema.parse(input), signal },
+      );
+    },
+    folderDeleteCounts(scope, kind, folderId, signal) {
+      return call(
+        `${collection(scope, kind)}/folders/${encodeURIComponent(folderId)}/delete-counts`,
+        FolderDeleteCountsSchema,
+        { signal },
+      );
+    },
+    deleteFolder(scope, kind, folderId, input, signal) {
+      return call(
+        `${collection(scope, kind)}/folders/${encodeURIComponent(folderId)}`,
+        null,
+        {
+          method: 'DELETE',
+          body: FolderDeleteInputSchema.parse(input),
+          signal,
+        },
+      );
+    },
+    deleteDocuments(scope, kind, input, signal) {
+      return call(
+        `${collection(scope, kind)}/documents/delete`,
+        BulkDeleteResultSchema,
+        {
+          method: 'POST',
+          body: DocumentsBulkDeleteInputSchema.parse(input),
+          signal,
+        },
+      );
+    },
+    presets(signal) {
+      return call('/library/presets', LibraryPresetListSchema, { signal });
+    },
+    importPreset(presetId, input, signal) {
+      return call(
+        `/library/presets/${encodeURIComponent(presetId)}/import`,
+        LibraryPresetImportResultSchema,
+        {
+          method: 'POST',
+          body: LibraryPresetImportInputSchema.parse(input),
+          signal,
+        },
       );
     },
   };
