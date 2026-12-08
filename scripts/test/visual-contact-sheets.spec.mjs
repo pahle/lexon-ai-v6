@@ -109,11 +109,12 @@ const states = [
 
 test('groups the real F4.1 index into one entry per state, in index order', () => {
   const sheets = groupStates(realIndex);
+  const planned = new Set(realIndex.planned ?? []);
   const expected = [
     ...new Set(
-      Object.keys(realIndex.views).map((id) =>
-        id.replace(/-(desktop|mobile)-(light|dark)$/, ''),
-      ),
+      Object.keys(realIndex.views)
+        .filter((id) => !planned.has(id))
+        .map((id) => id.replace(/-(desktop|mobile)-(light|dark)$/, '')),
     ),
   ];
   assert.deepEqual(
@@ -242,5 +243,53 @@ test('fails naming the missing review image', async () => {
       outDir: resolve(dir, 'out'),
     }),
     /chat-edit-mobile-light/,
+  );
+});
+
+test('planned states are never sheeted and never required to have images', async () => {
+  // A planned view is drawn in the prototype but not built yet: it is never
+  // captured, so no review image can ever exist for it. Sheets cover exactly
+  // the capturable universe — the states an owner can adjudicate.
+  const dir = temp();
+  const index = fixtureIndex([...states, ['library-later', 'A later state']]);
+  index.planned = [
+    'library-later-desktop-light',
+    'library-later-desktop-dark',
+    'library-later-mobile-light',
+    'library-later-mobile-dark',
+  ];
+  // Only the non-planned states have review images; the planned state has none.
+  writeReviewImages(dir, {
+    version: 1,
+    viewports: {},
+    views: Object.fromEntries(
+      Object.entries(index.views).filter(([id]) => !index.planned.includes(id)),
+    ),
+  });
+  const sheets = groupStates(index);
+  assert.deepEqual(
+    sheets.map((sheet) => sheet.stateId),
+    states.map(([stateId]) => stateId),
+  );
+  const outDir = resolve(dir, 'review/contact-sheets');
+  const written = await renderContactSheets(
+    { index, reviewDir: resolve(dir, 'review'), outDir },
+    {
+      createRenderer: async () => ({
+        async render(_html, target) {
+          const bytes = Buffer.alloc(24);
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(
+            bytes,
+          );
+          bytes.writeUInt32BE(2600, 16);
+          writeFileSync(target, bytes);
+        },
+        close: () => Promise.resolve(),
+      }),
+    },
+  );
+  assert.deepEqual(
+    written.map((path) => path.split('/').pop()),
+    states.map(([stateId]) => `${stateId}.png`),
   );
 });

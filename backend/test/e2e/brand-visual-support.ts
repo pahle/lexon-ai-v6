@@ -376,7 +376,12 @@ export async function captureBrandView(
   // captured for review and listed, never compared with a golden.
   const pending = isPendingView(index, id);
   if (mode === 'capture' || pending) {
-    if (pending && mode !== 'capture') {
+    if (pending) {
+      // Listed in every mode, capture included: the merge-e2e pending gate
+      // runs for dispatch runs too, and the owner's post-adjudication
+      // promotion selects the real capture across shards by exactly these
+      // pending.txt claims. A capture-mode run that left pending views
+      // unlisted would fail the gate and could never feed a promotion.
       console.log(`visual pending owner approval: ${id}`);
       await mkdir(captureDirectory, { recursive: true });
       await appendFile(resolve(captureDirectory, 'pending.txt'), `${id}\n`);
