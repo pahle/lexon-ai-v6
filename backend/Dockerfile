@@ -23,6 +23,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /production/backend/node_modules backend/node_modules
 COPY --from=build --chown=node:node /app/backend/package.json backend/package.json
 COPY --from=build --chown=node:node /app/backend/dist backend/dist
+COPY --from=build --chown=node:node /app/backend/assets backend/assets
 COPY --from=build --chown=node:node /app/backend/drizzle backend/drizzle
 COPY --from=build --chown=node:node /app/backend/config backend/config
 RUN mkdir -p /run/lexon/health && chown node:node /run/lexon/health
