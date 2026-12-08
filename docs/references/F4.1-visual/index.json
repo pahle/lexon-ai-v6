@@ -5474,6 +5474,8 @@
     "matter-documents-empty-mobile-dark",
     "matter-documents-empty-mobile-light",
     "matter-documents-viewer-mobile-dark",
-    "matter-documents-viewer-mobile-light"
+    "matter-documents-viewer-mobile-light",
+    "document-delete-mobile-dark",
+    "document-delete-mobile-light"
   ]
 }
