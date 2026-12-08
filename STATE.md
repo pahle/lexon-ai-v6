@@ -4,7 +4,7 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
-**2026-12-08 — F7.2 brief final on main (#202 + fix #204 `8df91bdb`). Implementer kicked off (/tmp/lexon-impl/kickoff-f7.2.md), checkpoint-only stops (a)–(e). Node 24.23 + flake-hardening charter DEFERRED by reviewer ruling.**
+**2026-12-08 — F7.2 stop (b) r21 APPROVED (PR #207, 68 new sheets, 0 regressions). Backend in progress. Next notify = stop (c) backend complete.**
 
 **2026-12-07 — F7.1 MERGED to main (`d7879b65`, PR #175).** All checkpoints adjudicated; review record in reviews/F7.1-review.md. Known carried issues: scan-stall flake candidate, OTel metrics no-ops, image fixture cosmetic. NEXT: write F7.2 Library brief (research /tmp/lexon-f72-research.md; owner decisions: shared firm library + admin templates, copy-not-move into matters).
 
