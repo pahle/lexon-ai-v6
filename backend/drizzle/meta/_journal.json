@@ -519,6 +519,13 @@
       "when": 1793808000073,
       "tag": "0073_document_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1793808000074,
+      "tag": "0074_library",
+      "breakpoints": true
     }
   ]
 }

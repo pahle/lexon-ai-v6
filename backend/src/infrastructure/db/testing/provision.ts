@@ -266,6 +266,24 @@ async function replayMigrationFunctions(
   }
 }
 
+/** Replays one semicolon-terminated statement (used for policies, whose
+ * migration chunks are interleaved with sibling policies and grants). */
+async function replayMigrationStatement(
+  client: Client,
+  file: string,
+  statementStart: RegExp,
+): Promise<void> {
+  const sql = await readFile(
+    new URL(`../../../../drizzle/${file}`, import.meta.url),
+    'utf8',
+  );
+  const match = statementStart.exec(sql);
+  if (!match) throw new Error(`Migration statement missing in ${file}`);
+  const end = sql.indexOf(';', match.index);
+  if (end < 0) throw new Error(`Migration statement unterminated in ${file}`);
+  await client.query(sql.slice(match.index, end + 1));
+}
+
 export async function revertDocumentActivationDurability0067ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -437,9 +455,167 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
+export async function revertLibrary0074ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const role = await client.query<{ current_user: string }>(
+      'SELECT current_user',
+    );
+    if (role.rows[0]?.current_user !== 'lexon_migrator')
+      throw new Error('Wrong migration test role');
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0074_library',
+    );
+    if (!migration) throw new Error('Migration 0074 journal entry missing');
+    await client.query('BEGIN');
+    // Policies depend on the new columns/functions; restore-order reversal
+    // therefore drops them before the container columns disappear.
+    for (const [table, policy] of [
+      ['documents', 'documents_project_access_select'],
+      ['documents', 'documents_library_access_select'],
+      ['documents', 'documents_project_access_insert'],
+      ['documents', 'documents_library_access_insert'],
+      ['documents', 'documents_project_access_update'],
+      ['documents', 'documents_library_access_update'],
+      ['document_versions', 'document_versions_project_access_select'],
+      ['document_versions', 'document_versions_library_access_select'],
+      ['document_versions', 'document_versions_project_access_insert'],
+      ['document_versions', 'document_versions_library_access_insert'],
+      ['document_chunks', 'document_chunks_project_access_select'],
+      ['document_chunks', 'document_chunks_library_access_select'],
+      ['document_upload_sessions', 'upload_sessions_project_access_select'],
+      ['document_upload_sessions', 'upload_sessions_library_access_select'],
+      ['document_upload_sessions', 'upload_sessions_project_access_insert'],
+      ['document_upload_sessions', 'upload_sessions_library_access_insert'],
+      ['document_upload_sessions', 'upload_sessions_project_access_update'],
+      ['document_upload_sessions', 'upload_sessions_library_access_update'],
+      [
+        'document_upload_session_files',
+        'upload_session_files_project_access_select',
+      ],
+      [
+        'document_upload_session_files',
+        'upload_session_files_library_access_select',
+      ],
+      [
+        'document_upload_session_files',
+        'upload_session_files_project_access_insert',
+      ],
+      [
+        'document_upload_session_files',
+        'upload_session_files_library_access_insert',
+      ],
+      [
+        'document_upload_session_files',
+        'upload_session_files_project_access_update',
+      ],
+      [
+        'document_upload_session_files',
+        'upload_session_files_library_access_update',
+      ],
+    ] as const)
+      await client.query(`DROP POLICY IF EXISTS ${policy} ON app.${table}`);
+    await client.query(
+      'DROP TRIGGER IF EXISTS documents_folder_reference_validate ON app.documents',
+    );
+    await client.query(
+      'DROP TRIGGER IF EXISTS upload_sessions_folder_reference_validate ON app.document_upload_sessions',
+    );
+    // Dropping folders cascades only the two inbound folder FKs. Project FKs,
+    // document rows and upload rows remain because they predate the migration.
+    await client.query('DROP TABLE IF EXISTS app.folders CASCADE');
+    await client.query('DROP TABLE IF EXISTS ops.deletion_ledger CASCADE');
+    for (const table of ['documents', 'document_upload_sessions'] as const) {
+      await client.query(
+        `ALTER TABLE app.${table} DROP CONSTRAINT IF EXISTS ${table === 'documents' ? 'documents' : 'upload_sessions'}_container_check`,
+      );
+      for (const column of [
+        'folder_id',
+        'library_owner_user_id',
+        'library_kind',
+        'library_scope',
+      ])
+        await client.query(
+          `ALTER TABLE app.${table} DROP COLUMN IF EXISTS ${column}`,
+        );
+      await client.query(
+        `ALTER TABLE app.${table} ALTER COLUMN project_id SET NOT NULL`,
+      );
+    }
+    await client.query(
+      'ALTER TABLE app.document_upload_session_files DROP COLUMN IF EXISTS relative_path',
+    );
+    for (const fn of [
+      'ops.folder_validate_write()',
+      'ops.folder_reference_validate()',
+      'ops.lexon_library_access(uuid,text,text,uuid,uuid)',
+      'ops.deletion_ledger_append_only()',
+      'ops.document_deletion_object_keys(uuid,uuid)',
+      'ops.document_deletion_version_ids(uuid,uuid)',
+    ])
+      await client.query(`DROP FUNCTION IF EXISTS ${fn}`);
+    // 0074 replaces the 0073 deletion definers only to add ledger capture.
+    // Rewinding restores the exact 0073 bodies and their terminal grants.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_mark_deleted(uuid,uuid,uuid)',
+    );
+    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
+      'ops.document_mark_deleted',
+    ]);
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer)',
+    );
+    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
+      'ops.project_delete',
+    ]);
+    for (const policy of [
+      'documents_access_select',
+      'documents_access_insert',
+      'documents_access_update',
+      'document_versions_access_select',
+      'document_versions_access_insert',
+      'document_chunks_access_select',
+      'upload_sessions_access_select',
+      'upload_sessions_access_insert',
+      'upload_sessions_access_update',
+      'upload_session_files_access_select',
+      'upload_session_files_access_insert',
+      'upload_session_files_access_update',
+    ])
+      await replayMigrationStatement(
+        client,
+        '0053_documents.sql',
+        new RegExp(`CREATE POLICY ${policy}\\s`),
+      );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0074 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentLifecycle0073ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0074 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertLibrary0074ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

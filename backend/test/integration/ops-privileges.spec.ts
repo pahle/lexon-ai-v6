@@ -107,6 +107,16 @@ const OPS_INVENTORY: ReadonlyArray<{
     privileges: ['INSERT'],
   },
   {
+    relname: 'deletion_ledger',
+    relkind: 'r',
+    columns: [
+      { name: 'cause', type: 'text' },
+      { name: 'document_version_ids', type: 'jsonb' },
+      { name: 'object_keys', type: 'jsonb' },
+    ],
+    privileges: [],
+  },
+  {
     relname: 'document_ocr_backfill',
     relkind: 'r',
     columns: [],
