@@ -1,0 +1,26 @@
+[
+  {
+    "id": "surat-kuasa",
+    "title": "Surat Kuasa Template",
+    "fileName": "surat-kuasa-template.docx",
+    "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "sizeBytes": 1042,
+    "sha256": "26d28f1e0fd612b03228b1da8dffbafc1aa6b1c90e43bcb5554ac94db8a8cbef"
+  },
+  {
+    "id": "perjanjian-jasa",
+    "title": "Perjanjian Jasa Template",
+    "fileName": "perjanjian-jasa-template.docx",
+    "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "sizeBytes": 1055,
+    "sha256": "b29790af61ad27cee5f0886ba14a8e1c3ccd898b8de71090af408e5267eb7ecd"
+  },
+  {
+    "id": "nda",
+    "title": "Perjanjian Kerahasiaan Template",
+    "fileName": "nda-template.docx",
+    "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "sizeBytes": 1047,
+    "sha256": "38b1f6801e2c199232c0e4e380ddbabadc95b942c1978778db32c8f8c97d2426"
+  }
+]

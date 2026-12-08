@@ -631,6 +631,17 @@ const documentVersionCreated = z.strictObject({
     versionNumber: z.number().int().positive().safe(),
   }),
 });
+const documentCopied = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.copied.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    sourceDocumentId: UuidSchema,
+    documentId: UuidSchema,
+    targetProjectId: UuidSchema,
+  }),
+});
 const documentRenamed = z.strictObject({
   ...documentBase,
   type: z.literal('document.renamed.v1'),
@@ -803,6 +814,7 @@ export const AuditEventSchema = z.union([
   documentBlocked,
   documentProcessingFailed,
   documentVersionCreated,
+  documentCopied,
   documentRenamed,
   documentDownloaded,
   documentViewed,

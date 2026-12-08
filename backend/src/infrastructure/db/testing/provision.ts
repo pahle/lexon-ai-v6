@@ -455,6 +455,25 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
+export async function revertLibraryCopyAudit0077ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLibrary0074ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)');
+    await client.query('ALTER FUNCTION auth.lexon_validate_audit_pre_0077(jsonb) RENAME TO lexon_validate_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {

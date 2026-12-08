@@ -34,6 +34,8 @@ import {
   DocumentsController,
   DocumentsService,
   DocumentRepository,
+  LibraryCopyController,
+  LibraryCopyService,
 } from '../../modules/documents/index.js';
 import {
   EncryptedObjectStorage,
@@ -102,6 +104,20 @@ export class ApiRootModule {
                 ) => new UploadSessionsService(database, storage, limiter),
               },
               {
+                provide: LibraryCopyService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new LibraryCopyService(
+                    database,
+                    storage,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
                 provide: DocumentsService,
                 inject: [
                   TenantDatabase,
@@ -141,6 +157,7 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              LibraryCopyController,
             ]
           : []),
       ],
