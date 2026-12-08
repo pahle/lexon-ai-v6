@@ -4,6 +4,8 @@ Last updated: 2026-12-05 by the brief generator.
 
 ## Next action
 
+**2026-12-08 — F7.2 brief merged to main (`4640d050`, PR #202); fix-up PR #204 open** (change-history ordering, directory-upload + bulk ops in scope, copy-not-move wording). NEXT: merge #204 when green, then kick off F7.2 implementation (implementer standby in tmux lexon). Owner-scope decisions parked: Node 24.23 upgrade, flake-hardening charter (6 distinct flake signatures documented in /tmp/lexon-impl/flake-evidence/).
+
 **2026-12-07 — F7.1 MERGED to main (`d7879b65`, PR #175).** All checkpoints adjudicated; review record in reviews/F7.1-review.md. Known carried issues: scan-stall flake candidate, OTel metrics no-ops, image fixture cosmetic. NEXT: write F7.2 Library brief (research /tmp/lexon-f72-research.md; owner decisions: shared firm library + admin templates, copy-not-move into matters).
 
 **2026-12-07 — F7.1 stop (e) adjudication.** Approved all pending/r20 views EXCEPT matter-documents-ocr desktop light+dark: status column truncates r20 copy; fix+recapture then promote all goldens in one pass, merge PR #200, stop (f) = final integration.
