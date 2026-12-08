@@ -106,7 +106,7 @@ function documentWire(
   row: FolderDocumentRow,
   versions: ReadonlyMap<string, FolderVersionRow>,
 ) {
-  const current = row.currentVersionId ? versions.get(row.id) : undefined;
+  const current = versions.get(row.id);
   return {
     id: row.id,
     projectId: row.projectId,

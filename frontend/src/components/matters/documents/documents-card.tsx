@@ -6,10 +6,11 @@
 // path. The viewer variant drops the upload action and all row menus.
 'use client';
 
-import { useState, type FC, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FC, type FormEvent } from 'react';
 import {
   DownloadIcon,
   FileIcon,
+  FolderIcon,
   MoveIcon,
   FileTextIcon,
   ExternalLinkIcon,
@@ -18,7 +19,11 @@ import {
   TrashIcon,
   UploadIcon,
 } from 'lucide-react';
-import type { DocumentSummary } from '@lexon/contracts';
+import type { DocumentSummary, Folder } from '@lexon/contracts';
+import {
+  DocumentsDeleteDialog,
+  FolderDeleteDialog,
+} from '@/components/folders/delete-dialogs';
 import {
   MoveToDialog,
   type MoveExecutionResult,
@@ -35,7 +40,6 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-  ConfirmDialog,
   DataTable,
   FloatingActionBar,
   DataTableCard,
@@ -45,7 +49,10 @@ import {
 } from '@/components/data-views';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { DocumentStatus, enrichmentStatus } from './document-status';
-import { useDocumentPolling } from './use-document-polling';
+import {
+  useDocumentPolling,
+  useFolderTreePolling,
+} from './use-document-polling';
 import { UploadDialog } from './upload-dialog';
 
 function formatSize(bytes: number): string {
@@ -94,51 +101,119 @@ function mediaLabel(mediaType: string): string {
 
 export type DocumentAccess = 'owner' | 'editor' | 'viewer';
 
+type CardRow =
+  | { type: 'folder'; id: string; folder: Folder }
+  | { type: 'document'; id: string; document: DocumentSummary };
+
 export const DocumentsCard: FC<{
   client: DocumentsApi;
   projectId: string;
   access: DocumentAccess;
   userId?: string;
-}> = ({ client, projectId, access, userId }) => {
-  const { page, loading, invalidate } = useDocumentPolling(client, projectId);
+  initialFolderId?: string | undefined;
+  onFolderChange?: ((folderId: string | undefined) => void) | undefined;
+}> = ({
+  client,
+  projectId,
+  access,
+  userId,
+  initialFolderId,
+  onFolderChange,
+}) => {
+  const treeCapable = typeof client.folderTree === 'function';
+  const [currentFolderId, setCurrentFolderIdState] = useState<
+    string | undefined
+  >(initialFolderId);
+  useEffect(() => {
+    setCurrentFolderIdState(initialFolderId);
+  }, [initialFolderId]);
+  const setCurrentFolderId = (folderId: string | undefined) => {
+    setCurrentFolderIdState(folderId);
+    onFolderChange?.(folderId);
+  };
+  const legacy = useDocumentPolling(client, projectId, !treeCapable);
+  const tree = useFolderTreePolling(
+    client,
+    projectId,
+    currentFolderId,
+    treeCapable,
+  );
+  const page = legacy.page;
+  const loading = treeCapable ? tree.loading : legacy.loading;
+  const invalidate = treeCapable ? tree.invalidate : legacy.invalidate;
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleting, setDeleting] = useState<DocumentSummary | null>(null);
+  const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
   const [renaming, setRenaming] = useState<DocumentSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renamePending, setRenamePending] = useState(false);
-  const [deletePending, setDeletePending] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
   const [moveOpen, setMoveOpen] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const canMutate = access !== 'viewer';
 
-  const rows = page?.items ?? [];
+  const documentRows = (
+    treeCapable ? (tree.level?.documents.items ?? []) : (page?.items ?? [])
+  ) as DocumentSummary[];
+  const folderRows = treeCapable ? (tree.level?.folders ?? []) : [];
+  const rows: CardRow[] = [
+    ...folderRows.map((folder) => ({
+      type: 'folder' as const,
+      id: `folder-${folder.id}`,
+      folder,
+    })),
+    ...documentRows.map((document) => ({
+      type: 'document' as const,
+      id: `document-${document.id}`,
+      document,
+    })),
+  ];
   const moveItems = (ids: readonly string[]): MoveItem[] =>
-    rows
-      .filter((row) => ids.includes(row.id))
-      .map((row) => ({ type: 'document', id: row.id, name: row.displayName }));
+    rows.flatMap((row) =>
+      row.type === 'document' && ids.includes(row.id)
+        ? [
+            {
+              type: 'document' as const,
+              id: row.document.id,
+              name: row.document.displayName,
+            },
+          ]
+        : [],
+    );
+  const dragItemRef = useRef<MoveItem | null>(null);
   const executeMove = async (
     targetFolderId: string | null,
     moving: MoveItem[],
   ): Promise<MoveExecutionResult> => {
-    const ids = moving.map((item) => item.id);
-    const result = await client.moveDocuments(projectId, {
-      ids,
-      targetFolderId,
-    });
+    const aggregate: MoveExecutionResult = { succeeded: [], refused: [] };
+    for (const type of ['document', 'folder'] as const) {
+      const ids = moving
+        .filter((item) => item.type === type)
+        .map((item) => item.id);
+      if (!ids.length) continue;
+      const result =
+        type === 'document'
+          ? await client.moveDocuments(projectId, { ids, targetFolderId })
+          : await client.moveFolders(projectId, { ids, targetFolderId });
+      aggregate.succeeded.push(...result.succeeded.map((id) => ({ type, id })));
+      aggregate.refused.push(
+        ...result.refused.map((entry) => ({
+          type,
+          id: entry.id,
+          reason: entry.reason,
+        })),
+      );
+    }
     invalidate();
-    if (result.refused.length === 0) setSelectedIds(new Set());
-    else setSelectedIds(new Set(result.refused.map((entry) => entry.id)));
-    return {
-      succeeded: result.succeeded.map((id) => ({ type: 'document', id })),
-      refused: result.refused.map((entry) => ({
-        type: 'document',
-        id: entry.id,
-        reason: entry.reason,
-      })),
-    };
+    if (aggregate.refused.length === 0) setSelectedIds(new Set());
+    else
+      setSelectedIds(
+        new Set(aggregate.refused.map((entry) => `${entry.type}-${entry.id}`)),
+      );
+    return aggregate;
   };
 
   const menuItems = (row: DocumentSummary): RowMenuItem[] => {
@@ -203,23 +278,33 @@ export const DocumentsCard: FC<{
     return items;
   };
 
-  const columns: Array<DataColumn<DocumentSummary>> = [
+  const columns: Array<DataColumn<CardRow>> = [
     {
       key: 'name',
       header: 'Name',
-      cell: (row) => (
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-            {row.currentVersion?.mediaType ===
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? (
-              <FileTextIcon className="size-3.5" aria-hidden />
-            ) : (
-              <FileIcon className="size-3.5" aria-hidden />
-            )}
+      cell: (row) =>
+        row.type === 'folder' ? (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="bg-lexon-tint/70 text-lexon-red-text flex size-8 shrink-0 items-center justify-center rounded-full">
+              <FolderIcon className="size-3.5" aria-hidden />
+            </span>
+            <span className="truncate font-medium">{row.folder.name}</span>
           </span>
-          <span className="truncate font-medium">{row.displayName}</span>
-        </span>
-      ),
+        ) : (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+              {row.document.currentVersion?.mediaType ===
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? (
+                <FileTextIcon className="size-3.5" aria-hidden />
+              ) : (
+                <FileIcon className="size-3.5" aria-hidden />
+              )}
+            </span>
+            <span className="truncate font-medium">
+              {row.document.displayName}
+            </span>
+          </span>
+        ),
       wrap: true,
     },
     {
@@ -227,7 +312,9 @@ export const DocumentsCard: FC<{
       header: 'Type',
       width: '84px',
       cell: (row) =>
-        row.currentVersion ? mediaLabel(row.currentVersion.mediaType) : '—',
+        row.type === 'document' && row.document.currentVersion
+          ? mediaLabel(row.document.currentVersion.mediaType)
+          : '—',
       muted: true,
     },
     {
@@ -235,14 +322,19 @@ export const DocumentsCard: FC<{
       header: 'Size',
       width: '86px',
       cell: (row) =>
-        row.currentVersion ? formatSize(row.currentVersion.sizeBytes) : '—',
+        row.type === 'document' && row.document.currentVersion
+          ? formatSize(row.document.currentVersion.sizeBytes)
+          : '—',
       muted: true,
     },
     {
       key: 'uploadedBy',
       header: 'Uploaded by',
       width: '128px',
-      cell: (row) => row.uploadedByName ?? 'Former member',
+      cell: (row) =>
+        row.type === 'document'
+          ? (row.document.uploadedByName ?? 'Former member')
+          : '—',
       muted: true,
     },
     {
@@ -251,7 +343,9 @@ export const DocumentsCard: FC<{
       width: '104px',
       sortable: true,
       cell: (row) =>
-        row.currentVersion ? formatUploaded(row.currentVersion.createdAt) : '—',
+        row.type === 'document' && row.document.currentVersion
+          ? formatUploaded(row.document.currentVersion.createdAt)
+          : '—',
       muted: true,
     },
     {
@@ -259,9 +353,9 @@ export const DocumentsCard: FC<{
       header: 'Version',
       width: '76px',
       cell: (row) =>
-        row.currentVersion ? (
+        row.type === 'document' && row.document.currentVersion ? (
           <span className="bg-muted inline-flex h-5 items-center rounded px-1.5 text-xs font-medium">
-            v{row.currentVersion.versionNumber}
+            v{row.document.currentVersion.versionNumber}
           </span>
         ) : (
           '—'
@@ -272,44 +366,56 @@ export const DocumentsCard: FC<{
       key: 'status',
       header: 'Status',
       width: '180px',
-      cell: (row) =>
-        row.currentVersion ? (
+      cell: (row) => {
+        if (row.type === 'folder')
+          return (
+            <span className="text-muted-foreground">
+              {row.folder.directDocumentCount} direct document
+              {row.folder.directDocumentCount === 1 ? '' : 's'}
+            </span>
+          );
+        const document = row.document;
+        return document.currentVersion ? (
           (() => {
             const enrichment = enrichmentStatus({
-              version: row.currentVersion,
+              version: document.currentVersion,
               canMutate,
               onRetryOcr: () => {
                 void client
-                  .retryOcr(projectId, row.id, row.currentVersion!.id)
+                  .retryOcr(projectId, document.id, document.currentVersion!.id)
                   .then(invalidate);
               },
               onRetryPreview: () => {
                 void client
-                  .retryPreview(projectId, row.id, row.currentVersion!.id)
+                  .retryPreview(
+                    projectId,
+                    document.id,
+                    document.currentVersion!.id,
+                  )
                   .then(invalidate);
               },
             });
             if (enrichment !== null) return enrichment;
             return (
               <DocumentStatus
-                status={row.currentVersion.status}
-                stage={row.currentVersion.stage}
-                reasonCode={row.currentVersion.reasonCode}
-                {...(row.currentVersion.status === 'ready' &&
-                row.currentVersion.lowTextPages.length > 0
+                status={document.currentVersion.status}
+                stage={document.currentVersion.stage}
+                reasonCode={document.currentVersion.reasonCode}
+                {...(document.currentVersion.status === 'ready' &&
+                document.currentVersion.lowTextPages.length > 0
                   ? {
-                      note: `No text on ${row.currentVersion.lowTextPages.length} ${
-                        row.currentVersion.lowTextPages.length === 1
+                      note: `No text on ${document.currentVersion.lowTextPages.length} ${
+                        document.currentVersion.lowTextPages.length === 1
                           ? 'page'
                           : 'pages'
                       }`,
                     }
                   : {})}
-                {...(row.currentVersion.status === 'failed' && canMutate
+                {...(document.currentVersion.status === 'failed' && canMutate
                   ? {
                       onRetry: () => {
                         void client
-                          .retry(projectId, row.id, {})
+                          .retry(projectId, document.id, {})
                           .then(invalidate);
                       },
                     }
@@ -319,7 +425,8 @@ export const DocumentsCard: FC<{
           })()
         ) : (
           <span className="text-muted-foreground">No version yet</span>
-        ),
+        );
+      },
     },
     ...(canMutate
       ? [
@@ -327,13 +434,26 @@ export const DocumentsCard: FC<{
             key: 'menu',
             header: 'Actions',
             hideHeader: true,
-            cell: (row: DocumentSummary) => (
-              <RowMenu
-                items={menuItems(row)}
-                label={`Actions for ${row.displayName}`}
-              />
-            ),
-          } satisfies DataColumn<DocumentSummary>,
+            cell: (row: CardRow) =>
+              row.type === 'folder' ? (
+                <RowMenu
+                  items={[
+                    {
+                      label: 'Delete folder',
+                      icon: TrashIcon,
+                      destructive: true,
+                      onSelect: () => setDeletingFolder(row.folder),
+                    },
+                  ]}
+                  label={`Actions for ${row.folder.name}`}
+                />
+              ) : (
+                <RowMenu
+                  items={menuItems(row.document)}
+                  label={`Actions for ${row.document.displayName}`}
+                />
+              ),
+          } satisfies DataColumn<CardRow>,
         ]
       : []),
   ];
@@ -360,11 +480,60 @@ export const DocumentsCard: FC<{
       footer={
         rows.length > 0 ? (
           <div className="border-border text-muted-foreground border-t py-2.5 pl-5 pr-4 text-[13px]">
-            {rows.length} {rows.length === 1 ? 'document' : 'documents'}
+            {folderRows.length} {folderRows.length === 1 ? 'folder' : 'folders'}{' '}
+            · {documentRows.length}{' '}
+            {documentRows.length === 1 ? 'document' : 'documents'}
           </div>
         ) : undefined
       }
     >
+      {treeCapable ? (
+        <nav
+          aria-label="Matter folder breadcrumbs"
+          data-matter-folders
+          className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-1 px-4 pb-1 text-[13px] md:px-5"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentFolderId(undefined);
+              setSelectedIds(new Set());
+            }}
+            className="hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3"
+          >
+            Documents
+          </button>
+          {(tree.level?.breadcrumbs ?? []).map((crumb, index, all) => (
+            <span key={crumb.id} className="flex min-w-0 items-center gap-1">
+              <span aria-hidden="true">/</span>
+              {index === all.length - 1 ? (
+                <span
+                  aria-current="page"
+                  className="text-foreground truncate px-1 font-medium"
+                >
+                  {crumb.name}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCurrentFolderId(crumb.id)}
+                  className="hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3"
+                >
+                  {crumb.name}
+                </button>
+              )}
+            </span>
+          ))}
+        </nav>
+      ) : null}
+      {treeCapable && tree.level?.notice === 'folder_not_found' ? (
+        <div
+          role="status"
+          className="border-border bg-muted/40 text-muted-foreground border-y px-4 py-2.5 text-[13px] md:px-5"
+        >
+          That folder is no longer available. Showing the matter root.
+        </div>
+      ) : null}
       {empty ? (
         <div className="flex flex-col items-center gap-1.5 px-5 pt-10 pb-11 text-center">
           <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-[10px]">
@@ -392,65 +561,163 @@ export const DocumentsCard: FC<{
           columns={columns}
           rows={rows}
           getRowId={(row) => row.id}
+          onOpen={(row) => {
+            if (row.type === 'folder') {
+              setCurrentFolderId(row.folder.id);
+              setSelectedIds(new Set());
+            }
+          }}
+          isOpenable={(row) => row.type === 'folder'}
+          openLabel={(row) =>
+            row.type === 'folder' ? `Open ${row.folder.name}` : 'Open row'
+          }
+          rowAttributes={(row) => ({ 'data-row-id': row.id })}
+          rowClassName={(row) =>
+            dropTarget === row.id
+              ? 'bg-lexon-tint/55 shadow-[inset_3px_0_0_var(--color-lexon-red-text)]'
+              : row.type === 'folder'
+                ? 'bg-muted/45'
+                : undefined
+          }
+          rowDnd={(row) => ({
+            draggable: canMutate,
+            onDragStart: (event) => {
+              if (!canMutate) return;
+              dragItemRef.current =
+                row.type === 'folder'
+                  ? { type: 'folder', id: row.folder.id, name: row.folder.name }
+                  : {
+                      type: 'document',
+                      id: row.document.id,
+                      name: row.document.displayName,
+                    };
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', row.id);
+            },
+            onDragEnd: () => {
+              dragItemRef.current = null;
+              setDropTarget(null);
+            },
+            ...(row.type === 'folder'
+              ? {
+                  onDragOver: (event) => {
+                    if (!dragItemRef.current) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setDropTarget(row.id);
+                  },
+                  onDragLeave: () =>
+                    setDropTarget((current) =>
+                      current === row.id ? null : current,
+                    ),
+                  onDrop: (event) => {
+                    const item = dragItemRef.current;
+                    if (!item) return;
+                    event.preventDefault();
+                    dragItemRef.current = null;
+                    setDropTarget(null);
+                    void executeMove(row.folder.id, [item]);
+                  },
+                }
+              : {}),
+          })}
           {...(canMutate
             ? {
                 selection: { selectedIds, onSelectedIdsChange: setSelectedIds },
-                rowLabel: (row: DocumentSummary) => `Select ${row.displayName}`,
+                rowLabel: (row: CardRow) =>
+                  row.type === 'folder'
+                    ? `Select folder ${row.folder.name}`
+                    : `Select ${row.document.displayName}`,
               }
             : {})}
           sort={{ key: 'uploaded', direction: 'descending' }}
-          mobileRow={(row) => ({
-            lead: (
-              <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-                <FileIcon className="size-3.5" aria-hidden />
-              </span>
-            ),
-            title: <span className="font-medium">{row.displayName}</span>,
-            sub: row.currentVersion
-              ? `${mediaLabel(row.currentVersion.mediaType)} · ${formatSize(row.currentVersion.sizeBytes)}`
-              : undefined,
-            meta: row.currentVersion
-              ? `${row.uploadedByName ?? 'Former member'} · ${formatUploaded(row.currentVersion.createdAt)} · v${row.currentVersion.versionNumber}`
-              : undefined,
-            badge: row.currentVersion
-              ? (enrichmentStatus({
-                  version: row.currentVersion,
-                  canMutate,
-                  onRetryOcr: () => {
-                    void client
-                      .retryOcr(projectId, row.id, row.currentVersion!.id)
-                      .then(invalidate);
-                  },
-                  onRetryPreview: () => {
-                    void client
-                      .retryPreview(projectId, row.id, row.currentVersion!.id)
-                      .then(invalidate);
-                  },
-                }) ?? (
-                  <DocumentStatus
-                    status={row.currentVersion.status}
-                    stage={row.currentVersion.stage}
-                    reasonCode={row.currentVersion.reasonCode}
-                    {...(row.currentVersion.status === 'ready' &&
-                    row.currentVersion.lowTextPages.length > 0
-                      ? {
-                          note: `No text on ${row.currentVersion.lowTextPages.length} ${
-                            row.currentVersion.lowTextPages.length === 1
-                              ? 'page'
-                              : 'pages'
-                          }`,
-                        }
-                      : {})}
-                  />
-                ))
-              : undefined,
-            trailing: canMutate ? (
-              <RowMenu
-                items={menuItems(row)}
-                label={`Actions for ${row.displayName}`}
-              />
-            ) : undefined,
-          })}
+          mobileRow={(row) => {
+            if (row.type === 'folder')
+              return {
+                lead: (
+                  <span className="bg-lexon-tint/70 text-lexon-red-text flex size-8 shrink-0 items-center justify-center rounded-full">
+                    <FolderIcon className="size-3.5" aria-hidden />
+                  </span>
+                ),
+                title: <span className="font-medium">{row.folder.name}</span>,
+                sub: `${row.folder.directDocumentCount} direct documents`,
+                ...(canMutate
+                  ? {
+                      trailing: (
+                        <RowMenu
+                          items={[
+                            {
+                              label: 'Delete folder',
+                              icon: TrashIcon,
+                              destructive: true,
+                              onSelect: () => setDeletingFolder(row.folder),
+                            },
+                          ]}
+                          label={`Actions for ${row.folder.name}`}
+                        />
+                      ),
+                    }
+                  : {}),
+              };
+            const document = row.document;
+            const version = document.currentVersion;
+            return {
+              lead: (
+                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+                  <FileIcon className="size-3.5" aria-hidden />
+                </span>
+              ),
+              title: (
+                <span className="font-medium">{document.displayName}</span>
+              ),
+              ...(version
+                ? {
+                    sub: `${mediaLabel(version.mediaType)} · ${formatSize(version.sizeBytes)}`,
+                    meta: `${document.uploadedByName ?? 'Former member'} · ${formatUploaded(version.createdAt)} · v${version.versionNumber}`,
+                    badge: enrichmentStatus({
+                      version,
+                      canMutate,
+                      onRetryOcr: () => {
+                        void client
+                          .retryOcr(projectId, document.id, version.id)
+                          .then(invalidate);
+                      },
+                      onRetryPreview: () => {
+                        void client
+                          .retryPreview(projectId, document.id, version.id)
+                          .then(invalidate);
+                      },
+                    }) ?? (
+                      <DocumentStatus
+                        status={version.status}
+                        stage={version.stage}
+                        reasonCode={version.reasonCode}
+                        {...(version.status === 'ready' &&
+                        version.lowTextPages.length > 0
+                          ? {
+                              note: `No text on ${version.lowTextPages.length} ${
+                                version.lowTextPages.length === 1
+                                  ? 'page'
+                                  : 'pages'
+                              }`,
+                            }
+                          : {})}
+                      />
+                    ),
+                  }
+                : {}),
+              ...(canMutate
+                ? {
+                    trailing: (
+                      <RowMenu
+                        items={menuItems(document)}
+                        label={`Actions for ${document.displayName}`}
+                      />
+                    ),
+                  }
+                : {}),
+            };
+          }}
         />
       )}
       <FloatingActionBar
@@ -473,7 +740,7 @@ export const DocumentsCard: FC<{
         onOpenChange={setMoveOpen}
         items={moveItems([...selectedIds])}
         containerLabel="Matter documents"
-        currentFolderId={undefined}
+        currentFolderId={currentFolderId ?? null}
         loadLevel={(folderId, signal) =>
           client.folderTree(
             projectId,
@@ -534,39 +801,52 @@ export const DocumentsCard: FC<{
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        title="Delete this document?"
-        description={
-          deleting
-            ? `“${deleting.displayName}” and all its versions will be permanently deleted. This cannot be undone.`
-            : ''
-        }
-        confirmLabel="Delete document"
-        icon={TrashIcon}
-        destructive
-        pending={deletePending}
-        onConfirm={() => {
-          if (!deleting) return;
-          setDeletePending(true);
-          void client
-            .delete(projectId, deleting.id)
-            .then(() => {
-              setDeleting(null);
-              invalidate();
-            })
-            .finally(() => setDeletePending(false));
-        }}
-      />
+      {deleting ? (
+        <DocumentsDeleteDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+          documents={[{ id: deleting.id, name: deleting.displayName }]}
+          deleteDocuments={async (ids, signal) => {
+            if (typeof client.deleteDocuments === 'function')
+              return client.deleteDocuments(projectId, { ids }, signal);
+            await client.delete(projectId, ids[0]!);
+            return { succeeded: ids, refused: [] };
+          }}
+          onDeleted={() => {
+            setDeleting(null);
+            invalidate();
+          }}
+        />
+      ) : null}
+      {deletingFolder ? (
+        <FolderDeleteDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeletingFolder(null);
+          }}
+          folderName={deletingFolder.name}
+          loadCounts={(signal) =>
+            client.folderDeleteCounts(projectId, deletingFolder.id, signal)
+          }
+          deleteFolder={(counts, signal) =>
+            client.deleteFolder(projectId, deletingFolder.id, counts, signal)
+          }
+          onDeleted={() => {
+            setDeletingFolder(null);
+            if (currentFolderId === deletingFolder.id)
+              setCurrentFolderId(undefined);
+            invalidate();
+          }}
+        />
+      ) : null}
       <UploadDialog
         client={client}
         projectId={projectId}
         open={uploadOpen}
         onOpenChange={setUploadOpen}
-        documents={rows.map((row) => ({
+        documents={documentRows.map((row) => ({
           id: row.id,
           displayName: row.displayName,
           ...(row.currentVersion

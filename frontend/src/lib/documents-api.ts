@@ -74,6 +74,27 @@ export interface DocumentsApi {
     input: contracts.MoveInput,
     signal?: AbortSignal,
   ): Promise<contracts.MoveResult>;
+  moveFolders(
+    projectId: string,
+    input: contracts.MoveInput,
+    signal?: AbortSignal,
+  ): Promise<contracts.MoveResult>;
+  folderDeleteCounts(
+    projectId: string,
+    folderId: string,
+    signal?: AbortSignal,
+  ): Promise<contracts.FolderDeleteCounts>;
+  deleteFolder(
+    projectId: string,
+    folderId: string,
+    input: contracts.FolderDeleteInput,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  deleteDocuments(
+    projectId: string,
+    input: contracts.DocumentsBulkDeleteInput,
+    signal?: AbortSignal,
+  ): Promise<contracts.BulkDeleteResult>;
   createUploadSession(
     projectId: string,
     input: contracts.DocumentUploadSessionCreateInput,
@@ -252,6 +273,38 @@ export function createDocumentsClient(
         contracts.MoveResultSchema,
         'POST',
         contracts.MoveInputSchema.parse(input),
+        { ...(signal === undefined ? {} : { signal }) },
+      ),
+    moveFolders: (projectId, input, signal) =>
+      call(
+        `/projects/${id(projectId)}/folders/move`,
+        contracts.MoveResultSchema,
+        'POST',
+        contracts.MoveInputSchema.parse(input),
+        { ...(signal === undefined ? {} : { signal }) },
+      ),
+    folderDeleteCounts: (projectId, folderId, signal) =>
+      call(
+        `/projects/${id(projectId)}/folders/${id(folderId)}/delete-counts`,
+        contracts.FolderDeleteCountsSchema,
+        'GET',
+        undefined,
+        { ...(signal === undefined ? {} : { signal }) },
+      ),
+    deleteFolder: (projectId, folderId, input, signal) =>
+      call(
+        `/projects/${id(projectId)}/folders/${id(folderId)}`,
+        null,
+        'DELETE',
+        contracts.FolderDeleteInputSchema.parse(input),
+        { ...(signal === undefined ? {} : { signal }) },
+      ),
+    deleteDocuments: (projectId, input, signal) =>
+      call(
+        `/projects/${id(projectId)}/documents/delete`,
+        contracts.BulkDeleteResultSchema,
+        'POST',
+        contracts.DocumentsBulkDeleteInputSchema.parse(input),
         { ...(signal === undefined ? {} : { signal }) },
       ),
     createUploadSession: (projectId, input) =>

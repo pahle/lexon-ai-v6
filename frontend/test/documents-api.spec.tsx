@@ -305,3 +305,51 @@ it('maps error responses to typed client errors with the status', async () => {
     status: 403,
   });
 });
+
+it('reads exact matter folder delete counts, confirms cascade delete, bulk-deletes documents, and moves folders', async () => {
+  const folderId = '66666666-6666-4666-8666-666666666667';
+  const targetFolderId = '66666666-6666-4666-8666-666666666666';
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    const method = init?.method ?? 'GET';
+    if (method === 'DELETE') return new Response(null, { status: 204 });
+    if (url.endsWith('/delete-counts'))
+      return json({ folderCount: 2, documentCount: 7 });
+    return json({ succeeded: [documentId], refused: [] });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const counts = await client.folderDeleteCounts(projectId, folderId);
+  await client.deleteFolder(projectId, folderId, counts);
+  await client.deleteDocuments(projectId, { ids: [documentId] });
+  await client.moveFolders(projectId, {
+    ids: [folderId],
+    targetFolderId,
+  });
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/folders/${folderId}/delete-counts`,
+      method: 'GET',
+      body: null,
+    },
+    {
+      url: `/api/projects/${projectId}/folders/${folderId}`,
+      method: 'DELETE',
+      body: { folderCount: 2, documentCount: 7 },
+    },
+    {
+      url: `/api/projects/${projectId}/documents/delete`,
+      method: 'POST',
+      body: { ids: [documentId] },
+    },
+    {
+      url: `/api/projects/${projectId}/folders/move`,
+      method: 'POST',
+      body: { ids: [folderId], targetFolderId },
+    },
+  ]);
+});

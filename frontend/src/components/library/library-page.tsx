@@ -13,6 +13,7 @@ import {
   LockIcon,
   MoveIcon,
   PenLineIcon,
+  TrashIcon,
   XIcon,
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -41,6 +42,11 @@ import {
   enrichmentStatus,
 } from '@/components/matters/documents/document-status';
 import { CopyMatterDialog } from '@/components/library/copy-matter-dialog';
+import { PresetCatalog } from '@/components/library/preset-catalog';
+import {
+  DocumentsDeleteDialog,
+  FolderDeleteDialog,
+} from '@/components/folders/delete-dialogs';
 import {
   MoveToDialog,
   moveReason,
@@ -306,6 +312,13 @@ export function LibraryPage({
   );
   const [moveOpen, setMoveOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(
+    () => searchParams.get('catalog') === 'presets',
+  );
+  const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
+  const [deletingDocuments, setDeletingDocuments] = useState<
+    { id: string; name: string }[] | null
+  >(null);
   const [selectCapNotice, setSelectCapNotice] = useState(false);
   const [draggingIds, setDraggingIds] = useState<readonly string[]>([]);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -490,6 +503,9 @@ export function LibraryPage({
   const selectedDocuments = selectedItems.filter(
     (item) => item.type === 'document',
   );
+  const selectedFoldersCount = selectedItems.filter(
+    (item) => item.type === 'folder',
+  ).length;
 
   const executeMove = async (
     targetFolderId: string | null,
@@ -713,6 +729,31 @@ export function LibraryPage({
                 onSelect: () =>
                   setEditor({ mode: 'rename', folder: row.folder }),
               },
+              {
+                label: 'Delete folder',
+                icon: TrashIcon,
+                destructive: true,
+                separatorBefore: true,
+                onSelect: () => setDeletingFolder(row.folder),
+              },
+            ]}
+          />
+        ) : row.type === 'document' && canManage ? (
+          <RowMenu
+            label={`Actions for ${row.document.displayName}`}
+            items={[
+              {
+                label: 'Delete document',
+                icon: TrashIcon,
+                destructive: true,
+                onSelect: () =>
+                  setDeletingDocuments([
+                    {
+                      id: row.document.id,
+                      name: row.document.displayName,
+                    },
+                  ]),
+              },
             ]}
           />
         ) : null,
@@ -910,18 +951,40 @@ export function LibraryPage({
               )}
             </nav>
           </div>
-          {canManage ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setEditor({ mode: 'create' })}
-              disabled={searching || editor !== null}
-            >
-              <FolderPlusIcon aria-hidden="true" />
-              New folder
-            </Button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {kind === 'templates' && !catalogOpen ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setCatalogOpen(true)}
+              >
+                Preset catalog
+              </Button>
+            ) : null}
+            {catalogOpen ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setCatalogOpen(false)}
+              >
+                Back to Templates
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditor({ mode: 'create' })}
+                disabled={searching || editor !== null || catalogOpen}
+              >
+                <FolderPlusIcon aria-hidden="true" />
+                New folder
+              </Button>
+            ) : null}
+          </div>
         </div>
         {notice === 'folder_not_found' ? (
           <div
@@ -931,189 +994,206 @@ export function LibraryPage({
             That folder is no longer available. Showing the collection root.
           </div>
         ) : null}
-        <DataToolbar
-          query={query}
-          onQuery={(next) => updateUrl({ query: next })}
-          onReset={resetFilters}
-          hasFilters={type !== undefined}
-          placeholder={`Search ${kind}`}
-          facets={
-            <FacetFilter
-              label="Type"
-              options={[
-                { value: 'pdf', label: 'PDF' },
-                { value: 'word', label: 'Word' },
-                { value: 'image', label: 'Images' },
-              ]}
-              selected={type ? [type] : []}
-              onChange={(selected) =>
-                updateUrl({
-                  type:
-                    (selected.at(-1) as LibraryFileType | undefined) ?? null,
-                })
+        {catalogOpen ? (
+          <PresetCatalog
+            client={client}
+            canImportFirm={orgRole === 'owner' || orgRole === 'admin'}
+            mattersClient={mattersClient}
+            documentsClient={documentsClient}
+            onImported={invalidate}
+          />
+        ) : (
+          <>
+            <DataToolbar
+              query={query}
+              onQuery={(next) => updateUrl({ query: next })}
+              onReset={resetFilters}
+              hasFilters={type !== undefined}
+              placeholder={`Search ${kind}`}
+              facets={
+                <FacetFilter
+                  label="Type"
+                  options={[
+                    { value: 'pdf', label: 'PDF' },
+                    { value: 'word', label: 'Word' },
+                    { value: 'image', label: 'Images' },
+                  ]}
+                  selected={type ? [type] : []}
+                  onChange={(selected) =>
+                    updateUrl({
+                      type:
+                        (selected.at(-1) as LibraryFileType | undefined) ??
+                        null,
+                    })
+                  }
+                />
               }
             />
-          }
-        />
-        {searching ? (
-          <div className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5">
-            Flat results across all folders.
-          </div>
-        ) : null}
-        {selectCapNotice ? (
-          <div
-            role="status"
-            className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
-          >
-            Only the first 100 matching documents are selected (server cap).
-          </div>
-        ) : null}
-        {moveStatus ? (
-          <div
-            role="status"
-            className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
-          >
-            <div>{moveStatus}</div>
-            {moveRefusals.length ? (
-              <ul className="mt-1 flex flex-col gap-0.5">
-                {moveRefusals.map((refusal) => (
-                  <li key={refusal}>{refusal}</li>
-                ))}
-              </ul>
+            {searching ? (
+              <div className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5">
+                Flat results across all folders.
+              </div>
             ) : null}
-          </div>
-        ) : null}
-        {draggingIds.length ? (
-          <div className="bg-foreground text-background pointer-events-none absolute top-32 right-5 z-10 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg">
-            {draggingIds.length} items — release to move
-          </div>
-        ) : null}
-        {state === 'ready' ? (
-          <DataTable
-            columns={columns}
-            rows={rows}
-            getRowId={(row) => row.id}
-            onOpen={(row) => {
-              if (row.type === 'folder') openFolder(row.folder);
-            }}
-            isOpenable={(row) => row.type === 'folder'}
-            openLabel={(row) =>
-              row.type === 'folder' ? `Open ${row.folder.name}` : 'Open row'
-            }
-            selection={{ selectedIds, onSelectedIdsChange: setSelectedIds }}
-            rowLabel={(row) =>
-              row.type === 'folder'
-                ? `Select folder ${row.folder.name}`
-                : row.type === 'document'
-                  ? `Select ${row.document.displayName}`
-                  : 'Select row'
-            }
-            rowAttributes={(row) => ({
-              'data-library-row': row.type === 'editor' ? 'editor' : row.type,
-              'data-row-id': row.id,
-            })}
-            rowClassName={(row) =>
-              cn(
-                row.type === 'folder'
-                  ? 'bg-muted/45'
-                  : row.type === 'editor'
-                    ? 'bg-lexon-tint/35'
-                    : undefined,
-                draggingIds.includes(row.id) && 'opacity-60',
-                dropTarget === row.id &&
-                  'bg-lexon-tint/55 shadow-[inset_3px_0_0_var(--color-lexon-red-text)]',
-              )
-            }
-            rowDnd={(row) => {
-              if (row.type === 'editor') return undefined;
-              return {
-                draggable: canManage,
-                onDragStart: (event) => startDrag(row, event),
-                onDragEnd: endDrag,
-                ...(row.type === 'folder'
-                  ? dropHandlers(row.id, row.folder.id)
-                  : {}),
-              };
-            }}
-            sort={{ key: 'uploaded', direction: 'descending' }}
-            mobileRow={(row) => ({
-              lead:
-                row.type === 'editor' || row.type === 'folder' ? (
-                  <RowIcon folder tint />
-                ) : (
-                  <RowIcon />
-                ),
-              title: columns[0]!.cell(row),
-              meta:
-                row.type === 'folder'
-                  ? plural(row.folder.directDocumentCount, 'direct document')
-                  : undefined,
-              trailing: columns[columns.length - 1]!.cell(row),
-            })}
-          />
-        ) : state === 'empty' || state === 'no-results' ? (
-          <>
-            <DataTable
-              columns={columns}
-              rows={[]}
-              getRowId={(row) => row.id}
-              sort={{ key: 'uploaded', direction: 'descending' }}
-            />
-            <DataStates
-              status={state}
-              pageSize={5}
-              onRetry={() => void active.refetch()}
-              onReset={resetFilters}
-              query={query}
-              thing={kind}
-              emptyTitle="This folder is empty"
-              emptyIcon={FolderIcon}
-              emptyText="Add documents or create folders to organize this collection."
-              emptyAction={
-                canManage && !searching ? (
+            {selectCapNotice ? (
+              <div
+                role="status"
+                className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
+              >
+                Only the first 100 matching documents are selected (server cap).
+              </div>
+            ) : null}
+            {moveStatus ? (
+              <div
+                role="status"
+                className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
+              >
+                <div>{moveStatus}</div>
+                {moveRefusals.length ? (
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {moveRefusals.map((refusal) => (
+                      <li key={refusal}>{refusal}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+            {draggingIds.length ? (
+              <div className="bg-foreground text-background pointer-events-none absolute top-32 right-5 z-10 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg">
+                {draggingIds.length} items — release to move
+              </div>
+            ) : null}
+            {state === 'ready' ? (
+              <DataTable
+                columns={columns}
+                rows={rows}
+                getRowId={(row) => row.id}
+                onOpen={(row) => {
+                  if (row.type === 'folder') openFolder(row.folder);
+                }}
+                isOpenable={(row) => row.type === 'folder'}
+                openLabel={(row) =>
+                  row.type === 'folder' ? `Open ${row.folder.name}` : 'Open row'
+                }
+                selection={{ selectedIds, onSelectedIdsChange: setSelectedIds }}
+                rowLabel={(row) =>
+                  row.type === 'folder'
+                    ? `Select folder ${row.folder.name}`
+                    : row.type === 'document'
+                      ? `Select ${row.document.displayName}`
+                      : 'Select row'
+                }
+                rowAttributes={(row) => ({
+                  'data-library-row':
+                    row.type === 'editor' ? 'editor' : row.type,
+                  'data-row-id': row.id,
+                })}
+                rowClassName={(row) =>
+                  cn(
+                    row.type === 'folder'
+                      ? 'bg-muted/45'
+                      : row.type === 'editor'
+                        ? 'bg-lexon-tint/35'
+                        : undefined,
+                    draggingIds.includes(row.id) && 'opacity-60',
+                    dropTarget === row.id &&
+                      'bg-lexon-tint/55 shadow-[inset_3px_0_0_var(--color-lexon-red-text)]',
+                  )
+                }
+                rowDnd={(row) => {
+                  if (row.type === 'editor') return undefined;
+                  return {
+                    draggable: canManage,
+                    onDragStart: (event) => startDrag(row, event),
+                    onDragEnd: endDrag,
+                    ...(row.type === 'folder'
+                      ? dropHandlers(row.id, row.folder.id)
+                      : {}),
+                  };
+                }}
+                sort={{ key: 'uploaded', direction: 'descending' }}
+                mobileRow={(row) => ({
+                  lead:
+                    row.type === 'editor' || row.type === 'folder' ? (
+                      <RowIcon folder tint />
+                    ) : (
+                      <RowIcon />
+                    ),
+                  title: columns[0]!.cell(row),
+                  meta:
+                    row.type === 'folder'
+                      ? plural(
+                          row.folder.directDocumentCount,
+                          'direct document',
+                        )
+                      : undefined,
+                  trailing: columns[columns.length - 1]!.cell(row),
+                })}
+              />
+            ) : state === 'empty' || state === 'no-results' ? (
+              <>
+                <DataTable
+                  columns={columns}
+                  rows={[]}
+                  getRowId={(row) => row.id}
+                  sort={{ key: 'uploaded', direction: 'descending' }}
+                />
+                <DataStates
+                  status={state}
+                  pageSize={5}
+                  onRetry={() => void active.refetch()}
+                  onReset={resetFilters}
+                  query={query}
+                  thing={kind}
+                  emptyTitle="This folder is empty"
+                  emptyIcon={FolderIcon}
+                  emptyText="Add documents or create folders to organize this collection."
+                  emptyAction={
+                    canManage && !searching ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setEditor({ mode: 'create' })}
+                      >
+                        <FolderPlusIcon aria-hidden="true" />
+                        New folder
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </>
+            ) : (
+              <DataStates
+                status={state}
+                pageSize={5}
+                onRetry={() => void active.refetch()}
+                onReset={resetFilters}
+                query={query}
+                thing={kind}
+                emptyTitle="This folder is empty"
+                emptyText="Add documents or create folders to organize this collection."
+              />
+            )}
+            {state === 'ready' ? (
+              <div className="border-border flex items-center justify-between border-t px-4 py-2.5 md:px-5">
+                <MutedCell>{summary}</MutedCell>
+                {active.hasNextPage ? (
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setEditor({ mode: 'create' })}
+                    size="sm"
+                    disabled={active.isFetchingNextPage}
+                    onClick={() => void active.fetchNextPage()}
                   >
-                    <FolderPlusIcon aria-hidden="true" />
-                    New folder
+                    {active.isFetchingNextPage ? (
+                      <Spinner aria-hidden="true" />
+                    ) : null}
+                    {searching ? 'Load more results' : 'Load more documents'}
                   </Button>
-                ) : undefined
-              }
-            />
-          </>
-        ) : (
-          <DataStates
-            status={state}
-            pageSize={5}
-            onRetry={() => void active.refetch()}
-            onReset={resetFilters}
-            query={query}
-            thing={kind}
-            emptyTitle="This folder is empty"
-            emptyText="Add documents or create folders to organize this collection."
-          />
-        )}
-        {state === 'ready' ? (
-          <div className="border-border flex items-center justify-between border-t px-4 py-2.5 md:px-5">
-            <MutedCell>{summary}</MutedCell>
-            {active.hasNextPage ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={active.isFetchingNextPage}
-                onClick={() => void active.fetchNextPage()}
-              >
-                {active.isFetchingNextPage ? (
-                  <Spinner aria-hidden="true" />
                 ) : null}
-                {searching ? 'Load more results' : 'Load more documents'}
-              </Button>
+              </div>
             ) : null}
-          </div>
-        ) : null}
+          </>
+        )}
       </section>
       <FloatingActionBar
         selectedIds={[...selectedIds]}
@@ -1140,6 +1220,21 @@ export function LibraryPage({
                       ids
                         .map((key) => itemsByKey.get(key))
                         .filter((item): item is MoveItem => item !== undefined),
+                    ),
+                },
+              ]
+            : []),
+          ...(canManage && selectedDocuments.length && !selectedFoldersCount
+            ? [
+                {
+                  label: 'Delete',
+                  icon: TrashIcon,
+                  onSelect: () =>
+                    setDeletingDocuments(
+                      selectedDocuments.map((item) => ({
+                        id: item.id,
+                        name: item.name,
+                      })),
                     ),
                 },
               ]
@@ -1192,6 +1287,54 @@ export function LibraryPage({
           libraryClient={client}
           mattersClient={mattersClient}
           documentsClient={documentsClient}
+        />
+      ) : null}
+      {deletingFolder ? (
+        <FolderDeleteDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeletingFolder(null);
+          }}
+          folderName={deletingFolder.name}
+          loadCounts={(signal) =>
+            client.folderDeleteCounts(
+              libraryScope,
+              kind,
+              deletingFolder.id,
+              signal,
+            )
+          }
+          deleteFolder={(counts, signal) =>
+            client.deleteFolder(
+              libraryScope,
+              kind,
+              deletingFolder.id,
+              counts,
+              signal,
+            )
+          }
+          onDeleted={async () => {
+            setDeletingFolder(null);
+            if (folderId === deletingFolder.id) updateUrl({ folder: null });
+            await invalidate();
+          }}
+        />
+      ) : null}
+      {deletingDocuments ? (
+        <DocumentsDeleteDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeletingDocuments(null);
+          }}
+          documents={deletingDocuments}
+          deleteDocuments={(ids, signal) =>
+            client.deleteDocuments(libraryScope, kind, { ids }, signal)
+          }
+          onDeleted={async () => {
+            setDeletingDocuments(null);
+            setSelectedIds(new Set());
+            await invalidate();
+          }}
         />
       ) : null}
     </DataListPage>

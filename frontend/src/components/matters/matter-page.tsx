@@ -85,6 +85,7 @@ export function MatterPage({
   documentsClient: documentsClientProp,
   orgRole,
   teamWorkspace = true,
+  initialFolderId,
 }: {
   client: MattersApi;
   scope: ChatQueryScope;
@@ -93,6 +94,7 @@ export function MatterPage({
   documentsClient?: DocumentsApi;
   orgRole?: OrgRole;
   teamWorkspace?: boolean;
+  initialFolderId?: string | undefined;
 }) {
   const router = useRouter();
   const documentsClient = useMemo(
@@ -291,6 +293,14 @@ export function MatterPage({
         projectId={projectId}
         access={detail.myRole}
         userId={scope.userId}
+        initialFolderId={initialFolderId}
+        onFolderChange={(folderId) =>
+          router.replace(
+            folderId
+              ? `/matters/${projectId}?folder=${encodeURIComponent(folderId)}`
+              : `/matters/${projectId}`,
+          )
+        }
       />
       <MembersDialog
         client={client}

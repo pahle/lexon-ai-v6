@@ -31,7 +31,17 @@ const OCR_IN_FLIGHT: ReadonlySet<string> = new Set([
   'running',
 ]);
 
-function hasNonTerminalRow(page: DocumentPage | null): boolean {
+function hasNonTerminalRow(
+  page: {
+    items: Array<{
+      currentVersion: {
+        status: DocumentVersionStatus;
+        ocrState: string;
+        previewState: string;
+      } | null;
+    }>;
+  } | null,
+): boolean {
   if (!page) return false;
   return page.items.some((item) => {
     const version = item.currentVersion;
@@ -54,6 +64,7 @@ export interface DocumentPolling {
 export function useDocumentPolling(
   client: DocumentsApi,
   projectId: string,
+  enabled = true,
 ): DocumentPolling {
   const [page, setPage] = useState<DocumentPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +83,10 @@ export function useDocumentPolling(
 
   const fetchOnce = useCallback(
     async (dropEtag: boolean) => {
+      if (!enabled) {
+        setLoading(false);
+        return;
+      }
       if (dropEtag) etagRef.current = null;
       try {
         const result = await client.list(
@@ -91,7 +106,7 @@ export function useDocumentPolling(
         if (aliveRef.current) setLoading(false);
       }
     },
-    [client, projectId],
+    [client, projectId, enabled],
   );
 
   const scheduleNext = useCallback(() => {
@@ -124,4 +139,94 @@ export function useDocumentPolling(
   }, [fetchOnce, scheduleNext, clearTimer]);
 
   return { page, loading, invalidate };
+}
+
+export interface FolderTreePolling {
+  readonly level: import('@lexon/contracts').FolderTreeLevel | null;
+  readonly loading: boolean;
+  readonly invalidate: () => void;
+}
+
+/** Polls one matter folder level while any visible document is nonterminal.
+ * Folder-tree responses do not yet carry the list endpoint's weak ETag, so
+ * correctness deliberately wins here: this hook refetches the level on the
+ * same 2s→10s cadence instead of inventing a backend protocol. */
+export function useFolderTreePolling(
+  client: DocumentsApi,
+  projectId: string,
+  folderId: string | undefined,
+  enabled = true,
+): FolderTreePolling {
+  const [level, setLevel] = useState<
+    import('@lexon/contracts').FolderTreeLevel | null
+  >(null);
+  const [loading, setLoading] = useState(true);
+  const levelRef = useRef<import('@lexon/contracts').FolderTreeLevel | null>(
+    null,
+  );
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalRef = useRef(INITIAL_INTERVAL_MS);
+  const aliveRef = useRef(true);
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+  const fetchOnce = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const result = await client.folderTree(
+        projectId,
+        {
+          ...(folderId ? { folderId } : {}),
+          sort: 'uploaded',
+          limit: 50,
+        },
+        new AbortController().signal,
+      );
+      if (!aliveRef.current) return;
+      levelRef.current = result;
+      setLevel(result);
+    } catch {
+      // Keep the last level; the next tick retries.
+    } finally {
+      if (aliveRef.current) setLoading(false);
+    }
+  }, [client, projectId, folderId, enabled]);
+  const scheduleNext = useCallback(() => {
+    if (!aliveRef.current || !enabled) return;
+    const documents = levelRef.current?.documents ?? null;
+    if (!hasNonTerminalRow(documents)) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      intervalRef.current = Math.min(
+        MAX_INTERVAL_MS,
+        Math.round(intervalRef.current * BACKOFF_FACTOR),
+      );
+      void fetchOnce().then(scheduleNext);
+    }, intervalRef.current);
+  }, [fetchOnce, enabled]);
+  useEffect(() => {
+    aliveRef.current = true;
+    levelRef.current = null;
+    setLevel(null);
+    setLoading(true);
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    void fetchOnce().then(scheduleNext);
+    return () => {
+      aliveRef.current = false;
+      clearTimer();
+    };
+  }, [fetchOnce, scheduleNext, clearTimer]);
+  const invalidate = useCallback(() => {
+    if (!aliveRef.current) return;
+    clearTimer();
+    intervalRef.current = INITIAL_INTERVAL_MS;
+    void fetchOnce().then(scheduleNext);
+  }, [fetchOnce, scheduleNext, clearTimer]);
+  return { level, loading, invalidate };
 }

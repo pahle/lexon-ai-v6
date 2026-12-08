@@ -31,7 +31,6 @@ export interface FolderDocumentRow {
   folderId: string | null;
   uploadedByUserId: string;
   displayName: string;
-  currentVersionId: string | null;
   versionCount: number;
   createdAt: string;
   updatedAt: string;
@@ -293,13 +292,12 @@ export class FolderRepository {
       folder_id: string | null;
       uploaded_by_user_id: string;
       display_name: string;
-      current_version_id: string | null;
       version_count: number;
       created_at: Date;
       updated_at: Date;
     }>(
       `SELECT d.id,d.project_id,d.library_scope,d.library_kind,d.library_owner_user_id,
-              d.folder_id,d.uploaded_by_user_id,d.display_name,d.current_version_id,
+              d.folder_id,d.uploaded_by_user_id,d.display_name,
               d.version_count,d.created_at,d.updated_at
        FROM app.documents d
        WHERE d.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
@@ -318,13 +316,16 @@ export class FolderRepository {
       folderId: row.folder_id,
       uploadedByUserId: row.uploaded_by_user_id,
       displayName: row.display_name,
-      currentVersionId: row.current_version_id,
       versionCount: row.version_count,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
     }));
   }
 
+  /** Batch-fetch the LATEST version per document. documents.current_version_id
+   * is the ready activation pointer, so joining it here hides every scanning,
+   * converting, extracting, or failed first version and the browser stops
+   * polling before the pipeline can ever become visible. */
   async currentVersions(
     tx: TenantSession,
     documentIds: readonly string[],
@@ -356,16 +357,17 @@ export class FolderRepository {
       processed_at: Date | null;
       created_by_user_id: string;
     }>(
-      `SELECT v.document_id,v.id,v.version_number,v.status,v.stage,v.reason_code,
+      `SELECT DISTINCT ON (v.document_id)
+              v.document_id,v.id,v.version_number,v.status,v.stage,v.reason_code,
               v.media_type,v.size_bytes,v.original_file_name,v.ocr_state,
               v.ocr_pages_done,v.ocr_pages_total,v.ocr_page_limit_total,
               v.preview_state,v.page_count,v.low_text_pages,v.language,
               v.processing_attempts,v.created_at,v.activated_at,v.processed_at,
               v.created_by_user_id
        FROM app.document_versions v
-       JOIN app.documents d ON d.org_id=v.org_id AND d.current_version_id=v.id
        WHERE v.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
-         AND v.document_id=ANY($1::uuid[])`,
+         AND v.document_id=ANY($1::uuid[])
+       ORDER BY v.document_id,v.version_number DESC`,
       [[...documentIds]],
     );
     for (const row of result.rows)
