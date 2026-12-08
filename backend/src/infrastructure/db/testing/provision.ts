@@ -455,7 +455,7 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
-export async function revertFolderCascade0075ForUpgradeTest(
+export async function revertFolderCascade0078ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -473,14 +473,14 @@ export async function revertFolderCascade0075ForUpgradeTest(
       ),
     ) as { entries: Array<{ tag: string; when: number }> };
     const migration = journal.entries.find(
-      (entry) => entry.tag === '0075_folder_cascade_delete',
+      (entry) => entry.tag === '0078_folder_cascade_delete',
     );
-    if (!migration) throw new Error('Migration 0075 journal entry missing');
+    if (!migration) throw new Error('Migration 0078 journal entry missing');
     await client.query('BEGIN');
     await client.query(
       'DROP FUNCTION IF EXISTS ops.folder_delete_cascade(uuid,uuid,uuid,integer,integer)',
     );
-    // 0075 granted the migrator execute on the two definer-internal helpers;
+    // 0078 granted the migrator execute on the two definer-internal helpers;
     // rewinding restores the exact 0074 privilege state.
     await client.query(
       'REVOKE EXECUTE ON FUNCTION ops.document_mark_deleted(uuid,uuid,uuid) FROM lexon_migrator',
@@ -488,22 +488,25 @@ export async function revertFolderCascade0075ForUpgradeTest(
     await client.query(
       'REVOKE EXECUTE ON FUNCTION ops.lexon_library_access(uuid,text,text,uuid,uuid) FROM lexon_migrator',
     );
-    // 0075 drops the session folder FK so in-flight sessions survive a
+    // 0078 drops the session folder FK so in-flight sessions survive a
     // cascade; rewinding restores the exact 0074 constraint shape.
     await client.query(
       'ALTER TABLE app.document_upload_sessions ADD CONSTRAINT upload_sessions_folder_fk FOREIGN KEY (org_id,folder_id) REFERENCES app.folders(org_id,id) ON DELETE RESTRICT',
     );
-    // The audit validator loses the folder.deleted.v1 and container-extended
-    // document.deleted.v1 branches by replaying the 0073 definition.
-    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
-      'auth.lexon_validate_audit',
-    ]);
+    // The audit validator is capture-delegate: the canonical name is a
+    // dispatcher and the predecessor definition lives under the pre_0078
+    // name. Rewinding drops the dispatcher and restores the predecessor —
+    // correct in any landing order because the capture is dynamic.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0078(jsonb) RENAME TO lexon_validate_audit',
+    );
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],
     );
     if ((removed.rowCount ?? 0) !== 1)
-      throw new Error('Expected to remove the 0075 migration journal row');
+      throw new Error('Expected to remove the 0078 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -516,8 +519,8 @@ export async function revertFolderCascade0075ForUpgradeTest(
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0075 is newer — rewind newest-first so replay re-applies the whole chain.
-  await revertFolderCascade0075ForUpgradeTest(migratorUrl);
+  // 0078 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertFolderCascade0078ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

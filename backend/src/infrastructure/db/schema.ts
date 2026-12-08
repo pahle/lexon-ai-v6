@@ -822,7 +822,7 @@ export const documentUploadSessions = app.table(
       columns: [table.orgId, table.projectId],
       foreignColumns: [projects.orgId, projects.id],
     }).onDelete('cascade'),
-    // 0075 drops the folder foreign key deliberately: in-flight sessions
+    // 0078 drops the folder foreign key deliberately: in-flight sessions
     // are ephemeral rows that must never block a folder hard-delete. They
     // survive a cascade with the reference dangling, and the completion
     // transaction revalidates folder liveness and refuses.

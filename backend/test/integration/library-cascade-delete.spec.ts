@@ -36,7 +36,7 @@ import { createHash } from 'node:crypto';
 // Migration rewind/replay stays first in file order: CREATE DATABASE TEMPLATE
 // cannot run once the pool-heavy behavioral tests below hold connections.
 test(
-  'migration 0075 rewinds and replays the cascade-delete migration newest-first',
+  'migration 0078 rewinds and replays the cascade-delete migration newest-first',
   { timeout: 240000 },
   async ({ services }) => {
     const cloneName = `lc75_rewind_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -62,9 +62,9 @@ test(
       ) as { entries: Array<{ tag: string; when: number }> };
       expect(
         journal.entries.some(
-          (entry) => entry.tag === '0075_folder_cascade_delete',
+          (entry) => entry.tag === '0078_folder_cascade_delete',
         ),
-        '0075 journal entry must exist',
+        '0078 journal entry must exist',
       ).toBe(true);
       const folderAuditProbe = {
         version: 1,
@@ -83,14 +83,14 @@ test(
       };
       const provision =
         (await import('../../src/infrastructure/db/testing/provision.js')) as typeof import('../../src/infrastructure/db/testing/provision.js') & {
-          revertFolderCascade0075ForUpgradeTest?: (
+          revertFolderCascade0078ForUpgradeTest?: (
             url: string,
           ) => Promise<void>;
         };
-      expect(typeof provision.revertFolderCascade0075ForUpgradeTest).toBe(
+      expect(typeof provision.revertFolderCascade0078ForUpgradeTest).toBe(
         'function',
       );
-      await provision.revertFolderCascade0075ForUpgradeTest!(migratorUrl);
+      await provision.revertFolderCascade0078ForUpgradeTest!(migratorUrl);
       const reverted = await openBackendClient(migratorUrl);
       try {
         const count = (
