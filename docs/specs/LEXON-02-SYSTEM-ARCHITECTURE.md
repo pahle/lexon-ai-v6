@@ -4,7 +4,7 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-ARC-001 |
-| **Version** | 1.9 |
+| **Version** | 1.10 |
 | **Status** | **PROPOSED — for architecture approval** |
 | **Date** | 31 October 2026 |
 | **Supersedes** | v1.6 (31 October 2026) |
@@ -132,7 +132,7 @@ Telemetry paths for the frontend:
 | **Organizations & Workspaces** | User work context, organizations, membership, and workspace settings |
 | **Projects** | Grouping of work (matters), instructions, relations between conversations and documents, and ethical walls |
 | **Chat** | Conversations, messages, AI runs, streaming state, tool approval, interaction history, and **subagents** (child runs delegated from a parent run, with depth limits, token budgets, and permissions that never exceed the parent run) |
-| **Documents** | Upload, metadata, file versions, pipeline status, extraction, OCR, and document lifecycle |
+| **Documents** | Upload, metadata, file versions, pipeline status, extraction, OCR, document lifecycle, folders, and the document Library (personal collections, the shared firm collection, copying into projects) |
 | **Knowledge & Retrieval** | Chunking, keyword index (FTS and trigram), retrieval, context assembly, and citation verification |
 | **Tabular Review** | Row/column-based review, document sources, configuration, cell status, and analysis results |
 | **Editor** | DOCX drafting, document versions, comments, tracked changes, and applying AI suggestions |
@@ -200,7 +200,7 @@ The Frontend and Word add-in have no database role and do not connect to Postgre
   `NULLIF` turns both into NULL, so the comparison is never true and no rows pass. Mandatory test (S6): a query without context returns zero rows without error, on both a fresh connection **and** a reused connection. Policies are kept as simple equality comparisons so they keep using indexes.
 - **Workers and the dispatcher** set the context from the validated job payload. Cross-tenant work (reconciliation, retention, deletion ledger replay) uses narrow, audited `SECURITY DEFINER` functions with a fixed `search_path`, not a role without RLS.
 
-**Ethical wall:** access to a project/matter is based on explicit membership. An organization role does not grant access to project content; in the MVP this is not configurable per organization (F6 decision 1). A per-project deny list, set and lifted only by organization owners and admins, overrides any role, including the project owner's ability to add members (deny-overrides).
+**Ethical wall:** access to a project/matter is based on explicit membership. An organization role does not grant access to project content; in the MVP this is not configurable per organization (F6 decision 1). A per-project deny list, set and lifted only by organization owners and admins, overrides any role, including the project owner's ability to add members (deny-overrides). **Library authorization (F7.2):** a member's personal library is private to them — no organization role grants access — while the shared firm library is readable by every organization member and managed only by owners and admins; copying a library document into a project re-checks the caller's current access to the source and the deny state of the target project at execution time.
 
 The plugin usage in this section is a **design detail of the Better Auth integration**, not a technology decision outside the locked stack.
 
@@ -788,4 +788,5 @@ Architecture changes that affect technology choices, data ownership, or runtime 
 | 1.6 | **Removed from the MVP:**<br>• `pgvector`, `halfvec` columns, the HNSW index, and the two-path vector search strategy<br>• the embedding pipeline (`embedding` status, `ai-embed` queue, OpenRouter embeddings endpoint) and embedding model selection<br>MVP document scale does not need them.<br>**Changed:**<br>• retrieval becomes FTS + trigram with RRF fusion and a full-context path (§4.3)<br>• the document pipeline status ends at `chunking` → `indexed` (§4.2)<br>• S3 and S6(h) criteria adjusted (§10)<br>**Added:** rules for adding vector search later through an explicit stack change (§4.3) |
 | 1.7 | **Added:**<br>• §4.7 AI Run Engine (one run engine with run profiles, context providers, tool providers, and a capability policy)<br>• MVP product capabilities (Workflows and Quick Actions, Playbooks, Memory, Subagents, Web research, personal data export) with their domains and modules (§1, §3.1, §3.4, §3.6, §6.3, §9)<br>• a reference to the Design System<br>**Set:** English as the MVP language (UI, content, reference documents, engineering documents)<br>**Clarified (F0 review):** `evals/` may import the backend only through a public evaluation entry (§3.4)<br>**Added (F1 implementation):** the `lexon_setup` operator role (§3.2)<br>**Set (F1, product owner):** both sign-up paths with an invitation-only switch; hidden personal organization per account; multiple memberships with a server-side active organization; no social login or SSO in the MVP (§1, §3.2)<br>**Changed:** frontend components use shadcn/ui on Base UI (Stack v1.7)<br>**Translated:** the document into English |
 | 1.8 | **Changed (product owner, F6 brief, 2026-11-25):** §3.2 ethical wall: project access is explicit membership only in the MVP (the per-organization setting is deferred); the per-project deny list is set and lifted only by organization owners and admins and cannot be lifted by the project owner |
+| 1.10 | **Added (product owner and brief generator, F7.2 brief, 2026-12-08):** §3.1 Documents domain now covers folders and the document Library; §3.2 library authorization — personal libraries are private to their owner, a shared firm library is readable by all organization members and managed by owners/admins, and copying a library document into a project re-checks current source access and the target's deny state |
 | 1.9 | **Changed (product owner and brief generator, F7.1 brief, 2026-12-06):**<br>• §4.2 OCR and the DOCX preview rendition run as enrichment after `indexed` on the `doc-ocr` and `doc-convert` queues, so documents are usable while they run; `converting` covers images and legacy Word (DOC)<br>• §4.2 OCR v1 languages are English and Indonesian (`OCR_LANGS=eng+ind`)<br>• §10 S3: the OCR criterion covers Indonesian scans |
