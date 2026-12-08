@@ -4,12 +4,9 @@
 -- The zod union in modules/audit/audit-event.ts is the application-side twin
 -- of this validator and must remain in lockstep.
 
--- Folder deletion must not be blocked by historical or in-flight upload
--- sessions, and the reference must survive so completion can distinguish an
--- unbound session from one whose target disappeared. Container/session write
--- validation remains trigger-enforced; completion performs the liveness check.
-ALTER TABLE app.document_upload_sessions DROP CONSTRAINT upload_sessions_folder_fk;
---> statement-breakpoint
+-- The upload_sessions_folder_fk drop is owned by 0078_folder_cascade_delete,
+-- which always precedes this migration in the final ordering; completion
+-- performs the folder-liveness check this file's comment trail describes.
 
 ALTER FUNCTION auth.lexon_validate_audit(jsonb) RENAME TO lexon_validate_audit_pre_0079;
 --> statement-breakpoint

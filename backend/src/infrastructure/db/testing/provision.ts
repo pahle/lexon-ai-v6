@@ -682,12 +682,9 @@ export async function revertUploadDirectoryAudit0079ForUpgradeTest(
     );
     if (!migration) throw new Error('Migration 0079 journal entry missing');
     await client.query('BEGIN');
-    await client.query(
-      'ALTER TABLE app.document_upload_sessions DROP CONSTRAINT IF EXISTS upload_sessions_folder_fk',
-    );
-    await client.query(
-      'ALTER TABLE app.document_upload_sessions ADD CONSTRAINT upload_sessions_folder_fk FOREIGN KEY (org_id,folder_id) REFERENCES app.folders(org_id,id) ON DELETE RESTRICT',
-    );
+    // The folder foreign-key drop is owned by 0078, which is always older in
+    // the final ordering — rewinding 0079 restores the post-0078 state, so the
+    // constraint stays dropped here; 0078's own rewind restores it.
     // Capture-delegate: the canonical name is a dispatcher and the
     // predecessor definition lives under the pre_0079 name. Rewinding drops
     // the dispatcher and restores the predecessor — correct in any landing
