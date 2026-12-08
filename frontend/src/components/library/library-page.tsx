@@ -5,10 +5,13 @@ import {
   Building2Icon,
   CheckIcon,
   ChevronRightIcon,
+  CopyIcon,
   FileIcon,
   FolderIcon,
   FolderPlusIcon,
+  ListChecksIcon,
   LockIcon,
+  MoveIcon,
   PenLineIcon,
   XIcon,
 } from 'lucide-react';
@@ -28,6 +31,7 @@ import {
   DataTable,
   DataToolbar,
   FacetFilter,
+  FloatingActionBar,
   MutedCell,
   RowMenu,
   type DataColumn,
@@ -36,9 +40,18 @@ import {
   DocumentStatus,
   enrichmentStatus,
 } from '@/components/matters/documents/document-status';
+import { CopyMatterDialog } from '@/components/library/copy-matter-dialog';
+import {
+  MoveToDialog,
+  moveReason,
+  type MoveExecutionResult,
+  type MoveItem,
+} from '@/components/folders/move-to-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import type { DocumentsApi } from '@/lib/documents-api';
 import { LibraryClientError, type LibraryApi } from '@/lib/library-api';
+import type { MattersApi } from '@/lib/matters-api';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
@@ -267,6 +280,8 @@ export function LibraryPage({
   organizationName,
   userName,
   orgRole,
+  mattersClient,
+  documentsClient,
 }: {
   client: LibraryApi;
   tenantKey: string;
@@ -276,6 +291,8 @@ export function LibraryPage({
   organizationName: string;
   userName: string;
   orgRole: 'owner' | 'admin' | 'member';
+  mattersClient?: MattersApi | undefined;
+  documentsClient?: DocumentsApi | undefined;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -284,6 +301,16 @@ export function LibraryPage({
   const [editor, setEditor] = useState<
     { mode: 'create' } | { mode: 'rename'; folder: Folder } | null
   >(null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [selectCapNotice, setSelectCapNotice] = useState(false);
+  const [draggingIds, setDraggingIds] = useState<readonly string[]>([]);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [moveStatus, setMoveStatus] = useState<string | null>(null);
+  const [moveRefusals, setMoveRefusals] = useState<string[]>([]);
   const rawFolder = searchParams.get('folder');
   const folderId = rawFolder && uuid.test(rawFolder) ? rawFolder : undefined;
   const query = (searchParams.get('query') ?? '').trim();
@@ -327,6 +354,13 @@ export function LibraryPage({
     router.replace(text ? `${pathname}?${text}` : pathname);
   };
   const openFolder = (folder: Folder) => updateUrl({ folder: folder.id });
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setSelectCapNotice(false);
+    setMoveStatus(null);
+    setMoveRefusals([]);
+  }, [folderId, query, type, libraryScope, kind]);
 
   const tree = useInfiniteQuery({
     queryKey: [
@@ -425,6 +459,150 @@ export function LibraryPage({
           document,
         })),
       ];
+
+  const itemForRow = (row: Row): MoveItem | null => {
+    if (row.type === 'document')
+      return {
+        type: 'document',
+        id: row.document.id,
+        name: row.document.displayName,
+      };
+    if (row.type === 'folder')
+      return { type: 'folder', id: row.folder.id, name: row.folder.name };
+    return null;
+  };
+  const itemKey = (item: Pick<MoveItem, 'type' | 'id'>) =>
+    `${item.type}-${item.id}`;
+  const itemsByKey = new Map(
+    rows.flatMap((row) => {
+      const item = itemForRow(row);
+      return item ? [[row.id, item] as const] : [];
+    }),
+  );
+  const selectedItems = [...selectedIds].map((key) => {
+    const loaded = itemsByKey.get(key);
+    if (loaded) return loaded;
+    const type = key.startsWith('folder-')
+      ? ('folder' as const)
+      : ('document' as const);
+    return { type, id: key.slice(type.length + 1), name: 'Selected item' };
+  });
+  const selectedDocuments = selectedItems.filter(
+    (item) => item.type === 'document',
+  );
+
+  const executeMove = async (
+    targetFolderId: string | null,
+    moving: MoveItem[],
+  ): Promise<MoveExecutionResult> => {
+    const aggregate: MoveExecutionResult = { succeeded: [], refused: [] };
+    for (const type of ['document', 'folder'] as const) {
+      const ids = moving
+        .filter((item) => item.type === type)
+        .map((item) => item.id);
+      for (let start = 0; start < ids.length; start += 100) {
+        const chunk = ids.slice(start, start + 100);
+        if (!chunk.length) continue;
+        const result =
+          type === 'document'
+            ? await client.moveDocuments(libraryScope, kind, {
+                ids: chunk,
+                targetFolderId,
+              })
+            : await client.moveFolders(libraryScope, kind, {
+                ids: chunk,
+                targetFolderId,
+              });
+        aggregate.succeeded.push(
+          ...result.succeeded.map((id) => ({ type, id })),
+        );
+        aggregate.refused.push(
+          ...result.refused.map((refusal) => ({
+            type,
+            id: refusal.id,
+            reason: refusal.reason,
+          })),
+        );
+      }
+    }
+    await invalidate();
+    const refusedKeys = new Set(aggregate.refused.map((item) => itemKey(item)));
+    setSelectedIds(
+      new Set([...selectedIds].filter((key) => refusedKeys.has(key))),
+    );
+    setMoveStatus(
+      `${aggregate.succeeded.length} moved · ${aggregate.refused.length} refused`,
+    );
+    setMoveRefusals(
+      aggregate.refused.map((refusal) => {
+        const item = moving.find(
+          (candidate) =>
+            candidate.id === refusal.id && candidate.type === refusal.type,
+        );
+        return `${item?.name ?? 'Selected item'}: ${moveReason(refusal.reason)}`;
+      }),
+    );
+    return aggregate;
+  };
+
+  const selectAllMatching = async () => {
+    const result = searching
+      ? await client.searchDocuments(libraryScope, kind, {
+          query: query || undefined,
+          type,
+          limit: 100,
+        })
+      : (
+          await client.treeLevel(libraryScope, kind, {
+            ...(folderId ? { folderId } : {}),
+            sort: 'uploaded',
+            limit: 100,
+          })
+        ).documents;
+    const ids = result.items.map((item) => `document-${item.id}`);
+    setSelectedIds((old) => new Set([...old, ...ids]));
+    setSelectCapNotice(result.pageInfo.nextCursor !== null);
+  };
+
+  const dragItemsRef = useRef<MoveItem[]>([]);
+  const startDrag = (row: Row, event: React.DragEvent<HTMLElement>) => {
+    if (!canManage || row.type === 'editor') return;
+    const item = itemForRow(row);
+    if (!item) return;
+    const moving =
+      selectedIds.has(row.id) && selectedItems.length ? selectedItems : [item];
+    dragItemsRef.current = moving;
+    setDraggingIds(moving.map(itemKey));
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(
+      'application/x-lexon-library-items',
+      JSON.stringify(moving.map((entry) => `${entry.type}:${entry.id}`)),
+    );
+    event.dataTransfer.setData('text/plain', `${moving.length} selected items`);
+  };
+  const endDrag = () => {
+    dragItemsRef.current = [];
+    setDraggingIds([]);
+    setDropTarget(null);
+  };
+  const dropHandlers = (targetKey: string, targetFolderId: string | null) => ({
+    onDragOver: (event: React.DragEvent<HTMLElement>) => {
+      if (!canManage || !dragItemsRef.current.length) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      setDropTarget(targetKey);
+    },
+    onDragLeave: () => {
+      setDropTarget((current) => (current === targetKey ? null : current));
+    },
+    onDrop: (event: React.DragEvent<HTMLElement>) => {
+      if (!canManage || !dragItemsRef.current.length) return;
+      event.preventDefault();
+      const moving = dragItemsRef.current;
+      endDrag();
+      void executeMove(targetFolderId, moving);
+    },
+  });
 
   const columns: DataColumn<Row>[] = [
     {
@@ -587,7 +765,7 @@ export function LibraryPage({
       tab={kind}
       onTab={(nextKind) => router.push(`/library/${libraryScope}/${nextKind}`)}
     >
-      <section className="border-border bg-background overflow-hidden rounded-[12px] border">
+      <section className="border-border bg-background relative overflow-hidden rounded-[12px] border">
         <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 md:px-5 md:py-4">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div
@@ -674,7 +852,12 @@ export function LibraryPage({
               <button
                 type="button"
                 onClick={() => updateUrl({ folder: null })}
-                className="hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3"
+                {...dropHandlers('breadcrumb-root', null)}
+                className={cn(
+                  'hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3',
+                  dropTarget === 'breadcrumb-root' &&
+                    'bg-lexon-tint/60 text-lexon-red-text',
+                )}
               >
                 {rootLabel}
               </button>
@@ -711,7 +894,12 @@ export function LibraryPage({
                         <button
                           type="button"
                           onClick={() => updateUrl({ folder: crumb.id })}
-                          className="hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3"
+                          {...dropHandlers(`breadcrumb-${crumb.id}`, crumb.id)}
+                          className={cn(
+                            'hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3',
+                            dropTarget === `breadcrumb-${crumb.id}` &&
+                              'bg-lexon-tint/60 text-lexon-red-text',
+                          )}
                         >
                           {crumb.name}
                         </button>
@@ -772,6 +960,34 @@ export function LibraryPage({
             Flat results across all folders.
           </div>
         ) : null}
+        {selectCapNotice ? (
+          <div
+            role="status"
+            className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
+          >
+            Only the first 100 matching documents are selected (server cap).
+          </div>
+        ) : null}
+        {moveStatus ? (
+          <div
+            role="status"
+            className="border-border text-muted-foreground border-t px-4 py-2 text-[13px] md:px-5"
+          >
+            <div>{moveStatus}</div>
+            {moveRefusals.length ? (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {moveRefusals.map((refusal) => (
+                  <li key={refusal}>{refusal}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+        {draggingIds.length ? (
+          <div className="bg-foreground text-background pointer-events-none absolute top-32 right-5 z-10 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg">
+            {draggingIds.length} items — release to move
+          </div>
+        ) : null}
         {state === 'ready' ? (
           <DataTable
             columns={columns}
@@ -784,16 +1000,41 @@ export function LibraryPage({
             openLabel={(row) =>
               row.type === 'folder' ? `Open ${row.folder.name}` : 'Open row'
             }
+            selection={{ selectedIds, onSelectedIdsChange: setSelectedIds }}
+            rowLabel={(row) =>
+              row.type === 'folder'
+                ? `Select folder ${row.folder.name}`
+                : row.type === 'document'
+                  ? `Select ${row.document.displayName}`
+                  : 'Select row'
+            }
             rowAttributes={(row) => ({
               'data-library-row': row.type === 'editor' ? 'editor' : row.type,
+              'data-row-id': row.id,
             })}
             rowClassName={(row) =>
-              row.type === 'folder'
-                ? 'bg-muted/45'
-                : row.type === 'editor'
-                  ? 'bg-lexon-tint/35'
-                  : undefined
+              cn(
+                row.type === 'folder'
+                  ? 'bg-muted/45'
+                  : row.type === 'editor'
+                    ? 'bg-lexon-tint/35'
+                    : undefined,
+                draggingIds.includes(row.id) && 'opacity-60',
+                dropTarget === row.id &&
+                  'bg-lexon-tint/55 shadow-[inset_3px_0_0_var(--color-lexon-red-text)]',
+              )
             }
+            rowDnd={(row) => {
+              if (row.type === 'editor') return undefined;
+              return {
+                draggable: canManage,
+                onDragStart: (event) => startDrag(row, event),
+                onDragEnd: endDrag,
+                ...(row.type === 'folder'
+                  ? dropHandlers(row.id, row.folder.id)
+                  : {}),
+              };
+            }}
             sort={{ key: 'uploaded', direction: 'descending' }}
             mobileRow={(row) => ({
               lead:
@@ -874,6 +1115,85 @@ export function LibraryPage({
           </div>
         ) : null}
       </section>
+      <FloatingActionBar
+        selectedIds={[...selectedIds]}
+        onClear={() => setSelectedIds(new Set())}
+        actions={[
+          {
+            label: 'Select all matching',
+            icon: ListChecksIcon,
+            onSelect: () => void selectAllMatching(),
+          },
+          ...(canManage
+            ? [
+                {
+                  label: 'Move to…',
+                  icon: MoveIcon,
+                  onSelect: () => setMoveOpen(true),
+                },
+                {
+                  label: 'Remove from folder',
+                  icon: MoveIcon,
+                  onSelect: (ids: string[]) =>
+                    void executeMove(
+                      null,
+                      ids
+                        .map((key) => itemsByKey.get(key))
+                        .filter((item): item is MoveItem => item !== undefined),
+                    ),
+                },
+              ]
+            : []),
+          ...(mattersClient && documentsClient && selectedDocuments.length
+            ? [
+                {
+                  label: 'Copy to matter',
+                  icon: CopyIcon,
+                  onSelect: () => setCopyOpen(true),
+                },
+              ]
+            : []),
+        ]}
+      />
+      <MoveToDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        items={selectedItems}
+        containerLabel={collectionLabel}
+        currentFolderId={folderId ?? null}
+        unavailableFolderIds={
+          new Set(
+            selectedItems
+              .filter((item) => item.type === 'folder')
+              .map((item) => item.id),
+          )
+        }
+        loadLevel={(targetFolderId, signal) =>
+          client.treeLevel(
+            libraryScope,
+            kind,
+            {
+              ...(targetFolderId ? { folderId: targetFolderId } : {}),
+              limit: 100,
+            },
+            signal,
+          )
+        }
+        createFolder={(input) => client.createFolder(libraryScope, kind, input)}
+        onMove={executeMove}
+      />
+      {mattersClient && documentsClient ? (
+        <CopyMatterDialog
+          open={copyOpen}
+          onOpenChange={setCopyOpen}
+          documents={selectedDocuments}
+          libraryScope={libraryScope}
+          kind={kind}
+          libraryClient={client}
+          mattersClient={mattersClient}
+          documentsClient={documentsClient}
+        />
+      ) : null}
     </DataListPage>
   );
 }

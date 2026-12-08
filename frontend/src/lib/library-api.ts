@@ -5,6 +5,10 @@ import {
   FolderTreeLevelSchema,
   LibraryDocumentSearchResultSchema,
   FolderRenameInputSchema,
+  LibraryCopyInputSchema,
+  LibraryCopyResultSchema,
+  MoveInputSchema,
+  MoveResultSchema,
   type FolderCreateInput,
   type Folder,
   type FolderTreeLevel,
@@ -13,6 +17,10 @@ import {
   type LibraryKind,
   type LibraryScope,
   type FolderRenameInput,
+  type LibraryCopyInput,
+  type LibraryCopyResult,
+  type MoveInput,
+  type MoveResult,
 } from '@lexon/contracts';
 import { parseJsonResponse, requestJson } from './request-json';
 
@@ -67,6 +75,24 @@ export type LibraryApi = {
     input?: LibrarySearchInput,
     signal?: AbortSignal,
   ): Promise<LibraryDocumentSearchResult>;
+  moveDocuments(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    input: MoveInput,
+    signal?: AbortSignal,
+  ): Promise<MoveResult>;
+  moveFolders(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    input: MoveInput,
+    signal?: AbortSignal,
+  ): Promise<MoveResult>;
+  copyDocuments(
+    scope: LibraryScope,
+    kind: LibraryKind,
+    input: LibraryCopyInput,
+    signal?: AbortSignal,
+  ): Promise<LibraryCopyResult>;
 };
 
 const invalidResponse = () =>
@@ -180,6 +206,27 @@ export function createLibraryClient({
         }),
         LibraryDocumentSearchResultSchema,
         { signal },
+      );
+    },
+    moveDocuments(scope, kind, input, signal) {
+      return call(
+        `${collection(scope, kind)}/documents/move`,
+        MoveResultSchema,
+        { method: 'POST', body: MoveInputSchema.parse(input), signal },
+      );
+    },
+    moveFolders(scope, kind, input, signal) {
+      return call(`${collection(scope, kind)}/folders/move`, MoveResultSchema, {
+        method: 'POST',
+        body: MoveInputSchema.parse(input),
+        signal,
+      });
+    },
+    copyDocuments(scope, kind, input, signal) {
+      return call(
+        `${collection(scope, kind)}/documents/copy`,
+        LibraryCopyResultSchema,
+        { method: 'POST', body: LibraryCopyInputSchema.parse(input), signal },
       );
     },
   };

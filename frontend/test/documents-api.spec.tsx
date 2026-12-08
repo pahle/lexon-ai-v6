@@ -171,6 +171,67 @@ it('renames, retries, and deletes through the mutation routes', async () => {
   ]);
 });
 
+it('reads matter folder tree levels and creates folders for the move picker', async () => {
+  const folderId = '66666666-6666-4666-8666-666666666666';
+  const level = {
+    folder: null,
+    breadcrumbs: [],
+    folders: [
+      {
+        id: folderId,
+        parentId: null,
+        name: 'Evidence',
+        directDocumentCount: 3,
+        createdByUserId: '77777777-7777-4777-8777-777777777777',
+        createdAt: '2026-12-01T09:00:00.000Z',
+        updatedAt: '2026-12-01T09:00:00.000Z',
+      },
+    ],
+    documents: { items: [], pageInfo: { nextCursor: null } },
+  };
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json(init?.method === 'POST' ? level.folders[0] : level, {
+      status: init?.method === 'POST' ? 201 : 200,
+    });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.folderTree(projectId, { folderId, limit: 100 });
+  await client.createFolder(projectId, { name: 'Evidence' });
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/folders?folderId=${folderId}&limit=100`,
+      method: 'GET',
+      body: null,
+    },
+    {
+      url: `/api/projects/${projectId}/folders`,
+      method: 'POST',
+      body: { name: 'Evidence' },
+    },
+  ]);
+});
+
+it('moves matter documents through the bulk in-container route', async () => {
+  const targetFolderId = '66666666-6666-4666-8666-666666666666';
+  const payload = { ids: [documentId], targetFolderId };
+  const fetch = stubFetch((url, init) => {
+    expect(url).toBe(`/api/projects/${projectId}/documents/move`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual(payload);
+    return json({ succeeded: [documentId], refused: [] });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const result = await client.moveDocuments(projectId, payload);
+  expect(result.succeeded).toEqual([documentId]);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
 it('creates an upload session with validated file manifests', async () => {
   const fetch = stubFetch(() => json(session, { status: 201 }));
   const client = createDocumentsClient({ baseUrl: '/api' });

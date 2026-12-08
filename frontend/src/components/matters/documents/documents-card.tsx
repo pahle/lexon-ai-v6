@@ -10,6 +10,7 @@ import { useState, type FC, type FormEvent } from 'react';
 import {
   DownloadIcon,
   FileIcon,
+  MoveIcon,
   FileTextIcon,
   ExternalLinkIcon,
   PenLineIcon,
@@ -18,6 +19,11 @@ import {
   UploadIcon,
 } from 'lucide-react';
 import type { DocumentSummary } from '@lexon/contracts';
+import {
+  MoveToDialog,
+  type MoveExecutionResult,
+  type MoveItem,
+} from '@/components/folders/move-to-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import {
   ConfirmDialog,
   DataTable,
+  FloatingActionBar,
   DataTableCard,
   RowMenu,
   type DataColumn,
@@ -100,10 +107,39 @@ export const DocumentsCard: FC<{
   const [renameValue, setRenameValue] = useState('');
   const [renamePending, setRenamePending] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const canMutate = access !== 'viewer';
 
   const rows = page?.items ?? [];
+  const moveItems = (ids: readonly string[]): MoveItem[] =>
+    rows
+      .filter((row) => ids.includes(row.id))
+      .map((row) => ({ type: 'document', id: row.id, name: row.displayName }));
+  const executeMove = async (
+    targetFolderId: string | null,
+    moving: MoveItem[],
+  ): Promise<MoveExecutionResult> => {
+    const ids = moving.map((item) => item.id);
+    const result = await client.moveDocuments(projectId, {
+      ids,
+      targetFolderId,
+    });
+    invalidate();
+    if (result.refused.length === 0) setSelectedIds(new Set());
+    else setSelectedIds(new Set(result.refused.map((entry) => entry.id)));
+    return {
+      succeeded: result.succeeded.map((id) => ({ type: 'document', id })),
+      refused: result.refused.map((entry) => ({
+        type: 'document',
+        id: entry.id,
+        reason: entry.reason,
+      })),
+    };
+  };
 
   const menuItems = (row: DocumentSummary): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -356,6 +392,12 @@ export const DocumentsCard: FC<{
           columns={columns}
           rows={rows}
           getRowId={(row) => row.id}
+          {...(canMutate
+            ? {
+                selection: { selectedIds, onSelectedIdsChange: setSelectedIds },
+                rowLabel: (row: DocumentSummary) => `Select ${row.displayName}`,
+              }
+            : {})}
           sort={{ key: 'uploaded', direction: 'descending' }}
           mobileRow={(row) => ({
             lead: (
@@ -411,6 +453,37 @@ export const DocumentsCard: FC<{
           })}
         />
       )}
+      <FloatingActionBar
+        selectedIds={[...selectedIds]}
+        onClear={() => setSelectedIds(new Set())}
+        actions={
+          canMutate
+            ? [
+                {
+                  label: 'Move to…',
+                  icon: MoveIcon,
+                  onSelect: () => setMoveOpen(true),
+                },
+              ]
+            : []
+        }
+      />
+      <MoveToDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        items={moveItems([...selectedIds])}
+        containerLabel="Matter documents"
+        currentFolderId={undefined}
+        loadLevel={(folderId, signal) =>
+          client.folderTree(
+            projectId,
+            { ...(folderId ? { folderId } : {}), limit: 100 },
+            signal,
+          )
+        }
+        createFolder={(input) => client.createFolder(projectId, input)}
+        onMove={executeMove}
+      />
       <Dialog
         open={renaming !== null}
         onOpenChange={(next) => {
