@@ -565,9 +565,15 @@ const documentReason = z.enum([
   'parser_timeout',
   'parser_memory',
   'processing_unavailable',
+  'image_decode_failed',
   'conversion_failed',
   'ocr_failed',
   'preview_failed',
+  'folder_depth_exceeded',
+  'folder_name_collision',
+  'folder_not_found',
+  'move_cross_container',
+  'target_not_accessible',
 ]);
 const documentBase = {
   ...base,

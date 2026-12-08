@@ -380,20 +380,15 @@ export class UploadSessionsService {
             throw conflict();
           if (file.state === 'refused' || file.state === 'cancelled')
             throw conflict();
-          // Folder liveness revalidation (F7.2 must-fix-2): an in-flight
-          // session survives a folder cascade with its reference dangling,
-          // and completion into the deleted folder is a state conflict —
-          // never a document materializing where the user cannot find it.
-          // The placement after the repeat short-circuit is deliberate: a
-          // completed file stays an idempotent replay even when its folder
-          // is gone, because the document already exists.
-          if (session.folderId !== null) {
-            const alive = await this.uploads.folderLockedAlive(
-              tx,
-              session.folderId,
-            );
-            if (!alive) throw conflict();
-          }
+          // Folder liveness is revalidated inside materialization
+          // (F7.2 must-fix-2): an in-flight session survives a folder cascade
+          // with its reference dangling, and completion into the deleted
+          // folder is a terminal refusal (folder_not_found) — never a
+          // document materializing where the user cannot find it. The
+          // materialize-time row lock serializes against a concurrent
+          // cascade. The placement after the repeat short-circuit is
+          // deliberate: a completed file stays an idempotent replay even
+          // when its folder is gone, because the document already exists.
           const key = file.quarantineObjectKey;
           if (!key) throw conflict();
           const auditBase = containerAuditMetadata(container);
