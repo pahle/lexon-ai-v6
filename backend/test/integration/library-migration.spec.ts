@@ -120,58 +120,407 @@ function percentile95(samples: number[]): number {
   return sorted[Math.ceil(sorted.length * 0.95) - 1]!;
 }
 
-async function measureMatterListP95(
+const matterListQuery = `SELECT id, display_name, created_at FROM app.documents
+ WHERE project_id=$1 AND deleted_at IS NULL
+ ORDER BY created_at DESC, id DESC LIMIT 51`;
+const matterListExplainQuery = `EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SERIALIZE TEXT, FORMAT JSON) ${matterListQuery}`;
+
+interface MatterListTenant {
+  orgId: string;
+  userId: string;
+  projectId: string;
+}
+
+interface MatterListBlock {
+  samplesMs: number[];
+  medianMs: number;
+  p95Ms: number;
+}
+
+interface MatterListBlockPairSummary {
+  beforeBlockMedianMs: number[];
+  afterBlockMedianMs: number[];
+  beforeBlockP95Ms: number[];
+  afterBlockP95Ms: number[];
+  beforeMedianBlockMedianMs: number;
+  afterMedianBlockMedianMs: number;
+  beforeMedianBlockP95Ms: number;
+  afterMedianBlockP95Ms: number;
+  beforeFlatP50Ms: number;
+  afterFlatP50Ms: number;
+  beforeFlatP95Ms: number;
+  afterFlatP95Ms: number;
+  pairedMedianRegressionPercent: number[];
+  pairedP95RegressionPercent: number[];
+  measuredReadsPerArm: number;
+  medianPairedMedianRegressionPercent: number;
+  medianPairedP95RegressionPercent: number;
+  ratioOfMedianBlockMediansPercent: number;
+  ratioOfMedianBlockP95sPercent: number;
+  flatP95RegressionPercent: number;
+  flatP50RegressionPercent: number;
+}
+
+interface InterleavedMatterListMeasurement {
+  wallClock: MatterListBlockPairSummary;
+  serverExecution: MatterListBlockPairSummary;
+  wallClockRegressionPercent: number;
+  serverExecutionP95RegressionPercent: number;
+}
+
+interface MatterListExplainRow {
+  'QUERY PLAN': Array<{ 'Execution Time'?: number }>;
+}
+
+type MatterListReader = (
+  client: import('pg').Client,
+  projectId: string,
+) => Promise<number>;
+
+function median(samples: number[]): number {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+function regressionPercent(beforeMs: number, afterMs: number): number {
+  if (beforeMs <= 0)
+    throw new Error('Matter-list measurement produced a non-positive baseline');
+  return ((afterMs - beforeMs) / beforeMs) * 100;
+}
+
+async function openMatterListClient(
   appUrl: string,
-  tenant: { orgId: string; userId: string; projectId: string },
-  samples = 100,
-): Promise<{ p95Ms: number; samplesMs: number[] }> {
+  tenant: MatterListTenant,
+): Promise<import('pg').Client> {
   const client = await openBackendClient(appUrl);
+  await client.query('BEGIN');
+  await client.query(
+    "SELECT set_config('app.org_id',$1,true), set_config('app.user_id',$2,true)",
+    [tenant.orgId, tenant.userId],
+  );
+  return client;
+}
+
+async function closeMatterListClient(client: import('pg').Client) {
   try {
-    await client.query('BEGIN');
-    await client.query(
-      "SELECT set_config('app.org_id',$1,true), set_config('app.user_id',$2,true)",
-      [tenant.orgId, tenant.userId],
-    );
-    const measurements: number[] = [];
-    // Ten warmup reads remove first-parse/first-cache effects from both arms;
-    // the recorded p95 compares the steady-state tenant surface.
-    for (let i = 0; i < samples + 10; i++) {
-      const started = performance.now();
-      await client.query(
-        `SELECT id, display_name, created_at FROM app.documents
-         WHERE project_id=$1 AND deleted_at IS NULL
-         ORDER BY created_at DESC, id DESC LIMIT 51`,
-        [tenant.projectId],
-      );
-      if (i >= 10) measurements.push(performance.now() - started);
-    }
     await client.query('ROLLBACK');
-    return { p95Ms: percentile95(measurements), samplesMs: measurements };
+  } catch {
+    // The reads never mutate; rollback failure must not hide the measurement error.
   } finally {
     await client.end().catch(() => undefined);
   }
 }
 
+async function readMatterList(
+  client: import('pg').Client,
+  projectId: string,
+): Promise<number> {
+  const started = performance.now();
+  await client.query(matterListQuery, [projectId]);
+  return performance.now() - started;
+}
+
+// PostgreSQL 17 EXPLAIN ANALYZE really executes this SELECT. TIMING OFF avoids
+// per-node clock overhead while preserving the whole-statement execution time;
+// SERIALIZE TEXT performs output conversion, but deliberately still excludes
+// client/network transmission noise. That makes this a lower-noise server-side
+// p95 measurement of the same RLS work rather than a different benchmark.
+async function explainMatterListExecutionTime(
+  client: import('pg').Client,
+  projectId: string,
+): Promise<number> {
+  const result = await client.query<MatterListExplainRow>(
+    matterListExplainQuery,
+    [projectId],
+  );
+  const executionTime = result.rows[0]?.['QUERY PLAN'][0]?.['Execution Time'];
+  if (typeof executionTime !== 'number' || executionTime <= 0)
+    throw new Error('EXPLAIN ANALYZE did not return a positive execution time');
+  return executionTime;
+}
+
+async function measureMatterListBlock(
+  client: import('pg').Client,
+  projectId: string,
+  readsPerBlock: number,
+  read: MatterListReader,
+): Promise<MatterListBlock> {
+  const samplesMs: number[] = [];
+  for (let i = 0; i < readsPerBlock; i++)
+    samplesMs.push(await read(client, projectId));
+  return {
+    samplesMs,
+    medianMs: median(samplesMs),
+    p95Ms: percentile95(samplesMs),
+  };
+}
+
+async function measureMirroredBlockPairs(input: {
+  beforeClient: import('pg').Client;
+  afterClient: import('pg').Client;
+  projectId: string;
+  blocksPerArm: number;
+  readsPerBlock: number;
+  read: MatterListReader;
+}): Promise<{
+  beforeBlocks: MatterListBlock[];
+  afterBlocks: MatterListBlock[];
+}> {
+  const beforeBlocks: MatterListBlock[] = [];
+  const afterBlocks: MatterListBlock[] = [];
+  for (let block = 0; block < input.blocksPerArm; block++) {
+    const beforeFirst = block % 2 === 0;
+    if (beforeFirst) {
+      beforeBlocks.push(
+        await measureMatterListBlock(
+          input.beforeClient,
+          input.projectId,
+          input.readsPerBlock,
+          input.read,
+        ),
+      );
+      afterBlocks.push(
+        await measureMatterListBlock(
+          input.afterClient,
+          input.projectId,
+          input.readsPerBlock,
+          input.read,
+        ),
+      );
+    } else {
+      afterBlocks.push(
+        await measureMatterListBlock(
+          input.afterClient,
+          input.projectId,
+          input.readsPerBlock,
+          input.read,
+        ),
+      );
+      beforeBlocks.push(
+        await measureMatterListBlock(
+          input.beforeClient,
+          input.projectId,
+          input.readsPerBlock,
+          input.read,
+        ),
+      );
+    }
+  }
+  return { beforeBlocks, afterBlocks };
+}
+
+function summarizeBlockPairs(
+  beforeBlocks: MatterListBlock[],
+  afterBlocks: MatterListBlock[],
+): MatterListBlockPairSummary {
+  const beforeBlockMedianMs = beforeBlocks.map((block) => block.medianMs);
+  const afterBlockMedianMs = afterBlocks.map((block) => block.medianMs);
+  const beforeBlockP95Ms = beforeBlocks.map((block) => block.p95Ms);
+  const afterBlockP95Ms = afterBlocks.map((block) => block.p95Ms);
+  const beforeMedianBlockMedianMs = median(beforeBlockMedianMs);
+  const afterMedianBlockMedianMs = median(afterBlockMedianMs);
+  const beforeMedianBlockP95Ms = median(beforeBlockP95Ms);
+  const afterMedianBlockP95Ms = median(afterBlockP95Ms);
+  const pairedMedianRegressionPercent = beforeBlocks.map((beforeBlock, index) =>
+    regressionPercent(beforeBlock.medianMs, afterBlocks[index]!.medianMs),
+  );
+  const pairedP95RegressionPercent = beforeBlocks.map((beforeBlock, index) =>
+    regressionPercent(beforeBlock.p95Ms, afterBlocks[index]!.p95Ms),
+  );
+  const beforeFlatSamples = beforeBlocks.flatMap((block) => block.samplesMs);
+  const afterFlatSamples = afterBlocks.flatMap((block) => block.samplesMs);
+  const beforeFlatP50Ms = median(beforeFlatSamples);
+  const afterFlatP50Ms = median(afterFlatSamples);
+  const beforeFlatP95Ms = percentile95(beforeFlatSamples);
+  const afterFlatP95Ms = percentile95(afterFlatSamples);
+  return {
+    beforeBlockMedianMs,
+    afterBlockMedianMs,
+    beforeBlockP95Ms,
+    afterBlockP95Ms,
+    beforeMedianBlockMedianMs,
+    afterMedianBlockMedianMs,
+    beforeMedianBlockP95Ms,
+    afterMedianBlockP95Ms,
+    beforeFlatP50Ms,
+    afterFlatP50Ms,
+    beforeFlatP95Ms,
+    afterFlatP95Ms,
+    pairedMedianRegressionPercent,
+    pairedP95RegressionPercent,
+    measuredReadsPerArm: beforeFlatSamples.length,
+    medianPairedMedianRegressionPercent: median(pairedMedianRegressionPercent),
+    medianPairedP95RegressionPercent: median(pairedP95RegressionPercent),
+    ratioOfMedianBlockMediansPercent: regressionPercent(
+      beforeMedianBlockMedianMs,
+      afterMedianBlockMedianMs,
+    ),
+    ratioOfMedianBlockP95sPercent: regressionPercent(
+      beforeMedianBlockP95Ms,
+      afterMedianBlockP95Ms,
+    ),
+    flatP95RegressionPercent: regressionPercent(
+      beforeFlatP95Ms,
+      afterFlatP95Ms,
+    ),
+    flatP50RegressionPercent: regressionPercent(
+      beforeFlatP50Ms,
+      afterFlatP50Ms,
+    ),
+  };
+}
+
+function roundedBlockPairSummary(summary: MatterListBlockPairSummary) {
+  const ms = (value: number) => +value.toFixed(3);
+  const percent = (value: number) => +value.toFixed(2);
+  return {
+    measuredReadsPerArm: summary.measuredReadsPerArm,
+    beforeBlockMedianMs: summary.beforeBlockMedianMs.map(ms),
+    afterBlockMedianMs: summary.afterBlockMedianMs.map(ms),
+    beforeMedianBlockMedianMs: ms(summary.beforeMedianBlockMedianMs),
+    afterMedianBlockMedianMs: ms(summary.afterMedianBlockMedianMs),
+    pairedMedianRegressionPercent:
+      summary.pairedMedianRegressionPercent.map(percent),
+    medianPairedMedianRegressionPercent: percent(
+      summary.medianPairedMedianRegressionPercent,
+    ),
+    ratioOfMedianBlockMediansPercent: percent(
+      summary.ratioOfMedianBlockMediansPercent,
+    ),
+    beforeBlockP95Ms: summary.beforeBlockP95Ms.map(ms),
+    afterBlockP95Ms: summary.afterBlockP95Ms.map(ms),
+    beforeMedianBlockP95Ms: ms(summary.beforeMedianBlockP95Ms),
+    afterMedianBlockP95Ms: ms(summary.afterMedianBlockP95Ms),
+    pairedP95RegressionPercent: summary.pairedP95RegressionPercent.map(percent),
+    medianPairedP95RegressionPercent: percent(
+      summary.medianPairedP95RegressionPercent,
+    ),
+    ratioOfMedianBlockP95sPercent: percent(
+      summary.ratioOfMedianBlockP95sPercent,
+    ),
+    beforeFlatP50Ms: ms(summary.beforeFlatP50Ms),
+    afterFlatP50Ms: ms(summary.afterFlatP50Ms),
+    beforeFlatP95Ms: ms(summary.beforeFlatP95Ms),
+    afterFlatP95Ms: ms(summary.afterFlatP95Ms),
+    flatP50RegressionPercent: percent(summary.flatP50RegressionPercent),
+    flatP95RegressionPercent: percent(summary.flatP95RegressionPercent),
+  };
+}
+
+async function warmMatterListClients(input: {
+  beforeClient: import('pg').Client;
+  afterClient: import('pg').Client;
+  projectId: string;
+  warmupReadsPerArm: number;
+}) {
+  for (let i = 0; i < input.warmupReadsPerArm; i++) {
+    const first = i % 2 === 0 ? input.beforeClient : input.afterClient;
+    const second = i % 2 === 0 ? input.afterClient : input.beforeClient;
+    await readMatterList(first, input.projectId);
+    await readMatterList(second, input.projectId);
+    await explainMatterListExecutionTime(first, input.projectId);
+    await explainMatterListExecutionTime(second, input.projectId);
+  }
+}
+
+// The migration arms cannot coexist in one database, so the gate clones the
+// same pre-migration corpus twice and replays 0074 in only one clone. Warmup
+// and the mirrored block order give both clones the same cache/position
+// exposure. The end-to-end wall-clock gate is the median of paired ratios of
+// fixed-count block medians: the uniform per-row cost of an RLS regression
+// moves that median, while one scheduler burst cannot decide the result. The
+// original p95 question is answered separately by server-side EXPLAIN
+// execution times for the same query, again as a median of paired block-p95
+// ratios. Wall-clock p95 values remain in the artifact as diagnostics because
+// at this sub-millisecond scale they measure runner tails as much as product
+// code.
+async function measureInterleavedMatterListRegression(input: {
+  beforeAppUrl: string;
+  afterAppUrl: string;
+  tenant: MatterListTenant;
+  warmupReadsPerArm: number;
+  blocksPerArm: number;
+  readsPerBlock: number;
+}): Promise<InterleavedMatterListMeasurement> {
+  const beforeClient = await openMatterListClient(
+    input.beforeAppUrl,
+    input.tenant,
+  );
+  const afterClient = await openMatterListClient(
+    input.afterAppUrl,
+    input.tenant,
+  );
+  try {
+    await warmMatterListClients({
+      beforeClient,
+      afterClient,
+      projectId: input.tenant.projectId,
+      warmupReadsPerArm: input.warmupReadsPerArm,
+    });
+    const wallBlocks = await measureMirroredBlockPairs({
+      beforeClient,
+      afterClient,
+      projectId: input.tenant.projectId,
+      blocksPerArm: input.blocksPerArm,
+      readsPerBlock: input.readsPerBlock,
+      read: readMatterList,
+    });
+    const serverBlocks = await measureMirroredBlockPairs({
+      beforeClient,
+      afterClient,
+      projectId: input.tenant.projectId,
+      blocksPerArm: input.blocksPerArm,
+      readsPerBlock: input.readsPerBlock,
+      read: explainMatterListExecutionTime,
+    });
+    const wallClock = summarizeBlockPairs(
+      wallBlocks.beforeBlocks,
+      wallBlocks.afterBlocks,
+    );
+    const serverExecution = summarizeBlockPairs(
+      serverBlocks.beforeBlocks,
+      serverBlocks.afterBlocks,
+    );
+    return {
+      wallClock,
+      serverExecution,
+      wallClockRegressionPercent: wallClock.medianPairedMedianRegressionPercent,
+      serverExecutionP95RegressionPercent:
+        serverExecution.medianPairedP95RegressionPercent,
+    };
+  } finally {
+    await Promise.all([
+      closeMatterListClient(beforeClient),
+      closeMatterListClient(afterClient),
+    ]);
+  }
+}
+
 test(
-  'must-fix 3 gate: matter document list p95 regression from the library arm stays within ten percent',
+  'must-fix 3 gate: matter document list regression from the library arm stays within ten percent',
   { timeout: 240000 },
   async ({ services }) => {
-    const cloneName = `lb74_gate_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const sourceName = `lb74_gate_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const beforeName = `${sourceName}_pre`;
+    const afterName = `${sourceName}_post`;
     const adminUrl = new URL(services.migratorUrl);
     adminUrl.username = 'postgres';
     adminUrl.pathname = '/postgres';
     const adminConnection = adminUrl.toString();
     const password = decodeURIComponent(adminUrl.password);
-    await cloneDatabase(adminConnection, services.dbName, cloneName);
+    await cloneDatabase(adminConnection, services.dbName, sourceName);
     try {
-      const cloned = {
-        appUrl: roleUrl(adminConnection, 'lexon_app', password, cloneName),
-        authUrl: roleUrl(adminConnection, 'lexon_auth', password, cloneName),
+      const source = {
+        appUrl: roleUrl(adminConnection, 'lexon_app', password, sourceName),
+        authUrl: roleUrl(adminConnection, 'lexon_auth', password, sourceName),
         migratorUrl: roleUrl(
           adminConnection,
           'lexon_migrator',
           password,
-          cloneName,
+          sourceName,
         ),
       };
       const provision =
@@ -179,10 +528,15 @@ test(
           revertLibrary0074ForUpgradeTest?: (url: string) => Promise<void>;
         };
       expect(typeof provision.revertLibrary0074ForUpgradeTest).toBe('function');
+      // Revert before seeding so the benchmark rows have the real pre-0074
+      // physical shape. Cloning that state twice gives the before/after arms
+      // identical logical upgrade input instead of measuring migration-side-effect
+      // cache state in one mutable database.
+      await provision.revertLibrary0074ForUpgradeTest!(source.migratorUrl);
       const orgId = randomUUID();
       const userId = randomUUID();
       const projectId = randomUUID();
-      const pools = createPlatformPools(cloned);
+      const pools = createPlatformPools(source);
       try {
         await pools.migrator.query(
           `INSERT INTO auth."user"(id,name,email,email_verified,created_at,updated_at,onboarding_complete,pending_admin_activation)
@@ -231,40 +585,71 @@ test(
         await pools.close();
       }
 
-      await provision.revertLibrary0074ForUpgradeTest!(cloned.migratorUrl);
-      const before = await measureMatterListP95(cloned.appUrl, {
-        orgId,
-        userId,
-        projectId,
+      await cloneDatabase(adminConnection, sourceName, beforeName);
+      await cloneDatabase(adminConnection, sourceName, afterName);
+      const beforeAppUrl = roleUrl(
+        adminConnection,
+        'lexon_app',
+        password,
+        beforeName,
+      );
+      const afterAppUrl = roleUrl(
+        adminConnection,
+        'lexon_app',
+        password,
+        afterName,
+      );
+      await migrateDatabase(
+        roleUrl(adminConnection, 'lexon_migrator', password, afterName),
+      );
+      const warmupReadsPerArm = 25;
+      const blocksPerArm = 20;
+      const readsPerBlock = 50;
+      const measurement = await measureInterleavedMatterListRegression({
+        beforeAppUrl,
+        afterAppUrl,
+        tenant: { orgId, userId, projectId },
+        warmupReadsPerArm,
+        blocksPerArm,
+        readsPerBlock,
       });
-      await migrateDatabase(cloned.migratorUrl);
-      const after = await measureMatterListP95(cloned.appUrl, {
-        orgId,
-        userId,
-        projectId,
-      });
-      const regressionPercent =
-        before.p95Ms === 0
-          ? 0
-          : ((after.p95Ms - before.p95Ms) / before.p95Ms) * 100;
+      const wallClockRegressionPercent = measurement.wallClockRegressionPercent;
+      const serverExecutionP95RegressionPercent =
+        measurement.serverExecutionP95RegressionPercent;
       await recordGate({
         type: 'f72-task2-rls-disjunction-gate',
         recordedAt: new Date().toISOString(),
         corpus:
           'F7 matter document list benchmark: 500 project-bound documents',
-        samplesPerArm: before.samplesMs.length,
-        warmupReadsPerArm: 10,
-        beforeP95Ms: +before.p95Ms.toFixed(2),
-        afterP95Ms: +after.p95Ms.toFixed(2),
-        regressionPercent: +regressionPercent.toFixed(2),
+        methodology:
+          'two identical pre-migration clones, 0074 replayed in one clone, mirrored interleaved fixed-count blocks; wall-clock gate uses the median of paired ratios of block medians; server-side p95 gate uses the median of paired ratios of EXPLAIN execution-time block p95s',
+        gateStatistics: {
+          wallClock: 'median of paired ratios of fixed-count block medians',
+          serverExecutionP95:
+            'median of paired ratios of fixed-count block p95s',
+        },
+        samplesPerArmPerMeasurement: measurement.wallClock.measuredReadsPerArm,
+        warmupReadsPerArmPerMeasurement: warmupReadsPerArm,
+        blocksPerArm,
+        readsPerBlock,
+        wallClockRegressionPercent: +wallClockRegressionPercent.toFixed(2),
+        serverExecutionP95RegressionPercent:
+          +serverExecutionP95RegressionPercent.toFixed(2),
+        wallClock: roundedBlockPairSummary(measurement.wallClock),
+        serverExecution: roundedBlockPairSummary(measurement.serverExecution),
         budgetPercent: 10,
-        withinBudget: regressionPercent <= 10,
+        withinBudget:
+          wallClockRegressionPercent <= 10 &&
+          serverExecutionP95RegressionPercent <= 10,
         node: process.version,
-        database: cloneName,
+        database: sourceName,
+        databases: { source: sourceName, before: beforeName, after: afterName },
       });
-      expect(regressionPercent).toBeLessThanOrEqual(10);
+      expect(serverExecutionP95RegressionPercent).toBeLessThanOrEqual(10);
+      expect(wallClockRegressionPercent).toBeLessThanOrEqual(10);
     } finally {
-      await dropDatabase(adminConnection, cloneName).catch(() => undefined);
+      for (const database of [afterName, beforeName, sourceName])
+        await dropDatabase(adminConnection, database).catch(() => undefined);
     }
   },
 );

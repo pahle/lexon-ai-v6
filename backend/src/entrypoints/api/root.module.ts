@@ -32,6 +32,7 @@ import {
   UploadSessionsService,
   DocumentLimiter,
   DocumentsController,
+  LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
   MoveRepository,
@@ -153,6 +154,7 @@ export class ApiRootModule {
               DocumentsController,
               ProjectMoveController,
               LibraryMoveController,
+              LibraryDocumentsController,
             ]
           : []),
       ],
