@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type DragEventHandler,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -36,6 +37,15 @@ export type DataColumn<T> = {
   wrap?: boolean;
   /** Header text is read by screen readers only (the row-menu column). */
   hideHeader?: boolean;
+};
+
+export type RowDndProps = {
+  draggable?: boolean;
+  onDragStart?: DragEventHandler<HTMLElement>;
+  onDragEnd?: DragEventHandler<HTMLElement>;
+  onDragOver?: DragEventHandler<HTMLElement>;
+  onDragLeave?: DragEventHandler<HTMLElement>;
+  onDrop?: DragEventHandler<HTMLElement>;
 };
 
 export type MobileRow = {
@@ -79,6 +89,7 @@ export function DataTable<T>({
   openLabel = () => 'Open row',
   rowAttributes,
   rowClassName,
+  rowDnd,
   isOpenable,
 }: {
   columns: DataColumn<T>[];
@@ -97,6 +108,8 @@ export function DataTable<T>({
   rowClassName?: (row: T) => string | undefined;
   /** Rows without an open action do not receive row keyboard focus or pointer affordance. */
   isOpenable?: (row: T) => boolean;
+  /** Native HTML5 drag-and-drop handlers for draggable rows and drop-target rows. */
+  rowDnd?: (row: T) => RowDndProps | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(ref);
@@ -136,6 +149,7 @@ export function DataTable<T>({
                     .slice(1)
                     .map((c) => <span key={c.key}>{c.cell(row)}</span>),
                 };
+            const dnd = rowDnd?.(row);
             return (
               <li
                 key={id}
@@ -151,6 +165,7 @@ export function DataTable<T>({
                   rowClassName?.(row),
                 )}
                 {...rowAttributes?.(row)}
+                {...dnd}
               >
                 {selection ? (
                   <span className="pt-2">
@@ -244,6 +259,7 @@ export function DataTable<T>({
           <TableBody>
             {rows.map((row) => {
               const id = getRowId(row);
+              const dnd = rowDnd?.(row);
               return (
                 <TableRow
                   key={id}
@@ -258,6 +274,7 @@ export function DataTable<T>({
                     rowClassName?.(row),
                   )}
                   {...rowAttributes?.(row)}
+                  {...dnd}
                 >
                   {selection ? (
                     <TableCell className="w-[52px] pr-0 pl-5">

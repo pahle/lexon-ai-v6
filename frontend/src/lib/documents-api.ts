@@ -55,6 +55,25 @@ export interface DocumentsApi {
     input: contracts.DocumentRetryInput,
   ): Promise<void>;
   delete(projectId: string, documentId: string): Promise<void>;
+  folderTree(
+    projectId: string,
+    input?: {
+      folderId?: string;
+      sort?: 'name' | 'uploaded';
+      cursor?: string;
+      limit?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<contracts.FolderTreeLevel>;
+  createFolder(
+    projectId: string,
+    input: contracts.FolderCreateInput,
+  ): Promise<contracts.Folder>;
+  moveDocuments(
+    projectId: string,
+    input: contracts.MoveInput,
+    signal?: AbortSignal,
+  ): Promise<contracts.MoveResult>;
   createUploadSession(
     projectId: string,
     input: contracts.DocumentUploadSessionCreateInput,
@@ -205,6 +224,36 @@ export function createDocumentsClient(
         'DELETE',
       );
     },
+    folderTree: (projectId, input = {}, signal) => {
+      const params = new URLSearchParams();
+      if (input.folderId !== undefined) params.set('folderId', input.folderId);
+      if (input.sort !== undefined) params.set('sort', input.sort);
+      if (input.cursor !== undefined) params.set('cursor', input.cursor);
+      if (input.limit !== undefined) params.set('limit', String(input.limit));
+      const suffix = params.size > 0 ? `?${params.toString()}` : '';
+      return call(
+        `/projects/${id(projectId)}/folders${suffix}`,
+        contracts.FolderTreeLevelSchema,
+        'GET',
+        undefined,
+        { ...(signal === undefined ? {} : { signal }) },
+      );
+    },
+    createFolder: (projectId, input) =>
+      call(
+        `/projects/${id(projectId)}/folders`,
+        contracts.FolderSchema,
+        'POST',
+        contracts.FolderCreateInputSchema.parse(input),
+      ),
+    moveDocuments: (projectId, input, signal) =>
+      call(
+        `/projects/${id(projectId)}/documents/move`,
+        contracts.MoveResultSchema,
+        'POST',
+        contracts.MoveInputSchema.parse(input),
+        { ...(signal === undefined ? {} : { signal }) },
+      ),
     createUploadSession: (projectId, input) =>
       call(
         `/projects/${id(projectId)}/upload-sessions`,

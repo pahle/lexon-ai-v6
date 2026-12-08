@@ -157,6 +157,78 @@ describe('library API client', () => {
     );
   });
 
+  it('moves documents and folders through the in-container bulk routes', async () => {
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      return new Response(
+        JSON.stringify({ succeeded: [documentId], refused: [] }),
+        { status: 200 },
+      );
+    });
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    const input = { ids: [documentId], targetFolderId: folderId };
+    await client.moveDocuments('personal', 'files', input);
+    await client.moveFolders('firm', 'templates', input);
+    expect(calls).toEqual([
+      {
+        url: '/api/library/personal/files/documents/move',
+        method: 'POST',
+        body: input,
+      },
+      {
+        url: '/api/library/firm/templates/folders/move',
+        method: 'POST',
+        body: input,
+      },
+    ]);
+  });
+
+  it('copies library documents into a matter target and validates per-item outcomes', async () => {
+    const newDocumentId = '44444444-4444-4444-8444-444444444446';
+    const newVersionId = '44444444-4444-4444-8444-444444444447';
+    const refusedId = '44444444-4444-4444-8444-444444444448';
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            succeeded: [
+              {
+                documentId,
+                newDocumentId,
+                newDocumentVersionId: newVersionId,
+              },
+            ],
+            refused: [
+              { documentId: refusedId, reason: 'target_not_accessible' },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+    const client = createLibraryClient({ baseUrl: '/api', fetch: fetcher });
+    const input = {
+      documentIds: [documentId, refusedId],
+      targetProjectId: '11111111-1111-4111-8111-111111111111',
+      targetFolderId: folderId,
+    };
+    const result = await client.copyDocuments('personal', 'templates', input);
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/library/personal/templates/documents/copy',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    );
+    expect(result.refused).toEqual([
+      { documentId: refusedId, reason: 'target_not_accessible' },
+    ]);
+  });
+
   it('carries typed backend refusal codes and statuses', async () => {
     const fetcher = vi.fn(
       async () =>

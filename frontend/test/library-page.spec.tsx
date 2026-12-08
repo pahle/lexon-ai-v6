@@ -76,6 +76,9 @@ function client(over: Partial<LibraryApi> = {}): LibraryApi {
       items: [],
       pageInfo: { nextCursor: null },
     })),
+    moveDocuments: vi.fn(async () => ({ succeeded: [], refused: [] })),
+    moveFolders: vi.fn(async () => ({ succeeded: [], refused: [] })),
+    copyDocuments: vi.fn(async () => ({ succeeded: [], refused: [] })),
     ...over,
   };
 }
