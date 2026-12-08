@@ -4600,6 +4600,550 @@
       "state": "Matter page, documents table with OCR rows",
       "prototypeReference": "r14/matter-documents-ocr-m.png",
       "replaces": []
+    },
+    "library-files-desktop-dark": {
+      "path": "review/library-files-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library Files root with folders and documents",
+      "prototypeReference": "r14/library-files-d-dark.png",
+      "replaces": []
+    },
+    "library-files-desktop-light": {
+      "path": "review/library-files-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library Files root with folders and documents",
+      "prototypeReference": "r14/library-files-d.png",
+      "replaces": []
+    },
+    "library-files-mobile-dark": {
+      "path": "review/library-files-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library Files root with folders and documents",
+      "prototypeReference": "r14/library-files-m-dark.png",
+      "replaces": []
+    },
+    "library-files-mobile-light": {
+      "path": "review/library-files-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library Files root with folders and documents",
+      "prototypeReference": "r14/library-files-m.png",
+      "replaces": []
+    },
+    "library-templates-desktop-dark": {
+      "path": "review/library-templates-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library Templates root with folders and templates",
+      "prototypeReference": "r14/library-templates-d-dark.png",
+      "replaces": []
+    },
+    "library-templates-desktop-light": {
+      "path": "review/library-templates-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library Templates root with folders and templates",
+      "prototypeReference": "r14/library-templates-d.png",
+      "replaces": []
+    },
+    "library-templates-mobile-dark": {
+      "path": "review/library-templates-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library Templates root with folders and templates",
+      "prototypeReference": "r14/library-templates-m-dark.png",
+      "replaces": []
+    },
+    "library-templates-mobile-light": {
+      "path": "review/library-templates-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library Templates root with folders and templates",
+      "prototypeReference": "r14/library-templates-m.png",
+      "replaces": []
+    },
+    "library-firm-files-desktop-dark": {
+      "path": "review/library-firm-files-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Firm library Files root",
+      "prototypeReference": "r14/library-firm-files-d-dark.png",
+      "replaces": []
+    },
+    "library-firm-files-desktop-light": {
+      "path": "review/library-firm-files-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Firm library Files root",
+      "prototypeReference": "r14/library-firm-files-d.png",
+      "replaces": []
+    },
+    "library-firm-files-mobile-dark": {
+      "path": "review/library-firm-files-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Firm library Files root",
+      "prototypeReference": "r14/library-firm-files-m-dark.png",
+      "replaces": []
+    },
+    "library-firm-files-mobile-light": {
+      "path": "review/library-firm-files-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Firm library Files root",
+      "prototypeReference": "r14/library-firm-files-m.png",
+      "replaces": []
+    },
+    "library-folder-desktop-dark": {
+      "path": "review/library-folder-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Nested library folder with breadcrumbs",
+      "prototypeReference": "r14/library-folder-d-dark.png",
+      "replaces": []
+    },
+    "library-folder-desktop-light": {
+      "path": "review/library-folder-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Nested library folder with breadcrumbs",
+      "prototypeReference": "r14/library-folder-d.png",
+      "replaces": []
+    },
+    "library-folder-mobile-dark": {
+      "path": "review/library-folder-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Nested library folder with breadcrumbs",
+      "prototypeReference": "r14/library-folder-m-dark.png",
+      "replaces": []
+    },
+    "library-folder-mobile-light": {
+      "path": "review/library-folder-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Nested library folder with breadcrumbs",
+      "prototypeReference": "r14/library-folder-m.png",
+      "replaces": []
+    },
+    "library-folder-empty-desktop-dark": {
+      "path": "review/library-folder-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Empty library folder",
+      "prototypeReference": "r14/library-folder-empty-d-dark.png",
+      "replaces": []
+    },
+    "library-folder-empty-desktop-light": {
+      "path": "review/library-folder-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Empty library folder",
+      "prototypeReference": "r14/library-folder-empty-d.png",
+      "replaces": []
+    },
+    "library-folder-empty-mobile-dark": {
+      "path": "review/library-folder-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Empty library folder",
+      "prototypeReference": "r14/library-folder-empty-m-dark.png",
+      "replaces": []
+    },
+    "library-folder-empty-mobile-light": {
+      "path": "review/library-folder-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Empty library folder",
+      "prototypeReference": "r14/library-folder-empty-m.png",
+      "replaces": []
+    },
+    "library-folder-create-desktop-dark": {
+      "path": "review/library-folder-create-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library folder inline creation",
+      "prototypeReference": "r14/library-folder-create-d-dark.png",
+      "replaces": []
+    },
+    "library-folder-create-desktop-light": {
+      "path": "review/library-folder-create-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library folder inline creation",
+      "prototypeReference": "r14/library-folder-create-d.png",
+      "replaces": []
+    },
+    "library-folder-create-mobile-dark": {
+      "path": "review/library-folder-create-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library folder inline creation",
+      "prototypeReference": "r14/library-folder-create-m-dark.png",
+      "replaces": []
+    },
+    "library-folder-create-mobile-light": {
+      "path": "review/library-folder-create-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library folder inline creation",
+      "prototypeReference": "r14/library-folder-create-m.png",
+      "replaces": []
+    },
+    "library-folder-rename-desktop-dark": {
+      "path": "review/library-folder-rename-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library folder inline rename",
+      "prototypeReference": "r14/library-folder-rename-d-dark.png",
+      "replaces": []
+    },
+    "library-folder-rename-desktop-light": {
+      "path": "review/library-folder-rename-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library folder inline rename",
+      "prototypeReference": "r14/library-folder-rename-d.png",
+      "replaces": []
+    },
+    "library-folder-rename-mobile-dark": {
+      "path": "review/library-folder-rename-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library folder inline rename",
+      "prototypeReference": "r14/library-folder-rename-m-dark.png",
+      "replaces": []
+    },
+    "library-folder-rename-mobile-light": {
+      "path": "review/library-folder-rename-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library folder inline rename",
+      "prototypeReference": "r14/library-folder-rename-m.png",
+      "replaces": []
+    },
+    "library-folder-delete-desktop-dark": {
+      "path": "review/library-folder-delete-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library folder delete confirmation",
+      "prototypeReference": "r14/library-folder-delete-d-dark.png",
+      "replaces": []
+    },
+    "library-folder-delete-desktop-light": {
+      "path": "review/library-folder-delete-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library folder delete confirmation",
+      "prototypeReference": "r14/library-folder-delete-d.png",
+      "replaces": []
+    },
+    "library-folder-delete-mobile-dark": {
+      "path": "review/library-folder-delete-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library folder delete confirmation",
+      "prototypeReference": "r14/library-folder-delete-m-dark.png",
+      "replaces": []
+    },
+    "library-folder-delete-mobile-light": {
+      "path": "review/library-folder-delete-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library folder delete confirmation",
+      "prototypeReference": "r14/library-folder-delete-m.png",
+      "replaces": []
+    },
+    "library-move-dialog-desktop-dark": {
+      "path": "review/library-move-dialog-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library Move to dialog",
+      "prototypeReference": "r14/library-move-dialog-d-dark.png",
+      "replaces": []
+    },
+    "library-move-dialog-desktop-light": {
+      "path": "review/library-move-dialog-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library Move to dialog",
+      "prototypeReference": "r14/library-move-dialog-d.png",
+      "replaces": []
+    },
+    "library-move-dialog-mobile-dark": {
+      "path": "review/library-move-dialog-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library Move to dialog",
+      "prototypeReference": "r14/library-move-dialog-m-dark.png",
+      "replaces": []
+    },
+    "library-move-dialog-mobile-light": {
+      "path": "review/library-move-dialog-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library Move to dialog",
+      "prototypeReference": "r14/library-move-dialog-m.png",
+      "replaces": []
+    },
+    "library-copy-matter-desktop-dark": {
+      "path": "review/library-copy-matter-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Copy library template to matter dialog",
+      "prototypeReference": "r14/library-copy-matter-d-dark.png",
+      "replaces": []
+    },
+    "library-copy-matter-desktop-light": {
+      "path": "review/library-copy-matter-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Copy library template to matter dialog",
+      "prototypeReference": "r14/library-copy-matter-d.png",
+      "replaces": []
+    },
+    "library-copy-matter-mobile-dark": {
+      "path": "review/library-copy-matter-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Copy library template to matter dialog",
+      "prototypeReference": "r14/library-copy-matter-m-dark.png",
+      "replaces": []
+    },
+    "library-copy-matter-mobile-light": {
+      "path": "review/library-copy-matter-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Copy library template to matter dialog",
+      "prototypeReference": "r14/library-copy-matter-m.png",
+      "replaces": []
+    },
+    "library-presets-desktop-dark": {
+      "path": "review/library-presets-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library preset template catalog",
+      "prototypeReference": "r14/library-presets-d-dark.png",
+      "replaces": []
+    },
+    "library-presets-desktop-light": {
+      "path": "review/library-presets-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library preset template catalog",
+      "prototypeReference": "r14/library-presets-d.png",
+      "replaces": []
+    },
+    "library-presets-mobile-dark": {
+      "path": "review/library-presets-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library preset template catalog",
+      "prototypeReference": "r14/library-presets-m-dark.png",
+      "replaces": []
+    },
+    "library-presets-mobile-light": {
+      "path": "review/library-presets-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library preset template catalog",
+      "prototypeReference": "r14/library-presets-m.png",
+      "replaces": []
+    },
+    "library-search-desktop-dark": {
+      "path": "review/library-search-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library filename search results",
+      "prototypeReference": "r14/library-search-d-dark.png",
+      "replaces": []
+    },
+    "library-search-desktop-light": {
+      "path": "review/library-search-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library filename search results",
+      "prototypeReference": "r14/library-search-d.png",
+      "replaces": []
+    },
+    "library-search-mobile-dark": {
+      "path": "review/library-search-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library filename search results",
+      "prototypeReference": "r14/library-search-m-dark.png",
+      "replaces": []
+    },
+    "library-search-mobile-light": {
+      "path": "review/library-search-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library filename search results",
+      "prototypeReference": "r14/library-search-m.png",
+      "replaces": []
+    },
+    "library-upload-collision-desktop-dark": {
+      "path": "review/library-upload-collision-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library directory upload collision dialog",
+      "prototypeReference": "r14/library-upload-collision-d-dark.png",
+      "replaces": []
+    },
+    "library-upload-collision-desktop-light": {
+      "path": "review/library-upload-collision-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library directory upload collision dialog",
+      "prototypeReference": "r14/library-upload-collision-d.png",
+      "replaces": []
+    },
+    "library-upload-collision-mobile-dark": {
+      "path": "review/library-upload-collision-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library directory upload collision dialog",
+      "prototypeReference": "r14/library-upload-collision-m-dark.png",
+      "replaces": []
+    },
+    "library-upload-collision-mobile-light": {
+      "path": "review/library-upload-collision-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library directory upload collision dialog",
+      "prototypeReference": "r14/library-upload-collision-m.png",
+      "replaces": []
+    },
+    "library-bulk-selected-desktop-dark": {
+      "path": "review/library-bulk-selected-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library rows selected with bulk actions",
+      "prototypeReference": "r14/library-bulk-selected-d-dark.png",
+      "replaces": []
+    },
+    "library-bulk-selected-desktop-light": {
+      "path": "review/library-bulk-selected-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library rows selected with bulk actions",
+      "prototypeReference": "r14/library-bulk-selected-d.png",
+      "replaces": []
+    },
+    "library-bulk-selected-mobile-dark": {
+      "path": "review/library-bulk-selected-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library rows selected with bulk actions",
+      "prototypeReference": "r14/library-bulk-selected-m-dark.png",
+      "replaces": []
+    },
+    "library-bulk-selected-mobile-light": {
+      "path": "review/library-bulk-selected-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library rows selected with bulk actions",
+      "prototypeReference": "r14/library-bulk-selected-m.png",
+      "replaces": []
+    },
+    "library-drag-desktop-dark": {
+      "path": "review/library-drag-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library drag-and-drop move in progress",
+      "prototypeReference": "r14/library-drag-d-dark.png",
+      "replaces": []
+    },
+    "library-drag-desktop-light": {
+      "path": "review/library-drag-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library drag-and-drop move in progress",
+      "prototypeReference": "r14/library-drag-d.png",
+      "replaces": []
+    },
+    "library-drag-mobile-dark": {
+      "path": "review/library-drag-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library drag-and-drop move in progress",
+      "prototypeReference": "r14/library-drag-m-dark.png",
+      "replaces": []
+    },
+    "library-drag-mobile-light": {
+      "path": "review/library-drag-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library drag-and-drop move in progress",
+      "prototypeReference": "r14/library-drag-m.png",
+      "replaces": []
+    },
+    "library-depth-refused-desktop-dark": {
+      "path": "review/library-depth-refused-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Library folder depth refusal",
+      "prototypeReference": "r14/library-depth-refused-d-dark.png",
+      "replaces": []
+    },
+    "library-depth-refused-desktop-light": {
+      "path": "review/library-depth-refused-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Library folder depth refusal",
+      "prototypeReference": "r14/library-depth-refused-d.png",
+      "replaces": []
+    },
+    "library-depth-refused-mobile-dark": {
+      "path": "review/library-depth-refused-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Library folder depth refusal",
+      "prototypeReference": "r14/library-depth-refused-m-dark.png",
+      "replaces": []
+    },
+    "library-depth-refused-mobile-light": {
+      "path": "review/library-depth-refused-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Library folder depth refusal",
+      "prototypeReference": "r14/library-depth-refused-m.png",
+      "replaces": []
+    },
+    "matter-documents-folders-desktop-dark": {
+      "path": "review/matter-documents-folders-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter documents card with folders",
+      "prototypeReference": "r14/matter-documents-folders-d-dark.png",
+      "replaces": []
+    },
+    "matter-documents-folders-desktop-light": {
+      "path": "review/matter-documents-folders-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter documents card with folders",
+      "prototypeReference": "r14/matter-documents-folders-d.png",
+      "replaces": []
+    },
+    "matter-documents-folders-mobile-dark": {
+      "path": "review/matter-documents-folders-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter documents card with folders",
+      "prototypeReference": "r14/matter-documents-folders-m-dark.png",
+      "replaces": []
+    },
+    "matter-documents-folders-mobile-light": {
+      "path": "review/matter-documents-folders-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter documents card with folders",
+      "prototypeReference": "r14/matter-documents-folders-m.png",
+      "replaces": []
     }
   },
   "planned": [
