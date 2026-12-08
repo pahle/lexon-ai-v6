@@ -26,7 +26,7 @@ export const FloatingActionBar: FC<{
       role="toolbar"
       aria-label="Selected rows"
       data-slot="floating-action-bar"
-      className="bg-foreground text-background fixed bottom-4 left-1/2 z-15 flex max-w-[calc(100%-24px)] -translate-x-1/2 animate-in fade-in-0 slide-in-from-bottom-2 items-center gap-0.5 overflow-x-auto rounded-xl p-[5px] text-[13px] whitespace-nowrap shadow-[0_12px_32px_-10px_rgba(8,6,6,0.45)] duration-200 motion-reduce:animate-none md:bottom-6 md:left-[calc(50%+var(--sidebar-width,0px)/2)]"
+      className="bg-foreground text-background fixed bottom-4 left-1/2 z-15 flex max-w-[calc(100%-24px)] -translate-x-1/2 animate-in fade-in-0 slide-in-from-bottom-2 flex-wrap items-center gap-x-0.5 gap-y-1 rounded-xl p-[5px] text-[13px] whitespace-nowrap shadow-[0_12px_32px_-10px_rgba(8,6,6,0.45)] duration-200 motion-reduce:animate-none md:bottom-6 md:left-[calc(50%+var(--sidebar-width,0px)/2)]"
     >
       <span className="inline-flex items-center gap-2 pr-2.5 pl-2 font-medium">
         <Checkbox

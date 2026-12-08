@@ -197,7 +197,7 @@ test.describe('brand visual library action captures', () => {
           ],
         );
         expect(dragged).toBe('ok');
-        await expect(page.getByText('1 items — release to move')).toBeVisible({
+        await expect(page.getByText('1 item — release to move')).toBeVisible({
           timeout: 15_000,
         });
       },
@@ -213,7 +213,7 @@ test.describe('brand visual library action captures', () => {
     });
 
     await captureBrandViews(page, 'matter-documents-folders', {
-      open: async () => {
+      open: async (viewport) => {
         const response = await page.goto(
           `${stack().frontendUrl}/matters/${sinarId}`,
         );
@@ -228,6 +228,17 @@ test.describe('brand visual library action captures', () => {
         await expect(
           page.getByText('Perjanjian Jual Beli Tanah.pdf').first(),
         ).toBeVisible();
+        if (viewport === 'mobile') {
+          // The card sits below the chat composer, instructions, and chats
+          // on the narrow page: without scrolling the frame shows only the
+          // matter header and none of the folder rows the state is about.
+          // Same framing as matter-documents-ocr in
+          // brand-visual-documents.spec.ts.
+          await page
+            .getByRole('heading', { name: 'Documents' })
+            .first()
+            .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        }
       },
     });
     await captureBrandViews(page, 'library-depth-refused', {

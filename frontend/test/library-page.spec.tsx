@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FolderTreeLevel } from '@lexon/contracts';
 import { LibraryClientError, type LibraryApi } from '../src/lib/library-api';
 import { LibraryPage } from '../src/components/library/library-page';
@@ -444,5 +444,137 @@ describe('LibraryPage', () => {
       'Shared with everyone at Kantor Hukum Nusantara',
     );
     await view.unmount();
+  });
+
+  it('singularizes the drag badge for one dragged item', async () => {
+    const view = await show(client());
+    const row = view.container.querySelector(
+      `[data-row-id="document-${docA}"]`,
+    );
+    expect(row).not.toBeNull();
+    await act(async () => {
+      const event = new Event('dragstart', { bubbles: true });
+      Object.defineProperty(event, 'dataTransfer', {
+        value: { effectAllowed: '', setData: () => undefined },
+      });
+      row!.dispatchEvent(event);
+    });
+    await settle();
+    expect(view.container.textContent).toContain('1 item — release to move');
+    expect(view.container.textContent).not.toContain('1 items');
+    await view.unmount();
+  });
+
+  it('the inline editor refusal text is allowed to wrap instead of clipping', async () => {
+    const createFolder = vi.fn(async () => {
+      throw new LibraryClientError('folder_depth_exceeded', 422);
+    });
+    const empty = level({
+      folders: [],
+      documents: { items: [], pageInfo: { nextCursor: null } },
+    });
+    const view = await show(
+      client({ treeLevel: vi.fn(async () => empty), createFolder }),
+    );
+    await click(byText(view.container, 'New folder'));
+    const input = view.container.querySelector(
+      'input[aria-label="Folder name"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Exhibits');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input
+        .closest('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    await settleUntil(
+      () => view.container.querySelector('[role="alert"]') !== null,
+    );
+    const alert = view.container.querySelector('[role="alert"]')!;
+    // The refusal sentence is longer than the row on both form factors; the
+    // row's truncate/nowrap context (table cell, mobile title wrapper) must
+    // never clip it mid-word — the message wraps to as many lines as it needs.
+    expect(alert.className).toContain('whitespace-normal');
+    await view.unmount();
+  });
+
+  describe('mobile rows', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    // Same jsdom width stub as test/data-views/mobile-rows.spec.tsx: the
+    // data table flips to its mobile list under 640px container width.
+    const narrow = () => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private cb: ResizeObserverCallback) {}
+          observe(target: Element) {
+            this.cb(
+              [{ target, contentRect: { width: 356 } } as ResizeObserverEntry],
+              this as unknown as ResizeObserver,
+            );
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+    };
+    const mobileRows = (root: HTMLElement) => [
+      ...root.querySelectorAll('[data-slot="data-mobile-row"]'),
+    ];
+
+    it('renders folder and document rows with exactly one tile icon and one count line', async () => {
+      narrow();
+      const view = await show(client());
+      const rows = mobileRows(view.container);
+      expect(rows.length).toBeGreaterThanOrEqual(3);
+      const precedents = rows.find((row) =>
+        row.textContent?.includes('Precedents'),
+      );
+      expect(precedents).toBeDefined();
+      // r21 mobile composition: one lead tile, the name, the count line.
+      // The defect pair (tile inside the reused desktop cell plus the lead
+      // tile, count in the cell plus the count in meta) must not reappear.
+      expect(precedents!.querySelectorAll('.rounded-full')).toHaveLength(1);
+      expect(
+        precedents!.textContent?.match(/2 direct documents/g),
+      ).toHaveLength(1);
+      const research = rows.find((row) =>
+        row.textContent?.includes('Research notes'),
+      );
+      expect(research).toBeDefined();
+      expect(research!.querySelectorAll('.rounded-full')).toHaveLength(1);
+      expect(research!.textContent).toContain('No documents yet');
+      expect(research!.textContent).not.toContain('0 direct documents');
+      const document = rows.find((row) =>
+        row.textContent?.includes('Perjanjian Sewa.pdf'),
+      );
+      expect(document).toBeDefined();
+      expect(document!.querySelectorAll('.rounded-full')).toHaveLength(1);
+      await view.unmount();
+    });
+
+    it('renders the inline folder editor with exactly one tile icon', async () => {
+      narrow();
+      const empty = level({
+        folders: [],
+        documents: { items: [], pageInfo: { nextCursor: null } },
+      });
+      const view = await show(client({ treeLevel: vi.fn(async () => empty) }));
+      await click(byText(view.container, 'New folder'));
+      const rows = mobileRows(view.container);
+      expect(rows).toHaveLength(1);
+      expect(
+        rows[0]!.querySelector('input[aria-label="Folder name"]'),
+      ).not.toBeNull();
+      expect(rows[0]!.querySelectorAll('.rounded-full')).toHaveLength(1);
+      await view.unmount();
+    });
   });
 });
