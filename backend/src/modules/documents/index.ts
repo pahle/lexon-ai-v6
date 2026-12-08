@@ -43,3 +43,9 @@ export {
   DocumentOcrBackfillService,
   type DocumentOcrBackfillResult,
 } from './ocr-backfill.service.js';
+export { MoveRepository, type MoveContainer } from './move.repository.js';
+export { MoveService } from './move.service.js';
+export {
+  ProjectMoveController,
+  LibraryMoveController,
+} from './move.controller.js';

@@ -35,6 +35,10 @@ import {
   LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
+  MoveRepository,
+  MoveService,
+  ProjectMoveController,
+  LibraryMoveController,
   FolderRepository,
   FoldersService,
   ProjectFoldersController,
@@ -107,6 +111,12 @@ export class ApiRootModule {
                 ) => new UploadSessionsService(database, storage, limiter),
               },
               {
+                provide: MoveService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new MoveService(database, new MoveRepository()),
+              },
+              {
                 provide: FoldersService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -152,6 +162,8 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              ProjectMoveController,
+              LibraryMoveController,
               ProjectFoldersController,
               LibraryFoldersController,
               LibraryDocumentsController,

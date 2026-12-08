@@ -533,6 +533,13 @@
       "when": 1793808000075,
       "tag": "0075_folder_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1793808000076,
+      "tag": "0076_library_move",
+      "breakpoints": true
     }
   ]
 }
