@@ -764,6 +764,97 @@ const documentKekRewrapped = z.strictObject({
   outcome: z.literal('success'),
   metadata: z.strictObject({ dekId: UuidSchema }),
 });
+// F7.2 task 4 — move audit facts. Metadata carries the container and the ids
+// of the move only — never names, object keys or content. The container arms
+// mirror the database container CHECK exactly: a matter arm, a personal arm
+// (owner required) or a firm arm (owner structurally null), so the zod
+// contract and the SQL admission validator accept precisely the same events.
+const documentMovedMetadata = z.union([
+  z.strictObject({
+    projectId: UuidSchema,
+    documentId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.literal('personal'),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: UuidSchema,
+    documentId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.literal('firm'),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: z.null(),
+    documentId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+]);
+const folderMovedMetadata = z.union([
+  z.strictObject({
+    projectId: UuidSchema,
+    folderId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.literal('personal'),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: UuidSchema,
+    folderId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.literal('firm'),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: z.null(),
+    folderId: UuidSchema,
+    targetFolderId: UuidSchema.nullable(),
+  }),
+]);
+const documentMoved = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.moved.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: documentMovedMetadata,
+});
+const folderMoved = z.strictObject({
+  ...documentBase,
+  type: z.literal('folder.moved.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: folderMovedMetadata,
+});
+const folderContainerMetadata = z.union([
+  z.strictObject({
+    projectId: UuidSchema,
+    folderId: UuidSchema,
+    parentFolderId: UuidSchema.nullable(),
+  }),
+  z.strictObject({
+    libraryScope: z.enum(['personal', 'firm']),
+    libraryKind: z.enum(['files', 'templates']),
+    libraryOwnerUserId: UuidSchema.nullable(),
+    folderId: UuidSchema,
+    parentFolderId: UuidSchema.nullable(),
+  }),
+]);
+const folderBase = {
+  ...base,
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  outcome: z.literal('success'),
+};
+const folderCreated = z.strictObject({
+  ...folderBase,
+  type: z.literal('folder.created.v1'),
+  metadata: folderContainerMetadata,
+});
+const folderRenamed = z.strictObject({
+  ...folderBase,
+  type: z.literal('folder.renamed.v1'),
+  metadata: folderContainerMetadata,
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -825,6 +916,10 @@ export const AuditEventSchema = z.union([
   documentOcrLimitReached,
   documentPreviewFailed,
   documentKekRewrapped,
+  documentMoved,
+  folderMoved,
+  folderCreated,
+  folderRenamed,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };
