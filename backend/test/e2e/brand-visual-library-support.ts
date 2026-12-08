@@ -459,11 +459,21 @@ export async function installLibraryFixtures(
     /\/api\/library\/(personal|firm)\/(files|templates)\/documents(\?.*)?$/,
     async (route: Route) => {
       if (route.request().method() !== 'GET') return route.continue();
+      // The search wire is strict: items carry exactly the document summary
+      // plus nullable projectId/folderId — the library container fields the
+      // tree levels require are rejected here, so they are stripped.
+      const items = SEARCH_DOCS.map((row) => {
+        const copy: Record<string, unknown> = { ...row };
+        delete copy.libraryScope;
+        delete copy.libraryKind;
+        delete copy.libraryOwnerUserId;
+        return copy;
+      });
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          items: SEARCH_DOCS,
+          items,
           pageInfo: { nextCursor: null },
         }),
       });
