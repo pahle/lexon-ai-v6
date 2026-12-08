@@ -482,28 +482,20 @@ export async function revertLibraryMove0076ForUpgradeTest(
     // removes the newest journal row so the drizzle migrator replays 0076 in
     // upgrade order. The previous validator body is read from the newest
     // prior migration that defines it: 0075 (folder audit) when the task-3
-    // migration has landed, otherwise the 0073 lifecycle body — both present
-    // in the integrated chain, exactly one present on this branch.
     await client.query(
       'DROP FUNCTION IF EXISTS ops.document_move(uuid,uuid,uuid,text,text,uuid,uuid,uuid)',
     );
     await client.query(
       'DROP FUNCTION IF EXISTS ops.folder_move(uuid,uuid,uuid,text,text,uuid,uuid,uuid)',
     );
+    // Capture-delegate: the canonical name is a dispatcher and the
+    // predecessor definition lives under the pre_0076 name. Rewinding drops
+    // the dispatcher and restores the predecessor — correct in any landing
+    // order because the capture is dynamic.
     await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
-    let validatorSource = '0073_document_lifecycle.sql';
-    try {
-      await readFile(
-        new URL('../../../../drizzle/0075_folder_audit.sql', import.meta.url),
-        'utf8',
-      );
-      validatorSource = '0075_folder_audit.sql';
-    } catch {
-      // 0075 has not landed on this branch — the 0073 body is the predecessor.
-    }
-    await replayMigrationFunctions(client, validatorSource, [
-      'auth.lexon_validate_audit',
-    ]);
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0076(jsonb) RENAME TO lexon_validate_audit',
+    );
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
       [migration.when],
