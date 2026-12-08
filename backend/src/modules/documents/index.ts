@@ -43,6 +43,8 @@ export {
   DocumentOcrBackfillService,
   type DocumentOcrBackfillResult,
 } from './ocr-backfill.service.js';
+export { LibraryCopyController } from './library-copy.controller.js';
+export { LibraryCopyService } from './library-copy.service.js';
 export { MoveRepository, type MoveContainer } from './move.repository.js';
 export { MoveService } from './move.service.js';
 export {

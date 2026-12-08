@@ -29,6 +29,7 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   'projects/:projectId/documents': 'service',
   'projects/:projectId/folders': 'service',
   'projects/:projectId/upload-sessions': 'service',
+  library: 'service',
   'library/:scope/:kind': 'service',
   'library/:scope/:kind/folders': 'service',
   'library/:scope/:kind/documents': 'service',

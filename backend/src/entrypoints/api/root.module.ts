@@ -35,6 +35,8 @@ import {
   LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
+  LibraryCopyController,
+  LibraryCopyService,
   MoveRepository,
   MoveService,
   ProjectMoveController,
@@ -111,6 +113,20 @@ export class ApiRootModule {
                 ) => new UploadSessionsService(database, storage, limiter),
               },
               {
+                provide: LibraryCopyService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new LibraryCopyService(
+                    database,
+                    storage,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
                 provide: MoveService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -162,6 +178,7 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              LibraryCopyController,
               ProjectMoveController,
               LibraryMoveController,
               ProjectFoldersController,

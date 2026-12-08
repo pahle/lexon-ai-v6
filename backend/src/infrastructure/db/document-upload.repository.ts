@@ -102,17 +102,19 @@ export class DocumentUploadRepository {
       ownerUserId: string;
       fileCount: number;
       totalBytes: number;
+      folderId?: string | null;
     },
   ): Promise<void> {
     const { client, ctx } = requireSession(tx);
     if (!uuid.safeParse(input.id).success) throw new Error('Invalid session');
     await client.query(
-      `INSERT INTO app.document_upload_sessions(org_id,id,project_id,owner_user_id,file_count,total_bytes)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
+      `INSERT INTO app.document_upload_sessions(org_id,id,project_id,folder_id,owner_user_id,file_count,total_bytes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [
         ctx.orgId,
         input.id,
         input.projectId,
+        input.folderId ?? null,
         input.ownerUserId,
         input.fileCount,
         input.totalBytes,
