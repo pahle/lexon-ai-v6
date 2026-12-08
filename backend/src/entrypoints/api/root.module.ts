@@ -32,6 +32,7 @@ import {
   UploadSessionsService,
   DocumentLimiter,
   DocumentsController,
+  LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
 } from '../../modules/documents/index.js';
@@ -141,6 +142,7 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              LibraryDocumentsController,
             ]
           : []),
       ],
