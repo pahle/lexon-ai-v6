@@ -34,6 +34,11 @@ import {
   DocumentsController,
   DocumentsService,
   DocumentRepository,
+  FolderDeleteService,
+  ProjectFolderDeleteController,
+  ProjectDocumentsBulkDeleteController,
+  LibraryFolderDeleteController,
+  LibraryDocumentsBulkDeleteController,
 } from '../../modules/documents/index.js';
 import {
   EncryptedObjectStorage,
@@ -124,6 +129,12 @@ export class ApiRootModule {
                     port,
                   ),
               },
+              {
+                provide: FolderDeleteService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new FolderDeleteService(database),
+              },
             ]
           : []),
       ],
@@ -141,6 +152,10 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              ProjectFolderDeleteController,
+              ProjectDocumentsBulkDeleteController,
+              LibraryFolderDeleteController,
+              LibraryDocumentsBulkDeleteController,
             ]
           : []),
       ],
