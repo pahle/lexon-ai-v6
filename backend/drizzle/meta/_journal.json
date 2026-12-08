@@ -547,6 +547,13 @@
       "when": 1793808000077,
       "tag": "0077_library_copy_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1793808000078,
+      "tag": "0078_folder_cascade_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ export interface UploadSessionRow {
   id: string;
   projectId: string;
   ownerUserId: string;
+  folderId: string | null;
   state: 'open' | 'completed' | 'cancelled' | 'expired';
   expiresAt: Date;
   createdAt: Date;
@@ -43,6 +44,7 @@ interface SessionDbRow {
   id: string;
   project_id: string;
   owner_user_id: string;
+  folder_id: string | null;
   state: UploadSessionRow['state'];
   expires_at: Date;
   created_at: Date;
@@ -69,6 +71,7 @@ function mapSession(row: SessionDbRow): UploadSessionRow {
     id: row.id,
     projectId: row.project_id,
     ownerUserId: row.owner_user_id,
+    folderId: row.folder_id,
     state: row.state,
     expiresAt: row.expires_at,
     createdAt: row.created_at,
@@ -164,13 +167,33 @@ export class DocumentUploadRepository {
     const { client, ctx } = requireSession(tx);
     if (!uuid.safeParse(sessionId).success) throw new Error('Invalid session');
     const result = await client.query(
-      `SELECT id,project_id,owner_user_id,state,expires_at,created_at,updated_at
+      `SELECT id,project_id,owner_user_id,folder_id,state,expires_at,created_at,updated_at
        FROM app.document_upload_sessions WHERE org_id=$1 AND id=$2`,
       [ctx.orgId, sessionId],
     );
     return result.rows.length
       ? mapSession((result.rows as SessionDbRow[])[0]!)
       : null;
+  }
+
+  /** Folder liveness revalidation for the completion transaction (F7.2
+   * must-fix-2): an in-flight session survives a folder cascade with its
+   * reference dangling, and completion must refuse rather than materialize
+   * into a deleted folder. The FOR UPDATE lock serializes against a
+   * concurrent cascade's folder lock — whichever commits first decides the
+   * outcome, and the cascade's exact-count protocol absorbs the other case. */
+  async folderLockedAlive(
+    tx: TenantSession,
+    folderId: string,
+  ): Promise<boolean> {
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      `SELECT id FROM app.folders
+       WHERE org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND id=$1 FOR UPDATE`,
+      [folderId],
+    );
+    return result.rows.length > 0;
   }
 
   async files(

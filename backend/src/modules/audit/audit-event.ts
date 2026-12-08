@@ -675,16 +675,54 @@ const documentViewed = z.strictObject({
     documentVersionId: UuidSchema,
   }),
 });
+// F7.2 container extension: deletion events fire for matter documents and
+// library documents alike. The container is exactly one of the two shapes —
+// a matter projectId XOR the library scope/kind pair — because a document
+// lives in exactly one container universe.
+const libraryContainer = {
+  libraryScope: z.enum(['personal', 'firm']),
+  libraryKind: z.enum(['files', 'templates']),
+};
 const documentDeleted = z.strictObject({
   ...documentBase,
   type: z.literal('document.deleted.v1'),
   outcome: z.literal('success'),
   actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    documentId: UuidSchema,
-    versionCount: z.number().int().nonnegative().safe(),
-  }),
+  metadata: z.union([
+    z.strictObject({
+      projectId: UuidSchema,
+      documentId: UuidSchema,
+      versionCount: z.number().int().nonnegative().safe(),
+    }),
+    z.strictObject({
+      ...libraryContainer,
+      documentId: UuidSchema,
+      versionCount: z.number().int().nonnegative().safe(),
+    }),
+  ]),
+});
+// The cascade summary event carries counts metadata only — never folder or
+// document names. folderCount includes the target folder itself and is at
+// least one by construction; documentCount may be zero.
+const folderDeleted = z.strictObject({
+  ...documentBase,
+  type: z.literal('folder.deleted.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.union([
+    z.strictObject({
+      projectId: UuidSchema,
+      folderId: UuidSchema,
+      folderCount: z.number().int().min(1).safe(),
+      documentCount: z.number().int().nonnegative().safe(),
+    }),
+    z.strictObject({
+      ...libraryContainer,
+      folderId: UuidSchema,
+      folderCount: z.number().int().min(1).safe(),
+      documentCount: z.number().int().nonnegative().safe(),
+    }),
+  ]),
 });
 const documentDekCreated = z.strictObject({
   ...documentBase,
@@ -910,6 +948,7 @@ export const AuditEventSchema = z.union([
   documentDownloaded,
   documentViewed,
   documentDeleted,
+  folderDeleted,
   documentDekCreated,
   documentOcrCompleted,
   documentOcrFailed,
