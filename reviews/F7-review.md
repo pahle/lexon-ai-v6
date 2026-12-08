@@ -16,3 +16,6 @@
   to task 15 by owner ruling (2 views, r19 documents card only).
 - #155 viewer: pdfjs-dist 6.5.438, getDocument url-only, built-in range loading, no scripting manager (static
   guard test), canvas-only. OK.
+
+## Correction (2026-12-08)
+F7 deletion ledger (LEX-ARC-001 §6.3) was never implemented despite F7 acceptance; discovered in F7.2 spec. Implemented generally in F7.2 task 2.
