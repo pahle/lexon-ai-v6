@@ -513,6 +513,9 @@ export async function revertLibraryMove0076ForUpgradeTest(
 export async function revertFolderAudit0075ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0076 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertLibraryMove0076ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -557,9 +560,7 @@ export async function revertFolderAudit0075ForUpgradeTest(
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0076 and 0075 are newer — rewind newest-first so replay re-applies the
-  // whole chain.
-  await revertLibraryMove0076ForUpgradeTest(migratorUrl);
+  // 0075 is newer — rewind newest-first so replay re-applies the whole chain.
   await revertFolderAudit0075ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
