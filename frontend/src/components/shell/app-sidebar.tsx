@@ -8,6 +8,7 @@ import {
   Briefcase,
   ChevronRight,
   Ellipsis,
+  Library,
   MessageCircle,
   Shield,
   X,
@@ -403,6 +404,18 @@ export function AppSidebar() {
                 destinations={[
                   { title: 'New chat', href: '/workspace', shortcutHint: true },
                   { title: 'Chats', href: '/chats' },
+                ]}
+              />
+              <NavigationGroup
+                title="Library"
+                icon={Library}
+                active={pathname.startsWith('/library')}
+                defaultOpen
+                collapsedMenu
+                onNavigate={requestNavigationFocus}
+                destinations={[
+                  { title: 'Files', href: '/library/personal/files' },
+                  { title: 'Templates', href: '/library/personal/templates' },
                 ]}
               />
               {chatScope ? (
