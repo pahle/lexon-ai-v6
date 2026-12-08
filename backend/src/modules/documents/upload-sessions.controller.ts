@@ -20,7 +20,7 @@ export class UploadSessionsController {
     return this.sessions.create(
       currentTenantContext(),
       currentVerifiedIdentity(),
-      UuidSchema.parse(projectId),
+      { kind: 'project', projectId: UuidSchema.parse(projectId) },
       input,
     );
   }
@@ -31,7 +31,7 @@ export class UploadSessionsController {
   ) {
     return this.sessions.get(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project', projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(sessionId),
     );
   }
@@ -45,7 +45,7 @@ export class UploadSessionsController {
   ) {
     return this.sessions.complete(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project', projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(sessionId),
       UuidSchema.parse(fileId),
     );
@@ -59,7 +59,7 @@ export class UploadSessionsController {
   ) {
     return this.sessions.cancel(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project', projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(sessionId),
     );
   }

@@ -568,7 +568,21 @@ const documentReason = z.enum([
   'conversion_failed',
   'ocr_failed',
   'preview_failed',
+  'image_decode_failed',
+  'folder_depth_exceeded',
+  'folder_name_collision',
+  'folder_not_found',
+  'move_cross_container',
+  'target_not_accessible',
 ]);
+const containerMetadata = <T extends z.ZodRawShape>(extra: T) =>
+  z.strictObject({
+    projectId: UuidSchema.optional(),
+    libraryScope: z.enum(['personal', 'firm']).optional(),
+    libraryKind: z.enum(['files', 'templates']).optional(),
+    libraryOwnerUserId: UuidSchema.nullable().optional(),
+    ...extra,
+  });
 const documentBase = {
   ...base,
   orgId: UuidSchema,
@@ -579,8 +593,7 @@ const documentUploaded = z.strictObject({
   type: z.literal('document.uploaded.v1'),
   outcome: z.literal('success'),
   actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
+  metadata: containerMetadata({
     documentId: UuidSchema,
     documentVersionId: UuidSchema,
     versionNumber: z.number().int().positive().safe(),
@@ -592,10 +605,7 @@ const documentUploadRefused = z.strictObject({
   type: z.literal('document.upload_refused.v1'),
   outcome: z.literal('refused'),
   actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    reason: documentReason,
-  }),
+  metadata: containerMetadata({ reason: documentReason }),
 });
 const documentBlocked = z.strictObject({
   ...documentBase,
@@ -624,8 +634,7 @@ const documentVersionCreated = z.strictObject({
   type: z.literal('document.version_created.v1'),
   outcome: z.literal('success'),
   actorUserId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
+  metadata: containerMetadata({
     documentId: UuidSchema,
     documentVersionId: UuidSchema,
     versionNumber: z.number().int().positive().safe(),
@@ -753,6 +762,16 @@ const documentKekRewrapped = z.strictObject({
   outcome: z.literal('success'),
   metadata: z.strictObject({ dekId: UuidSchema }),
 });
+const folderCreated = z.strictObject({
+  ...documentBase,
+  type: z.literal('folder.created.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: containerMetadata({
+    folderId: UuidSchema,
+    parentFolderId: UuidSchema.nullable(),
+  }),
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -803,6 +822,7 @@ export const AuditEventSchema = z.union([
   documentBlocked,
   documentProcessingFailed,
   documentVersionCreated,
+  folderCreated,
   documentRenamed,
   documentDownloaded,
   documentViewed,

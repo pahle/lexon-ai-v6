@@ -822,11 +822,6 @@ export const documentUploadSessions = app.table(
       columns: [table.orgId, table.projectId],
       foreignColumns: [projects.orgId, projects.id],
     }).onDelete('cascade'),
-    foreignKey({
-      name: 'upload_sessions_folder_fk',
-      columns: [table.orgId, table.folderId],
-      foreignColumns: [folders.orgId, folders.id],
-    }).onDelete('restrict'),
   ],
 );
 

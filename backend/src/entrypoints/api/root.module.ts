@@ -29,6 +29,7 @@ import { OrgProjectsController } from '../../modules/projects/org-projects.contr
 import { projectsApiProviders } from '../../modules/projects/projects.providers.js';
 import {
   UploadSessionsController,
+  LibraryUploadSessionsController,
   UploadSessionsService,
   DocumentLimiter,
   DocumentsController,
@@ -140,6 +141,7 @@ export class ApiRootModule {
               OrgProjectsController,
               ChatSharesController,
               UploadSessionsController,
+              LibraryUploadSessionsController,
               DocumentsController,
             ]
           : []),

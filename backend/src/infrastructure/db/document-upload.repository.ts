@@ -10,7 +10,11 @@ const uuid = z.uuid();
  * reads them for storage verification but the wire contract carries ids only. */
 export interface UploadSessionRow {
   id: string;
-  projectId: string;
+  projectId: string | null;
+  libraryScope: 'personal' | 'firm' | null;
+  libraryKind: 'files' | 'templates' | null;
+  libraryOwnerUserId: string | null;
+  folderId: string | null;
   ownerUserId: string;
   state: 'open' | 'completed' | 'cancelled' | 'expired';
   expiresAt: Date;
@@ -25,6 +29,7 @@ export interface UploadSessionFileRow {
   mediaType: string;
   sizeBytes: number;
   sha256Hex: string;
+  relativePath: string | null;
   targetDocumentId: string | null;
   state:
     | 'pending'
@@ -41,7 +46,11 @@ export interface UploadSessionFileRow {
 
 interface SessionDbRow {
   id: string;
-  project_id: string;
+  project_id: string | null;
+  library_scope: 'personal' | 'firm' | null;
+  library_kind: 'files' | 'templates' | null;
+  library_owner_user_id: string | null;
+  folder_id: string | null;
   owner_user_id: string;
   state: UploadSessionRow['state'];
   expires_at: Date;
@@ -56,6 +65,7 @@ interface FileDbRow {
   media_type: string;
   size_bytes: string | number;
   sha256: Buffer;
+  relative_path: string | null;
   target_document_id: string | null;
   state: UploadSessionFileRow['state'];
   refusal_reason: string | null;
@@ -68,6 +78,10 @@ function mapSession(row: SessionDbRow): UploadSessionRow {
   return {
     id: row.id,
     projectId: row.project_id,
+    libraryScope: row.library_scope,
+    libraryKind: row.library_kind,
+    libraryOwnerUserId: row.library_owner_user_id,
+    folderId: row.folder_id,
     ownerUserId: row.owner_user_id,
     state: row.state,
     expiresAt: row.expires_at,
@@ -84,6 +98,7 @@ function mapFile(row: FileDbRow): UploadSessionFileRow {
     mediaType: row.media_type,
     sizeBytes: Number(row.size_bytes),
     sha256Hex: row.sha256.toString('hex'),
+    relativePath: row.relative_path,
     targetDocumentId: row.target_document_id,
     state: row.state,
     refusalReason: row.refusal_reason,
@@ -98,7 +113,11 @@ export class DocumentUploadRepository {
     tx: TenantSession,
     input: {
       id: string;
-      projectId: string;
+      projectId: string | null;
+      libraryScope: 'personal' | 'firm' | null;
+      libraryKind: 'files' | 'templates' | null;
+      libraryOwnerUserId: string | null;
+      folderId: string | null;
       ownerUserId: string;
       fileCount: number;
       totalBytes: number;
@@ -107,12 +126,18 @@ export class DocumentUploadRepository {
     const { client, ctx } = requireSession(tx);
     if (!uuid.safeParse(input.id).success) throw new Error('Invalid session');
     await client.query(
-      `INSERT INTO app.document_upload_sessions(org_id,id,project_id,owner_user_id,file_count,total_bytes)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
+      `INSERT INTO app.document_upload_sessions(
+         org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+         folder_id,owner_user_id,file_count,total_bytes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [
         ctx.orgId,
         input.id,
         input.projectId,
+        input.libraryScope,
+        input.libraryKind,
+        input.libraryOwnerUserId,
+        input.folderId,
         input.ownerUserId,
         input.fileCount,
         input.totalBytes,
@@ -129,6 +154,7 @@ export class DocumentUploadRepository {
       mediaType: string;
       sizeBytes: number;
       sha256Hex: string;
+      relativePath: string | null;
       targetDocumentId: string | null;
       quarantineObjectKey: string;
     },
@@ -137,8 +163,8 @@ export class DocumentUploadRepository {
     await client.query(
       `INSERT INTO app.document_upload_session_files(
          org_id,session_id,id,declared_name,media_type,size_bytes,sha256,
-         target_document_id,state,quarantine_object_key)
-       VALUES ($1,$2,$3,$4,$5,$6,decode($7,'hex'),$8,'pending',$9)`,
+         relative_path,target_document_id,state,quarantine_object_key)
+       VALUES ($1,$2,$3,$4,$5,$6,decode($7,'hex'),$8,$9,'pending',$10)`,
       [
         ctx.orgId,
         input.sessionId,
@@ -147,6 +173,7 @@ export class DocumentUploadRepository {
         input.mediaType,
         input.sizeBytes,
         input.sha256Hex,
+        input.relativePath,
         input.targetDocumentId,
         input.quarantineObjectKey,
       ],
@@ -162,7 +189,8 @@ export class DocumentUploadRepository {
     const { client, ctx } = requireSession(tx);
     if (!uuid.safeParse(sessionId).success) throw new Error('Invalid session');
     const result = await client.query(
-      `SELECT id,project_id,owner_user_id,state,expires_at,created_at,updated_at
+      `SELECT id,project_id,library_scope,library_kind,library_owner_user_id,folder_id,
+              owner_user_id,state,expires_at,created_at,updated_at
        FROM app.document_upload_sessions WHERE org_id=$1 AND id=$2`,
       [ctx.orgId, sessionId],
     );
@@ -177,7 +205,7 @@ export class DocumentUploadRepository {
   ): Promise<UploadSessionFileRow[]> {
     const { client, ctx } = requireSession(tx);
     const result = await client.query(
-      `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,
+      `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,relative_path,
               target_document_id,state,refusal_reason,quarantine_object_key,
               resulting_document_id,resulting_version_id
        FROM app.document_upload_session_files
@@ -197,7 +225,7 @@ export class DocumentUploadRepository {
   ): Promise<UploadSessionFileRow | null> {
     const { client, ctx } = requireSession(tx);
     const result = await client.query(
-      `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,
+      `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,relative_path,
               target_document_id,state,refusal_reason,quarantine_object_key,
               resulting_document_id,resulting_version_id
        FROM app.document_upload_session_files
@@ -302,19 +330,36 @@ export class DocumentUploadRepository {
     return { access };
   }
 
-  /** Cross-project target collapse: the document must live in the same
-   * project or the upload-as-new-version choice is invalid. */
-  async documentInProject(
+  /** Cross-container target collapse: the document must live in the same
+   * project or library collection or upload_as_new_version is invalid. */
+  async documentInContainer(
     tx: TenantSession,
-    input: { documentId: string; projectId: string },
+    input: {
+      documentId: string;
+      projectId: string | null;
+      libraryScope: 'personal' | 'firm' | null;
+      libraryKind: 'files' | 'templates' | null;
+      libraryOwnerUserId: string | null;
+    },
   ): Promise<{ id: string } | null> {
     const { client, ctx } = requireSession(tx);
     if (!uuid.safeParse(input.documentId).success)
       throw new Error('Invalid document');
     const result = await client.query(
       `SELECT id FROM app.documents
-       WHERE org_id=$1 AND id=$2 AND project_id=$3 AND deleted_at IS NULL`,
-      [ctx.orgId, input.documentId, input.projectId],
+       WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL
+         AND project_id IS NOT DISTINCT FROM $3
+         AND library_scope IS NOT DISTINCT FROM $4
+         AND library_kind IS NOT DISTINCT FROM $5
+         AND library_owner_user_id IS NOT DISTINCT FROM $6`,
+      [
+        ctx.orgId,
+        input.documentId,
+        input.projectId,
+        input.libraryScope,
+        input.libraryKind,
+        input.libraryOwnerUserId,
+      ],
     );
     return result.rows.length ? { id: input.documentId } : null;
   }
@@ -323,19 +368,29 @@ export class DocumentUploadRepository {
     tx: TenantSession,
     input: {
       id: string;
-      projectId: string;
+      projectId: string | null;
+      libraryScope: 'personal' | 'firm' | null;
+      libraryKind: 'files' | 'templates' | null;
+      libraryOwnerUserId: string | null;
+      folderId: string | null;
       uploadedByUserId: string;
       displayName: string;
     },
   ): Promise<void> {
     const { client, ctx } = requireSession(tx);
     await client.query(
-      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
-       VALUES ($1,$2,$3,$4,$5,0)`,
+      `INSERT INTO app.documents(
+         org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+         folder_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0)`,
       [
         ctx.orgId,
         input.id,
         input.projectId,
+        input.libraryScope,
+        input.libraryKind,
+        input.libraryOwnerUserId,
+        input.folderId,
         input.uploadedByUserId,
         input.displayName,
       ],

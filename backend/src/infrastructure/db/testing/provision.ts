@@ -455,6 +455,50 @@ function originalOcrFunctionBlock(
     .replace('CREATE FUNCTION ops.', 'CREATE OR REPLACE FUNCTION ops.');
 }
 
+export async function revertUploadDirectoryAudit0075ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0075_upload_directory_audit',
+    );
+    if (!migration) throw new Error('Migration 0075 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'ALTER TABLE app.document_upload_sessions DROP CONSTRAINT IF EXISTS upload_sessions_folder_fk',
+    );
+    await client.query(
+      'ALTER TABLE app.document_upload_sessions ADD CONSTRAINT upload_sessions_folder_fk FOREIGN KEY (org_id,folder_id) REFERENCES app.folders(org_id,id) ON DELETE RESTRICT',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await replayMigrationFunctions(client, '0073_document_lifecycle.sql', [
+      'auth.lexon_validate_audit',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0075 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -614,7 +658,8 @@ export async function revertLibrary0074ForUpgradeTest(
 export async function revertDocumentLifecycle0073ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0074 is newer — rewind newest-first so replay re-applies the whole chain.
+  // 0075 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertUploadDirectoryAudit0075ForUpgradeTest(migratorUrl);
   await revertLibrary0074ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
