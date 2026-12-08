@@ -34,6 +34,10 @@ import {
   DocumentsController,
   DocumentsService,
   DocumentRepository,
+  FolderRepository,
+  FoldersService,
+  ProjectFoldersController,
+  LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import {
   EncryptedObjectStorage,
@@ -102,6 +106,12 @@ export class ApiRootModule {
                 ) => new UploadSessionsService(database, storage, limiter),
               },
               {
+                provide: FoldersService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new FoldersService(database, new FolderRepository()),
+              },
+              {
                 provide: DocumentsService,
                 inject: [
                   TenantDatabase,
@@ -141,6 +151,8 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               DocumentsController,
+              ProjectFoldersController,
+              LibraryFoldersController,
             ]
           : []),
       ],
