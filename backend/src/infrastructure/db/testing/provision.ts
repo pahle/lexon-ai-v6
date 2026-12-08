@@ -458,13 +458,32 @@ function originalOcrFunctionBlock(
 export async function revertLibraryCopyAudit0077ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertLibrary0074ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0077_library_copy_audit',
+    );
+    if (!migration) throw new Error('Migration 0077 journal entry missing');
     await client.query('BEGIN');
-    await client.query('DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)');
-    await client.query('ALTER FUNCTION auth.lexon_validate_audit_pre_0077(jsonb) RENAME TO lexon_validate_audit');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0077(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0077 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -477,6 +496,8 @@ export async function revertLibraryCopyAudit0077ForUpgradeTest(
 export async function revertLibrary0074ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0077 is newer — rewind newest-first so replay re-applies the whole chain.
+  await revertLibraryCopyAudit0077ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
