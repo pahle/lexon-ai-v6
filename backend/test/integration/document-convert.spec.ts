@@ -221,7 +221,7 @@ test('migration 0066 rewinds accepted types/conversion state and replays forward
                -- negative assertion exact.
                (SELECT coalesce(string_agg(pg_get_functiondef(p.oid), ' '), '')
                   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                  WHERE n.nspname = 'auth' AND p.proname LIKE 'lexon\_validate\_audit%') AS "validatorDef"
+                  WHERE n.nspname = 'auth' AND p.proname LIKE 'lexon\\_validate\\_audit%') AS "validatorDef"
              FROM drizzle.__drizzle_migrations`,
           )
         ).rows[0]!;
