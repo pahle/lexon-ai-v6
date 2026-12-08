@@ -215,6 +215,8 @@ test('migration 0066 rewinds accepted types/conversion state and replays forward
                (SELECT pg_get_functiondef('ops.document_processing_advance(uuid,uuid,uuid,text)'::regprocedure)) AS "advanceDef",
                (SELECT pg_get_functiondef('ops.document_retry(uuid,uuid,uuid,uuid)'::regprocedure)) AS "retryDef",
                -- Capture-delegate aware: post-0079 the canonical name is a
+               -- Capture-delegate aware: post-0077/0078 the canonical name is a
+               -- Capture-delegate aware: with capture-delegate migrations the
                -- dispatcher and the monolith lives under pre_<migration> names, so
                -- the probe aggregates the whole validator family. Rewind unwinds
                -- the captures (renames eliminate the pre_ functions), keeping the

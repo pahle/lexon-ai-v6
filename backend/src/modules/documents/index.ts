@@ -9,7 +9,21 @@ export { DocumentJobRegistry } from './document-job-registry.js';
 export { DocumentCleanupWorker } from './document-cleanup.worker.js';
 export { DocumentsService } from './documents.service.js';
 export { DocumentsController } from './documents.controller.js';
+export { LibraryDocumentsController } from './library-documents.controller.js';
 export { DocumentRepository } from './document.repository.js';
+export { FolderDeleteService } from './folder-delete.service.js';
+export {
+  ProjectFolderDeleteController,
+  ProjectDocumentsBulkDeleteController,
+  LibraryFolderDeleteController,
+  LibraryDocumentsBulkDeleteController,
+} from './folder-delete.controller.js';
+export { FolderRepository } from './folder.repository.js';
+export { FoldersService } from './folders.service.js';
+export {
+  ProjectFoldersController,
+  LibraryFoldersController,
+} from './folders.controller.js';
 export {
   DocumentReconcileService,
   type DocumentReconcileOptions,
@@ -37,3 +51,11 @@ export {
   DocumentOcrBackfillService,
   type DocumentOcrBackfillResult,
 } from './ocr-backfill.service.js';
+export { LibraryCopyController } from './library-copy.controller.js';
+export { LibraryCopyService } from './library-copy.service.js';
+export { MoveRepository, type MoveContainer } from './move.repository.js';
+export { MoveService } from './move.service.js';
+export {
+  ProjectMoveController,
+  LibraryMoveController,
+} from './move.controller.js';

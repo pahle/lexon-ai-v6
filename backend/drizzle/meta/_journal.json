@@ -530,6 +530,34 @@
     {
       "idx": 75,
       "version": "7",
+      "when": 1793808000075,
+      "tag": "0075_folder_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1793808000076,
+      "tag": "0076_library_move",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1793808000077,
+      "tag": "0077_library_copy_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1793808000078,
+      "tag": "0078_folder_cascade_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
       "when": 1793808000079,
       "tag": "0079_upload_directory_audit",
       "breakpoints": true

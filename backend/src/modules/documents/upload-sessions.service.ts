@@ -380,6 +380,20 @@ export class UploadSessionsService {
             throw conflict();
           if (file.state === 'refused' || file.state === 'cancelled')
             throw conflict();
+          // Folder liveness revalidation (F7.2 must-fix-2): an in-flight
+          // session survives a folder cascade with its reference dangling,
+          // and completion into the deleted folder is a state conflict —
+          // never a document materializing where the user cannot find it.
+          // The placement after the repeat short-circuit is deliberate: a
+          // completed file stays an idempotent replay even when its folder
+          // is gone, because the document already exists.
+          if (session.folderId !== null) {
+            const alive = await this.uploads.folderLockedAlive(
+              tx,
+              session.folderId,
+            );
+            if (!alive) throw conflict();
+          }
           const key = file.quarantineObjectKey;
           if (!key) throw conflict();
           const auditBase = containerAuditMetadata(container);
@@ -393,7 +407,7 @@ export class UploadSessionsService {
               outcome: 'refused',
               orgId: ctx.orgId,
               actorUserId: ctx.userId,
-              metadata: { ...auditBase, reason },
+              metadata: { ...auditBase, reason } as never,
             });
             refusalCleanups.push({ key });
             return this.uploads.fileForUpdate(tx, sessionId, fileId);
@@ -490,7 +504,7 @@ export class UploadSessionsService {
               documentId,
               documentVersionId: versionId,
               versionNumber,
-            },
+            } as never,
           });
           await this.outbox.append(
             tx,
@@ -515,7 +529,7 @@ export class UploadSessionsService {
               documentVersionId: versionId,
               versionNumber,
               sizeBytes: file.sizeBytes,
-            },
+            } as never,
           });
           const done = await this.uploads.fileForUpdate(tx, sessionId, fileId);
           return { file: done!, session };

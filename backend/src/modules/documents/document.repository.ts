@@ -19,6 +19,18 @@ export interface DocumentRow {
   updatedAt: string;
 }
 
+export interface LibraryDocumentRow {
+  id: string;
+  projectId: null;
+  folderId: string | null;
+  uploadedByUserId: string;
+  displayName: string;
+  currentVersionId: string | null;
+  versionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DocumentVersionRow {
   id: string;
   versionNumber: number;
@@ -233,6 +245,88 @@ export class DocumentRepository {
     return result.rows.map((row) => ({
       id: row.id,
       projectId: row.project_id,
+      uploadedByUserId: row.uploaded_by_user_id,
+      displayName: row.display_name,
+      currentVersionId: row.current_version_id,
+      versionCount: row.version_count,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    }));
+  }
+
+  /** Flat keyset-paginated library list. There is deliberately no folder_id
+   * predicate here: F7.2 filename search is collection-wide regardless of the
+   * folder tree. Folder-scoped listing is task 3 scope; this method's minimal
+   * no-query lane exists only so the search endpoint shares one stable flat
+   * ordering until that contract lands. The ordering and cursor shape mirror
+   * the matter list's uploaded lane exactly (created_at/id descending,
+   * limit+1). */
+  async listInLibrary(
+    tx: TenantSession,
+    input: {
+      scope: 'personal' | 'firm';
+      kind: 'files' | 'templates';
+      ownerUserId: string | null;
+      query?: string;
+      mediaTypes?: readonly string[];
+      cursor?: { sortKey: string; id: string };
+      limit: number;
+    },
+  ): Promise<LibraryDocumentRow[]> {
+    const { client } = requireSession(tx);
+    const values: unknown[] = [input.scope, input.kind, input.ownerUserId];
+    let filter = '';
+    if (input.query !== undefined) {
+      values.push(`%${input.query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
+      filter += ` AND lower(d.display_name) LIKE lower($${values.length})`;
+    }
+    if (input.mediaTypes !== undefined) {
+      values.push([...input.mediaTypes]);
+      filter += ` AND (
+        SELECT latest.media_type
+        FROM app.document_versions latest
+        WHERE latest.org_id=d.org_id
+          AND latest.document_id=d.id
+        ORDER BY latest.version_number DESC
+        LIMIT 1
+      ) = ANY($${values.length}::text[])`;
+    }
+    if (input.cursor !== undefined) {
+      values.push(input.cursor.sortKey, input.cursor.id);
+      const keyParam = `$${values.length - 1}`;
+      const idParam = `$${values.length}`;
+      filter += ` AND (d.created_at, d.id) < (${keyParam}::timestamptz, ${idParam}::uuid)`;
+    }
+    values.push(input.limit + 1);
+    const result = await client.query<{
+      id: string;
+      project_id: null;
+      folder_id: string | null;
+      uploaded_by_user_id: string;
+      display_name: string;
+      current_version_id: string | null;
+      version_count: number;
+      created_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT d.id, d.project_id, d.folder_id, d.uploaded_by_user_id,
+              d.display_name, d.current_version_id, d.version_count,
+              d.created_at, d.updated_at
+       FROM app.documents d
+       WHERE d.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
+         AND d.project_id IS NULL
+         AND d.library_scope=$1
+         AND d.library_kind=$2
+         AND d.library_owner_user_id IS NOT DISTINCT FROM $3::uuid
+         ${filter}
+       ORDER BY d.created_at DESC, d.id DESC
+       LIMIT $${values.length}`,
+      values,
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      folderId: row.folder_id,
       uploadedByUserId: row.uploaded_by_user_id,
       displayName: row.display_name,
       currentVersionId: row.current_version_id,
