@@ -140,6 +140,8 @@ async function seedDocument(
     uploaderUserId: string;
     displayName: string;
     createdAt: string;
+    status?: string;
+    activateCurrentVersion?: boolean;
   },
 ) {
   const documentId = randomUUID();
@@ -179,7 +181,7 @@ async function seedDocument(
          (org_id,id,document_id,version_number,original_file_name,media_type,
           size_bytes,sha256,object_key,status,created_by_user_id,created_at)
        VALUES ($1,$2,$3,1,$4,'application/pdf',128,
-         decode(repeat('ab',32),'hex'),$5,'ready',$6,$7)`,
+         decode(repeat('ab',32),'hex'),$5,$8,$6,$7)`,
       [
         input.orgId,
         versionId,
@@ -188,12 +190,14 @@ async function seedDocument(
         `active/seed/${versionId}`,
         input.uploaderUserId,
         input.createdAt,
+        input.status ?? 'ready',
       ],
     );
-    await pools.migrator.query(
-      'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
-      [input.orgId, documentId, versionId],
-    );
+    if (input.activateCurrentVersion !== false)
+      await pools.migrator.query(
+        'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
+        [input.orgId, documentId, versionId],
+      );
   } finally {
     await pools.close();
   }
@@ -804,6 +808,47 @@ test('personal libraries are per-user while firm library reads are member-wide a
     expect(JSON.stringify(auditRows[0]?.metadata)).not.toContain(
       'Firm templates',
     );
+  } finally {
+    await h.app.close();
+  }
+});
+
+test('matter tree embeds the latest nonterminal version even before ready activation', async ({
+  services,
+}) => {
+  const h = await boot(services);
+  try {
+    const s = await h.scenario();
+    const seeded = await seedDocument(services, {
+      orgId: s.team.id,
+      container: { projectId: s.projectId },
+      folderId: null,
+      uploaderUserId: s.owner.userId,
+      displayName: 'processing.pdf',
+      createdAt: '2026-01-04T00:00:00.000Z',
+      status: 'scanning',
+      activateCurrentVersion: false,
+    });
+    expect(seeded.documentId).toBeTruthy();
+    const response = await fetch(
+      `${h.origin}/api/projects/${s.projectId}/folders`,
+      { headers: h.jsonHeaders(s.owner.cookieHeaders) },
+    );
+    expect(response.status).toBe(200);
+    const level = (await response.json()) as {
+      documents: {
+        items: Array<{
+          id: string;
+          displayName: string;
+          currentVersion: { status: string } | null;
+        }>;
+      };
+    };
+    const row = level.documents.items.find(
+      (item) => item.id === seeded.documentId,
+    );
+    expect(row?.displayName).toBe('processing.pdf');
+    expect(row?.currentVersion?.status).toBe('scanning');
   } finally {
     await h.app.close();
   }

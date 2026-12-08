@@ -343,6 +343,37 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
     if (path.includes(DOCIMAGE)) return manyPagePdf(1);
     return pdf;
   };
+  // The task-11 documents card reads the folder-tree level rather than the
+  // legacy flat list. Keep the same deterministic rows, but wrap them in the
+  // folder-tree wire shape — including the nullable container/folder fields
+  // the shared schema requires — so captures remain deterministic.
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/folders(\?.*)?$/,
+    async (route: Route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.continue();
+      const url = new URL(request.url());
+      if (url.searchParams.has('folderId')) return route.continue();
+      const items = listPayload(getState()).map((row) => ({
+        ...row,
+        folderId: null,
+        libraryScope: null,
+        libraryKind: null,
+        libraryOwnerUserId: null,
+      }));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          folder: null,
+          breadcrumbs: [],
+          folders: [],
+          documents: { items, pageInfo: { nextCursor: null } },
+        }),
+      });
+    },
+  );
+
   await page.route(
     /\/api\/projects\/[0-9a-f-]{36}\/documents/,
     async (route: Route) => {
