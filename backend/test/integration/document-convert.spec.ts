@@ -214,7 +214,14 @@ test('migration 0066 rewinds accepted types/conversion state and replays forward
                (SELECT pg_get_functiondef('ops.document_processing_claim(uuid,uuid,uuid,integer)'::regprocedure)) AS "claimDef",
                (SELECT pg_get_functiondef('ops.document_processing_advance(uuid,uuid,uuid,text)'::regprocedure)) AS "advanceDef",
                (SELECT pg_get_functiondef('ops.document_retry(uuid,uuid,uuid,uuid)'::regprocedure)) AS "retryDef",
-               (SELECT pg_get_functiondef('auth.lexon_validate_audit(jsonb)'::regprocedure)) AS "validatorDef"
+               -- Capture-delegate aware: post-0079 the canonical name is a
+               -- dispatcher and the monolith lives under pre_<migration> names, so
+               -- the probe aggregates the whole validator family. Rewind unwinds
+               -- the captures (renames eliminate the pre_ functions), keeping the
+               -- negative assertion exact.
+               (SELECT coalesce(string_agg(pg_get_functiondef(p.oid), ' '), '')
+                  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                  WHERE n.nspname = 'auth' AND p.proname LIKE 'lexon\_validate\_audit%') AS "validatorDef"
              FROM drizzle.__drizzle_migrations`,
           )
         ).rows[0]!;
