@@ -166,6 +166,7 @@ export interface ChatRuntimeProps {
   readonly chatId: string;
   readonly tree: ChatTree;
   readonly effort?: 'high' | 'max';
+  readonly documentVersionIds?: readonly string[];
   readonly children: ReactNode;
   readonly onTreeRefresh?: (
     signal: AbortSignal,
@@ -274,6 +275,7 @@ function ChatRuntimeSession({
   chatId,
   tree,
   effort = 'high',
+  documentVersionIds,
   children,
   onTreeRefresh,
   treeEtag,
@@ -282,6 +284,10 @@ function ChatRuntimeSession({
   onStreamState,
   onStopReady,
 }: ChatRuntimeProps) {
+  const documentVersionIdsRef = useRef(documentVersionIds);
+  useEffect(() => {
+    documentVersionIdsRef.current = documentVersionIds;
+  }, [documentVersionIds]);
   const [runId, setRunId] = useState<string | undefined>(
     () => findActiveRun(tree)?.runId,
   );
@@ -387,6 +393,7 @@ function ChatRuntimeSession({
         setSelectedLeafId: leafStore.setSelectedLeafId,
         releaseSelectedLeaf: leafStore.releasePendingLeaf,
         effort,
+        getDocumentVersionIds: () => documentVersionIdsRef.current,
         onStreamState: (state) => {
           streamReconnectingRef.current = state === 'reconnecting';
           onStreamStateRef.current?.(state);
@@ -1238,18 +1245,17 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             data: citation,
           }) as ChatUIMessage['parts'][number],
       ),
-      ...(message.searchActivity ?? []).map(
-        (activity) =>
-          ({
-            type: 'data-search-activity',
-            id: activity.operationId,
-            data: activity,
-          }) as ChatUIMessage['parts'][number],
-      ),
-      ...interleaveOpsWithText(
-        message.text,
-        message.operations.map(operationToToolPart),
-      ),
+      ...interleaveOpsWithText(message.text, [
+        ...(message.searchActivity ?? []).map(
+          (activity) =>
+            ({
+              type: 'data-search-activity',
+              id: activity.operationId,
+              data: activity,
+            }) as ChatUIMessage['parts'][number],
+        ),
+        ...message.operations.map(operationToToolPart),
+      ]),
     ],
     metadata: {
       status: message.status,

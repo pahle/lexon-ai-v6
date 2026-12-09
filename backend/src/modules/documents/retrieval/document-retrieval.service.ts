@@ -7,6 +7,7 @@ import {
 import {
   compileTsqueryExpression,
   expandLegalRetrievalQuery,
+  type LegalQueryInterpretation,
 } from './query-expansion.js';
 
 export const DOCUMENT_RETRIEVAL_DEFAULT_LIMIT = 10;
@@ -165,6 +166,7 @@ export interface DocumentRetrievalPage {
   readonly nextCursor: string | null;
   readonly expansionCount: number;
   readonly truncatedExpansions: number;
+  readonly interpretation: LegalQueryInterpretation;
 }
 
 export interface DocumentChunkRead {
@@ -232,6 +234,7 @@ export interface BuiltDocumentRetrievalQuery {
   readonly params: readonly unknown[];
   readonly expansionCount: number;
   readonly truncatedExpansions: number;
+  readonly interpretation: LegalQueryInterpretation;
 }
 
 /** Builds the thin client call into the controlled retrieval boundary.
@@ -277,6 +280,7 @@ export function buildDocumentRetrievalQuery(
     ],
     expansionCount: expanded.expansionCount,
     truncatedExpansions: expanded.truncatedExpansions,
+    interpretation: expanded.interpretation,
   };
 }
 
@@ -298,6 +302,12 @@ function emptyPage(
     nextCursor: null,
     expansionCount,
     truncatedExpansions,
+    interpretation: {
+      keywordCount: 0,
+      articleReferenceCount: 0,
+      expansions: [],
+      truncatedExpansions,
+    },
   };
 }
 
@@ -404,6 +414,7 @@ export class DocumentRetrievalService {
             : null,
         expansionCount: built.expansionCount,
         truncatedExpansions: built.truncatedExpansions,
+        interpretation: built.interpretation,
       };
     } catch (error) {
       if (isStatementTimeout(error))

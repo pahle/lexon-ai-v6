@@ -346,9 +346,13 @@ export class AiRunRepository {
       tier: 1 | 2 | 3 | 4 | null;
       ocr_low_confidence: boolean;
       anchor: Record<string, unknown> | null;
+      document_id: string | null;
+      project_id: string | null;
+      document_title: string | null;
     }>(
       `SELECT mc.message_id,mc.citation_seq,mc.document_version_id,mc.chunk_index,
-        mc.quote,mc.char_offset,mc.status,mc.tier,mc.ocr_low_confidence,mc.anchor
+        mc.quote,mc.char_offset,mc.status,mc.tier,mc.ocr_low_confidence,mc.anchor,
+        mc.document_id,mc.project_id,mc.document_title
        FROM app.message_citations mc
        JOIN app.chat_messages m ON m.org_id=mc.org_id AND m.id=mc.message_id
        WHERE mc.org_id=$1 AND m.run_id=$2
@@ -372,6 +376,15 @@ export class AiRunRepository {
           ocrLowConfidence: citation.ocr_low_confidence,
           anchor: citation.anchor,
           position: citation.char_offset,
+          ...(citation.document_id && citation.document_title
+            ? {
+                document: {
+                  documentId: citation.document_id,
+                  projectId: citation.project_id,
+                  title: citation.document_title,
+                },
+              }
+            : {}),
         },
       });
     }
@@ -387,9 +400,11 @@ export class AiRunRepository {
       coverage: Record<string, unknown> | null;
       arm_stats: Record<string, number>;
       error_category: 'invalid_input' | 'timeout' | 'unavailable' | null;
+      query_text: string | null;
+      interpretation: Record<string, unknown> | null;
     }>(
       `SELECT msa.operation_id,msa.scope_label,msa.match_count,msa.coverage,
-        msa.arm_stats,msa.error_category
+        msa.arm_stats,msa.error_category,msa.query_text,msa.interpretation
        FROM app.message_search_activity msa
        JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
        WHERE msa.org_id=$1 AND m.run_id=$2
@@ -407,6 +422,8 @@ export class AiRunRepository {
           coverage: activity.coverage,
           armStats: activity.arm_stats,
           errorCategory: activity.error_category,
+          queryText: activity.query_text,
+          interpretation: activity.interpretation,
         },
       });
     }

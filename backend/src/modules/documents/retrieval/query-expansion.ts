@@ -14,11 +14,28 @@ export type LegalTsqueryNode =
     }
   | { readonly type: 'not'; readonly child: LegalTsqueryNode };
 
+export interface LegalQueryExpansionInterpretation {
+  /** The query surface as the searcher wrote it, normalized only for display. */
+  readonly source: string;
+  /** Canonical abbreviation from the generated legal table. */
+  readonly abbreviation: string;
+  /** Canonical full form from the generated legal table. */
+  readonly expansion: string;
+}
+
+export interface LegalQueryInterpretation {
+  readonly keywordCount: number;
+  readonly articleReferenceCount: number;
+  readonly expansions: LegalQueryExpansionInterpretation[];
+  readonly truncatedExpansions: number;
+}
+
 export interface ExpandedLegalQuery {
   readonly source: string;
   readonly root: LegalTsqueryNode | null;
   readonly expansionCount: number;
   readonly truncatedExpansions: number;
+  readonly interpretation: LegalQueryInterpretation;
 }
 
 export interface CompiledTsqueryExpression {
@@ -119,6 +136,62 @@ function normalizePhrase(text: string): string {
     ? unquoted.slice(0, -1)
     : unquoted;
   return withoutClosing.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('en-US');
+}
+
+function displayTokenText(token: ScanToken): string {
+  if (token.kind === 'phrase') {
+    const unquoted = token.text.startsWith('"')
+      ? token.text.slice(1)
+      : token.text;
+    const withoutClosing = unquoted.endsWith('"')
+      ? unquoted.slice(0, -1)
+      : unquoted;
+    return withoutClosing.trim().replace(/\s+/gu, ' ');
+  }
+  return stripEdgePunctuation(token.text);
+}
+
+function displaySource(
+  tokens: readonly ScanToken[],
+  start: number,
+  length: number,
+): string {
+  return tokens
+    .slice(start, start + length)
+    .map((token) => displayTokenText(token))
+    .filter((text) => text.length > 0)
+    .join(' ');
+}
+
+const ARTICLE_REFERENCE_LEADERS = new Set([
+  'pasal',
+  'ayat',
+  'article',
+  'art',
+  'section',
+  'sec',
+  'clause',
+]);
+
+function normalizedTokenText(token: ScanToken): string {
+  return token.kind === 'phrase'
+    ? normalizePhrase(token.text)
+    : normalizeWord(token.text);
+}
+
+/** Article-shaped pairs (`Pasal 12`, `article 3`, `ayat (1)`-style numeric
+ * references) are one legal citation unit for the activity row, not two
+ * independent keywords. The pair test deliberately does not change the
+ * Boolean stream — it only classifies the same tokens for display. */
+function isArticleReferenceAt(
+  tokens: readonly ScanToken[],
+  index: number,
+): boolean {
+  const first = tokens[index];
+  const second = tokens[index + 1];
+  if (!first || !second || first.kind !== 'word') return false;
+  if (!ARTICLE_REFERENCE_LEADERS.has(normalizedTokenText(first))) return false;
+  return /[0-9]/u.test(normalizedTokenText(second));
 }
 
 const entriesByLongestExpansion = [...LEGAL_ABBREVIATIONS].sort(
@@ -250,9 +323,18 @@ export function expandLegalRetrievalQuery(
       root: null,
       expansionCount: 0,
       truncatedExpansions: 0,
+      interpretation: {
+        keywordCount: 0,
+        articleReferenceCount: 0,
+        expansions: [],
+        truncatedExpansions: 0,
+      },
     };
   const tokens = scanWebsearchTokens(input);
   const items: StreamItem[] = [];
+  const expansionInterpretations: LegalQueryExpansionInterpretation[] = [];
+  let keywordCount = 0;
+  let articleReferenceCount = 0;
   let expansionCount = 0;
   let truncatedExpansions = 0;
   let index = 0;
@@ -268,38 +350,59 @@ export function expandLegalRetrievalQuery(
       continue;
     }
     const match = expansionMatchLength(tokens, index);
-    if (!match) {
-      items.push(token);
-      index += 1;
+    if (match) {
+      keywordCount += 1;
+      if (expansionCount < maxExpansionGroups) {
+        items.push({
+          kind: 'expansion',
+          abbreviationLower: match.entry.abbreviationLower,
+          expansion: match.entry.expansion,
+          negations: token.negations,
+        });
+        expansionInterpretations.push({
+          source: displaySource(tokens, index, match.length),
+          abbreviation: match.entry.abbreviation,
+          expansion: match.entry.expansion,
+        });
+        expansionCount += 1;
+      } else {
+        truncatedExpansions += 1;
+        for (let offset = 0; offset < match.length; offset += 1)
+          items.push(tokens[index + offset]!);
+      }
+      index += match.length;
       continue;
     }
-    if (expansionCount < maxExpansionGroups) {
-      items.push({
-        kind: 'expansion',
-        abbreviationLower: match.entry.abbreviationLower,
-        expansion: match.entry.expansion,
-        negations: token.negations,
-      });
-      expansionCount += 1;
-    } else {
-      truncatedExpansions += 1;
-      for (let offset = 0; offset < match.length; offset += 1)
-        items.push(tokens[index + offset]!);
+    if (isArticleReferenceAt(tokens, index)) {
+      articleReferenceCount += 1;
+      items.push(token, tokens[index + 1]!);
+      index += 2;
+      continue;
     }
-    index += match.length;
+    items.push(token);
+    if (normalizedTokenText(token).length > 0) keywordCount += 1;
+    index += 1;
   }
+  const interpretation: LegalQueryInterpretation = {
+    keywordCount,
+    articleReferenceCount,
+    expansions: expansionInterpretations,
+    truncatedExpansions,
+  };
   if (expansionCount === 0)
     return {
       source: input,
       root: leaf(input),
       expansionCount,
       truncatedExpansions,
+      interpretation,
     };
   return {
     source: input,
     root: parseStream(items),
     expansionCount,
     truncatedExpansions,
+    interpretation,
   };
 }
 

@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F8 composer document picker — intentional-change pending transition (2026-12-10)
+
+The permanent composer document picker (the paperclip) is an intentional, owner-adjudicated prototype r22 addition, not a visual regression or a revert. Every indexed state captured on the new-chat or owner-thread composer surface is therefore in `index.json`'s `pending` list (59 states, 236 variants), including dialog and menu states captured over those screens. The existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F8 STOP (d) visual gate, after which the approved captures are re-baselined through the governed pending-promotion mechanism.
+
 ## F7.1 OCR/conversion states — zoom adjudication (prototype revision 20 approval, 2026-12-06)
 
 **Viewer zoom percentage and page width are illustrative — reviewer ruling.** The zoom percentage and the page width drawn in revision-20 viewer states (`document-pdf-viewer`, `document-pdf-low-text`, `document-pdf-ocr-running`, `document-pdf-ocr-low-confidence`, `document-image-viewer`, `document-docx-preview`) are illustrative. The app keeps its F7 zoom behavior (desktop opens at the F7 default; mobile opens at fit width per #161/#172); the capture comparison treats a zoom-percentage/page-width difference inside the column as the existing interactive-zoom category, not as a defect. The viewer column geometry itself (centered bounded column, toolbar spanning it) is not covered by this adjudication — it is the approved shape.

@@ -305,3 +305,23 @@
   background: var(--foreground);
   vertical-align: -3px;
 }
+
+/* F8 r22 citation jump flash: three gentle tint pulses on the white paper;
+   the paper stays white in both themes, so the highlight does not invert. */
+@keyframes lexon-citeflash {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+.lexon-citeflash {
+  animation: lexon-citeflash 1.2s ease-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lexon-citeflash {
+    animation: none;
+  }
+}

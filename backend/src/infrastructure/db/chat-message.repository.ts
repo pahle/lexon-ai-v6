@@ -169,7 +169,12 @@ export function treeSql(
         'tier',mc.tier,
         'ocrLowConfidence',mc.ocr_low_confidence,
         'anchor',mc.anchor,
-        'position',mc.char_offset
+        'position',mc.char_offset,
+        'document',jsonb_build_object(
+          'documentId',mc.document_id,
+          'projectId',mc.project_id,
+          'title',mc.document_title
+        )
       ) ORDER BY mc.citation_seq
     ) AS citations
     FROM app.message_citations mc
@@ -183,7 +188,9 @@ export function treeSql(
         'matchCount',msa.match_count,
         'coverage',msa.coverage,
         'armStats',msa.arm_stats,
-        'errorCategory',msa.error_category
+        'errorCategory',msa.error_category,
+        'queryText',msa.query_text,
+        'interpretation',msa.interpretation
       ) ORDER BY msa.activity_seq
     ) AS search_activity
     FROM app.message_search_activity msa

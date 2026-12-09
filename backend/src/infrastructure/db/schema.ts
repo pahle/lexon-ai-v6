@@ -497,6 +497,9 @@ export const messageCitations = app.table(
     tier: integer(),
     ocrLowConfidence: boolean('ocr_low_confidence').notNull(),
     anchor: jsonb('anchor'),
+    documentId: uuid('document_id'),
+    projectId: uuid('project_id'),
+    documentTitle: text('document_title'),
     verifiedAt: timestamp('verified_at', { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -533,6 +536,8 @@ export const messageSearchActivity = app.table(
     coverage: jsonb('coverage'),
     armStats: jsonb('arm_stats').notNull(),
     errorCategory: text('error_category'),
+    queryText: text('query_text'),
+    interpretation: jsonb('interpretation'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .defaultNow()
       .notNull(),

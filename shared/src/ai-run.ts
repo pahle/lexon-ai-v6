@@ -88,8 +88,38 @@ export const ChatCitationDataSchema = z.strictObject({
   ocrLowConfidence: z.boolean(),
   anchor: z.record(z.string(), z.unknown()).nullable(),
   position: z.number().int().nonnegative().safe(),
+  // Citation metadata is document metadata (LEX-ARC-001 §F8/S5): the popover
+  // needs the document identity and title for every reader who can see the
+  // chat, independently of whether that reader may open the underlying file.
+  // Optional only so pre-existing fixture rows and intermediate stream states
+  // remain decodable; newly emitted server citations always populate it.
+  document: z
+    .strictObject({
+      documentId: z.uuid(),
+      projectId: z.uuid().nullable(),
+      title: z.string().min(1).max(500),
+    })
+    .optional(),
 });
 export type ChatCitationData = z.infer<typeof ChatCitationDataSchema>;
+
+export const ChatSearchQueryInterpretationSchema = z.strictObject({
+  keywordCount: z.number().int().nonnegative().safe(),
+  articleReferenceCount: z.number().int().nonnegative().safe(),
+  expansions: z
+    .array(
+      z.strictObject({
+        source: z.string().min(1).max(1000),
+        abbreviation: z.string().min(1).max(200),
+        expansion: z.string().min(1).max(500),
+      }),
+    )
+    .max(4),
+  truncatedExpansions: z.number().int().nonnegative().safe(),
+});
+export type ChatSearchQueryInterpretation = z.infer<
+  typeof ChatSearchQueryInterpretationSchema
+>;
 
 export const ChatSearchActivityDataSchema = z.strictObject({
   operationId: z.uuid(),
@@ -104,6 +134,11 @@ export const ChatSearchActivityDataSchema = z.strictObject({
   coverage: z.record(z.string(), z.unknown()).nullable(),
   armStats: z.record(z.string(), z.number().int().nonnegative().safe()),
   errorCategory: z.enum(['invalid_input', 'timeout', 'unavailable']).nullable(),
+  // The retrieval query is the searcher-visible query receipt permitted by
+  // F8/S5. It is never raw SQL and never retrieved chunk content; error rows
+  // carry null so failure paths do not retain unnecessary text.
+  queryText: z.string().min(1).max(1000).nullable(),
+  interpretation: ChatSearchQueryInterpretationSchema.nullable(),
 });
 export type ChatSearchActivityData = z.infer<
   typeof ChatSearchActivityDataSchema

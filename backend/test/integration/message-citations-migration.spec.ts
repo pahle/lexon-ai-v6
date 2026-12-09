@@ -65,6 +65,9 @@ test('0084 message citations and search activity persist with message-audience R
       'message_citations.tier',
       'message_citations.ocr_low_confidence',
       'message_citations.anchor',
+      'message_citations.document_id',
+      'message_citations.project_id',
+      'message_citations.document_title',
       'message_citations.verified_at',
       'message_citations.created_at',
       'message_search_activity.org_id',
@@ -76,6 +79,8 @@ test('0084 message citations and search activity persist with message-audience R
       'message_search_activity.coverage',
       'message_search_activity.arm_stats',
       'message_search_activity.error_category',
+      'message_search_activity.query_text',
+      'message_search_activity.interpretation',
       'message_search_activity.created_at',
     ]);
 

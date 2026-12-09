@@ -4,6 +4,7 @@ import {
   RenameChatToolInputSchema,
   ReadChunkToolInputSchema,
   SearchDocumentsToolInputSchema,
+  type ChatSearchQueryInterpretation,
 } from '@lexon/contracts';
 import {
   AiRunRepository,
@@ -125,6 +126,8 @@ function searchActivityShape(input: {
   readonly coverage: unknown;
   readonly armStats: { readonly fullText: number; readonly trigram: number };
   readonly errorCategory: 'invalid_input' | 'timeout' | 'unavailable' | null;
+  readonly queryText: string | null;
+  readonly interpretation: ChatSearchQueryInterpretation | null;
 }) {
   return input;
 }
@@ -142,6 +145,8 @@ function retrievalError(category: 'invalid_input' | 'timeout' | 'unavailable') {
       coverage: null,
       armStats: { fullText: 0, trigram: 0 },
       errorCategory: category,
+      queryText: null,
+      interpretation: null,
     }),
   };
 }
@@ -214,6 +219,8 @@ const searchDocumentsTool: ReadToolDefinition = {
           coverage: page.coverage,
           armStats: retrievalArmStats(page.matches),
           errorCategory: null,
+          queryText: args.query,
+          interpretation: page.interpretation,
         }),
       };
     } catch (error) {
