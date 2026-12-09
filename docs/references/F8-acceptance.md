@@ -74,6 +74,15 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - Reader inventory: production `backend/src` has no direct `app.document_chunks` SELECT path. Production chunk writes already use `ops.document_chunks_replace`; test-only inspection reads use migrator-role fixtures, while legitimate app-role test probes were moved to the controlled boundary.
 - Final local verification before the PR update: `pnpm typecheck`, `pnpm lint` (including boundary checks), and `pnpm format:check` pass; script tests pass 511/511; backend unit passes 930 tests with 1 pre-existing skip; full backend integration passes 170 files and 1014 tests with 1 pre-existing skip, including the controlled security matrix and A1 controlled dual-GIN proof. This evidences task 4 only; the slice acceptance criteria remain open and this is not final merge approval.
 
+### Task 5 — engine integration: context paths, retrieval tools, fencing (PR #233, merged)
+
+- `DocumentsContextProvider`: full-context injection when exactly one selected document fits budget — single fenced untrusted piece with inline anchors; nothing pre-injected otherwise.
+- `search_documents` + `read_chunk` read-only tools: zod inputs, caps, coverage payload passthrough (coverage counts reach the model verbatim — brief lock), categorized errors; capability wiring recomputed per run start/resume.
+- Migration 0083 `document_context_read`: controlled security-definer read for the full-context path (renumbered from 0082 after the ocr-pages fix landed first — chain linkage verified).
+- Instructions v2→v3: coverage-honesty line qualified ("unless the information came from the selected-document context or the document retrieval tools in this run") — proven logically equivalent to v2's absolute form under v2's empty-source reality and required by the coverage-honesty lock; the evals-budget pin caught the interaction and now asserts the complete v3 sentence.
+- Verification: unit 947+1, integration 1021+1+1flake (pre-existing upload-races flake, reproduces on unmodified base — documented F7.1-era non-determinism), scripts 513/513; full CI matrix green at merge.
+- Interpretations in PR body: separate `documentVersionIds` input, one-neighbor reads, deferred composer wiring, single `documents.retrieve` capability. Adjacent observation flagged for the evals slice: `chat-no-claimed-research` scorer cannot yet distinguish grounded from ungrounded claims.
+
 ### OCR-pages library RLS arms — owner awareness directive (PR #232, merged)
 
 - Prior failure mode verified as **fail-closed invisibility, not leakage**: `document_version_ocr_pages` kept its 0065 project-only policy through the F7.2 library work; library documents have `project_id IS NULL` so personal/firm OCR rows were invisible even to authorized owner/member readers, causing container disagreement (document visible, its OCR metadata not). No overexposure evidence found.
