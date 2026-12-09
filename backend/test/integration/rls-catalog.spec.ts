@@ -128,6 +128,10 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       // F7.1: OCR outcomes are enum-fenced; `not_read` legitimately carries
       // no confidence, so the generic dummy row satisfies the outcome check.
       document_version_ocr_pages: { outcome: "'not_read'" },
+      // F8: receipt status/scope values are enum-like CHECK constraints; the
+      // generic text dummy is not a valid value in either table.
+      message_citations: { status: "'unverified'" },
+      message_search_activity: { scope_label: "'all_accessible'" },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

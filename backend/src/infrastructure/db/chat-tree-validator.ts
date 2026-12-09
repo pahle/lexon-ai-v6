@@ -76,7 +76,19 @@ export function validatorSql(
       WHERE cr.org_id=c.org_id AND cr.chat_id=c.id),'') AS operations_max_completed_at,
    COALESCE((SELECT max(o.expires_at)::text FROM app.chat_runs cr
       JOIN app.ai_operations o ON o.org_id=cr.org_id AND o.run_id=cr.run_id
-      WHERE cr.org_id=c.org_id AND cr.chat_id=c.id),'') AS operations_max_expires_at
+      WHERE cr.org_id=c.org_id AND cr.chat_id=c.id),'') AS operations_max_expires_at,
+   (SELECT count(*)::text FROM app.message_citations mc
+      JOIN app.chat_messages m ON m.org_id=mc.org_id AND m.id=mc.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS citations_count,
+   COALESCE((SELECT max(mc.verified_at)::text FROM app.message_citations mc
+      JOIN app.chat_messages m ON m.org_id=mc.org_id AND m.id=mc.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS citations_max_verified_at,
+   (SELECT count(*)::text FROM app.message_search_activity msa
+      JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS search_activity_count,
+   COALESCE((SELECT max(msa.created_at)::text FROM app.message_search_activity msa
+      JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS search_activity_max_created_at
  FROM app.chats c
  WHERE ${scope.where('c', '$1', '$2')} AND c.id=$3`;
 }
@@ -104,6 +116,10 @@ interface ValidatorRow {
   operations_max_decided_at: string;
   operations_max_completed_at: string;
   operations_max_expires_at: string;
+  citations_count: string;
+  citations_max_verified_at: string;
+  search_activity_count: string;
+  search_activity_max_created_at: string;
 }
 
 /**
@@ -168,6 +184,11 @@ export const VALIDATOR_INPUTS: Record<string, readonly string[]> = {
     'ai_operations.max_completed_at',
     'ai_operations.max_expires_at',
   ],
+  citations: ['message_citations.count', 'message_citations.max_verified_at'],
+  search_activity: [
+    'message_search_activity.count',
+    'message_search_activity.max_created_at',
+  ],
   created_at: [
     'chat_messages.count',
     'chat_messages.max_created_at',
@@ -228,6 +249,10 @@ export async function readTreeValidator(
     `ai_operations.max_decided_at=${row.operations_max_decided_at}`,
     `ai_operations.max_completed_at=${row.operations_max_completed_at}`,
     `ai_operations.max_expires_at=${row.operations_max_expires_at}`,
+    `message_citations.count=${row.citations_count}`,
+    `message_citations.max_verified_at=${row.citations_max_verified_at}`,
+    `message_search_activity.count=${row.search_activity_count}`,
+    `message_search_activity.max_created_at=${row.search_activity_max_created_at}`,
   ].join('|');
   const digest = createHash('sha256').update(tuple, 'utf8').digest('base64url');
   return `W/"v1.${digest}"`;

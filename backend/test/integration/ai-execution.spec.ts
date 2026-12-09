@@ -24,6 +24,7 @@ import { test } from '../setup/file-services.js';
 import type { FileServices } from '../setup/provided-context.js';
 import { identityApiHarness } from '../setup/identity-api-harness.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { createAuditInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 import {
   createAiFixture,
@@ -505,6 +506,185 @@ test('max effort resolves through start and reaches the executor gateway with it
     });
   } finally {
     await ai.close();
+  }
+});
+
+test('chat citation markers stream progressively as verified data parts and persist stripped output', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
+  const migrator = pools.migrator;
+  try {
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const quote = 'Supplier shall indemnify Customer';
+    const h = await setup(ai, [], {
+      profile: CHAT_PROFILES.chat,
+      contexts: [
+        {
+          id: CHAT_HISTORY_CONTEXT_ID,
+          version: 1,
+          collect: async () => [],
+        },
+        {
+          id: 'documents',
+          version: 1,
+          collect: async () => [],
+        },
+      ],
+    });
+    await migrator.query(
+      `INSERT INTO app.documents
+         (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+          uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,NULL,'personal','files',$3,$3,'citation-stream.pdf',1)`,
+      [h.tenant.orgId, documentId, h.tenant.userId],
+    );
+    await migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,
+          size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+       VALUES ($1,$2,$3,1,'citation-stream.pdf','application/pdf',1024,
+         decode(repeat('cd',32),'hex'),$4,'ready',$5,'ind','not_needed')`,
+      [
+        h.tenant.orgId,
+        versionId,
+        documentId,
+        `active/${versionId}`,
+        h.tenant.userId,
+      ],
+    );
+    await migrator.query(
+      `INSERT INTO app.document_chunks
+         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+       VALUES ($1,$2,0,$3,'lexon_indonesian',
+         to_tsvector('app.lexon_indonesian'::regconfig,$3),$4::jsonb,7,false)`,
+      [
+        h.tenant.orgId,
+        versionId,
+        `${quote} according to the agreement.`,
+        JSON.stringify({ pageStart: 7, pageEnd: 7 }),
+      ],
+    );
+    const chat = await migrator.query<{ chat_id: string }>(
+      'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+      [h.tenant.orgId, h.runId],
+    );
+    const userMessageId = randomUUID();
+    await migrator.query(
+      `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+       VALUES ($1,$2,$3,NULL,'user','Citation fixture prompt','high')`,
+      [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+    );
+    await migrator.query(
+      `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+       VALUES ($1,$2,$3,$4,'assistant',$1)`,
+      [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+    );
+
+    const events: RunStreamEvent[] = [];
+    const publish = async (_claim: StepClaim, event: RunStreamEvent) => {
+      events.push(event);
+      return 'written' as const;
+    };
+    const streams = {
+      recover: async () => undefined,
+      publish,
+      publishWithCursor: cursorPublisher(publish),
+      publishCommitted: async (
+        _reference: unknown,
+        committed: readonly RunStreamEvent[],
+      ) => {
+        events.push(...committed);
+        return 'written' as const;
+      },
+      finish: async () => undefined,
+    } as unknown as RunStreams;
+    const executor = new StepExecutor({
+      database: ai.database,
+      runs: h.runs,
+      steps: h.steps,
+      operations: h.operations,
+      facts: new RunActorFactsRepository(),
+      authorization: h.authorization,
+      coordinator: h.coordinator,
+      attempts: h.attemptService,
+      registry: h.registry,
+      gateway: createScriptedModelGateway([
+        {
+          events: [
+            { type: 'text', text: 'Answer ' },
+            { type: 'text', text: '〔cite c="' },
+            {
+              type: 'text',
+              text: `${versionId}:0" q="${quote}"〕`,
+            },
+            { type: 'text', text: ' done' },
+            { type: 'usage', usage },
+            success,
+          ],
+        },
+      ]),
+      streams,
+    });
+
+    await executor.execute(job(h.runId, h.tenant, 1, 1, 'run.start.v1'), {
+      signal: new AbortController().signal,
+    });
+
+    const citationIndex = events.findIndex(
+      (event) => event.type === 'data-citation',
+    );
+    const finishStepIndex = events.findIndex(
+      (event) => event.type === 'finish-step',
+    );
+    expect(citationIndex).toBeGreaterThanOrEqual(0);
+    expect(finishStepIndex).toBeGreaterThanOrEqual(0);
+    expect(citationIndex).toBeLessThan(finishStepIndex);
+    const citationEvent = events[citationIndex];
+    expect(citationEvent).toMatchObject({
+      type: 'data-citation',
+      id: `${h.runId}:1`,
+      data: {
+        citationId: `${h.runId}:1`,
+        chunkRef: { documentVersionId: versionId, chunkIndex: 0 },
+        quote,
+        status: 'verified',
+        tier: 1,
+        ocrLowConfidence: false,
+        anchor: { pageStart: 7, pageEnd: 7 },
+        position: 'Answer '.length,
+      },
+    });
+    const streamedText = events
+      .filter((event) => event.type === 'text-delta')
+      .map((event) => (event as { delta: string }).delta)
+      .join('');
+    expect(streamedText).toBe('Answer  done');
+    expect(streamedText).not.toContain('〔cite');
+
+    const run = await ai.withTenant(0, (tx) => h.runs.find(tx, h.runId));
+    expect(run).toMatchObject({
+      status: 'completed',
+      finalOutput: 'Answer  done',
+    });
+    const rows = await migrator.query(
+      `SELECT citation_seq,status,tier,char_offset,quote
+       FROM app.message_citations WHERE org_id=$1 AND message_id=$2`,
+      [h.tenant.orgId, h.runId],
+    );
+    expect(rows.rows).toEqual([
+      {
+        citation_seq: 1,
+        status: 'verified',
+        tier: 1,
+        char_offset: 'Answer '.length,
+        quote,
+      },
+    ]);
+  } finally {
+    await Promise.all([ai.close(), pools.close()]);
   }
 });
 

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  ChatCitationDataSchema,
   ChatOperationSnapshotSchema,
+  ChatSearchActivityDataSchema,
   OperationStatusSchema,
   RunErrorCodeSchema,
   RunStatusSchema,
@@ -64,6 +66,8 @@ const assistantMessageSchema = z.strictObject({
   reasoningDurationMs: z.number().int().nonnegative().safe().nullable(),
   feedback: ChatFeedbackSchema,
   operations: z.array(ChatOperationSnapshotSchema),
+  citations: z.array(ChatCitationDataSchema).optional(),
+  searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
   createdAt: timestamp,
 });
 
@@ -315,6 +319,16 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     output: z.unknown().optional(),
     outcome: OperationStatusSchema,
   }),
+  z.strictObject({
+    type: z.literal('data-citation'),
+    id: opaqueId,
+    data: ChatCitationDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-search-activity'),
+    id: opaqueId,
+    data: ChatSearchActivityDataSchema,
+  }),
 ]);
 
 export const ChatSnapshotMetadataSchema = z
@@ -416,6 +430,26 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       input: z.record(z.string(), z.unknown()).optional(),
       output: z.unknown().optional(),
       outcome: OperationStatusSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-citation'),
+      id: opaqueId,
+      data: ChatCitationDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-search-activity'),
+      id: opaqueId,
+      data: ChatSearchActivityDataSchema,
       final: z.boolean(),
     }),
   ]),

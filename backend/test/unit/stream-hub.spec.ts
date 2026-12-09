@@ -609,6 +609,61 @@ it.each<[string, Partial<ChatSnapshot>]>([
   },
 );
 
+it('caps an oversized citation snapshot frame by dropping only the anchor snapshot', async () => {
+  const reader = new FakeReader();
+  const citationId = `${messageId}:1`;
+  const documentVersionId = '55555555-5555-4555-8555-555555555555';
+  const citation = {
+    citationId,
+    chunkRef: { documentVersionId, chunkIndex: 0 },
+    quote: 'Supplier shall indemnify Customer',
+    status: 'verified' as const,
+    tier: 1 as const,
+    ocrLowConfidence: false,
+    anchor: { pageStart: 1, pageEnd: 1, padding: 'x'.repeat(5_000) },
+    position: 12,
+  };
+  const { hub, sink, frames } = setup(reader);
+  const sub = track(
+    await hub.subscribe(
+      key,
+      undefined,
+      sink,
+      fallback(
+        snapshot({
+          parts: [
+            { type: 'data-citation' as const, id: citationId, data: citation },
+          ],
+        }),
+      ),
+    ),
+  );
+  await flushRecovery();
+
+  const frame = frameData(frames).find(
+    (candidate) =>
+      candidate.type === 'snapshot-part' &&
+      candidate.partType === 'data-citation',
+  );
+  expect(frame).toBeDefined();
+  expect(Buffer.byteLength(JSON.stringify(frame), 'utf8')).toBeLessThanOrEqual(
+    4096,
+  );
+  expect(frame).toMatchObject({
+    partType: 'data-citation',
+    id: citationId,
+    data: {
+      citationId,
+      quote: citation.quote,
+      status: 'verified',
+      tier: 1,
+      anchor: null,
+      position: 12,
+    },
+  });
+  await sub.close();
+});
+
 it('counts UTF-8 bytes and generation-qualified IDs in the buffered replay limit', async () => {
   const reader = new FakeReader();
   reader.holdLatest();

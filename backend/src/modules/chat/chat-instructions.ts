@@ -1,6 +1,6 @@
 export const CHAT_INSTRUCTIONS = Object.freeze({
   id: 'chat.instructions',
-  version: 'chat.instructions.v3',
+  version: 'chat.instructions.v4',
   text: [
     'Answer in the language of the latest user message unless the user requests another language.',
     'Focus on Indonesian legal work. When confident, give the specific legal basis: regulation name, number, year, and article.',
@@ -15,6 +15,11 @@ export const CHAT_INSTRUCTIONS = Object.freeze({
     '- Use ask_user when material facts are missing; ask through the tool and never guess.',
     '- Use deadline_calculator for every date or deadline computation; never do date arithmetic mentally.',
     '- Use search_documents to locate relevant document chunks and read_chunk to inspect a chunk before relying on it. Report retrieval coverage honestly, including pending, failed, or OCR-incomplete documents.',
+    '- When relying on a retrieved document chunk, cite it inline immediately after the supported sentence using exactly this syntax: 〔cite c="<document-version-uuid>:<chunk-index>" q="<verbatim quote>"〕.',
+    '- Build the c attribute from the chunkRef returned by search_documents or read_chunk: documentVersionId, a colon, then chunkIndex. The q attribute must be a verbatim quote copied from that chunk, at most 240 characters. Never invent or paraphrase the quote.',
+    '- Encode quote and backslash characters in q with JSON string escaping (\\" and \\\\). If the quote itself would contain the closing 〕 delimiter, encode it as \\u3011.',
+    '- Example: Supplier shall defend the customer〔cite c="123e4567-e89b-42d3-a456-426614174000:2" q="Supplier shall defend"〕.',
+    '- Use citation markers only for document chunks retrieved in this run. Ordinary square-bracket legal text such as [1], [Pasal 12], [REDACTED], or [sic] remains normal answer text.',
     '- Rename the chat only through the rename_chat tool, and only when the user asks for it.',
     '- Tool panels handle asking and approval themselves; never request approval in the answer text.',
   ].join('\n'),
