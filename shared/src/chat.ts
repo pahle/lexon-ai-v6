@@ -262,6 +262,18 @@ export const SetChatFeedbackInputSchema = z.strictObject({
 });
 export type SetChatFeedbackInput = z.infer<typeof SetChatFeedbackInputSchema>;
 
+export const ChatDocumentOptionSchema = z.strictObject({
+  documentId: uuid,
+  documentVersionId: uuid,
+  title: z.string().min(1).max(500),
+  projectId: uuid.nullable(),
+  containerLabel: z.string().min(1).max(240),
+});
+export type ChatDocumentOption = z.infer<typeof ChatDocumentOptionSchema>;
+export const ChatDocumentOptionsSchema = z
+  .array(ChatDocumentOptionSchema)
+  .max(50);
+
 export const CreateChatInputSchema = z.strictObject({
   chatId: uuid,
   userMessageId: uuid,
@@ -271,6 +283,10 @@ export const CreateChatInputSchema = z.strictObject({
   // Binds the new chat to a project (F6): the create-request INSERT policy
   // enforces owner/editor standing server-side.
   projectId: uuid.optional(),
+  // F8 r22: the composer may pin one or more visible document versions for
+  // the run-start full-context fast path. The server re-checks visibility and
+  // silently drops versions the actor cannot see.
+  documentVersionIds: z.array(uuid).max(8).optional(),
 });
 export type CreateChatInput = z.infer<typeof CreateChatInputSchema>;
 
@@ -279,6 +295,7 @@ export const SendMessageInputSchema = z.strictObject({
   parentMessageId: uuid.nullable(),
   text: chatText,
   effort: ChatEffortSchema,
+  documentVersionIds: z.array(uuid).max(8).optional(),
 });
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>;
 
@@ -576,6 +593,7 @@ export type ChatGetResult =
   | { notModified: true; etag: string };
 
 export interface ChatApi {
+  documentOptions(signal?: AbortSignal): Promise<ChatDocumentOption[]>;
   create(input: CreateChatInput): Promise<ChatMutationResult>;
   get(chatId: string, options?: ChatGetOptions): Promise<ChatGetResult>;
   list(

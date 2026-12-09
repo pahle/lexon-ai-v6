@@ -50,6 +50,7 @@ import { AuditService } from '../audit/index.js';
 import { RunService } from './run.service.js';
 import { titleExcerpt } from './chat-title.service.js';
 import { weakMatch } from './etag.js';
+import { listChatDocumentOptions } from './document-options.js';
 
 const listCursorSchema = z.tuple([
   z.literal(1),
@@ -165,6 +166,17 @@ export class ChatService {
     return names;
   }
 
+  /** Unified composer picker options. Visibility is deliberately delegated to
+   * the same tenant-scoped RLS read the rest of documents uses; the chat layer
+   * adds no separate authorization inference. */
+  async documentOptions(actor: RunActor) {
+    this.authorization.assertLiveActor(actor);
+    return this.database.withTenant(
+      { orgId: actor.orgId, userId: actor.userId },
+      (tx) => listChatDocumentOptions(tx),
+    );
+  }
+
   async create(
     actor: RunActor,
     input: CreateChatInput,
@@ -231,6 +243,9 @@ export class ChatService {
             prompt: input.text,
             effort: input.effort,
             resourceIds: [input.chatId],
+            ...(input.documentVersionIds
+              ? { documentVersionIds: input.documentVersionIds }
+              : {}),
           });
           await this.chats.associateAnswer(tx, input.chatId, runId);
           await this.messages.insertAssistant(tx, {
@@ -366,6 +381,9 @@ export class ChatService {
                 prompt: input.text,
                 effort: input.effort,
                 resourceIds: [chatId],
+                ...(input.documentVersionIds
+                  ? { documentVersionIds: input.documentVersionIds }
+                  : {}),
               });
               await this.chats.associateAnswer(tx, chatId, runId);
               await this.messages.insertAssistant(tx, {

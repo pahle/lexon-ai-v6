@@ -187,6 +187,14 @@ export class ChatController {
     );
   }
 
+  @Get('document-options')
+  documentOptions() {
+    const identity = currentVerifiedIdentity();
+    return this.authorization.withActor(identity, (actor) =>
+      this.chats.documentOptions(actor),
+    );
+  }
+
   @Get(':chatId')
   async get(
     @Param('chatId') chatId: string,

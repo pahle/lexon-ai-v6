@@ -56,6 +56,7 @@ export interface LexonChatTransportOptions {
    */
   readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
+  readonly getDocumentVersionIds?: () => readonly string[] | undefined;
   readonly initialRunId?: string;
   readonly fetch?: typeof fetch;
   readonly onRunId?: (runId: string | undefined) => void;
@@ -282,6 +283,13 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                     parentMessageId,
                     text,
                     effort: this.effort,
+                    ...(this.options.getDocumentVersionIds?.() !== undefined
+                      ? {
+                          documentVersionIds: [
+                            ...this.options.getDocumentVersionIds()!,
+                          ],
+                        }
+                      : {}),
                   },
                   request.abortSignal,
                 );
