@@ -24,7 +24,9 @@ function group(abbreviation: string, expansion: string): LegalTsqueryNode {
 
 describe('expandLegalRetrievalQuery', () => {
   it('leaves queries without a recognized legal abbreviation as one websearch leaf', () => {
-    const expanded = expandLegalRetrievalQuery('termination OR "gross negligence" -fraud');
+    const expanded = expandLegalRetrievalQuery(
+      'termination OR "gross negligence" -fraud',
+    );
     expect(expanded.expansionCount).toBe(0);
     expect(expanded.truncatedExpansions).toBe(0);
     expect(expanded.root).toEqual(
@@ -50,11 +52,7 @@ describe('expandLegalRetrievalQuery', () => {
     const expanded = expandLegalRetrievalQuery('peraturan pemerintah nomor 5');
     expect(expanded.expansionCount).toBe(1);
     expect(expanded.root).toEqual(
-      and(
-        group('pp', 'peraturan pemerintah'),
-        leaf('nomor'),
-        leaf('5'),
-      ),
+      and(group('pp', 'peraturan pemerintah'), leaf('nomor'), leaf('5')),
     );
   });
 
@@ -71,10 +69,7 @@ describe('expandLegalRetrievalQuery', () => {
   it('keeps user OR precedence outside the expansion group', () => {
     const expanded = expandLegalRetrievalQuery('alpha OR UU beta');
     expect(expanded.root).toEqual(
-      or(
-        leaf('alpha'),
-        and(group('uu', 'undang-undang'), leaf('beta')),
-      ),
+      or(leaf('alpha'), and(group('uu', 'undang-undang'), leaf('beta'))),
     );
   });
 
@@ -138,12 +133,7 @@ describe('compileTsqueryExpression', () => {
     expect(compiled.sql).toBe(
       "(websearch_to_tsquery('pg_catalog.english', $3) || ((websearch_to_tsquery('pg_catalog.english', $4) || websearch_to_tsquery('pg_catalog.english', $5)) && websearch_to_tsquery('pg_catalog.english', $6)))",
     );
-    expect(compiled.params).toEqual([
-      'alpha',
-      'uu',
-      '"undang-undang"',
-      'beta',
-    ]);
+    expect(compiled.params).toEqual(['alpha', 'uu', '"undang-undang"', 'beta']);
   });
 
   it('renders SQL NULL for an empty query tree', () => {

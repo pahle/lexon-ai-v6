@@ -26,7 +26,10 @@ export const DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR = 0.5;
 const SHORT_QUERY_TRIGRAM_CHARACTER_LIMIT = 48;
 
 export class DocumentRetrievalInputError extends Error {
-  constructor(message = 'Invalid document retrieval input', options?: ErrorOptions) {
+  constructor(
+    message = 'Invalid document retrieval input',
+    options?: ErrorOptions,
+  ) {
     super(message, options);
     this.name = 'DocumentRetrievalInputError';
   }
@@ -70,8 +73,7 @@ const inputSchema = z
       identifierIssue('matterId');
     if (value.scope === 'document' && !value.documentId)
       identifierIssue('documentId');
-    if (value.scope !== 'matter' && value.matterId)
-      identifierIssue('matterId');
+    if (value.scope !== 'matter' && value.matterId) identifierIssue('matterId');
     if (value.scope !== 'document' && value.documentId)
       identifierIssue('documentId');
   });
@@ -105,7 +107,9 @@ export function decodeDocumentRetrievalCursor(
   encoded: string,
 ): DocumentRetrievalCursor {
   try {
-    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    const decoded = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8'),
+    );
     return cursorSchema.parse(decoded);
   } catch (error) {
     throw new DocumentRetrievalInputError('Invalid document retrieval cursor', {
@@ -125,6 +129,11 @@ function normalizedQueryText(query: string): string {
 export function shouldActivateDocumentRetrievalTrigram(query: string): boolean {
   const normalized = normalizedQueryText(query);
   if (normalized.length === 0) return false;
+  // Trigram similarity has no Boolean negation semantics. Letting it run for
+  // a negated websearch query would resurrect chunks the user explicitly
+  // excluded (for example `alpha - UU`), so v1 uses only the operator-safe
+  // FTS arm for negated queries.
+  if (/(?:^|\s)-+\s*\S/u.test(normalized)) return false;
   if (normalized.length <= SHORT_QUERY_TRIGRAM_CHARACTER_LIMIT) return true;
   const citationWord =
     /(?:^|\s)(?:pasal|ayat|article|art\.?|section|sec\.?|clause|uu|pp|perpres|perma|perda|kuhper|kuhp|kuhd|tahun|no\.?)(?:\s|$)/iu;
@@ -166,7 +175,11 @@ export interface DocumentRetrievalPage {
 export interface DocumentRetrievalAuthorizationFragment {
   readonly orgId: string;
   readonly userId: string;
-  readonly where: (alias: string, orgParam: string, userParam: string) => string;
+  readonly where: (
+    alias: string,
+    orgParam: string,
+    userParam: string,
+  ) => string;
 }
 
 export interface BuiltDocumentRetrievalQuery {
@@ -423,7 +436,8 @@ export class DocumentRetrievalService {
           indexed: rawCoverage.indexed,
           pending: rawCoverage.pending,
           failed: rawCoverage.failed,
-          ocrIncomplete: rawCoverage.ocrIncomplete ?? rawCoverage.ocr_incomplete ?? 0,
+          ocrIncomplete:
+            rawCoverage.ocrIncomplete ?? rawCoverage.ocr_incomplete ?? 0,
         },
         nextCursor:
           hasLookahead && last

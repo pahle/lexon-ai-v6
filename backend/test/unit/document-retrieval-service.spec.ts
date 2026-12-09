@@ -80,9 +80,9 @@ describe('retrieval cursor codec', () => {
       documentVersionId: '018f3f52-8a65-7b5c-b3c2-6a25d1e53a05',
       chunkIndex: 17,
     };
-    expect(decodeDocumentRetrievalCursor(encodeDocumentRetrievalCursor(cursor))).toEqual(
-      cursor,
-    );
+    expect(
+      decodeDocumentRetrievalCursor(encodeDocumentRetrievalCursor(cursor)),
+    ).toEqual(cursor);
   });
 
   it('rejects malformed cursors instead of silently restarting pagination', () => {
@@ -110,7 +110,9 @@ describe('buildDocumentRetrievalQuery', () => {
     expect(built.sql).toContain('word_similarity($3, c.text)');
     expect(built.sql).toContain('$3 <% c.text');
     expect(built.sql).toContain('ocr_incomplete');
-    expect(built.sql).toContain('ORDER BY fused.rrf_score DESC, fused.document_version_id ASC, fused.chunk_index ASC');
+    expect(built.sql).toContain(
+      'ORDER BY fused.rrf_score DESC, fused.document_version_id ASC, fused.chunk_index ASC',
+    );
     expect(built.sql).toContain('LIMIT $7 + 1');
     expect(built.sql).not.toContain('UU No. 13');
     expect(built.params.slice(0, 11)).toEqual([
@@ -134,14 +136,8 @@ describe('buildDocumentRetrievalQuery', () => {
         { query: 'alpha', scope: 'personal_library' },
         "d.library_scope = 'personal'",
       ],
-      [
-        { query: 'alpha', scope: 'firm_library' },
-        "d.library_scope = 'firm'",
-      ],
-      [
-        { query: 'alpha', scope: 'document', documentId },
-        'd.id = $9::uuid',
-      ],
+      [{ query: 'alpha', scope: 'firm_library' }, "d.library_scope = 'firm'"],
+      [{ query: 'alpha', scope: 'document', documentId }, 'd.id = $9::uuid'],
     ] as const) {
       const built = buildDocumentRetrievalQuery(
         authorization(),

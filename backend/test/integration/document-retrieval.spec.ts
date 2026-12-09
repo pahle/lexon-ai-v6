@@ -43,13 +43,23 @@ async function seedDocument(
   const libraryScope = input.libraryScope ?? null;
   const libraryKind = libraryScope ? 'files' : null;
   const libraryOwnerUserId =
-    libraryScope === 'personal' ? (input.libraryOwnerUserId ?? input.uploaderUserId) : null;
+    libraryScope === 'personal'
+      ? (input.libraryOwnerUserId ?? input.uploaderUserId)
+      : null;
   await migrator.query(
     `INSERT INTO app.documents
        (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
         uploaded_by_user_id,display_name,version_count)
      VALUES ($1,$2,$3,$4,$5,$6,$7,'retrieval-spec.pdf',1)`,
-    [input.orgId, documentId, projectId, libraryScope, libraryKind, libraryOwnerUserId, input.uploaderUserId],
+    [
+      input.orgId,
+      documentId,
+      projectId,
+      libraryScope,
+      libraryKind,
+      libraryOwnerUserId,
+      input.uploaderUserId,
+    ],
   );
   await migrator.query(
     `INSERT INTO app.document_versions
@@ -70,7 +80,8 @@ async function seedDocument(
   );
   for (const [index, chunk] of (input.chunks ?? []).entries()) {
     const chunkIndex = chunk.chunkIndex ?? index;
-    const searchConfig = input.language === 'ind' ? 'lexon_indonesian' : 'english';
+    const searchConfig =
+      input.language === 'ind' ? 'lexon_indonesian' : 'english';
     await migrator.query(
       `INSERT INTO app.document_chunks
          (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
@@ -107,7 +118,9 @@ async function search(
   );
 }
 
-test('bilingual legal abbreviation expansion recalls abbreviation-bearing and expansion-bearing content in both directions', async ({ services }) => {
+test('bilingual legal abbreviation expansion recalls abbreviation-bearing and expansion-bearing content in both directions', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -142,9 +155,9 @@ test('bilingual legal abbreviation expansion recalls abbreviation-bearing and ex
         scope: 'matter',
         matterId: scenario.projectId,
       });
-      expect(new Set(page.matches.map((match) => match.documentVersionId))).toEqual(
-        new Set([abbreviation.versionId, expansion.versionId]),
-      );
+      expect(
+        new Set(page.matches.map((match) => match.documentVersionId)),
+      ).toEqual(new Set([abbreviation.versionId, expansion.versionId]));
       expect(page.expansionCount).toBe(1);
     }
     for (const query of ['PP', 'peraturan pemerintah']) {
@@ -153,9 +166,9 @@ test('bilingual legal abbreviation expansion recalls abbreviation-bearing and ex
         scope: 'matter',
         matterId: scenario.projectId,
       });
-      expect(new Set(page.matches.map((match) => match.documentVersionId))).toEqual(
-        new Set([ppAbbreviation.versionId, ppExpansion.versionId]),
-      );
+      expect(
+        new Set(page.matches.map((match) => match.documentVersionId)),
+      ).toEqual(new Set([ppAbbreviation.versionId, ppExpansion.versionId]));
       expect(page.expansionCount).toBe(1);
     }
   } finally {
@@ -163,7 +176,9 @@ test('bilingual legal abbreviation expansion recalls abbreviation-bearing and ex
   }
 });
 
-test('RRF merges one chunk present in both arms into one row with both arm ranks', async ({ services }) => {
+test('RRF merges one chunk present in both arms into one row with both arm ranks', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -178,7 +193,9 @@ test('RRF merges one chunk present in both arms into one row with both arm ranks
       scope: 'matter',
       matterId: scenario.projectId,
     });
-    const rows = page.matches.filter((match) => match.documentVersionId === seed.versionId);
+    const rows = page.matches.filter(
+      (match) => match.documentVersionId === seed.versionId,
+    );
     expect(rows.length).toBe(1);
     expect(rows[0]!.ftsRank).toEqual(expect.any(Number));
     expect(rows[0]!.trigramRank).toEqual(expect.any(Number));
@@ -188,7 +205,9 @@ test('RRF merges one chunk present in both arms into one row with both arm ranks
   }
 });
 
-test('trigram arm catches a citation typo while the floor excludes garbage queries', async ({ services }) => {
+test('trigram arm catches a citation typo while the floor excludes garbage queries', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -198,7 +217,10 @@ test('trigram arm catches a citation typo while the floor excludes garbage queri
       projectId: scenario.projectId,
       chunks: [
         { text: 'Dalam pasal 12 ayat 1 diatur pembayaran termin.' },
-        { text: 'filler words neutral document text common clauses', chunkIndex: 1 },
+        {
+          text: 'filler words neutral document text common clauses',
+          chunkIndex: 1,
+        },
       ],
     });
     const typo = await search(pools, scenario, scenario.users.viewer, {
@@ -222,7 +244,9 @@ test('trigram arm catches a citation typo while the floor excludes garbage queri
   }
 });
 
-test('coverage counts exact version states in explicit matter scope even when there are no matches', async ({ services }) => {
+test('coverage counts exact version states in explicit matter scope even when there are no matches', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -231,8 +255,15 @@ test('coverage counts exact version states in explicit matter scope even when th
       uploaderUserId: scenario.users.owner,
       projectId: scenario.projectId,
     };
-    await seedDocument(pools.migrator, { ...base, chunks: [{ text: 'alpha' }] });
-    await seedDocument(pools.migrator, { ...base, ocrState: 'running', chunks: [{ text: 'beta' }] });
+    await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha' }],
+    });
+    await seedDocument(pools.migrator, {
+      ...base,
+      ocrState: 'running',
+      chunks: [{ text: 'beta' }],
+    });
     await seedDocument(pools.migrator, { ...base, status: 'scanning' });
     await seedDocument(pools.migrator, { ...base, status: 'failed' });
     await seedDocument(pools.migrator, { ...base, status: 'blocked' });
@@ -242,13 +273,21 @@ test('coverage counts exact version states in explicit matter scope even when th
       matterId: scenario.projectId,
     });
     expect(page.matches).toEqual([]);
-    expect(page.coverage).toEqual({ total: 5, indexed: 2, pending: 1, failed: 2, ocrIncomplete: 1 });
+    expect(page.coverage).toEqual({
+      total: 5,
+      indexed: 2,
+      pending: 1,
+      failed: 2,
+      ocrIncomplete: 1,
+    });
   } finally {
     await pools.close();
   }
 });
 
-test('keyset pagination is stable with no duplicate or missing rows across pages', async ({ services }) => {
+test('keyset pagination is stable with no duplicate or missing rows across pages', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -273,7 +312,11 @@ test('keyset pagination is stable with no duplicate or missing rows across pages
         ...(cursor ? { cursor } : {}),
       });
       lengths.push(page.matches.length);
-      seen.push(...page.matches.map((match) => `${match.documentVersionId}:${match.chunkIndex}`));
+      seen.push(
+        ...page.matches.map(
+          (match) => `${match.documentVersionId}:${match.chunkIndex}`,
+        ),
+      );
       cursor = page.nextCursor ?? undefined;
     }
     expect(lengths).toEqual([5, 5, 2]);
@@ -284,7 +327,9 @@ test('keyset pagination is stable with no duplicate or missing rows across pages
   }
 });
 
-test('explicit scope filters select matter, personal library, firm library, and one document in-query', async ({ services }) => {
+test('explicit scope filters select matter, personal library, firm library, and one document in-query', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -310,19 +355,84 @@ test('explicit scope filters select matter, personal library, firm library, and 
     });
     const run = (input: Parameters<DocumentRetrievalService['search']>[1]) =>
       search(pools, scenario, scenario.users.viewer, input);
-    expect((await run({ query: 'scopefilter' })).matches.map((m) => m.documentVersionId).sort()).toEqual(
-      [matter.versionId, personal.versionId, firm.versionId].sort(),
-    );
-    expect((await run({ query: 'scopefilter', scope: 'matter', matterId: scenario.projectId })).matches.map((m) => m.documentVersionId)).toEqual([matter.versionId]);
-    expect((await run({ query: 'scopefilter', scope: 'personal_library' })).matches.map((m) => m.documentVersionId)).toEqual([personal.versionId]);
-    expect((await run({ query: 'scopefilter', scope: 'firm_library' })).matches.map((m) => m.documentVersionId)).toEqual([firm.versionId]);
-    expect((await run({ query: 'scopefilter', scope: 'document', documentId: personal.documentId })).matches.map((m) => m.documentVersionId)).toEqual([personal.versionId]);
+    expect(
+      (await run({ query: 'scopefilter' })).matches
+        .map((m) => m.documentVersionId)
+        .sort(),
+    ).toEqual([matter.versionId, personal.versionId, firm.versionId].sort());
+    expect(
+      (
+        await run({
+          query: 'scopefilter',
+          scope: 'matter',
+          matterId: scenario.projectId,
+        })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([matter.versionId]);
+    expect(
+      (
+        await run({ query: 'scopefilter', scope: 'personal_library' })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([personal.versionId]);
+    expect(
+      (await run({ query: 'scopefilter', scope: 'firm_library' })).matches.map(
+        (m) => m.documentVersionId,
+      ),
+    ).toEqual([firm.versionId]);
+    expect(
+      (
+        await run({
+          query: 'scopefilter',
+          scope: 'document',
+          documentId: personal.documentId,
+        })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([personal.versionId]);
   } finally {
     await pools.close();
   }
 });
 
-test('statement timeout fails closed with a safe categorized error', async ({ services }) => {
+test('operator-safe expansion applies negation to the whole abbreviation group at execution time', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const base = {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+    };
+    const expansionHit = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha undang-undang forbidden' }],
+    });
+    const abbreviationHit = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha UU forbidden' }],
+    });
+    const clean = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha clean retained' }],
+    });
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'alpha - UU',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    const ids = page.matches.map((match) => match.documentVersionId);
+    expect(ids).toEqual([clean.versionId]);
+    expect(ids).not.toContain(expansionHit.versionId);
+    expect(ids).not.toContain(abbreviationHit.versionId);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('statement timeout fails closed with a safe categorized error', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
