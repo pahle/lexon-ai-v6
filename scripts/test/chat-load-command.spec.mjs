@@ -291,7 +291,11 @@ process.exitCode = 1;
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line));
-    const [configCall, downCall] = calls;
+    // The first logged call is the F8 task-0 start-of-run image sweep probe;
+    // the fake docker exits 1 for it, so the sweep aborts best-effort and the
+    // compose choreography follows unchanged. Asserting the probe shape here
+    // is the wiring proof that real CLI runs sweep dead prior-run images.
+    const [sweepCall, configCall, downCall] = calls;
     const composeArgs = configCall.args;
     const expectedRuntimeOverlay = join(
       root,
@@ -303,7 +307,9 @@ process.exitCode = 1;
     );
 
     assert.notEqual(child.status, 0);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
+    assert.deepEqual(sweepCall.args.slice(0, 2), ['images', '--format']);
+    assert.ok(sweepCall.args.includes('reference=lexon-e2e-*'));
     assert.equal(composeArgs[0], 'compose');
     assert.equal(composeArgs[1], '--project-name');
     assert.match(composeArgs[2], /^lexon-e2e-[a-f0-9]+$/u);
@@ -322,10 +328,12 @@ process.exitCode = 1;
       ),
     );
     assert.deepEqual(composeArgs.slice(-2), ['config', '--quiet']);
-    assert.deepEqual(downCall.args.slice(-5), [
+    assert.deepEqual(downCall.args.slice(-7), [
       'down',
       '--volumes',
       '--remove-orphans',
+      '--rmi',
+      'local',
       '--timeout',
       '12',
     ]);
