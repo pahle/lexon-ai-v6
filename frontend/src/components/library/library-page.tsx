@@ -17,7 +17,14 @@ import {
   XIcon,
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import type {
   Folder,
   FolderTreeLevel,
@@ -158,8 +165,14 @@ function InlineFolderEditor({
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.select(), []);
+  // Select the initial text synchronously with the mount commit. A passive
+  // effect can flush after the first keystroke has already landed — the
+  // select-all then hands the next character a selection to replace, and
+  // the first typed character silently disappears (the depth-refused
+  // capture flake: the input ended up holding "xhibits").
+  const selectOnMount = useCallback((el: HTMLInputElement | null) => {
+    el?.select();
+  }, []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const name = value.trim();
@@ -184,7 +197,7 @@ function InlineFolderEditor({
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <input
-            ref={input}
+            ref={selectOnMount}
             aria-label="Folder name"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
