@@ -22,7 +22,7 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 
 ## Stop log
 
-- (a) spec + plan — pending
+- (a) spec + plan — ready for review 2026-12-09: `docs/superpowers/specs/2026-12-09-f8-retrieval-citations-design.md` (settlements S1–S10), `docs/superpowers/plans/2026-12-09-f8-retrieval-citations.md` (tasks 0–10)
 - (b) prototype r22 — pending
 - (c) backend + evals + index proof — pending
 - (d) capture sheets — pending
