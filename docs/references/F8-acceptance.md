@@ -24,7 +24,7 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 
 - (a) spec + plan — APPROVED 2026-12-09 with additions A1 (GIN proof with `enable_seqscan = on` over realistic corpus) + A2 (parser RED tests for 1-char SSE splits and legal bracketed text): `docs/superpowers/specs/2026-12-09-f8-retrieval-citations-design.md` (settlements S1–S10), `docs/superpowers/plans/2026-12-09-f8-retrieval-citations.md` (tasks 0–10)
 - (b) prototype r22 — APPROVED round 1, 2026-12-09: all 9 states/36 views; all 8 builder interpretations accepted incl. no streaming-with-citations state. PR #228 merged.
-- (c) backend + evals + index proof — pending
+- (c) backend + evals + index proof — APPROVED 2026-12-09: dual-GIN proof, Recall +10.5pt, A2 proofs, security matrices accepted; all 4 acknowledgment items accepted incl. NOBYPASSRLS+TRUE-policy controlled-definer model approved as-is
 - (d) capture sheets — pending
 - (e) final integration — pending
 
