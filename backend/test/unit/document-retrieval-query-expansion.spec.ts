@@ -83,6 +83,13 @@ describe('expandLegalRetrievalQuery', () => {
     expect(expanded.root).toEqual(not(group('uu', 'undang-undang')));
   });
 
+  it('preserves whitespace-separated dash negation before an expansion', () => {
+    const expanded = expandLegalRetrievalQuery('alpha - UU');
+    expect(expanded.root).toEqual(
+      and(leaf('alpha'), not(group('uu', 'undang-undang'))),
+    );
+  });
+
   it('recognizes an exactly quoted abbreviation or expansion without letting quote syntax escape', () => {
     expect(expandLegalRetrievalQuery('"UU"').root).toEqual(
       group('uu', 'undang-undang'),

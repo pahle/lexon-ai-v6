@@ -64,6 +64,9 @@ function scanWebsearchTokens(input: string): ScanToken[] {
     while (input[index] === '-') {
       negations += 1;
       index += 1;
+      // PostgreSQL websearch treats a dash separated by whitespace as the
+      // same negation operator as an attached dash (for example `x - y`).
+      while (index < input.length && isWhitespace(input[index]!)) index += 1;
     }
     if (index >= input.length) break;
     if (input[index] === '"') {
