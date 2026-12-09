@@ -43,6 +43,15 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - Visual spec suite 89/89; zero regressions vs pristine integration HEAD.
 - Owner adjudication: all 8 interpretations accepted — unverified pill red-text+ring, `--warn`/`--success` tokens, floating-ui-style popover clamping, flash ring on white paper both themes, composer chip reuse, dedicated zero-coverage warning line, no streaming-citations state needed, per-answer citation numbering.
 
+### Task 3 — authorization predicate document-retrieval scope (PR #229, merged)
+
+- `backend/src/infrastructure/db/authorization-predicate.ts` generalized: `document-retrieval` scope emits matter (`ops.lexon_project_access <> 'none'`) ∪ personal-library (owner) ∪ firm-library (org member) disjunction with transaction claim binding, tenant + soft-delete filtering — mirroring migration 0074 SELECT-time semantics exactly.
+- Shared vocabulary `DOCUMENT_RETRIEVAL_SCOPES` in `shared/src/documents.ts`: `matter | personal_library | firm_library | document` (closed enum).
+- Negative matrix (integration): cross-tenant, cross-matter, colleague personal library, firm as non-member, ethical-wall-denied, departed-owner, and zero-context in all three claim shapes × all three container families — existence-hiding proven by identical `{ids: [], count: 0}` shape vs nonexistent-id probes; superuser-lane control proves the agreement proof is not circular.
+- Predicate/RLS agreement proven at database level on shared fixtures.
+- Interpretations documented in PR body: builder already lived in `infrastructure/db/` (recon correction); S6 "owned by the user" implemented as 0074's stricter SELECT-time semantics; validation error message generalized.
+- Evidence: unit 908/909 (1 skip), integration batch 36+1, scripts 511/511 gated, typecheck+lint clean; full CI matrix green at merge.
+
 ### Task 2 — postgres image + migration 0080 (PR #227, merged)
 
 - `infra/postgres/Dockerfile` derivative of `postgres:17.11-bookworm`; `indonesian.stop` (354 words, Tala 2003 via Lucene ASL, `kecil` removed) + `lexon_legal.syn` (`uu → undang-undang` only single-token-expressible entry).
