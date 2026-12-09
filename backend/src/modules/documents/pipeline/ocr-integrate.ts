@@ -57,7 +57,7 @@ export interface OcrIntegrateParams {
 export interface OcrIntegrateResult {
   integrated: boolean;
   chunksWritten: number;
-  language: 'eng' | 'unknown';
+  language: 'eng' | 'ind' | 'unknown';
 }
 
 async function queryJson(
@@ -182,7 +182,11 @@ export async function integrateOcrResult(
             })),
           ),
           JSON.stringify(chunks),
-          language,
+          // F8 task 2 null-language guard: an uncertain re-detection must
+          // not clobber a confident language already stored on the version
+          // (the SQL update is COALESCE(input_language, language)); only a
+          // positive eng/ind detection is written through.
+          language === 'unknown' ? null : language,
           params.artifactObjectId,
         ],
       )) as { integrated: boolean; chunksWritten?: number } | null;

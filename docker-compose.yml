@@ -85,7 +85,16 @@ services:
       migrate:
         condition: service_completed_successfully
   postgres:
-    image: ${POSTGRES_IMAGE:?Use the manifest loader}
+    # F8 task 2: the database image is built locally from infra/postgres/,
+    # a derivative of the pinned base that carries the Indonesian stopword
+    # list and legal synonym file the lexon_indonesian text-search
+    # configuration requires. POSTGRES_IMAGE (still digest-pinned in
+    # config/container-images.env) is the build base, not a runtime pull.
+    image: lexon-postgres:local
+    build:
+      context: infra/postgres
+      args:
+        POSTGRES_IMAGE: ${POSTGRES_IMAGE:?Use the manifest loader}
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
