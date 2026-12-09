@@ -37,6 +37,12 @@ export type {
   EvaluationStartInput,
   EvaluationServices,
 } from './evaluation-contracts.js';
+export {
+  measureDocumentRetrievalQualityBenchmark,
+  type RetrievalQualityBenchmarkDataset,
+  type RetrievalQualityBenchmarkMeasurement,
+} from './retrieval-quality.js';
+export { fenceUntrusted as fenceUntrustedContextForEvaluation } from '../modules/chat/untrusted-context.js';
 export async function prepareEvaluationInfrastructure(
   options: { acquire?: EvaluationInfrastructureAcquire } = {},
 ): Promise<EvaluationInfrastructureLease> {

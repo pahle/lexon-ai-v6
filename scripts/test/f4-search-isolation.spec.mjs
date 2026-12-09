@@ -95,6 +95,11 @@ test('the isolated search workflow captures automatic triggers and failure evide
   assert.match(workflow, /backend\/drizzle\/\*chat\*search\*\.sql/u);
   assert.match(workflow, /backend\/src\/infrastructure\/db\/testing\/\*\*/u);
   assert.match(workflow, /backend\/vitest\.chat-search-benchmark\.config\.ts/u);
+  assert.match(workflow, /evals\/retrieval\/\*\*/u);
+  assert.match(workflow, /evals\/test\/retrieval-quality\.spec\.ts/u);
+  assert.match(workflow, /evals\/test\/citation-accuracy\.spec\.ts/u);
+  assert.match(workflow, /evals\/test\/prompt-injection-chunk\.spec\.ts/u);
+  assert.match(workflow, /test-results\/f8-retrieval\/\*\.jsonl/u);
   assert.match(workflow, /always\(\)/u);
   assert.match(workflow, /retention-days:\s*14/u);
   assert.match(workflow, /if-no-files-found:\s*error/u);
