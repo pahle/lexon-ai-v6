@@ -26,8 +26,7 @@ export interface CitationVerificationSnapshot {
   readonly anchor: Record<string, unknown> | null;
 }
 
-export interface PreparedCitationMarkerReference
-  extends CitationMarkerReference {
+export interface PreparedCitationMarkerReference extends CitationMarkerReference {
   /** Progressive stream verification supplies the sequence/receipt snapshot;
    * direct callers omit both and verification happens inside the commit. */
   readonly citationSeq?: number;

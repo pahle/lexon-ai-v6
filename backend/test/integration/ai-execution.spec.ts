@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { RunStreamEvent } from '@lexon/contracts';
 import { Redis } from 'ioredis';
-import { Pool } from 'pg';
 import {
   APPEND_RUN_STREAM,
   APPEND_COMMITTED_RUN_STREAM,
@@ -25,6 +24,7 @@ import { test } from '../setup/file-services.js';
 import type { FileServices } from '../setup/provided-context.js';
 import { identityApiHarness } from '../setup/identity-api-harness.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { createAuditInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 import {
   createAiFixture,
@@ -513,7 +513,8 @@ test('chat citation markers stream progressively as verified data parts and pers
   services,
 }) => {
   const ai = await createAiFixture(services);
-  const migrator = new Pool({ connectionString: services.migratorUrl, max: 1 });
+  const pools = createPlatformPools(services);
+  const migrator = pools.migrator;
   try {
     const documentId = randomUUID();
     const versionId = randomUUID();
@@ -683,7 +684,7 @@ test('chat citation markers stream progressively as verified data parts and pers
       },
     ]);
   } finally {
-    await Promise.all([ai.close(), migrator.end()]);
+    await Promise.all([ai.close(), pools.close()]);
   }
 });
 
