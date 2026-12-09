@@ -235,13 +235,15 @@ export function buildDocumentRetrievalQuery(
   FROM scope_versions
 ), query_input AS MATERIALIZED (
   SELECT ${englishQuery.sql} AS english_query,
-         ${indonesianQuery.sql} AS indonesian_query
+         ${indonesianQuery.sql} AS indonesian_query,
+         $8::uuid AS matter_id,
+         $9::uuid AS document_id
 ), ready_scope AS (
   SELECT org_id, version_id, document_id
   FROM scope_versions
   WHERE status='ready'
 ), fts_candidates AS (
-  SELECT c.org_id, c.document_version_id, c.chunk_index, c.text, c.anchor,
+  SELECT c.org_id, scope.document_id, c.document_version_id, c.chunk_index, c.text, c.anchor,
          c.page_no, c.ocr_low_confidence, c.search_config,
          ts_rank(c.search_vector,
            CASE c.search_config
@@ -265,7 +267,7 @@ export function buildDocumentRetrievalQuery(
          )::integer AS arm_rank
   FROM fts_candidates fts
 ), trgm_candidates AS (
-  SELECT c.org_id, c.document_version_id, c.chunk_index, c.text, c.anchor,
+  SELECT c.org_id, scope.document_id, c.document_version_id, c.chunk_index, c.text, c.anchor,
          c.page_no, c.ocr_low_confidence, c.search_config,
          word_similarity($3, c.text) AS arm_score
   FROM ready_scope scope
@@ -282,6 +284,7 @@ export function buildDocumentRetrievalQuery(
   FROM trgm_candidates trgm
 ), fused AS (
   SELECT COALESCE(fts.org_id, trgm.org_id) AS org_id,
+         COALESCE(fts.document_id, trgm.document_id) AS document_id,
          COALESCE(fts.document_version_id, trgm.document_version_id) AS document_version_id,
          COALESCE(fts.chunk_index, trgm.chunk_index) AS chunk_index,
          COALESCE(fts.text, trgm.text) AS text,
@@ -410,9 +413,18 @@ export class DocumentRetrievalService {
       const hasLookahead = row.matches.length > input.limit;
       const matches = row.matches.slice(0, input.limit);
       const last = matches.at(-1);
+      const rawCoverage = row.coverage as DocumentRetrievalCoverage & {
+        ocr_incomplete?: number;
+      };
       return {
         matches,
-        coverage: row.coverage,
+        coverage: {
+          total: rawCoverage.total,
+          indexed: rawCoverage.indexed,
+          pending: rawCoverage.pending,
+          failed: rawCoverage.failed,
+          ocrIncomplete: rawCoverage.ocrIncomplete ?? rawCoverage.ocr_incomplete ?? 0,
+        },
         nextCursor:
           hasLookahead && last
             ? encodeDocumentRetrievalCursor({
