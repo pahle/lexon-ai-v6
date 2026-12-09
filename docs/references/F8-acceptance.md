@@ -74,6 +74,15 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - Reader inventory: production `backend/src` has no direct `app.document_chunks` SELECT path. Production chunk writes already use `ops.document_chunks_replace`; test-only inspection reads use migrator-role fixtures, while legitimate app-role test probes were moved to the controlled boundary.
 - Final local verification before the PR update: `pnpm typecheck`, `pnpm lint` (including boundary checks), and `pnpm format:check` pass; script tests pass 511/511; backend unit passes 930 tests with 1 pre-existing skip; full backend integration passes 170 files and 1014 tests with 1 pre-existing skip, including the controlled security matrix and A1 controlled dual-GIN proof. This evidences task 4 only; the slice acceptance criteria remain open and this is not final merge approval.
 
+### Task 6 — citation pipeline: parse, verify, persist, stream (PR #234, merged)
+
+- Incremental marker parser (`citation-marker-parser.ts`): `〔cite c="…" q="…"〕` only — owner amendment **A2 satisfied in form**: byte-by-byte (1-char SSE split) completion proven exactly-once with uncorrupted positions; `[1]`, `[Pasal 12]`, `[REDACTED]`, `[sic]` pass through untouched and never stall holdback.
+- Four-tier verification (`citation-verification.ts`): exact → whitespace/case → punctuation-tolerant → hyphen-join + bounded cross-page spans; fail-closed on unreadable/missing/empty/oversized. Adversarial corpus: tier1=3, tier2=2, tier3=2, tier4=2, 6 fail-closed, 2 OCR-low-confidence — aligned with the task-9 evals dataset.
+- Migration 0084: `app.message_citations` + aggregate-only `app.message_search_activity` (no raw queries/snippets/chunk text), message-audience RLS, cascades, rewind chain.
+- Progressive streaming: `data-citation` before finish-step, positions stable across generations, snapshot replay through stream-hub with 4096-byte frame-cap reduction; typed parts through shared/frontend transport.
+- Interpretations documented: live events precede the generation commit (reset/retry supersedes); citations/searchActivity optional in shared schema for fixture compatibility.
+- Verification: citation units 33/33; executor integration 88/88; backend 2008/2010+2skip; frontend 1169/1169; scripts 513/513; CI noise adjudication: a chat-sse-load worker-registration setup timeout rerun green (timing, not functional).
+
 ### Task 5 — engine integration: context paths, retrieval tools, fencing (PR #233, merged)
 
 - `DocumentsContextProvider`: full-context injection when exactly one selected document fits budget — single fenced untrusted piece with inline anchors; nothing pre-injected otherwise.
