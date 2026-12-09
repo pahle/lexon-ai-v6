@@ -2,7 +2,10 @@ import axe from 'axe-core';
 import { act } from 'react';
 import { expect, it } from 'vitest';
 import type { ChatCitationData } from '@lexon/contracts';
-import { CitationMarkdown } from '../src/components/chat/citation-markdown';
+import {
+  CitationMarkdown,
+  CitationPinProvider,
+} from '../src/components/chat/citation-markdown';
 import { render, settle } from './render';
 
 const versionId = '123e4567-e89b-42d3-a456-426614174000';
@@ -224,4 +227,34 @@ it('passes axe with a popover open in light and dark themes', async () => {
     await view.unmount();
   }
   document.documentElement.classList.remove('dark');
+});
+
+it('keeps a pinned popover open when the message markdown is rebuilt underneath it', async () => {
+  // F8 browser-e2e CI reproduction: while a run terminalizes, the canonical
+  // reconcile rebuilds the assistant message parts in canonical order — the
+  // streamed index-keyed text part shifts key, React remounts the markdown
+  // subtree, and component-local popover state dies roughly a second after
+  // the user clicked the pill. Pin state is user intent and has to live
+  // above the rebuild.
+  const source = 'The seller guarantees clean title.';
+  const position = source.indexOf('title') + 'title'.length;
+  const citations = [citation({ position })];
+  // The production shape: the pin store lives in the thread above the
+  // message parts, so the reconcile's key shift remounts the markdown but
+  // not the store.
+  const tree = (key: number) => (
+    <CitationPinProvider>
+      <CitationMarkdown key={key} source={source} citations={citations} />
+    </CitationPinProvider>
+  );
+  const view = await render(tree(0));
+  await click(view.container.querySelector('[data-citation-pill]')!);
+  expect(document.querySelector('[data-citation-popover]')).toBeTruthy();
+  // The terminal reconcile: identical markdown content, new component
+  // instance identities — a remount, not a re-render.
+  await view.rerender(tree(1));
+  const popover = document.querySelector('[data-citation-popover]');
+  expect(popover).toBeTruthy();
+  expect(popover?.textContent).toContain('Perjanjian Jual Beli Tanah.pdf');
+  await view.unmount();
 });

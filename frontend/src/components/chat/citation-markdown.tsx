@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 import {
   cloneElement,
   isValidElement,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   createContext,
@@ -70,6 +72,51 @@ export const CitationInjectionContext = createContext<
   readonly OrderedCitation[]
 >([]);
 
+/**
+ * Pinned popovers keyed by citation id, held above the message content tree.
+ * The terminal canonical reconcile rebuilds assistant message parts in
+ * canonical order — the streamed index-keyed text part shifts key and React
+ * remounts the markdown subtree. Component-local pin state dies in that
+ * remount, so a popover the user opened while the run finished vanished about
+ * a second later (F8 browser-e2e CI flake, run 48377145090). The pin is user
+ * intent, not transient pointer state: it belongs outside the rebuild. The
+ * thread wires this provider around its messages; without one the pill falls
+ * back to local state, which keeps non-thread usages (and unit tests of the
+ * pre-fix shape) working unchanged.
+ */
+export const CitationPinContext = createContext<{
+  readonly pinned: ReadonlySet<string>;
+  readonly pin: (citationId: string) => void;
+  readonly unpin: (citationId: string) => void;
+} | null>(null);
+
+export function CitationPinProvider({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
+  const pin = useCallback((citationId: string) => {
+    setPinned((current) =>
+      current.has(citationId) ? current : new Set(current).add(citationId),
+    );
+  }, []);
+  const unpin = useCallback((citationId: string) => {
+    setPinned((current) => {
+      if (!current.has(citationId)) return current;
+      const next = new Set(current);
+      next.delete(citationId);
+      return next;
+    });
+  }, []);
+  const value = useMemo(() => ({ pinned, pin, unpin }), [pinned, pin, unpin]);
+  return (
+    <CitationPinContext.Provider value={value}>
+      {children}
+    </CitationPinContext.Provider>
+  );
+}
+
 /** Transforms rendered markdown children, replacing private-use citation
  * markers with interactive pills. Components in markdown-text.tsx call this
  * through the context so citation state can stream in without replacing the
@@ -114,8 +161,18 @@ function CitationPill({
   readonly number: number;
   readonly tail: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  // Hover/focus open the popover transiently; clicking pins it. The pin is
+  // user intent: it is kept in the thread-level pin store when one is wired
+  // so it survives the terminal reconcile's markdown remount (see
+  // CitationPinContext). Without a store the pill degrades to local pin
+  // state — correct for a stable tree, still lost across a remount.
+  const pinStore = useContext(CitationPinContext);
+  const [transientOpen, setTransientOpen] = useState(false);
+  const [localPinned, setLocalPinned] = useState(false);
+  const pinned = pinStore
+    ? pinStore.pinned.has(citation.citationId)
+    : localPinned;
+  const open = transientOpen || pinned;
   const [placement, setPlacement] = useState<{
     left: number;
     top: number;
@@ -127,6 +184,22 @@ function CitationPill({
   const title = citation.document?.title ?? 'Document';
   const href = citationHref(citation);
 
+  // The store's pin/unpin identities are stable across renders even as the
+  // pinned set changes, so these callbacks stay stable too and the outside
+  // press listener is not re-registered on every streaming render.
+  const storePin = pinStore?.pin;
+  const storeUnpin = pinStore?.unpin;
+  const citationId = citation.citationId;
+  const pin = useCallback(() => {
+    if (storePin) storePin(citationId);
+    else setLocalPinned(true);
+  }, [storePin, citationId]);
+  const close = useCallback(() => {
+    if (storeUnpin) storeUnpin(citationId);
+    else setLocalPinned(false);
+    setTransientOpen(false);
+  }, [storeUnpin, citationId]);
+
   useEffect(() => {
     if (!open || !pinned) return;
     const closeOnOutsidePress = (event: PointerEvent) => {
@@ -137,13 +210,12 @@ function CitationPill({
           popoverRef.current?.contains(target))
       )
         return;
-      setPinned(false);
-      setOpen(false);
+      close();
     };
     document.addEventListener('pointerdown', closeOnOutsidePress);
     return () =>
       document.removeEventListener('pointerdown', closeOnOutsidePress);
-  }, [open, pinned]);
+  }, [open, pinned, close]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -185,8 +257,7 @@ function CitationPill({
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      setPinned(false);
-      setOpen(false);
+      close();
     }
   };
 
@@ -195,19 +266,14 @@ function CitationPill({
       ref={wrapRef}
       className="relative inline-flex h-5 translate-y-[-1px] items-center whitespace-nowrap"
       data-citation-index={number}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => {
-        if (!pinned) setOpen(false);
-      }}
+      onMouseEnter={() => setTransientOpen(true)}
+      onMouseLeave={() => setTransientOpen(false)}
       onFocus={(event) => {
-        if (wrapRef.current?.contains(event.target)) setOpen(true);
+        if (wrapRef.current?.contains(event.target)) setTransientOpen(true);
       }}
       onBlur={(event) => {
-        if (
-          !pinned &&
-          !wrapRef.current?.contains(event.relatedTarget as Node | null)
-        )
-          setOpen(false);
+        if (!wrapRef.current?.contains(event.relatedTarget as Node | null))
+          setTransientOpen(false);
       }}
       onKeyDown={closeOnEscape}
     >
@@ -225,8 +291,8 @@ function CitationPill({
           // toggling here would immediately close it for every real pointer or
           // keyboard activation. Click pins it so the pointer can travel into
           // the portal and use the document link; outside press or Escape closes.
-          setPinned(true);
-          setOpen(true);
+          pin();
+          setTransientOpen(true);
         }}
         className={cn(
           'mx-px inline-flex h-5 items-center rounded-full bg-(--lexon-tint) px-1.5 align-middle text-xs font-medium text-foreground transition-shadow hover:shadow-[inset_0_0_0_1px_rgba(179,32,42,.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',

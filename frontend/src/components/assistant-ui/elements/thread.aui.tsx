@@ -13,6 +13,7 @@ import {
   HideAnswerPulseContext,
   MarkdownText,
 } from '@/components/chat/markdown-text';
+import { CitationPinProvider } from '@/components/chat/citation-markdown';
 import {
   PersistedReasoning,
   showsThinkingLabel,
@@ -236,14 +237,16 @@ export const Thread: FC<ThreadProps> = ({
               data-slot="aui_message-group"
               className="flex flex-col gap-8 empty:hidden max-md:gap-[22px]"
             >
-              <ThreadPrimitive.Messages>
-                {() => (
-                  <ThreadMessage
-                    onFeedback={onFeedback}
-                    reconnecting={reconnecting}
-                  />
-                )}
-              </ThreadPrimitive.Messages>
+              <CitationPinProvider>
+                <ThreadPrimitive.Messages>
+                  {() => (
+                    <ThreadMessage
+                      onFeedback={onFeedback}
+                      reconnecting={reconnecting}
+                    />
+                  )}
+                </ThreadPrimitive.Messages>
+              </CitationPinProvider>
             </div>
             {reconnecting ? (
               <p
