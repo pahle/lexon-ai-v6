@@ -141,8 +141,8 @@ test('migration 0060 ships project-delete document fanout and cleanup definers',
         [scenario.orgId, versionId],
       );
       const chunks = await appProbe.query(
-        'SELECT count(*)::int AS n FROM app.document_chunks WHERE org_id=$1 AND document_version_id=$2',
-        [scenario.orgId, versionId],
+        'SELECT count(*)::int AS n FROM ops.document_chunk_read($1,0)',
+        [versionId],
       );
       await appProbe.query('ROLLBACK');
       expect(docs.rows[0]?.n).toBe(0);
