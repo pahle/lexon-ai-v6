@@ -5,9 +5,7 @@ const versionId = '123e4567-e89b-42d3-a456-426614174000';
 const marker = (quote: string, chunkIndex = 2) =>
   `〔cite c="${versionId}:${chunkIndex}" q="${quote}"〕`;
 
-function feed(
-  chunks: readonly string[],
-): {
+function feed(chunks: readonly string[]): {
   text: string;
   citations: readonly {
     documentVersionId: string;
@@ -90,21 +88,24 @@ describe('citation marker parser', () => {
     expect(result.text.slice(0, result.citations[0]!.position)).toBe(prefix);
   });
 
-  it.each([
-    '[1]',
-    '[Pasal 12]',
-    '[REDACTED]',
-    '[sic]',
-  ])('A2: ordinary legal bracketed text %s passes through without holdback', (bracketed) => {
-    const parser = createCitationMarkerParser();
-    const first = parser.push(bracketed);
-    expect(first.text).toBe(bracketed);
-    expect(first.citations).toEqual([]);
-    expect(parser.finish().text).toBe('');
-  });
+  it.each(['[1]', '[Pasal 12]', '[REDACTED]', '[sic]'])(
+    'A2: ordinary legal bracketed text %s passes through without holdback',
+    (bracketed) => {
+      const parser = createCitationMarkerParser();
+      const first = parser.push(bracketed);
+      expect(first.text).toBe(bracketed);
+      expect(first.citations).toEqual([]);
+      expect(parser.finish().text).toBe('');
+    },
+  );
 
   it('A2: mixed square-bracket legal prose never triggers the parser holdback window', () => {
-    const chunks = ['See [1]', ' and [Pasal 12]', ' plus [REDACTED]', ' or [sic]'];
+    const chunks = [
+      'See [1]',
+      ' and [Pasal 12]',
+      ' plus [REDACTED]',
+      ' or [sic]',
+    ];
     const result = feed(chunks);
 
     expect(result.text).toBe(chunks.join(''));

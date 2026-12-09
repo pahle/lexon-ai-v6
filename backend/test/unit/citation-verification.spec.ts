@@ -94,7 +94,8 @@ describe('four-tier citation verification', () => {
     const result = verifyCitationQuote({
       quote: 'security designs',
       chunkText: 'The receiving party must protect customer',
-      neighborChunkText: 'data, security designs, and other non-public information',
+      neighborChunkText:
+        'data, security designs, and other non-public information',
       ocrLowConfidence: false,
     });
 

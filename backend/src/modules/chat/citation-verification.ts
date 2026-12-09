@@ -4,10 +4,7 @@ const CROSS_PAGE_NEIGHBOR_LIMIT = 120;
 export type CitationVerificationStatus = 'verified' | 'unverified';
 export type CitationVerificationTier = 1 | 2 | 3 | 4 | null;
 export type CitationVerificationFailureCategory =
-  | 'empty-quote'
-  | 'oversized-quote'
-  | 'missing-chunk'
-  | 'no-match';
+  'empty-quote' | 'oversized-quote' | 'missing-chunk' | 'no-match';
 
 export interface CitationVerificationInput {
   readonly quote: string;
@@ -70,7 +67,10 @@ function includesCrossBoundary(
   }
 }
 
-function matchesNormalizedTiers(chunkText: string, quote: string): 1 | 2 | 3 | null {
+function matchesNormalizedTiers(
+  chunkText: string,
+  quote: string,
+): 1 | 2 | 3 | null {
   if (chunkText.includes(quote)) return 1;
   const tier2Chunk = normalizeTier2(chunkText);
   const tier2Quote = normalizeTier2(quote);
@@ -122,7 +122,12 @@ function unverified(
   failureCategory: CitationVerificationFailureCategory,
   ocrLowConfidence: boolean,
 ): CitationVerificationResult {
-  return { status: 'unverified', tier: null, ocrLowConfidence, failureCategory };
+  return {
+    status: 'unverified',
+    tier: null,
+    ocrLowConfidence,
+    failureCategory,
+  };
 }
 
 /**

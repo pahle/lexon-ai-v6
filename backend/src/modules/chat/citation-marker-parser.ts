@@ -30,7 +30,9 @@ export interface CitationMarkerParser {
   finish(): CitationMarkerParserOutput;
 }
 
-function parseMarker(raw: string): Omit<ParsedCitationMarker, 'position'> | null {
+function parseMarker(
+  raw: string,
+): Omit<ParsedCitationMarker, 'position'> | null {
   const match = MARKER_PATTERN.exec(raw);
   if (!match) return null;
   const chunkIndexText = match[2]!;

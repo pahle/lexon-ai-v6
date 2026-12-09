@@ -184,10 +184,7 @@ export const VALIDATOR_INPUTS: Record<string, readonly string[]> = {
     'ai_operations.max_completed_at',
     'ai_operations.max_expires_at',
   ],
-  citations: [
-    'message_citations.count',
-    'message_citations.max_verified_at',
-  ],
+  citations: ['message_citations.count', 'message_citations.max_verified_at'],
   search_activity: [
     'message_search_activity.count',
     'message_search_activity.max_created_at',

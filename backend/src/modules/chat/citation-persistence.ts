@@ -105,7 +105,11 @@ export async function verifyAndPersistMessageCitations(
       citation.chunkIndex,
     );
     const neighbor = chunk
-      ? await readReadyChunk(tx, citation.documentVersionId, citation.chunkIndex + 1)
+      ? await readReadyChunk(
+          tx,
+          citation.documentVersionId,
+          citation.chunkIndex + 1,
+        )
       : null;
     const verification = verifyCitationQuote({
       quote: citation.quote,

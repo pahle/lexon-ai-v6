@@ -580,14 +580,11 @@ export class StepExecutor {
                     if (parsed.success) {
                       const { operationId: _operationId, ...shape } =
                         parsed.data;
-                      const persisted = await persistMessageSearchActivity(
-                        tx,
-                        {
-                          runId: claim.runId,
-                          operationId: operation.id,
-                          activity: shape,
-                        },
-                      );
+                      const persisted = await persistMessageSearchActivity(tx, {
+                        runId: claim.runId,
+                        operationId: operation.id,
+                        activity: shape,
+                      });
                       if (persisted)
                         searchActivityEvents = [
                           {

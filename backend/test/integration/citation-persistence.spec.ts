@@ -76,7 +76,8 @@ test('citation verification uses controlled reads, persists receipts once, and f
           {
             documentVersionId: seed.versionId,
             chunkIndex: 0,
-            quote: 'Supplier shall defend, indemnify, and hold harmless Customer',
+            quote:
+              'Supplier shall defend, indemnify, and hold harmless Customer',
             position: 24,
           },
           {

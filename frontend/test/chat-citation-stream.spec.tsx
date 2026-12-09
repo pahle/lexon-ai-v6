@@ -130,9 +130,9 @@ it('replays typed data parts from a recovery snapshot exactly once', async () =>
     },
   ]);
 
-  expect(
-    chunks.filter((chunk) => chunk.type === 'data-citation'),
-  ).toHaveLength(1);
+  expect(chunks.filter((chunk) => chunk.type === 'data-citation')).toHaveLength(
+    1,
+  );
   expect(chunks).toContainEqual({
     type: 'data-citation',
     id: citation.citationId,
