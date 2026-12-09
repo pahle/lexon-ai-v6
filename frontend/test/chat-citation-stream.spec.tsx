@@ -27,6 +27,13 @@ const activity = {
   coverage: { total: 3, indexed: 2, pending: 1, failed: 0 },
   armStats: { fullText: 2, trigram: 1 },
   errorCategory: null,
+  queryText: 'pasal 12',
+  interpretation: {
+    keywordCount: 0,
+    articleReferenceCount: 1,
+    expansions: [],
+    truncatedExpansions: 0,
+  },
 };
 
 function streamChunks(
