@@ -1236,7 +1236,7 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             type: 'data-citation',
             id: citation.citationId,
             data: citation,
-          }) as UIMessage['parts'][number],
+          }) as ChatUIMessage['parts'][number],
       ),
       ...(message.searchActivity ?? []).map(
         (activity) =>
@@ -1244,7 +1244,7 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             type: 'data-search-activity',
             id: activity.operationId,
             data: activity,
-          }) as UIMessage['parts'][number],
+          }) as ChatUIMessage['parts'][number],
       ),
       ...interleaveOpsWithText(
         message.text,
@@ -1266,7 +1266,7 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
  */
 function operationToToolPart(
   operation: ChatOperationSnapshot,
-): UIMessage['parts'][number] {
+): ChatUIMessage['parts'][number] {
   const status = operation.status;
   const denied =
     status === 'rejected' || status === 'dismissed' || status === 'expired';
@@ -1300,7 +1300,7 @@ function operationToToolPart(
           },
         }
       : {}),
-  } as UIMessage['parts'][number];
+  } as ChatUIMessage['parts'][number];
 }
 
 function findActiveRun(

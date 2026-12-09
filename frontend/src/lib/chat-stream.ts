@@ -2,10 +2,20 @@ import {
   ChatSnapshotFrameSchema,
   RunStreamEventSchema,
 } from '@lexon/contracts';
-import type { OperationStatus } from '@lexon/contracts';
+import type {
+  ChatCitationData,
+  ChatSearchActivityData,
+  OperationStatus,
+} from '@lexon/contracts';
 import type { UIMessageChunk } from 'ai';
 
 export type { UIMessageChunk };
+
+/** AI-SDK data-part keys are the suffix after `data-` on the wire. */
+export type ChatDataParts = {
+  readonly citation: ChatCitationData;
+  readonly 'search-activity': ChatSearchActivityData;
+};
 import { safeChatError } from './chat-errors';
 
 /**
