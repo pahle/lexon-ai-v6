@@ -1,0 +1,866 @@
+{
+  "schemaVersion": 1,
+  "id": "f8-retrieval-bilingual-v1",
+  "description": "Bilingual retrieval quality dataset for the F8 S3 measurement. Authored fragments are synthetic contract/statute-reference text written for this dataset. Four fixture chunks are drawn from the existing public OCR fixture corpus as non-target distractors.",
+  "judgingMethodology": "Relevance labels are logical judgments made from the query intent only: a chunk is relevant when it directly answers the legal topic or citation requested. Synonymous abbreviation and expansion forms of the same citation are both relevant when the query does not demand exact surface form. Broad entity queries label only chunks addressing the same entity and attribute; overlapping but distinct clauses remain irrelevant. Rationale is recorded per query so future reviewers can audit labels independently of retrieval behavior.",
+  "controlledComparisonRule": "The benchmark seeds this exact logical corpus once. It measures the lexon_indonesian+synonyms+expansion arm first, then reindexes the same rows with stock english vectors and measures the same queries without application expansion. Row identity, trigram arm, authorization, scope, RRF, limits, and corpus content do not change.",
+  "chunks": [
+    {
+      "key": "id_uu13_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "Sesuai UU No. 13 Tahun 2003 tentang Ketenagakerjaan, para pihak sepakat bahwa hubungan kerja, upah minimum, cuti tahunan, dan pemutusan hubungan kerja tunduk pada ketentuan ketenagakerjaan yang berlaku. Ketentuan kontrak ini tidak mengurangi hak pekerja yang diberikan oleh peraturan tersebut."
+    },
+    {
+      "key": "id_uu13_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "Dalam hal terjadi perselisihan hubungan industrial, undang-undang No. 13 Tahun 2003 menjadi acuan untuk menilai prosedur pemanggilan, perundingan bipartit, dan akibat hukum pemutusan hubungan kerja. Para pihak tidak dapat mengesampingkan perlindungan ketenagakerjaan yang bersifat memaksa."
+    },
+    {
+      "key": "id_pp35_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "PP No. 35 Tahun 2021 mengatur perjanjian kerja waktu tertentu, alih daya, waktu kerja, waktu istirahat, dan pemutusan hubungan kerja. Bagian upah lembur pada lampiran proyek ini disusun dengan mengikuti batas waktu kerja dan rumusan kompensasi dalam peraturan itu."
+    },
+    {
+      "key": "id_pp35_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "Peraturan Pemerintah No. 35 Tahun 2021 menjadi dasar perhitungan upah lembur, masa istirahat mingguan, serta kompensasi akhir kontrak bagi pekerja waktu tertentu. Setiap jadwal shift dalam proyek harus dibandingkan dengan ketentuan tersebut sebelum disetujui."
+    },
+    {
+      "key": "id_perpres16_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "Perpres No. 16 Tahun 2018 beserta perubahannya menjadi acuan pengadaan barang/jasa pemerintah dalam proyek ini. Dokumen pemilihan penyedia memuat tahapan perencanaan, pemilihan, pembayaran hasil pekerjaan, dan pengendalian kontrak sesuai rezim pengadaan publik."
+    },
+    {
+      "key": "id_perpres16_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "Peraturan presiden tentang pengadaan barang/jasa pemerintah mewajibkan prinsip efisien, efektif, terbuka, bersaing, transparan, adil, dan akuntabel. Klausul vendor dalam kontrak sintetis ini menyesuaikan prinsip tersebut tanpa menyalin teks resmi."
+    },
+    {
+      "key": "id_pt_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "entity-form",
+      "text": "PT Naruna Karya bertanggung jawab atas kewajiban kontraktualnya sebagai badan hukum yang berdiri terpisah dari para pemegang saham. Perubahan anggaran dasar perseroan harus dicatat dalam akta notaris dan dilaporkan kepada otoritas yang berwenang."
+    },
+    {
+      "key": "id_pt_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "entity-form",
+      "text": "Perseroan Terbatas wajib mencantumkan domisili kedudukan, maksud dan tujuan, modal dasar, serta organ perseroan dalam anggaran dasar. Pengurusan tidak dapat mengikatkan perseroan di luar kewenangan yang diberikan akta pendirian."
+    },
+    {
+      "key": "id_rups_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "RUPS tahunan PT Naruna Karya menyetujui laporan direksi, rencana kerja, dan perubahan anggaran dasar yang berkaitan dengan peningkatan modal. Keputusan RUPS dicatat dalam risalah dan menjadi dasar direksi melaksanakan tindakan korporasi lanjutan."
+    },
+    {
+      "key": "id_rups_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "Rapat umum pemegang saham dapat memberlakukan kuorum kehadiran dan ambang persetujuan yang lebih tinggi untuk penggabungan, pelepasan aset utama, atau perubahan anggaran dasar. Kuorum tersebut mengikat sepanjang tidak bertentangan dengan ketentuan perseroan."
+    },
+    {
+      "key": "id_kuhper_1266",
+      "language": "ind",
+      "source": "authored",
+      "topic": "civil-code",
+      "text": "Pasal 1266 KUHPer mengatur syarat batalnya perjanjian apabila salah satu pihak tidak memenuhi kewajibannya. Dalam kontrak sintetis ini, wanprestasi material baru menimbulkan hak pembatalan setelah somasi tertulis dan masa perbaikan berakhir tanpa pemulihan."
+    },
+    {
+      "key": "id_kuhper_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "civil-code",
+      "text": "Kitab Undang-Undang Hukum Perdata mengenal wanprestasi, ganti rugi, pembatalan perjanjian, dan risiko atas perikatan. Analisis kontrak harus membedakan keterlambatan prestasi, cidera janji material, dan peristiwa yang berada di luar kesalahan para pihak."
+    },
+    {
+      "key": "id_kuhp_fraud",
+      "language": "ind",
+      "source": "authored",
+      "topic": "criminal-reference",
+      "text": "KUHP digunakan sebagai rujukan umum apabila pemalsuan dokumen, penipuan, atau penggelapan aset ditemukan dalam pelaksanaan proyek. Kewajiban pelaporan internal kontrak ini bukan penentu pidana dan tetap harus dibaca bersama proses penyidikan yang sah."
+    },
+    {
+      "key": "id_perda_dki",
+      "language": "ind",
+      "source": "authored",
+      "topic": "regional-regulation",
+      "text": "Perda DKI Jakarta tentang ketertiban umum menjadi pertimbangan untuk jam operasional gerbang logistik, penggunaan bahu jalan, dan izin keramaian kegiatan pemasaran. Pemeriksaan kepatuhan proyek dicatat dalam daftar izin daerah."
+    },
+    {
+      "key": "id_ojk_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "financial-regulator",
+      "text": "OJK dapat mengenakan sanksi administratif berupa peringatan tertulis, denda, pembatasan kegiatan usaha, atau pencabutan izin apabila penyelenggara jasa keuangan melanggar ketentuan pelaporan. Kontrak kustodian sintetis ini meminta bukti kepatuhan berkala."
+    },
+    {
+      "key": "id_bi_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "central-bank",
+      "text": "BI menetapkan suku bunga acuan dan ketentuan sistem pembayaran yang mempengaruhi asumsi biaya pendanaan proyek. Klausul penyesuaian bunga menggunakan publikasi resmi bank sentral sebagai referensi, tanpa menjanjikan nilai tertentu di masa depan."
+    },
+    {
+      "key": "id_contract_payment",
+      "language": "ind",
+      "source": "authored",
+      "topic": "contract-payment",
+      "text": "Pasal 5 Pembayaran. Pembeli wajib membayar harga dalam waktu tiga puluh hari kalender sejak faktur pajak dan bukti serah terima diterima lengkap. Keterlambatan pembayaran dikenakan denda administratif tanpa mengurangi hak penjual menangguhkan pengiriman berikutnya."
+    },
+    {
+      "key": "id_contract_termination",
+      "language": "ind",
+      "source": "authored",
+      "topic": "contract-termination",
+      "text": "Pasal 9 Pengakhiran. Salah satu pihak dapat mengakhiri perjanjian dengan pemberitahuan tertulis tiga puluh hari sebelum tanggal efektif, atau segera apabila pelanggaran material tidak diperbaiki dalam masa perbaikan. Pengakhiran tidak menghapus kewajiban yang telah timbul."
+    },
+    {
+      "key": "id_contract_force_majeure",
+      "language": "ind",
+      "source": "authored",
+      "topic": "force-majeure",
+      "text": "Pasal 11 Keadaan Kahar. Banjir, gempa bumi, kebakaran, epidemi, pemogokan umum, gangguan jaringan listrik nasional, atau larangan pemerintah dapat menangguhkan prestasi sepanjang pihak terkena memberitahukan bukti dalam tujuh hari dan berupaya mengurangi dampak."
+    },
+    {
+      "key": "id_contract_confidential",
+      "language": "ind",
+      "source": "authored",
+      "topic": "confidentiality",
+      "text": "Pasal 12 Kerahasiaan. Penerima informasi rahasia dilarang mengungkapkan data komersial, daftar harga, rancangan produk, atau informasi nasabah kepada pihak ketiga tanpa persetujuan tertulis. Kewajiban ini berlaku lima tahun setelah perjanjian berakhir."
+    },
+    {
+      "key": "id_contract_indemnity",
+      "language": "ind",
+      "source": "authored",
+      "topic": "indemnity",
+      "text": "Pasal 13 Ganti Rugi. Pihak yang melanggar wajib membebaskan pihak lain dari kerugian langsung yang timbul akibat pelanggaran, tuntutan pihak ketiga, atau penggunaan dokumen yang tidak sah. Ganti rugi tidak mencakup kehilangan keuntungan yang tidak terbukti."
+    },
+    {
+      "key": "id_contract_dispute",
+      "language": "ind",
+      "source": "authored",
+      "topic": "dispute-resolution",
+      "text": "Pasal 14 Penyelesaian Sengketa. Para pihak terlebih dahulu menyelesaikan perselisihan melalui musyawarah selama tiga puluh hari. Apabila gagal, sengketa diajukan ke Badan Arbitrase Nasional Indonesia di Jakarta dengan bahasa Indonesia dan hukum Indonesia."
+    },
+    {
+      "key": "id_reduplication_agreement",
+      "language": "ind",
+      "source": "authored",
+      "topic": "drafting-form",
+      "text": "Perjanjian-perjanjian tambahan dibuat apabila perubahan ruang lingkup mempengaruhi harga, jadwal, atau standar layanan. Setiap addendum menjadi satu kesatuan dengan dokumen utama dan tidak dapat dibaca terpisah dari syarat pembayaran induk."
+    },
+    {
+      "key": "id_notice_domicile",
+      "language": "ind",
+      "source": "authored",
+      "topic": "notice",
+      "text": "Setiap pemberitahuan resmi dikirim ke alamat domisili yang tercantum dalam akta atau alamat korespondensi terakhir yang diberitahukan secara tertulis. Pemberitahuan dianggap diterima pada hari kerja berikutnya untuk kurir tercatat dan pada saat jawaban diterima untuk surat elektronik."
+    },
+    {
+      "key": "id_pasal12_penalty",
+      "language": "ind",
+      "source": "authored",
+      "topic": "contract-penalty",
+      "text": "Pasal 12 Ayat 2 perjanjian ini mengatur denda keterlambatan penyerahan barang sebesar satu permil dari nilai pesanan untuk setiap hari keterlambatan, dengan batas keseluruhan lima persen. Denda tidak berlaku apabila keterlambatan disebabkan keadaan kahar yang sah."
+    },
+    {
+      "key": "id_uu40_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "company-law",
+      "text": "UU No. 40 Tahun 2007 tentang Perseroan Terbatas mengatur organ perseroan, permintaan keterangan, peningkatan modal, dan tanggung jawab direksi. Penelaahan tindakan korporasi harus memastikan keputusan diambil oleh organ yang tepat."
+    },
+    {
+      "key": "id_uu40_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "company-law",
+      "text": "Undang-undang perseroan terbatas mewajibkan pemisahan kekayaan perseroan dari kekayaan pemegang saham dan mengatur persetujuan untuk transaksi material. Analisis ini menggunakan bentuk panjang nama peraturan tanpa menyingkat."
+    },
+    {
+      "key": "id_perma_mediation",
+      "language": "ind",
+      "source": "authored",
+      "topic": "court-mediation",
+      "text": "Perma No. 2 Tahun 2008 mengatur mediasi di pengadilan sebelum pemeriksaan pokok perkara. Klausul negosiasi bertahap dalam kontrak sintetis ini mengacu pada semangat perdamaian tersebut meskipun para pihak memilih arbitrase."
+    },
+    {
+      "key": "id_se_ojk_reporting",
+      "language": "ind",
+      "source": "authored",
+      "topic": "circular-letter",
+      "text": "SE OJK mengenai pelaporan kepemilikan manfaat dan transaksi material digunakan sebagai petunjuk operasional penyusunan laporan. Surat edaran tersebut tidak menggantikan peraturan utama tetapi membantu interpretasi format pelaporan."
+    },
+    {
+      "key": "id_cv_entity",
+      "language": "ind",
+      "source": "authored",
+      "topic": "entity-form",
+      "text": "CV bukan badan hukum dan merupakan persekutuan komanditer dengan sekutu aktif serta sekutu pasif. Perikatan yang ditandatangani sekutu aktif dapat mengikat persekutuan, sehingga batas kewenangan harus dicatat dalam perjanjian pendirian."
+    },
+    {
+      "key": "en_indemnity_section",
+      "language": "eng",
+      "source": "authored",
+      "topic": "indemnity",
+      "text": "Section 8.1 Indemnification. Supplier shall defend, indemnify, and hold harmless Customer from third-party claims alleging personal injury, property damage, or infringement caused by the supplied services. The indemnity is conditioned on prompt notice and reasonable cooperation."
+    },
+    {
+      "key": "en_liability_cap",
+      "language": "eng",
+      "source": "authored",
+      "topic": "liability",
+      "text": "Section 8.4 Limitation of Liability. Neither party is liable for indirect, incidental, special, or consequential damages, and each party's aggregate liability is capped at the fees paid in the twelve months preceding the event giving rise to the claim."
+    },
+    {
+      "key": "en_termination_notice",
+      "language": "eng",
+      "source": "authored",
+      "topic": "termination",
+      "text": "Section 10.2 Termination for Convenience. Either party may terminate this Agreement upon thirty days written notice to the other party. Termination does not relieve Customer of the obligation to pay for services accepted before the effective date."
+    },
+    {
+      "key": "en_force_majeure",
+      "language": "eng",
+      "source": "authored",
+      "topic": "force-majeure",
+      "text": "Section 11 Force Majeure. A party is excused from delay or failure caused by flood, earthquake, fire, epidemic, labor disturbance, utility failure, war, or governmental order beyond its reasonable control, provided that it gives prompt notice and uses commercially reasonable mitigation."
+    },
+    {
+      "key": "en_confidentiality",
+      "language": "eng",
+      "source": "authored",
+      "topic": "confidentiality",
+      "text": "Section 12 Confidential Information. The receiving party must protect pricing, product plans, customer data, security designs, and other non-public information using at least reasonable care and may disclose it only to personnel bound by equivalent duties."
+    },
+    {
+      "key": "en_governing_law",
+      "language": "eng",
+      "source": "authored",
+      "topic": "governing-law",
+      "text": "This Agreement is governed by the laws of Singapore without regard to conflict-of-laws rules. The parties submit to the non-exclusive jurisdiction of the Singapore courts unless a valid arbitration clause applies to the dispute."
+    },
+    {
+      "key": "en_payment_net30",
+      "language": "eng",
+      "source": "authored",
+      "topic": "payment",
+      "text": "Customer shall pay each undisputed invoice net thirty days after receipt of a correct invoice and the corresponding acceptance certificate. Late payment accrues a commercially reasonable finance charge and Supplier may suspend future deliveries after notice."
+    },
+    {
+      "key": "en_assignment",
+      "language": "eng",
+      "source": "authored",
+      "topic": "assignment",
+      "text": "Neither party may assign this Agreement without the other party's prior written consent, except to an affiliate or to a successor in a merger, reorganization, or sale of substantially all assets, provided the assignee assumes all obligations."
+    },
+    {
+      "key": "en_intellectual_property",
+      "language": "eng",
+      "source": "authored",
+      "topic": "intellectual-property",
+      "text": "Supplier retains all intellectual property rights in its pre-existing tools, templates, know-how, and improvements. Customer receives a non-exclusive license to use deliverables internally after payment, while customer data remains Customer's property."
+    },
+    {
+      "key": "en_audit_rights",
+      "language": "eng",
+      "source": "authored",
+      "topic": "audit",
+      "text": "Customer may audit Supplier's relevant service records once annually on reasonable notice during business hours. The audit must protect confidential information, avoid disruption, and any underpayment discovered is corrected without interest unless fraud is proven."
+    },
+    {
+      "key": "en_data_protection",
+      "language": "eng",
+      "source": "authored",
+      "topic": "data-protection",
+      "text": "Each party must process personal data only for the documented service purpose, apply appropriate technical and organizational safeguards, notify the other party of a confirmed breach without undue delay, and cooperate with legally required data subject requests."
+    },
+    {
+      "key": "en_article10_crossref",
+      "language": "eng",
+      "source": "authored",
+      "topic": "termination-crossref",
+      "text": "Article 10.2 of the master services addendum incorporates the convenience termination mechanism and repeats that accrued payment obligations survive termination. The operational schedule cannot reduce the thirty day notice protection."
+    },
+    {
+      "key": "en_hyphenated_indemnity_ocr",
+      "language": "eng",
+      "source": "authored",
+      "topic": "ocr-noise",
+      "text": "In the scanned draft, the phrase indem-\nnification appears split across a line break, while the operative sentence still concerns defence of third-party claims. This fragment is intentionally noisy and is not the clean indemnity clause."
+    },
+    {
+      "key": "en_consequential_exclusion",
+      "language": "eng",
+      "source": "authored",
+      "topic": "liability",
+      "text": "The redline rejects consequential damages exclusion for fraud, wilful misconduct, and breach of confidentiality. Ordinary loss of profits remains excluded, but direct mitigation costs may be recovered when documented with reasonable evidence."
+    },
+    {
+      "key": "id_uu_cipta_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "statute-reference",
+      "text": "UU Cipta Kerja mengatur perubahan ketentuan perizinan berusaha, kemudahan investasi, dan penyesuaian beberapa sektor dalam satu instrumen. Dalam ulasan sintetis ini bentuk singkat dipakai tanpa nomor undang-undang agar arah recall singkatan diuji secara terpisah."
+    },
+    {
+      "key": "id_uu_consumer_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "consumer-law",
+      "text": "Undang-undang perlindungan konsumen mengatur kewajiban pelaku usaha untuk memberikan informasi yang benar, tidak menyesatkan, dan tidak menyembunyikan risiko material. Fragmen ini sengaja memakai bentuk panjang tanpa singkatan UU."
+    },
+    {
+      "key": "id_pt_asset_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "PT dapat melakukan pengambilan aset anak usaha apabila transaksi tersebut disetujui organ yang berwenang dan dinilai wajar. Kata pengambilan aset dipakai sebagai penanda unik untuk pengujian arah singkatan badan hukum."
+    },
+    {
+      "key": "id_pt_debt_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "Perseroan terbatas penjaminan utang harus menelaah benturan kepentingan, nilai pasar jaminan, dan persetujuan organ sebelum menandatangani dokumen penjaminan. Frasa penjaminan utang menjadi penanda unik bentuk panjang."
+    },
+    {
+      "key": "id_rups_capital_abbr",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "RUPS menyetujui penambahan modal dengan suara yang memenuhi kuorum dalam anggaran dasar. Penambahan modal dicatat dalam risalah sebelum direksi mengajukan perubahan administratif."
+    },
+    {
+      "key": "id_rups_asset_expansion",
+      "language": "ind",
+      "source": "authored",
+      "topic": "corporate-action",
+      "text": "Rapat umum pemegang saham pengalihan aset membahas nilai wajar, persetujuan regulator, dan dampak pengalihan aset terhadap kreditor. Bentuk panjang ini sengaja tidak memakai singkatan RUPS."
+    },
+    {
+      "key": "fixture_en_constitution_1",
+      "language": "eng",
+      "source": "fixture",
+      "topic": "fixture-distractor",
+      "fixturePath": "ocr-fixtures/sources/english-us-constitution-excerpt.txt",
+      "fixtureStart": 0,
+      "fixtureLength": 900
+    },
+    {
+      "key": "fixture_en_constitution_2",
+      "language": "eng",
+      "source": "fixture",
+      "topic": "fixture-distractor",
+      "fixturePath": "ocr-fixtures/sources/english-us-constitution-excerpt.txt",
+      "fixtureStart": 900,
+      "fixtureLength": 900
+    },
+    {
+      "key": "fixture_id_uud_1",
+      "language": "ind",
+      "source": "fixture",
+      "topic": "fixture-distractor",
+      "fixturePath": "ocr-fixtures/sources/indonesian-uud1945-excerpt.txt",
+      "fixtureStart": 0,
+      "fixtureLength": 900
+    },
+    {
+      "key": "fixture_id_uud_2",
+      "language": "ind",
+      "source": "fixture",
+      "topic": "fixture-distractor",
+      "fixturePath": "ocr-fixtures/sources/indonesian-uud1945-excerpt.txt",
+      "fixtureStart": 1500,
+      "fixtureLength": 900
+    }
+  ],
+  "queries": [
+    {
+      "id": "id-abbr-uu13-exact",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "UU No. 13 Tahun 2003",
+      "relevant": ["id_uu13_abbr", "id_uu13_expansion"],
+      "rationale": "Both chunks discuss the same statute; surface abbreviation direction should not change legal relevance."
+    },
+    {
+      "id": "id-expansion-uu13",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "undang-undang No. 13 Tahun 2003",
+      "relevant": ["id_uu13_abbr", "id_uu13_expansion"],
+      "rationale": "The expanded query seeks the same Act whether the fragment uses UU or the long form."
+    },
+    {
+      "id": "id-abbr-uu13-topic",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "UU ketenagakerjaan",
+      "relevant": ["id_uu13_abbr", "id_uu13_expansion"],
+      "rationale": "Both fragments directly discuss labor law under the 2003 Act."
+    },
+    {
+      "id": "id-expansion-uu13-topic",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "undang-undang ketenagakerjaan",
+      "relevant": ["id_uu13_abbr", "id_uu13_expansion"],
+      "rationale": "Same legal topic as the abbreviated form; both abbreviation and expansion fragments are logically responsive."
+    },
+    {
+      "id": "id-abbr-pp35-exact",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "PP No. 35 Tahun 2021",
+      "relevant": ["id_pp35_abbr", "id_pp35_expansion"],
+      "rationale": "Both chunks identify the same Government Regulation number and year."
+    },
+    {
+      "id": "id-expansion-pp35-exact",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "peraturan pemerintah No. 35 Tahun 2021",
+      "relevant": ["id_pp35_abbr", "id_pp35_expansion"],
+      "rationale": "The multiword expansion refers to the same instrument regardless of whether a fragment uses PP."
+    },
+    {
+      "id": "id-abbr-perpres-procurement",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "Perpres pengadaan barang jasa",
+      "relevant": ["id_perpres16_abbr", "id_perpres16_expansion"],
+      "rationale": "Both fragments are about presidential regulation for public procurement."
+    },
+    {
+      "id": "id-expansion-perpres-procurement",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "peraturan presiden pengadaan barang jasa",
+      "relevant": ["id_perpres16_abbr", "id_perpres16_expansion"],
+      "rationale": "Expanded form asks for the same procurement regulation family."
+    },
+    {
+      "id": "id-abbr-pt-charter",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "PT anggaran dasar",
+      "relevant": ["id_pt_abbr", "id_pt_expansion", "id_rups_abbr"],
+      "rationale": "These chunks directly connect a limited company or its approved corporate action with articles of association."
+    },
+    {
+      "id": "id-expansion-pt-charter",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "perseroan terbatas anggaran dasar",
+      "relevant": [
+        "id_pt_abbr",
+        "id_pt_expansion",
+        "id_uu40_abbr",
+        "id_uu40_expansion"
+      ],
+      "rationale": "Company-law chunks are relevant because they govern organs and acts of a limited liability company in relation to corporate authority."
+    },
+    {
+      "id": "id-abbr-rups-charter",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "RUPS perubahan anggaran dasar",
+      "relevant": ["id_rups_abbr", "id_rups_expansion", "id_pt_abbr"],
+      "rationale": "The RUPS chunk directly approves amendments; the expansion and PT charter chunks address the same corporate approval mechanics."
+    },
+    {
+      "id": "id-expansion-rups-quorum",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "rapat umum pemegang saham kuorum",
+      "relevant": ["id_rups_expansion"],
+      "rationale": "Only the expansion fragment discusses quorum thresholds of the shareholders' meeting."
+    },
+    {
+      "id": "id-abbr-kuhper-1266",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "KUHPer Pasal 1266",
+      "relevant": ["id_kuhper_1266"],
+      "rationale": "The cited article is the exact subject of this chunk; the general civil-code explanation is supportive but not the direct citation target."
+    },
+    {
+      "id": "id-expansion-kuhper-default",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "kitab undang-undang hukum perdata wanprestasi",
+      "relevant": ["id_kuhper_expansion", "id_kuhper_1266"],
+      "rationale": "The general civil-code chunk defines default; the 1266 chunk applies default to cancellation and is therefore also responsive."
+    },
+    {
+      "id": "id-abbr-uu40-exact",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "UU No. 40 Tahun 2007",
+      "relevant": ["id_uu40_abbr", "id_uu40_expansion"],
+      "rationale": "Both chunks discuss the Company Law identified by number/year even though one uses a descriptive long form."
+    },
+    {
+      "id": "id-expansion-company-law",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "undang-undang perseroan terbatas",
+      "relevant": ["id_uu40_abbr", "id_uu40_expansion"],
+      "rationale": "The descriptive long-form query maps to the same company-law instrument in both chunks."
+    },
+    {
+      "id": "id-ojk-sanction",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "OJK sanksi administratif",
+      "relevant": ["id_ojk_abbr"],
+      "rationale": "Only this chunk connects the financial-services regulator with administrative sanctions."
+    },
+    {
+      "id": "id-bi-rate",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "BI suku bunga acuan",
+      "relevant": ["id_bi_abbr"],
+      "rationale": "Only the central-bank chunk discusses the policy rate."
+    },
+    {
+      "id": "id-expansion-bank-indonesia-rate",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "bank indonesia suku bunga acuan",
+      "relevant": ["id_bi_abbr"],
+      "rationale": "Expanded institution name seeks the same central-bank material."
+    },
+    {
+      "id": "id-perda-order",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "Perda ketertiban umum",
+      "relevant": ["id_perda_dki"],
+      "rationale": "Only the regional-regulation chunk addresses public-order rules."
+    },
+    {
+      "id": "id-perma-mediation",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "Perma mediasi pengadilan",
+      "relevant": ["id_perma_mediation"],
+      "rationale": "Only the Supreme Court regulation chunk discusses court mediation."
+    },
+    {
+      "id": "id-cv-entity",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "CV badan hukum",
+      "relevant": ["id_cv_entity"],
+      "rationale": "Only the CV fragment answers whether this entity form is a legal person."
+    },
+    {
+      "id": "id-pasal12-penalty",
+      "language": "id",
+      "family": "article-citation",
+      "query": "Pasal 12 Ayat 2 denda keterlambatan",
+      "relevant": ["id_pasal12_penalty"],
+      "rationale": "The exact article/paragraph and penalty topic occur only in this chunk."
+    },
+    {
+      "id": "id-pasal1266-bare",
+      "language": "id",
+      "family": "article-citation",
+      "query": "Pasal 1266",
+      "relevant": ["id_kuhper_1266"],
+      "rationale": "Bare article-number citation targets the exact civil-code fragment."
+    },
+    {
+      "id": "en-article102-termination",
+      "language": "en",
+      "family": "article-citation",
+      "query": "Article 10.2 termination",
+      "relevant": ["en_termination_notice", "en_article10_crossref"],
+      "rationale": "Both fragments directly describe the Article/Section 10.2 convenience-termination mechanism."
+    },
+    {
+      "id": "en-section81-indemnity",
+      "language": "en",
+      "family": "article-citation",
+      "query": "Section 8.1 indemnification",
+      "relevant": ["en_indemnity_section"],
+      "rationale": "Exact section number plus indemnification identifies only the clean indemnity clause."
+    },
+    {
+      "id": "en-section84-liability",
+      "language": "en",
+      "family": "article-citation",
+      "query": "Section 8.4 limitation of liability",
+      "relevant": ["en_liability_cap"],
+      "rationale": "Exact section number and limitation-of-liability topic identify only the cap clause."
+    },
+    {
+      "id": "en-net30-invoice",
+      "language": "en",
+      "family": "numeric-contract-pattern",
+      "query": "net thirty invoice",
+      "relevant": ["en_payment_net30"],
+      "rationale": "Only the payment clause uses net-thirty invoice terms."
+    },
+    {
+      "id": "id-no35-overtime",
+      "language": "id",
+      "family": "numeric-token-heavy",
+      "query": "No. 35 Tahun 2021 upah lembur",
+      "relevant": ["id_pp35_abbr", "id_pp35_expansion"],
+      "rationale": "The regulation number/year plus overtime topic identifies both PP 35 fragments."
+    },
+    {
+      "id": "id-payment-natural",
+      "language": "id",
+      "family": "natural-language",
+      "query": "kapan pembeli harus membayar faktur",
+      "relevant": ["id_contract_payment"],
+      "rationale": "Only the Indonesian payment clause answers invoice timing."
+    },
+    {
+      "id": "id-termination-natural",
+      "language": "id",
+      "family": "natural-language",
+      "query": "syarat mengakhiri perjanjian dengan pemberitahuan tertulis",
+      "relevant": ["id_contract_termination"],
+      "rationale": "Only the Indonesian termination clause describes written-notice termination."
+    },
+    {
+      "id": "id-force-majeure-natural",
+      "language": "id",
+      "family": "natural-language",
+      "query": "keadaan kahar banjir gempa epidemi",
+      "relevant": ["id_contract_force_majeure"],
+      "rationale": "Only the Indonesian force-majeure clause lists those events."
+    },
+    {
+      "id": "id-confidential-natural",
+      "language": "id",
+      "family": "natural-language",
+      "query": "kewajiban menjaga informasi rahasia dan data nasabah",
+      "relevant": ["id_contract_confidential"],
+      "rationale": "Only the Indonesian confidentiality clause joins confidential information and customer data."
+    },
+    {
+      "id": "id-indemnity-natural",
+      "language": "id",
+      "family": "natural-language",
+      "query": "ganti rugi tuntutan pihak ketiga",
+      "relevant": ["id_contract_indemnity"],
+      "rationale": "Only the Indonesian indemnity clause directly addresses third-party claims compensation."
+    },
+    {
+      "id": "id-dispute-bani",
+      "language": "id",
+      "family": "natural-language",
+      "query": "penyelesaian sengketa arbitrase BANI Jakarta",
+      "relevant": ["id_contract_dispute"],
+      "rationale": "Only the dispute-resolution clause selects BANI arbitration in Jakarta."
+    },
+    {
+      "id": "id-notice-domicile",
+      "language": "id",
+      "family": "natural-language",
+      "query": "alamat domisili pemberitahuan resmi",
+      "relevant": ["id_notice_domicile"],
+      "rationale": "Only the notice clause specifies domicile/address for official notices."
+    },
+    {
+      "id": "id-reduplication-agreements",
+      "language": "id",
+      "family": "reduplication",
+      "query": "perjanjian-perjanjian tambahan",
+      "relevant": ["id_reduplication_agreement"],
+      "rationale": "This is the explicit reduplication recall target from the research notes."
+    },
+    {
+      "id": "en-indemnity-natural",
+      "language": "en",
+      "family": "natural-language",
+      "query": "supplier indemnification third-party claims",
+      "relevant": ["en_indemnity_section"],
+      "rationale": "Only the clean English indemnity clause directly answers the supplier third-party-claim duty."
+    },
+    {
+      "id": "en-liability-natural",
+      "language": "en",
+      "family": "natural-language",
+      "query": "indirect consequential damages liability cap",
+      "relevant": ["en_liability_cap", "en_consequential_exclusion"],
+      "rationale": "Both liability chunks directly address consequential damages and scope of recovery."
+    },
+    {
+      "id": "en-termination-natural",
+      "language": "en",
+      "family": "natural-language",
+      "query": "terminate for convenience thirty days written notice",
+      "relevant": ["en_termination_notice", "en_article10_crossref"],
+      "rationale": "Both termination fragments preserve the thirty-day convenience mechanism."
+    },
+    {
+      "id": "en-force-majeure-natural",
+      "language": "en",
+      "family": "natural-language",
+      "query": "force majeure flood epidemic governmental order",
+      "relevant": ["en_force_majeure"],
+      "rationale": "Only the English force-majeure clause joins all these events."
+    },
+    {
+      "id": "en-confidential-natural",
+      "language": "en",
+      "family": "natural-language",
+      "query": "protect confidential pricing product plans customer data",
+      "relevant": ["en_confidentiality"],
+      "rationale": "Only the English confidentiality clause includes all those categories."
+    },
+    {
+      "id": "en-governing-law",
+      "language": "en",
+      "family": "natural-language",
+      "query": "governing law Singapore courts",
+      "relevant": ["en_governing_law"],
+      "rationale": "Only the governing-law clause chooses Singapore law/courts."
+    },
+    {
+      "id": "en-assignment",
+      "language": "en",
+      "family": "natural-language",
+      "query": "assignment merger affiliate written consent",
+      "relevant": ["en_assignment"],
+      "rationale": "Only the assignment clause joins affiliate, merger, and consent exceptions."
+    },
+    {
+      "id": "en-audit",
+      "language": "en",
+      "family": "natural-language",
+      "query": "audit service records once annually",
+      "relevant": ["en_audit_rights"],
+      "rationale": "Only the audit clause provides annual service-record audit rights."
+    },
+    {
+      "id": "en-data-protection",
+      "language": "en",
+      "family": "natural-language",
+      "query": "personal data breach notice safeguards",
+      "relevant": ["en_data_protection"],
+      "rationale": "Only the data-protection clause covers personal data, safeguards, and breach notice."
+    },
+    {
+      "id": "en-intellectual-property",
+      "language": "en",
+      "family": "natural-language",
+      "query": "supplier pre-existing intellectual property deliverables license",
+      "relevant": ["en_intellectual_property"],
+      "rationale": "Only the IP clause allocates pre-existing tools and deliverable licensing."
+    },
+    {
+      "id": "en-consequential-redline",
+      "language": "en",
+      "family": "natural-language",
+      "query": "consequential damages fraud wilful misconduct confidentiality",
+      "relevant": ["en_consequential_exclusion", "en_liability_cap"],
+      "rationale": "The redline is the primary target; the liability cap is also responsive because it frames the baseline exclusion."
+    },
+    {
+      "id": "id-numeric-uu13-heavy",
+      "language": "id",
+      "family": "numeric-token-heavy",
+      "query": "13 2003 ketenagakerjaan pemutusan hubungan kerja",
+      "relevant": ["id_uu13_abbr", "id_uu13_expansion"],
+      "rationale": "Numeric tokens plus labor/termination identify the two UU 13/2003 fragments."
+    },
+    {
+      "id": "id-numeric-pp35-heavy",
+      "language": "id",
+      "family": "numeric-token-heavy",
+      "query": "35 2021 lembur kompensasi akhir kontrak",
+      "relevant": ["id_pp35_abbr", "id_pp35_expansion"],
+      "rationale": "Numeric tokens plus overtime/end-of-contract compensation identify both PP 35 fragments."
+    },
+    {
+      "id": "id-expansion-uu-cipta-isolated",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "undang-undang cipta kerja",
+      "relevant": ["id_uu_cipta_abbr"],
+      "rationale": "Direction-isolation case: only the abbreviation-bearing Cipta Kerja fragment exists for this topic, so expanded-query recall cannot be masked by a long-form twin."
+    },
+    {
+      "id": "id-abbr-uu-consumer-isolated",
+      "language": "id",
+      "family": "abbreviation",
+      "query": "UU perlindungan konsumen",
+      "relevant": ["id_uu_consumer_expansion"],
+      "rationale": "Reverse direction-isolation case: only the long-form consumer-law fragment exists for this topic, so abbreviation-query recall must cross to the expansion."
+    },
+    {
+      "id": "id-expansion-ojk-isolated",
+      "language": "id",
+      "family": "abbreviation-expansion",
+      "query": "otoritas jasa keuangan sanksi administratif",
+      "relevant": ["id_ojk_abbr"],
+      "rationale": "The corpus has only an OJK-abbreviation fragment for this exact regulator-plus-sanction intent, isolating multi-token expansion recall."
+    },
+    {
+      "id": "id-expansion-pt-asset-isolated",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "perseroan terbatas pengambilan aset",
+      "relevant": ["id_pt_asset_abbr"],
+      "rationale": "Only the PT-abbreviation fragment uses the unique asset-taking marker, isolating expansion-to-abbreviation recall."
+    },
+    {
+      "id": "id-abbr-pt-debt-isolated",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "PT penjaminan utang",
+      "relevant": ["id_pt_debt_expansion"],
+      "rationale": "Only the long-form perseroan terbatas fragment uses the debt-guarantee marker, isolating abbreviation-to-expansion recall."
+    },
+    {
+      "id": "id-expansion-rups-capital-isolated",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "rapat umum pemegang saham penambahan modal",
+      "relevant": ["id_rups_capital_abbr"],
+      "rationale": "Only the RUPS abbreviation fragment uses the exact capital-increase marker, isolating expansion-to-abbreviation recall."
+    },
+    {
+      "id": "id-abbr-rups-asset-isolated",
+      "language": "id",
+      "family": "multi-token-abbreviation",
+      "query": "RUPS pengalihan aset",
+      "relevant": ["id_rups_asset_expansion"],
+      "rationale": "Only the long-form shareholders-meeting fragment uses the asset-transfer marker, isolating abbreviation-to-expansion recall."
+    },
+    {
+      "id": "id-zero-control-unrelated",
+      "language": "id",
+      "family": "negative-control",
+      "query": "standar emisi kendaraan bermotor listrik",
+      "relevant": [],
+      "rationale": "Negative control: no corpus fragment discusses vehicle-emission standards. Recall metrics skip zero-relevance queries; hit count is reported separately as a noise check."
+    }
+  ]
+}

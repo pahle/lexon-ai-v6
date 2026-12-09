@@ -252,13 +252,18 @@ export function classifyImport({
       source.startsWith('backend/test/') &&
       target.startsWith('backend/src/infrastructure/db/testing/');
     const evaluationFixture =
-      source === 'backend/src/evaluation/evaluation-harness.ts' &&
-      [
-        'backend/src/infrastructure/db/testing/ai-fixture.ts',
-        'backend/src/infrastructure/db/testing/ai-fixture.js',
-        'backend/src/infrastructure/db/testing/provision.ts',
-        'backend/src/infrastructure/db/testing/provision.js',
-      ].includes(target);
+      (source === 'backend/src/evaluation/evaluation-harness.ts' &&
+        [
+          'backend/src/infrastructure/db/testing/ai-fixture.ts',
+          'backend/src/infrastructure/db/testing/ai-fixture.js',
+          'backend/src/infrastructure/db/testing/provision.ts',
+          'backend/src/infrastructure/db/testing/provision.js',
+        ].includes(target)) ||
+      (source === 'backend/src/evaluation/retrieval-quality.ts' &&
+        [
+          'backend/src/infrastructure/db/testing/document-retrieval-quality-store.ts',
+          'backend/src/infrastructure/db/testing/document-retrieval-quality-store.js',
+        ].includes(target));
     const evaluationCoordinator =
       source === 'backend/src/evaluation/index.ts' &&
       [

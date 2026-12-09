@@ -318,6 +318,18 @@
     "rule": null
   },
   {
+    "name": "evaluation retrieval measurement fixture allowed",
+    "importer": "backend/src/evaluation/retrieval-quality.ts",
+    "code": "import '../infrastructure/db/testing/document-retrieval-quality-store.js';",
+    "rule": null
+  },
+  {
+    "name": "other evaluation module cannot import retrieval measurement fixture",
+    "importer": "backend/src/evaluation/other-measurement.ts",
+    "code": "import '../infrastructure/db/testing/document-retrieval-quality-store.js';",
+    "rule": "database-public"
+  },
+  {
     "name": "other domain cannot import evaluation database fixture",
     "importer": "backend/src/modules/platform/jobs.ts",
     "code": "import '../../infrastructure/db/testing/ai-fixture.js';",

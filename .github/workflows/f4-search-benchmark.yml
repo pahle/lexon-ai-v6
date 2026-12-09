@@ -17,6 +17,12 @@ on:
       - 'backend/src/infrastructure/db/testing/chat-search-benchmark.ts'
       - 'backend/src/infrastructure/db/testing/chat-search-evidence.ts'
       - 'backend/src/infrastructure/db/testing/chat-fixture.ts'
+      - 'backend/src/infrastructure/db/testing/document-retrieval-quality-store.ts'
+      - 'backend/src/evaluation/**'
+      - 'backend/src/modules/chat/untrusted-context.ts'
+      - 'backend/src/modules/documents/retrieval/**'
+      - 'backend/drizzle/0080_language_aware_indexing.sql'
+      - 'backend/drizzle/0081_document_controlled_retrieval.sql'
       - 'backend/src/modules/chat/chat-search*.ts'
       - 'backend/src/modules/chat/chat.controller.ts'
       - 'backend/test/integration/chat-search*.spec.ts'
@@ -30,6 +36,15 @@ on:
       - 'scripts/container-images.mjs'
       - 'scripts/test/prepare-f4-search-evidence.mjs'
       - 'scripts/test/f4-search-isolation.spec.mjs'
+      - 'evals/retrieval/**'
+      - 'evals/src/retrieval-*'
+      - 'evals/src/citation-verification.ts'
+      - 'evals/src/prompt-injection-chunk.ts'
+      - 'evals/test/retrieval-*.spec.ts'
+      - 'evals/test/citation-accuracy.spec.ts'
+      - 'evals/test/prompt-injection-chunk.spec.ts'
+      - 'evals/vitest.config.ts'
+      - 'evals/global-setup.ts'
       - 'shared/src/chat.ts'
       - 'shared/src/index.ts'
 permissions:
@@ -60,11 +75,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Run only the representative search benchmark
         run: pnpm exec vitest run --config backend/vitest.chat-search-benchmark.config.ts
+      - name: Run F8 retrieval citation and injection eval suites
+        run: pnpm exec vitest run --config vitest.config.ts --project evals evals/test/retrieval-quality.spec.ts evals/test/citation-accuracy.spec.ts evals/test/prompt-injection-chunk.spec.ts
       - name: Upload search evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: f4-search-benchmark-${{ github.sha }}
-          path: test-results/f4-search/*.jsonl
+          path: |
+            test-results/f4-search/*.jsonl
+            test-results/f8-retrieval/*.jsonl
           retention-days: 14
           if-no-files-found: error
