@@ -182,6 +182,29 @@ it('renders a complete non-clickable popover for library citations without a pro
   await view.unmount();
 });
 
+it('stays open when a real pointer hover precedes the click', async () => {
+  const source = 'The seller guarantees clean title.';
+  const position = source.indexOf('title') + 'title'.length;
+  const view = await render(
+    <CitationMarkdown source={source} citations={[citation({ position })]} />,
+  );
+  const pill = view.container.querySelector('[data-citation-pill]')!;
+  await act(async () => {
+    pill.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  });
+  await settle();
+  expect(pill.getAttribute('aria-expanded')).toBe('true');
+  await click(pill);
+  expect(pill.getAttribute('aria-expanded')).toBe('true');
+  await act(async () => {
+    pill.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+  });
+  await settle();
+  expect(pill.getAttribute('aria-expanded')).toBe('true');
+  expect(document.querySelector('[data-citation-popover]')).toBeTruthy();
+  await view.unmount();
+});
+
 it('passes axe with a popover open in light and dark themes', async () => {
   for (const dark of [false, true]) {
     document.documentElement.classList.toggle('dark', dark);

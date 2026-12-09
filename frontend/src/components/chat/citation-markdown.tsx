@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   cloneElement,
   isValidElement,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -114,6 +115,7 @@ function CitationPill({
   readonly tail: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [placement, setPlacement] = useState<{
     left: number;
     top: number;
@@ -124,6 +126,24 @@ function CitationPill({
   const verified = citation.status === 'verified';
   const title = citation.document?.title ?? 'Document';
   const href = citationHref(citation);
+
+  useEffect(() => {
+    if (!open || !pinned) return;
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (wrapRef.current?.contains(target) ||
+          popoverRef.current?.contains(target))
+      )
+        return;
+      setPinned(false);
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePress);
+    return () =>
+      document.removeEventListener('pointerdown', closeOnOutsidePress);
+  }, [open, pinned]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -165,6 +185,7 @@ function CitationPill({
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
+      setPinned(false);
       setOpen(false);
     }
   };
@@ -175,12 +196,17 @@ function CitationPill({
       className="relative inline-flex h-5 translate-y-[-1px] items-center whitespace-nowrap"
       data-citation-index={number}
       onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseLeave={() => {
+        if (!pinned) setOpen(false);
+      }}
       onFocus={(event) => {
         if (wrapRef.current?.contains(event.target)) setOpen(true);
       }}
       onBlur={(event) => {
-        if (!wrapRef.current?.contains(event.relatedTarget as Node | null))
+        if (
+          !pinned &&
+          !wrapRef.current?.contains(event.relatedTarget as Node | null)
+        )
           setOpen(false);
       }}
       onKeyDown={closeOnEscape}
@@ -195,7 +221,12 @@ function CitationPill({
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          setOpen((current) => !current);
+          // Hover and focus open the popover before the click event arrives;
+          // toggling here would immediately close it for every real pointer or
+          // keyboard activation. Click pins it so the pointer can travel into
+          // the portal and use the document link; outside press or Escape closes.
+          setPinned(true);
+          setOpen(true);
         }}
         className={cn(
           'mx-px inline-flex h-5 items-center rounded-full bg-(--lexon-tint) px-1.5 align-middle text-xs font-medium text-foreground transition-shadow hover:shadow-[inset_0_0_0_1px_rgba(179,32,42,.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
