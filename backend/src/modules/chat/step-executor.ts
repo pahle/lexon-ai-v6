@@ -580,6 +580,7 @@ export class StepExecutor {
                     if (parsed.success) {
                       const { operationId: _operationId, ...shape } =
                         parsed.data;
+                      void _operationId;
                       const persisted = await persistMessageSearchActivity(tx, {
                         runId: claim.runId,
                         operationId: operation.id,

@@ -84,7 +84,6 @@ export function createCitationMarkerParser(): CitationMarkerParser {
       const open = buffer.indexOf(OPEN_DELIMITER, cursor);
       if (open < 0) {
         emit(buffer.slice(cursor));
-        cursor = buffer.length;
         break;
       }
       if (open > cursor) emit(buffer.slice(cursor, open));
