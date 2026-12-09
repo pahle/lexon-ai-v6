@@ -665,10 +665,58 @@ export async function revertFolderCascade0078ForUpgradeTest(
   }
 }
 
+export async function revertOcrPagesLibraryRls0082ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0082 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0082_document_ocr_pages_library_rls',
+    );
+    if (!migration) throw new Error('Migration 0082 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP POLICY IF EXISTS document_version_ocr_pages_project_access_select ON app.document_version_ocr_pages',
+    );
+    await client.query(
+      'DROP POLICY IF EXISTS document_version_ocr_pages_library_access_select ON app.document_version_ocr_pages',
+    );
+    // Restore the exact pre-0082 project-only policy body from 0065. Replaying
+    // the migration statement avoids a hand-copied drift point in the rewind.
+    await replayMigrationStatement(
+      client,
+      '0065_document_enrichment.sql',
+      /CREATE POLICY document_version_ocr_pages_access_select/,
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0082 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertControlledRetrieval0081ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0081 is the chain head — nothing newer exists to rewind first.
+  // 0082 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertOcrPagesLibraryRls0082ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

@@ -421,10 +421,11 @@ export class DocumentRepository {
   }
 
   /** Low-confidence OCR page numbers per version, batched for the list and
-   * detail lanes. The user-lane SELECT policy on document_version_ocr_pages
-   * scopes rows to versions the caller may see (0065), so the query carries
-   * no extra access predicate — the page numbers are reading-copy metadata,
-   * never content. Bounded by the 500-page OCR cap. */
+   * detail lanes. The user-lane SELECT policies on document_version_ocr_pages
+   * scope rows to versions the caller may see through either container arm
+   * (0065, container-split in 0082), so the query carries no extra access
+   * predicate — the page numbers are reading-copy metadata, never content.
+   * Bounded by the 500-page OCR cap. */
   async ocrLowConfidencePagesByVersionIds(
     tx: TenantSession,
     ids: readonly string[],
