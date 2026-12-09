@@ -330,7 +330,7 @@ export class StreamHub {
           part.type === 'data-citation' ||
           part.type === 'data-search-activity'
         ) {
-          const frame = ChatSnapshotFrameSchema.parse({
+          const dataFrame = {
             version: 1 as const,
             type: 'snapshot-part' as const,
             partIndex,
@@ -339,7 +339,29 @@ export class StreamHub {
             id: part.id,
             data: part.data,
             final: true,
-          });
+          };
+          let frame = ChatSnapshotFrameSchema.parse(dataFrame);
+          if (
+            Buffer.byteLength(JSON.stringify(frame), 'utf8') >
+            SNAPSHOT_FRAME_BYTE_LIMIT
+          ) {
+            // Anchor/coverage are auxiliary snapshots. The citation's
+            // verification receipt and the activity's counters are small and
+            // authoritative, so cap those optional objects rather than
+            // dropping the typed part or exceeding §9's frame bound.
+            const reduced = { ...(part.data as Record<string, unknown>) };
+            if (part.type === 'data-citation') reduced.anchor = null;
+            else reduced.coverage = null;
+            frame = ChatSnapshotFrameSchema.parse({
+              ...dataFrame,
+              data: reduced,
+            });
+          }
+          if (
+            Buffer.byteLength(JSON.stringify(frame), 'utf8') >
+            SNAPSHOT_FRAME_BYTE_LIMIT
+          )
+            throw new Error('Stream event exceeds limit');
           if (!(await enqueue({ data: JSON.stringify(frame) }))) return false;
           continue;
         }
