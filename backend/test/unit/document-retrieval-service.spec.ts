@@ -31,7 +31,7 @@ describe('parseDocumentRetrievalInput', () => {
     expect(() =>
       parseDocumentRetrievalInput({ query: 'alpha', scope: 'document' }),
     ).toThrow(DocumentRetrievalInputError);
-    expect(() =>
+    expect(
       parseDocumentRetrievalInput({
         query: 'alpha',
         scope: 'matter',
