@@ -22,12 +22,35 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 
 ## Stop log
 
-- (a) spec + plan — ready for review 2026-12-09: `docs/superpowers/specs/2026-12-09-f8-retrieval-citations-design.md` (settlements S1–S10), `docs/superpowers/plans/2026-12-09-f8-retrieval-citations.md` (tasks 0–10)
-- (b) prototype r22 — pending
+- (a) spec + plan — APPROVED 2026-12-09 with additions A1 (GIN proof with `enable_seqscan = on` over realistic corpus) + A2 (parser RED tests for 1-char SSE splits and legal bracketed text): `docs/superpowers/specs/2026-12-09-f8-retrieval-citations-design.md` (settlements S1–S10), `docs/superpowers/plans/2026-12-09-f8-retrieval-citations.md` (tasks 0–10)
+- (b) prototype r22 — APPROVED round 1, 2026-12-09: all 9 states/36 views; all 8 builder interpretations accepted incl. no streaming-with-citations state. PR #228 merged.
 - (c) backend + evals + index proof — pending
 - (d) capture sheets — pending
 - (e) final integration — pending
 
 ## Task merge log
 
-(pending)
+### Task 0 — e2e image pruning (PR #226, merged)
+
+- `scripts/e2e-image-prune.mjs` + spec: two mechanisms — start-of-run sweep of dead-project `lexon-e2e-*` images (keeps live projects incl. stopped containers, current project, shared bases) and `--rmi local` on compose teardown.
+- Unit evidence 4/4 (`e2e-image-prune.spec.mjs`); real-world validation: 27 dead images/22.6GB on the dev machine, zero live projects — sweep cleans automatically on next run post-merge.
+- CI fix-forward: `chat-load-command.spec.mjs` exact-choreography assertion extended honestly — sweep probe shape now asserted as wiring evidence. Lesson recorded: script tests gate behind `CI=true LEXON_RUN_ALL=true` locally.
+- Full matrix green at merge.
+
+### Task 1 — prototype r22 (PR #228, merged; stop b approved round 1)
+
+- 9 states × desktop/mobile × light/dark = 36 views in `index.json` (planned), reference PNGs `screens/r14/`, r22 sections byte-identical in `prototype.src.html`/`prototype.html` (roundtrip verified).
+- Visual spec suite 89/89; zero regressions vs pristine integration HEAD.
+- Owner adjudication: all 8 interpretations accepted — unverified pill red-text+ring, `--warn`/`--success` tokens, floating-ui-style popover clamping, flash ring on white paper both themes, composer chip reuse, dedicated zero-coverage warning line, no streaming-citations state needed, per-answer citation numbering.
+
+### Task 2 — postgres image + migration 0080 (PR #227, merged)
+
+- `infra/postgres/Dockerfile` derivative of `postgres:17.11-bookworm`; `indonesian.stop` (354 words, Tala 2003 via Lucene ASL, `kecil` removed) + `lexon_legal.syn` (`uu → undang-undang` only single-token-expressible entry).
+- Migration 0080: `lexon_indonesian` config (mandatory `Accept=false` on stop dictionary — empirically discovered), `ocr_low_confidence` column+backfill, `search_config` backfill, batched per-version reindex, config-aware write paths, revert chain linkage.
+- Testcontainers: content-hash-tagged local build in `startInfrastructure()` — automatic invalidation.
+- Detection heuristic: strict-majority Indonesian function-word contest, ties/thin → `unknown`; null-language guard in ocr-integrate.
+- Evidence: `language-indexing-migration.spec.ts` 6/6 (rewind/replay seeded proof; UU asymmetry matrix documented — query-time expansion is task 4's job); regression 40/40; unit 906/907 (1 pre-existing skip).
+- Corrections to spec recon: chunk RLS library arms already existed in 0074 (verified, not redone); `to_regconfig` does not exist in PostgreSQL; debian sharedir `/usr/share/postgresql/17/`.
+- REPORTED for owner decision: `document_version_ocr_pages` never received library arms — adjacent gap, out of scope.
+- CI fix-forwards: container-topology contract (no unpinned image key — libreoffice-sandbox precedent) and policy-smoke `--no-build` image resolution (postgres joins the override reuse contract).
+- Full matrix green at merge.
