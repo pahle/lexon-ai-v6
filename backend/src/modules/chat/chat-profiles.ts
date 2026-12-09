@@ -5,6 +5,8 @@ import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
 const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
 export const PROJECT_CONTEXT_ID = 'project';
+export const DOCUMENTS_CONTEXT_ID = 'documents';
+const DOCUMENTS_CONTEXT_BUDGET = 65_536;
 const PROJECT_CONTEXT_BUDGET = 2_000;
 
 export const CHAT_PROFILES = Object.freeze({
@@ -19,8 +21,16 @@ export const CHAT_PROFILES = Object.freeze({
     tokenBudget: 360_448,
     maxOutputTokens: 16_384,
     maxAttemptsPerStep: 2,
-    contextBudgets: { [CHAT_HISTORY_CONTEXT_ID]: 131_072 },
-    capabilities: ['chat.ask', 'chat.deadline', 'chat.rename'],
+    contextBudgets: {
+      [CHAT_HISTORY_CONTEXT_ID]: 131_072,
+      [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+    },
+    capabilities: [
+      'chat.ask',
+      'chat.deadline',
+      'chat.rename',
+      'documents.retrieve',
+    ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
       allowed: ['high', 'max'],
@@ -48,8 +58,14 @@ export const CHAT_PROFILES = Object.freeze({
     contextBudgets: {
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
       [PROJECT_CONTEXT_ID]: PROJECT_CONTEXT_BUDGET,
+      [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
     },
-    capabilities: ['chat.ask', 'chat.deadline', 'chat.rename'],
+    capabilities: [
+      'chat.ask',
+      'chat.deadline',
+      'chat.rename',
+      'documents.retrieve',
+    ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
       allowed: ['high', 'max'],

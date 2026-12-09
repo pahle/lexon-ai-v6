@@ -10,8 +10,9 @@ const versionId = '44444444-4444-4444-8444-444444444444';
 const actor = { orgId, userId };
 
 function documentsBudget(): number {
-  return (CHAT_PROFILES.chat.contextBudgets as Record<string, number>)
-    .documents;
+  return (
+    (CHAT_PROFILES.chat.contextBudgets as Record<string, number>).documents ?? 0
+  );
 }
 
 async function loadProviderModule(): Promise<Record<string, any>> {
@@ -34,7 +35,11 @@ function contextPayload(
     totalChunks: chunks.length,
     returnedBytes: chunksBytes,
     returnedChunks: chunks.length,
-    chunks,
+    chunks: chunks.map((chunk, index) => ({
+      documentVersionId: versionId,
+      searchConfig: 'lexon_indonesian',
+      ...chunk,
+    })),
     ...overrides,
   };
 }
@@ -120,8 +125,12 @@ describe('DocumentsContextProvider', () => {
       documentVersionIds: [versionId],
     });
 
-    expect(queries.join('\n')).toContain('ops.document_context_read');
-    expect(queries.join('\n')).not.toMatch(/FROM\s+app\.document_chunks/i);
+    expect(queries.map((sql) => sql).join('\n')).toContain(
+      'ops.document_context_read',
+    );
+    expect(queries.map((sql) => sql).join('\n')).not.toMatch(
+      /FROM\s+app\.document_chunks/i,
+    );
     expect(pieces).toHaveLength(1);
     expect(pieces[0]!.label).toBe(`selected document ${versionId}`);
     expect(pieces[0]!.text).toContain(

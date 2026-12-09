@@ -791,7 +791,10 @@ export class StepExecutor {
           const found = await provider.collect({
             actor,
             runId: run.id,
-            input: Object.freeze({ prompt: run.inputText }),
+            input: Object.freeze({
+              prompt: run.inputText,
+              documentVersionIds: documentVersionInputs(run.resolvedConfig),
+            }),
             budget,
           });
           heartbeat.throwIfAborted();
@@ -2450,6 +2453,23 @@ function validateContextPieces(
       Buffer.byteLength(piece.text, 'utf8');
   }
   if (bytes > budget) throw new Error('AI context budget exceeded');
+}
+
+function documentVersionInputs(resolvedConfig: unknown): readonly string[] {
+  if (
+    resolvedConfig === null ||
+    typeof resolvedConfig !== 'object' ||
+    Array.isArray(resolvedConfig)
+  )
+    return Object.freeze([]);
+  const value = (resolvedConfig as Record<string, unknown>).documentVersionIds;
+  if (!Array.isArray(value)) return Object.freeze([]);
+  return Object.freeze(
+    value.filter(
+      (id): id is string =>
+        typeof id === 'string' && z.uuid().safeParse(id).success,
+    ),
+  );
 }
 
 function validateSnapshot(profile: RunProfile, modelId: string): void {

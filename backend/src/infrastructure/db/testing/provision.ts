@@ -665,10 +665,48 @@ export async function revertFolderCascade0078ForUpgradeTest(
   }
 }
 
+export async function revertDocumentContextRead0083ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0083 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0083_document_context_read',
+    );
+    if (!migration) throw new Error('Migration 0083 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_context_read(uuid,integer)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0083 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertOcrPagesLibraryRls0082ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0082 is the chain head — nothing newer exists to rewind first.
+  // 0083 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertDocumentContextRead0083ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

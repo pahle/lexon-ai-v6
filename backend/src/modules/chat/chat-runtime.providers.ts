@@ -19,6 +19,7 @@ import {
 import { createProductionRunRegistry, RunRegistry } from './run-registry.js';
 import { ChatHistoryContextProvider } from './chat-history-context.js';
 import { ProjectContextProvider } from './project-context.js';
+import { DocumentsContextProvider } from './documents-context.js';
 import { RunService } from './run.service.js';
 import { ChatService } from './chat.service.js';
 import { ChatSearchService } from './chat-search.service.js';
@@ -48,12 +49,23 @@ export function chatRuntimeProviders(): Provider[] {
         new ProjectContextProvider(database),
     },
     {
+      provide: DocumentsContextProvider,
+      inject: [TenantDatabase],
+      useFactory: (database: TenantDatabase) =>
+        new DocumentsContextProvider(database),
+    },
+    {
       provide: RunRegistry,
-      inject: [ChatHistoryContextProvider, ProjectContextProvider],
+      inject: [
+        ChatHistoryContextProvider,
+        ProjectContextProvider,
+        DocumentsContextProvider,
+      ],
       useFactory: (
         history: ChatHistoryContextProvider,
         project: ProjectContextProvider,
-      ) => createProductionRunRegistry([history, project]),
+        documents: DocumentsContextProvider,
+      ) => createProductionRunRegistry([history, project, documents]),
     },
   ];
 }

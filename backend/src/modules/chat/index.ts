@@ -33,6 +33,7 @@ export { RunEventsService } from './run-events.service.js';
 export { RunEventsController } from './run-events.controller.js';
 export type { DeletionSignalPublisher } from './chat-deletion.service.js';
 export { ChatHistoryContextProvider } from './chat-history-context.js';
+export { DocumentsContextProvider } from './documents-context.js';
 export type {
   ContextPiece,
   ContextProvider,

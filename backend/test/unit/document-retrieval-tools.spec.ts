@@ -35,7 +35,10 @@ function tenantWith(
     params?: readonly unknown[],
   ) => Promise<{ rows: unknown[] }>,
 ) {
-  const queries: Array<{ sql: string; params?: readonly unknown[] }> = [];
+  const queries: Array<{
+    sql: string;
+    params: readonly unknown[] | undefined;
+  }> = [];
   const client = {
     query: async (sql: string, params?: readonly unknown[]) => {
       queries.push({ sql, params });
@@ -211,8 +214,12 @@ describe('search_documents tool', () => {
     });
     expect(result).not.toHaveProperty('matches.0.rrfScore');
     expect(result).not.toHaveProperty('matches.0.ftsScore');
-    expect(queries.join('\n')).toContain('ops.document_retrieval_search');
-    expect(queries.join('\n')).not.toMatch(/FROM\s+app\.document_chunks/i);
+    expect(queries.map(({ sql }) => sql).join('\n')).toContain(
+      'ops.document_retrieval_search',
+    );
+    expect(queries.map(({ sql }) => sql).join('\n')).not.toMatch(
+      /FROM\s+app\.document_chunks/i,
+    );
   });
 
   it('maps malformed pagination input to a categorized invalid_input result', async () => {
@@ -266,14 +273,14 @@ describe('search_documents tool', () => {
 
 describe('read_chunk tool', () => {
   const chunkRow = (chunkIndex: number, text: string) => ({
-    documentId,
-    documentVersionId: versionId,
-    chunkIndex,
+    document_id: documentId,
+    document_version_id: versionId,
+    chunk_index: chunkIndex,
     text,
     anchor: { pageStart: 4, pageEnd: 4, paragraphStart: 9, paragraphEnd: 9 },
-    pageNo: 4,
-    ocrLowConfidence: false,
-    searchConfig: 'lexon_indonesian',
+    page_no: 4,
+    ocr_low_confidence: false,
+    search_config: 'lexon_indonesian',
   });
 
   function chunkTenant(rows: Record<number, unknown | null>) {
@@ -281,7 +288,7 @@ describe('read_chunk tool', () => {
       if (sql.includes('document_chunk_read')) {
         const index = params?.[1] as number;
         const row = rows[index];
-        return { rows: [{ chunk: row ?? null }] };
+        return { rows: row ? [row] : [] };
       }
       return { rows: [] };
     });
@@ -326,7 +333,9 @@ describe('read_chunk tool', () => {
     expect(
       queries.filter(({ sql }) => sql.includes('ops.document_chunk_read')),
     ).toHaveLength(3);
-    expect(queries.join('\n')).not.toMatch(/FROM\s+app\.document_chunks/i);
+    expect(queries.map(({ sql }) => sql).join('\n')).not.toMatch(
+      /FROM\s+app\.document_chunks/i,
+    );
   });
 
   it('returns a uniform not_found result for missing or unauthorized chunks', async () => {

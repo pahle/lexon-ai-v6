@@ -68,6 +68,10 @@ export interface ToolExecutionContext {
   readonly runId: string;
   readonly operationId: string;
   readonly signal: AbortSignal;
+  /** Present when the executor invokes a tool inside its step transaction.
+   * Read tools use it for tenant-scoped controlled reads; transactional write
+   * tools require it structurally at their narrower call signature. */
+  readonly tenant?: TenantSession;
 }
 
 interface ToolBase {
