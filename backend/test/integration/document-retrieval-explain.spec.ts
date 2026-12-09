@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import {
   createPlatformPools,
+  explainFunctionBody,
   planIndexes,
   planNodes,
   type PlanNode,
@@ -12,13 +13,14 @@ import {
   withAppTenant,
   type ProjectScenario,
 } from '../../src/infrastructure/db/testing/project-fixture.js';
-import { buildAuthorizationPredicate } from '../../src/infrastructure/db/index.js';
-import {
-  buildDocumentRetrievalQuery,
-  parseDocumentRetrievalInput,
-  DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR,
-} from '../../src/modules/documents/retrieval/document-retrieval.service.js';
 
+const TARGET_QUERY = 'pasal 123xyz';
+const TARGET_TEXT = 'pasal 123xyz ayat 1 diatur pembayaran termin pekerjaan.';
+
+/** A1 scale corpus: 200k chunks over ten versions, eight inside the caller's
+ * tenant/matter and two outside it. The corpus has to be large enough that the
+ * planner's choice is meaningful with enable_seqscan left on; tiny fixture
+ * tables honestly prefer sequential scans even when indexes are usable. */
 async function seedPlannerCorpus(
   migrator: ReturnType<typeof createPlatformPools>['migrator'],
   scenario: ProjectScenario,
@@ -38,11 +40,15 @@ async function seedPlannerCorpus(
       scenario.users.owner,
     ],
   );
+  const orgIds: string[] = [];
+  const versionIds: string[] = [];
   for (let versionNumber = 0; versionNumber < 10; versionNumber += 1) {
     const inTenant = versionNumber < 8;
     const orgId = inTenant ? scenario.orgId : otherOrgId;
     const documentId = randomUUID();
     const versionId = randomUUID();
+    orgIds.push(orgId);
+    versionIds.push(versionId);
     await migrator.query(
       `INSERT INTO app.documents
          (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
@@ -72,98 +78,116 @@ async function seedPlannerCorpus(
         scenario.users.owner,
       ],
     );
-    await migrator.query(
-      `INSERT INTO app.document_chunks
-         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
-       WITH source AS (
-         SELECT n,
-           CASE WHEN n % 50 = 0
-             THEN 'Dalam pasal 12 ayat 1 diatur pembayaran termin pekerjaan.'
-             ELSE 'klausul filler ' || n || ' netral abcdef ghijkl'
-           END AS body
-         FROM generate_series(0,299) n
-       )
-       SELECT $1::uuid,$2::uuid,n,body,'lexon_indonesian',
-         to_tsvector('app.lexon_indonesian'::regconfig,body),
-         jsonb_build_object('versionId',$2::text,'chunkIndex',n),NULL,false
-       FROM source`,
-      [orgId, versionId],
-    );
   }
+  await migrator.query(
+    `INSERT INTO app.document_chunks
+       (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+     WITH versions AS (
+       SELECT org_id,version_id,ordinality
+       FROM unnest($1::uuid[],$2::uuid[]) WITH ORDINALITY
+         AS input(org_id,version_id,ordinality)
+     ), source AS (
+       SELECT versions.*,n
+       FROM versions CROSS JOIN generate_series(0,19999) n
+     )
+     SELECT org_id,version_id,n,
+       CASE WHEN ordinality=1 AND n=0 THEN $3
+            ELSE 'mass filler divergent neutral abcdef ghijkl ' || ordinality || '-' || n
+       END,
+       'lexon_indonesian',
+       to_tsvector('app.lexon_indonesian'::regconfig,
+         CASE WHEN ordinality=1 AND n=0 THEN $3
+              ELSE 'mass filler divergent neutral abcdef ghijkl ' || ordinality || '-' || n
+         END),
+       jsonb_build_object('versionId',version_id::text,'chunkIndex',n),NULL,false
+     FROM source`,
+    [orgIds, versionIds, TARGET_TEXT],
+  );
   await migrator.query(
     'ANALYZE app.documents, app.document_versions, app.document_chunks',
   );
 }
 
-function sqlLiteral(value: unknown): string {
-  if (value === null || value === undefined) return 'NULL';
-  if (typeof value === 'number' || typeof value === 'boolean')
-    return String(value);
-  return `'${String(value).replaceAll("'", "''")}'`;
-}
-
-test('A1: parameterized retrieval uses both document_chunks GIN indexes under RLS with enable_seqscan explicitly on', async ({
+test('A1: controlled retrieval naturally uses both document_chunks GIN indexes with enable_seqscan explicitly on', async ({
   services,
 }) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
     await seedPlannerCorpus(pools.migrator, scenario);
-    const input = parseDocumentRetrievalInput({ query: 'pasal 12' });
-    const authorization = buildAuthorizationPredicate({
-      scope: 'document-retrieval',
-      orgId: scenario.orgId,
-      userId: scenario.users.viewer,
-      excludeDeleted: true,
-    });
-    const built = buildDocumentRetrievalQuery(authorization, input);
-    expect(built.sql).not.toContain(scenario.orgId);
-    const evidence = await withAppTenant(
+
+    // First prove the real production boundary executes as lexon_app. The
+    // outer EXPLAIN of this call is necessarily opaque because PostgreSQL does
+    // not inline SECURITY DEFINER functions (there is no place in the inlined
+    // tree to effect the user switch), so the planner proof below uses the
+    // exact catalog body executing as the same definer owner.
+    await withAppTenant(
       pools.app,
       { orgId: scenario.orgId, userId: scenario.users.viewer },
       async (client) => {
-        await client.query('SET LOCAL enable_seqscan = on');
-        const seqscan = await client.query('SHOW enable_seqscan');
-        expect(seqscan.rows[0]).toEqual({ enable_seqscan: 'on' });
-        await client.query(
-          `SET LOCAL pg_trgm.word_similarity_threshold = ${DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR}`,
+        const callSql = `SELECT ops.document_retrieval_search(
+          websearch_to_tsquery('pg_catalog.english','${TARGET_QUERY}'),
+          websearch_to_tsquery('app.lexon_indonesian','${TARGET_QUERY}'),
+          '${TARGET_QUERY}',NULL,NULL,NULL,10,NULL,NULL,NULL,true,0.5
+        ) AS result`;
+        const outerExplain = await client.query<{
+          'QUERY PLAN': { Plan: PlanNode }[];
+        }>(`EXPLAIN (FORMAT JSON) ${callSql}`);
+        expect(
+          planNodes(outerExplain.rows[0]!['QUERY PLAN'][0]!.Plan),
+          'the outer security-definer call is empirically opaque',
+        ).toEqual(['Result']);
+        const result = await client.query<{ result: { matches: unknown[] } }>(
+          `SELECT ops.document_retrieval_search(
+             websearch_to_tsquery('pg_catalog.english',$1),
+             websearch_to_tsquery('app.lexon_indonesian',$1),
+             $1,NULL,NULL,NULL,10,NULL,NULL,NULL,true,0.5
+           ) AS result`,
+          [TARGET_QUERY],
         );
-        const types = built.params.map((_, index) => {
-          const parameter = index + 1;
-          if ([1, 2, 5, 8, 9].includes(parameter)) return 'uuid';
-          if (parameter === 3 || parameter >= 12) return 'text';
-          if (parameter === 4) return 'numeric';
-          if ([6, 7].includes(parameter)) return 'integer';
-          if (parameter === 10) return 'boolean';
-          if (parameter === 11) return 'double precision';
-          throw new Error(`untyped parameter ${parameter}`);
-        });
-        await client.query(
-          `PREPARE retrieval_a1_plan(${types.join(',')}) AS ${built.sql}`,
-        );
-        try {
-          const result = await client.query(
-            `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE retrieval_a1_plan(${built.params.map(sqlLiteral).join(',')})`,
-          );
-          const row = result.rows[0] as {
-            'QUERY PLAN': { Plan: PlanNode; 'Execution Time': number }[];
-          };
-          return {
-            plan: row['QUERY PLAN'][0]!.Plan,
-            nodes: planNodes(row['QUERY PLAN'][0]!.Plan),
-            indexes: planIndexes(row['QUERY PLAN'][0]!.Plan),
-          };
-        } finally {
-          await client.query('DEALLOCATE retrieval_a1_plan');
-        }
+        expect(result.rows[0]!.result.matches).toHaveLength(1);
       },
     );
-    expect(evidence.nodes.join('\n')).not.toMatch(
+
+    const evidence = await explainFunctionBody(
+      pools.migrator,
+      'document_retrieval_search',
+      [
+        `websearch_to_tsquery('pg_catalog.english','${TARGET_QUERY}')`,
+        `websearch_to_tsquery('app.lexon_indonesian','${TARGET_QUERY}')`,
+        `'${TARGET_QUERY}'`,
+        'NULL',
+        'NULL',
+        'NULL',
+        '10',
+        'NULL',
+        'NULL',
+        'NULL',
+        'true',
+        '0.5',
+      ],
+      {
+        schema: 'ops',
+        planCache: 'generic',
+        gucs: [
+          `app.org_id = '${scenario.orgId}'`,
+          `app.user_id = '${scenario.users.viewer}'`,
+          'enable_seqscan = on',
+          'pg_trgm.word_similarity_threshold = 0.5',
+          'search_path = pg_catalog,app,ops,pg_temp',
+        ],
+        showGucs: ['enable_seqscan'],
+      },
+    );
+    expect(evidence.shown.enable_seqscan).toBe('on');
+    const nodes = planNodes(evidence.plan);
+    const indexes = planIndexes(evidence.plan);
+    const planEvidence = `indexes=${indexes.join(',')}\n${nodes.join('\n')}`;
+    expect(nodes.join('\n'), planEvidence).not.toMatch(
       /Seq Scan on document_chunks/,
     );
-    const planEvidence = `indexes=${evidence.indexes.join(',')}\n${evidence.nodes.join('\n')}`;
-    expect(evidence.indexes, planEvidence).toContain('document_chunks_search');
-    expect(evidence.indexes, planEvidence).toContain('document_chunks_trgm');
+    expect(indexes, planEvidence).toContain('document_chunks_search');
+    expect(indexes, planEvidence).toContain('document_chunks_trgm');
   } finally {
     await pools.close();
   }

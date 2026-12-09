@@ -252,6 +252,8 @@ export async function explainFunctionBody(
   options: {
     planCache?: 'generic' | 'custom';
     gucs?: string[];
+    showGucs?: string[];
+    schema?: string;
     dropIndexes?: string[] | undefined;
   } = {},
 ) {
@@ -264,8 +266,8 @@ export async function explainFunctionBody(
       `SELECT p.prosrc, p.proargnames AS names,
               string_to_array(oidvectortypes(p.proargtypes), ', ') AS types
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = 'auth' AND p.proname = $1`,
-      [fn],
+       WHERE n.nspname = $2 AND p.proname = $1`,
+      [fn, options.schema ?? 'auth'],
     );
     const row = meta.rows[0] as {
       prosrc: string;
@@ -284,6 +286,14 @@ export async function explainFunctionBody(
     );
     for (const guc of options.gucs ?? [])
       await client.query(`SET LOCAL ${guc}`);
+    const shown: Record<string, string> = {};
+    for (const guc of options.showGucs ?? []) {
+      const row = (await client.query(`SHOW ${guc}`)).rows[0] as Record<
+        string,
+        unknown
+      >;
+      shown[guc] = String(row[guc]);
+    }
     await client.query(`PREPARE scale_plan(${row.types.join(',')}) AS ${body}`);
     const result = await client.query(
       `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scale_plan(${literals.join(',')})`,
@@ -293,7 +303,7 @@ export async function explainFunctionBody(
         'QUERY PLAN': { Plan: PlanNode; 'Execution Time': number }[];
       }
     )['QUERY PLAN'][0]!;
-    return { plan: json.Plan, executionMs: json['Execution Time'] };
+    return { plan: json.Plan, executionMs: json['Execution Time'], shown };
   } finally {
     await client.query('ROLLBACK');
     await client.query('DISCARD ALL');
