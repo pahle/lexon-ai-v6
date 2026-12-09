@@ -48,6 +48,42 @@ describe('expandLegalRetrievalQuery', () => {
     );
   });
 
+  it('summarizes keywords, article references, and abbreviation widening for the search activity row', () => {
+    const expanded = expandLegalRetrievalQuery(
+      'wanprestasi termin KUHPer Pasal 1266',
+    );
+    expect(expanded.interpretation).toEqual({
+      keywordCount: 3,
+      articleReferenceCount: 1,
+      expansions: [
+        {
+          source: 'KUHPer',
+          abbreviation: 'KUHPer',
+          expansion: 'kitab undang-undang hukum perdata',
+        },
+      ],
+      truncatedExpansions: 0,
+    });
+  });
+
+  it('counts phrases and multiword canonical forms as single keywords without counting Boolean operators', () => {
+    const expanded = expandLegalRetrievalQuery(
+      '"gross negligence" OR peraturan pemerintah Pasal 12 -fraud',
+    );
+    expect(expanded.interpretation).toEqual({
+      keywordCount: 3,
+      articleReferenceCount: 1,
+      expansions: [
+        {
+          source: 'peraturan pemerintah',
+          abbreviation: 'PP',
+          expansion: 'peraturan pemerintah',
+        },
+      ],
+      truncatedExpansions: 0,
+    });
+  });
+
   it('expands a multiword canonical expansion back to its abbreviation', () => {
     const expanded = expandLegalRetrievalQuery('peraturan pemerintah nomor 5');
     expect(expanded.expansionCount).toBe(1);

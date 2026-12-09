@@ -212,6 +212,20 @@ describe('search_documents tool', () => {
       ],
       expansionCount: expect.any(Number),
       truncatedExpansions: expect.any(Number),
+      activity: {
+        scopeLabel: 'document',
+        matchCount: 1,
+        coverage,
+        armStats: { fullText: 1, trigram: 0 },
+        errorCategory: null,
+        queryText: 'pasal 12',
+        interpretation: {
+          keywordCount: 0,
+          articleReferenceCount: 1,
+          expansions: [],
+          truncatedExpansions: 0,
+        },
+      },
     });
     expect(result).not.toHaveProperty('matches.0.rrfScore');
     expect(result).not.toHaveProperty('matches.0.ftsScore');
@@ -240,6 +254,10 @@ describe('search_documents tool', () => {
       status: 'error',
       error: { category: 'invalid_input' },
       matches: [],
+      activity: {
+        queryText: null,
+        interpretation: null,
+      },
     });
     expect(
       queries.some(({ sql }) => sql.includes('document_retrieval_search')),

@@ -24,6 +24,11 @@ export interface CitationVerificationSnapshot {
   readonly tier: CitationVerificationTier;
   readonly ocrLowConfidence: boolean;
   readonly anchor: Record<string, unknown> | null;
+  readonly document?: {
+    readonly documentId: string;
+    readonly projectId: string | null;
+    readonly title: string;
+  };
 }
 
 export interface PreparedCitationMarkerReference extends CitationMarkerReference {
@@ -46,6 +51,11 @@ export interface PersistedCitationReceipt {
   readonly ocrLowConfidence: boolean;
   readonly anchor: Record<string, unknown> | null;
   readonly position: number;
+  readonly document?: {
+    readonly documentId: string;
+    readonly projectId: string | null;
+    readonly title: string;
+  };
 }
 
 export interface PersistedSearchActivity extends ChatSearchActivityData {
@@ -56,6 +66,9 @@ interface ChunkReadRow {
   readonly text: string;
   readonly anchor: Record<string, unknown> | null;
   readonly ocr_low_confidence: boolean;
+  readonly document_id: string;
+  readonly project_id: string | null;
+  readonly display_name: string;
 }
 
 async function assistantMessageId(
@@ -78,10 +91,13 @@ async function readReadyChunk(
 ): Promise<ChunkReadRow | null> {
   const { client } = requireSession(tx);
   const result = await client.query<ChunkReadRow>(
-    `SELECT c.text,c.anchor,c.ocr_low_confidence
+    `SELECT c.text,c.anchor,c.ocr_low_confidence,
+       d.id AS document_id,d.project_id,d.display_name
      FROM ops.document_chunk_read($1,$2) c
      JOIN app.document_versions v
        ON v.org_id=c.org_id AND v.id=c.document_version_id
+     JOIN app.documents d
+       ON d.org_id=v.org_id AND d.id=v.document_id
      WHERE v.status='ready'`,
     [documentVersionId, chunkIndex],
   );
@@ -117,6 +133,15 @@ export async function verifyCitationReference(
     tier: verification.tier,
     ocrLowConfidence: verification.ocrLowConfidence,
     anchor: chunk?.anchor ?? null,
+    ...(chunk
+      ? {
+          document: {
+            documentId: chunk.document_id,
+            projectId: chunk.project_id,
+            title: chunk.display_name,
+          },
+        }
+      : {}),
   };
 }
 
@@ -190,12 +215,13 @@ export async function verifyAndPersistMessageCitations(
       ocrLowConfidence: verification.ocrLowConfidence,
       anchor: verification.anchor,
       position: citation.position,
+      ...(verification.document ? { document: verification.document } : {}),
     };
     const inserted = await client.query(
       `INSERT INTO app.message_citations
         (org_id,message_id,citation_seq,document_version_id,chunk_index,quote,
-         char_offset,status,tier,ocr_low_confidence,anchor,verified_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,clock_timestamp())`,
+         char_offset,status,tier,ocr_low_confidence,anchor,document_id,project_id,document_title,verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,clock_timestamp())`,
       [
         ctx.orgId,
         messageId,
@@ -208,6 +234,9 @@ export async function verifyAndPersistMessageCitations(
         receipt.tier,
         receipt.ocrLowConfidence,
         receipt.anchor ? JSON.stringify(receipt.anchor) : null,
+        receipt.document?.documentId ?? null,
+        receipt.document?.projectId ?? null,
+        receipt.document?.title ?? null,
       ],
     );
     if (inserted.rowCount !== 1)
@@ -217,7 +246,9 @@ export async function verifyAndPersistMessageCitations(
   return receipts;
 }
 
-/** Persists aggregate retrieval activity only — never the raw search query. */
+/** Persists the categorized retrieval activity receipt. F8/S5 explicitly
+ * permits the searcher-visible query text because it belongs to the chat's own
+ * audience; raw SQL and retrieved chunk content remain prohibited. */
 export async function persistMessageSearchActivity(
   tx: TenantSession,
   input: {
@@ -232,11 +263,11 @@ export async function persistMessageSearchActivity(
   const inserted = await client.query<{ activity_seq: number }>(
     `INSERT INTO app.message_search_activity
       (org_id,message_id,activity_seq,operation_id,scope_label,match_count,
-       coverage,arm_stats,error_category)
+       coverage,arm_stats,error_category,query_text,interpretation)
      VALUES ($1,$2,
        (SELECT COALESCE(max(activity_seq),0)+1 FROM app.message_search_activity
         WHERE org_id=$1 AND message_id=$2),
-       $3,$4,$5,$6::jsonb,$7::jsonb,$8)
+       $3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10::jsonb)
      RETURNING activity_seq`,
     [
       ctx.orgId,
@@ -247,6 +278,10 @@ export async function persistMessageSearchActivity(
       input.activity.coverage ? JSON.stringify(input.activity.coverage) : null,
       JSON.stringify(input.activity.armStats),
       input.activity.errorCategory,
+      input.activity.queryText,
+      input.activity.interpretation
+        ? JSON.stringify(input.activity.interpretation)
+        : null,
     ],
   );
   const activitySeq = inserted.rows[0]?.activity_seq;
@@ -271,5 +306,6 @@ export function citationWireData(
     ocrLowConfidence: receipt.ocrLowConfidence,
     anchor: receipt.anchor,
     position: receipt.position,
+    ...(receipt.document ? { document: receipt.document } : {}),
   };
 }

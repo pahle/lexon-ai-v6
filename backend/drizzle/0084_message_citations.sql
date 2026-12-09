@@ -19,6 +19,9 @@ CREATE TABLE app.message_citations (
   tier integer CHECK (tier IN (1,2,3,4)),
   ocr_low_confidence boolean NOT NULL,
   anchor jsonb,
+  document_id uuid,
+  project_id uuid,
+  document_title text,
   verified_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (org_id,message_id,citation_seq),
@@ -59,6 +62,8 @@ CREATE TABLE app.message_search_activity (
   coverage jsonb,
   arm_stats jsonb NOT NULL,
   error_category text CHECK (error_category IN ('invalid_input','timeout','unavailable')),
+  query_text text CHECK (query_text IS NULL OR (char_length(query_text) BETWEEN 1 AND 1000)),
+  interpretation jsonb,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (org_id,message_id,activity_seq),
   CONSTRAINT message_search_activity_message_fk

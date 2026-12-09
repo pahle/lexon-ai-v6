@@ -604,6 +604,8 @@ export class StepExecutor {
                               coverage: persisted.coverage,
                               armStats: persisted.armStats,
                               errorCategory: persisted.errorCategory,
+                              queryText: persisted.queryText,
+                              interpretation: persisted.interpretation,
                             },
                           },
                         ];
