@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
+import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
+import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
+import type { ReadToolDefinition } from '../../src/modules/chat/run-contracts.js';
 import {
   createProjectScenario,
   withAppTenant,
@@ -166,6 +171,188 @@ test('document_context_read is a controlled definer read with exact totals, logi
       });
     }
   } finally {
+    await pools.close();
+  }
+});
+
+function tenantDatabase(services: {
+  appUrl: string;
+  migratorUrl: string;
+}): TenantDatabase {
+  return new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5_000,
+  });
+}
+
+function tool(id: string): ReadToolDefinition {
+  const found = CHAT_TOOLS.find((candidate) => candidate.id === id);
+  if (!found || found.kind !== 'read') throw new Error(`${id} unavailable`);
+  return found;
+}
+
+function toolContext(tenant: unknown, userId: string, orgId: string) {
+  return {
+    actor: { orgId, userId },
+    runId: randomUUID(),
+    operationId: randomUUID(),
+    signal: new AbortController().signal,
+    tenant,
+  } as never;
+}
+
+test('search_documents and read_chunk execute end-to-end through controlled retrieval functions', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = tenantDatabase(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seed = await seedReadyDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      texts: [
+        'Dalam pasal 12 ayat 1 diatur pembayaran termin.',
+        'Tetangga berikutnya menjelaskan jadwal pembayaran.',
+      ],
+    });
+    const actor = { orgId: scenario.orgId, userId: scenario.users.viewer };
+
+    const search = await database.withTenant(actor, (tx) =>
+      tool('search_documents').execute(
+        { query: 'pasal 12', scope: 'document', documentId: seed.documentId },
+        toolContext(tx, actor.userId, actor.orgId),
+      ),
+    );
+    expect(search).toMatchObject({
+      status: 'ok',
+      coverage: {
+        total: 1,
+        indexed: 1,
+        pending: 0,
+        failed: 0,
+        ocrIncomplete: 0,
+      },
+      matches: [
+        {
+          chunkRef: { documentVersionId: seed.versionId, chunkIndex: 0 },
+          documentId: seed.documentId,
+          pageNo: 1,
+          pageStart: 1,
+          paragraphStart: 1,
+        },
+      ],
+    });
+    expect(JSON.stringify(search)).not.toContain('rrfScore');
+
+    const read = await database.withTenant(actor, (tx) =>
+      tool('read_chunk').execute(
+        {
+          chunkRef: { documentVersionId: seed.versionId, chunkIndex: 0 },
+          includeNeighbors: true,
+        },
+        toolContext(tx, actor.userId, actor.orgId),
+      ),
+    );
+    expect(read).toMatchObject({
+      status: 'ok',
+      chunk: {
+        chunkRef: { documentVersionId: seed.versionId, chunkIndex: 0 },
+        text: 'Dalam pasal 12 ayat 1 diatur pembayaran termin.',
+      },
+      neighbors: {
+        after: {
+          chunkRef: { documentVersionId: seed.versionId, chunkIndex: 1 },
+          text: 'Tetangga berikutnya menjelaskan jadwal pembayaran.',
+        },
+      },
+    });
+
+    const outsider = { orgId: scenario.orgId, userId: scenario.users.outsider };
+    const deniedSearch = await database.withTenant(outsider, (tx) =>
+      tool('search_documents').execute(
+        { query: 'pasal 12', scope: 'document', documentId: seed.documentId },
+        toolContext(tx, outsider.userId, outsider.orgId),
+      ),
+    );
+    expect(deniedSearch).toMatchObject({
+      status: 'ok',
+      matches: [],
+      coverage: {
+        total: 0,
+        indexed: 0,
+        pending: 0,
+        failed: 0,
+        ocrIncomplete: 0,
+      },
+    });
+    const deniedRead = await database.withTenant(outsider, (tx) =>
+      tool('read_chunk').execute(
+        {
+          chunkRef: { documentVersionId: seed.versionId, chunkIndex: 0 },
+          includeNeighbors: true,
+        },
+        toolContext(tx, outsider.userId, outsider.orgId),
+      ),
+    );
+    expect(deniedRead).toEqual({ status: 'not_found' });
+  } finally {
+    await database.close();
+    await pools.close();
+  }
+});
+
+test('DocumentsContextProvider injects one complete visible document and falls back for invisible input', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = tenantDatabase(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seed = await seedReadyDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      texts: ['alpha context', 'beta context'],
+    });
+    const provider = new DocumentsContextProvider(database);
+    const actor = { orgId: scenario.orgId, userId: scenario.users.viewer };
+    const pieces = await provider.collect({
+      actor: actor as never,
+      runId: randomUUID(),
+      input: {
+        prompt: 'Answer from the selected document.',
+        documentVersionIds: [seed.versionId],
+      },
+      budget: CHAT_PROFILES.chat.contextBudgets.documents!,
+    });
+
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]!.label).toBe(`selected document ${seed.versionId}`);
+    expect(pieces[0]!.text).toContain(
+      '[document-chunk chunkIndex="0" pageStart="1"',
+    );
+    expect(pieces[0]!.text).toContain('alpha context');
+    expect(pieces[0]!.text).toContain('[document-chunk chunkIndex="1"');
+    expect(pieces[0]!.text).toContain('beta context');
+
+    const outsiderPieces = await provider.collect({
+      actor: {
+        orgId: scenario.orgId,
+        userId: scenario.users.outsider,
+      } as never,
+      runId: randomUUID(),
+      input: {
+        prompt: 'Answer from the selected document.',
+        documentVersionIds: [seed.versionId],
+      },
+      budget: CHAT_PROFILES.chat.contextBudgets.documents!,
+    });
+    expect(outsiderPieces).toEqual([]);
+  } finally {
+    await database.close();
     await pools.close();
   }
 });

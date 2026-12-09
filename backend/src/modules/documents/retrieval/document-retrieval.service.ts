@@ -177,7 +177,7 @@ export interface DocumentChunkRead {
   readonly searchConfig: string;
 }
 
-export interface DocumentContextChunk extends DocumentChunkRead {}
+export type DocumentContextChunk = DocumentChunkRead;
 
 export interface DocumentContextRead {
   readonly totalBytes: number;
