@@ -15,7 +15,23 @@ export interface CitationMarkerReference {
   readonly documentVersionId: string;
   readonly chunkIndex: number;
   readonly quote: string;
+  /** UTF-16 offset in the final stripped assistant text. */
   readonly position: number;
+}
+
+export interface CitationVerificationSnapshot {
+  readonly status: 'verified' | 'unverified';
+  readonly tier: CitationVerificationTier;
+  readonly ocrLowConfidence: boolean;
+  readonly anchor: Record<string, unknown> | null;
+}
+
+export interface PreparedCitationMarkerReference
+  extends CitationMarkerReference {
+  /** Progressive stream verification supplies the sequence/receipt snapshot;
+   * direct callers omit both and verification happens inside the commit. */
+  readonly citationSeq?: number;
+  readonly verification?: CitationVerificationSnapshot;
 }
 
 export interface PersistedCitationReceipt {
@@ -73,6 +89,72 @@ async function readReadyChunk(
   return result.rows[0] ?? null;
 }
 
+/** Reads only the target and same-version neighbor chunks needed by the
+ * four-tier verifier, through the controlled author-context boundary. */
+export async function verifyCitationReference(
+  tx: TenantSession,
+  citation: CitationMarkerReference,
+): Promise<CitationVerificationSnapshot> {
+  const chunk = await readReadyChunk(
+    tx,
+    citation.documentVersionId,
+    citation.chunkIndex,
+  );
+  const neighbor = chunk
+    ? await readReadyChunk(
+        tx,
+        citation.documentVersionId,
+        citation.chunkIndex + 1,
+      )
+    : null;
+  const verification = verifyCitationQuote({
+    quote: citation.quote,
+    chunkText: chunk?.text ?? null,
+    neighborChunkText: neighbor?.text ?? null,
+    ocrLowConfidence: chunk?.ocr_low_confidence ?? false,
+  });
+  return {
+    status: verification.status,
+    tier: verification.tier,
+    ocrLowConfidence: verification.ocrLowConfidence,
+    anchor: chunk?.anchor ?? null,
+  };
+}
+
+/** Progressive-stream verification lookup. Returning null means there is no
+ * assistant message audience row to key the receipt to; callers degrade to
+ * commit-time no-op persistence exactly like non-chat runs. */
+export async function verifyMessageCitation(
+  tx: TenantSession,
+  input: {
+    readonly runId: string;
+    readonly citation: CitationMarkerReference;
+  },
+): Promise<{
+  readonly messageId: string;
+  readonly verification: CitationVerificationSnapshot;
+} | null> {
+  const messageId = await assistantMessageId(tx, input.runId);
+  if (!messageId) return null;
+  return {
+    messageId,
+    verification: await verifyCitationReference(tx, input.citation),
+  };
+}
+
+export async function nextMessageCitationSeq(
+  tx: TenantSession,
+  messageId: string,
+): Promise<number> {
+  const { client, ctx } = requireSession(tx);
+  const existing = await client.query<{ next: number | null }>(
+    `SELECT COALESCE(max(citation_seq),0)+1 AS next
+     FROM app.message_citations WHERE org_id=$1 AND message_id=$2`,
+    [ctx.orgId, messageId],
+  );
+  return existing.rows[0]?.next ?? 1;
+}
+
 /**
  * Verifies parsed markers through the controlled chunk-read boundary and
  * writes durable receipts in the same tenant transaction. Missing,
@@ -83,40 +165,19 @@ export async function verifyAndPersistMessageCitations(
   tx: TenantSession,
   input: {
     readonly runId: string;
-    readonly citations: readonly CitationMarkerReference[];
+    readonly citations: readonly PreparedCitationMarkerReference[];
   },
 ): Promise<readonly PersistedCitationReceipt[]> {
   if (input.citations.length === 0) return [];
   const messageId = await assistantMessageId(tx, input.runId);
   if (!messageId) return [];
   const { client, ctx } = requireSession(tx);
-  const existing = await client.query<{ next: number | null }>(
-    `SELECT COALESCE(max(citation_seq),0)+1 AS next
-     FROM app.message_citations WHERE org_id=$1 AND message_id=$2`,
-    [ctx.orgId, messageId],
-  );
-  const firstSeq = existing.rows[0]?.next ?? 1;
+  const firstSeq = await nextMessageCitationSeq(tx, messageId);
   const receipts: PersistedCitationReceipt[] = [];
   for (const [index, citation] of input.citations.entries()) {
-    const citationSeq = firstSeq + index;
-    const chunk = await readReadyChunk(
-      tx,
-      citation.documentVersionId,
-      citation.chunkIndex,
-    );
-    const neighbor = chunk
-      ? await readReadyChunk(
-          tx,
-          citation.documentVersionId,
-          citation.chunkIndex + 1,
-        )
-      : null;
-    const verification = verifyCitationQuote({
-      quote: citation.quote,
-      chunkText: chunk?.text ?? null,
-      neighborChunkText: neighbor?.text ?? null,
-      ocrLowConfidence: chunk?.ocr_low_confidence ?? false,
-    });
+    const citationSeq = citation.citationSeq ?? firstSeq + index;
+    const verification =
+      citation.verification ?? (await verifyCitationReference(tx, citation));
     const receipt: PersistedCitationReceipt = {
       citationSeq,
       citationId: `${messageId}:${citationSeq}`,
@@ -128,7 +189,7 @@ export async function verifyAndPersistMessageCitations(
       status: verification.status,
       tier: verification.tier,
       ocrLowConfidence: verification.ocrLowConfidence,
-      anchor: chunk?.anchor ?? null,
+      anchor: verification.anchor,
       position: citation.position,
     };
     const inserted = await client.query(

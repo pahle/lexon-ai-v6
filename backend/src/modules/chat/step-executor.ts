@@ -67,11 +67,11 @@ import {
 import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
-  citationWireData,
+  nextMessageCitationSeq,
   persistMessageSearchActivity,
   verifyAndPersistMessageCitations,
-  type CitationMarkerReference,
-  type PersistedCitationReceipt,
+  verifyMessageCitation,
+  type PreparedCitationMarkerReference,
 } from './citation-persistence.js';
 
 const CHECKPOINT_INTERVAL_MS = 1000;
@@ -230,7 +230,7 @@ export class StepExecutor {
       workerSignal,
     );
     let text = '';
-    let citations: readonly CitationMarkerReference[] = [];
+    let citations: readonly PreparedCitationMarkerReference[] = [];
     let proposals: Extract<ModelEvent, { type: 'tool-proposal' }>[] = [];
     let finalOutcome: ModelOutcome | undefined;
     let settledUsage: Partial<ReportedUsage> | undefined;
@@ -400,7 +400,11 @@ export class StepExecutor {
         throw error;
       }
       const { run, profile, actorScope, activeCapabilities } = initial;
-      const citationsEnabled = run.profileId === 'chat';
+      const citationsEnabled =
+        run.profileId === 'chat' || run.profileId === 'project-chat';
+      const citationPositionBase = citationsEnabled
+        ? run.partialOutput.length
+        : 0;
       runSpan = this.#aiTracer.startSpan('ai.run', {
         runId: run.id,
         model: run.modelId,
@@ -890,7 +894,8 @@ export class StepExecutor {
         heartbeat.throwIfAborted();
         let attemptText = '';
         const citationParser = createCitationMarkerParser();
-        const attemptCitations: CitationMarkerReference[] = [];
+        const attemptCitations: PreparedCitationMarkerReference[] = [];
+        let nextCitationSeq: number | null = null;
         let attemptReasoningSummary = '';
         let attemptReasoningDurationMs: number | null = null;
         let checkpointDirty = false;
@@ -1127,7 +1132,67 @@ export class StepExecutor {
           }
           attemptText += output.text;
           activeAttemptText = attemptText;
-          attemptCitations.push(...output.citations);
+          for (const parsedCitation of output.citations) {
+            const adjusted = {
+              ...parsedCitation,
+              position: parsedCitation.position + citationPositionBase,
+            };
+            const prepared = await this.options.database.withTenant(
+              { orgId: claim.orgId, userId: claim.userId },
+              async (tx) => {
+                const verified = await verifyMessageCitation(tx, {
+                  runId: claim.runId,
+                  citation: adjusted,
+                });
+                if (!verified) return null;
+                if (nextCitationSeq === null)
+                  nextCitationSeq = await nextMessageCitationSeq(
+                    tx,
+                    verified.messageId,
+                  );
+                const citationSeq = nextCitationSeq;
+                nextCitationSeq += 1;
+                return {
+                  ...adjusted,
+                  citationSeq,
+                  citationId: `${verified.messageId}:${citationSeq}`,
+                  verification: verified.verification,
+                };
+              },
+            );
+            if (!prepared) {
+              attemptCitations.push(adjusted);
+              continue;
+            }
+            attemptCitations.push(prepared);
+            if (streamFramingAvailable) {
+              const published = await publishBeforeDeletion(() =>
+                this.#publish(claim, {
+                  version: 1,
+                  runId: claim.runId,
+                  type: 'data-citation',
+                  id: prepared.citationId,
+                  data: {
+                    citationId: prepared.citationId,
+                    chunkRef: {
+                      documentVersionId: prepared.documentVersionId,
+                      chunkIndex: prepared.chunkIndex,
+                    },
+                    quote: prepared.quote,
+                    status: prepared.verification.status,
+                    tier: prepared.verification.tier,
+                    ocrLowConfidence: prepared.verification.ocrLowConfidence,
+                    anchor: prepared.verification.anchor,
+                    position: prepared.position,
+                  },
+                }),
+              );
+              if (published !== 'written') {
+                streamFramingAvailable = false;
+                streamSnapshotRequired = true;
+              }
+            }
+          }
           checkpointDirty = true;
           const deltaBytes = Buffer.byteLength(output.text, 'utf8');
           checkpointBytes += deltaBytes;
@@ -1695,13 +1760,12 @@ export class StepExecutor {
         (!continueLength &&
           operationProposals.length === 0 &&
           refusedProposals.length === 0);
-      let committedCitationReceipts: readonly PersistedCitationReceipt[] = [];
       const transactionWork = async (tx: TenantSession) => {
         if (citations.length > 0)
-          committedCitationReceipts = await verifyAndPersistMessageCitations(
-            tx,
-            { runId: claim.runId, citations },
-          );
+          await verifyAndPersistMessageCitations(tx, {
+            runId: claim.runId,
+            citations,
+          });
         for (const refusal of refusedProposals) {
           // Every tool call keeps a stored result: a refused proposal
           // persists as a `failed` op in the same commit.
@@ -1808,22 +1872,8 @@ export class StepExecutor {
           { orgId: claim.orgId, userId: claim.userId },
           (tx) => this.options.runs.find(tx, claim.runId),
         );
-        if (committedRun) {
-          const citationEvents: RunStreamEvent[] =
-            committedCitationReceipts.map((receipt) => ({
-              version: 1,
-              runId: claim.runId,
-              type: 'data-citation',
-              id: receipt.citationId,
-              data: citationWireData(receipt),
-            }));
-          await this.#publishCommittedLifecycle(
-            claim,
-            committedRun,
-            [],
-            citationEvents,
-          );
-        }
+        if (committedRun)
+          await this.#publishCommittedLifecycle(claim, committedRun);
         await this.#finishIfTerminal(claim, streamSnapshotRequired);
       }
       if (committedRun?.errorCode) {
