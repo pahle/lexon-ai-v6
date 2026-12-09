@@ -37,7 +37,10 @@ export {
   ROUTE_ACCESS,
 } from './route-access.js';
 export type { RouteAccess } from './route-access.js';
-export { currentTenantContext } from './request-identity.js';
+export {
+  currentTenantContext,
+  currentIdentitySummary,
+} from './request-identity.js';
 export type { TenantRequestContext } from './request-identity.js';
 export type { RunActor } from './run-actor.js';
 export { createWorkerRunActorScope } from './run-actor.js';

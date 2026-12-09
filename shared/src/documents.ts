@@ -171,6 +171,11 @@ export const DocumentReasonCodeSchema = z.enum([
   'conversion_failed',
   'ocr_failed',
   'preview_failed',
+  'folder_depth_exceeded',
+  'folder_name_collision',
+  'folder_not_found',
+  'move_cross_container',
+  'target_not_accessible',
 ]);
 export type DocumentReasonCode = z.infer<typeof DocumentReasonCodeSchema>;
 
@@ -205,6 +210,30 @@ const FILE_COUNT_MAX = 20;
 const sha256Hex = z.string().regex(/^[a-f0-9]{64}$/);
 const displayName = z.string().min(1).max(240);
 
+// Browser directory drops use POSIX-like relative paths including the file
+// name. The wire is deliberately snake_case because the amendment names the
+// field relative_path; validation rejects traversal and separator ambiguity
+// while intentionally not enforcing the depth cap here. Depth is a per-file
+// completion outcome because it depends on the target folder's live depth.
+const relativePath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((value) => {
+    if (value.startsWith('/') || value.includes('\\') || value.includes('\0'))
+      return false;
+    return value
+      .split('/')
+      .every(
+        (segment) =>
+          segment.length > 0 &&
+          segment.length <= 240 &&
+          segment !== '.' &&
+          segment !== '..' &&
+          segment.trim().length > 0,
+      );
+  });
+
 const uploadFileInput = z
   .strictObject({
     fileId: uuid,
@@ -214,6 +243,7 @@ const uploadFileInput = z
     sha256: sha256Hex,
     duplicateAction: z.enum(['keep_both', 'upload_as_new_version']),
     targetDocumentId: uuid.optional(),
+    relative_path: relativePath.optional(),
   })
   .refine(
     (file) =>
@@ -225,6 +255,7 @@ const uploadFileInput = z
 
 export const DocumentUploadSessionCreateInputSchema = z
   .strictObject({
+    folderId: uuid.optional(),
     files: z.array(uploadFileInput).min(1).max(FILE_COUNT_MAX),
   })
   .refine(
@@ -263,6 +294,7 @@ export const DocumentUploadSessionFileSchema = z.strictObject({
   targetDocumentId: uuid.nullable(),
   documentId: uuid.nullable(),
   documentVersionId: uuid.nullable(),
+  relative_path: relativePath.nullable().optional(),
   // One-time presigned PUT URL — create responses only, never logged, never
   // repeated by the GET route (spec §5).
   uploadUrl: z.string().optional(),
@@ -271,15 +303,32 @@ export type DocumentUploadSessionFile = z.infer<
   typeof DocumentUploadSessionFileSchema
 >;
 
-export const DocumentUploadSessionSchema = z.strictObject({
-  id: uuid,
-  projectId: uuid,
-  state: DocumentUploadSessionStateSchema,
-  files: z.array(DocumentUploadSessionFileSchema),
-  expiresAt: timestamp,
-  createdAt: timestamp,
-  updatedAt: timestamp,
-});
+export const DocumentUploadSessionSchema = z
+  .strictObject({
+    id: uuid,
+    // Exactly one container arm is populated: a matter project id or the
+    // library triple. Library fields are optional only so pre-F7.2 matter
+    // responses remain valid wire documents; producers emit them explicitly.
+    projectId: uuid.nullable(),
+    folderId: uuid.nullable().optional(),
+    libraryScope: z.enum(['personal', 'firm']).nullable().optional(),
+    libraryKind: z.enum(['files', 'templates']).nullable().optional(),
+    libraryOwnerUserId: uuid.nullable().optional(),
+    state: DocumentUploadSessionStateSchema,
+    files: z.array(DocumentUploadSessionFileSchema),
+    expiresAt: timestamp,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  .refine(
+    (session) =>
+      (session.projectId !== null) !==
+      (session.libraryScope !== null && session.libraryScope !== undefined),
+    {
+      message:
+        'Upload session container must be exactly one project or library',
+    },
+  );
 export type DocumentUploadSession = z.infer<typeof DocumentUploadSessionSchema>;
 
 export const DocumentVersionSummarySchema = z.strictObject({

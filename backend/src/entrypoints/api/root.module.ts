@@ -29,11 +29,28 @@ import { OrgProjectsController } from '../../modules/projects/org-projects.contr
 import { projectsApiProviders } from '../../modules/projects/projects.providers.js';
 import {
   UploadSessionsController,
+  LibraryUploadSessionsController,
   UploadSessionsService,
   DocumentLimiter,
   DocumentsController,
+  LibraryDocumentsController,
   DocumentsService,
   DocumentRepository,
+  FolderDeleteService,
+  ProjectFolderDeleteController,
+  ProjectDocumentsBulkDeleteController,
+  LibraryFolderDeleteController,
+  LibraryDocumentsBulkDeleteController,
+  LibraryCopyController,
+  LibraryCopyService,
+  MoveRepository,
+  MoveService,
+  ProjectMoveController,
+  LibraryMoveController,
+  FolderRepository,
+  FoldersService,
+  ProjectFoldersController,
+  LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import {
   EncryptedObjectStorage,
@@ -102,6 +119,32 @@ export class ApiRootModule {
                 ) => new UploadSessionsService(database, storage, limiter),
               },
               {
+                provide: LibraryCopyService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new LibraryCopyService(
+                    database,
+                    storage,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
+                provide: MoveService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new MoveService(database, new MoveRepository()),
+              },
+              {
+                provide: FoldersService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new FoldersService(database, new FolderRepository()),
+              },
+              {
                 provide: DocumentsService,
                 inject: [
                   TenantDatabase,
@@ -124,6 +167,12 @@ export class ApiRootModule {
                     port,
                   ),
               },
+              {
+                provide: FolderDeleteService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new FolderDeleteService(database),
+              },
             ]
           : []),
       ],
@@ -140,7 +189,18 @@ export class ApiRootModule {
               OrgProjectsController,
               ChatSharesController,
               UploadSessionsController,
+              LibraryUploadSessionsController,
               DocumentsController,
+              ProjectFolderDeleteController,
+              ProjectDocumentsBulkDeleteController,
+              LibraryFolderDeleteController,
+              LibraryDocumentsBulkDeleteController,
+              LibraryCopyController,
+              ProjectMoveController,
+              LibraryMoveController,
+              ProjectFoldersController,
+              LibraryFoldersController,
+              LibraryDocumentsController,
             ]
           : []),
       ],

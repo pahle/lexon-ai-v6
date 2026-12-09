@@ -678,6 +678,47 @@ it('renders nothing while the breakpoint is unresolved, notices included', async
   mockIsMobile.current = 'real';
 });
 
+it('hides the viewer not-read notice when the retry refetch returns queued OCR', async () => {
+  const failedDoc = makeDocument(
+    version({ ocrState: 'failed', ocrPagesDone: 0, ocrPagesTotal: 1 }),
+  );
+  const queuedDoc = makeDocument(
+    version({ ocrState: 'queued', ocrPagesDone: 0, ocrPagesTotal: 1 }),
+  );
+  const client = clientWith(
+    { items: [failedDoc], pageInfo: { nextCursor: null } },
+    failedDoc,
+  );
+  vi.mocked(client.detail)
+    .mockResolvedValueOnce(failedDoc)
+    .mockResolvedValue(queuedDoc);
+  const view = await render(
+    tree(
+      <DocumentPageView
+        client={client}
+        projectId={projectId}
+        documentId={docId}
+        matter={{ name: 'Matter', access: 'editor' }}
+        userId={uploaderId}
+        loadDocument={async () => fakeHandle(20)}
+      />,
+    ),
+  );
+  await settleUntil(
+    () => view.container.querySelector('[data-ocr-notread]') !== null,
+  );
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    el.textContent?.includes('Retry OCR'),
+  )!;
+  retry.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await settleUntil(
+    () => view.container.querySelector('[data-ocr-notread]') === null,
+  );
+  expect(vi.mocked(client.retryOcr).mock.calls.length).toBe(1);
+  expect(vi.mocked(client.detail).mock.calls.length).toBeGreaterThanOrEqual(2);
+  await view.unmount();
+});
+
 // ---------- upload dialog copy ----------
 
 it('the r20 copy module pins the upload dialog strings verbatim', async () => {

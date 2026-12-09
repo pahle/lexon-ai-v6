@@ -863,17 +863,34 @@ test('F7.1 OCR failure: keyboard retry, terminal recurrence, viewer role', async
   await expect(page.locator('[data-ocr-notread]')).toContainText(
     "1 scanned page couldn't be read",
   );
-  const retryResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes('/ocr:retry') && response.status() === 202,
-    { timeout: 15_000 },
-  );
-  await page.getByRole('button', { name: 'Retry OCR' }).focus();
-  await page.keyboard.press('Enter');
-  await retryResponse;
-  await expect(page.locator('[data-ocr-notread]')).toHaveCount(0, {
-    timeout: 15_000,
-  });
+  // The fillable form re-fails in a fraction of a second once the retried
+  // job executes — inside one browser observation window, so the banner
+  // sometimes never disappears from the DOM even though the version really
+  // passed through queued. Freezing the document-worker makes the transient
+  // deterministic instead of widening the race window: the retry is
+  // transactional (document_ocr_user_requeue flips ocr_state to queued in
+  // the same transaction that commits before the 202), and document-worker
+  // is the only consumer of the doc-ocr lane, so the version stays queued —
+  // and the banner stays hidden — for exactly as long as the worker cannot
+  // consume. The finally unpause is load-bearing: the shard runs serially
+  // against one stack, so a forgotten pause would starve every later test.
+  const documentWorker = await containerId('document-worker');
+  await docker(['pause', documentWorker]);
+  try {
+    const retryResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes('/ocr:retry') && response.status() === 202,
+      { timeout: 15_000 },
+    );
+    await page.getByRole('button', { name: 'Retry OCR' }).focus();
+    await page.keyboard.press('Enter');
+    await retryResponse;
+    await expect(page.locator('[data-ocr-notread]')).toHaveCount(0, {
+      timeout: 15_000,
+    });
+  } finally {
+    await docker(['unpause', documentWorker]);
+  }
   // The input property is permanent: the retry runs and converges back to
   // the same honest terminal failure instead of disappearing or succeeding.
   await expect

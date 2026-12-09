@@ -45,6 +45,7 @@ export const E2E_SHARD_PLAN = [
       // platform-identity: one worker runs the projects in config order,
       // and identity-browser comes before brand-visual.
       e2e('brand-visual-platform-organizations'),
+      e2e('brand-visual-library-actions'),
       e2e('organizations'),
       e2e('shell-accessibility'),
     ],
@@ -61,6 +62,7 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-auth'),
       e2e('brand-visual-matters'),
       e2e('brand-visual-documents'),
+      e2e('brand-visual-library'),
       e2e('chat-runtime-proof'),
       e2e('chat-recovery'),
       e2e('indicator-trace'),
@@ -70,6 +72,7 @@ export const E2E_SHARD_PLAN = [
       e2e('chat-tools'),
       e2e('chat-accessibility'),
       e2e('documents'),
+      e2e('library'),
     ],
   },
   {

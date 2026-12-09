@@ -434,3 +434,81 @@ it("an editor sees Delete on their own uploads but not on others'", async () => 
   }
   await view.unmount();
 });
+
+it('bulk-selects matter documents and moves them through the keyboard-operable folder dialog', async () => {
+  const folderId = '66666666-6666-4666-8666-666666666666';
+  const moveDocuments = vi.fn(async () => ({
+    succeeded: [docId],
+    refused: [],
+  }));
+  const base = clientWith(async () => pageOf([makeDocument(version({}))]));
+  const client = {
+    ...base,
+    moveDocuments,
+    folderTree: vi.fn(async () => ({
+      folder: null,
+      breadcrumbs: [],
+      folders: [
+        {
+          id: folderId,
+          parentId: null,
+          name: 'Evidence',
+          directDocumentCount: 1,
+          createdByUserId: '77777777-7777-4777-8777-777777777777',
+          createdAt: '2026-12-01T09:00:00.000Z',
+          updatedAt: '2026-12-01T09:00:00.000Z',
+        },
+      ],
+      documents: {
+        items: [makeDocument(version({}))],
+        pageInfo: { nextCursor: null },
+      },
+    })),
+    createFolder: vi.fn(),
+  } as unknown as DocumentsApi;
+  const view = await render(
+    tree(
+      <DocumentsCard client={client} projectId={projectId} access="editor" />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  const checkbox = view.container.querySelector(
+    '[aria-label="Select contract.pdf"]',
+  );
+  expect(checkbox).toBeTruthy();
+  checkbox!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settle();
+  expect(
+    view.container.querySelector('[role="toolbar"]')?.textContent,
+  ).toContain('1 selected');
+  const action = [...view.container.querySelectorAll('button')].find(
+    (el) => el.textContent?.trim() === 'Move to…',
+  );
+  expect(action).toBeTruthy();
+  action!.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true }),
+  );
+  await settleUntil(
+    () => document.body.textContent?.includes('Evidence') === true,
+  );
+  document.body
+    .querySelector(`[data-folder-picker-row="${folderId}"]`)!
+    .dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+  await settle();
+  const dialog = document.body.querySelector('[data-slot="dialog-content"]')!;
+  [...dialog.querySelectorAll('button')]
+    .find((el) => el.textContent?.trim() === 'Move here')!
+    .dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+  await settle();
+  expect(moveDocuments).toHaveBeenCalledWith(projectId, {
+    ids: [docId],
+    targetFolderId: folderId,
+  });
+  await view.unmount();
+});

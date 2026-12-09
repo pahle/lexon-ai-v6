@@ -615,12 +615,62 @@ export const chatShares = app.table(
 
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
+export const deletionLedger = ops.table(
+  'deletion_ledger',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    documentId: uuid('document_id').notNull(),
+    documentVersionIds: jsonb('document_version_ids').notNull(),
+    objectKeys: jsonb('object_keys').notNull(),
+    actorUserId: uuid('actor_user_id').notNull(),
+    cause: text().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.id] })],
+);
+
+export const folders = app.table(
+  'folders',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    projectId: uuid('project_id'),
+    libraryScope: text('library_scope'),
+    libraryKind: text('library_kind'),
+    libraryOwnerUserId: uuid('library_owner_user_id'),
+    parentId: uuid('parent_id'),
+    name: text().notNull(),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    index('folders_parent').on(table.orgId, table.parentId, table.id),
+    foreignKey({
+      name: 'folders_project_fk',
+      columns: [table.orgId, table.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'folders_parent_fk',
+      columns: [table.orgId, table.parentId],
+      foreignColumns: [table.orgId, table.id],
+    }).onDelete('restrict'),
+  ],
+);
+
 export const documents = app.table(
   'documents',
   {
     orgId: uuid('org_id').notNull(),
     id: uuid().notNull(),
-    projectId: uuid('project_id').notNull(),
+    projectId: uuid('project_id'),
+    libraryScope: text('library_scope'),
+    libraryKind: text('library_kind'),
+    libraryOwnerUserId: uuid('library_owner_user_id'),
+    folderId: uuid('folder_id'),
     uploadedByUserId: uuid('uploaded_by_user_id').notNull(),
     displayName: text('display_name').notNull(),
     currentVersionId: uuid('current_version_id'),
@@ -637,6 +687,11 @@ export const documents = app.table(
       columns: [table.orgId, table.projectId],
       foreignColumns: [projects.orgId, projects.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'documents_folder_fk',
+      columns: [table.orgId, table.folderId],
+      foreignColumns: [folders.orgId, folders.id],
+    }).onDelete('restrict'),
   ],
 );
 
@@ -747,7 +802,11 @@ export const documentUploadSessions = app.table(
   {
     orgId: uuid('org_id').notNull(),
     id: uuid().notNull(),
-    projectId: uuid('project_id').notNull(),
+    projectId: uuid('project_id'),
+    libraryScope: text('library_scope'),
+    libraryKind: text('library_kind'),
+    libraryOwnerUserId: uuid('library_owner_user_id'),
+    folderId: uuid('folder_id'),
     ownerUserId: uuid('owner_user_id').notNull(),
     state: text('state').notNull().default('open'),
     fileCount: integer('file_count').notNull().default(0),
@@ -763,6 +822,10 @@ export const documentUploadSessions = app.table(
       columns: [table.orgId, table.projectId],
       foreignColumns: [projects.orgId, projects.id],
     }).onDelete('cascade'),
+    // 0078 drops the folder foreign key deliberately: in-flight sessions
+    // are ephemeral rows that must never block a folder hard-delete. They
+    // survive a cascade with the reference dangling, and the completion
+    // transaction revalidates folder liveness and refuses.
   ],
 );
 
@@ -776,6 +839,7 @@ export const documentUploadSessionFiles = app.table(
     mediaType: text('media_type').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
     sha256: bytea('sha256').notNull(),
+    relativePath: text('relative_path'),
     targetDocumentId: uuid('target_document_id'),
     state: text('state').notNull().default('pending'),
     refusalReason: text('refusal_reason'),

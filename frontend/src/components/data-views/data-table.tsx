@@ -3,8 +3,10 @@
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type DragEventHandler,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -38,6 +40,15 @@ export type DataColumn<T> = {
   hideHeader?: boolean;
 };
 
+export type RowDndProps = {
+  draggable?: boolean;
+  onDragStart?: DragEventHandler<HTMLElement>;
+  onDragEnd?: DragEventHandler<HTMLElement>;
+  onDragOver?: DragEventHandler<HTMLElement>;
+  onDragLeave?: DragEventHandler<HTMLElement>;
+  onDrop?: DragEventHandler<HTMLElement>;
+};
+
 export type MobileRow = {
   lead?: ReactNode;
   title: ReactNode;
@@ -52,6 +63,21 @@ const MOBILE_BELOW = 640;
 /** Width of the element, from its own box (not the viewport), so it works inside any layout. */
 function useContainerWidth(ref: { current: HTMLElement | null }) {
   const [width, setWidth] = useState<number | null>(null);
+  // Measure synchronously with the mount commit, before the first paint.
+  // Waiting for the observer's first notification means the first frames
+  // render the desktop row structure and the measurement then flips them to
+  // the mobile one — remounting every row. An inline editor open in a row
+  // loses its draft and focus to that flip: the depth-refused capture flake
+  // typed its first character into the desktop input the observer flip then
+  // destroyed, and the rest landed in the remounted mobile one ("xhibits").
+  // A zero width means the box is not laid out (or jsdom, which reports no
+  // geometry); the observer remains the only measurement source then.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measured = el.getBoundingClientRect().width;
+    if (measured > 0) setWidth(measured);
+  }, [ref]);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -77,6 +103,10 @@ export function DataTable<T>({
   mobileRow,
   rowLabel = () => 'Select row',
   openLabel = () => 'Open row',
+  rowAttributes,
+  rowClassName,
+  rowDnd,
+  isOpenable,
 }: {
   columns: DataColumn<T>[];
   rows: T[];
@@ -88,16 +118,25 @@ export function DataTable<T>({
   mobileRow?: (row: T) => MobileRow;
   rowLabel?: (row: T) => string;
   openLabel?: (row: T) => string;
+  /** Per-row attributes such as data markers or a tinted row class. */
+  rowAttributes?: (row: T) => Record<string, string | undefined>;
+  /** Per-row tint or state class, merged with the kit row classes. */
+  rowClassName?: (row: T) => string | undefined;
+  /** Rows without an open action do not receive row keyboard focus or pointer affordance. */
+  isOpenable?: (row: T) => boolean;
+  /** Native HTML5 drag-and-drop handlers for draggable rows and drop-target rows. */
+  rowDnd?: (row: T) => RowDndProps | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(ref);
   const mobile = width !== null && width < MOBILE_BELOW;
+  const openable = (row: T) => onOpen && (isOpenable?.(row) ?? true);
   const open = (row: T) => (event: MouseEvent) => {
-    if (onOpen && !(event.target as HTMLElement).closest(interactive))
-      onOpen(row);
+    if (openable(row) && !(event.target as HTMLElement).closest(interactive))
+      onOpen!(row);
   };
   const openProps = (row: T) =>
-    onOpen
+    openable(row)
       ? {
           tabIndex: 0,
           'aria-label': openLabel(row),
@@ -105,7 +144,7 @@ export function DataTable<T>({
             if (event.target !== event.currentTarget) return;
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onOpen(row);
+              onOpen!(row);
             }
           },
         }
@@ -126,6 +165,7 @@ export function DataTable<T>({
                     .slice(1)
                     .map((c) => <span key={c.key}>{c.cell(row)}</span>),
                 };
+            const dnd = rowDnd?.(row);
             return (
               <li
                 key={id}
@@ -137,8 +177,11 @@ export function DataTable<T>({
                 {...openProps(row)}
                 className={cn(
                   'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset border-border flex items-start gap-3 border-b py-3 pr-2 pl-4 last:border-b-0 data-[state=selected]:bg-muted/70',
-                  onOpen && 'cursor-pointer',
+                  openable(row) && 'cursor-pointer',
+                  rowClassName?.(row),
                 )}
+                {...rowAttributes?.(row)}
+                {...dnd}
               >
                 {selection ? (
                   <span className="pt-2">
@@ -232,6 +275,7 @@ export function DataTable<T>({
           <TableBody>
             {rows.map((row) => {
               const id = getRowId(row);
+              const dnd = rowDnd?.(row);
               return (
                 <TableRow
                   key={id}
@@ -242,8 +286,11 @@ export function DataTable<T>({
                   {...openProps(row)}
                   className={cn(
                     'focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset data-[state=selected]:bg-muted/70',
-                    onOpen && 'cursor-pointer',
+                    openable(row) && 'cursor-pointer',
+                    rowClassName?.(row),
                   )}
+                  {...rowAttributes?.(row)}
+                  {...dnd}
                 >
                   {selection ? (
                     <TableCell className="w-[52px] pr-0 pl-5">

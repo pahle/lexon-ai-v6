@@ -1431,14 +1431,14 @@
     },
     "shell-personal-desktop-light": {
       "path": "review/shell-personal-desktop-light.png",
-      "sha256": "62ab0ace9276a2522c66ce4803f22fa4f7350f2ba0db6d1322ce591b0066ec53",
+      "sha256": "b2852a5391a18b12c8a08405864f6b37c23e5a1c593bf79c4de6a0310eaca935",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "shell-personal-desktop-dark": {
       "path": "review/shell-personal-desktop-dark.png",
-      "sha256": "240876277d322ef7b476c15ad4c6b410c8e972d37d4fb50e8b9b23bb9908dc4b",
+      "sha256": "0d7d155c3d05672c5a9d37f713d5e85bf5ee557f792852d5905b42fb0731098d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1459,14 +1459,14 @@
     },
     "shell-team-desktop-light": {
       "path": "review/shell-team-desktop-light.png",
-      "sha256": "85cc0842da415ba88bb18cf839d8197ac2f64cd36ef624f8c5062bdc3f0af0e3",
+      "sha256": "948f31385abfe3cce29a876277fb9a537a67162f62facf3af9b8d5f9930a95ad",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "shell-team-desktop-dark": {
       "path": "review/shell-team-desktop-dark.png",
-      "sha256": "1419c48fbd7cb6bedb75e10ad368e20bbdef7b212fd2af14b0c98591aadbb9e9",
+      "sha256": "fd4757854ddae75e223e014cab15775145afd6cfeb7b7128010cc958ef4cc186",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1487,14 +1487,14 @@
     },
     "sidebar-collapsed-desktop-light": {
       "path": "review/sidebar-collapsed-desktop-light.png",
-      "sha256": "46216cf2bd1143bc05915d77c76be175d1dc625958dafd9dae0757f198ed74ab",
+      "sha256": "56626fb29918f8ea5da6a664d8d05f540cbba8989f568c90691fb8bf9a93ffcf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "sidebar-collapsed-desktop-dark": {
       "path": "review/sidebar-collapsed-desktop-dark.png",
-      "sha256": "2a4351e2dea883b79baf028ef0fd24278f3fa58eb89e83531b73e98cd4c2760e",
+      "sha256": "84f7e4cb5affcd5ad271c41f250df84c1ee714fa3f15230d41e6c05533dada98",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1515,98 +1515,98 @@
     },
     "organization-switcher-open-desktop-light": {
       "path": "review/organization-switcher-open-desktop-light.png",
-      "sha256": "2a14b9816113a127051a3a12d33c08bfd539602bbe6090eb004a55037db25040",
+      "sha256": "d037795cd98c9d2f397f447bb28452b6216ad2ee5585332e11aab37ae8d0c0c9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "organization-switcher-open-desktop-dark": {
       "path": "review/organization-switcher-open-desktop-dark.png",
-      "sha256": "22b17aebdc65ac2092d2c66bb9abdc444a87821529ea82134f0f65e7708556ca",
+      "sha256": "0a8fecdf6b898dbec4b476939e524a6007c857c167a8945257b89e5482316c59",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "organization-switcher-open-mobile-light": {
       "path": "review/organization-switcher-open-mobile-light.png",
-      "sha256": "c1051a8ceb2313e5d51b4cc72dc8b115f9d9ebb9bdc1566801101b7ea75ad7a5",
+      "sha256": "26506f2bc1c243424a9a740961158add0530a22dc7427371873a178e4ea2d45e",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "organization-switcher-open-mobile-dark": {
       "path": "review/organization-switcher-open-mobile-dark.png",
-      "sha256": "344ab1f54ff08bc9bc82a352ea6440d38cbdb36475c678c7859f3d9df607508e",
+      "sha256": "ed706e56b48fc4a85e2c4018ac6c961c94a29236156b3bfb1b9dcb130c65d0ce",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "user-menu-open-desktop-light": {
       "path": "review/user-menu-open-desktop-light.png",
-      "sha256": "c73d1cc09293e951f86303c29b4417971547d80d88a7fd95860df59bcc07eb74",
+      "sha256": "3234e3436937f74c1ff3b71cf1b3af0cf35365caaae00280e79f93e339a22bdb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "user-menu-open-desktop-dark": {
       "path": "review/user-menu-open-desktop-dark.png",
-      "sha256": "d56836a33352f208b58cb71780bc5dc73a57559b0dc680960bba15e7d8658e9b",
+      "sha256": "fee8766ec029cbea4db282d23a85e66623b68d25a27ffb3d1739b08d8999e1f8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "user-menu-open-mobile-light": {
       "path": "review/user-menu-open-mobile-light.png",
-      "sha256": "beabd3e7f0e179a9f9cc901f71033048a89385695b7798744223288fd3c59248",
+      "sha256": "cd178e9e86fa476a55bb283159447b2e2d7766dccb2081402eaa40c371f9730f",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "user-menu-open-mobile-dark": {
       "path": "review/user-menu-open-mobile-dark.png",
-      "sha256": "1b86cc0b18be6bd7c9dbc7647af745ed8978bf8886bae0892f829932b24fc076",
+      "sha256": "e0a83be904743261e78b15ac25a0ff6be8e72fadc79a4553d1028507985aa7af",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "mobile-sheet-open-desktop-light": {
       "path": "review/mobile-sheet-open-desktop-light.png",
-      "sha256": "8b29d3d2910aa75882c618f2ed2a72b6e0fd086c8545de4ae39c2cad02d26cec",
+      "sha256": "a18d31aaf0c1db08b0278fefa0cb8f03f6128d15ecf31350f07465bf1cb92547",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "mobile-sheet-open-desktop-dark": {
       "path": "review/mobile-sheet-open-desktop-dark.png",
-      "sha256": "6aa496d2ac87c7536fb62d6dc9ff31e1c41136814e72261507f6ed908f833e86",
+      "sha256": "a9c381c966dbd848b42a9711dd453e4954bcdfbb6db58c8accf4b1758cc1c6f9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "mobile-sheet-open-mobile-light": {
       "path": "review/mobile-sheet-open-mobile-light.png",
-      "sha256": "22c63f9e79e2b727c7df2db2f6f2215805c44e041fd84d25a16fa25664f20352",
+      "sha256": "66e41174fb9ffcde6d9f0ac1ec3db5d0618f859fff83773343190e333347fa36",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "mobile-sheet-open-mobile-dark": {
       "path": "review/mobile-sheet-open-mobile-dark.png",
-      "sha256": "6534f7b5d925ac42b1ab650d5cefaa571dc1e0231aebeb7cbf045a67434a3e4e",
+      "sha256": "1433046b7ecf992151c60fc8583abc02ffebc85775c27cc0b566cbd149d21b76",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-profile-desktop-light": {
       "path": "review/settings-profile-desktop-light.png",
-      "sha256": "4d30a2e5b21d9e2464b2e9f859325f0867823e1f3d244577a303111616c07a1c",
+      "sha256": "409fac16a69084a7e75829a15891b9875643763a596417faf1b9f264991b58d8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-profile-desktop-dark": {
       "path": "review/settings-profile-desktop-dark.png",
-      "sha256": "5ef91b58e746b58b5323276758c9c9b4cd626d1ce32a44a46a3e6e5846f82994",
+      "sha256": "1bad2496159066261a912190bb65922c784f44752855b86d83177872b032f663",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1627,14 +1627,14 @@
     },
     "settings-appearance-desktop-light": {
       "path": "review/settings-appearance-desktop-light.png",
-      "sha256": "008fe7fa650d059a507be2f16daed1f88f474e022b1f0b8a88fb5dd17bfddb64",
+      "sha256": "a57d094834b384235fb9a23b0dd4f09c6ecd3572bd542eb98be3bb9eb1fd8e97",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-appearance-desktop-dark": {
       "path": "review/settings-appearance-desktop-dark.png",
-      "sha256": "d16a9b5a95bd0bab61de89b050c39348112516a02e50bdd27d5aa724288bfb9d",
+      "sha256": "f2f474504caefb73134818449da09932c9b177c0c2ae01f2582480b9345258e7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1655,14 +1655,14 @@
     },
     "settings-security-desktop-light": {
       "path": "review/settings-security-desktop-light.png",
-      "sha256": "ac669675e995f9b7e57f0bfe8a38dcb1df31c12bc6adaa73ce65ee46b46c5e39",
+      "sha256": "db974ecb7ba9c569d0bee345dcda77da70754422f0fe13a9be5ba35e88ae8755",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-security-desktop-dark": {
       "path": "review/settings-security-desktop-dark.png",
-      "sha256": "bc879050fe5e83df5c481d876ae11be5368c9109b3708906dd6d064b05f3fd84",
+      "sha256": "0f05da5d6231a6d901a36b02fda5241a49412c1d330cef084b6d6d11ebcb29e6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1683,14 +1683,14 @@
     },
     "settings-members-desktop-light": {
       "path": "review/settings-members-desktop-light.png",
-      "sha256": "06eb5a0b6638a3b37e5f8ed29794ac1660d7c03e8f949d72007e195ce3a0c108",
+      "sha256": "0c261e4d2eb5aff37f164e0c0987371ebcc63253a3221f6f2e92b27a7de38a1c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-desktop-dark": {
       "path": "review/settings-members-desktop-dark.png",
-      "sha256": "7f9c34d62193fd0d0a22b56796a793bbe7baa866ed388ed83e31d41d57bc1904",
+      "sha256": "485ae739ee3963ed599ed28bc9307e9e44828bf10115d421eeebe6698fa18e2e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1711,14 +1711,14 @@
     },
     "settings-invitations-desktop-light": {
       "path": "review/settings-invitations-desktop-light.png",
-      "sha256": "f34725ba58e120eb9c382e8f38235f6b2872def1c3ce50f9392301a17575bcb7",
+      "sha256": "067421d1a0b222e1beb2543d512aa5c17b120c4bdaf3ec6fbe1b8aa3e4e4bd33",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-invitations-desktop-dark": {
       "path": "review/settings-invitations-desktop-dark.png",
-      "sha256": "1813c37672c61466a44e12ab67e8949e0ddeed5b70855742f76075f1b1e304bb",
+      "sha256": "9e9b640229040c8b5a7058f1a3b7bdd1961f6513ab4e6bbfc1dcae95158187d8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1739,14 +1739,14 @@
     },
     "settings-general-desktop-light": {
       "path": "review/settings-general-desktop-light.png",
-      "sha256": "62339d659164e87587daac9fcc9d9c58fc88968892a76201bf90b90776e6920d",
+      "sha256": "57abffeba90e2773db414214d27da1801a1e8b30f857e238af9f06ad70934b18",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-general-desktop-dark": {
       "path": "review/settings-general-desktop-dark.png",
-      "sha256": "541b094e9d279b460f6467f21e0a7dd00076d386ab8de3b5dba2e5a366cb780a",
+      "sha256": "9e03e8134640cc25fb811dcab5cf011da47aec8530630e1eeb23b1d24b50e618",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1767,14 +1767,14 @@
     },
     "platform-no-access-desktop-light": {
       "path": "review/platform-no-access-desktop-light.png",
-      "sha256": "99da1567d38974638def4ebd4ecb889aef2b44ce9f32bf4784966cc2aed21eb2",
+      "sha256": "58be8460813a8aa003e33dddc2a34770b5bd6168f2ac5a476f41f8a2a159659b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-no-access-desktop-dark": {
       "path": "review/platform-no-access-desktop-dark.png",
-      "sha256": "59d5280708101e18563dfc4e999733dcc9436ae4bbf45dd91ca89228d9ad07c6",
+      "sha256": "9936fbd50b94fb7a9da3f99a2a5fc7e03dc9b28be3afd93d7ff34109b0c9307f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1795,14 +1795,14 @@
     },
     "organizations-not-found-desktop-light": {
       "path": "review/organizations-not-found-desktop-light.png",
-      "sha256": "15122473b8319b9c5b02be2065e1ba97c7ef79172a7393a825539b6c18a2e597",
+      "sha256": "fadff7582d3b7f6578ea252dd4e1f8afdc5e3926fc03678189e84ff0e91c487b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "organizations-not-found-desktop-dark": {
       "path": "review/organizations-not-found-desktop-dark.png",
-      "sha256": "88f4d93e732865813791c23c0e231a2e1481083cbbbd8becbb8a1b360d5ada3f",
+      "sha256": "c66ad63ad041852411d5b249a7842b53e92d9f784a169493d879b8895514b954",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1851,14 +1851,14 @@
     },
     "workspace-error-desktop-light": {
       "path": "review/workspace-error-desktop-light.png",
-      "sha256": "285735131d8b9b8b857964572c95b48be2090b58e579be2848c1bcefd5e58ca4",
+      "sha256": "4c2de5b239d2c0e2277177a940de91ef08a9674d5be0ffbf1f4f107ca3227fe1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "workspace-error-desktop-dark": {
       "path": "review/workspace-error-desktop-dark.png",
-      "sha256": "623d918fd95810bc08eb5a6b5222067351ef04519c026d4510b22946455a117a",
+      "sha256": "7772a133f4ce8edc43d4087bd54bef56396184fb6e9cc3d00451d1837dc61365",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1879,14 +1879,14 @@
     },
     "toast-success-desktop-light": {
       "path": "review/toast-success-desktop-light.png",
-      "sha256": "2ce6b423cf4d949adaeeeb8e15d589a9a41fc02d82d3b162e7947b0b532d20ec",
+      "sha256": "21208a008fad347f1f8257a768b5d3c5a539d0e543f01e837f05056e3c3c32dc",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "toast-success-desktop-dark": {
       "path": "review/toast-success-desktop-dark.png",
-      "sha256": "306ad943f49ef21c667b21fac4ca88dc5370512e94c2402517ad67761d4fb8d9",
+      "sha256": "898534ba1d05fc5e33fb8061e19c9bd3face41c4d08a8360f1681579566a5028",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1907,14 +1907,14 @@
     },
     "chats-empty-desktop-light": {
       "path": "review/chats-empty-desktop-light.png",
-      "sha256": "4561ce7a7309694a6a7147cf70990f9a504f391e1b80095a8f5d7235386e7cb7",
+      "sha256": "48a415451a1b89f3432f7c917e1e468f0ebb4e3c92fafc15839988b60c78b059",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-empty-desktop-dark": {
       "path": "review/chats-empty-desktop-dark.png",
-      "sha256": "5d449960e36a1d9ecc0db1d6ead403e7614a6db71885f0811869ebfd9773bc46",
+      "sha256": "62af8613fed80fe80c2365be924a792111cc2c9620f3cd8c0971e03ff84ed733",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1935,14 +1935,14 @@
     },
     "chats-loading-desktop-light": {
       "path": "review/chats-loading-desktop-light.png",
-      "sha256": "41e09f95b8e4fc3dbd0fcb42f82ea042b3482cb3604040f4485375af1a06289e",
+      "sha256": "9e7df67ea12a4aa8db1cd59ddab327660e57ab7f794e222a45c0cfed0e70638c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-loading-desktop-dark": {
       "path": "review/chats-loading-desktop-dark.png",
-      "sha256": "29f4c053675efe7116ccba735aa18fc3b6d526346cdd81e9416ac61145466756",
+      "sha256": "b5a9fa37151ed77c06133616f50545ebfb310be6dd4b08589749c12aa42b8665",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1963,14 +1963,14 @@
     },
     "chat-new-desktop-light": {
       "path": "review/chat-new-desktop-light.png",
-      "sha256": "2c4a08dc696a87b8bd2f42f5695d3daac2cdd5996b103371d2c99fd165377d62",
+      "sha256": "fc1990b3b44b665eefe337ebd8a45f9f3b6e39efa57692dc666f93395b2af983",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-new-desktop-dark": {
       "path": "review/chat-new-desktop-dark.png",
-      "sha256": "68d0b3047515192ddf94f6f6e7fc3e447592544620c24be81cbdeb662ee9db1d",
+      "sha256": "0802332a04c75f8bdb1688231637a131dc815f79abe2af1a28a91964fc8f8c61",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -1991,14 +1991,14 @@
     },
     "chat-deep-thinking-desktop-light": {
       "path": "review/chat-deep-thinking-desktop-light.png",
-      "sha256": "eb1fbaf6035d82f6f0872c0fe2a8f095264e3e00e886e55c63d268fb6c224d79",
+      "sha256": "a3d2883842a5a611f1f7fd1b29f0160759263019494bc98beaaa629bb01fb3aa",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-deep-thinking-desktop-dark": {
       "path": "review/chat-deep-thinking-desktop-dark.png",
-      "sha256": "1ba196a6f7127e0e2a77fbadf6a8d75ff9662a38771db36c24b746add95add4f",
+      "sha256": "09ed8d06109afa1d4bafe69415dbcc71c95e227726fadca176b6389f9dd72bfa",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2019,14 +2019,14 @@
     },
     "chat-starter-pill-desktop-light": {
       "path": "review/chat-starter-pill-desktop-light.png",
-      "sha256": "b499b4e420804a8ade17531422c17e0743907ddb5c012da2e298051f9b7a25cb",
+      "sha256": "4926adbabfc026107b656ff324f44d177d8b72f1ad5e4d5ec3852d0fc762ee85",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-starter-pill-desktop-dark": {
       "path": "review/chat-starter-pill-desktop-dark.png",
-      "sha256": "9bf012391d974b852cf33874898e39a4ad7fa54eedbd74ff44415565e1217bea",
+      "sha256": "57a13bbfdd5a565a3780e86eb52c5ca67ebb5a47be5079b5d0d4d7a4881e91b0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2047,14 +2047,14 @@
     },
     "chat-streaming-scroll-desktop-light": {
       "path": "review/chat-streaming-scroll-desktop-light.png",
-      "sha256": "3798b2b8b8bee90ac6920e4e410dd9b5565515bc762b4e8a630ecd6951b70fcb",
+      "sha256": "f8adb1f5c4683e47de53189f139db56c13912d9c543d8be236192d4a985a8d96",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-streaming-scroll-desktop-dark": {
       "path": "review/chat-streaming-scroll-desktop-dark.png",
-      "sha256": "0ab69d32e828409ef36c6364c942b1187ace73f8965b871b4ae740e20d89d73d",
+      "sha256": "03624c2f5a0d8cbb013a8b0f4c15931ef490e91d4482d5c7d0705360dad852c8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2075,14 +2075,14 @@
     },
     "chat-reasoning-collapsed-desktop-light": {
       "path": "review/chat-reasoning-collapsed-desktop-light.png",
-      "sha256": "8b29d3d2910aa75882c618f2ed2a72b6e0fd086c8545de4ae39c2cad02d26cec",
+      "sha256": "a18d31aaf0c1db08b0278fefa0cb8f03f6128d15ecf31350f07465bf1cb92547",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-reasoning-collapsed-desktop-dark": {
       "path": "review/chat-reasoning-collapsed-desktop-dark.png",
-      "sha256": "6aa496d2ac87c7536fb62d6dc9ff31e1c41136814e72261507f6ed908f833e86",
+      "sha256": "a9c381c966dbd848b42a9711dd453e4954bcdfbb6db58c8accf4b1758cc1c6f9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2103,14 +2103,14 @@
     },
     "chat-reasoning-open-desktop-light": {
       "path": "review/chat-reasoning-open-desktop-light.png",
-      "sha256": "4e069ebb0a6a2b1febeed19ef24f8107631d2ee45f859569d306aacc440e9c2e",
+      "sha256": "ec1bb73a4149fb32b3c177572d45676ac26dd3cba07bd94c8d18640cefe07f17",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-reasoning-open-desktop-dark": {
       "path": "review/chat-reasoning-open-desktop-dark.png",
-      "sha256": "27a7c646d5889c26e7f7991c4397ea6f6ecefa8d1f0cf556b4688debe3e02953",
+      "sha256": "0598bc95b1e0a62bc89c1d11111835a1c931c15588b3b8a000e3dff56109d0fd",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2131,14 +2131,14 @@
     },
     "chat-answer-actions-desktop-light": {
       "path": "review/chat-answer-actions-desktop-light.png",
-      "sha256": "36d4b0ca6508a961b9e38e66729aed30418ee266141801da8da6e696f3cfd2cd",
+      "sha256": "874854b6696119e3ce5e3a7a55a9499d9d40f042ada30b989e87b54801a39746",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-answer-actions-desktop-dark": {
       "path": "review/chat-answer-actions-desktop-dark.png",
-      "sha256": "69004ddec0cbfef261c76aa95a269b44ec21d30a08fd3a03fd2f5cd7483c900c",
+      "sha256": "094a4dbc600d9f8d4b236faa52bbb6d2da50b60e84a1cfa78f91008e59fd0fcb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2159,14 +2159,14 @@
     },
     "chat-copied-desktop-light": {
       "path": "review/chat-copied-desktop-light.png",
-      "sha256": "e48a2a7af7e81d0998b091bafe5c428eeeb4320a48d5a1bdf32cc3e941830fd5",
+      "sha256": "832824be81d49559bdc869d54096e76bf965fbea2aeb497c1bb6d521247dbcdf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-copied-desktop-dark": {
       "path": "review/chat-copied-desktop-dark.png",
-      "sha256": "0a76848d9d6d060f2d29b4c2e956b388377f78da0fa792bc221cde8fcff382ec",
+      "sha256": "c577a5d47c988c5343fdf15d60fe5e9c96251737653207f5a388432332363f3f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2187,14 +2187,14 @@
     },
     "chat-feedback-desktop-light": {
       "path": "review/chat-feedback-desktop-light.png",
-      "sha256": "f8278eb6194c5dbda4818b67a70f85ee446ef943681bce2b3cba87dd851dcdcb",
+      "sha256": "21c4e0697f615e7abd7216bad878eb26801e4bd98c14f36f748765a39c7660da",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-feedback-desktop-dark": {
       "path": "review/chat-feedback-desktop-dark.png",
-      "sha256": "498cc10c5eabecffbd925db26cb862831a5bcd7e6e152e90bbc6f36987232a8d",
+      "sha256": "c9154ce7a1060fa4042536f5425ca783290835c9f2315e9af0c825a123915989",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2215,14 +2215,14 @@
     },
     "chat-edit-desktop-light": {
       "path": "review/chat-edit-desktop-light.png",
-      "sha256": "e72111dd10507fc1d5b66f1f236fe6b133b50f586ac37efe1a1a1739d951ed32",
+      "sha256": "90827203ec5169842a2a10b9a51bfb1b333893e9f979114285021eb318bec1b8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-edit-desktop-dark": {
       "path": "review/chat-edit-desktop-dark.png",
-      "sha256": "30a1bcd895b684560fde251262c2a43765a03257d50ae47233155a106f285851",
+      "sha256": "06f9356c41aa608e836a77d91ec6aec6f0d531b9285f5437bf2293e8c462fe14",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2243,14 +2243,14 @@
     },
     "chat-branch-desktop-light": {
       "path": "review/chat-branch-desktop-light.png",
-      "sha256": "dc19ba0740b3254ae6dc88deffc420a02f01287b423c0ec95b1afa8549a5f34a",
+      "sha256": "0ba9760b5614fcae52508432d5734ee3b71471376191fb24b5e87288b19bb69e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-branch-desktop-dark": {
       "path": "review/chat-branch-desktop-dark.png",
-      "sha256": "2dad88b17139902d37fe4acb9a0997fc15307226f2357e6b64bdb3b5fcf9c39f",
+      "sha256": "3e869d26d29b2ea121b4601554432b3f7231238083b53e3060852ef4703c1aaf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2271,14 +2271,14 @@
     },
     "chat-stopped-desktop-light": {
       "path": "review/chat-stopped-desktop-light.png",
-      "sha256": "130a0142db518488e64a54b1b0d4acba334f12fa005188e3fedaf9ae29838015",
+      "sha256": "7223c60d950b510638ffca3153691d389c90f8c1e8d636db325d8dc107d1fca0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-stopped-desktop-dark": {
       "path": "review/chat-stopped-desktop-dark.png",
-      "sha256": "26012ddf7e9f5795f101487f21e592bb470cacb5e9a91a4f8eb93d8615fd052d",
+      "sha256": "80ee13691de1a2d4f01f8fb81dbfae30f04c7e92f0485cd82b3dc5d9d1f23c39",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2299,14 +2299,14 @@
     },
     "chat-error-desktop-light": {
       "path": "review/chat-error-desktop-light.png",
-      "sha256": "7cc81d495a5d3329ec7be75df1b24748a94dca4d953ff80ce2b8ab832d308143",
+      "sha256": "42d9bccbb5270e2a21d8b8d995abee67b4ed76f082bc21db78e9dc679e51d65e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-error-desktop-dark": {
       "path": "review/chat-error-desktop-dark.png",
-      "sha256": "5b7405bed85f42465f771a9ef208f43c916970da07880c3aa29fec0a72a76cc1",
+      "sha256": "35a1dce77dbf3dbf4b2e2293b94e63c8b0a3de55c5551063064896c73c3bce33",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2327,14 +2327,14 @@
     },
     "chat-reconnecting-desktop-light": {
       "path": "review/chat-reconnecting-desktop-light.png",
-      "sha256": "e9fc496e94d46aa09e01e2e3b35b02894ff5b9565fa1dfca7a0c1112b1fb756c",
+      "sha256": "f096bc1d3f0b4cb2eefb9c53cbeba6aa242d5177eb4375e19d925458c454070b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-reconnecting-desktop-dark": {
       "path": "review/chat-reconnecting-desktop-dark.png",
-      "sha256": "dfd1ea397642688f32956ac7897c0e14633270e01ed44b3910afed44212b59ed",
+      "sha256": "ad6acd94703cc1a61e0ab68c9208f2ed6fa75683cc2d650aa5feb445fa94353e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2355,14 +2355,14 @@
     },
     "chat-thread-loading-desktop-light": {
       "path": "review/chat-thread-loading-desktop-light.png",
-      "sha256": "a081409161f58e0ecbbf12e534753fece74ad85763946e7409eac08cf3d52ca5",
+      "sha256": "ec2ef8b1e30259896032867ae9702e37543f2674e2a7e50185ffe6c9b6622b40",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-thread-loading-desktop-dark": {
       "path": "review/chat-thread-loading-desktop-dark.png",
-      "sha256": "3c4ba671ac42bc3db77d5a3658fbb4a34e5e1fffaf427d18b7ec2b2980ff94f1",
+      "sha256": "836bb350d331e5505cc74c9563b1a63ec78e66d59d41697bd7ec652ed60719e7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2383,14 +2383,14 @@
     },
     "chat-floating-menu-desktop-light": {
       "path": "review/chat-floating-menu-desktop-light.png",
-      "sha256": "65d55450cb549653607b3602a5e46b51a36dbfeb6ab0fb6e600fae10b319d28d",
+      "sha256": "b72a74396c12970c9bdde63e92bc41fbcddc9db505937d3d131875d61623e891",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-floating-menu-desktop-dark": {
       "path": "review/chat-floating-menu-desktop-dark.png",
-      "sha256": "1612e748ca1197ba29bd8dd0d14cbd06c3b52da625d2a183f2a2ab08e9c1c1e3",
+      "sha256": "acefa0bd9750cde38fa65ebda98cd11ba275200346f8f8e3c4bdedd6012b53c8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2411,14 +2411,14 @@
     },
     "chat-rename-desktop-light": {
       "path": "review/chat-rename-desktop-light.png",
-      "sha256": "580f7665f5215bdfcc2103d7164f68c3d1e881b8161eb0d315dc804eceeefaab",
+      "sha256": "675eee744dd9ddb3575e99117db49cb4475f0771bb4009b17fe082754785afb4",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-rename-desktop-dark": {
       "path": "review/chat-rename-desktop-dark.png",
-      "sha256": "591885911d5dd6f20942ef5a7cacaca398dac1ff0f910a23b402a10fe8b10742",
+      "sha256": "4fdb504ff2cf153905cc18a1ee14972072e9493f4d2ce31aabe5990ecde9dfbf",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2439,14 +2439,14 @@
     },
     "chat-delete-desktop-light": {
       "path": "review/chat-delete-desktop-light.png",
-      "sha256": "ed2f2cda9432ff7e4dcb2fd5a36426a5ac6b4512dc12e5ff2ef154d85dad6489",
+      "sha256": "c1c198cda379b6c2f39f7f4eabaa5f56a33f31ba51dacf31f4fec0398b43969e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-delete-desktop-dark": {
       "path": "review/chat-delete-desktop-dark.png",
-      "sha256": "926d15a09da227dc17b8abfcb300f6005a36ae3905982efaf37037a5751b3a6e",
+      "sha256": "dd624e088490671b6d8e624110b590cf9c1119f5ad0449bf54092af33aff8d7b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2467,14 +2467,14 @@
     },
     "chats-history-desktop-light": {
       "path": "review/chats-history-desktop-light.png",
-      "sha256": "c70e49c14be0a297a995559a877528950b28f5f07b46ad23da8ce953e13fefe6",
+      "sha256": "dd6faf6b0f2b5e6143e5c4a1291870cf16d6536b9ae7e66109bc4bda38b02072",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-history-desktop-dark": {
       "path": "review/chats-history-desktop-dark.png",
-      "sha256": "d0a323d37171cb5e49b75d76fd462dcf8ae486e7b7c1ac98074b3655aece7411",
+      "sha256": "de5bdac8adf6cda2b0c9a088ebf42ff8c4d8c4913a0091e0041585b7253a610b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2495,14 +2495,14 @@
     },
     "chats-search-desktop-light": {
       "path": "review/chats-search-desktop-light.png",
-      "sha256": "b7014d3ab7556410b51ca2c77a4f76fe1141a04715d4933f46909d9155ba7c81",
+      "sha256": "3bc71e72e4de40b616d7bcfdaa18f498668a0677773b6e4bf03072bd61f30c5e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-search-desktop-dark": {
       "path": "review/chats-search-desktop-dark.png",
-      "sha256": "094c98d08f1a14261e308d323a5b468dcbccc473522e9e3ea774f78e46cf8ce2",
+      "sha256": "e86d883cfdfb8179f0c104ca116d5d1b83177b1a41ab4d83f112c9a6e7546793",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2523,14 +2523,14 @@
     },
     "chats-no-results-desktop-light": {
       "path": "review/chats-no-results-desktop-light.png",
-      "sha256": "28a60571fc40d7b35f350b85d31bdedc0596d29242253ae6fb8a5cc391895f8a",
+      "sha256": "b40d289926f7b81d0b2e3a738559fac1d8d98bb3e8d5e9df5337c359d8d9f763",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-no-results-desktop-dark": {
       "path": "review/chats-no-results-desktop-dark.png",
-      "sha256": "8b8929543a450a6c6dd1a38f1d47a490c041e631af39cc7a81284614c3ea11ab",
+      "sha256": "fcfbe70b3bb869e53110afbaec62d8ed19276c44865c585772baf8a6e35c7b6a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2551,42 +2551,42 @@
     },
     "recent-menu-desktop-light": {
       "path": "review/recent-menu-desktop-light.png",
-      "sha256": "35f1574ec7791e33b88d1865a39b0b479fbad02b8ab135f1884fe77d6410b797",
+      "sha256": "a585022ffb0d5ac51b0bd13e4ffb7e671e353ee82791b1edb9d544395bc36830",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "recent-menu-desktop-dark": {
       "path": "review/recent-menu-desktop-dark.png",
-      "sha256": "38149576603a1b49a3ed69339d535cc74103f075a83e4489b6b9f24e6784b41c",
+      "sha256": "0f56ea2adb26c909da29898aab14b450a85e66ab49d8c7dc1d888e0aff97c20f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "recent-menu-mobile-light": {
       "path": "review/recent-menu-mobile-light.png",
-      "sha256": "eea4cf617802a5a8300dc2196fbed59e4eaff0a25234fd20cb3319c2ff109986",
+      "sha256": "9c542b83745ab24a6804cd0725157c0ca86629445983b23883bca86722c6355c",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "recent-menu-mobile-dark": {
       "path": "review/recent-menu-mobile-dark.png",
-      "sha256": "9c0c9d2be388342af21bf3f3f1b66d253fe1a81ad75a5ea1d4bc6b50f04d3e3a",
+      "sha256": "13b855a70164d105bce72484f79766e53ad85fb06445220f96cc2518b13433c7",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "indicator-finished-desktop-light": {
       "path": "review/indicator-finished-desktop-light.png",
-      "sha256": "3d5e7da1317766a01bb3c4ff431be9b5ee649bc4f7bb3761714e2194e966a4ce",
+      "sha256": "b6253821c6462886a15f2d80f3c4fffe2afdbc44e632ab70a2be0fc6e9658c23",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "indicator-finished-desktop-dark": {
       "path": "review/indicator-finished-desktop-dark.png",
-      "sha256": "9c972012ccc64c53644af5f356a8a264f0409fad6a452f57cb5f69e2911db5fb",
+      "sha256": "1e9ce8208a7e48b1b08ca58cc14ca517df0d21dbd3db290fabe4f4c0bb556d75",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2607,14 +2607,14 @@
     },
     "chat-copy-failed-desktop-light": {
       "path": "review/chat-copy-failed-desktop-light.png",
-      "sha256": "4d8056cfaa12fe691b813931a009df1bee2c770f85b948379a31e6f89d0c4976",
+      "sha256": "dcdb434f7f6639d3378f66c0d93f51a28f8fccd9dd43bf21c1071225b7b47872",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-copy-failed-desktop-dark": {
       "path": "review/chat-copy-failed-desktop-dark.png",
-      "sha256": "a01a53801915b825c49f7c8519e93d0826357be04ea13cd256270f44aaee1dae",
+      "sha256": "88474a73d9740f3fc517855fe349bea2c56a5d18b731f41d37471873243109e1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2635,14 +2635,14 @@
     },
     "chat-composer-running-desktop-light": {
       "path": "review/chat-composer-running-desktop-light.png",
-      "sha256": "8ed4ec9ae0a8e3671cba3430b70d78f516cb1ac9ebb44968e28a7821c2ee64a4",
+      "sha256": "2549696f25926396ab2c01cdb61fc63cf030f6967b02009a7f8042705f81549a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-composer-running-desktop-dark": {
       "path": "review/chat-composer-running-desktop-dark.png",
-      "sha256": "e13dffaee67b9560acb3ba36def857efd21d5acd2bcec63b1aa1a6a0809bee23",
+      "sha256": "f3c0711bf1b1ef2a75ffeb9ef90e70b1f6c5b7e67ef451332aa3872887e0c512",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2663,42 +2663,42 @@
     },
     "recent-load-failed-desktop-light": {
       "path": "review/recent-load-failed-desktop-light.png",
-      "sha256": "f090671023ae9ac9b29eb64b9af02146c5b462d3368970e45ee4e10658c95320",
+      "sha256": "c3846e410868c2ffdfeb63944b2b261cb3b44a2502022eeeab2401ab80b2e2ab",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "recent-load-failed-desktop-dark": {
       "path": "review/recent-load-failed-desktop-dark.png",
-      "sha256": "deaa6adb36a5d232d3e731c0720525c7d2283664a6befb016fc72af792f4315c",
+      "sha256": "1c9ff4a44c31a2a9274ba531e363a14dfee923a4917337026612d52ac2830c3a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "recent-load-failed-mobile-light": {
       "path": "review/recent-load-failed-mobile-light.png",
-      "sha256": "7eb35d1be7f8097c6fe1ec8cc029ae55e7194c9aa668a3478de091a2384819e4",
+      "sha256": "8b58030121f88bc5f2e1de1b42e16aae78b6929e33ce8073c87fd85e4ddfb6f9",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "recent-load-failed-mobile-dark": {
       "path": "review/recent-load-failed-mobile-dark.png",
-      "sha256": "21de405fa902e55ad83fb4660cc30d12756728029bd09c42b141d370da218cf0",
+      "sha256": "578425441f3a007b9ada746f7b83caa62001ce061e9c728ed7d1b45fa36dc5ec",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chats-load-failed-desktop-light": {
       "path": "review/chats-load-failed-desktop-light.png",
-      "sha256": "789c84c3c8ba6e443954fe843a5fd8a744b109a66251c2043577e8d75e9efca6",
+      "sha256": "db28f199323f676ce9720f24296c11221b9442eac1b62371a1c424e35d1b2c1f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-load-failed-desktop-dark": {
       "path": "review/chats-load-failed-desktop-dark.png",
-      "sha256": "a7f69174fb565e91bb7d6d116f2eefc649d2e6bdd58bd2447c8d181ea69ef703",
+      "sha256": "0331533fe3fcfa6d7146230eaa290bc28dbdfab088a9aef648922e827e72112d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2719,14 +2719,14 @@
     },
     "settings-members-load-failed-desktop-light": {
       "path": "review/settings-members-load-failed-desktop-light.png",
-      "sha256": "5cc0a23537526a1774f34b30a7aeaa0858b334c636a1f3e0e1103c092623f0ed",
+      "sha256": "b2a751079bbe49b4a215580065ebb057d72eb2068221e3dbc6362b4aa4e66e2a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-load-failed-desktop-dark": {
       "path": "review/settings-members-load-failed-desktop-dark.png",
-      "sha256": "a336cc7df0b999d7b6beb1626c81d077a6c939157f74bb3f7daf43c9dfe01707",
+      "sha256": "827ad190aacc8ea7d78f0d621f05e6d1d076f4614c24f9a25e27081965e5de74",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2747,14 +2747,14 @@
     },
     "settings-profile-save-failed-desktop-light": {
       "path": "review/settings-profile-save-failed-desktop-light.png",
-      "sha256": "98ee1cf528a12bafd2e5d84f7a469810cd60261ec05dfa046a6802c5a11c1659",
+      "sha256": "2e3c8b0313bc79a847d4796c589de84ed51757e916924af6c42e9e432105ab18",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-profile-save-failed-desktop-dark": {
       "path": "review/settings-profile-save-failed-desktop-dark.png",
-      "sha256": "efc3bb1327799213e876a9f198ae5fa4d35684a72c1ee0ed7966d272b0ee8a52",
+      "sha256": "fab5c7188d8bc432b5d05891b15a9cceaa57488b46d2ab3c8b584318d2f62f94",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2775,14 +2775,14 @@
     },
     "platform-accounts-desktop-light": {
       "path": "review/platform-accounts-desktop-light.png",
-      "sha256": "1baa307ceaffb15307bb01bcf9076cebc738f82f0cc112c37edcf68f5ced31fd",
+      "sha256": "bb9cbab712b4edc9eee4247cf0c02ab2d7399a6293643f01bb1816078d940f14",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-desktop-dark": {
       "path": "review/platform-accounts-desktop-dark.png",
-      "sha256": "97425ba7a026d9484371345026a673bc194fb37917e0ef82b8ab6ed07cb3461f",
+      "sha256": "dad3082d6cc216c4df63f24066a163101d8bc9f9c5bee604eaa803b39c57d0c2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2803,14 +2803,14 @@
     },
     "platform-accounts-search-desktop-light": {
       "path": "review/platform-accounts-search-desktop-light.png",
-      "sha256": "0b6f8ce977463672ffb835356ab647a57b81327ad524480b1da43e987b37ab20",
+      "sha256": "f49255412edbf18cea703531271e4724384e9ab0163b278b4b66d93090b5294c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-search-desktop-dark": {
       "path": "review/platform-accounts-search-desktop-dark.png",
-      "sha256": "a307e46b0a3dc9f17b466f0a5e2901945d4df1621207477fc5c4cd9bf43b1630",
+      "sha256": "ecd7206151146c5e01b0d8ad126ffc0c606f31065fa432ee99cb2aa67f86f6c4",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2831,14 +2831,14 @@
     },
     "platform-accounts-filtered-desktop-light": {
       "path": "review/platform-accounts-filtered-desktop-light.png",
-      "sha256": "f91872d88609fd41dab9ae68c1a520ba3e3fc93257ceda13d1166fee3f83c2e3",
+      "sha256": "26905843ed7606958bd8bb4e1ede13222819ff442e70de21296a03ef544704f3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-filtered-desktop-dark": {
       "path": "review/platform-accounts-filtered-desktop-dark.png",
-      "sha256": "26c243f9a4aa25f9d72b5f0944336ec847f13e7d2e8992de45666084f780509e",
+      "sha256": "b429dfc70d463645b6b80424a29d045dc222fc93b0d615e9ee02614985c8b381",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2859,14 +2859,14 @@
     },
     "platform-accounts-row-menu-desktop-light": {
       "path": "review/platform-accounts-row-menu-desktop-light.png",
-      "sha256": "9b74c251cb5bdcfb6a7fa9d9b34f78794c6a6cd6d09aeaaf0e507ce1e175b84d",
+      "sha256": "4abbdbd106083a3272d92343a5f138cd9c6525a7a130003e268e15e724f13fb2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-row-menu-desktop-dark": {
       "path": "review/platform-accounts-row-menu-desktop-dark.png",
-      "sha256": "1b6c81e74a43be537b832b5d722d51fb1da584f227ecc29a4bc040f67c4a3447",
+      "sha256": "4846263e9a8356ff667dbe81e6f82ab4703419bb56fe54cb23c7a20a442c348d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2887,14 +2887,14 @@
     },
     "platform-accounts-no-results-desktop-light": {
       "path": "review/platform-accounts-no-results-desktop-light.png",
-      "sha256": "4c0c66e261137899310f618a53eb9b94258c9c4e133b4fb645ef54d1ba368d7f",
+      "sha256": "c757a44ebe106470f8972b35a1fd3b934acb35d377c513f3bf11482942bcecba",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-no-results-desktop-dark": {
       "path": "review/platform-accounts-no-results-desktop-dark.png",
-      "sha256": "c0a6b1346d88bbf9a548d4af7b17d9762cabbb9d0c44fac77cda8e2afe823c5f",
+      "sha256": "cd7546deff75298115c5fae0b1152bd30aeff74617675cd2c53fb5eb3881363e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2915,14 +2915,14 @@
     },
     "platform-accounts-loading-desktop-light": {
       "path": "review/platform-accounts-loading-desktop-light.png",
-      "sha256": "747f092f3456c58344cb01dc9ad7784930d9d603456d9ecd50985a8caa5f6a6a",
+      "sha256": "61e2644cde022d94a3cb2caab01caccfef1496bfd1427873b311d8d02bbc1bef",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-loading-desktop-dark": {
       "path": "review/platform-accounts-loading-desktop-dark.png",
-      "sha256": "64d6a47fbd54f1aefdff5a139399d756035bfb6f538e88f3b2d9e008f18024f3",
+      "sha256": "827c58d03e9f4e30879bf7ddab9fc78aa96cfc3d2150cccb41abdfe89902b3d0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2943,14 +2943,14 @@
     },
     "platform-accounts-error-desktop-light": {
       "path": "review/platform-accounts-error-desktop-light.png",
-      "sha256": "a73919e7d2ed9c88e345016e037cbfdaab5bfee9c9240865458ecbc4bd591201",
+      "sha256": "552f7bee57dfdd64db7407b4572aca49c51823f6dcce78683081baaa5bc2784c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-error-desktop-dark": {
       "path": "review/platform-accounts-error-desktop-dark.png",
-      "sha256": "e8062d6f25b3aaa9cf45c289a5b00c29052f71ebd913c47d6bb75f6ee0505749",
+      "sha256": "676a92ee583e0aa5f9596580c14cf4b384ce6947edac314be20ce20b05b118f1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2971,14 +2971,14 @@
     },
     "platform-accounts-invitations-desktop-light": {
       "path": "review/platform-accounts-invitations-desktop-light.png",
-      "sha256": "10e9eeb9573ae0ef2137ff64f6dcada4cb1a401f7e7e9f2e97f30d54e029fe67",
+      "sha256": "ed06e6ed6fa148c016618ee33702f8dc03c23f1d73fadfc9ebb50e7831bccbd9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-accounts-invitations-desktop-dark": {
       "path": "review/platform-accounts-invitations-desktop-dark.png",
-      "sha256": "9f3392d118a83aecfb57308d6e7e3b7992b6e357cbd7324633988ad996d66a77",
+      "sha256": "53ce93f2319ee361adb119754bb67c6058be49e1ff7ff67a3f529531114fbb49",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -2999,14 +2999,14 @@
     },
     "platform-account-invite-desktop-light": {
       "path": "review/platform-account-invite-desktop-light.png",
-      "sha256": "21003032d40375ed7a28dd2da22f5b1af922e5d586eb2b2783ba71c08b3fcf91",
+      "sha256": "455f6d7a0fe665adfc45fc1af3f1c00de972bce9c963d2b82c0346600127bc44",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-invite-desktop-dark": {
       "path": "review/platform-account-invite-desktop-dark.png",
-      "sha256": "46c9e3661c7bf1d01a57e9d3405a29021e9762c8571536fcd6ef883bd791415f",
+      "sha256": "9221c9841e1d103fcc0d4c281c960f5064ced73925cb0d4801195d1332ebb242",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3027,14 +3027,14 @@
     },
     "platform-account-detail-desktop-light": {
       "path": "review/platform-account-detail-desktop-light.png",
-      "sha256": "c7199ba19848472a3543aec10c498f45017fe54e0ad6984e756d6423ce521b2a",
+      "sha256": "969c43e09a3b1687c2d6e93d6ad3f2e54648719ce797899ba932a71da976c930",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-detail-desktop-dark": {
       "path": "review/platform-account-detail-desktop-dark.png",
-      "sha256": "aeb4d23301df35257159c19f93f464445ae43d4fb93e9eb3b94283a5a977cdba",
+      "sha256": "ea2b9101b47a7c379034ddc12f7672ff4097e4497623b883644026e6301475ce",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3055,14 +3055,14 @@
     },
     "platform-account-unverified-desktop-light": {
       "path": "review/platform-account-unverified-desktop-light.png",
-      "sha256": "fe81a43038cc95ae42255c6849a50f047ba653a0c7b3c52f9f33f310defd8d97",
+      "sha256": "76bc91a5a437d9861dfdbee3b916971f3545e59a5e9128e1bdc0be20b8baae19",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-unverified-desktop-dark": {
       "path": "review/platform-account-unverified-desktop-dark.png",
-      "sha256": "6e406d898f5a90534814d1210bd46df78ac7a5fbc116babba980a4a085d87287",
+      "sha256": "402174caf5150fa91f735f6f39ba97800795c389f4a8ce83053e98d91399af67",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3083,14 +3083,14 @@
     },
     "platform-account-disabled-desktop-light": {
       "path": "review/platform-account-disabled-desktop-light.png",
-      "sha256": "a67def99dfb078044101b7cb988838737f893d157a04309e289e6021f95c13c5",
+      "sha256": "614ba482fcad929300a72caf68be25caa497bede8fb524e6d39191a898135998",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-disabled-desktop-dark": {
       "path": "review/platform-account-disabled-desktop-dark.png",
-      "sha256": "b6140829da1c9b188484b6717abb43d5187b1281e48d9f415823baee85ce85ab",
+      "sha256": "6e723859c21efeb5cdd4b494e297e4ec6922fbcb9705d8d3eab7d4c196cd0d30",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3111,14 +3111,14 @@
     },
     "platform-account-disable-desktop-light": {
       "path": "review/platform-account-disable-desktop-light.png",
-      "sha256": "c525d5040b03533187728726168115aa177aa700935855c15b19b0bd6e38bbec",
+      "sha256": "e9f5dd77ec99900d1d3393218fe39a55f64186314b8dccd8e9d1706400476275",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-disable-desktop-dark": {
       "path": "review/platform-account-disable-desktop-dark.png",
-      "sha256": "9831b79f2a0664bf729b472217c3f7ca7823e40275e70a1b5797df1d155eacc6",
+      "sha256": "889fefc94da74b51dfb87863ea79defe0ab46bea30d608ab5c380ca76e2776d9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3139,14 +3139,14 @@
     },
     "platform-account-sign-out-desktop-light": {
       "path": "review/platform-account-sign-out-desktop-light.png",
-      "sha256": "d49531282f28fe17e879a0af3799fff0437d798fac1cd2f3de3e9db65fa28321",
+      "sha256": "8cbce7cae749b482be26d0203066f0adbd9fbf8173718abd55bfd51c055e6507",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-account-sign-out-desktop-dark": {
       "path": "review/platform-account-sign-out-desktop-dark.png",
-      "sha256": "4fc3705823affe85e136bb1ecb84d552a181fb221cbff6e462315a0de9e168d8",
+      "sha256": "9a4871ffa6238daf2a091e8fda768d5f432ba2fd66fd7753923f4ff68f34cb57",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3167,14 +3167,14 @@
     },
     "platform-organizations-desktop-light": {
       "path": "review/platform-organizations-desktop-light.png",
-      "sha256": "8523e029c7507b67379a60bc5c82a96e9f5e8c0a8cb9b7e3993bb4789fa096a7",
+      "sha256": "c2363e27fb5f6fc284a51fef93dbbd095a7a56d95d1b7ca59e7c3d2ebc26d517",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organizations-desktop-dark": {
       "path": "review/platform-organizations-desktop-dark.png",
-      "sha256": "9cb735a2f01770749d5492993021163f4367e26e3265fa2c04144b9fb7790ee3",
+      "sha256": "f1c2936cf146811e2caeab9aa63fba14159775cb1a231d77ccecfb3beb871363",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3195,14 +3195,14 @@
     },
     "platform-organizations-empty-desktop-light": {
       "path": "review/platform-organizations-empty-desktop-light.png",
-      "sha256": "15d6ac8ada516b7a7372baf9498f463351dad33a8f05351743782af83444c962",
+      "sha256": "899f094428d3038559ef568dd7cf558bffd61eeb3cfac18bf67214c4c944ed99",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organizations-empty-desktop-dark": {
       "path": "review/platform-organizations-empty-desktop-dark.png",
-      "sha256": "e1c8342f0c86352f5d2b7a5957cc470fe105af14f955772479707ce4d8deb5b6",
+      "sha256": "5f9f9acf21c2038898733a9737b4805dc49189a1f3edd159ac9a5d134a8f57be",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3223,14 +3223,14 @@
     },
     "platform-organizations-loading-desktop-light": {
       "path": "review/platform-organizations-loading-desktop-light.png",
-      "sha256": "0706cd14d9571a2c8676f30409604721f6395eef0949addebd92e7a1c676a388",
+      "sha256": "898c9899a312cab0501d363db9c612431bb6973b731e2cd337401a549158e871",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organizations-loading-desktop-dark": {
       "path": "review/platform-organizations-loading-desktop-dark.png",
-      "sha256": "6bbfaf0dd1636e70e12dd878bf0a02fe9e0de7064d5115b7b18f810f899a1bea",
+      "sha256": "6386ca70e2a4a6d63ba78a20af3438d52234edfcd224c1f4baafdd046104141c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3251,14 +3251,14 @@
     },
     "platform-organizations-error-desktop-light": {
       "path": "review/platform-organizations-error-desktop-light.png",
-      "sha256": "ef642362dbf92c6a7340198436151ce20c5a83c0a2e97625f0d44fe3b00ed51b",
+      "sha256": "c56dba584eafc665a40c94badcc72aab3bad27ae1e48ca239a28f327a257e7d8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organizations-error-desktop-dark": {
       "path": "review/platform-organizations-error-desktop-dark.png",
-      "sha256": "22fb941549f7344570e8beaae70771be5b77a14e69f96ec6997a761e4f23cd08",
+      "sha256": "2fe223266b6571d76d7052aaf10287babb4bde34b97213067707cabcef10159f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3279,14 +3279,14 @@
     },
     "platform-organization-provision-desktop-light": {
       "path": "review/platform-organization-provision-desktop-light.png",
-      "sha256": "d09769ad11ed857097b4bd815e354479877dac6350e6b8529ad6ef7b0a8061bf",
+      "sha256": "efc9caef232be15c26ec7a37dee1ab3b0c68ac6bec6f01fdaa394cbbebaebf26",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organization-provision-desktop-dark": {
       "path": "review/platform-organization-provision-desktop-dark.png",
-      "sha256": "761f042ba90ccc0de53f99813ab8a348c1df00b0a88ef4145ca293c07d1a6993",
+      "sha256": "94d16a7c0aaec1889056c2762b1b065858d276c99e05b491511102d647e2f5a9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3307,14 +3307,14 @@
     },
     "platform-organization-provisioning-desktop-light": {
       "path": "review/platform-organization-provisioning-desktop-light.png",
-      "sha256": "a1c03c53cfebf0e20b2d1a2b64e7db285d0472fcb72230998d6595510e1d26cb",
+      "sha256": "1b708d2518bc0738875c1ffd2468d4db143c9ffe2bc066fbea526faee78c1778",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organization-provisioning-desktop-dark": {
       "path": "review/platform-organization-provisioning-desktop-dark.png",
-      "sha256": "2d4ca18db4e60e4da872e26765c5898714552c4698aeeb9b80576d6b396a095b",
+      "sha256": "2da23a856114036e0b7e793f87e04ef89c4c1e0626871828c66680b12c85476c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3335,14 +3335,14 @@
     },
     "platform-organization-active-desktop-light": {
       "path": "review/platform-organization-active-desktop-light.png",
-      "sha256": "0b42cfa1465e4f554e3a03bb9a453696946450612d7023064eda52afc42fb61a",
+      "sha256": "7b8dc6060a19bce6c648d678fb7484370e0cfcf7ff94d3b0c68cb769c40bcd32",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "platform-organization-active-desktop-dark": {
       "path": "review/platform-organization-active-desktop-dark.png",
-      "sha256": "38e60041e710c0ea16483209e448c0e36e9cb8b73bc082daef4fdbf074904bbc",
+      "sha256": "ae8393fc19c5448909197930a37c87e24d98013a6725772020c2d25f1cf00eff",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3363,14 +3363,14 @@
     },
     "chat-tool-activity-desktop-light": {
       "path": "review/chat-tool-activity-desktop-light.png",
-      "sha256": "0663357e3d2f3239eb223e6c4e63894a605afd59b6293f123508358e129d3d27",
+      "sha256": "f0546d4e5965c1e397e3093bc49c816d9e2e4cc01bdb703445ebcb767e56fd3b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-tool-activity-desktop-dark": {
       "path": "review/chat-tool-activity-desktop-dark.png",
-      "sha256": "f2a0481be37f0c8d0926cfac2b381c54d4b031ece73d9e9f19c07b2e21c61f11",
+      "sha256": "db687ab0150fbe381e99fd8a442751577f136650bb48d70411fc4b7304e85018",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3391,14 +3391,14 @@
     },
     "chat-tool-expanded-desktop-light": {
       "path": "review/chat-tool-expanded-desktop-light.png",
-      "sha256": "683280588d0927559f965df70ce31b4ecc6c4d452153a0a7fe97ae70ff9455a8",
+      "sha256": "e9ddf0762e1633138502217ce1498e1cafbc3d34b85175118ab6fc0961c5e49e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-tool-expanded-desktop-dark": {
       "path": "review/chat-tool-expanded-desktop-dark.png",
-      "sha256": "c9d621d1d3ac51d11663a14570dea3b5a6923b782330114010eb73efe1d41a94",
+      "sha256": "ea88b1ff83b5416c0f86c383bd125b0a28645521680ffb464f35cc99c25e8a50",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3419,14 +3419,14 @@
     },
     "chat-tool-running-desktop-light": {
       "path": "review/chat-tool-running-desktop-light.png",
-      "sha256": "54832ff7b654c234cedb1f7f31fabd9537a54de388353a2a5c9834a0f2293f3e",
+      "sha256": "4fbe261da2c845af42ed5583aeaef42546f074dea9d5bd9d4bfb04e33982af6b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-tool-running-desktop-dark": {
       "path": "review/chat-tool-running-desktop-dark.png",
-      "sha256": "9581a3313f7e65cfca0bd45b73680142f2150b946bd35e78d489fb66fd8d97c0",
+      "sha256": "f7b0e97d6254d0312837efadaf547ca4b23668ae4cee76606a174f9642338098",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3447,14 +3447,14 @@
     },
     "chat-tool-failed-desktop-light": {
       "path": "review/chat-tool-failed-desktop-light.png",
-      "sha256": "0e90d8d997103a1a45d12b69a045f46debb60146726cc2ee74bbc1a7ea067656",
+      "sha256": "ac9b370c825ee2f7e1ddde980f37418a408016924fd6639b097adacac318b1d5",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-tool-failed-desktop-dark": {
       "path": "review/chat-tool-failed-desktop-dark.png",
-      "sha256": "b04dd81b26ff2c23cec4c425bde0457cc05617d4de1ab396d04a3a5dbca91ca7",
+      "sha256": "8c3dd82c568dfa4825d511933b6fa07cb3c329133f3a74e09f1745b0c38cf2a0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3475,14 +3475,14 @@
     },
     "chat-question-desktop-light": {
       "path": "review/chat-question-desktop-light.png",
-      "sha256": "45de7196d89b9f853b7d5b93ab40c413d5bd0b70f4ee616efa8364f172f00be5",
+      "sha256": "2bd4bdbed151827e428ca26c6cea41c6d79e2d8ce5768475a701f525c55d01ca",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-desktop-dark": {
       "path": "review/chat-question-desktop-dark.png",
-      "sha256": "4e1f02d9da49667fa478724c4d1d14abe96e8158f6893d88ccb79ae5665574e4",
+      "sha256": "af8eec29be2eceb29d2505ddbebf6dd77377d0c9b098ffe79bd9514bac59796e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3503,14 +3503,14 @@
     },
     "chat-question-answered-desktop-light": {
       "path": "review/chat-question-answered-desktop-light.png",
-      "sha256": "01960284055ace0a4db0ec80a9eadb82150ea114864b29aa9f7ca5d269e7f5a2",
+      "sha256": "14f4afdc87a6410f9d57595b9735a04e99197f9c0eb01d9e85d21bccefe39116",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-answered-desktop-dark": {
       "path": "review/chat-question-answered-desktop-dark.png",
-      "sha256": "23d2250cc3e511e1e422a3733ba692529b1198baa16d32eaa3a535f7012d74eb",
+      "sha256": "7322b8764088255b64a8c885311a0aa83da4cb22053012cd2b32701bc6fb56e3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3531,14 +3531,14 @@
     },
     "chat-question-dismissed-desktop-light": {
       "path": "review/chat-question-dismissed-desktop-light.png",
-      "sha256": "2f94ef32229305f5b7bff1b7638d81589fce5c01124c401f8fae0e7dbffda283",
+      "sha256": "0c89e4e200117423947d0e85467eeb9950ca314c732d7f925e47277a30863fbd",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-dismissed-desktop-dark": {
       "path": "review/chat-question-dismissed-desktop-dark.png",
-      "sha256": "877f0a73c11493ae57a9db883aa011a9e93b4d15a67c04f8df04c2cdff5b6cb0",
+      "sha256": "26f80afb017c099d46981793d06b2dfdaa4b8eb51b866178f8d9a4af0f67bfda",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3559,14 +3559,14 @@
     },
     "chat-approval-desktop-light": {
       "path": "review/chat-approval-desktop-light.png",
-      "sha256": "6a79ee129c6bb2174a7e7bb821ac7a12501fc0e22776fb9c8d18ea7aa78c10d8",
+      "sha256": "4f4b95ac8ce7677b56a9fb82e17e090d0faf1d8399a15a05a585b6ee3ff6503f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-approval-desktop-dark": {
       "path": "review/chat-approval-desktop-dark.png",
-      "sha256": "690cc2a96a0a88a685f6b54664ff52ab7a81b73c79551c087135ea2138659238",
+      "sha256": "4e729fd6e80c1ec3d71641d3e3dd0545edc375d123147bbf2252c247320ec830",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3587,14 +3587,14 @@
     },
     "chat-approval-approved-desktop-light": {
       "path": "review/chat-approval-approved-desktop-light.png",
-      "sha256": "8670e3133dad225932efabd109b7d22a66e785187b7592c71c1b9748ef8d0dc7",
+      "sha256": "daa09ada186f9cc92a433280d0f2071fc5ea0f2a53635998bbbec105a8195cf1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-approval-approved-desktop-dark": {
       "path": "review/chat-approval-approved-desktop-dark.png",
-      "sha256": "261a5b71074a368f6e9f3c385c3c934019cf62bac1cb70b9f9570b66d587ee61",
+      "sha256": "2db205430e23ed4b01a2a799e3d07120399cda945f9110c4f5b73ec841248c33",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3615,14 +3615,14 @@
     },
     "chat-approval-rejected-desktop-light": {
       "path": "review/chat-approval-rejected-desktop-light.png",
-      "sha256": "d021630857ccc7c55db7c3efff529c584760502516cb9db2ebba8a2aa40746db",
+      "sha256": "43f47b9a4c038b6e0fca70120d77dda31ec097cb8e2389e91b1ee22fe94a6250",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-approval-rejected-desktop-dark": {
       "path": "review/chat-approval-rejected-desktop-dark.png",
-      "sha256": "d6e261c0db4e683ba39497df3f58d5257ea0e75fa0f2a14e67a3017403a6b07f",
+      "sha256": "2220188f2e7087776c418d042f310d66de2e35221f3bb450140efe2bfa091b2e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3643,14 +3643,14 @@
     },
     "chat-approval-expired-desktop-light": {
       "path": "review/chat-approval-expired-desktop-light.png",
-      "sha256": "1f417d6fe1a2994661b8796f5c28d1ce68eac103aaa9cb9aacc13e48f9e86bc2",
+      "sha256": "bee5cddceda56fbbd0b74e057dc85cadb66bf461ae78a0740af8f4b72387b9a0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-approval-expired-desktop-dark": {
       "path": "review/chat-approval-expired-desktop-dark.png",
-      "sha256": "06495bc485f87a2551bb4e69d4642acafa407d8cf252261fa046730cce085699",
+      "sha256": "69c1ab9dfe99bf6eb5dd81be67ca1393d7bc41d1df1329051f142d57be7b42f2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3671,14 +3671,14 @@
     },
     "chats-waiting-desktop-light": {
       "path": "review/chats-waiting-desktop-light.png",
-      "sha256": "27d8a01b6b79dfd2e3004d2ea5e71463ec7eda8d0d66dd5323ce54aa76c17df3",
+      "sha256": "b13ba9ddf3232df53dbd4cc94c46ffdf5315171f9903e2b929d633ffcee9bd97",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-waiting-desktop-dark": {
       "path": "review/chats-waiting-desktop-dark.png",
-      "sha256": "4180f869eba3c82b862cb295c11e70cbbab34475d0ae88757549a455411f3b85",
+      "sha256": "4e92aa6cb919e7902b9750821d05eff5e9b4486924a08eb28efe786456d27864",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3699,14 +3699,14 @@
     },
     "chat-question-multi-desktop-light": {
       "path": "review/chat-question-multi-desktop-light.png",
-      "sha256": "903f8f34e028c24d91f8c43e1be50f8020a49e347d1875194d25d3f7b1686f17",
+      "sha256": "13bfacd23c28c7156f30ca7e5a1e884f4148af3732a6e56830ad5a348bc78ac9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-multi-desktop-dark": {
       "path": "review/chat-question-multi-desktop-dark.png",
-      "sha256": "8e639f27653fff058678e1523e49a147cf1af3b88801f5d69aa8d06acf89488f",
+      "sha256": "b579c662b7ec76a7dff3cb900be5f17d3add0a67fbba2a547eb2c5e17c2ebcb6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3727,14 +3727,14 @@
     },
     "chat-question-text-desktop-light": {
       "path": "review/chat-question-text-desktop-light.png",
-      "sha256": "3b0a95fbbed5f2c1df4eb6a5418c84bce8c86c061ade86d5e1da4ecf624f1696",
+      "sha256": "4963a63f0688edb114c2e91e4d96cbf2e5868a7388bc70b27ff6592d1dbc2ff0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-text-desktop-dark": {
       "path": "review/chat-question-text-desktop-dark.png",
-      "sha256": "bc2b10d0f5541d4443606e9b4039acb311c8440a1f07d3dab490b2d36704a104",
+      "sha256": "1b82cfb728a34f974369282c15c41c3a437217d151eee2d4fe2a1defcd1ed771",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3755,14 +3755,14 @@
     },
     "chat-question-select-desktop-light": {
       "path": "review/chat-question-select-desktop-light.png",
-      "sha256": "fcf23edbfedb6a8e394eb01313c9afb8b089b26c2b1b360e33a6dbcbd9b2be4a",
+      "sha256": "9a69b71ce9c167eae79d8c5abdfcf5f3c4e08068803b2efe14836f23e9f3ff86",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-question-select-desktop-dark": {
       "path": "review/chat-question-select-desktop-dark.png",
-      "sha256": "3d5208e56b6b13f53c6603c4cc30583803e9a9627844c13f9fac85877e7f2e08",
+      "sha256": "98f56389bc3fa2c75d9155b943c8d41cdd249c6fa210130d58b6cd03acb91666",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3783,14 +3783,14 @@
     },
     "chat-share-desktop-dark": {
       "path": "review/chat-share-desktop-dark.png",
-      "sha256": "5e4aef03bc4c8cc15b603f13b9ada2c0463490859a53ead67c8d7ce41a440e4b",
+      "sha256": "633f969a2f2042978012021bad8e2aea606c94e5d619e9ae3669d14bacca0cdc",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-share-desktop-light": {
       "path": "review/chat-share-desktop-light.png",
-      "sha256": "a36dde1d0f97f37fe3a49087b4cd4f7dfca252822656ba4249739eeaebb6c34d",
+      "sha256": "b5d86648c4212f2d1c5875d334d5d1d93a8e5b2df4591b6f68844a2bb0142ced",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3811,28 +3811,28 @@
     },
     "chat-shared-readonly-desktop-dark": {
       "path": "review/chat-shared-readonly-desktop-dark.png",
-      "sha256": "05a42bdfd395711e6c6d737ad05250be9b4851d5def69f5ecd3e3912f3b1a6e7",
+      "sha256": "072d227ece9ab15e7e15b2f563b99932f4653756f8f2aefe14852eee746d3487",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-shared-readonly-desktop-light": {
       "path": "review/chat-shared-readonly-desktop-light.png",
-      "sha256": "bc01edd6f41b9b732414be1af2c7ebed66f72c6d02a24d3899074d9e358c001f",
+      "sha256": "293e52ba3321e17599b1d1a65cec950b9376041bdc01c330d753c7b08a985a63",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-shared-desktop-dark": {
       "path": "review/chats-shared-desktop-dark.png",
-      "sha256": "2b3b61ba33b9a7c54a855b044120495b0a3a44d9c91e4ac243954000ffa943df",
+      "sha256": "95047fa17e603e643f926efbe381593c4ddf8506484f116776ab0ecc85fa1123",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chats-shared-desktop-light": {
       "path": "review/chats-shared-desktop-light.png",
-      "sha256": "88b39657b94a6ad6c6b8cba98ce180187775b47a294c50eb5efcf64ebc18851b",
+      "sha256": "fefe2ab34267f213a339f19555ca59a219a54e2c887e1ab1e714c1cd12111445",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3853,14 +3853,14 @@
     },
     "matter-chat-desktop-dark": {
       "path": "review/matter-chat-desktop-dark.png",
-      "sha256": "65392a2066ddce81ef4ff68c627d4d3bf8f43c870d6dc57b677fb2b776918f4a",
+      "sha256": "cfe6e771514f80e15c5bbaa6ed2d99961c169ecc7cfeccdec6f2b332d5dd8718",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-chat-desktop-light": {
       "path": "review/matter-chat-desktop-light.png",
-      "sha256": "270685c5af4a9a2474670cfac67454b9988ba90613923b6eef919e5482a3c294",
+      "sha256": "4d9d96dbc540ffc7f51d9c1a6c7fe447ad7eed7af45007cab85e441c821b0598",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3881,28 +3881,28 @@
     },
     "matter-chat-readonly-desktop-dark": {
       "path": "review/matter-chat-readonly-desktop-dark.png",
-      "sha256": "7bf1051c83692106bc28b75e84ebcacf8d7696439a73c9e0e19585e1c97b5b18",
+      "sha256": "861a100ca1a976a8fed2e031e1db160a97eda1d8d4e663f5dea084eb9255a67a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-chat-readonly-desktop-light": {
       "path": "review/matter-chat-readonly-desktop-light.png",
-      "sha256": "96d8edc44380285f513ca2b050af6fcb13f26a50dc429933f4b8e24232af2ae6",
+      "sha256": "72b069a1fe162968f9ed1f6b767748ffde9a31b6badd5fe481b04ab0c821bc42",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-delete-desktop-dark": {
       "path": "review/matter-delete-desktop-dark.png",
-      "sha256": "a7b581b4c8b6ab413698a62c85a876d1d88005b1b3495effc57b58dbcd271bc3",
+      "sha256": "f215240415ee41799e272101b6f1f4e90e0443ec5003ba0bde627738b3f70480",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-delete-desktop-light": {
       "path": "review/matter-delete-desktop-light.png",
-      "sha256": "a0fedac8e22fe8b27f934a8400fe8e534915c079c0a214f48ff1b51846955a6b",
+      "sha256": "45ac41b538a0c3d6f8410f9aeb75f37840226c04ad9c15c5b001c802587b6a4e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3923,14 +3923,14 @@
     },
     "matter-instructions-edit-desktop-dark": {
       "path": "review/matter-instructions-edit-desktop-dark.png",
-      "sha256": "9dcda54d7e72d746c0e861207e6a298de27fae5c0f751efbb8eccac041c0d158",
+      "sha256": "04a50c111ce65b26487afceffe74751dae0a3838b988a8737197c3b9fcadbf25",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-instructions-edit-desktop-light": {
       "path": "review/matter-instructions-edit-desktop-light.png",
-      "sha256": "9383fd580b36f3c39bf00fde34b11229ab58e4408f3722c87134412b8985d47e",
+      "sha256": "6667b2027a15e45194a7e2ba2eb20254dead1983ec85480fa28c675a6f88da0d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3951,14 +3951,14 @@
     },
     "matter-members-desktop-dark": {
       "path": "review/matter-members-desktop-dark.png",
-      "sha256": "8c0df42b955c15143afb7dc53c7c77379caac45ee39e65ae98f65442d4d87ecf",
+      "sha256": "55533989369b16ccb5c3fe05e74c10e24a65c2ae5f98b3e6bfdf442f6a9e4ffe",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-members-desktop-light": {
       "path": "review/matter-members-desktop-light.png",
-      "sha256": "65fa82f06b1cf18bbf76ace679278fe6e186ab74903a6cd3dc2ead8c95a9f5fa",
+      "sha256": "545bf971ddb110a34a04342033e632f1a8ceca0288c72699ab0559380f99b22e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -3979,14 +3979,14 @@
     },
     "matter-new-desktop-dark": {
       "path": "review/matter-new-desktop-dark.png",
-      "sha256": "f744fc5f262ee3b201be45271b48a4199365b3d475bcc6e82c55951c84c3a834",
+      "sha256": "87cbeaa5cfe56b31334146b70c8ba049f78df72e7c7f066ad4d91f2eb8e201db",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-new-desktop-light": {
       "path": "review/matter-new-desktop-light.png",
-      "sha256": "5f1d25e7b465d2b2b48f4e8e42e6442fabaddf5b137a765ed7bec3b88ec3a954",
+      "sha256": "67bd33ff4e3d535c882e1220ab1cb27fab0d5af809c048cd4ccc9c4a45bbed71",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4007,14 +4007,14 @@
     },
     "matter-owner-desktop-dark": {
       "path": "review/matter-owner-desktop-dark.png",
-      "sha256": "2cdf5b58259f6eec4b5add6082fe316ff65894019f604472f3a8b952ce1b298a",
+      "sha256": "f59cf5370b78bb6b9cc65241816193f15a5c786e9564381f3c7a915c5023547a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-owner-desktop-light": {
       "path": "review/matter-owner-desktop-light.png",
-      "sha256": "3d4456291522a79b29eae2bf9e9816451b4c76e8f716e95a2c1caf9ad2ae54d3",
+      "sha256": "288366a2f024e3292f1c9e5d9a3b75a334e134fadb3f02092b2ee0a6d5a62801",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4035,14 +4035,14 @@
     },
     "matter-personal-desktop-dark": {
       "path": "review/matter-personal-desktop-dark.png",
-      "sha256": "1cdd6aadaf42d1f0c88497be901d7ea3b15952ec62065329071f792c9060abe5",
+      "sha256": "81dbd213825a53e8b89076f5e19ff6349446398babffcf92dccb5bfdca16a36e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-personal-desktop-light": {
       "path": "review/matter-personal-desktop-light.png",
-      "sha256": "c05542e4b76e504755eec808fa6a3b21fc1ef92d81a3048fea06337395c8488f",
+      "sha256": "e15ddedabb6ac8ef95b6f9b1b40d082734c9765688cebf22bd0f4f417c231e0d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4063,14 +4063,14 @@
     },
     "matter-viewer-desktop-dark": {
       "path": "review/matter-viewer-desktop-dark.png",
-      "sha256": "3814429c29bdd6f7095dff5f7947332553e7ca8f9114ab0846c86dcef4b07f5a",
+      "sha256": "ff85a06bd661387065d687a4c7ab0387b2023ad1cfe1ea67e514ebcb014aeb28",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-viewer-desktop-light": {
       "path": "review/matter-viewer-desktop-light.png",
-      "sha256": "4f849e6266dfbb7438a432848bd60cdcd2e854926c6367aca8d24bf885e96b82",
+      "sha256": "71e7c104c9ac27447b338069acea5800313e5ff663381a064a2a4dbf6d3e586a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4091,14 +4091,14 @@
     },
     "matters-empty-desktop-dark": {
       "path": "review/matters-empty-desktop-dark.png",
-      "sha256": "4b635757fccdaed47ae45c16d2cdc42ae22471ac45913793af2b78b5cac17f89",
+      "sha256": "67decac2ebf654bd157a4ad788acb5b8bef90db260733b64749107695ebb2495",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matters-empty-desktop-light": {
       "path": "review/matters-empty-desktop-light.png",
-      "sha256": "7dba138b6e19f6dfc8bdeb75a101ee40f0a48b07333131b0ac0f0d04c6a4f927",
+      "sha256": "4ba5a7f563a1a0b4c54292a5704d511da670f710df0574a60f814b77b6d2ed42",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4119,14 +4119,14 @@
     },
     "matters-list-desktop-dark": {
       "path": "review/matters-list-desktop-dark.png",
-      "sha256": "42203aaecf9b5e94db6cf223e8cf9d19c914d20ec81d8ed1a5b4e30ca8c82f65",
+      "sha256": "f1af820a26d57e0393d2dce04914bcc69b1f8037fc6e610acc3f591f633c0536",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matters-list-desktop-light": {
       "path": "review/matters-list-desktop-light.png",
-      "sha256": "3fcf18105d812715608bf485496885811c68546ec369ab2b7dc90d96479fd64e",
+      "sha256": "4f9978f09b439740df8ac4df6676b18b81ffdc22da364deb0abb03f2669b400e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4147,14 +4147,14 @@
     },
     "settings-matters-desktop-dark": {
       "path": "review/settings-matters-desktop-dark.png",
-      "sha256": "7d54cbb10137d87cb2bba40ea6283b5c76fcf2586540aee257085208a967baef",
+      "sha256": "5fd0aaa70d52a399ee7f7d2d5340e0ed31b4eb29e77d49b294cf8c320173db76",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-matters-desktop-light": {
       "path": "review/settings-matters-desktop-light.png",
-      "sha256": "f9e03aa9e011406320e05447e125cc482205ec7137b698fba026ebdd1525e76f",
+      "sha256": "874625c51aaf189a5ab0562d3e18fdd2f48cb4beb7f3480ce762e877fa887c02",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4175,14 +4175,14 @@
     },
     "settings-matters-restrict-desktop-dark": {
       "path": "review/settings-matters-restrict-desktop-dark.png",
-      "sha256": "5880becc6e8852a32285fa68410a0d5e451e240a7fadb21bd409a2eee43933e8",
+      "sha256": "e3e4d42eeb110152efee6fc7de497616389d822354c64ec120d07c27716bae06",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-matters-restrict-desktop-light": {
       "path": "review/settings-matters-restrict-desktop-light.png",
-      "sha256": "98107ece7c24f39ac74a9c13a9a80e9f4ca9dcad8d9303d6ca9019896c2ecd6a",
+      "sha256": "3e7b8ef396de545b7f58cd8b43eecc9c44d4d5e4f50a7ecdb0a33e0a1646c6f7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4231,21 +4231,21 @@
     },
     "matter-documents-empty-desktop-light": {
       "path": "review/matter-documents-empty-desktop-light.png",
-      "sha256": "9e6d7957139ec5e14914855567d58c00e2fe19962e732eae961419f7f1824efd",
+      "sha256": "ac227fc7b0cf1216a0921da59e131edad3da22c19f32ccc35fd110be74e2e779",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-empty-desktop-dark": {
       "path": "review/matter-documents-empty-desktop-dark.png",
-      "sha256": "03ff56deba6b1fafec22836c05e7aa995a1d4921bf794d181082258300163f22",
+      "sha256": "55cd11b38bad1debbf28d2693e97a43f72087d202ddc68ea5c764e1f8fb0625f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-empty-mobile-light": {
       "path": "review/matter-documents-empty-mobile-light.png",
-      "sha256": "b1b67a2552db0733832df9696b19bfce8fcca48ee691c115958d51aee60661b9",
+      "sha256": "dbb1e842b59c3c4890c5879552c7daf5c4bd11edf654ac6feed58ae9657013b1",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -4259,42 +4259,42 @@
     },
     "matter-documents-processing-desktop-light": {
       "path": "review/matter-documents-processing-desktop-light.png",
-      "sha256": "585db518b833379157870e7de81b1a557a40bffd491981c455a9c562fb4cd8de",
+      "sha256": "9f589b31b9ffe2a79f8bd88c3900cf4435eaab69cddab8c4d78a873cc885a254",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-processing-desktop-dark": {
       "path": "review/matter-documents-processing-desktop-dark.png",
-      "sha256": "c12768164d57da90e25d360d3c7c07419ace553b884895b29533f314b0baff85",
+      "sha256": "efe6f38e3196ac7dcd1286ba050e6b1fd6f5434e25a2723bd2c6a062641c1845",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-processing-mobile-light": {
       "path": "review/matter-documents-processing-mobile-light.png",
-      "sha256": "b1b67a2552db0733832df9696b19bfce8fcca48ee691c115958d51aee60661b9",
+      "sha256": "dbb1e842b59c3c4890c5879552c7daf5c4bd11edf654ac6feed58ae9657013b1",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-processing-mobile-dark": {
       "path": "review/matter-documents-processing-mobile-dark.png",
-      "sha256": "c195b6de3f976f5ec1af175756a19ffeb15ec4e3a75d7869f5f7840d89a77b56",
+      "sha256": "c7fe93c5775e556a18ce2d610191d036d20246143319a3e1c393076b1e43099d",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-ready-desktop-light": {
       "path": "review/matter-documents-ready-desktop-light.png",
-      "sha256": "77de983ee55cd0db848c193e600f1670613528c8704754a0d5ad3ca4853bf764",
+      "sha256": "03bf301e0db3b414d4f7c10b63677329265515d18d83225aeae226a5c6b6e24b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-ready-desktop-dark": {
       "path": "review/matter-documents-ready-desktop-dark.png",
-      "sha256": "b16777dec175801f092603fece166bd2847cde44f1bea3e84034997486bb4f50",
+      "sha256": "2c9510b3de380bdd986ef10459f8f14e8ada843cb6ecbdcf154b519b52cc7f38",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4308,21 +4308,21 @@
     },
     "matter-documents-ready-mobile-dark": {
       "path": "review/matter-documents-ready-mobile-dark.png",
-      "sha256": "c195b6de3f976f5ec1af175756a19ffeb15ec4e3a75d7869f5f7840d89a77b56",
+      "sha256": "c7fe93c5775e556a18ce2d610191d036d20246143319a3e1c393076b1e43099d",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-empty-desktop-light": {
       "path": "review/document-upload-empty-desktop-light.png",
-      "sha256": "3384c639773b2684a2430565dadc9da99273808571ff636bcaa513be748ab7d6",
+      "sha256": "acbb88dcdbf6559bc5ea93c16328df0b04ee3d1774de11a13e21b2ae13b18669",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-empty-desktop-dark": {
       "path": "review/document-upload-empty-desktop-dark.png",
-      "sha256": "87219ac928985d641b1feb60c52e0747ad85b7fd758d4fd71823826978ffea01",
+      "sha256": "768fae489b389f3af3ed19691793c93bd156becd493c40e2f54c9259468a8c46",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4343,14 +4343,14 @@
     },
     "document-pdf-viewer-desktop-light": {
       "path": "review/document-pdf-viewer-desktop-light.png",
-      "sha256": "21469ab5565b4b8c2aa88c8e55d2fafdcf4d4631dd6f3792027ba23850d9f516",
+      "sha256": "11e4238229a6f455ef5590d32e0b8618466798e9ae02ad314ed6e8c931316eb8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-viewer-desktop-dark": {
       "path": "review/document-pdf-viewer-desktop-dark.png",
-      "sha256": "04a338051e21f22459b9de486d8a1ef20aa5a3dadc31c731191615b7aaafb833",
+      "sha256": "8f9e74940810ca01f56b7b171634e46b6eef714f64a9a1551547e7c80229d455",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4371,14 +4371,14 @@
     },
     "document-pdf-low-text-desktop-light": {
       "path": "review/document-pdf-low-text-desktop-light.png",
-      "sha256": "3f0d07b8ca5898c612814afa07ddbdb92fc28536680ac9d914e8fdddd4003f5d",
+      "sha256": "3dca921cb4ba25d4f1814ab7271dde0b15d53db7db89198d396e03dff5772132",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-low-text-desktop-dark": {
       "path": "review/document-pdf-low-text-desktop-dark.png",
-      "sha256": "4f254fe1fd34e8804e6f87a09fa68300bad422f34a76116ca307918d8710be66",
+      "sha256": "cf0ea2b520b411e46c175c3c43a2e1e3cb31644bf086aa58a2eb6ad89f97c0b2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4399,14 +4399,14 @@
     },
     "document-docx-preview-unavailable-desktop-light": {
       "path": "review/document-docx-preview-unavailable-desktop-light.png",
-      "sha256": "01ae257c3ba9047c2143b5b9aefc817505bc2a21a51d92fe5b234dc8adc27871",
+      "sha256": "b78db4fcefa215f5b281d2cd601a8a1abb38ce2e4618f76803596433bdeca62a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-unavailable-desktop-dark": {
       "path": "review/document-docx-preview-unavailable-desktop-dark.png",
-      "sha256": "017c5abaebb1636c2a1576f35e10922a4de22da0a9d8a853286495601d5b4ef2",
+      "sha256": "6e3e9b3b96649326a6a049a237753ca87cda189948d830689d0e98029cbfcaa6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4427,14 +4427,14 @@
     },
     "document-versions-desktop-light": {
       "path": "review/document-versions-desktop-light.png",
-      "sha256": "e3d811a071a94cc759bc9e40b717a52ef30b5c9561b5fe7acd6aa36737e7a7de",
+      "sha256": "8198b0378cd47d220e9fc0c6a1fef23f30908761c5fc71a1b63a8e255f9502c2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-versions-desktop-dark": {
       "path": "review/document-versions-desktop-dark.png",
-      "sha256": "c6e94ee1248b9f0dc18ac2a927acc660298ec6439aa3fa7ff6bdca74cf2fe132",
+      "sha256": "2d9ecf39100c1aa5d707b26a5513a39bc513cbf574028ee4e9b4a3153778ec53",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4455,14 +4455,14 @@
     },
     "document-not-found-desktop-light": {
       "path": "review/document-not-found-desktop-light.png",
-      "sha256": "a90d4eaeca10ee305e9fff5a7f0c6a6241c9e031b1d8ce7799da31648060c348",
+      "sha256": "e53abe0c029478daa758b6e44b4d938817312a913ddb6be2df9526624b16bee2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-not-found-desktop-dark": {
       "path": "review/document-not-found-desktop-dark.png",
-      "sha256": "b3930f6703f0c9953df40011662b08cba830819958b8dcd10ee8bd6b0ff4e60c",
+      "sha256": "c5f2694073dcaa8d76ba2f195a2908d49a340ccc4315e802143edbc539759533",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4483,70 +4483,70 @@
     },
     "document-delete-desktop-light": {
       "path": "review/document-delete-desktop-light.png",
-      "sha256": "722e350eebfc7672d43542fdafd9ef708c77772b5db51a660957b814ec63a04f",
+      "sha256": "a974c128bd7e98752a3c7acb78d755c157adef13da4d808c9d641740fb954f09",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-delete-desktop-dark": {
       "path": "review/document-delete-desktop-dark.png",
-      "sha256": "6d69f2d7b24fb53268f7981ed0d88eae696144d6b4a4bd5c3ea3ed57b38e7619",
+      "sha256": "66fffc90632e20369523a1cfe939ff225823216071f41a65cd2a7f012ceff342",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-delete-mobile-light": {
       "path": "review/document-delete-mobile-light.png",
-      "sha256": "08fd9c80b7a4d8d9eceae86f97b4d0b5b9e0aa24d73767cfda523b1b4ed12e00",
+      "sha256": "793acfc0db6e073be2aec155903d56a7567648b6a6a1356918126aef4fe3b2c5",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-delete-mobile-dark": {
       "path": "review/document-delete-mobile-dark.png",
-      "sha256": "9acbf3983e4b645f08b492380490a7e56be758d8a5cb7ecf15abc6dfa61d3fdf",
+      "sha256": "a7b972c8848f3f657eeaf21c3b63c0cce4ccf541aa261e1bdccb65545a43e9eb",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-viewer-desktop-light": {
       "path": "review/matter-documents-viewer-desktop-light.png",
-      "sha256": "5bff18fd1a4eaa6da69ff55e9fe3cc765e3facb4588ba0e16a2e379afda1912d",
+      "sha256": "8ebbab9c761d542ab38b0c90bf4d0f4023aa512fd84a89f264a018dd274aa0ca",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-viewer-desktop-dark": {
       "path": "review/matter-documents-viewer-desktop-dark.png",
-      "sha256": "e452ab0f5c5d3049f8d09c8830acd2604ec6b259e0653ecfb35496a2cb9a1452",
+      "sha256": "2646f27ca8598901862f2725c4d5b34e2eb2a728c0ef53689d05864a05681582",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-viewer-mobile-light": {
       "path": "review/matter-documents-viewer-mobile-light.png",
-      "sha256": "c903b1c46b3ada8fd6258f12ed148e59453caf1a9260a0b340f4895e2ec77074",
+      "sha256": "4d1284aa52bc64c074cf559680def144cbfa7c739d0a86679ff644d68db6f5cb",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-viewer-mobile-dark": {
       "path": "review/matter-documents-viewer-mobile-dark.png",
-      "sha256": "349d5818bc68a17ebcd646002517644b223cd83fa6985717c06ba9cf3325798d",
+      "sha256": "b128d62706efd7f86664b9d52b9d2523dd8ef65b1a2a37fe15bd3a6241b3f9db",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-upload-duplicate-desktop-light": {
       "path": "review/document-upload-duplicate-desktop-light.png",
-      "sha256": "572841baea4a97f4fd6aa5e3eeec084c8b978b2c1119a9529e9f2b90a816e926",
+      "sha256": "d527dcc89d524787b634ab62d8bef5edaa8fd5cecb79c7d05210058ab3d83e8b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-duplicate-desktop-dark": {
       "path": "review/document-upload-duplicate-desktop-dark.png",
-      "sha256": "70579c1ce53227a2f1129d24c4c7ea64e4522a8291775d154220baed918a5ba7",
+      "sha256": "fbffdd36b29b4207cdde48e9b1aa70e9b79bc1397f7435de0f7d67ba1a9e2424",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4567,14 +4567,14 @@
     },
     "document-upload-refusals-desktop-light": {
       "path": "review/document-upload-refusals-desktop-light.png",
-      "sha256": "66d8e55b90280be4a5e9bddc18d43c19011c75a15f3c5bc1922f2d4b78d9f006",
+      "sha256": "df1f232aedb6e79152645f8088f56839c0604aa092910dd6a1c1a74cab0a24f8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-refusals-desktop-dark": {
       "path": "review/document-upload-refusals-desktop-dark.png",
-      "sha256": "f363cd429e90e65c25c645309ebd3c97e05c3d2e70fccc9a53770edb6680da83",
+      "sha256": "8545e727796aba48c89c472f8a1f6de5cfd6dc9c62d503f31d00d6d620a6a093",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4595,14 +4595,14 @@
     },
     "document-upload-progress-desktop-light": {
       "path": "review/document-upload-progress-desktop-light.png",
-      "sha256": "a511b8264ccbe7581dbfc34baf70d0b755ae8106a91740746627c2d6725d30cb",
+      "sha256": "5c244477ae6e6904cb3bb0ae6da12a04cb609dd4ab86f13c5689e7552248886d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-upload-progress-desktop-dark": {
       "path": "review/document-upload-progress-desktop-dark.png",
-      "sha256": "c14f1d23b8e31a6c0541516e0df0389183d8be22fa72417d9c82d50595e48abb",
+      "sha256": "e6b3ce43934559a31f102546b477f9a480289065736ab9633b9cafe1bbff74a9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4623,14 +4623,14 @@
     },
     "document-docx-preview-desktop-dark": {
       "path": "review/document-docx-preview-desktop-dark.png",
-      "sha256": "ab8ce46652e9c41924105ba0fe2a92ca19ebcf570956ef11499ad2de54159cb4",
+      "sha256": "93278323012cc9c5957f0d12179d53dc5841f008f10e6ce105c3b6085d09a5c5",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-docx-preview-desktop-light": {
       "path": "review/document-docx-preview-desktop-light.png",
-      "sha256": "4227173b42ba7979a357a6a0b34e313dc5e8602a45711d853a4bb1aa080cedf4",
+      "sha256": "dc96ea56c786d22bd3759d5aeba21547a5cc925c693d735eb4701d573536127d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4651,14 +4651,14 @@
     },
     "document-image-viewer-desktop-dark": {
       "path": "review/document-image-viewer-desktop-dark.png",
-      "sha256": "1d348d65f512aea29fa30bc9c2588d615b4a3bd3d7f8824faa3473eef709fcf3",
+      "sha256": "ec4d48097c1b2bdde8170dca31dca30dd4a61b35accc1f3fdbdf3fbb2c971e65",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-image-viewer-desktop-light": {
       "path": "review/document-image-viewer-desktop-light.png",
-      "sha256": "24a3467b7ed6d7f936f25a5757bb9e26f943ded4842a088dc2e7cdc948ce0c33",
+      "sha256": "1c70e936546ed05e409789ba80f2b65608b18dade321a9a992b6e00cc482ce9f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4679,14 +4679,14 @@
     },
     "document-pdf-ocr-low-confidence-desktop-dark": {
       "path": "review/document-pdf-ocr-low-confidence-desktop-dark.png",
-      "sha256": "0a2350a9be32de99107ba8cdaf7ec45c1b058ff70104ee41f025815f5d220db8",
+      "sha256": "e8787c04b46054e27fdee6b168e69edb1e017ac87296b205313ecd811763793d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-ocr-low-confidence-desktop-light": {
       "path": "review/document-pdf-ocr-low-confidence-desktop-light.png",
-      "sha256": "c70c2ac18ecb8ee3558049e02c178d5adc814e24a1815e074d6245df5173a3b4",
+      "sha256": "c5c3f8a2f5c74295b533b19ce666f5d1b30306699b89b4089e9cf35f5a87cda3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4707,14 +4707,14 @@
     },
     "document-pdf-ocr-running-desktop-dark": {
       "path": "review/document-pdf-ocr-running-desktop-dark.png",
-      "sha256": "4d617b21c51523d9fccc3f7e87d60c47b908bea9c937d04647ae32cc27b02cd0",
+      "sha256": "fa91b08cf56d6d3c7ac21992f655b5d3cc10c0784a5b69f4f79ca6b0f13e14df",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-pdf-ocr-running-desktop-light": {
       "path": "review/document-pdf-ocr-running-desktop-light.png",
-      "sha256": "82f282f13f7be15ab64879e28a17a353e78a474a047c77cefb0fc2766877de30",
+      "sha256": "2cc097b8efca7117629d99705127b5834d6aa3c991da0ea980751c41df34bb7e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4735,14 +4735,14 @@
     },
     "document-preview-preparing-desktop-dark": {
       "path": "review/document-preview-preparing-desktop-dark.png",
-      "sha256": "404c42aab995b1382b20de2484c49a84316abf91ceeac6afdbf5a58583ef9aea",
+      "sha256": "d166375cbae55d770edbcac1d7f3a293193685e2915f2b86b653ba02161ca349",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-preview-preparing-desktop-light": {
       "path": "review/document-preview-preparing-desktop-light.png",
-      "sha256": "69faa522f69ca1b25ca4a51f9e6641cafa0385c9c8d35019f2f7bf0d68926f77",
+      "sha256": "a45cf919b3a90a00d91ce0826187e162d43986566592e297c9c431735cefd83f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -4763,28 +4763,476 @@
     },
     "matter-documents-ocr-desktop-dark": {
       "path": "review/matter-documents-ocr-desktop-dark.png",
-      "sha256": "b754db3944d018a275b45d79721b262491cfaee74e5b8b3df4138c02bee15b95",
+      "sha256": "67a0ea08199ed5a1d8a9b0681a65fd0119fffc079c0b0ad15519e8cd3ff61af2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-ocr-desktop-light": {
       "path": "review/matter-documents-ocr-desktop-light.png",
-      "sha256": "938a1ebba93d89c805bee6b3bfdf075e6ece69f34a125f68b88237d85fd63c35",
+      "sha256": "cebd7392045f454e651c756ab7ce7bcc20f3af0fe4ce18f951238f411bb84544",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "matter-documents-ocr-mobile-dark": {
       "path": "review/matter-documents-ocr-mobile-dark.png",
-      "sha256": "eeb7555d8a53cfc68edbfa9750502690d359d320a658d7fd8c9aaa4c8d6a5b57",
+      "sha256": "01f38157ac66ce937a7e589a5b6f7dbe2d917761c22468b3691b984a3da96644",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "matter-documents-ocr-mobile-light": {
       "path": "review/matter-documents-ocr-mobile-light.png",
-      "sha256": "cbbb2a255f9e420bfd58a597be41e355443e7fd7cfa193924be357b1acb35af2",
+      "sha256": "a28e8085dbf7a951e3650e42e8fefa66ce0d06aaf31665441a48e58d6419f16f",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-bulk-selected-desktop-dark": {
+      "path": "review/library-bulk-selected-desktop-dark.png",
+      "sha256": "3f82795b88f1ef71e672965c07b5cd556d25d1545524c6abf74b021b60e9102c",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-bulk-selected-desktop-light": {
+      "path": "review/library-bulk-selected-desktop-light.png",
+      "sha256": "6b045b44a6e2df68e6dcabd8f7422edce7828f5899e6b293a8ced1cd974a4f02",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-bulk-selected-mobile-dark": {
+      "path": "review/library-bulk-selected-mobile-dark.png",
+      "sha256": "a3cbfbbc0ca608abea702e66a7a136135b5c82033ba620958daa7299fd666e03",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-bulk-selected-mobile-light": {
+      "path": "review/library-bulk-selected-mobile-light.png",
+      "sha256": "e448c2f26f3dbbbbb36031fae859d9bf9f92ea4e2d4b8c2c1c2f48f4d2baf822",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-copy-matter-desktop-dark": {
+      "path": "review/library-copy-matter-desktop-dark.png",
+      "sha256": "b0a9614265a2a803f765dce5d15ec84c5feb136b31db69f3bb7716a5845d1d85",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-copy-matter-desktop-light": {
+      "path": "review/library-copy-matter-desktop-light.png",
+      "sha256": "09ba6e7f215b09011fccbc44d16910f058e0c43b31a1234db8d857c81ea352f2",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-copy-matter-mobile-dark": {
+      "path": "review/library-copy-matter-mobile-dark.png",
+      "sha256": "e84de27ee718ad0fcb88954ef08a00e3f1de8ef3537d49210f419fcb0a29b83e",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-copy-matter-mobile-light": {
+      "path": "review/library-copy-matter-mobile-light.png",
+      "sha256": "238041eaede36813ce4aafe24521c2d2fa40269ba145ef970b461aa79b783f66",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-depth-refused-desktop-dark": {
+      "path": "review/library-depth-refused-desktop-dark.png",
+      "sha256": "ca0d21c1bf2abcea132ae103e428d7a6ed443395ec7f2a3e6e55b9f08c65fdc5",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-depth-refused-desktop-light": {
+      "path": "review/library-depth-refused-desktop-light.png",
+      "sha256": "1eec730188ed8e272f77d05d66b8652f7df2cedd2c6d986f6fe8c19604cf89ba",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-depth-refused-mobile-dark": {
+      "path": "review/library-depth-refused-mobile-dark.png",
+      "sha256": "d3e0a9fea561312eb22d1c16473d79623efabe2c82f0062c13c0976b3e4d6711",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-depth-refused-mobile-light": {
+      "path": "review/library-depth-refused-mobile-light.png",
+      "sha256": "7a05e39bdd310c22c8b1dc5ba10b6df97f5e2c2a5b90ae3a1d0f515b1a97d440",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-drag-desktop-dark": {
+      "path": "review/library-drag-desktop-dark.png",
+      "sha256": "d7d3ff60aa87b42be1b83168b52c3bc1e419e8bbd0096f3b9879926fcae55c09",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-drag-desktop-light": {
+      "path": "review/library-drag-desktop-light.png",
+      "sha256": "aa411c123df74752634d9362e29f605550b6c5a39e03a78d83ee20424b0b8fd1",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-drag-mobile-dark": {
+      "path": "review/library-drag-mobile-dark.png",
+      "sha256": "ef1cb6e21478ec47a66aaf5f5864df1a5b425eaa10411761e3e8dcc309bfe2b2",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-drag-mobile-light": {
+      "path": "review/library-drag-mobile-light.png",
+      "sha256": "2d0e3cea279a810fb417f7ecfd14e675bfd768172c3bf51af73a2f61ef6497fd",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-files-desktop-dark": {
+      "path": "review/library-files-desktop-dark.png",
+      "sha256": "f3606176cf443ec6100b83eacf08428f1b63200973d0c00738967875c4b2339a",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-files-desktop-light": {
+      "path": "review/library-files-desktop-light.png",
+      "sha256": "464d7f44915062a0ebfca712849be9766759a97c21291b7cbb50d8276b2a16f1",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-files-mobile-dark": {
+      "path": "review/library-files-mobile-dark.png",
+      "sha256": "b8c96d0fc56ed6728eb0d668c019bd09981a5abe6c78555ef1017a8e121c8ea9",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-files-mobile-light": {
+      "path": "review/library-files-mobile-light.png",
+      "sha256": "afb6062403d8e4819fe32910deb96ed4fb81411831f438a8da424802a339a727",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-firm-files-desktop-dark": {
+      "path": "review/library-firm-files-desktop-dark.png",
+      "sha256": "5282290bab939e42471153434e9e49abf7eba5a88725fb26fdcacde7a5ae5217",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-firm-files-desktop-light": {
+      "path": "review/library-firm-files-desktop-light.png",
+      "sha256": "60d6774196342f680288a97d28ac28d679f02fb3e485ccd217897ee3618c250e",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-firm-files-mobile-dark": {
+      "path": "review/library-firm-files-mobile-dark.png",
+      "sha256": "eb46414ecdebe1cd9d6ae1d32f0d1eb05bb62526eb5e4eb4c9107907e04eb95f",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-firm-files-mobile-light": {
+      "path": "review/library-firm-files-mobile-light.png",
+      "sha256": "5b542afa916212aa3a33dfbb934d59aedc1e3b0b42d32a2fcff529c854c14d8b",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-create-desktop-dark": {
+      "path": "review/library-folder-create-desktop-dark.png",
+      "sha256": "f1d0cf7e60535645d6c3fd37de1d39c8f8993e9c5ff2df7cc9011a0524e73630",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-create-desktop-light": {
+      "path": "review/library-folder-create-desktop-light.png",
+      "sha256": "56f2f43b15024cbce59c87f68e7081aae73e4da8356330209ddba2229b44bb6b",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-create-mobile-dark": {
+      "path": "review/library-folder-create-mobile-dark.png",
+      "sha256": "b08b5feda071d8fc752c4c081f926934a1223be56762eb2a2e6051e28472e249",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-create-mobile-light": {
+      "path": "review/library-folder-create-mobile-light.png",
+      "sha256": "544ebda5334c35d1d863b19016c87dd909eaf819d1287b67e1c068a6a0a0fbef",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-delete-desktop-dark": {
+      "path": "review/library-folder-delete-desktop-dark.png",
+      "sha256": "af9142878bedf70890a23b97fff9644572913dc74183d1a55b47826cf4872227",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-delete-desktop-light": {
+      "path": "review/library-folder-delete-desktop-light.png",
+      "sha256": "b5d6b2a5d237243a4ef524169df424f2205097e448a573cd5c577b14f303d928",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-delete-mobile-dark": {
+      "path": "review/library-folder-delete-mobile-dark.png",
+      "sha256": "648054b42e44ca85c751e654dfc1430fc4b4c7ede730b66d13cfe32947d16e1a",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-delete-mobile-light": {
+      "path": "review/library-folder-delete-mobile-light.png",
+      "sha256": "bac6b4c62066f7c5921a89154da389985593caa600be8a734ea54787b0935ba6",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-desktop-dark": {
+      "path": "review/library-folder-desktop-dark.png",
+      "sha256": "0ccc6f92c9985f73146e952cd23a7867ca006ed0b8e657d88729045c965745a1",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-desktop-light": {
+      "path": "review/library-folder-desktop-light.png",
+      "sha256": "a72d105d826aa1e5bde83b21c880c14a36d039fd2a8c24e08887a10787ff4c3e",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-empty-desktop-dark": {
+      "path": "review/library-folder-empty-desktop-dark.png",
+      "sha256": "06b25998a1123b430d21dc48eca667411fa41f55d57bb8be865c0f2ef722b977",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-empty-desktop-light": {
+      "path": "review/library-folder-empty-desktop-light.png",
+      "sha256": "f632b7cf0ce07260da284c7b5c05852b95a3447818e2a571bdb9d3f6a901d91d",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-empty-mobile-dark": {
+      "path": "review/library-folder-empty-mobile-dark.png",
+      "sha256": "0866867a277a7a0682c9351a7c737795186ede09b5850a6af9f0d084b8c4e66d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-empty-mobile-light": {
+      "path": "review/library-folder-empty-mobile-light.png",
+      "sha256": "f47941cf428549d6d589af02d340e7b7c8380ae3d77eccca552e6353740268dd",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-mobile-dark": {
+      "path": "review/library-folder-mobile-dark.png",
+      "sha256": "0aa8ebdd33c65da7426c7d5986f654f52dbd196a61477425de34318f8c52ec2a",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-mobile-light": {
+      "path": "review/library-folder-mobile-light.png",
+      "sha256": "8384fd26a92035f8e1239cf8b65fdb6233c0f6d930b5be3abc7879e608a5089c",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-rename-desktop-dark": {
+      "path": "review/library-folder-rename-desktop-dark.png",
+      "sha256": "00e127306fe4170b7ff7bfe5d89453fcdb47c44ae5f14a9c4d1bf3c0291d46c0",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-rename-desktop-light": {
+      "path": "review/library-folder-rename-desktop-light.png",
+      "sha256": "e9512aae6f64a7ec8888bf64e0dd888b473851f595b23a494f075e2d2cfb6bfc",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-rename-mobile-dark": {
+      "path": "review/library-folder-rename-mobile-dark.png",
+      "sha256": "c0466998a282624b0f0049cdb269946fa6b6f95b2f05f23ef756cfd9469495c2",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-folder-rename-mobile-light": {
+      "path": "review/library-folder-rename-mobile-light.png",
+      "sha256": "40c68edd2fb22f99ef6fc8df1f9a9298f02ff83dcd3b2311dec136999d23f7c2",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-move-dialog-desktop-dark": {
+      "path": "review/library-move-dialog-desktop-dark.png",
+      "sha256": "d2dc2c9808e6c056e4f3e7b7bd7d1de48fc1f25e84f3ccabe9c424ea2e45cb31",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-move-dialog-desktop-light": {
+      "path": "review/library-move-dialog-desktop-light.png",
+      "sha256": "ce764d593bfac3c09b77327f0bbf83743d01952ee7527c72a53c8985c27961c6",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-move-dialog-mobile-dark": {
+      "path": "review/library-move-dialog-mobile-dark.png",
+      "sha256": "6d5503beda16926aca1f5f53201d8e8a8edc56690aabb73487e82d5822045516",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-move-dialog-mobile-light": {
+      "path": "review/library-move-dialog-mobile-light.png",
+      "sha256": "b67d2a0dea41de127956933b207d4c95339b9b8018d8b8db2daee9f3b4c5594b",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-presets-desktop-dark": {
+      "path": "review/library-presets-desktop-dark.png",
+      "sha256": "06e12e795729d243703daf9a40544d8b4cd52b68a64896a4bf9c6ee37954c93f",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-presets-desktop-light": {
+      "path": "review/library-presets-desktop-light.png",
+      "sha256": "1063470fa9b33b699d81ebaaddbe2b78c96b4a97448e626ed4f1e8b1bfec028c",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-presets-mobile-dark": {
+      "path": "review/library-presets-mobile-dark.png",
+      "sha256": "15a3e161a3758d85a173d2d342a3fc7b45f5a1330fb4e299b54c078b2d233296",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-presets-mobile-light": {
+      "path": "review/library-presets-mobile-light.png",
+      "sha256": "68fa2b576c23813da720422c58853bc996f7da2ab2f22aaec4e7b81125ebea28",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-search-desktop-dark": {
+      "path": "review/library-search-desktop-dark.png",
+      "sha256": "d698d081c8d5ce44c86c423c5a537931978ad127d26b0a325019e85ef6a695ec",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-search-desktop-light": {
+      "path": "review/library-search-desktop-light.png",
+      "sha256": "4f30b50aacb83cfde708d26ba4a8eb69d4e695afe13c816753b023ace76bb005",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-search-mobile-dark": {
+      "path": "review/library-search-mobile-dark.png",
+      "sha256": "2c72ad2d6f04116911ad3f092846536441a84a3a7e45e6502509127b8b61ef29",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-search-mobile-light": {
+      "path": "review/library-search-mobile-light.png",
+      "sha256": "2af7a5e0b0a229f67f6bc801faba9ecf59e76bff8329d83561ec8c00c78b4ba5",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-templates-desktop-dark": {
+      "path": "review/library-templates-desktop-dark.png",
+      "sha256": "fd6d887d3fb7b9797941fe570ea18a85447b591af360e2159bb4f34dc10785aa",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-templates-desktop-light": {
+      "path": "review/library-templates-desktop-light.png",
+      "sha256": "d4291491bf2996134f3d426211e768dc8250017b98e312e00e727e4f33873ab1",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "library-templates-mobile-dark": {
+      "path": "review/library-templates-mobile-dark.png",
+      "sha256": "5d9eb1dcf2d454ae2289d6a4b65637786bbceb5dd99f7aac8e5467ed9a64261d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "library-templates-mobile-light": {
+      "path": "review/library-templates-mobile-light.png",
+      "sha256": "ff819f3187938bce42bcfda517b4cc66da931055fcf56aa75e59308177a5dc9d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-folders-desktop-dark": {
+      "path": "review/matter-documents-folders-desktop-dark.png",
+      "sha256": "2f08d9737a8b0eea6a4fd06bd85aa1883696bde539cc6fd424dec727c02b8ffb",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-folders-desktop-light": {
+      "path": "review/matter-documents-folders-desktop-light.png",
+      "sha256": "369a5601a9ed3c718f54beed5ed7786bbd4f85be8c562134d3f7d42ff347c97d",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-folders-mobile-dark": {
+      "path": "review/matter-documents-folders-mobile-dark.png",
+      "sha256": "593a18ef351ddffdf1501610512915d71e8625051720dcad2bc72ff053eaab8d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "matter-documents-folders-mobile-light": {
+      "path": "review/matter-documents-folders-mobile-light.png",
+      "sha256": "9923ca21eaed01668f86ca677ecd248e7820840cae2f22efed140259ec516182",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -5774,6 +6222,337 @@
         "matter-personal-mobile-light",
         "matter-viewer-desktop-dark",
         "matter-viewer-desktop-light"
+      ]
+    },
+    {
+      "reference": "F7.2 stop (d) adjudication — owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
+      "date": "2026-12-09",
+      "sourceSha": "6d82eeab59989f0bcdebb4358e92fb065dfcc84e",
+      "viewIds": [
+        "chat-answer-actions-desktop-dark",
+        "chat-answer-actions-desktop-light",
+        "chat-approval-approved-desktop-dark",
+        "chat-approval-approved-desktop-light",
+        "chat-approval-desktop-dark",
+        "chat-approval-desktop-light",
+        "chat-approval-expired-desktop-dark",
+        "chat-approval-expired-desktop-light",
+        "chat-approval-rejected-desktop-dark",
+        "chat-approval-rejected-desktop-light",
+        "chat-branch-desktop-dark",
+        "chat-branch-desktop-light",
+        "chat-composer-running-desktop-dark",
+        "chat-composer-running-desktop-light",
+        "chat-copied-desktop-dark",
+        "chat-copied-desktop-light",
+        "chat-copy-failed-desktop-dark",
+        "chat-copy-failed-desktop-light",
+        "chat-deep-thinking-desktop-dark",
+        "chat-deep-thinking-desktop-light",
+        "chat-delete-desktop-dark",
+        "chat-delete-desktop-light",
+        "chat-edit-desktop-dark",
+        "chat-edit-desktop-light",
+        "chat-error-desktop-dark",
+        "chat-error-desktop-light",
+        "chat-feedback-desktop-dark",
+        "chat-feedback-desktop-light",
+        "chat-floating-menu-desktop-dark",
+        "chat-floating-menu-desktop-light",
+        "chat-new-desktop-dark",
+        "chat-new-desktop-light",
+        "chat-question-answered-desktop-dark",
+        "chat-question-answered-desktop-light",
+        "chat-question-desktop-dark",
+        "chat-question-desktop-light",
+        "chat-question-dismissed-desktop-dark",
+        "chat-question-dismissed-desktop-light",
+        "chat-question-multi-desktop-dark",
+        "chat-question-multi-desktop-light",
+        "chat-question-select-desktop-dark",
+        "chat-question-select-desktop-light",
+        "chat-question-text-desktop-dark",
+        "chat-question-text-desktop-light",
+        "chat-reasoning-collapsed-desktop-dark",
+        "chat-reasoning-collapsed-desktop-light",
+        "chat-reasoning-open-desktop-dark",
+        "chat-reasoning-open-desktop-light",
+        "chat-reconnecting-desktop-dark",
+        "chat-reconnecting-desktop-light",
+        "chat-rename-desktop-dark",
+        "chat-rename-desktop-light",
+        "chat-share-desktop-dark",
+        "chat-share-desktop-light",
+        "chat-shared-readonly-desktop-dark",
+        "chat-shared-readonly-desktop-light",
+        "chat-starter-pill-desktop-dark",
+        "chat-starter-pill-desktop-light",
+        "chat-stopped-desktop-dark",
+        "chat-stopped-desktop-light",
+        "chat-streaming-scroll-desktop-dark",
+        "chat-streaming-scroll-desktop-light",
+        "chat-thread-loading-desktop-dark",
+        "chat-thread-loading-desktop-light",
+        "chat-tool-activity-desktop-dark",
+        "chat-tool-activity-desktop-light",
+        "chat-tool-expanded-desktop-dark",
+        "chat-tool-expanded-desktop-light",
+        "chat-tool-failed-desktop-dark",
+        "chat-tool-failed-desktop-light",
+        "chat-tool-running-desktop-dark",
+        "chat-tool-running-desktop-light",
+        "chats-empty-desktop-dark",
+        "chats-empty-desktop-light",
+        "chats-history-desktop-dark",
+        "chats-history-desktop-light",
+        "chats-load-failed-desktop-dark",
+        "chats-load-failed-desktop-light",
+        "chats-loading-desktop-dark",
+        "chats-loading-desktop-light",
+        "chats-no-results-desktop-dark",
+        "chats-no-results-desktop-light",
+        "chats-search-desktop-dark",
+        "chats-search-desktop-light",
+        "chats-shared-desktop-dark",
+        "chats-shared-desktop-light",
+        "chats-waiting-desktop-dark",
+        "chats-waiting-desktop-light",
+        "document-delete-desktop-dark",
+        "document-delete-desktop-light",
+        "document-delete-mobile-dark",
+        "document-delete-mobile-light",
+        "document-docx-preview-desktop-dark",
+        "document-docx-preview-desktop-light",
+        "document-docx-preview-unavailable-desktop-dark",
+        "document-docx-preview-unavailable-desktop-light",
+        "document-image-viewer-desktop-dark",
+        "document-image-viewer-desktop-light",
+        "document-not-found-desktop-dark",
+        "document-not-found-desktop-light",
+        "document-pdf-low-text-desktop-dark",
+        "document-pdf-low-text-desktop-light",
+        "document-pdf-ocr-low-confidence-desktop-dark",
+        "document-pdf-ocr-low-confidence-desktop-light",
+        "document-pdf-ocr-running-desktop-dark",
+        "document-pdf-ocr-running-desktop-light",
+        "document-pdf-viewer-desktop-dark",
+        "document-pdf-viewer-desktop-light",
+        "document-preview-preparing-desktop-dark",
+        "document-preview-preparing-desktop-light",
+        "document-upload-duplicate-desktop-dark",
+        "document-upload-duplicate-desktop-light",
+        "document-upload-empty-desktop-dark",
+        "document-upload-empty-desktop-light",
+        "document-upload-progress-desktop-dark",
+        "document-upload-progress-desktop-light",
+        "document-upload-refusals-desktop-dark",
+        "document-upload-refusals-desktop-light",
+        "document-versions-desktop-dark",
+        "document-versions-desktop-light",
+        "indicator-finished-desktop-dark",
+        "indicator-finished-desktop-light",
+        "library-bulk-selected-desktop-dark",
+        "library-bulk-selected-desktop-light",
+        "library-bulk-selected-mobile-dark",
+        "library-bulk-selected-mobile-light",
+        "library-copy-matter-desktop-dark",
+        "library-copy-matter-desktop-light",
+        "library-copy-matter-mobile-dark",
+        "library-copy-matter-mobile-light",
+        "library-depth-refused-desktop-dark",
+        "library-depth-refused-desktop-light",
+        "library-depth-refused-mobile-dark",
+        "library-depth-refused-mobile-light",
+        "library-drag-desktop-dark",
+        "library-drag-desktop-light",
+        "library-drag-mobile-dark",
+        "library-drag-mobile-light",
+        "library-files-desktop-dark",
+        "library-files-desktop-light",
+        "library-files-mobile-dark",
+        "library-files-mobile-light",
+        "library-firm-files-desktop-dark",
+        "library-firm-files-desktop-light",
+        "library-firm-files-mobile-dark",
+        "library-firm-files-mobile-light",
+        "library-folder-create-desktop-dark",
+        "library-folder-create-desktop-light",
+        "library-folder-create-mobile-dark",
+        "library-folder-create-mobile-light",
+        "library-folder-delete-desktop-dark",
+        "library-folder-delete-desktop-light",
+        "library-folder-delete-mobile-dark",
+        "library-folder-delete-mobile-light",
+        "library-folder-desktop-dark",
+        "library-folder-desktop-light",
+        "library-folder-empty-desktop-dark",
+        "library-folder-empty-desktop-light",
+        "library-folder-empty-mobile-dark",
+        "library-folder-empty-mobile-light",
+        "library-folder-mobile-dark",
+        "library-folder-mobile-light",
+        "library-folder-rename-desktop-dark",
+        "library-folder-rename-desktop-light",
+        "library-folder-rename-mobile-dark",
+        "library-folder-rename-mobile-light",
+        "library-move-dialog-desktop-dark",
+        "library-move-dialog-desktop-light",
+        "library-move-dialog-mobile-dark",
+        "library-move-dialog-mobile-light",
+        "library-presets-desktop-dark",
+        "library-presets-desktop-light",
+        "library-presets-mobile-dark",
+        "library-presets-mobile-light",
+        "library-search-desktop-dark",
+        "library-search-desktop-light",
+        "library-search-mobile-dark",
+        "library-search-mobile-light",
+        "library-templates-desktop-dark",
+        "library-templates-desktop-light",
+        "library-templates-mobile-dark",
+        "library-templates-mobile-light",
+        "matter-chat-desktop-dark",
+        "matter-chat-desktop-light",
+        "matter-chat-readonly-desktop-dark",
+        "matter-chat-readonly-desktop-light",
+        "matter-delete-desktop-dark",
+        "matter-delete-desktop-light",
+        "matter-documents-empty-desktop-dark",
+        "matter-documents-empty-desktop-light",
+        "matter-documents-empty-mobile-dark",
+        "matter-documents-empty-mobile-light",
+        "matter-documents-folders-desktop-dark",
+        "matter-documents-folders-desktop-light",
+        "matter-documents-folders-mobile-dark",
+        "matter-documents-folders-mobile-light",
+        "matter-documents-ocr-desktop-dark",
+        "matter-documents-ocr-desktop-light",
+        "matter-documents-ocr-mobile-dark",
+        "matter-documents-ocr-mobile-light",
+        "matter-documents-processing-desktop-dark",
+        "matter-documents-processing-desktop-light",
+        "matter-documents-processing-mobile-dark",
+        "matter-documents-processing-mobile-light",
+        "matter-documents-ready-desktop-dark",
+        "matter-documents-ready-desktop-light",
+        "matter-documents-ready-mobile-dark",
+        "matter-documents-ready-mobile-light",
+        "matter-documents-viewer-desktop-dark",
+        "matter-documents-viewer-desktop-light",
+        "matter-documents-viewer-mobile-dark",
+        "matter-documents-viewer-mobile-light",
+        "matter-instructions-edit-desktop-dark",
+        "matter-instructions-edit-desktop-light",
+        "matter-members-desktop-dark",
+        "matter-members-desktop-light",
+        "matter-new-desktop-dark",
+        "matter-new-desktop-light",
+        "matter-owner-desktop-dark",
+        "matter-owner-desktop-light",
+        "matter-personal-desktop-dark",
+        "matter-personal-desktop-light",
+        "matter-viewer-desktop-dark",
+        "matter-viewer-desktop-light",
+        "matters-empty-desktop-dark",
+        "matters-empty-desktop-light",
+        "matters-list-desktop-dark",
+        "matters-list-desktop-light",
+        "mobile-sheet-open-desktop-dark",
+        "mobile-sheet-open-desktop-light",
+        "mobile-sheet-open-mobile-dark",
+        "mobile-sheet-open-mobile-light",
+        "organization-switcher-open-desktop-dark",
+        "organization-switcher-open-desktop-light",
+        "organization-switcher-open-mobile-dark",
+        "organization-switcher-open-mobile-light",
+        "organizations-not-found-desktop-dark",
+        "organizations-not-found-desktop-light",
+        "platform-account-detail-desktop-dark",
+        "platform-account-detail-desktop-light",
+        "platform-account-disable-desktop-dark",
+        "platform-account-disable-desktop-light",
+        "platform-account-disabled-desktop-dark",
+        "platform-account-disabled-desktop-light",
+        "platform-account-invite-desktop-dark",
+        "platform-account-invite-desktop-light",
+        "platform-account-sign-out-desktop-dark",
+        "platform-account-sign-out-desktop-light",
+        "platform-account-unverified-desktop-dark",
+        "platform-account-unverified-desktop-light",
+        "platform-accounts-desktop-dark",
+        "platform-accounts-desktop-light",
+        "platform-accounts-error-desktop-dark",
+        "platform-accounts-error-desktop-light",
+        "platform-accounts-filtered-desktop-dark",
+        "platform-accounts-filtered-desktop-light",
+        "platform-accounts-invitations-desktop-dark",
+        "platform-accounts-invitations-desktop-light",
+        "platform-accounts-loading-desktop-dark",
+        "platform-accounts-loading-desktop-light",
+        "platform-accounts-no-results-desktop-dark",
+        "platform-accounts-no-results-desktop-light",
+        "platform-accounts-row-menu-desktop-dark",
+        "platform-accounts-row-menu-desktop-light",
+        "platform-accounts-search-desktop-dark",
+        "platform-accounts-search-desktop-light",
+        "platform-no-access-desktop-dark",
+        "platform-no-access-desktop-light",
+        "platform-organization-active-desktop-dark",
+        "platform-organization-active-desktop-light",
+        "platform-organization-provision-desktop-dark",
+        "platform-organization-provision-desktop-light",
+        "platform-organization-provisioning-desktop-dark",
+        "platform-organization-provisioning-desktop-light",
+        "platform-organizations-desktop-dark",
+        "platform-organizations-desktop-light",
+        "platform-organizations-empty-desktop-dark",
+        "platform-organizations-empty-desktop-light",
+        "platform-organizations-error-desktop-dark",
+        "platform-organizations-error-desktop-light",
+        "platform-organizations-loading-desktop-dark",
+        "platform-organizations-loading-desktop-light",
+        "recent-load-failed-desktop-dark",
+        "recent-load-failed-desktop-light",
+        "recent-load-failed-mobile-dark",
+        "recent-load-failed-mobile-light",
+        "recent-menu-desktop-dark",
+        "recent-menu-desktop-light",
+        "recent-menu-mobile-dark",
+        "recent-menu-mobile-light",
+        "settings-appearance-desktop-dark",
+        "settings-appearance-desktop-light",
+        "settings-general-desktop-dark",
+        "settings-general-desktop-light",
+        "settings-invitations-desktop-dark",
+        "settings-invitations-desktop-light",
+        "settings-matters-desktop-dark",
+        "settings-matters-desktop-light",
+        "settings-matters-restrict-desktop-dark",
+        "settings-matters-restrict-desktop-light",
+        "settings-members-desktop-dark",
+        "settings-members-desktop-light",
+        "settings-members-load-failed-desktop-dark",
+        "settings-members-load-failed-desktop-light",
+        "settings-profile-desktop-dark",
+        "settings-profile-desktop-light",
+        "settings-profile-save-failed-desktop-dark",
+        "settings-profile-save-failed-desktop-light",
+        "settings-security-desktop-dark",
+        "settings-security-desktop-light",
+        "shell-personal-desktop-dark",
+        "shell-personal-desktop-light",
+        "shell-team-desktop-dark",
+        "shell-team-desktop-light",
+        "sidebar-collapsed-desktop-dark",
+        "sidebar-collapsed-desktop-light",
+        "toast-success-desktop-dark",
+        "toast-success-desktop-light",
+        "user-menu-open-desktop-dark",
+        "user-menu-open-desktop-light",
+        "user-menu-open-mobile-dark",
+        "user-menu-open-mobile-light",
+        "workspace-error-desktop-dark",
+        "workspace-error-desktop-light"
       ]
     }
   ]

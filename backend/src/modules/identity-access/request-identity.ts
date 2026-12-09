@@ -30,6 +30,12 @@ export function currentTenantContext(): TenantRequestContext {
   if (!state) throw new IdentityError('AUTH_REQUIRED', 401);
   return state.tenant;
 }
+export function currentIdentitySummary(): IdentitySummary {
+  currentVerifiedIdentity();
+  const state = metadata.getStore();
+  if (!state) throw new IdentityError('AUTH_REQUIRED', 401);
+  return state.summary;
+}
 @Injectable()
 export class RequestIdentity {
   readonly #prepared = new WeakMap<

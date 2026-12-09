@@ -79,6 +79,7 @@ export default defineConfig({
         'backend/test/e2e/chat-tools.spec.ts',
         'backend/test/e2e/mobile-sheet.spec.ts',
         'backend/test/e2e/documents.spec.ts',
+        'backend/test/e2e/library.spec.ts',
       ],
       use: {
         trace: 'off',
@@ -106,6 +107,8 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-platform-organizations.spec.ts',
         'backend/test/e2e/brand-visual-matters.spec.ts',
         'backend/test/e2e/brand-visual-documents.spec.ts',
+        'backend/test/e2e/brand-visual-library.spec.ts',
+        'backend/test/e2e/brand-visual-library-actions.spec.ts',
         'backend/test/e2e/visual-comparison-regression.spec.ts',
       ],
       snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
