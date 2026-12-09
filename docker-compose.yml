@@ -90,7 +90,10 @@ services:
     # list and legal synonym file the lexon_indonesian text-search
     # configuration requires. POSTGRES_IMAGE (still digest-pinned in
     # config/container-images.env) is the build base, not a runtime pull.
-    image: lexon-postgres:local
+    # Like the LibreOffice sandbox, the service deliberately carries no
+    # image key at all: the only image references in the rendered topology
+    # stay the digest-pinned manifest values, and compose tags the local
+    # build with its own project-scoped name.
     build:
       context: infra/postgres
       args:
