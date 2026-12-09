@@ -1,11 +1,11 @@
 # F8 — Retrieval & Citations — design spec
 
-| Field | Value |
-|---|---|
-| Brief | `docs/briefs/F8-retrieval-citations.md` (#224) |
-| Architecture | LEX-ARC-001 §3.2, §4.2, §4.3, §4.7, §7.2, §10 (S3) |
-| Status | for owner review at stop (a) |
-| Integration branch | `f8-retrieval-citations` (draft PR #225) |
+| Field              | Value                                              |
+| ------------------ | -------------------------------------------------- |
+| Brief              | `docs/briefs/F8-retrieval-citations.md` (#224)     |
+| Architecture       | LEX-ARC-001 §3.2, §4.2, §4.3, §4.7, §7.2, §10 (S3) |
+| Status             | for owner review at stop (a)                       |
+| Integration branch | `f8-retrieval-citations` (draft PR #225)           |
 
 ## 1. Intent and scope
 
@@ -76,7 +76,7 @@ spec phase, promoted into the implementation as integration tests.
 
 1. **Typed custom data parts** (`04-ai-sdk-ui/20-streaming-data.mdx`):
    `UIMessage<metadata, dataParts>` generics; server writes `writer.write({type: 'data-<key>',
-   data, transient})`; non-transient parts persist in the message parts array, transient ones do
+data, transient})`; non-transient parts persist in the message parts array, transient ones do
    not. This is the AI-SDK-native shape for search-activity rows and citation payloads; the
    existing `LexonChatTransport`/`ChatUIMessage` typing is the integration point.
 2. **Structured output** (`03-ai-sdk-core/10-generating-structured-data.mdx`):
@@ -89,7 +89,7 @@ spec phase, promoted into the implementation as integration tests.
 ### 2.3 Codebase recon (main `a6dbd8bb`, verified by direct read)
 
 1. **`app.document_chunks` already exists** (migration 0053): PK `(org_id, document_version_id,
-   chunk_index)` — which itself satisfies the brief's B-tree requirement — `text`,
+chunk_index)` — which itself satisfies the brief's B-tree requirement — `text`,
    `search_config` default `'english'`, `search_vector tsvector`, `anchor` jsonb
    (`versionId/pageStart/pageEnd/charStart/charEnd/bbox/paragraphStart/paragraphEnd`), nullable
    `page_no`, RLS enabled+forced, `CREATE EXTENSION pg_trgm` done, **GIN on `search_vector` and
@@ -195,7 +195,7 @@ incrementally. The server:
 2. verifies each citation progressively (S4) as stream events flush,
 3. strips markers from display text and emits typed data parts
    (`data-citation`, AI-SDK-native shape §2.2.1) carrying `{ citationId, chunkId, quote,
-   status, tier, ocrLowConfidence, anchor, position }` where `position` is the character offset
+status, tier, ocrLowConfidence, anchor, position }` where `position` is the character offset
    in the stripped text — the frontend renders numbered `tint` pills at exactly those offsets,
 4. persists citations keyed to the assistant message (S5) so history reconstruction shows the
    same pills without re-verification.
@@ -397,8 +397,8 @@ bounded, logged, never touching the shared base images. Design detail in the tas
 ## 7. Spec self-review
 
 - Every brief acceptance criterion maps to a settlement/design section: pipeline (S1 reindex
-  + existing chunking), RLS security (S6), index proof (S9), two paths (S7), verification (S4/S2),
-  evals (S9), visual/a11y (S8 + stop-b gate), CI (§5 task list).
+  - existing chunking), RLS security (S6), index proof (S9), two paths (S7), verification (S4/S2),
+    evals (S9), visual/a11y (S8 + stop-b gate), CI (§5 task list).
 - Locked decisions preserved: no vectors, bilingual day one, filters in-query, coverage honesty,
   fail-closed verification, unverified never pretends.
 - Research-first satisfied: PostgreSQL facts empirical at 17.12; AI SDK facts version-matched
