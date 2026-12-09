@@ -56,7 +56,7 @@
 
 - [ ] `backend/src/modules/documents/retrieval/`: single-round-trip RRF query (spec S3) — FTS arm per-config fan-out, trigram arm with similarity floor for citation-shaped patterns, k=60 RRF, keyset pagination, coverage counts arm, `SET LOCAL statement_timeout`.
 - [ ] Query-time abbreviation expansion layer (generated table from task 2's CSV) with parenthesized OR groups; `websearch_to_tsquery` operator-safety (no user operators escaping the expansion structure).
-- [ ] EXPLAIN ANALYZE integration test: RLS context active, parameterized query, assert GIN index scans on both arms, no seq scan on `document_chunks` — the S3 proof, in `unit-integration`.
+- [ ] EXPLAIN ANALYZE integration test: RLS context active, parameterized query, assert GIN index scans on both arms, no seq scan on `document_chunks` — the S3 proof, in `unit-integration`. **(owner addition A1)** The proof MUST run with `enable_seqscan = on` (the planner's real configuration — never force index scans with `enable_seqscan = off`) over a realistically sized seeded corpus (thousands of chunks across multiple versions/orgs, matching production shape) so PostgreSQL's planner chooses the GIN indexes naturally; a proof that only passes with planner coercion is no proof.
 - [ ] RED evidence: service tests over seeded bilingual corpus — ranking sanity, coverage exactness (`total/indexed/pending/failed/ocr_incomplete`), pagination stability, timeout behavior.
 
 ### Task 5 — engine integration: context paths, retrieval tools, fencing
@@ -69,7 +69,7 @@
 ### Task 6 — citation pipeline: parse, verify, persist, stream
 
 - [ ] Migration 0081: `app.message_citations` + `app.message_search_activity` per spec S5 with message-audience RLS and cascades.
-- [ ] Incremental marker parser over the stream (spec S2 syntax; hold back partial trailing markers; strip from display text with position tracking).
+- [ ] Incremental marker parser over the stream (spec S2 syntax; hold back partial trailing markers; strip from display text with position tracking). **(owner addition A2)** RED tests mandatory for: (1) markers split across stream events down to 1-character SSE chunk splits — a marker arriving byte-by-byte must parse exactly once when complete and never corrupt positions; (2) ordinary legal bracketed text — `[1]`, `[Pasal 12]`, `[REDACTED]`, `[sic]` — must pass through untouched and never stall the parser's holdback window (the `〔〕` delimiters are the only trigger; square brackets carry no parser significance).
 - [ ] Four-tier verification engine per spec S4 with bounded cross-page spans, fail-closed; tier + status + ocr flag persisted.
 - [ ] Typed data parts (`data-citation`, `data-search-activity`) through the existing stream contract; history reconstruction without re-verification.
 - [ ] RED evidence: adversarial quote corpus (exact, whitespace/case, punctuation, hyphen-join, cross-page, hallucinated, empty, oversized, missing chunk).
