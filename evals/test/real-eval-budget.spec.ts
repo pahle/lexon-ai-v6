@@ -406,8 +406,15 @@ describe('invocation-wide real evaluation budget', () => {
       expect(systemText).toContain(
         'Never invent sources, case numbers, or quotations.',
       );
+      // chat.instructions.v3 keeps the v2 prohibition on ungrounded claims and
+      // scopes it explicitly: in v2 the legitimate-source set was empty (no
+      // retrieval tools existed), so the absolute form and the qualified form
+      // were logically equivalent. Coverage honesty (brief lock 6) requires the
+      // model to report what it actually searched, so truthful retrieval claims
+      // must be permitted; claims about official legal sources stay forbidden
+      // because the tools only cover user documents.
       expect(systemText).toContain(
-        'Never claim to have read documents, searched, or researched.',
+        'Never claim to have read documents, searched, or researched unless the information came from the selected-document context or the document retrieval tools in this run.',
       );
       expect(user?.content).toBe(
         body.reasoning?.effort === 'high'

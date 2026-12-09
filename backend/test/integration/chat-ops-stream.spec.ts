@@ -31,6 +31,7 @@ import { RunAuthorizationService } from '../../src/modules/identity-access/run-a
 import {
   createProductionRunRegistry,
   ChatHistoryContextProvider,
+  DocumentsContextProvider,
   StepCoordinator,
   StepExecutor,
 } from '../../src/modules/chat/index.js';
@@ -883,6 +884,7 @@ test('pausing, deciding, superseding and expiring each deliver chat.invalidated 
       attempts: new AttemptService(),
       registry: createProductionRunRegistry([
         new ChatHistoryContextProvider(database),
+        new DocumentsContextProvider(database),
       ]),
       gateway,
       streams: app.get(RunStreams),

@@ -13,6 +13,7 @@ import type { RunProfile } from '../../src/modules/chat/index.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
+import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
 import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import {
   CancelSignals,
@@ -148,7 +149,10 @@ export async function createChatApiHarness(
     },
     {
       profiles: [profile, CHAT_PROFILES.chat],
-      contexts: [new ChatHistoryContextProvider(storage.database)],
+      contexts: [
+        new ChatHistoryContextProvider(storage.database),
+        new DocumentsContextProvider(storage.database),
+      ],
       tools: [],
     },
     storage.model.gateway,

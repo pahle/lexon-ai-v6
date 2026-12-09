@@ -125,3 +125,77 @@ export const RenameChatToolInputSchema = z.strictObject({
     .describe('The new chat title: 1-120 characters after trimming.'),
 });
 export type RenameChatToolInput = z.infer<typeof RenameChatToolInputSchema>;
+
+// F8 §S7 retrieval tool inputs. The scope vocabulary is shared with the
+// retrieval service; cross-field validation happens here too because this is
+// the exact JSON Schema boundary advertised to the model and revalidated by
+// the engine before execution.
+export const SearchDocumentsToolInputSchema = z
+  .strictObject({
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .describe('Legal search text; at most 1000 characters.'),
+    scope: z
+      .enum(['matter', 'personal_library', 'firm_library', 'document'])
+      .optional()
+      .describe(
+        "Optional corpus filter: one matter, the caller's personal library, the firm library, or one document.",
+      ),
+    matterId: z
+      .uuid()
+      .optional()
+      .describe('Required when scope is matter; must be omitted otherwise.'),
+    documentId: z
+      .uuid()
+      .optional()
+      .describe('Required when scope is document; must be omitted otherwise.'),
+    page: z
+      .string()
+      .min(1)
+      .max(1024)
+      .optional()
+      .describe('Opaque next-page cursor returned by a previous search.'),
+  })
+  .superRefine((value, context) => {
+    const issue = (path: 'matterId' | 'documentId') =>
+      context.addIssue({
+        code: 'custom',
+        path: [path],
+        message: 'Invalid retrieval scope identifier',
+      });
+    if (value.scope === 'matter' && !value.matterId) issue('matterId');
+    if (value.scope === 'document' && !value.documentId) issue('documentId');
+    if (value.scope !== 'matter' && value.matterId) issue('matterId');
+    if (value.scope !== 'document' && value.documentId) issue('documentId');
+  });
+export type SearchDocumentsToolInput = z.infer<
+  typeof SearchDocumentsToolInputSchema
+>;
+
+export const ReadChunkToolInputSchema = z.strictObject({
+  chunkRef: z
+    .strictObject({
+      documentVersionId: z
+        .uuid()
+        .describe(
+          'Document version id exactly as returned by search_documents.',
+        ),
+      chunkIndex: z
+        .number()
+        .int()
+        .min(0)
+        .max(100_000)
+        .describe(
+          'Zero-based chunk index exactly as returned by search_documents.',
+        ),
+    })
+    .describe('The chunk reference to read.'),
+  includeNeighbors: z
+    .boolean()
+    .default(false)
+    .describe('When true, include at most one adjacent chunk on each side.'),
+});
+export type ReadChunkToolInput = z.infer<typeof ReadChunkToolInputSchema>;

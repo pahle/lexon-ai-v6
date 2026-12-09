@@ -12,6 +12,7 @@ import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
 import { createAiHarness } from '../setup/ai-harness.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
+import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -91,8 +92,10 @@ test('API runtime registers branch-bound history context through its DI graph', 
   );
   try {
     const provider = app.get(RunRegistry).context(CHAT_HISTORY_CONTEXT_ID);
+    const documents = app.get(RunRegistry).context('documents');
     expect(provider).toBeDefined();
     expect(provider?.version).toBe(1);
+    expect(documents?.version).toBe(1);
   } finally {
     await app.close();
   }
@@ -357,7 +360,10 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       },
       {
         profiles: [CHAT_PROFILES.chat],
-        contexts: [contextProvider!],
+        contexts: [
+          contextProvider!,
+          new DocumentsContextProvider(fixture.database),
+        ],
         tools: [],
       },
       gateway,
@@ -421,7 +427,8 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       (message) =>
         message.role === 'system' &&
         typeof message.content === 'string' &&
-        message.content.includes('BEGIN UNTRUSTED CONTEXT'),
+        message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
+        message.content !== CHAT_INSTRUCTIONS.text,
     );
     expect(assembledHistory).toBeDefined();
     const assembledHistoryContent = assembledHistory?.content;
@@ -551,7 +558,8 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       (message) =>
         message.role === 'system' &&
         typeof message.content === 'string' &&
-        message.content.includes('BEGIN UNTRUSTED CONTEXT'),
+        message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
+        message.content !== CHAT_INSTRUCTIONS.text,
     );
     expect(escapedInputHistory?.content).toContain(escaped);
     expect(escapedInputHistory?.content).not.toContain('oldest-canary-');

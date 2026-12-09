@@ -167,6 +167,66 @@ export interface DocumentRetrievalPage {
   readonly truncatedExpansions: number;
 }
 
+export interface DocumentChunkRead {
+  readonly documentVersionId: string;
+  readonly chunkIndex: number;
+  readonly text: string;
+  readonly anchor: unknown;
+  readonly pageNo: number | null;
+  readonly ocrLowConfidence: boolean;
+  readonly searchConfig: string;
+}
+
+export type DocumentContextChunk = DocumentChunkRead;
+
+export interface DocumentContextRead {
+  readonly totalBytes: number;
+  readonly totalChunks: number;
+  readonly returnedBytes: number;
+  readonly returnedChunks: number;
+  readonly chunks: readonly DocumentContextChunk[];
+}
+
+const chunkInputSchema = z.strictObject({
+  documentVersionId: UuidSchema,
+  chunkIndex: z.number().int().min(0).max(100_000),
+});
+export type DocumentChunkReadInput = z.input<typeof chunkInputSchema>;
+
+const contextInputSchema = z.strictObject({
+  documentVersionId: UuidSchema,
+  maxBytes: z.number().int().min(1).max(131_072),
+});
+export type DocumentContextReadInput = z.input<typeof contextInputSchema>;
+
+const contextChunkSchema = z.strictObject({
+  documentVersionId: UuidSchema,
+  chunkIndex: z.number().int().min(0),
+  text: z.string(),
+  anchor: z.unknown(),
+  pageNo: z.number().int().nullable(),
+  ocrLowConfidence: z.boolean(),
+  searchConfig: z.string(),
+});
+
+const contextResultSchema = z.strictObject({
+  totalBytes: z.number().int().min(0),
+  totalChunks: z.number().int().min(0),
+  returnedBytes: z.number().int().min(0),
+  returnedChunks: z.number().int().min(0),
+  chunks: z.array(contextChunkSchema),
+});
+
+function emptyContextRead(): DocumentContextRead {
+  return {
+    totalBytes: 0,
+    totalChunks: 0,
+    returnedBytes: 0,
+    returnedChunks: 0,
+    chunks: [],
+  };
+}
+
 export interface BuiltDocumentRetrievalQuery {
   readonly sql: string;
   readonly params: readonly unknown[];
@@ -246,6 +306,58 @@ function emptyPage(
  * and executes the ranked search as one statement. The service never logs or
  * embeds the query text in errors. */
 export class DocumentRetrievalService {
+  /** Reads exactly one chunk through the controlled definer boundary. Null is
+   * deliberately uniform for a missing, non-ready, or unauthorized row. */
+  async readChunk(
+    tx: TenantSession,
+    rawInput: DocumentChunkReadInput,
+  ): Promise<DocumentChunkRead | null> {
+    const input = chunkInputSchema.parse(rawInput);
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return null;
+    const result = await client.query<{
+      document_version_id: string;
+      chunk_index: number;
+      text: string;
+      anchor: unknown;
+      page_no: number | null;
+      ocr_low_confidence: boolean;
+      search_config: string;
+    }>('SELECT * FROM ops.document_chunk_read($1,$2)', [
+      input.documentVersionId,
+      input.chunkIndex,
+    ]);
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      documentVersionId: row.document_version_id,
+      chunkIndex: row.chunk_index,
+      text: row.text,
+      anchor: row.anchor,
+      pageNo: row.page_no,
+      ocrLowConfidence: row.ocr_low_confidence,
+      searchConfig: row.search_config,
+    };
+  }
+
+  /** Reads a ready document's ordered chunks through the controlled definer
+   * boundary. Totals always describe the whole document; returned counters
+   * describe the byte-capped prefix. */
+  async readContext(
+    tx: TenantSession,
+    rawInput: DocumentContextReadInput,
+  ): Promise<DocumentContextRead> {
+    const input = contextInputSchema.parse(rawInput);
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return emptyContextRead();
+    const result = await client.query<{ context: unknown }>(
+      'SELECT ops.document_context_read($1,$2) AS context',
+      [input.documentVersionId, input.maxBytes],
+    );
+    if (!result.rows[0]?.context) return emptyContextRead();
+    return contextResultSchema.parse(result.rows[0].context);
+  }
+
   async search(
     tx: TenantSession,
     rawInput: DocumentRetrievalSearchInput,

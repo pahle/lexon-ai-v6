@@ -10,6 +10,7 @@ import {
   RunActorFactsRepository,
   TenantDatabase,
   assertTenantSession,
+  requireSession,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
@@ -37,9 +38,14 @@ export interface StartRunInput {
   readonly effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   /** Up to 32 UUID references; canonical lowercase, caller order preserved.
    * Case-insensitive duplicates are rejected. References grant no resource
-   * authority or content access; association and fencing belong to Task 5.
+   * authority or content access; chat association is established by the
+   * caller's chat_runs row, and document inputs travel separately below.
    */
   readonly resourceIds?: readonly string[];
+  /** Composer-selected document version inputs. They are opaque selections,
+   * not authority: start filters them through the initiating actor's current
+   * document visibility and stores only the visible canonical ids. */
+  readonly documentVersionIds?: readonly string[];
 }
 
 function normalizeResourceIds(
@@ -104,6 +110,9 @@ export class RunService {
       userId: actor.userId,
     });
     const resourceIds = normalizeResourceIds(input.resourceIds);
+    const requestedDocumentVersionIds = normalizeResourceIds(
+      input.documentVersionIds,
+    );
     const profile = this.registry.profile(input.profileId);
     if (!profile || typeof input.prompt !== 'string' || !input.prompt.trim())
       throw new Error('AI run request denied');
@@ -155,6 +164,10 @@ export class RunService {
       'start',
     );
     if (!decision.allowed) throw new Error('AI run request denied');
+    const documentVersionIds = await this.visibleDocumentVersionIds(
+      tx,
+      requestedDocumentVersionIds,
+    );
     await this.runs.insert(tx, {
       id: runId,
       orgId: actor.orgId,
@@ -182,6 +195,7 @@ export class RunService {
           : {}),
         maxEstimatedInputTokens: profile.maxEstimatedInputTokens ?? null,
         resourceIds,
+        documentVersionIds,
       },
       modelId,
       inputText: input.prompt,
@@ -218,6 +232,25 @@ export class RunService {
       },
     });
     return { runId };
+  }
+  /** Direct document_versions SELECTs are allowed for lexon_app; chunks are
+   * not. RLS makes this query the fail-closed visibility filter for selected
+   * inputs, while every content read still goes through controlled functions.
+   * Input order is preserved and invisible/nonexistent ids are dropped. */
+  private async visibleDocumentVersionIds(
+    tx: TenantSession,
+    ids: readonly string[],
+  ): Promise<readonly string[]> {
+    if (ids.length === 0) return Object.freeze([]);
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ id: string }>(
+      `SELECT v.id
+       FROM app.document_versions v
+       WHERE v.org_id=$1 AND v.id=ANY($2::uuid[])`,
+      [ctx.orgId, ids],
+    );
+    const visible = new Set(result.rows.map((row) => row.id.toLowerCase()));
+    return Object.freeze(ids.filter((id) => visible.has(id)));
   }
 }
 

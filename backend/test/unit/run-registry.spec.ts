@@ -227,15 +227,29 @@ describe('run registry', () => {
       ]),
     );
     expect(byId.get('chat')).toMatchObject({
-      capabilities: ['chat.ask', 'chat.deadline', 'chat.rename'],
+      capabilities: [
+        'chat.ask',
+        'chat.deadline',
+        'chat.rename',
+        'documents.retrieve',
+      ],
       maxIterations: 6,
     });
     // F6: project-chat mirrors chat's tool surface plus the project context
     // budget — identical engines/limits by construction (§9).
     expect(byId.get('project-chat')).toMatchObject({
-      capabilities: ['chat.ask', 'chat.deadline', 'chat.rename'],
+      capabilities: [
+        'chat.ask',
+        'chat.deadline',
+        'chat.rename',
+        'documents.retrieve',
+      ],
       maxIterations: 6,
-      contextBudgets: { 'chat-history': 131_072, project: 2_000 },
+      contextBudgets: {
+        'chat-history': 131_072,
+        project: 2_000,
+        documents: 65_536,
+      },
     });
     expect(byId.get('chat-title')).toMatchObject({
       capabilities: [],
@@ -249,7 +263,7 @@ describe('run registry', () => {
       ]),
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(3);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(3);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(5);
   });
 });
 
