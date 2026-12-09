@@ -665,9 +665,79 @@ export async function revertFolderCascade0078ForUpgradeTest(
   }
 }
 
+export async function revertLanguageAwareIndexing0080ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0080 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0080_language_aware_indexing',
+    );
+    if (!migration) throw new Error('Migration 0080 journal entry missing');
+    await client.query('BEGIN');
+    // Restore the pre-0080 write-path definers first so nothing references
+    // the config objects or helper while they are dropped. The bodies come
+    // straight out of the migration files that last defined them (0053 for
+    // the born-digital path — 0063 only mentions it in a comment — and 0072
+    // for the OCR path), so the rewind cannot drift from what replay expects.
+    await replayMigrationFunctions(client, '0053_documents.sql', [
+      'ops.document_chunks_replace',
+    ]);
+    await replayMigrationFunctions(client, '0072_document_ocr_batching.sql', [
+      'ops.document_ocr_integrate',
+    ]);
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_search_config_for_language(text)',
+    );
+    await client.query(
+      'ALTER TABLE app.document_chunks DROP COLUMN IF EXISTS ocr_low_confidence',
+    );
+    // Restore the pre-0080 data shape: every row sat at the 'english' default
+    // because no write path ever stamped anything else. Replay re-derives the
+    // language-aware values through the backfill, so rewound rows must not
+    // carry migrated values forward or the backfill verification becomes
+    // vacuous.
+    await client.query(
+      "UPDATE app.document_chunks SET search_config='english' WHERE search_config<>'english'",
+    );
+    await client.query(
+      'DROP TEXT SEARCH CONFIGURATION IF EXISTS app.lexon_indonesian',
+    );
+    await client.query(
+      'DROP TEXT SEARCH DICTIONARY IF EXISTS app.lexon_indonesian_stop',
+    );
+    await client.query(
+      'DROP TEXT SEARCH DICTIONARY IF EXISTS app.lexon_legal_syn',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0080 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertUploadDirectoryAudit0079ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0080 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertLanguageAwareIndexing0080ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

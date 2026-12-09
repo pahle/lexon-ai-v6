@@ -189,11 +189,43 @@ const COMMON_ENGLISH = new Set([
   'an',
 ]);
 
-/** Conservative script heuristic per spec: eng only when the evidence is
- * confidently English-like — ASCII Latin letters dominating the text and at
- * least two common English function words present — otherwise unknown. No
- * dependency, never throws, never blocks processing. */
-export function detectLanguageHeuristic(text: string): 'eng' | 'unknown' {
+// F8 task 2: high-frequency Indonesian function words. These are distinct
+// from the English list — there is no orthographic overlap between the two
+// sets, so hits are independent evidence. Words were chosen for frequency in
+// the legal register (function words only; content words carry no signal).
+const COMMON_INDONESIAN = new Set([
+  'yang',
+  'di',
+  'dan',
+  'untuk',
+  'dengan',
+  'dalam',
+  'pada',
+  'adalah',
+  'tidak',
+  'ini',
+  'itu',
+  'atau',
+  'dari',
+  'kepada',
+  'oleh',
+  'sebagai',
+  'tersebut',
+  'akan',
+  'telah',
+  'para',
+]);
+
+/** Conservative script heuristic per spec, extended in F8 task 2 for
+ * Indonesian: a language wins only when it has at least two function-word
+ * hits AND strictly more hits than the other language. Ties and thin
+ * evidence stay 'unknown' — a wrong positive classification is costlier
+ * than no classification because it drives the stemming configuration the
+ * chunk indexer uses. No dependency, never throws, never blocks processing.
+ * Returns ISO-639-2-style tags matching the pre-existing 'eng' convention. */
+export function detectLanguageHeuristic(
+  text: string,
+): 'eng' | 'ind' | 'unknown' {
   if (!text || text.length < 20) return 'unknown';
   let latin = 0;
   let letters = 0;
@@ -214,6 +246,9 @@ export function detectLanguageHeuristic(text: string): 'eng' | 'unknown' {
     .split(/[^a-z]+/)
     .filter((word) => word.length > 1);
   if (words.length < 5) return 'unknown';
-  const hits = words.filter((word) => COMMON_ENGLISH.has(word)).length;
-  return hits >= 2 ? 'eng' : 'unknown';
+  const engHits = words.filter((word) => COMMON_ENGLISH.has(word)).length;
+  const indHits = words.filter((word) => COMMON_INDONESIAN.has(word)).length;
+  if (indHits >= 2 && indHits > engHits) return 'ind';
+  if (engHits >= 2 && engHits > indHits) return 'eng';
+  return 'unknown';
 }

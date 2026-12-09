@@ -783,6 +783,7 @@ export const documentChunks = app.table(
     searchVector: tsvector('search_vector').notNull(),
     anchor: jsonb('anchor').notNull(),
     pageNo: integer('page_no'),
+    ocrLowConfidence: boolean('ocr_low_confidence').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [

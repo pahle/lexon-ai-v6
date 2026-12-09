@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
 import { GenericContainer, Wait } from 'testcontainers';
 import { readContainerImages } from '../../../../../scripts/container-images.mjs';
 import {
@@ -94,6 +94,58 @@ export async function acquireTestInfrastructure(
   };
 }
 
+/**
+ * F8 task 2: integration tests must run against the derivative postgres
+ * image (infra/postgres/) that carries the Indonesian stopword list and
+ * legal synonym file — the pinned stock image lacks them and every
+ * migration using the lexon_indonesian text-search configuration would
+ * fail against it. The image is content-addressed: the tag derives from
+ * the exact Dockerfile bytes, every tsearch_data file, and the pinned
+ * base image reference, so any change to the build inputs automatically
+ * invalidates both the local image cache and (via the changed image
+ * name) any reused testcontainers containers. Builds are idempotent and
+ * skipped when the tagged image already exists locally; concurrent
+ * vitest workers racing the same build converge on identical layers.
+ */
+async function ensurePostgresTestImage(baseImage: string): Promise<string> {
+  const contextDir = new URL('../../../../../infra/postgres/', import.meta.url)
+    .pathname;
+  const hash = createHash('sha256');
+  hash.update('v1\0');
+  hash.update(baseImage);
+  hash.update(await readFile(join(contextDir, 'Dockerfile')));
+  const entries = (await readdir(join(contextDir, 'tsearch_data'))).sort();
+  for (const entry of entries) {
+    hash.update('\0');
+    hash.update(entry);
+    hash.update('\0');
+    hash.update(await readFile(join(contextDir, 'tsearch_data', entry)));
+  }
+  const tag = `lexon-postgres-test:${hash.digest('hex').slice(0, 16)}`;
+  const inspect = await promisify(execFile)(
+    'docker',
+    ['image', 'inspect', tag],
+    { timeout: 15000 },
+  ).then(
+    () => true,
+    () => false,
+  );
+  if (inspect) return tag;
+  await promisify(execFile)(
+    'docker',
+    [
+      'build',
+      '--build-arg',
+      `POSTGRES_IMAGE=${baseImage}`,
+      '-t',
+      tag,
+      contextDir,
+    ],
+    { timeout: 300000, maxBuffer: 16 * 1024 * 1024 },
+  );
+  return tag;
+}
+
 async function startInfrastructure(): Promise<{
   descriptor: EvaluationServices;
   release(): Promise<void>;
@@ -143,7 +195,7 @@ async function startInfrastructure(): Promise<{
     return reuse ? config.withReuse() : config;
   };
   try {
-    const pg = await container(images.postgres)
+    const pg = await container(await ensurePostgresTestImage(images.postgres))
       .withEnvironment({ POSTGRES_PASSWORD: password })
       .withExposedPorts(5432)
       .withWaitStrategy(

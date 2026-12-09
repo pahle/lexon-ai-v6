@@ -57,6 +57,17 @@ await writeFile(
         'migrate',
         'storage-bootstrap',
         'frontend',
+        // F8 task 2: postgres is no longer a digest-pinned runtime pull — the
+        // Indonesian text-search files are baked into a locally built
+        // derivative (infra/postgres/) whose tag compose scopes to the
+        // building project, exactly like the backend artifacts above. The
+        // smoke runs under its own throwaway project with --no-build, so
+        // without this override compose would look for a
+        // <smoke-project>-postgres image that can never exist. Re-pointing
+        // at the source stack's already-built artifact keeps the smoke fast
+        // and deterministic, and is the same reuse contract every other
+        // locally built service in this file already follows.
+        'postgres',
       ].map((service) => [service, { image: `${source}-${service}:latest` }]),
     ),
   }),
