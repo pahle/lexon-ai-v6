@@ -9,7 +9,7 @@
 //   node scripts/visual-capture-stack.mjs run <group...> [--ids a,b]
 //        [--linux]  (browser + compare inside the Playwright Linux image, CI numbers)
 //        lock, rebuild + recreate the frontend, capture the groups (auth,
-//        shell, chat, chats-settings, platform, platform-accounts,
+//        shell, chat, citations, chats-settings, platform, platform-accounts,
 //        platform-organizations), compare with the prototype
 //   node scripts/visual-capture-stack.mjs down      remove this stack only
 //
@@ -32,6 +32,7 @@ const GROUPS = [
   'auth',
   'shell',
   'chat',
+  'citations',
   'chats-settings',
   'platform',
   'platform-accounts',

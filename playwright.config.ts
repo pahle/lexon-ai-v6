@@ -80,6 +80,7 @@ export default defineConfig({
         'backend/test/e2e/mobile-sheet.spec.ts',
         'backend/test/e2e/documents.spec.ts',
         'backend/test/e2e/library.spec.ts',
+        'backend/test/e2e/retrieval-citations.spec.ts',
       ],
       use: {
         trace: 'off',
@@ -101,6 +102,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-auth.spec.ts',
         'backend/test/e2e/brand-visual-shell.spec.ts',
         'backend/test/e2e/brand-visual-chat.spec.ts',
+        'backend/test/e2e/brand-visual-citations.spec.ts',
         'backend/test/e2e/brand-visual-chats-settings.spec.ts',
         'backend/test/e2e/brand-visual-platform.spec.ts',
         'backend/test/e2e/brand-visual-platform-accounts.spec.ts',

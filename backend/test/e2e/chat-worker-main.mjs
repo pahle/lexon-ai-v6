@@ -152,6 +152,135 @@ function latestPrompt(input) {
   return typeof message?.content === 'string' ? message.content : '';
 }
 
+// F8 task 8 scripted retrieval scenarios. The prompts are exact and unique
+// per worker process because the gateway counts generations by prompt string;
+// the natural-copy variants keep visual captures free of harness tokens while
+// the bracketed forms make functional specs explicit. Only the model is
+// scripted — search_documents below is the production read tool, executed by
+// the real worker against the compose Postgres retrieval function.
+const F8_NATURAL_SCENARIOS = [
+  {
+    mode: 'verified',
+    prompts: ['What does the agreement say about the indemnification ceiling?'],
+    query: 'indemnification ceiling survives termination',
+  },
+  {
+    mode: 'verified',
+    prompts: ['Apa syarat pengalihan kerja dalam perjanjian ini?'],
+    query: 'klausul pengalihan kerja memerlukan persetujuan tertulis',
+  },
+  {
+    mode: 'hallucinated',
+    prompts: ['Summarize the payment protection in the agreement.'],
+    query: 'indemnification ceiling survives termination',
+  },
+  {
+    mode: 'ocr',
+    prompts: ['What text appears in the scanned declaration?'],
+    query: 'we the people',
+  },
+  {
+    mode: 'zero',
+    prompts: ['Does the agreement have a force majeure clause?'],
+    query: 'force majeure keadaan memaksa',
+  },
+  {
+    mode: 'multiple',
+    prompts: ['Which warranties chain back through the earlier deeds?'],
+    query: 'agreement parties obligations',
+  },
+];
+
+function f8Scenario(prompt) {
+  const explicit = prompt.match(
+    /^\[f8-retrieval:(verified|hallucinated|ocr|zero|multiple)\]\s*([\s\S]*)$/,
+  );
+  if (explicit) {
+    // Keep the worker idempotent across repeated runs on a long-lived e2e
+    // stack: specs append a unique case nonce so the gateway's per-prompt
+    // generation counter cannot collide with an earlier execution. The nonce
+    // is harness framing, never part of the retrieval query.
+    const query = explicit[2]
+      .trim()
+      .replace(/\s*\[f8-case:[0-9a-f-]+\]$/iu, '');
+    return { mode: explicit[1], query };
+  }
+  return (
+    F8_NATURAL_SCENARIOS.find((scenario) =>
+      scenario.prompts.includes(prompt),
+    ) ?? null
+  );
+}
+
+function latestRetrievalPayload(input) {
+  const message = [...input.messages]
+    .reverse()
+    .find((entry) => entry?.role === 'tool');
+  const part = Array.isArray(message?.content)
+    ? message.content.find(
+        (entry) =>
+          entry?.type === 'tool-result' &&
+          entry.toolName === 'search_documents' &&
+          typeof entry.result?.untrusted === 'string',
+      )
+    : null;
+  if (!part) return null;
+  const lines = part.result.untrusted.split('\n');
+  if (lines.length < 3) return null;
+  try {
+    return JSON.parse(lines.slice(1, -1).join('\n'));
+  } catch {
+    return null;
+  }
+}
+
+function citationQuote(match) {
+  return String(match?.snippet ?? '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
+function citationMarker(match, quote) {
+  const ref = match?.chunkRef;
+  if (
+    !ref ||
+    typeof ref.documentVersionId !== 'string' ||
+    !Number.isSafeInteger(ref.chunkIndex) ||
+    !quote
+  )
+    return '';
+  return `〔cite c="${ref.documentVersionId}:${ref.chunkIndex}" q="${JSON.stringify(quote).slice(1, -1)}"〕`;
+}
+
+function f8Answer(mode, payload) {
+  const matches = Array.isArray(payload?.matches) ? payload.matches : [];
+  if (mode === 'zero' || matches.length === 0)
+    return 'I could not find a matching passage in the indexed documents.\n\nThis is not proof the clause is absent — it may still sit in a document that is not yet searchable. I can search again once indexing finishes.';
+  if (mode === 'multiple') {
+    const citations = matches
+      .slice(0, 4)
+      .map((match, index) => {
+        const marker = citationMarker(match, citationQuote(match));
+        return marker
+          ? `The retrieved passage supports point ${index + 1}${marker}`
+          : '';
+      })
+      .filter(Boolean)
+      .join('; ');
+    return citations ? `${citations}.` : 'I found no usable passage.';
+  }
+  const match = matches[0];
+  const exact = citationQuote(match);
+  const quote =
+    mode === 'hallucinated'
+      ? 'this passage was deliberately fabricated and never appears in the source document'
+      : exact;
+  const marker = citationMarker(match, quote);
+  if (!marker) return 'I found a passage but could not cite it reliably.';
+  return `The retrieved document passage supports the answer${marker}.`;
+}
+
 function createScriptedGateway() {
   return {
     async *generate(input) {
@@ -271,6 +400,50 @@ function createScriptedGateway() {
             generationId: `e2e-${runId}`,
             provider: 'lexon-e2e-scripted',
             usage: { inputTokens: 4, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
+      const retrievalScenario = f8Scenario(prompt);
+      if (retrievalScenario) {
+        if (count === 1) {
+          yield {
+            type: 'tool-proposal',
+            toolCallId: `f8-search-${runId}`,
+            toolName: 'search_documents',
+            input: { query: retrievalScenario.query },
+          };
+          yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 4 } };
+          yield {
+            type: 'outcome',
+            outcome: {
+              finishReason: 'tool_calls',
+              attemptOutcome: 'succeeded',
+              retryable: false,
+              generationId: `e2e-${runId}`,
+              provider: 'lexon-e2e-scripted',
+              usage: { inputTokens: 8, outputTokens: 4 },
+            },
+          };
+          runs.delete(runId);
+          return;
+        }
+        const scriptedAnswer = f8Answer(
+          retrievalScenario.mode,
+          latestRetrievalPayload(input),
+        );
+        for (const text of [...scriptedAnswer]) yield { type: 'text', text };
+        yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 8 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'stop',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 8, outputTokens: 8 },
           },
         };
         runs.delete(runId);
