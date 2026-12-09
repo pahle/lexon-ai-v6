@@ -64,7 +64,7 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - CI fix-forwards: container-topology contract (no unpinned image key — libreoffice-sandbox precedent) and policy-smoke `--no-build` image resolution (postgres joins the override reuse contract).
 - Full matrix green at merge.
 
-### Task 4 — controlled retrieval service + A1 planner proof (PR #230, in progress)
+### Task 4 — controlled retrieval service + A1 planner proof (PR #230, merged)
 
 - Owner ruling recorded: the original direct-table A1 proof was impossible honestly under RLS because PostgreSQL does not push non-leakproof FTS/trigram predicates into GIN index quals ahead of RLS quals. The approved replacement architecture revokes direct `SELECT` on `app.document_chunks` from `lexon_app` and routes retrieval/citation chunk reads through narrow controlled `SECURITY DEFINER` functions.
 - Migration 0081 implements that boundary: `ops.document_retrieval_search` owns authorization, explicit scope filtering, bilingual FTS, trigram fallback, RRF fusion, coverage, and keyset pagination in SQL; `ops.document_chunk_read(uuid,integer)` is the narrow future citation-verification read. Both are SQL-language, stable, security-definer functions with pinned `search_path` and fail-closed claim handling.
