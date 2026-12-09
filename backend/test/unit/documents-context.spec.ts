@@ -3,12 +3,13 @@ import { beginTestSession } from '../../src/infrastructure/db/testing/provision.
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { renderContexts } from '../../src/modules/chat/untrusted-context.js';
 import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
+import type { RunActor } from '../../src/modules/identity-access/index.js';
 
 const orgId = '11111111-1111-4111-8111-111111111111';
 const userId = '22222222-2222-4222-8222-222222222222';
 const runId = '33333333-3333-4333-8333-333333333333';
 const versionId = '44444444-4444-4444-8444-444444444444';
-const actor = { orgId, userId };
+const actor = { orgId, userId } as RunActor;
 
 function documentsBudget(): number {
   return (
