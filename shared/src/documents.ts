@@ -203,6 +203,21 @@ export const DocumentStageSchema = z.enum([
 ]);
 export type DocumentStage = z.infer<typeof DocumentStageSchema>;
 
+// F8 — explicit retrieval scope filtering (brief §In scope/spec S3). The
+// authorization predicate decides what is visible; this closed vocabulary is
+// only the caller-selected corpus filter shared by the retrieval service and
+// the AI tool wire contract.
+export const DOCUMENT_RETRIEVAL_SCOPES = [
+  'matter',
+  'personal_library',
+  'firm_library',
+  'document',
+] as const;
+export const DocumentRetrievalScopeSchema = z.enum(DOCUMENT_RETRIEVAL_SCOPES);
+export type DocumentRetrievalScope = z.infer<
+  typeof DocumentRetrievalScopeSchema
+>;
+
 const FILE_SIZE_MAX = 50 * 1024 * 1024;
 const BATCH_SIZE_MAX = 500 * 1024 * 1024;
 const FILE_COUNT_MAX = 20;

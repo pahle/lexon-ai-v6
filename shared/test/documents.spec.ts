@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DOCUMENT_ACCEPTED_MEDIA_TYPES,
+  DOCUMENT_RETRIEVAL_SCOPES,
   DocumentAcceptedMediaTypeSchema,
   DocumentContentSourceSchema,
   DocumentDetailSchema,
@@ -14,6 +15,7 @@ import {
   DocumentPreviewStateSchema,
   DocumentReasonCodeSchema,
   DocumentRenameInputSchema,
+  DocumentRetrievalScopeSchema,
   DocumentRetryInputSchema,
   DocumentSummarySchema,
   DocumentUploadSessionCreateInputSchema,
@@ -599,6 +601,31 @@ describe('list query and page contracts', () => {
     expect(DocumentVersionPageSchema.parse(versions).pageInfo.nextCursor).toBe(
       'next',
     );
+  });
+});
+
+describe('document retrieval scope filter contract', () => {
+  it('covers exactly the matter, personal-library, firm-library, and document vocabulary', () => {
+    expect(DOCUMENT_RETRIEVAL_SCOPES).toEqual([
+      'matter',
+      'personal_library',
+      'firm_library',
+      'document',
+    ]);
+    expect(DocumentRetrievalScopeSchema.options).toEqual(
+      DOCUMENT_RETRIEVAL_SCOPES,
+    );
+    for (const scope of DOCUMENT_RETRIEVAL_SCOPES)
+      expect(DocumentRetrievalScopeSchema.parse(scope)).toBe(scope);
+    for (const rejected of [
+      'library',
+      'personal',
+      'firm',
+      'all',
+      'matter_documents',
+      '',
+    ])
+      expect(() => DocumentRetrievalScopeSchema.parse(rejected)).toThrow();
   });
 });
 
