@@ -69,6 +69,40 @@ export type ChatOperationSnapshot = z.infer<typeof ChatOperationSnapshotSchema>;
 
 const identifier = z.string().trim().min(1);
 const sdkPartId = z.string().min(1).max(256);
+
+export const ChatCitationDataSchema = z.strictObject({
+  citationId: z.string().min(1).max(256),
+  chunkRef: z.strictObject({
+    documentVersionId: z.uuid(),
+    chunkIndex: z.number().int().nonnegative().safe(),
+  }),
+  quote: z.string().max(240),
+  status: z.enum(['verified', 'unverified']),
+  tier: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.null()]),
+  ocrLowConfidence: z.boolean(),
+  anchor: z.record(z.string(), z.unknown()).nullable(),
+  position: z.number().int().nonnegative().safe(),
+});
+export type ChatCitationData = z.infer<typeof ChatCitationDataSchema>;
+
+export const ChatSearchActivityDataSchema = z.strictObject({
+  operationId: z.uuid(),
+  scopeLabel: z.enum([
+    'all_accessible',
+    'matter',
+    'personal_library',
+    'firm_library',
+    'document',
+  ]),
+  matchCount: z.number().int().nonnegative().safe(),
+  coverage: z.record(z.string(), z.unknown()).nullable(),
+  armStats: z.record(z.string(), z.number().int().nonnegative().safe()),
+  errorCategory: z.enum(['invalid_input', 'timeout', 'unavailable']).nullable(),
+});
+export type ChatSearchActivityData = z.infer<
+  typeof ChatSearchActivityDataSchema
+>;
+
 const sequence = z.number().int().positive();
 const version = z.number().int().positive();
 const tenantContext = z.strictObject({ orgId: z.uuid(), userId: z.uuid() });
@@ -219,6 +253,18 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     ...eventBase,
     type: z.literal('tool-output-denied'),
     toolCallId: sdkPartId,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-citation'),
+    id: sdkPartId,
+    data: ChatCitationDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-search-activity'),
+    id: sdkPartId,
+    data: ChatSearchActivityDataSchema,
   }),
 ]);
 const runStreamEventV2Schema = z.discriminatedUnion('type', [

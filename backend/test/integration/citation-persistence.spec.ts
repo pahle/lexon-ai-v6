@@ -4,7 +4,7 @@ import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import {
   createProjectScenario,
-  withAppTenant,
+  withAppTenantSession,
 } from '../../src/infrastructure/db/testing/project-fixture.js';
 import {
   persistMessageSearchActivity,
@@ -69,7 +69,7 @@ test('citation verification uses controlled reads, persists receipts once, and f
       projectId: scenario.projectId,
     });
 
-    const persisted = await withAppTenant(pools.app, owner, (tx) =>
+    const persisted = await withAppTenantSession(pools.app, owner, (tx) =>
       verifyAndPersistMessageCitations(tx, {
         runId: scenario.runId,
         citations: [
@@ -128,7 +128,7 @@ test('citation verification uses controlled reads, persists receipts once, and f
       },
     ]);
 
-    const denied = await withAppTenant(pools.app, outsider, (tx) =>
+    const denied = await withAppTenantSession(pools.app, outsider, (tx) =>
       verifyAndPersistMessageCitations(tx, {
         runId: scenario.runId,
         citations: [
@@ -154,7 +154,7 @@ test('search activity persists categorized aggregate shape without the raw query
   try {
     const scenario = await createProjectScenario(pools);
     const owner = { orgId: scenario.orgId, userId: scenario.users.owner };
-    const persisted = await withAppTenant(pools.app, owner, (tx) =>
+    const persisted = await withAppTenantSession(pools.app, owner, (tx) =>
       persistMessageSearchActivity(tx, {
         runId: scenario.runId,
         operationId: scenario.operationId,

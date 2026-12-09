@@ -107,6 +107,28 @@ function chunkResult(chunk: DocumentChunkRead) {
   };
 }
 
+function retrievalArmStats(matches: readonly DocumentRetrievalMatch[]) {
+  return {
+    fullText: matches.filter((match) => match.ftsRank !== null).length,
+    trigram: matches.filter((match) => match.trigramRank !== null).length,
+  };
+}
+
+function searchActivityShape(input: {
+  readonly scopeLabel:
+    | 'all_accessible'
+    | 'matter'
+    | 'personal_library'
+    | 'firm_library'
+    | 'document';
+  readonly matchCount: number;
+  readonly coverage: unknown;
+  readonly armStats: { readonly fullText: number; readonly trigram: number };
+  readonly errorCategory: 'invalid_input' | 'timeout' | 'unavailable' | null;
+}) {
+  return input;
+}
+
 function retrievalError(category: 'invalid_input' | 'timeout' | 'unavailable') {
   return {
     status: 'error',
@@ -114,6 +136,13 @@ function retrievalError(category: 'invalid_input' | 'timeout' | 'unavailable') {
     matches: [],
     coverage: null,
     nextPage: null,
+    activity: searchActivityShape({
+      scopeLabel: 'all_accessible',
+      matchCount: 0,
+      coverage: null,
+      armStats: { fullText: 0, trigram: 0 },
+      errorCategory: category,
+    }),
   };
 }
 
@@ -179,6 +208,13 @@ const searchDocumentsTool: ReadToolDefinition = {
         nextPage: page.nextCursor,
         expansionCount: page.expansionCount,
         truncatedExpansions: page.truncatedExpansions,
+        activity: searchActivityShape({
+          scopeLabel: args.scope ?? 'all_accessible',
+          matchCount: page.matches.length,
+          coverage: page.coverage,
+          armStats: retrievalArmStats(page.matches),
+          errorCategory: null,
+        }),
       };
     } catch (error) {
       return retrievalFailure(error);

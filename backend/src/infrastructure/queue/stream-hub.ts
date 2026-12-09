@@ -326,6 +326,23 @@ export class StreamHub {
           if (!(await enqueue({ data: JSON.stringify(frame) }))) return false;
           continue;
         }
+        if (
+          part.type === 'data-citation' ||
+          part.type === 'data-search-activity'
+        ) {
+          const frame = ChatSnapshotFrameSchema.parse({
+            version: 1 as const,
+            type: 'snapshot-part' as const,
+            partIndex,
+            chunkIndex: 0,
+            partType: part.type,
+            id: part.id,
+            data: part.data,
+            final: true,
+          });
+          if (!(await enqueue({ data: JSON.stringify(frame) }))) return false;
+          continue;
+        }
         const chunks: string[] = [];
         const frameBase = {
           version: 1 as const,

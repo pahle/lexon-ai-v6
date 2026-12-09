@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
+  ChatSearchActivityDataSchema,
   RunErrorCodeSchema,
   type OperationStatus,
   type RunStreamEvent,
@@ -64,6 +65,14 @@ import {
   toolResultsAsMessages,
 } from './tool-executor.js';
 import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
+import { createCitationMarkerParser } from './citation-marker-parser.js';
+import {
+  citationWireData,
+  persistMessageSearchActivity,
+  verifyAndPersistMessageCitations,
+  type CitationMarkerReference,
+  type PersistedCitationReceipt,
+} from './citation-persistence.js';
 
 const CHECKPOINT_INTERVAL_MS = 1000;
 const CHECKPOINT_BYTES = 8192;
@@ -221,6 +230,7 @@ export class StepExecutor {
       workerSignal,
     );
     let text = '';
+    let citations: readonly CitationMarkerReference[] = [];
     let proposals: Extract<ModelEvent, { type: 'tool-proposal' }>[] = [];
     let finalOutcome: ModelOutcome | undefined;
     let settledUsage: Partial<ReportedUsage> | undefined;
@@ -390,6 +400,7 @@ export class StepExecutor {
         throw error;
       }
       const { run, profile, actorScope, activeCapabilities } = initial;
+      const citationsEnabled = run.profileId === 'chat';
       runSpan = this.#aiTracer.startSpan('ai.run', {
         runId: run.id,
         model: run.modelId,
@@ -498,6 +509,7 @@ export class StepExecutor {
             return { kind: 'done' };
           }
           let committed: 'committed' | 'stale';
+          let searchActivityEvents: RunStreamEvent[] = [];
           try {
             committed = await this.options.coordinator.commit(job, claim, {
               state: 'committed',
@@ -550,6 +562,52 @@ export class StepExecutor {
                   operation.id,
                   result.status === 'succeeded' ? 'completed' : 'failed',
                 );
+                if (
+                  operation.toolName === 'search_documents' &&
+                  result.status === 'succeeded' &&
+                  result.result !== null &&
+                  typeof result.result === 'object' &&
+                  !Array.isArray(result.result) &&
+                  'activity' in result.result
+                ) {
+                  const activity = (result.result as Record<string, unknown>)
+                    .activity;
+                  if (activity !== null && typeof activity === 'object') {
+                    const parsed = ChatSearchActivityDataSchema.safeParse({
+                      operationId: operation.id,
+                      ...(activity as Record<string, unknown>),
+                    });
+                    if (parsed.success) {
+                      const { operationId: _operationId, ...shape } =
+                        parsed.data;
+                      const persisted = await persistMessageSearchActivity(
+                        tx,
+                        {
+                          runId: claim.runId,
+                          operationId: operation.id,
+                          activity: shape,
+                        },
+                      );
+                      if (persisted)
+                        searchActivityEvents = [
+                          {
+                            version: 1,
+                            runId: claim.runId,
+                            type: 'data-search-activity',
+                            id: operation.id,
+                            data: {
+                              operationId: operation.id,
+                              scopeLabel: persisted.scopeLabel,
+                              matchCount: persisted.matchCount,
+                              coverage: persisted.coverage,
+                              armStats: persisted.armStats,
+                              errorCategory: persisted.errorCategory,
+                            },
+                          },
+                        ];
+                    }
+                  }
+                }
               },
             });
           } catch (error) {
@@ -755,9 +813,12 @@ export class StepExecutor {
               (tx) => this.options.runs.find(tx, claim.runId),
             );
             if (committedRun)
-              await this.#publishCommittedLifecycle(claim, committedRun, [
-                operation.id,
-              ]);
+              await this.#publishCommittedLifecycle(
+                claim,
+                committedRun,
+                [operation.id],
+                searchActivityEvents,
+              );
           }
           setRunSpanStatus(committed === 'committed' ? 'continued' : 'failed');
           setStepSpanStatus(committed === 'committed' ? 'succeeded' : 'failed');
@@ -830,6 +891,8 @@ export class StepExecutor {
       for (let ordinal = 1; ordinal <= maxAttempts; ordinal++) {
         heartbeat.throwIfAborted();
         let attemptText = '';
+        const citationParser = createCitationMarkerParser();
+        const attemptCitations: CitationMarkerReference[] = [];
         let attemptReasoningSummary = '';
         let attemptReasoningDurationMs: number | null = null;
         let checkpointDirty = false;
@@ -1002,6 +1065,82 @@ export class StepExecutor {
         };
         let checkpointStreamGeneration = 0;
         let checkpointStreamEventId: string | undefined;
+        const appendCitationParsedText = async (
+          input: string,
+          final = false,
+        ): Promise<void> => {
+          const output = citationsEnabled
+            ? final
+              ? citationParser.finish()
+              : citationParser.push(input)
+            : { text: input, citations: [] };
+          if (output.text.length > 0) {
+            if (streamFramingAvailable && !uiStepStarted) {
+              uiStepStarted =
+                (await publishBeforeDeletion(() =>
+                  this.#publish(claim, {
+                    version: 1,
+                    runId: claim.runId,
+                    type: 'start-step',
+                  }),
+                )) === 'written';
+              if (!uiStepStarted) {
+                streamFramingAvailable = false;
+                streamSnapshotRequired = true;
+              }
+            }
+            if (streamFramingAvailable && !textPartOpen) {
+              textPartOpen =
+                (await publishBeforeDeletion(() =>
+                  this.#publish(claim, {
+                    version: 1,
+                    runId: claim.runId,
+                    type: 'text-start',
+                    id: attemptId,
+                  }),
+                )) === 'written';
+              if (!textPartOpen) {
+                streamFramingAvailable = false;
+                streamSnapshotRequired = true;
+              }
+            }
+            if (streamFramingAvailable && textPartOpen) {
+              const published = await publishBeforeDeletion(() =>
+                this.#publishCursor(claim, {
+                  version: 1,
+                  runId: claim.runId,
+                  type: 'text-delta',
+                  id: attemptId,
+                  delta: output.text,
+                }),
+              );
+              if (
+                published?.status === 'written' &&
+                published.eventId &&
+                published.generation !== undefined
+              ) {
+                checkpointStreamEventId = published.eventId;
+                checkpointStreamGeneration = published.generation;
+              } else {
+                streamFramingAvailable = false;
+                streamSnapshotRequired = true;
+              }
+            }
+          }
+          attemptText += output.text;
+          activeAttemptText = attemptText;
+          attemptCitations.push(...output.citations);
+          checkpointDirty = true;
+          const deltaBytes = Buffer.byteLength(output.text, 'utf8');
+          checkpointBytes += deltaBytes;
+          dirtyBytes += deltaBytes;
+          checkpointRevision++;
+          if (
+            checkpointBytes >= CHECKPOINT_BYTES ||
+            Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS
+          )
+            await flushCheckpoint();
+        };
         const flushCheckpoint = async () => {
           if (deletionFenceObserved) return;
           while (persistedRevision < checkpointRevision) {
@@ -1294,69 +1433,7 @@ export class StepExecutor {
                 )
                   await flushCheckpoint();
               } else if (event.type === 'text') {
-                if (streamFramingAvailable && !uiStepStarted) {
-                  uiStepStarted =
-                    (await publishBeforeDeletion(() =>
-                      this.#publish(claim, {
-                        version: 1,
-                        runId: claim.runId,
-                        type: 'start-step',
-                      }),
-                    )) === 'written';
-                  if (!uiStepStarted) {
-                    streamFramingAvailable = false;
-                    streamSnapshotRequired = true;
-                  }
-                }
-                if (streamFramingAvailable && !textPartOpen) {
-                  textPartOpen =
-                    (await publishBeforeDeletion(() =>
-                      this.#publish(claim, {
-                        version: 1,
-                        runId: claim.runId,
-                        type: 'text-start',
-                        id: attemptId,
-                      }),
-                    )) === 'written';
-                  if (!textPartOpen) {
-                    streamFramingAvailable = false;
-                    streamSnapshotRequired = true;
-                  }
-                }
-                if (streamFramingAvailable && textPartOpen) {
-                  const published = await publishBeforeDeletion(() =>
-                    this.#publishCursor(claim, {
-                      version: 1,
-                      runId: claim.runId,
-                      type: 'text-delta',
-                      id: attemptId,
-                      delta: event.text,
-                    }),
-                  );
-                  if (
-                    published?.status === 'written' &&
-                    published.eventId &&
-                    published.generation !== undefined
-                  ) {
-                    checkpointStreamEventId = published.eventId;
-                    checkpointStreamGeneration = published.generation;
-                  } else {
-                    streamFramingAvailable = false;
-                    streamSnapshotRequired = true;
-                  }
-                }
-                attemptText += event.text;
-                activeAttemptText = attemptText;
-                checkpointDirty = true;
-                const deltaBytes = Buffer.byteLength(event.text, 'utf8');
-                checkpointBytes += deltaBytes;
-                dirtyBytes += deltaBytes;
-                checkpointRevision++;
-                if (
-                  checkpointBytes >= CHECKPOINT_BYTES ||
-                  Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS
-                )
-                  await flushCheckpoint();
+                await appendCitationParsedText(event.text);
               } else if (event.type === 'tool-proposal') {
                 attemptProposals.push(event);
               } else if (event.type === 'usage') {
@@ -1453,8 +1530,10 @@ export class StepExecutor {
           throw new Error('AI step claim lost');
         }
         if (cleanupFailed) throw cleanupError;
+        await appendCitationParsedText('', true);
         finalOutcome = outcome;
         text = attemptText;
+        citations = attemptCitations;
         proposals = attemptProposals;
         settledUsage = outcome?.usage ?? usage;
         costUsd = outcome?.costUsd ?? attemptCost;
@@ -1618,6 +1697,31 @@ export class StepExecutor {
         (!continueLength &&
           operationProposals.length === 0 &&
           refusedProposals.length === 0);
+      let committedCitationReceipts: readonly PersistedCitationReceipt[] = [];
+      const transactionWork = async (tx: TenantSession) => {
+        if (citations.length > 0)
+          committedCitationReceipts = await verifyAndPersistMessageCitations(
+            tx,
+            { runId: claim.runId, citations },
+          );
+        for (const refusal of refusedProposals) {
+          // Every tool call keeps a stored result: a refused proposal
+          // persists as a `failed` op in the same commit.
+          const operation = await this.options.operations!.persist(
+            tx,
+            claim,
+            refusal.operation,
+          );
+          if (
+            !(await this.options.operations!.complete(tx, operation.id, {
+              status: 'failed',
+              result: refusal.result,
+            }))
+          )
+            throw new Error('AI operation refusal receipt failed');
+          await this.#appendToolAudit(tx, claim, operation.id, 'failed');
+        }
+      };
       const committed = await this.options.coordinator.commit(job, claim, {
         state: requiresApproval ? 'awaiting_approval' : 'committed',
         text,
@@ -1656,35 +1760,8 @@ export class StepExecutor {
                       }
                     : {}),
         ...(operationProposals.length ? { operationProposals } : {}),
-        ...(refusedProposals.length
-          ? {
-              transactionTimeoutMs: 5_000,
-              transactionWork: async (tx: TenantSession) => {
-                for (const refusal of refusedProposals) {
-                  // Every tool call keeps a stored result: a refused
-                  // proposal persists as a `failed` op in the same commit.
-                  const operation = await this.options.operations!.persist(
-                    tx,
-                    claim,
-                    refusal.operation,
-                  );
-                  if (
-                    !(await this.options.operations!.complete(
-                      tx,
-                      operation.id,
-                      { status: 'failed', result: refusal.result },
-                    ))
-                  )
-                    throw new Error('AI operation refusal receipt failed');
-                  await this.#appendToolAudit(
-                    tx,
-                    claim,
-                    operation.id,
-                    'failed',
-                  );
-                }
-              },
-            }
+        ...(citations.length > 0 || refusedProposals.length
+          ? { transactionTimeoutMs: 5_000, transactionWork }
           : {}),
         ...(!unknown
           ? {
@@ -1733,8 +1810,22 @@ export class StepExecutor {
           { orgId: claim.orgId, userId: claim.userId },
           (tx) => this.options.runs.find(tx, claim.runId),
         );
-        if (committedRun)
-          await this.#publishCommittedLifecycle(claim, committedRun);
+        if (committedRun) {
+          const citationEvents: RunStreamEvent[] =
+            committedCitationReceipts.map((receipt) => ({
+              version: 1,
+              runId: claim.runId,
+              type: 'data-citation',
+              id: receipt.citationId,
+              data: citationWireData(receipt),
+            }));
+          await this.#publishCommittedLifecycle(
+            claim,
+            committedRun,
+            [],
+            citationEvents,
+          );
+        }
         await this.#finishIfTerminal(claim, streamSnapshotRequired);
       }
       if (committedRun?.errorCode) {
@@ -2056,6 +2147,7 @@ export class StepExecutor {
     claim: StepClaim,
     run: RunRecord,
     operationIds: readonly string[] = [],
+    extraEvents: readonly RunStreamEvent[] = [],
   ): Promise<void> {
     if (!this.options.streams) return;
     if (run.status === 'queued' || run.status === 'cancelling') return;
@@ -2238,7 +2330,7 @@ export class StepExecutor {
         type: 'error',
         code: safeCode.data,
       });
-    const events = [...lifecycle, ...replay];
+    const events = [...lifecycle, ...extraEvents, ...replay];
     for (
       let start = 0;
       start < events.length;

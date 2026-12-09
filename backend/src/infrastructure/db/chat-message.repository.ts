@@ -21,6 +21,8 @@ export interface ChatMessageRecord {
   readonly requestId: string | null;
   readonly status: string | null;
   readonly operations: readonly unknown[];
+  readonly citations: readonly unknown[];
+  readonly searchActivity: readonly unknown[];
   readonly createdAt: Date;
 }
 
@@ -58,6 +60,8 @@ interface TreeRow {
   reasoning_duration_ms: number | null;
   feedback: 'good' | 'bad' | null;
   operations: unknown[] | null;
+  citations: unknown[] | null;
+  search_activity: unknown[] | null;
   created_at: Date;
 }
 
@@ -79,6 +83,8 @@ export const TREE_SELECTED_COLUMNS = [
   'reasoning_duration_ms',
   'feedback',
   'operations',
+  'citations',
+  'search_activity',
   'created_at',
   'viewed_leaf_id',
 ] as const;
@@ -101,7 +107,9 @@ export function treeSql(
     CASE WHEN m.role='assistant' THEN r.reasoning_summary ELSE NULL END AS reasoning_summary,
     CASE WHEN m.role='assistant' THEN r.reasoning_duration_ms ELSE NULL END AS reasoning_duration_ms,
     feedback.rating AS feedback,m.created_at,c.viewed_leaf_id,
-    COALESCE(ops.operations,'[]'::jsonb) AS operations
+    COALESCE(ops.operations,'[]'::jsonb) AS operations,
+    COALESCE(citations.citations,'[]'::jsonb) AS citations,
+    COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
   LEFT JOIN app.ai_runs r ON r.org_id=m.org_id AND r.id=m.run_id
@@ -148,6 +156,39 @@ export function treeSql(
         AND s.state IN ('committed','awaiting_approval')
     ) op
   ) ops ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'citationId',m.id::text || ':' || mc.citation_seq::text,
+        'chunkRef',jsonb_build_object(
+          'documentVersionId',mc.document_version_id,
+          'chunkIndex',mc.chunk_index
+        ),
+        'quote',mc.quote,
+        'status',mc.status,
+        'tier',mc.tier,
+        'ocrLowConfidence',mc.ocr_low_confidence,
+        'anchor',mc.anchor,
+        'position',mc.char_offset
+      ) ORDER BY mc.citation_seq
+    ) AS citations
+    FROM app.message_citations mc
+    WHERE mc.org_id=m.org_id AND mc.message_id=m.id
+  ) citations ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'operationId',msa.operation_id,
+        'scopeLabel',msa.scope_label,
+        'matchCount',msa.match_count,
+        'coverage',msa.coverage,
+        'armStats',msa.arm_stats,
+        'errorCategory',msa.error_category
+      ) ORDER BY msa.activity_seq
+    ) AS search_activity
+    FROM app.message_search_activity msa
+    WHERE msa.org_id=m.org_id AND msa.message_id=m.id
+  ) search_activity ON true
   WHERE ${scope.where('c', '$1', '$2')} AND c.id=$3
   ORDER BY m.created_at,m.id`;
 }
@@ -397,6 +438,8 @@ export class ChatMessageRepository {
         requestId: row.request_id,
         status: row.status,
         operations: row.operations ?? [],
+        citations: row.citations ?? [],
+        searchActivity: row.search_activity ?? [],
         createdAt: row.created_at,
       })),
     };

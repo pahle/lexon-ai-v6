@@ -11,9 +11,11 @@ import type {
 } from '@lexon/contracts';
 import { ChatApiError } from '@lexon/contracts';
 import {
+  ChatCitationDataSchema,
   ChatDetailSchema,
   ChatOperationSnapshotSchema,
   ChatPageSchema,
+  ChatSearchActivityDataSchema,
 } from '@lexon/contracts';
 import type { RunStreamEvent } from '@lexon/contracts';
 import { RunStatusSchema } from '@lexon/contracts';
@@ -712,6 +714,12 @@ export class ChatService {
                 : z
                     .array(ChatOperationSnapshotSchema)
                     .parse(message.operations),
+              citations: z
+                .array(ChatCitationDataSchema)
+                .parse(message.citations ?? []),
+              searchActivity: z
+                .array(ChatSearchActivityDataSchema)
+                .parse(message.searchActivity ?? []),
               createdAt: message.createdAt.toISOString(),
             };
       }),

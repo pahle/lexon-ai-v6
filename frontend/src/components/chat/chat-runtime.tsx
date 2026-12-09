@@ -1230,6 +1230,22 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
       ...(message.reasoningSummary
         ? [{ type: 'reasoning' as const, text: message.reasoningSummary }]
         : []),
+      ...(message.citations ?? []).map(
+        (citation) =>
+          ({
+            type: 'data-citation',
+            id: citation.citationId,
+            data: citation,
+          }) as UIMessage['parts'][number],
+      ),
+      ...(message.searchActivity ?? []).map(
+        (activity) =>
+          ({
+            type: 'data-search-activity',
+            id: activity.operationId,
+            data: activity,
+          }) as UIMessage['parts'][number],
+      ),
       ...interleaveOpsWithText(
         message.text,
         message.operations.map(operationToToolPart),

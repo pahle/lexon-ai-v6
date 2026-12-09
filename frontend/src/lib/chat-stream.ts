@@ -67,7 +67,12 @@ type StreamState = {
       number,
       {
         readonly id: string;
-        readonly type: 'text' | 'reasoning' | 'tool';
+        readonly type:
+          | 'text'
+          | 'reasoning'
+          | 'tool'
+          | 'data-citation'
+          | 'data-search-activity';
         readonly complete: boolean;
       }
     >;
@@ -77,7 +82,12 @@ type StreamState = {
     activePart?: {
       readonly index: number;
       readonly id: string;
-      readonly type: 'text' | 'reasoning' | 'tool';
+      readonly type:
+        | 'text'
+        | 'reasoning'
+        | 'tool'
+        | 'data-citation'
+        | 'data-search-activity';
       nextChunk: number;
     };
   };
@@ -416,7 +426,7 @@ function chunksFromFrame(
           chunks.push({ type: 'text-delta', id: frame.id, delta: frame.text });
         if (frame.final && isTerminalStatus(state.status))
           chunks.push({ type: 'text-end', id: frame.id });
-      } else {
+      } else if (frame.partType === 'reasoning') {
         if (frame.chunkIndex === 0)
           chunks.push({ type: 'reasoning-start', id: frame.id });
         if (frame.text)
@@ -432,6 +442,15 @@ function chunksFromFrame(
               state.reasoningDurationMs !== undefined))
         )
           chunks.push({ type: 'reasoning-end', id: frame.id });
+      } else if (
+        frame.partType === 'data-citation' ||
+        frame.partType === 'data-search-activity'
+      ) {
+        chunks.push({
+          type: frame.partType,
+          id: frame.id,
+          data: frame.data,
+        } as UIMessageChunk);
       }
       return chunks;
     }
@@ -763,6 +782,15 @@ function chunksFromFrame(
       }
       return [{ type: 'tool-output-denied', toolCallId: item.toolCallId }];
     }
+    case 'data-citation':
+    case 'data-search-activity':
+      return [
+        {
+          type: item.type,
+          id: item.id,
+          data: item.data,
+        } as UIMessageChunk,
+      ];
     case 'error':
       return [{ type: 'error', errorText: safeChatError(item.code) }];
     case 'finish':
