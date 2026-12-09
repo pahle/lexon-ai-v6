@@ -227,6 +227,14 @@ function LiveMarkdownText(props: MarkdownProps) {
   );
 }
 
+function withoutMessagePartProps(props: MarkdownProps): MarkdownProps {
+  const next = { ...props };
+  delete next.type;
+  delete next.text;
+  delete next.status;
+  return next;
+}
+
 function MarkdownBody({
   source,
   smooth,
@@ -255,10 +263,14 @@ function MarkdownBody({
         </ReactMarkdown>
       </div>
     );
+  // MarkdownTextPrimitive reads the live text from assistant-ui context. The
+  // raw `text` prop supplied by MessagePrimitive.Parts must not be forwarded:
+  // the primitive spreads unknown props after its preprocessed text, so a raw
+  // text prop would overwrite the citation-marker rewrite before parsing.
   return (
     <CitationInjectionContext.Provider value={citationOrdered}>
       <MarkdownTextPrimitive
-        {...props}
+        {...withoutMessagePartProps(props)}
         {...(citationPreprocess ? { preprocess: citationPreprocess } : {})}
         remarkPlugins={[remarkGfm]}
         components={components}

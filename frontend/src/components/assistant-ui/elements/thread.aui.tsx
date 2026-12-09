@@ -13,6 +13,7 @@ import {
   HideAnswerPulseContext,
   MarkdownText,
 } from '@/components/chat/markdown-text';
+import { CitationPinProvider } from '@/components/chat/citation-markdown';
 import {
   PersistedReasoning,
   showsThinkingLabel,
@@ -132,7 +133,9 @@ const SearchActivityPart: FC<
 // Citation data parts carry positions into the text part; MarkdownText reads
 // them from message state and injects the pills inline, so the data part itself
 // has no standalone visual representation.
-const CitationPart: FC = () => null;
+const CitationPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').ChatCitationData>
+> = () => null;
 
 // B-22: a stable Parts components map — a fresh object per render would hand
 // each part new component identities and remount the message content.
@@ -234,14 +237,16 @@ export const Thread: FC<ThreadProps> = ({
               data-slot="aui_message-group"
               className="flex flex-col gap-8 empty:hidden max-md:gap-[22px]"
             >
-              <ThreadPrimitive.Messages>
-                {() => (
-                  <ThreadMessage
-                    onFeedback={onFeedback}
-                    reconnecting={reconnecting}
-                  />
-                )}
-              </ThreadPrimitive.Messages>
+              <CitationPinProvider>
+                <ThreadPrimitive.Messages>
+                  {() => (
+                    <ThreadMessage
+                      onFeedback={onFeedback}
+                      reconnecting={reconnecting}
+                    />
+                  )}
+                </ThreadPrimitive.Messages>
+              </CitationPinProvider>
             </div>
             {reconnecting ? (
               <p

@@ -224,3 +224,63 @@ it('keeps every Markdown utility class a complete literal token in the source', 
   ])
     expect(source).toMatch(new RegExp(`['"\\s]${token}['"\\s]`));
 });
+
+it('renders a streamed citation data part inside the live markdown text', async () => {
+  const source = 'The retrieved document passage supports the answer.';
+  const citation = {
+    citationId: 'message:1',
+    chunkRef: {
+      documentVersionId: '123e4567-e89b-42d3-a456-426614174000',
+      chunkIndex: 0,
+    },
+    quote: 'The retrieved document passage supports the answer',
+    status: 'verified',
+    tier: 1,
+    ocrLowConfidence: false,
+    anchor: { pageStart: 1, pageEnd: 1 },
+    position: source.length - 1,
+    document: {
+      documentId: '223e4567-e89b-42d3-a456-426614174000',
+      projectId: '323e4567-e89b-42d3-a456-426614174000',
+      title: 'agreement.pdf',
+    },
+  };
+  function LiveCitationAnswer() {
+    const messages: ThreadMessageLike[] = [
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: [
+          { type: 'text', text: source },
+          { type: 'data-citation', id: 'message:1', data: citation },
+        ],
+        status: { type: 'complete', reason: 'stop' },
+      },
+    ];
+    const runtime = useExternalStoreRuntime<ThreadMessageLike>({
+      messages,
+      convertMessage: (m) => m,
+      onNew: async () => {},
+    });
+    return (
+      <AssistantRuntimeProvider runtime={runtime}>
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => (
+              <MessagePrimitive.Root>
+                <MessagePrimitive.Parts components={partsComponents} />
+              </MessagePrimitive.Root>
+            )}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </AssistantRuntimeProvider>
+    );
+  }
+  const view = await render(<LiveCitationAnswer />);
+  try {
+    expect(view.container.querySelector('[data-citation-pill]')).not.toBeNull();
+    expect(view.container.textContent).toContain('answer1.');
+  } finally {
+    await view.unmount();
+  }
+});
