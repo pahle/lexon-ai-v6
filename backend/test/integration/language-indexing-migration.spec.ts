@@ -546,7 +546,7 @@ test('chunk RLS carries both project and library arms with the 0074 disjunction'
           Number(
             (
               await client.query<{ n: string }>(
-                'SELECT count(*) AS n FROM app.document_chunks WHERE document_version_id=$1',
+                'SELECT count(*) AS n FROM ops.document_chunk_read($1,0)',
                 [versionId],
               )
             ).rows[0]!.n,

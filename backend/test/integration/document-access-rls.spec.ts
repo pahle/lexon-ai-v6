@@ -10,11 +10,12 @@ import {
   type Queryable,
 } from '../../src/infrastructure/db/testing/project-fixture.js';
 
-// F7 §4 + plan task 3: the document tables enforce the same project ethical
-// wall as every other project artifact — org claims binding, live parent
-// document, and the F6 access definers, never a hand-rolled member/deny read.
-// Every claim runs as lexon_app with app.org_id/app.user_id bound through
-// set_config; seed rows are written as lexon_migrator.
+// F7 §4 + plan task 3, amended by the F8 controlled-read ruling: document
+// tables still enforce project access directly, while chunk visibility is
+// probed through ops.document_chunk_read because lexon_app no longer has
+// direct SELECT on app.document_chunks. Every claim runs as lexon_app with
+// app.org_id/app.user_id bound through set_config; seed rows are written as
+// lexon_migrator.
 
 interface DocumentSeed {
   documentId: string;
@@ -93,8 +94,7 @@ async function documentCounts(
       `SELECT
          (SELECT count(*) FROM app.documents WHERE id=$1) AS documents,
          (SELECT count(*) FROM app.document_versions WHERE id=$2) AS versions,
-         (SELECT count(*) FROM app.document_chunks WHERE document_version_id=$2)
-           AS chunks,
+         (SELECT count(*) FROM ops.document_chunk_read($2,0)) AS chunks,
          (SELECT count(*) FROM app.document_upload_sessions WHERE id=$3)
            AS sessions,
          (SELECT count(*) FROM app.document_upload_session_files WHERE id=$4)

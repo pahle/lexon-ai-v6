@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { buildAuthorizationPredicate } from '../../src/infrastructure/db/index.js';
 import {
   buildDocumentRetrievalQuery,
   decodeDocumentRetrievalCursor,
@@ -9,19 +8,8 @@ import {
   shouldActivateDocumentRetrievalTrigram,
 } from '../../src/modules/documents/retrieval/document-retrieval.service.js';
 
-const orgId = '018f3f52-8a65-7b5c-b3c2-6a25d1e53a01';
-const userId = '018f3f52-8a65-7b5c-b3c2-6a25d1e53a02';
 const matterId = '018f3f52-8a65-7b5c-b3c2-6a25d1e53a03';
 const documentId = '018f3f52-8a65-7b5c-b3c2-6a25d1e53a04';
-
-function authorization() {
-  return buildAuthorizationPredicate({
-    scope: 'document-retrieval',
-    orgId,
-    userId,
-    excludeDeleted: true,
-  });
-}
 
 describe('parseDocumentRetrievalInput', () => {
   it('requires the identifier belonging to an explicit matter or document scope', () => {
@@ -93,31 +81,26 @@ describe('retrieval cursor codec', () => {
 });
 
 describe('buildDocumentRetrievalQuery', () => {
-  it('builds the single-round-trip RRF query with authorization inside scope computation', () => {
+  it('builds a thin controlled-function call with tsquery leaf parameters starting after the function inputs', () => {
     const input = parseDocumentRetrievalInput({
       query: 'UU No. 13',
       scope: 'matter',
       matterId,
       limit: 20,
     });
-    const built = buildDocumentRetrievalQuery(authorization(), input);
-    expect(built.sql).toContain('WITH scope_versions AS MATERIALIZED');
-    expect(built.sql).toContain('ops.lexon_project_access');
-    expect(built.sql).toContain('d.project_id = $8::uuid');
-    expect(built.sql).toContain('FULL OUTER JOIN');
-    expect(built.sql).toContain('1.0/(60+fts.arm_rank)');
-    expect(built.sql).toContain('1.0/(60+trgm.arm_rank)');
-    expect(built.sql).toContain('word_similarity($3, c.text)');
-    expect(built.sql).toContain('$3 <% c.text');
-    expect(built.sql).toContain('ocr_incomplete');
+    const built = buildDocumentRetrievalQuery(input);
+    expect(built.sql).toMatch(/^SELECT ops\.document_retrieval_search\(/u);
     expect(built.sql).toContain(
-      'ORDER BY fused.rrf_score DESC, fused.document_version_id ASC, fused.chunk_index ASC',
+      "websearch_to_tsquery('pg_catalog.english', $11)",
     );
-    expect(built.sql).toContain('LIMIT $7 + 1');
+    expect(built.sql).toContain(
+      "websearch_to_tsquery('app.lexon_indonesian', $11)",
+    );
+    expect(built.sql).toContain('$1,$2,$3,$4,$5,$6,$7,$8,$9,$10');
+    expect(built.sql).not.toContain('WITH scope_versions');
+    expect(built.sql).not.toContain('app.document_chunks');
     expect(built.sql).not.toContain('UU No. 13');
-    expect(built.params.slice(0, 11)).toEqual([
-      orgId,
-      userId,
+    expect(built.params.slice(0, 10)).toEqual([
       'UU No. 13',
       null,
       null,
@@ -125,25 +108,35 @@ describe('buildDocumentRetrievalQuery', () => {
       20,
       matterId,
       null,
+      'matter',
       true,
       0.5,
     ]);
   });
 
-  it('emits the explicit personal-library, firm-library, and document filters in-query', () => {
-    for (const [input, fragment] of [
+  it('passes explicit personal-library, firm-library, and document scopes as typed function inputs rather than embedded SQL', () => {
+    for (const [input, matter, document, scope] of [
       [
         { query: 'alpha', scope: 'personal_library' },
-        "d.library_scope = 'personal'",
+        null,
+        null,
+        'personal_library',
       ],
-      [{ query: 'alpha', scope: 'firm_library' }, "d.library_scope = 'firm'"],
-      [{ query: 'alpha', scope: 'document', documentId }, 'd.id = $9::uuid'],
+      [{ query: 'alpha', scope: 'firm_library' }, null, null, 'firm_library'],
+      [
+        { query: 'alpha', scope: 'document', documentId },
+        null,
+        documentId,
+        'document',
+      ],
     ] as const) {
       const built = buildDocumentRetrievalQuery(
-        authorization(),
         parseDocumentRetrievalInput(input),
       );
-      expect(built.sql).toContain(fragment);
+      expect(built.params.slice(5, 8)).toEqual([matter, document, scope]);
+      expect(built.sql).not.toContain("d.library_scope = 'personal'");
+      expect(built.sql).not.toContain("d.library_scope = 'firm'");
+      expect(built.sql).not.toContain('d.id =');
     }
   });
 
@@ -154,12 +147,9 @@ describe('buildDocumentRetrievalQuery', () => {
       chunkIndex: 3,
     });
     const input = parseDocumentRetrievalInput({ query: 'alpha', cursor });
-    const built = buildDocumentRetrievalQuery(authorization(), input);
-    expect(built.params[3]).toBe('0.0163934426229508');
-    expect(built.params[4]).toBe('018f3f52-8a65-7b5c-b3c2-6a25d1e53a05');
-    expect(built.params[5]).toBe(3);
-    expect(built.sql).toContain('fused.rrf_score < $4::numeric');
-    expect(built.sql).toContain('fused.document_version_id > $5::uuid');
-    expect(built.sql).toContain('fused.chunk_index > $6::integer');
+    const built = buildDocumentRetrievalQuery(input);
+    expect(built.params[1]).toBe('0.0163934426229508');
+    expect(built.params[2]).toBe('018f3f52-8a65-7b5c-b3c2-6a25d1e53a05');
+    expect(built.params[3]).toBe(3);
   });
 });

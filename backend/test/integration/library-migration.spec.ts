@@ -766,7 +766,7 @@ async function libraryCounts(
          (SELECT count(*) FROM app.folders WHERE id=$1) AS folders,
          (SELECT count(*) FROM app.documents WHERE id=$2) AS documents,
          (SELECT count(*) FROM app.document_versions WHERE id=$3) AS versions,
-         (SELECT count(*) FROM app.document_chunks WHERE document_version_id=$3) AS chunks,
+         (SELECT count(*) FROM ops.document_chunk_read($3,0)) AS chunks,
          (SELECT count(*) FROM app.document_upload_sessions WHERE id=$4) AS sessions,
          (SELECT count(*) FROM app.document_upload_session_files WHERE id=$5) AS session_files`,
       [
