@@ -7,7 +7,10 @@ export { canTransition } from './run-state.js';
 export { RunService } from './run.service.js';
 export type { StartRunInput } from './run.service.js';
 export { CHAT_PROFILES, PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
-export { CHAT_HISTORY_CONTEXT_ID } from './chat-profiles.js';
+export {
+  CHAT_HISTORY_CONTEXT_ID,
+  DOCUMENTS_CONTEXT_ID,
+} from './chat-profiles.js';
 export { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 export { assembleModelInput, fitModelContext } from './model-input.js';
 export { ApprovalService } from './approval.service.js';

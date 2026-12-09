@@ -482,6 +482,11 @@ test('max effort resolves through start and reaches the executor gateway with it
           version: 1,
           collect: async () => [],
         },
+        {
+          id: 'documents',
+          version: 1,
+          collect: async () => [],
+        },
       ],
     });
     await h.executor.execute(job(h.runId, h.tenant, 1, 1, 'run.start.v1'), {
@@ -530,6 +535,11 @@ test('chat output exhaustion retains partial text and terminates with AI_OUTPUT_
         contexts: [
           {
             id: CHAT_HISTORY_CONTEXT_ID,
+            version: 1,
+            collect: async () => [],
+          },
+          {
+            id: 'documents',
             version: 1,
             collect: async () => [],
           },
