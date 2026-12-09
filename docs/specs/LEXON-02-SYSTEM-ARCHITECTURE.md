@@ -172,7 +172,7 @@ Permissions on **Project, Chat, Document, Tabular Review, and Editor** are decid
 
 **Layered tenant isolation:**
 
-1. **Application layer:** resource-level policies, through one central *authorization predicate builder*. Every query that touches documents, chunks, or conversations (including keyword search and retrieval) must use this builder; there is no unfiltered query path.
+1. **Application layer:** resource-level policies, through one central *authorization predicate builder*. Every query that touches documents, chunks, or conversations must use this builder or a controlled security-definer boundary implementing the same canonical predicate in SQL; there is no unfiltered query path. Document-chunk retrieval is the deliberate controlled-boundary case: `lexon_app` has no direct `SELECT` on chunks, and retrieval/citation reads pass through narrow `ops` functions whose authorization and scope predicates execute before chunk access.
 2. **Database layer:** PostgreSQL RLS on every tenanted table (`org_id`) in the `app` schema (details below).
 3. **Testing:** CI runs negative cross-tenant and cross-project tests for every read path (API, worker, retrieval, SSE, export). It also tests that queries without tenant context return zero rows.
 
@@ -181,7 +181,7 @@ Permissions on **Project, Chat, Document, Tabular Review, and Editor** are decid
 | Role | Used by | Privileges |
 |---|---|---|
 | `lexon_migrator` | Drizzle Kit (migrations) | Owner of the `app`, `auth`, and `ops` schemas; never used at runtime |
-| `lexon_app` | Backend API, AI Worker, Document Worker, Outbox Dispatcher | No `BYPASSRLS` and not a table owner. Has DML on the `app` schema (subject to RLS) and on `ops`, plus per-column `SELECT` on non-secret columns of `auth.user`, `auth.organization`, and `auth.member` for permission decisions |
+| `lexon_app` | Backend API, AI Worker, Document Worker, Outbox Dispatcher | No `BYPASSRLS` and not a table owner. Has DML on the `app` schema (subject to RLS) and `EXECUTE` on narrow `ops` boundaries, plus per-column `SELECT` on non-secret columns of `auth.user`, `auth.organization`, and `auth.member` for permission decisions. It has no direct `SELECT` on `app.document_chunks`; chunk reads use controlled security-definer functions |
 | `lexon_auth` | The Better Auth adapter only | DML only on the `auth` schema; no privileges on the `app` and `ops` schemas |
 | `lexon_setup` | The operator-only platform-administrator setup command (F1) | Schema `USAGE` on `auth` and `EXECUTE` on two narrow `SECURITY DEFINER` setup functions only; no table DML, no `app`/`ops` access; never given to the API or worker runtimes |
 
@@ -415,7 +415,7 @@ Database metadata and object storage operations can complete at different times.
    - a denormalized `org_id` for tenant filtering and RLS.
 
    Indexes: GIN on `tsvector`, GIN `pg_trgm` on chunk text, and B-tree on `(org_id, document_version_id)`.
-3. **Keyword retrieval.** Queries run as keyword search (FTS) and, for citation patterns or article numbers, trigram matching. Results are merged with *Reciprocal Rank Fusion* in SQL. Every query uses the authorization predicate builder (§3.2) and the project/document filters the user selected; filters are in the same query as the index search, not applied afterward.
+3. **Keyword retrieval.** Queries run as keyword search (FTS) and, for citation patterns or article numbers, trigram matching. Results are merged with *Reciprocal Rank Fusion* in SQL. Chunk retrieval executes through the controlled security-definer boundary described in §3.2; its SQL implements the canonical authorization predicate and the project/document filters the user selected inside the same query as the index search, not afterward.
 4. **Reranking (optional).** Model-based reordering; enabled only if evaluation shows benefit worth the cost and latency.
 5. **Context assembly.** Two paths, chosen per request based on the token budget:
    - **full context** for a single document that fits within the model's token budget (common for contracts);
