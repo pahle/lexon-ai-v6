@@ -17,6 +17,7 @@ import {
   tagChatLoadStep,
   withOwnedStack,
 } from './e2e-lifecycle.mjs';
+import { planImageSweep } from './e2e-image-prune.mjs';
 import { checkStack } from './e2e-stack-guard.mjs';
 import { buildStackDescriptor } from './e2e-compose-files.mjs';
 import { composeArgs, run } from './compose-runner.mjs';
@@ -187,6 +188,59 @@ try {
     captureChatLoad,
     keep,
     async start(signal) {
+      // F8 task 0: sweep dead prior-run images before building. Only
+      // `lexon-e2e-*` project-tagged images whose project has no containers
+      // left are removed — shared base images and live shards are untouchable,
+      // and the sweep is best-effort so a docker hiccup never fails the run.
+      try {
+        const imagesOut = await run(
+          'docker',
+          [
+            'images',
+            '--format',
+            '{{.Repository}} {{.ID}}',
+            '--filter',
+            'reference=lexon-e2e-*',
+          ],
+          { env, quiet: true },
+        );
+        const psOut = await run(
+          'docker',
+          ['ps', '-a', '--format', '{{.Label "com.docker.compose.project"}}'],
+          { env, quiet: true },
+        );
+        const images = imagesOut
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const [repository, id] = line.split(/\s+/u);
+            return { repository, id };
+          });
+        const liveProjects = new Set(
+          psOut
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => /^lexon-e2e-[a-f0-9]+(?:-[0-9]+)?$/u.test(line)),
+        );
+        const plan = planImageSweep({
+          images,
+          liveProjects,
+          currentProject: project,
+        });
+        for (const image of plan.remove) {
+          await run('docker', ['rmi', image.id], {
+            env,
+            quiet: true,
+          }).catch(() => undefined);
+        }
+        if (plan.remove.length > 0)
+          console.error(
+            `e2e image sweep: removed ${plan.remove.length} dead-run image(s) across ${plan.removedProjects.length} project(s)`,
+          );
+      } catch {
+        // Best-effort: sweep failure never blocks the run.
+      }
       await run('docker', composeArgs(project, ['config', '--quiet'], files), {
         env,
         quiet: true,
@@ -301,7 +355,15 @@ try {
         'docker',
         composeArgs(
           project,
-          ['down', '--volumes', '--remove-orphans', '--timeout', '12'],
+          [
+            'down',
+            '--volumes',
+            '--remove-orphans',
+            '--rmi',
+            'local',
+            '--timeout',
+            '12',
+          ],
           files,
         ),
         { env, quiet: true },
