@@ -28,9 +28,15 @@ assert.ok(
   'visual approval status is recognized',
 );
 // svg-snapshot views are not pixel goldens: no hash, no approval, no byte
-// comparison between captures.
-const reviewViews = Object.entries(pixelLockedViews(index)).filter(([, view]) =>
-  view.path.startsWith('review/'),
+// comparison between captures. Planned views are outside the capture domain:
+// they are drawn in the prototype but not built yet, the capture helper
+// refuses them by design, and an unbuilt future state must never block a
+// capture run — the freshness question covers exactly the views this run is
+// expected to capture. The slice that builds a planned view moves it to
+// pending, which returns it to this domain.
+const planned = new Set(index.planned ?? []);
+const reviewViews = Object.entries(pixelLockedViews(index)).filter(
+  ([id, view]) => view.path.startsWith('review/') && !planned.has(id),
 );
 assert.ok(reviewViews.length > 0, 'the visual index lists review views');
 

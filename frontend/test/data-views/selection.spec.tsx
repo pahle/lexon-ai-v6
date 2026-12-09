@@ -92,6 +92,20 @@ test('bar position: 24px above the bottom, 16px on mobile, motion-reduce aware, 
   expect(actions.at(-2)!.textContent).toBe('Disable');
 });
 
+test('bar wraps overflowing actions inside the viewport instead of clipping them off the edge', async () => {
+  const view = await render(<Harness />);
+  await click(rowBoxes(view.container)[0]!);
+  const bar = view.container.querySelector('[role="toolbar"]')!;
+  const classes = bar.className.split(/\s+/);
+  // Bars with many actions (the library's five) overflow the mobile
+  // viewport on one line; horizontal scrolling hides the trailing actions
+  // and the clear button off the right edge. The bar wraps whole buttons
+  // onto further lines inside its max width instead.
+  expect(classes).toContain('flex-wrap');
+  expect(classes).not.toContain('overflow-x-auto');
+  expect(classes).not.toContain('overflow-x-scroll');
+});
+
 test('keyboard reachability: checkboxes are focusable and Space toggles', async () => {
   const view = await render(<Harness />);
   const box = rowBoxes(view.container)[1]!;

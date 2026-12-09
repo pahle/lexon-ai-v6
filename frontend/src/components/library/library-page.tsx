@@ -17,7 +17,14 @@ import {
   XIcon,
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import type {
   Folder,
   FolderTreeLevel,
@@ -158,8 +165,14 @@ function InlineFolderEditor({
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.select(), []);
+  // Select the initial text synchronously with the mount commit. A passive
+  // effect can flush after the first keystroke has already landed — the
+  // select-all then hands the next character a selection to replace, and
+  // the first typed character silently disappears (the depth-refused
+  // capture flake: the input ended up holding "xhibits").
+  const selectOnMount = useCallback((el: HTMLInputElement | null) => {
+    el?.select();
+  }, []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const name = value.trim();
@@ -184,7 +197,7 @@ function InlineFolderEditor({
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <input
-            ref={input}
+            ref={selectOnMount}
             aria-label="Folder name"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
@@ -227,7 +240,7 @@ function InlineFolderEditor({
           <span
             id={`${id}-error`}
             role="alert"
-            className="text-destructive text-xs leading-normal"
+            className="text-destructive text-xs leading-normal whitespace-normal"
           >
             {error}
           </span>
@@ -624,6 +637,11 @@ export function LibraryPage({
     {
       key: 'name',
       header: 'Name',
+      // The inline folder editor's refusal sentence is longer than the
+      // column on every form factor; the cell must grow and wrap it rather
+      // than clip it mid-word behind truncate/overflow-hidden. Row content
+      // still truncates itself through the inner flex spans.
+      wrap: true,
       cell: (row) => {
         if (row.type === 'editor')
           return (
@@ -895,7 +913,7 @@ export function LibraryPage({
                 onClick={() => updateUrl({ folder: null })}
                 {...dropHandlers('breadcrumb-root', null)}
                 className={cn(
-                  'hover:text-foreground focus-visible:ring-ring/50 rounded px-1 font-medium outline-none focus-visible:ring-3',
+                  'hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center rounded px-1 font-medium outline-none focus-visible:ring-3',
                   dropTarget === 'breadcrumb-root' &&
                     'bg-lexon-tint/60 text-lexon-red-text',
                 )}
@@ -937,7 +955,7 @@ export function LibraryPage({
                           onClick={() => updateUrl({ folder: crumb.id })}
                           {...dropHandlers(`breadcrumb-${crumb.id}`, crumb.id)}
                           className={cn(
-                            'hover:text-foreground focus-visible:ring-ring/50 truncate rounded px-1 outline-none focus-visible:ring-3',
+                            'hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-6 items-center truncate rounded px-1 outline-none focus-visible:ring-3',
                             dropTarget === `breadcrumb-${crumb.id}` &&
                               'bg-lexon-tint/60 text-lexon-red-text',
                           )}
@@ -1059,7 +1077,7 @@ export function LibraryPage({
             ) : null}
             {draggingIds.length ? (
               <div className="bg-foreground text-background pointer-events-none absolute top-32 right-5 z-10 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg">
-                {draggingIds.length} items — release to move
+                {plural(draggingIds.length, 'item')} — release to move
               </div>
             ) : null}
             {state === 'ready' ? (
@@ -1111,23 +1129,33 @@ export function LibraryPage({
                   };
                 }}
                 sort={{ key: 'uploaded', direction: 'descending' }}
-                mobileRow={(row) => ({
-                  lead:
-                    row.type === 'editor' || row.type === 'folder' ? (
-                      <RowIcon folder tint />
-                    ) : (
-                      <RowIcon />
-                    ),
-                  title: columns[0]!.cell(row),
-                  meta:
-                    row.type === 'folder'
-                      ? plural(
-                          row.folder.directDocumentCount,
-                          'direct document',
-                        )
-                      : undefined,
-                  trailing: columns[columns.length - 1]!.cell(row),
-                })}
+                mobileRow={(row) => {
+                  // r21 mobile composition: one lead tile, the name, one
+                  // count line. The desktop name cell cannot be reused as
+                  // the mobile title — it embeds its own tile and count,
+                  // which doubled both on every row.
+                  if (row.type === 'editor')
+                    // The inline editor carries its own folder tile.
+                    return { title: columns[0]!.cell(row) };
+                  if (row.type === 'folder')
+                    return {
+                      lead: <RowIcon folder tint />,
+                      title: row.folder.name,
+                      sub:
+                        row.folder.directDocumentCount === 0
+                          ? 'No documents yet'
+                          : plural(
+                              row.folder.directDocumentCount,
+                              'direct document',
+                            ),
+                      trailing: columns[columns.length - 1]!.cell(row),
+                    };
+                  return {
+                    lead: <RowIcon />,
+                    title: row.document.displayName,
+                    trailing: columns[columns.length - 1]!.cell(row),
+                  };
+                }}
               />
             ) : state === 'empty' || state === 'no-results' ? (
               <>

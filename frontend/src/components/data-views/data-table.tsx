@@ -3,6 +3,7 @@
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEventHandler,
@@ -62,6 +63,21 @@ const MOBILE_BELOW = 640;
 /** Width of the element, from its own box (not the viewport), so it works inside any layout. */
 function useContainerWidth(ref: { current: HTMLElement | null }) {
   const [width, setWidth] = useState<number | null>(null);
+  // Measure synchronously with the mount commit, before the first paint.
+  // Waiting for the observer's first notification means the first frames
+  // render the desktop row structure and the measurement then flips them to
+  // the mobile one — remounting every row. An inline editor open in a row
+  // loses its draft and focus to that flip: the depth-refused capture flake
+  // typed its first character into the desktop input the observer flip then
+  // destroyed, and the rest landed in the remounted mobile one ("xhibits").
+  // A zero width means the box is not laid out (or jsdom, which reports no
+  // geometry); the observer remains the only measurement source then.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measured = el.getBoundingClientRect().width;
+    if (measured > 0) setWidth(measured);
+  }, [ref]);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;

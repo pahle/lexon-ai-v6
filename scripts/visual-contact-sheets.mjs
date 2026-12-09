@@ -31,10 +31,15 @@ export const VARIANT_ORDER = [
 
 const VIEW_ID = /^(.+)-(desktop|mobile)-(light|dark)$/;
 
-/** Groups index views into one entry per state, in index order. */
+/** Groups index views into one entry per state, in index order. Planned
+ * views are excluded: a planned state is drawn in the prototype but not built
+ * yet, is never captured, and so has no review image to sheet — there is
+ * nothing for the owner to adjudicate until it moves to pending. */
 export function groupStates(index) {
+  const planned = new Set(index.planned ?? []);
   const byState = new Map();
   for (const [id, view] of Object.entries(index.views)) {
+    if (planned.has(id)) continue;
     const match = VIEW_ID.exec(id);
     if (!match)
       throw new Error(`Index view id has no viewport and theme: ${id}`);
