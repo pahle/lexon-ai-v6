@@ -24,7 +24,7 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 
 - (a) spec + plan — APPROVED 2026-12-09 with additions A1 (GIN proof with `enable_seqscan = on` over realistic corpus) + A2 (parser RED tests for 1-char SSE splits and legal bracketed text): `docs/superpowers/specs/2026-12-09-f8-retrieval-citations-design.md` (settlements S1–S10), `docs/superpowers/plans/2026-12-09-f8-retrieval-citations.md` (tasks 0–10)
 - (b) prototype r22 — APPROVED round 1, 2026-12-09: all 9 states/36 views; all 8 builder interpretations accepted incl. no streaming-with-citations state. PR #228 merged.
-- (c) backend + evals + index proof — pending
+- (c) backend + evals + index proof — APPROVED 2026-12-09: dual-GIN proof, Recall +10.5pt, A2 proofs, security matrices accepted; all 4 acknowledgment items accepted incl. NOBYPASSRLS+TRUE-policy controlled-definer model approved as-is
 - (d) capture sheets — pending
 - (e) final integration — pending
 
@@ -73,6 +73,20 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - Security evidence: direct chunk SELECT as `lexon_app` is permission-denied; positive matter/personal/firm access is exact; cross-tenant, cross-matter, colleague-personal, firm-nonmember, ethical-wall, departed-owner, missing-org, missing-user, and zero-context probes all return the same empty shape as nonexistence through both controlled retrieval and narrow chunk read.
 - Reader inventory: production `backend/src` has no direct `app.document_chunks` SELECT path. Production chunk writes already use `ops.document_chunks_replace`; test-only inspection reads use migrator-role fixtures, while legitimate app-role test probes were moved to the controlled boundary.
 - Final local verification before the PR update: `pnpm typecheck`, `pnpm lint` (including boundary checks), and `pnpm format:check` pass; script tests pass 511/511; backend unit passes 930 tests with 1 pre-existing skip; full backend integration passes 170 files and 1014 tests with 1 pre-existing skip, including the controlled security matrix and A1 controlled dual-GIN proof. This evidences task 4 only; the slice acceptance criteria remain open and this is not final merge approval.
+
+### Documented gap — library document viewer deferred (owner ruling)
+
+- Discovery during task 7: library documents have no viewer anywhere — F7.2 library rows are not openable and no detail/content endpoints exist, so citations referencing library documents (possible via personal/firm library retrieval scopes) have no click-through target.
+- Owner ruling: accept the gap for F8; library document viewer + citation click-through is deferred to a follow-up slice. Interim behavior in task 7 is deliberate: the citation pill renders with the full popover (document title, page/paragraph, quote, verification status) and no broken click-through link; matter-document citations click through normally with independent re-authorization.
+
+### Task 6 — citation pipeline: parse, verify, persist, stream (PR #234, merged)
+
+- Incremental marker parser (`citation-marker-parser.ts`): `〔cite c="…" q="…"〕` only — owner amendment **A2 satisfied in form**: byte-by-byte (1-char SSE split) completion proven exactly-once with uncorrupted positions; `[1]`, `[Pasal 12]`, `[REDACTED]`, `[sic]` pass through untouched and never stall holdback.
+- Four-tier verification (`citation-verification.ts`): exact → whitespace/case → punctuation-tolerant → hyphen-join + bounded cross-page spans; fail-closed on unreadable/missing/empty/oversized. Adversarial corpus: tier1=3, tier2=2, tier3=2, tier4=2, 6 fail-closed, 2 OCR-low-confidence — aligned with the task-9 evals dataset.
+- Migration 0084: `app.message_citations` + aggregate-only `app.message_search_activity` (no raw queries/snippets/chunk text), message-audience RLS, cascades, rewind chain.
+- Progressive streaming: `data-citation` before finish-step, positions stable across generations, snapshot replay through stream-hub with 4096-byte frame-cap reduction; typed parts through shared/frontend transport.
+- Interpretations documented: live events precede the generation commit (reset/retry supersedes); citations/searchActivity optional in shared schema for fixture compatibility.
+- Verification: citation units 33/33; executor integration 88/88; backend 2008/2010+2skip; frontend 1169/1169; scripts 513/513; CI noise adjudication: a chat-sse-load worker-registration setup timeout rerun green (timing, not functional).
 
 ### Task 5 — engine integration: context paths, retrieval tools, fencing (PR #233, merged)
 
