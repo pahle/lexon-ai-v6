@@ -427,7 +427,8 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       (message) =>
         message.role === 'system' &&
         typeof message.content === 'string' &&
-        message.content.includes('BEGIN UNTRUSTED CONTEXT'),
+        message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
+        message.content !== CHAT_INSTRUCTIONS.text,
     );
     expect(assembledHistory).toBeDefined();
     const assembledHistoryContent = assembledHistory?.content;
@@ -557,7 +558,8 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       (message) =>
         message.role === 'system' &&
         typeof message.content === 'string' &&
-        message.content.includes('BEGIN UNTRUSTED CONTEXT'),
+        message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
+        message.content !== CHAT_INSTRUCTIONS.text,
     );
     expect(escapedInputHistory?.content).toContain(escaped);
     expect(escapedInputHistory?.content).not.toContain('oldest-canary-');

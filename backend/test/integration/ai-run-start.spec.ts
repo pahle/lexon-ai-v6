@@ -281,7 +281,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 16_384,
       resolvedConfig: {
         resolvedEffort: 'high',
-        instructionVersion: 'chat.instructions.v2',
+        instructionVersion: 'chat.instructions.v3',
         maxOutputTokens: 16_384,
       },
     });
@@ -290,7 +290,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 32_768,
       resolvedConfig: {
         resolvedEffort: 'max',
-        instructionVersion: 'chat.instructions.v2',
+        instructionVersion: 'chat.instructions.v3',
         maxOutputTokens: 32_768,
       },
     });
@@ -342,7 +342,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
     });
     expect(ledger).toEqual({
       resolved_effort: 'max',
-      instruction_version: 'chat.instructions.v2',
+      instruction_version: 'chat.instructions.v3',
     });
   } finally {
     await ai.close();
