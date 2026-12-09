@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as contracts from '@lexon/contracts';
+import type { ZodType } from 'zod';
 import { beginTestSession } from '../../src/infrastructure/db/testing/provision.js';
 import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
@@ -16,10 +17,10 @@ const operationId = '55555555-5555-4555-8555-555555555555';
 const documentId = '66666666-6666-4666-8666-666666666666';
 const versionId = '44444444-4444-4444-8444-444444444444';
 
-function shared(name: string): any {
+function shared(name: string): ZodType {
   const value = (contracts as unknown as Record<string, unknown>)[name];
   expect(value, `@lexon/contracts must export ${name}`).toBeDefined();
-  return value;
+  return value as ZodType;
 }
 
 function readTool(id: string): ReadToolDefinition {

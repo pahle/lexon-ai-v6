@@ -17,7 +17,7 @@ import {
   DocumentRetrievalTimeoutError,
   type DocumentChunkRead,
   type DocumentRetrievalMatch,
-} from '../documents/retrieval/document-retrieval.service.js';
+} from '../documents/index.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,

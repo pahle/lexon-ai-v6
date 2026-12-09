@@ -38,7 +38,8 @@ export interface StartRunInput {
   readonly effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   /** Up to 32 UUID references; canonical lowercase, caller order preserved.
    * Case-insensitive duplicates are rejected. References grant no resource
-   * authority or content access; association and fencing belong to Task 5.
+   * authority or content access; chat association is established by the
+   * caller's chat_runs row, and document inputs travel separately below.
    */
   readonly resourceIds?: readonly string[];
   /** Composer-selected document version inputs. They are opaque selections,

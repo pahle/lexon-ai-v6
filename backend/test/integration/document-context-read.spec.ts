@@ -7,6 +7,7 @@ import { DocumentsContextProvider } from '../../src/modules/chat/documents-conte
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
 import type { ReadToolDefinition } from '../../src/modules/chat/run-contracts.js';
+import type { DocumentContextRead } from '../../src/modules/documents/index.js';
 import {
   createProjectScenario,
   withAppTenant,
@@ -115,17 +116,15 @@ test('document_context_read is a controlled definer read with exact totals, logi
       pools,
       { orgId: scenario.orgId, userId: scenario.users.viewer },
       seed.versionId,
-    )) as Record<string, any>;
+    )) as DocumentContextRead;
     expect(complete).toMatchObject({
       totalBytes: 14,
       totalChunks: 3,
       returnedBytes: 14,
       returnedChunks: 3,
     });
-    expect(complete.chunks.map((chunk: any) => chunk.chunkIndex)).toEqual([
-      0, 1, 2,
-    ]);
-    expect(complete.chunks.map((chunk: any) => chunk.text)).toEqual([
+    expect(complete.chunks.map((chunk) => chunk.chunkIndex)).toEqual([0, 1, 2]);
+    expect(complete.chunks.map((chunk) => chunk.text)).toEqual([
       'alpha',
       'beta',
       'gamma',
@@ -141,17 +140,14 @@ test('document_context_read is a controlled definer read with exact totals, logi
       { orgId: scenario.orgId, userId: scenario.users.viewer },
       seed.versionId,
       9,
-    )) as Record<string, any>;
+    )) as DocumentContextRead;
     expect(capped).toMatchObject({
       totalBytes: 14,
       totalChunks: 3,
       returnedBytes: 9,
       returnedChunks: 2,
     });
-    expect(capped.chunks.map((chunk: any) => chunk.text)).toEqual([
-      'alpha',
-      'beta',
-    ]);
+    expect(capped.chunks.map((chunk) => chunk.text)).toEqual(['alpha', 'beta']);
 
     for (const userId of [
       scenario.users.outsider,

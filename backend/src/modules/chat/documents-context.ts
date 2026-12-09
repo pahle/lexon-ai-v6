@@ -8,7 +8,7 @@ import type { ContextPiece, ContextProvider } from './run-contracts.js';
 import type {
   DocumentContextChunk,
   DocumentContextRead,
-} from '../documents/retrieval/document-retrieval.service.js';
+} from '../documents/index.js';
 
 /** Reserve room for the provider's fixed introduction and per-chunk anchor
  * markers. The final serialized piece is checked against the full byte budget
@@ -34,9 +34,7 @@ function chunkMarker(chunk: DocumentContextChunk): string {
     : positiveInteger(chunk.pageNo)
       ? chunk.pageNo
       : null;
-  const pageEnd = positiveInteger(anchor.pageEnd)
-    ? anchor.pageEnd
-    : pageStart;
+  const pageEnd = positiveInteger(anchor.pageEnd) ? anchor.pageEnd : pageStart;
   if (pageStart !== null) attributes.push(`pageStart="${pageStart}"`);
   if (pageEnd !== null) attributes.push(`pageEnd="${pageEnd}"`);
   for (const key of ['paragraphStart', 'paragraphEnd'] as const) {
@@ -46,9 +44,7 @@ function chunkMarker(chunk: DocumentContextChunk): string {
   return `[document-chunk ${attributes.join(' ')}]`;
 }
 
-function composeDocumentText(
-  chunks: readonly DocumentContextChunk[],
-): string {
+function composeDocumentText(chunks: readonly DocumentContextChunk[]): string {
   const body = chunks
     .map((chunk) => `${chunkMarker(chunk)}\n${chunk.text}`)
     .join('\n\n');
