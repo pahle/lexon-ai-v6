@@ -9,14 +9,12 @@ import {
   type ProjectScenario,
   type Queryable,
 } from '../../src/infrastructure/db/testing/project-fixture.js';
-import { buildAuthorizationPredicate } from '../../src/infrastructure/db/index.js';
 
-// F8 task 3/S6 — the application predicate and the database chunk RLS are
-// proven on the same rows in both directions. The predicate lane intentionally
-// runs as the postgres superuser so RLS cannot mask an over-broad fragment;
-// the RLS lane intentionally queries only app.document_chunks as lexon_app so
-// the database policy alone decides visibility. Equality of the two row sets
-// is the agreement proof.
+// F8 task 4 owner ruling — the task-3 matrix now probes the controlled
+// SECURITY DEFINER retrieval/read functions as lexon_app. lexon_app no longer
+// has direct SELECT on document_chunks, so the predicate inside those functions
+// is the enforcement mechanism on this path. The postgres superuser lane is
+// retained only as a non-circularity control proving the seeded rows exist.
 
 interface ChunkedDocumentSeed {
   documentId: string;
@@ -167,81 +165,69 @@ async function inClaimedTransaction<T>(
   }
 }
 
-interface ProbeResult {
-  ids: string[];
-  count: number;
+interface ControlledCoverage {
+  total: number;
+  indexed: number;
+  pending: number;
+  failed: number;
+  ocr_incomplete: number;
 }
 
-const EMPTY_PROBE: ProbeResult = { ids: [], count: 0 };
-
-function probeResult(row: {
-  ids: string[];
-  visible_count: number;
-}): ProbeResult {
-  return { ids: row.ids, count: row.visible_count };
+interface ControlledMatch {
+  documentId: string;
+  documentVersionId: string;
+  chunkIndex: number;
 }
 
-async function probeWithPredicate(
+interface ControlledPayload {
+  coverage: ControlledCoverage;
+  matches: ControlledMatch[];
+}
+
+const EMPTY_CONTROLLED_PAYLOAD: ControlledPayload = {
+  coverage: { total: 0, indexed: 0, pending: 0, failed: 0, ocr_incomplete: 0 },
+  matches: [],
+};
+
+async function probeWithControlledSearch(
   client: Queryable,
-  input: Claims & {
-    versionId?: string;
-    predicateOrgId?: string;
-    predicateUserId?: string;
-  },
-): Promise<ProbeResult> {
-  const predicateOrgId = input.predicateOrgId ?? input.orgId;
-  const predicateUserId = input.predicateUserId ?? input.userId;
-  if (predicateOrgId === null || predicateUserId === null)
-    throw new Error('Predicate probe requires a predicate identity');
-  const authorization = buildAuthorizationPredicate({
-    scope: 'document-retrieval',
-    orgId: predicateOrgId,
-    userId: predicateUserId,
-    excludeDeleted: true,
-  });
-  const fragment = authorization.where('d', '$1', '$2');
+  input: Claims & { documentId?: string },
+): Promise<ControlledPayload> {
   return inClaimedTransaction(client, input, async () => {
-    const result = await client.query<{
-      ids: string[];
-      visible_count: number;
-    }>(
-      `SELECT COALESCE(
-                array_agg(c.document_version_id::text ORDER BY c.document_version_id::text),
-                ARRAY[]::text[]) AS ids,
-              count(c.document_version_id)::integer AS visible_count
-         FROM app.document_chunks c
-         JOIN app.document_versions v
-           ON v.org_id=c.org_id AND v.id=c.document_version_id
-         JOIN app.documents d
-           ON d.org_id=v.org_id AND d.id=v.document_id
-        WHERE v.status='ready'
-          AND (${fragment})
-          AND ($3::uuid IS NULL OR v.id=$3::uuid)`,
-      [predicateOrgId, predicateUserId, input.versionId ?? null],
+    const result = await client.query<{ result: ControlledPayload }>(
+      `SELECT ops.document_retrieval_search(
+         websearch_to_tsquery('pg_catalog.english',$1),
+         websearch_to_tsquery('app.lexon_indonesian',$1),
+         $1,NULL,NULL,NULL,50,NULL,$2,$3,true,0.5
+       ) AS result`,
+      [
+        'synthetic',
+        input.documentId ?? null,
+        input.documentId ? 'document' : null,
+      ],
     );
-    return probeResult(result.rows[0]!);
+    return result.rows[0]!.result;
   });
 }
 
-async function probeWithChunkRls(
+async function probeWithControlledChunkRead(
   client: Queryable,
-  input: Claims & { versionId?: string },
-): Promise<ProbeResult> {
+  input: Claims & { versionId: string },
+): Promise<number> {
   return inClaimedTransaction(client, input, async () => {
-    const result = await client.query<{
-      ids: string[];
-      visible_count: number;
-    }>(
-      `SELECT COALESCE(
-                array_agg(c.document_version_id::text ORDER BY c.document_version_id::text),
-                ARRAY[]::text[]) AS ids,
-              count(c.document_version_id)::integer AS visible_count
-         FROM app.document_chunks c
-        WHERE ($1::uuid IS NULL OR c.document_version_id=$1::uuid)`,
-      [input.versionId ?? null],
+    const result = await client.query<{ n: number }>(
+      `SELECT count(*)::integer AS n
+         FROM ops.document_chunk_read($1::uuid,0)`,
+      [input.versionId],
     );
-    return probeResult(result.rows[0]!);
+    return result.rows[0]!.n;
   });
+}
+
+function sortedMatchVersionIds(payload: ControlledPayload): string[] {
+  return [
+    ...new Set(payload.matches.map((match) => match.documentVersionId)),
+  ].sort();
 }
 
 function postgresUrlFor(migratorUrl: string): string {
@@ -250,7 +236,59 @@ function postgresUrlFor(migratorUrl: string): string {
   return url.toString();
 }
 
-test('document-retrieval predicate admits matter, own personal, and firm library chunks in agreement with chunk RLS', async ({
+test('lexon_app cannot read document_chunks directly and controlled functions carry the hardened definer properties', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const appClient = await pools.app.connect();
+  try {
+    const direct = await appClient
+      .query('SELECT count(*) FROM app.document_chunks')
+      .then(
+        () => ({ code: null as string | null }),
+        (error: unknown) => ({
+          code: (error as { code?: string }).code ?? null,
+        }),
+      );
+    expect(direct.code, 'direct chunk SELECT is permission-denied').toBe(
+      '42501',
+    );
+
+    const functions = await pools.migrator.query<{
+      name: string;
+      owner: string;
+      security_definer: boolean;
+      config: string[] | null;
+    }>(
+      `SELECT p.proname AS name,r.rolname AS owner,p.prosecdef AS security_definer,p.proconfig AS config
+         FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
+        WHERE p.oid IN (
+          'ops.document_chunk_read(uuid,integer)'::regprocedure,
+          'ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision)'::regprocedure
+        )
+        ORDER BY p.proname`,
+    );
+    expect(functions.rows).toEqual([
+      {
+        name: 'document_chunk_read',
+        owner: 'lexon_migrator',
+        security_definer: true,
+        config: ['search_path=pg_catalog, app, ops, pg_temp'],
+      },
+      {
+        name: 'document_retrieval_search',
+        owner: 'lexon_migrator',
+        security_definer: true,
+        config: ['search_path=pg_catalog, app, ops, pg_temp'],
+      },
+    ]);
+  } finally {
+    appClient.release();
+    await pools.close();
+  }
+});
+
+test('controlled retrieval admits exactly matter, own personal, and firm library chunks for authorized readers', async ({
   services,
 }) => {
   const pools = createPlatformPools(services);
@@ -258,10 +296,8 @@ test('document-retrieval predicate admits matter, own personal, and firm library
   const admin = await openBackendClient(postgresUrlFor(services.migratorUrl));
   try {
     const corpus = await seedRetrievalCorpus(pools);
-    // Harness proof: the postgres superuser lane really is independent of
-    // RLS even with empty claims. Without this control, an over-broad
-    // predicate could be accidentally masked by the database policy and the
-    // agreement assertion below would be circular.
+    // Non-circularity control: the superuser lane is independent of every
+    // tenant predicate and proves the rows used below really exist.
     const unfilteredChunkCount = await inClaimedTransaction(
       admin,
       { orgId: null, userId: null },
@@ -274,10 +310,8 @@ test('document-retrieval predicate admits matter, own personal, and firm library
           )
         ).rows[0]!.n,
     );
-    expect(
-      unfilteredChunkCount,
-      'postgres predicate-proof lane bypasses chunk RLS',
-    ).toBe(1);
+    expect(unfilteredChunkCount, 'superuser control sees the seed row').toBe(1);
+
     const cases = [
       {
         name: 'project-role reader',
@@ -286,6 +320,7 @@ test('document-retrieval predicate admits matter, own personal, and firm library
           userId: corpus.scenario.users.viewer,
         },
         expected: [corpus.matter.versionId, corpus.firm.versionId],
+        readableVersionId: corpus.matter.versionId,
       },
       {
         name: 'personal-owner reader',
@@ -294,22 +329,26 @@ test('document-retrieval predicate admits matter, own personal, and firm library
           userId: corpus.scenario.users.member,
         },
         expected: [corpus.personal.versionId, corpus.firm.versionId],
+        readableVersionId: corpus.personal.versionId,
       },
     ];
     for (const item of cases) {
-      const predicateProbe = await probeWithPredicate(admin, item.claims);
-      const rlsProbe = await probeWithChunkRls(appClient, item.claims);
+      const payload = await probeWithControlledSearch(appClient, item.claims);
       expect(
-        predicateProbe.ids,
-        `${item.name}: predicate exposes exactly the authorized versions`,
+        sortedMatchVersionIds(payload),
+        `${item.name}: controlled retrieval exposes exactly the authorized versions`,
       ).toEqual([...item.expected].sort());
-      expect(predicateProbe.count, `${item.name}: predicate count`).toBe(
-        item.expected.length,
-      );
       expect(
-        rlsProbe,
-        `${item.name}: chunk RLS and predicate row sets agree`,
-      ).toEqual(predicateProbe);
+        payload.coverage.total,
+        `${item.name}: coverage is computed after authorization`,
+      ).toBe(item.expected.length);
+      expect(
+        await probeWithControlledChunkRead(appClient, {
+          ...item.claims,
+          versionId: item.readableVersionId,
+        }),
+        `${item.name}: narrow chunk read admits the same authorized row`,
+      ).toBe(1);
     }
   } finally {
     appClient.release();
@@ -318,7 +357,7 @@ test('document-retrieval predicate admits matter, own personal, and firm library
   }
 });
 
-test('document-retrieval negative matrix returns zero rows and counts uniformly, including zero-context', async ({
+test('controlled retrieval negative matrix is existence-hiding and fail-closed, including zero-context', async ({
   services,
 }) => {
   const pools = createPlatformPools(services);
@@ -340,6 +379,7 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
           orgId: corpus.foreignScenario.orgId,
           userId: corpus.scenario.users.viewer,
         },
+        targetDocumentId: corpus.foreignMatter.documentId,
         targetVersionId: corpus.foreignMatter.versionId,
       },
       {
@@ -348,6 +388,7 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
           orgId: corpus.scenario.orgId,
           userId: corpus.scenario.users.member,
         },
+        targetDocumentId: corpus.matter.documentId,
         targetVersionId: corpus.matter.versionId,
       },
       {
@@ -356,6 +397,7 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
           orgId: corpus.scenario.orgId,
           userId: corpus.scenario.users.viewer,
         },
+        targetDocumentId: corpus.personal.documentId,
         targetVersionId: corpus.personal.versionId,
       },
       {
@@ -364,6 +406,7 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
           orgId: corpus.scenario.orgId,
           userId: corpus.scenario.users.outsider,
         },
+        targetDocumentId: corpus.firm.documentId,
         targetVersionId: corpus.firm.versionId,
       },
       {
@@ -372,77 +415,60 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
           orgId: corpus.scenario.orgId,
           userId: corpus.scenario.users.editor,
         },
+        targetDocumentId: corpus.matter.documentId,
         targetVersionId: corpus.matter.versionId,
       },
     ];
 
     for (const item of cases) {
-      const missingVersionId = randomUUID();
-      const deniedPredicate = await probeWithPredicate(admin, {
+      // Non-circularity control for every denied target.
+      expect(
+        (
+          await admin.query<{ n: number }>(
+            'SELECT count(*)::integer AS n FROM app.document_chunks WHERE document_version_id=$1',
+            [item.targetVersionId],
+          )
+        ).rows[0]!.n,
+        `${item.name}: denied target exists`,
+      ).toBe(1);
+      const denied = await probeWithControlledSearch(appClient, {
         ...item.claims,
-        versionId: item.targetVersionId,
+        documentId: item.targetDocumentId,
       });
-      const missingPredicate = await probeWithPredicate(admin, {
+      const missing = await probeWithControlledSearch(appClient, {
         ...item.claims,
-        versionId: missingVersionId,
+        documentId: randomUUID(),
       });
-      const deniedRls = await probeWithChunkRls(appClient, {
-        ...item.claims,
-        versionId: item.targetVersionId,
-      });
-      const missingRls = await probeWithChunkRls(appClient, {
-        ...item.claims,
-        versionId: missingVersionId,
-      });
-      // Existence-hiding uniformity: the predicate can control only the row
-      // set and count, and both are byte-for-byte the same shape PostgreSQL
-      // returns for a version id that does not exist at all.
-      expect(deniedPredicate, `${item.name}: predicate rows/count`).toEqual(
-        EMPTY_PROBE,
-      );
-      expect(deniedRls, `${item.name}: chunk RLS rows/count`).toEqual(
-        EMPTY_PROBE,
+      expect(denied, `${item.name}: controlled search rows/count`).toEqual(
+        EMPTY_CONTROLLED_PAYLOAD,
       );
       expect(
-        deniedPredicate,
-        `${item.name}: predicate is indistinguishable from nonexistence`,
-      ).toEqual(missingPredicate);
+        denied,
+        `${item.name}: controlled search is indistinguishable from nonexistence`,
+      ).toEqual(missing);
       expect(
-        deniedRls,
-        `${item.name}: RLS is indistinguishable from nonexistence`,
-      ).toEqual(missingRls);
+        await probeWithControlledChunkRead(appClient, {
+          ...item.claims,
+          versionId: item.targetVersionId,
+        }),
+        `${item.name}: narrow chunk read hides the denied row`,
+      ).toBe(0);
     }
 
-    // 0074's personal-library semantics are stricter than the shorthand
-    // "owner_user_id = user": the owner must still be a current org member.
-    // The predicate must mirror that exactly or the application layer would
-    // be broader than the database layer for retained departed-member rows.
+    // Departed personal owners lose access even if their rows remain.
     await pools.migrator.query(
       'DELETE FROM auth.member WHERE organization_id=$1 AND user_id=$2',
       [corpus.scenario.orgId, corpus.scenario.users.member],
     );
-    const departedClaims = {
+    const departedPayload = await probeWithControlledSearch(appClient, {
       orgId: corpus.scenario.orgId,
       userId: corpus.scenario.users.member,
-    };
-    const departedPredicate = await probeWithPredicate(admin, {
-      ...departedClaims,
-      versionId: corpus.personal.versionId,
+      documentId: corpus.personal.documentId,
     });
-    const departedRls = await probeWithChunkRls(appClient, {
-      ...departedClaims,
-      versionId: corpus.personal.versionId,
-    });
-    expect(departedPredicate, 'departed personal owner predicate').toEqual(
-      EMPTY_PROBE,
+    expect(departedPayload, 'departed personal owner').toEqual(
+      EMPTY_CONTROLLED_PAYLOAD,
     );
-    expect(departedRls, 'departed personal owner RLS').toEqual(EMPTY_PROBE);
 
-    // Zero-context is tested in all three partial shapes. Supplying a valid
-    // org/user to the predicate parameters must not help when the transaction
-    // claims are absent: org-only service lanes and user-only corruption both
-    // fail closed. This is the case a literal owner/org-member fragment
-    // without claim binding would leak through for firm libraries.
     const zeroContexts = [
       {
         name: 'no tenant claims',
@@ -458,30 +484,31 @@ test('document-retrieval negative matrix returns zero rows and counts uniformly,
       },
     ];
     const targets = [
-      ['matter', corpus.matter.versionId],
-      ['personal library', corpus.personal.versionId],
-      ['firm library', corpus.firm.versionId],
+      ['matter', corpus.matter.documentId, corpus.matter.versionId],
+      [
+        'personal library',
+        corpus.personal.documentId,
+        corpus.personal.versionId,
+      ],
+      ['firm library', corpus.firm.documentId, corpus.firm.versionId],
     ] as const;
     for (const context of zeroContexts) {
-      for (const [targetName, versionId] of targets) {
-        const predicateProbe = await probeWithPredicate(admin, {
+      for (const [targetName, documentId, versionId] of targets) {
+        const payload = await probeWithControlledSearch(appClient, {
           ...context.claims,
-          predicateOrgId: corpus.scenario.orgId,
-          predicateUserId: corpus.scenario.users.viewer,
-          versionId,
-        });
-        const rlsProbe = await probeWithChunkRls(appClient, {
-          ...context.claims,
-          versionId,
+          documentId,
         });
         expect(
-          predicateProbe,
-          `${context.name}: predicate hides ${targetName}`,
-        ).toEqual(EMPTY_PROBE);
+          payload,
+          `${context.name}: controlled search hides ${targetName}`,
+        ).toEqual(EMPTY_CONTROLLED_PAYLOAD);
         expect(
-          rlsProbe,
-          `${context.name}: chunk RLS hides ${targetName}`,
-        ).toEqual(EMPTY_PROBE);
+          await probeWithControlledChunkRead(appClient, {
+            ...context.claims,
+            versionId,
+          }),
+          `${context.name}: narrow chunk read hides ${targetName}`,
+        ).toBe(0);
       }
     }
   } finally {

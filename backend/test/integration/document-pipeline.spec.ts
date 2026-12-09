@@ -433,29 +433,29 @@ test('chunks persist with anchors, phrase and trigram search hit, idempotent re-
     expect(JSON.stringify(anchor)).not.toContain('.pdf');
     expect(chunks.rows[0]?.has_vector).toBe(true);
 
-    // Phrase search through the tenant lane: the tsvector index must serve
-    // exact-phrase queries and the plan must use the GIN index, not a scan.
+    // Phrase search through the tenant lane now uses the controlled
+    // retrieval boundary; direct chunk reads are intentionally unavailable to
+    // lexon_app. The separate F8 A1 proof owns the GIN planner evidence.
     const phraseHits = await db.withTenant(
       { orgId: ORG, userId: USER },
       async (tx) => {
         const client = requireSession(tx).client;
-        const hits = await client.query(
-          `SELECT chunk_index FROM app.document_chunks
-         WHERE org_id=$1 AND document_version_id=$2
-           AND search_vector @@ phraseto_tsquery('english', 'liability limitation clauses')`,
-          [ORG, seeded.versionId],
+        const result = await client.query<{
+          result: { matches: { documentVersionId: string }[] };
+        }>(
+          `SELECT ops.document_retrieval_search(
+             websearch_to_tsquery('pg_catalog.english',$1),
+             websearch_to_tsquery('app.lexon_indonesian',$1),
+             $1,NULL,NULL,NULL,10,NULL,$2,'document',true,0.5
+           ) AS result`,
+          ['liability limitation clauses', seeded.documentId],
         );
-        const plan = await client.query(
-          `EXPLAIN (FORMAT JSON) SELECT chunk_index FROM app.document_chunks
-         WHERE org_id=$1 AND document_version_id=$2
-           AND search_vector @@ phraseto_tsquery('english', 'liability limitation clauses')`,
-          [ORG, seeded.versionId],
-        );
-        return { hits: hits.rows, plan: JSON.stringify(plan.rows[0]) };
+        return result.rows[0]!.result.matches;
       },
     );
-    expect(phraseHits.hits.length).toBeGreaterThan(0);
-    expect(phraseHits.plan).toContain('document_chunks');
+    expect(
+      phraseHits.some((hit) => hit.documentVersionId === seeded.versionId),
+    ).toBe(true);
 
     // Trigram fallback: a typo'd term hits through word similarity — the
     // fragment measured against contiguous words inside the chunk text,

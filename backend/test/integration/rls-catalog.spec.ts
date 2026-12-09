@@ -90,6 +90,10 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
         approvalRequired: false,
       }),
     );
+    // F8: document_chunks are no longer directly selectable by lexon_app.
+    // Seed one owner-visible matter chain so the catalog can measure chunk
+    // visibility honestly through the controlled reader.
+    await inspect.seedVisibleDocumentChunkRow();
     const unseeded = await inspect.seedEmptyTables({
       chat_deleted_ids: { entity_kind: "'chat'" },
       chat_deletion_work: { phase: "'grace'" },

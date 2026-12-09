@@ -1,0 +1,302 @@
+import { z } from 'zod';
+import { DocumentRetrievalScopeSchema, UuidSchema } from '@lexon/contracts';
+import {
+  requireSession,
+  type TenantSession,
+} from '../../../infrastructure/db/index.js';
+import {
+  compileTsqueryExpression,
+  expandLegalRetrievalQuery,
+} from './query-expansion.js';
+
+export const DOCUMENT_RETRIEVAL_DEFAULT_LIMIT = 10;
+export const DOCUMENT_RETRIEVAL_MAX_LIMIT = 50;
+export const DOCUMENT_RETRIEVAL_DEFAULT_STATEMENT_TIMEOUT_MS = 2000;
+export const DOCUMENT_RETRIEVAL_MAX_STATEMENT_TIMEOUT_MS = 10_000;
+/** pg_trgm word_similarity floor. A whole-chunk similarity() comparison is
+ * dominated by chunk length and misses citations embedded in prose;
+ * word_similarity measures the query against a continuous extent of the
+ * chunk, which is exactly the article/citation-shaped recall arm in S3. */
+export const DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR = 0.5;
+const SHORT_QUERY_TRIGRAM_CHARACTER_LIMIT = 48;
+
+export class DocumentRetrievalInputError extends Error {
+  constructor(
+    message = 'Invalid document retrieval input',
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = 'DocumentRetrievalInputError';
+  }
+}
+
+export class DocumentRetrievalTimeoutError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Document retrieval timed out', options);
+    this.name = 'DocumentRetrievalTimeoutError';
+  }
+}
+
+const inputSchema = z
+  .strictObject({
+    query: z.string().max(1000),
+    scope: DocumentRetrievalScopeSchema.optional(),
+    matterId: UuidSchema.optional(),
+    documentId: UuidSchema.optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(DOCUMENT_RETRIEVAL_MAX_LIMIT)
+      .default(DOCUMENT_RETRIEVAL_DEFAULT_LIMIT),
+    statementTimeoutMs: z
+      .number()
+      .int()
+      .min(1)
+      .max(DOCUMENT_RETRIEVAL_MAX_STATEMENT_TIMEOUT_MS)
+      .default(DOCUMENT_RETRIEVAL_DEFAULT_STATEMENT_TIMEOUT_MS),
+  })
+  .superRefine((value, context) => {
+    const identifierIssue = (path: 'matterId' | 'documentId') =>
+      context.addIssue({
+        code: 'custom',
+        path: [path],
+        message: 'Invalid retrieval scope identifier',
+      });
+    if (value.scope === 'matter' && !value.matterId)
+      identifierIssue('matterId');
+    if (value.scope === 'document' && !value.documentId)
+      identifierIssue('documentId');
+    if (value.scope !== 'matter' && value.matterId) identifierIssue('matterId');
+    if (value.scope !== 'document' && value.documentId)
+      identifierIssue('documentId');
+  });
+
+export type DocumentRetrievalSearchInput = z.input<typeof inputSchema>;
+export type ParsedDocumentRetrievalInput = z.output<typeof inputSchema>;
+
+export function parseDocumentRetrievalInput(
+  input: DocumentRetrievalSearchInput,
+): ParsedDocumentRetrievalInput {
+  const parsed = inputSchema.safeParse(input);
+  if (!parsed.success)
+    throw new DocumentRetrievalInputError(undefined, { cause: parsed.error });
+  return parsed.data;
+}
+
+const cursorSchema = z.strictObject({
+  rrfScore: z.string().regex(/^[0-9]+(?:\.[0-9]+)?$/),
+  documentVersionId: UuidSchema,
+  chunkIndex: z.number().int().min(0),
+});
+export type DocumentRetrievalCursor = z.infer<typeof cursorSchema>;
+
+export function encodeDocumentRetrievalCursor(
+  cursor: DocumentRetrievalCursor,
+): string {
+  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+}
+
+export function decodeDocumentRetrievalCursor(
+  encoded: string,
+): DocumentRetrievalCursor {
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8'),
+    );
+    return cursorSchema.parse(decoded);
+  } catch (error) {
+    throw new DocumentRetrievalInputError('Invalid document retrieval cursor', {
+      cause: error,
+    });
+  }
+}
+
+function normalizedQueryText(query: string): string {
+  return query.trim().replace(/\s+/gu, ' ');
+}
+
+/** The trigram arm is deliberately selective: short legal lookups always use
+ * it, while long narrative queries need a citation-shaped lexical anchor plus
+ * digits. This keeps prose searches from paying for (and being polluted by)
+ * trigram noise. */
+export function shouldActivateDocumentRetrievalTrigram(query: string): boolean {
+  const normalized = normalizedQueryText(query);
+  if (normalized.length === 0) return false;
+  // Trigram similarity has no Boolean negation semantics. Letting it run for
+  // a negated websearch query would resurrect chunks the user explicitly
+  // excluded (for example `alpha - UU`), so v1 uses only the operator-safe
+  // FTS arm for negated queries.
+  if (/(?:^|\s)-+\s*\S/u.test(normalized)) return false;
+  if (normalized.length <= SHORT_QUERY_TRIGRAM_CHARACTER_LIMIT) return true;
+  const citationWord =
+    /(?:^|\s)(?:pasal|ayat|article|art\.?|section|sec\.?|clause|uu|pp|perpres|perma|perda|kuhper|kuhp|kuhd|tahun|no\.?)(?:\s|$)/iu;
+  return citationWord.test(normalized) && /[0-9]/u.test(normalized);
+}
+
+export interface DocumentRetrievalCoverage {
+  readonly total: number;
+  readonly indexed: number;
+  readonly pending: number;
+  readonly failed: number;
+  readonly ocrIncomplete: number;
+}
+
+export interface DocumentRetrievalMatch {
+  readonly documentId: string;
+  readonly documentVersionId: string;
+  readonly chunkIndex: number;
+  readonly text: string;
+  readonly anchor: unknown;
+  readonly pageNo: number | null;
+  readonly ocrLowConfidence: boolean;
+  readonly searchConfig: string;
+  readonly rrfScore: string;
+  readonly ftsRank: number | null;
+  readonly trigramRank: number | null;
+  readonly ftsScore: string | null;
+  readonly trigramScore: string | null;
+}
+
+export interface DocumentRetrievalPage {
+  readonly matches: readonly DocumentRetrievalMatch[];
+  readonly coverage: DocumentRetrievalCoverage;
+  readonly nextCursor: string | null;
+  readonly expansionCount: number;
+  readonly truncatedExpansions: number;
+}
+
+export interface BuiltDocumentRetrievalQuery {
+  readonly sql: string;
+  readonly params: readonly unknown[];
+  readonly expansionCount: number;
+  readonly truncatedExpansions: number;
+}
+
+/** Builds the thin client call into the controlled retrieval boundary.
+ * Expansion remains TypeScript-side and becomes parameterized tsquery leaves;
+ * authorization, scope filtering, RRF fusion, coverage, and keyset pagination
+ * execute inside the security-definer SQL function before chunks are read. */
+export function buildDocumentRetrievalQuery(
+  input: ParsedDocumentRetrievalInput,
+): BuiltDocumentRetrievalQuery {
+  const cursor = input.cursor
+    ? decodeDocumentRetrievalCursor(input.cursor)
+    : null;
+  const expanded = expandLegalRetrievalQuery(input.query);
+  const firstLeafParameter = 11;
+  const englishQuery = compileTsqueryExpression(
+    expanded.root,
+    'pg_catalog.english',
+    firstLeafParameter,
+  );
+  const indonesianQuery = compileTsqueryExpression(
+    expanded.root,
+    'app.lexon_indonesian',
+    firstLeafParameter,
+  );
+  const sql = `SELECT ops.document_retrieval_search(
+    ${englishQuery.sql}, ${indonesianQuery.sql},
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+  ) AS result`;
+  return {
+    sql,
+    params: [
+      input.query,
+      cursor?.rrfScore ?? null,
+      cursor?.documentVersionId ?? null,
+      cursor?.chunkIndex ?? null,
+      input.limit,
+      input.matterId ?? null,
+      input.documentId ?? null,
+      input.scope ?? null,
+      shouldActivateDocumentRetrievalTrigram(input.query),
+      DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR,
+      ...englishQuery.params,
+    ],
+    expansionCount: expanded.expansionCount,
+    truncatedExpansions: expanded.truncatedExpansions,
+  };
+}
+
+function isStatementTimeout(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === '57014'
+  );
+}
+
+function emptyPage(
+  expansionCount = 0,
+  truncatedExpansions = 0,
+): DocumentRetrievalPage {
+  return {
+    matches: [],
+    coverage: { total: 0, indexed: 0, pending: 0, failed: 0, ocrIncomplete: 0 },
+    nextCursor: null,
+    expansionCount,
+    truncatedExpansions,
+  };
+}
+
+/** Server-only retrieval service. It receives an already-open tenant session,
+ * binds a PostgreSQL-enforced statement deadline locally to that transaction,
+ * and executes the ranked search as one statement. The service never logs or
+ * embeds the query text in errors. */
+export class DocumentRetrievalService {
+  async search(
+    tx: TenantSession,
+    rawInput: DocumentRetrievalSearchInput,
+  ): Promise<DocumentRetrievalPage> {
+    const input = parseDocumentRetrievalInput(rawInput);
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) return emptyPage();
+    const built = buildDocumentRetrievalQuery(input);
+    try {
+      await client.query(
+        `SET LOCAL statement_timeout = ${input.statementTimeoutMs}; SET LOCAL pg_trgm.word_similarity_threshold = ${DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR}`,
+      );
+      const result = await client.query<{
+        result: {
+          coverage: DocumentRetrievalCoverage;
+          matches: DocumentRetrievalMatch[];
+        };
+      }>(built.sql, [...built.params]);
+      const row = result.rows[0]?.result;
+      if (!row) throw new Error('Document retrieval returned no coverage row');
+      const hasLookahead = row.matches.length > input.limit;
+      const matches = row.matches.slice(0, input.limit);
+      const last = matches.at(-1);
+      const rawCoverage = row.coverage as DocumentRetrievalCoverage & {
+        ocr_incomplete?: number;
+      };
+      return {
+        matches,
+        coverage: {
+          total: rawCoverage.total,
+          indexed: rawCoverage.indexed,
+          pending: rawCoverage.pending,
+          failed: rawCoverage.failed,
+          ocrIncomplete:
+            rawCoverage.ocrIncomplete ?? rawCoverage.ocr_incomplete ?? 0,
+        },
+        nextCursor:
+          hasLookahead && last
+            ? encodeDocumentRetrievalCursor({
+                rrfScore: last.rrfScore,
+                documentVersionId: last.documentVersionId,
+                chunkIndex: last.chunkIndex,
+              })
+            : null,
+        expansionCount: built.expansionCount,
+        truncatedExpansions: built.truncatedExpansions,
+      };
+    } catch (error) {
+      if (isStatementTimeout(error))
+        throw new DocumentRetrievalTimeoutError({ cause: error });
+      throw error;
+    }
+  }
+}

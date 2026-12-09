@@ -59,3 +59,4 @@ export {
   ProjectMoveController,
   LibraryMoveController,
 } from './move.controller.js';
+export { DocumentRetrievalService } from './retrieval/document-retrieval.service.js';

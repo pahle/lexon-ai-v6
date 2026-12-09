@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 
 /** A pool or a single client (for in-transaction catalog probes). */
@@ -10,13 +11,20 @@ export function createRlsInspector(options: {
 }) {
   const app = new Pool({ connectionString: options.appUrl });
   const migrator = new Pool({ connectionString: options.migratorUrl });
+  // document_chunks has no direct lexon_app SELECT grant after the F8
+  // controlled-retrieval migration. Its application-visible count is therefore
+  // the count reachable through the narrow controlled reader over visible
+  // versions at the seeded index-zero key; direct-table denial itself is
+  // pinned by the retrieval authorization matrix.
+  const visibleCountSql = (table: string) =>
+    table === 'document_chunks'
+      ? `SELECT count(*) FROM app.document_versions v
+         CROSS JOIN LATERAL ops.document_chunk_read(v.id,0) AS c`
+      : `SELECT count(*) FROM app."${table}"`;
   const count = async (pool: Pool, table: string) =>
     Number(
-      (
-        await pool.query<{ count: string }>(
-          `SELECT count(*) FROM app."${table}"`,
-        )
-      ).rows[0]!.count,
+      (await pool.query<{ count: string }>(visibleCountSql(table))).rows[0]!
+        .count,
     );
   const tenantOf = async () =>
     (
@@ -34,11 +42,8 @@ export function createRlsInspector(options: {
         [tenant.org_id, tenant.user_id],
       );
       return Number(
-        (
-          await client.query<{ count: string }>(
-            `SELECT count(*) FROM app."${table}"`,
-          )
-        ).rows[0]!.count,
+        (await client.query<{ count: string }>(visibleCountSql(table))).rows[0]!
+          .count,
       );
     } finally {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -228,6 +233,67 @@ export function createRlsInspector(options: {
       for (const [table, message] of Object.entries(failures))
         if (!(await contextCount(table))) remaining[table] = message;
       return remaining;
+    },
+    /** F8: chunks are reachable only through the controlled reader. Seed one
+     * matter chain owned by the inspected user so the catalog's chunk
+     * visibility count is a real controlled-boundary probe rather than a
+     * direct table read. A matter chain is used because the pre-existing OCR
+     * page policy is project-access based as well. */
+    async seedVisibleDocumentChunkRow() {
+      const tenant = await tenantOf();
+      const ids = {
+        project: randomUUID(),
+        document: randomUUID(),
+        version: randomUUID(),
+      };
+      const client = await migrator.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          "SELECT set_config('app.org_id',$1,true), set_config('app.user_id',$2,true)",
+          [tenant.org_id, tenant.user_id],
+        );
+        await client.query(
+          `INSERT INTO app.projects (org_id,id,owner_user_id,name)
+           VALUES ($1,$2,$3,'RLS catalog matter')`,
+          [tenant.org_id, ids.project, tenant.user_id],
+        );
+        await client.query(
+          `INSERT INTO app.documents
+             (org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+           VALUES ($1,$2,$3,$4,'rls-catalog.pdf',1)`,
+          [tenant.org_id, ids.document, ids.project, tenant.user_id],
+        );
+        await client.query(
+          `INSERT INTO app.document_versions
+             (org_id,id,document_id,version_number,original_file_name,media_type,
+              size_bytes,sha256,object_key,status,created_by_user_id)
+           VALUES ($1,$2,$3,1,'rls-catalog.pdf','application/pdf',128,
+             decode(repeat('ab',32),'hex'),$4,'ready',$5)`,
+          [
+            tenant.org_id,
+            ids.version,
+            ids.document,
+            `rls-catalog/${ids.version}`,
+            tenant.user_id,
+          ],
+        );
+        await client.query(
+          `INSERT INTO app.document_chunks
+             (org_id,document_version_id,chunk_index,text,search_vector,anchor)
+           VALUES ($1,$2,0,'rls catalog chunk',to_tsvector('english','rls catalog chunk'),
+             '{"versionId":"rls-catalog"}'::jsonb)`,
+          [tenant.org_id, ids.version],
+        );
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+      if ((await contextCount('document_chunks')) === 0)
+        throw new Error('controlled document chunk seed is not visible');
     },
     /** F7: organization_keys has no lexon_app policy, so seedEmptyTables can
      * never probe it as non-empty. The catalog spec seeds one row through
