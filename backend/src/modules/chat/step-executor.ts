@@ -53,7 +53,10 @@ import {
   DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION,
   MAX_TOOL_PROPOSALS_PER_GENERATION,
 } from './run-contracts.js';
-import { StepCoordinator } from './step-coordinator.js';
+import {
+  StepCoordinator,
+  type StepCoordinatorCommit,
+} from './step-coordinator.js';
 import type { ChatTitleService } from './chat-title.service.js';
 import { renderContexts } from './untrusted-context.js';
 import { fitModelContext } from './model-input.js';
@@ -94,6 +97,18 @@ export interface StepExecutorOptions {
   readonly modelCallTimeoutMs?: number;
   readonly chatTitles?: ChatTitleService;
 }
+
+/** The commit object the coordinator reads after `transactionWork`; these
+ * three fields stay writable so in-transaction proposal validation can settle
+ * the exact operations and pause state before the coordinator persists them. */
+type MutableStepCommit = Omit<
+  StepCoordinatorCommit,
+  'state' | 'transactionWork' | 'transactionTimeoutMs'
+> & {
+  state: StepCoordinatorCommit['state'];
+  transactionWork?: NonNullable<StepCoordinatorCommit['transactionWork']>;
+  transactionTimeoutMs?: number;
+};
 
 /**
  * The chat that started the run rides `resolvedConfig.resourceIds[0]` — the
@@ -1765,31 +1780,12 @@ export class StepExecutor {
         (!continueLength &&
           operationProposals.length === 0 &&
           refusedProposals.length === 0);
-      const transactionWork = async (tx: TenantSession) => {
-        if (citations.length > 0)
-          await verifyAndPersistMessageCitations(tx, {
-            runId: claim.runId,
-            citations,
-          });
-        for (const refusal of refusedProposals) {
-          // Every tool call keeps a stored result: a refused proposal
-          // persists as a `failed` op in the same commit.
-          const operation = await this.options.operations!.persist(
-            tx,
-            claim,
-            refusal.operation,
-          );
-          if (
-            !(await this.options.operations!.complete(tx, operation.id, {
-              status: 'failed',
-              result: refusal.result,
-            }))
-          )
-            throw new Error('AI operation refusal receipt failed');
-          await this.#appendToolAudit(tx, claim, operation.id, 'failed');
-        }
-      };
-      const committed = await this.options.coordinator.commit(job, claim, {
+      const requiresProposalValidation = operationProposals.some(
+        (operation) =>
+          this.options.registry.tool(operation.toolName)?.validateProposal !==
+          undefined,
+      );
+      const commit: MutableStepCommit = {
         state: requiresApproval ? 'awaiting_approval' : 'committed',
         text,
         data: { outcome: finalOutcome.finishReason },
@@ -1827,9 +1823,6 @@ export class StepExecutor {
                       }
                     : {}),
         ...(operationProposals.length ? { operationProposals } : {}),
-        ...(citations.length > 0 || refusedProposals.length
-          ? { transactionTimeoutMs: 5_000, transactionWork }
-          : {}),
         ...(!unknown
           ? {
               attemptSettlement: {
@@ -1843,7 +1836,92 @@ export class StepExecutor {
               },
             }
           : {}),
-      });
+      };
+      const transactionWork = async (tx: TenantSession) => {
+        if (citations.length > 0)
+          await verifyAndPersistMessageCitations(tx, {
+            runId: claim.runId,
+            citations,
+          });
+        if (requiresProposalValidation) {
+          // validateProposal is deliberately transaction-local: the hook sees
+          // the same tenant snapshot as the commit, and its enriched/refused
+          // outcome is settled before the coordinator persists operation rows.
+          const validatedOperations: OperationProposal[] = [];
+          await actorScope.run(async (actor) => {
+            for (const operation of operationProposals) {
+              const tool = this.options.registry.tool(operation.toolName);
+              if (!tool?.validateProposal) {
+                validatedOperations.push(operation);
+                continue;
+              }
+              const validation = await tool.validateProposal(operation.args, {
+                actor,
+                runId: claim.runId,
+                tenant: tx,
+              });
+              if (!validation.ok) {
+                refusedProposals.push({
+                  operation: { ...operation, approvalRequired: false },
+                  result: { refused: validation.refusal },
+                });
+                continue;
+              }
+              if (validation.enrichedArgs === undefined) {
+                validatedOperations.push(operation);
+                continue;
+              }
+              validatedOperations.push({
+                ...operation,
+                args: validation.enrichedArgs,
+                argsHash: hashOperationArgs(validation.enrichedArgs),
+                snapshotHash: canonicalOperationHash({
+                  toolId: operation.toolName,
+                  toolVersion: operation.toolVersion,
+                  args: validation.enrichedArgs,
+                }),
+              });
+            }
+          });
+          operationProposals.length = 0;
+          operationProposals.push(...validatedOperations);
+          commit.state = operationProposals.some(
+            (operation) => operation.approvalRequired,
+          )
+            ? 'awaiting_approval'
+            : 'committed';
+        }
+        for (const refusal of refusedProposals) {
+          // Every tool call keeps a stored result: a refused proposal
+          // persists as a `failed` op in the same commit.
+          const operation = await this.options.operations!.persist(
+            tx,
+            claim,
+            refusal.operation,
+          );
+          if (
+            !(await this.options.operations!.complete(tx, operation.id, {
+              status: 'failed',
+              result: refusal.result,
+            }))
+          )
+            throw new Error('AI operation refusal receipt failed');
+          await this.#appendToolAudit(tx, claim, operation.id, 'failed');
+        }
+      };
+      if (
+        citations.length > 0 ||
+        refusedProposals.length > 0 ||
+        requiresProposalValidation
+      ) {
+        commit.transactionTimeoutMs = 5_000;
+        commit.transactionWork = transactionWork;
+      }
+      const committed = await this.options.coordinator.commit(
+        job,
+        claim,
+        commit,
+      );
       const completedOutcome = finalOutcome;
       if (committed === 'stale' && !unknown && completedOutcome)
         await this.options.database.withTenant(
