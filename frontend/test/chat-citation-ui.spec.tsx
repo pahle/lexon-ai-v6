@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { act } from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { ChatCitationData } from '@lexon/contracts';
 import {
   CitationMarkdown,
@@ -130,6 +130,47 @@ it('opens a keyboard-focusable popover with title, reference, quote, verdict, an
     'Open Akta jual beli 2009.tif',
   );
   await view.unmount();
+});
+
+it('places the popover below a mobile pill when that viewport space fits', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  vi.stubGlobal('innerHeight', 844);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-width: 767px)',
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const source = 'The warranty is repeated in the deed.';
+  const position = source.indexOf('deed') + 'deed'.length;
+  const view = await render(
+    <CitationMarkdown source={source} citations={[citation({ position })]} />,
+  );
+  const wrap = view.container.querySelector<HTMLElement>(
+    '[data-citation-index="1"]',
+  )!;
+  wrap.getBoundingClientRect = () =>
+    ({
+      left: 70,
+      width: 18,
+      top: 250,
+      bottom: 270,
+      right: 88,
+      height: 20,
+      x: 70,
+      y: 250,
+      toJSON: () => ({}),
+    }) as DOMRect;
+
+  await click(view.container.querySelector('[data-citation-pill]')!);
+
+  const popover = document.querySelector<HTMLElement>(
+    '[data-citation-popover]',
+  );
+  expect(popover).toBeTruthy();
+  expect(popover?.style.top).toBe('276px');
+  await view.unmount();
+  vi.unstubAllGlobals();
 });
 
 it('draws the unverified verdict and check-the-source note', async () => {

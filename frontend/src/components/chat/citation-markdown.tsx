@@ -152,6 +152,85 @@ function citationHref(citation: ChatCitationData): string | null {
   return `/matters/${document.projectId}/documents/${document.documentId}?${params.toString()}`;
 }
 
+const POPOVER_WIDTH = 320;
+const POPOVER_HORIZONTAL_GUTTER = 16;
+const POPOVER_VERTICAL_GUTTER = 8;
+const POPOVER_ANCHOR_GAP = 6;
+const POPOVER_FALLBACK_HEIGHT = 180;
+// Mobile shell chrome is h-14 (56px); the extra gutter keeps the popover
+// shadow visibly clear of the header and its floating action pill.
+const MOBILE_HEADER_CLEARANCE = 56 + POPOVER_VERTICAL_GUTTER;
+
+/** floating-ui-style placement for the custom citation popover: centered on
+ * the pill and horizontally clamped, below by default, flipped only on
+ * vertical collision, and height-constrained so mobile chrome stays clear. */
+export function citationPopoverPlacement({
+  anchor,
+  popoverHeight,
+  viewportWidth,
+  viewportHeight,
+  mobile,
+}: {
+  readonly anchor: {
+    readonly left: number;
+    readonly width: number;
+    readonly top: number;
+    readonly bottom: number;
+  };
+  readonly popoverHeight: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+  readonly mobile: boolean;
+}) {
+  const width = Math.min(
+    POPOVER_WIDTH,
+    viewportWidth - POPOVER_HORIZONTAL_GUTTER * 2,
+  );
+  const left = Math.max(
+    POPOVER_HORIZONTAL_GUTTER,
+    Math.min(
+      anchor.left + anchor.width / 2 - width / 2,
+      viewportWidth - width - POPOVER_HORIZONTAL_GUTTER,
+    ),
+  );
+  const minTop = mobile ? MOBILE_HEADER_CLEARANCE : POPOVER_VERTICAL_GUTTER;
+  const bottom = viewportHeight - POPOVER_VERTICAL_GUTTER;
+  const belowTop = anchor.bottom + POPOVER_ANCHOR_GAP;
+  const aboveBottom = anchor.top - POPOVER_ANCHOR_GAP;
+  const belowSpace = bottom - belowTop;
+  const aboveSpace = aboveBottom - minTop;
+  const useAbove =
+    popoverHeight > belowSpace &&
+    (popoverHeight <= aboveSpace || aboveSpace > belowSpace);
+  const viewportSpace = Math.max(0, bottom - minTop);
+  const maxHeight = Math.max(
+    0,
+    Math.min(useAbove ? aboveSpace : belowSpace, viewportSpace),
+  );
+  const height = Math.min(popoverHeight, maxHeight);
+  const desiredTop = useAbove ? aboveBottom - height : belowTop;
+  const top = Math.max(minTop, Math.min(desiredTop, bottom - height));
+  return { left, top, maxHeight };
+}
+
+/** The natural outer height of the popover even while max-height constrains
+ * its rendered box: content overflow plus the border/chrome height. */
+export function citationPopoverNaturalHeight({
+  offsetHeight,
+  clientHeight,
+  scrollHeight,
+}: {
+  readonly offsetHeight: number;
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+}) {
+  const chromeHeight = offsetHeight - clientHeight;
+  return (
+    Math.max(offsetHeight, scrollHeight + chromeHeight) ||
+    POPOVER_FALLBACK_HEIGHT
+  );
+}
+
 function CitationPill({
   citation,
   number,
@@ -176,6 +255,7 @@ function CitationPill({
   const [placement, setPlacement] = useState<{
     left: number;
     top: number;
+    maxHeight: number;
   } | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -226,27 +306,20 @@ function CitationPill({
       const anchor = wrapRef.current?.getBoundingClientRect();
       const popover = popoverRef.current;
       if (!anchor || !popover) return;
-      const width = Math.min(320, window.innerWidth - 32);
-      const height = popover.offsetHeight || 180;
-      // floating-ui-style horizontal clamping. On mobile the popover flips
-      // upward unconditionally; on desktop it flips only when below-space is
-      // insufficient.
       const mobile = window.matchMedia?.('(max-width: 767px)').matches ?? false;
-      const below = anchor.bottom + 6;
-      const above = anchor.top - 6 - height;
-      const useAbove = mobile || below + height > window.innerHeight - 8;
-      const left = Math.max(
-        16,
-        Math.min(
-          anchor.left + anchor.width / 2 - width / 2,
-          window.innerWidth - width - 16,
-        ),
-      );
-      const top = useAbove ? Math.max(8, above) : below;
+      const next = citationPopoverPlacement({
+        anchor,
+        popoverHeight: citationPopoverNaturalHeight(popover),
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        mobile,
+      });
       setPlacement((current) =>
-        current?.left === left && current?.top === top
+        current?.left === next.left &&
+        current?.top === next.top &&
+        current?.maxHeight === next.maxHeight
           ? current
-          : { left, top },
+          : next,
       );
     };
     update();
@@ -314,10 +387,11 @@ function CitationPill({
               role="dialog"
               aria-label="Citation details"
               data-citation-popover
-              className="bg-popover text-popover-foreground border-border fixed z-50 flex w-80 max-w-[calc(100vw-32px)] flex-col gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm whitespace-normal shadow-[0_16px_42px_-18px_rgba(8,6,6,.32),0_3px_10px_-3px_rgba(8,6,6,.12)]"
+              className="bg-popover text-popover-foreground border-border fixed z-50 flex w-80 max-w-[calc(100vw-32px)] flex-col gap-2.5 overflow-y-auto rounded-xl border px-3.5 py-3 text-left text-sm whitespace-normal shadow-[0_16px_42px_-18px_rgba(8,6,6,.32),0_3px_10px_-3px_rgba(8,6,6,.12)]"
               style={{
                 left: placement?.left ?? 16,
                 top: placement?.top ?? 8,
+                maxHeight: placement?.maxHeight,
                 visibility: placement ? 'visible' : 'hidden',
               }}
             >

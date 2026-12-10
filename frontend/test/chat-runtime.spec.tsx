@@ -2701,6 +2701,109 @@ it('repairs a streamed regenerate sibling parented to the previous answer', () =
   expect(entry?.parentId).toBe(userSiblingB);
 });
 
+it('replaces streamed citation data with canonical metadata in the terminal reconcile', () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '22222222-2222-4222-8222-222222222222';
+  const documentId = '33333333-3333-4333-8333-333333333333';
+  const versionId = '44444444-4444-4444-8444-444444444444';
+  const projectId = '55555555-5555-4555-8555-555555555555';
+  const streamedCitation = {
+    citationId: 'run-1:1',
+    chunkRef: { documentVersionId: versionId, chunkIndex: 0 },
+    quote: 'The indemnification ceiling survives termination.',
+    status: 'verified' as const,
+    tier: 1 as const,
+    ocrLowConfidence: false,
+    anchor: { pageStart: 1, pageEnd: 1 },
+    position: 7,
+  };
+  const canonicalCitation = {
+    ...streamedCitation,
+    document: {
+      documentId,
+      projectId,
+      title: 'canonical-citation.pdf',
+    },
+  };
+  const tree: ChatTree = {
+    id: '66666666-6666-4666-8666-666666666666',
+    title: 'Citation reconcile proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'Question',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: assistantId,
+        role: 'assistant',
+        parentId: userId,
+        runId: 'run-1',
+        text: 'Answer with a citation',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        citations: [canonicalCitation],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+    ],
+    viewedLeafId: assistantId,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:01.000Z',
+  };
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'Question' },
+      },
+      {
+        parentId: userId,
+        message: {
+          id: assistantId,
+          role: 'assistant',
+          content: [
+            { type: 'text', text: 'Answer with a citation' },
+            {
+              type: 'data',
+              name: 'citation',
+              id: 'run-1:1',
+              data: streamedCitation,
+            },
+          ],
+        },
+      },
+    ],
+    { headId: assistantId },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(repository, tree);
+  const assistant = reconciled.messages.find(
+    ({ message }) => message.id === assistantId,
+  )?.message;
+  const citations = assistant?.content.filter(
+    (part) => part.type === 'data' && part.name === 'citation',
+  );
+  expect(citations).toHaveLength(1);
+  expect(citations?.[0]).toMatchObject({
+    type: 'data',
+    name: 'citation',
+    data: {
+      citationId: 'run-1:1',
+      document: {
+        documentId,
+        projectId,
+        title: 'canonical-citation.pdf',
+      },
+    },
+  });
+});
+
 it('keeps the tree poll loop enabled while the last fetched tree attests an active run (chat-thread:376, run 46866817680)', () => {
   // RED for the CI flake: the transport's terminal frame cleared the run
   // id and the SDK settled while the canonical tree still attested the

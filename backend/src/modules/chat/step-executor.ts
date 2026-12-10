@@ -1186,6 +1186,9 @@ export class StepExecutor {
                     ocrLowConfidence: prepared.verification.ocrLowConfidence,
                     anchor: prepared.verification.anchor,
                     position: prepared.position,
+                    ...(prepared.verification.document
+                      ? { document: prepared.verification.document }
+                      : {}),
                   },
                 }),
               );

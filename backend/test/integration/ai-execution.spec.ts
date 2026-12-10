@@ -655,6 +655,11 @@ test('chat citation markers stream progressively as verified data parts and pers
         ocrLowConfidence: false,
         anchor: { pageStart: 7, pageEnd: 7 },
         position: 'Answer '.length,
+        document: {
+          documentId,
+          projectId: null,
+          title: 'citation-stream.pdf',
+        },
       },
     });
     const streamedText = events
