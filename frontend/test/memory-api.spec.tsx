@@ -167,3 +167,68 @@ it('memory api: invalid project ids are rejected before the request', () => {
   expect(() => client.matterState('not-a-uuid')).toThrow();
   expect(fetchImpl).not.toHaveBeenCalled();
 });
+
+it('memory api: personal writes hit their exact REST endpoints and bodies', async () => {
+  const personalItem = {
+    ...item,
+    scope: 'user' as const,
+    projectId: null,
+  };
+  const fetchImpl = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/settings'))
+        return new Response(JSON.stringify({ enabled: false }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      if ((init?.method ?? 'GET') === 'DELETE')
+        return new Response(null, { status: 204 });
+      return new Response(JSON.stringify(personalItem), {
+        status: (init?.method ?? 'GET') === 'POST' ? 201 : 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  ) as unknown as typeof fetch;
+  const client = clientWith(fetchImpl);
+
+  await expect(
+    client.updatePersonalSettings({ enabled: false }),
+  ).resolves.toEqual({ enabled: false });
+  await client.createPersonalItem({ content: 'synthetic add' });
+  await client.updatePersonalItem(itemId, { content: 'synthetic edit' });
+  await client.deletePersonalItem(itemId);
+  await client.clearPersonalItems({ expectedCount: 3 });
+
+  const calls = (fetchImpl as ReturnType<typeof vi.fn>).mock.calls.map(
+    ([url, init]) => [
+      String(url),
+      (init as RequestInit | undefined)?.method ?? 'GET',
+      (init as RequestInit | undefined)?.body
+        ? JSON.parse(String((init as RequestInit).body))
+        : undefined,
+    ],
+  );
+  expect(calls).toEqual([
+    ['/api/memory/personal/settings', 'PATCH', { enabled: false }],
+    ['/api/memory/personal/items', 'POST', { content: 'synthetic add' }],
+    [
+      `/api/memory/personal/items/${itemId}`,
+      'PATCH',
+      { content: 'synthetic edit' },
+    ],
+    [`/api/memory/personal/items/${itemId}`, 'DELETE', undefined],
+    ['/api/memory/personal/items', 'DELETE', { expectedCount: 3 }],
+  ]);
+});
+
+it('memory api: a personal state count/items mismatch is rejected', async () => {
+  const fetchImpl = fetchReturning(200, {
+    enabled: true,
+    items: [],
+    count: 2,
+    limit: MEMORY_ITEM_LIMIT,
+  });
+  const client = clientWith(fetchImpl);
+  await expect(client.personalState()).rejects.toBeInstanceOf(ChatClientError);
+});
