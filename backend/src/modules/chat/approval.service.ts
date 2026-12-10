@@ -29,6 +29,7 @@ import { stepJobId } from './step-job-id.js';
 import type { RunRegistry } from './run-registry.js';
 import type { RunStreams } from '../../infrastructure/queue/index.js';
 import { AuditService } from '../audit/index.js';
+import { memoryProposalLifecycleMetadata } from '../memory/index.js';
 import { randomUUID } from 'node:crypto';
 
 interface DecideInput {
@@ -363,6 +364,28 @@ export class ApprovalService {
                     updated.status === 'approved' ? 'approved' : 'rejected',
                 },
               });
+              if (
+                updated.status === 'rejected' &&
+                updated.toolName === 'propose_memory'
+              ) {
+                const metadata = memoryProposalLifecycleMetadata(
+                  updated.args,
+                  run.id,
+                  updated.id,
+                );
+                if (!metadata)
+                  throw new Error('AI memory proposal audit unavailable');
+                await this.audit.append(tx, {
+                  version: 1,
+                  eventId: randomUUID(),
+                  type: 'memory.proposal_rejected.v1',
+                  occurredAt: new Date().toISOString(),
+                  outcome: 'success',
+                  orgId: actor.orgId,
+                  actorUserId: actor.userId,
+                  metadata,
+                } as Parameters<AuditService['append']>[1]);
+              }
             }
             const sequence = run.nextSequence;
             const expectedVersion = run.runVersion + 1;

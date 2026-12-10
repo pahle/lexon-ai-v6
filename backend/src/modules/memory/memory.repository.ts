@@ -141,7 +141,12 @@ export class MemoryRepository {
   async insertItem(
     tx: TenantSession,
     key: MemoryScopeKey,
-    input: { content: string; source: MemorySource; actorUserId: string },
+    input: {
+      content: string;
+      source: MemorySource;
+      actorUserId: string;
+      sourceChatId?: string | null;
+    },
   ): Promise<MemoryItemRecord> {
     const { client, ctx } = requireSession(tx);
     const id = randomUUID();
@@ -151,7 +156,7 @@ export class MemoryRepository {
       await client.query(
         `INSERT INTO app.memory_items
            (org_id,id,scope,user_id,project_id,content,source,source_chat_id,created_by,updated_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,$8,$8)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
          RETURNING id,scope,user_id,project_id,content,source,source_chat_id,
            created_by,updated_by,created_at,updated_at`,
         [
@@ -162,6 +167,7 @@ export class MemoryRepository {
           projectId,
           input.content,
           input.source,
+          input.sourceChatId ?? null,
           input.actorUserId,
         ],
       )
@@ -185,6 +191,57 @@ export class MemoryRepository {
          RETURNING id,scope,user_id,project_id,content,source,source_chat_id,
            created_by,updated_by,created_at,updated_at`,
         [ctx.orgId, ...where.params, itemId, input.content, input.actorUserId],
+      )
+    ).rows as Row[];
+    return rows[0] ? item(rows[0]) : null;
+  }
+
+  async findItemForUpdate(
+    tx: TenantSession,
+    key: MemoryScopeKey,
+    itemId: string,
+  ): Promise<MemoryItemRecord | null> {
+    const { client, ctx } = requireSession(tx);
+    const where = scopeWhere(key);
+    const rows = (
+      await client.query(
+        `${selectItem}
+         WHERE org_id=$1 AND ${where.sql} AND id=$3
+         FOR UPDATE`,
+        [ctx.orgId, ...where.params, itemId],
+      )
+    ).rows as Row[];
+    return rows[0] ? item(rows[0]) : null;
+  }
+
+  async updateProposalItem(
+    tx: TenantSession,
+    key: MemoryScopeKey,
+    itemId: string,
+    input: {
+      content: string;
+      actorUserId: string;
+      sourceChatId: string;
+    },
+  ): Promise<MemoryItemRecord | null> {
+    const { client, ctx } = requireSession(tx);
+    const where = scopeWhere(key);
+    const rows = (
+      await client.query(
+        `UPDATE app.memory_items
+         SET content=$4,source='ai_proposed',source_chat_id=$5,
+           updated_by=$6,updated_at=clock_timestamp()
+         WHERE org_id=$1 AND ${where.sql} AND id=$3
+         RETURNING id,scope,user_id,project_id,content,source,source_chat_id,
+           created_by,updated_by,created_at,updated_at`,
+        [
+          ctx.orgId,
+          ...where.params,
+          itemId,
+          input.content,
+          input.sourceChatId,
+          input.actorUserId,
+        ],
       )
     ).rows as Row[];
     return rows[0] ? item(rows[0]) : null;

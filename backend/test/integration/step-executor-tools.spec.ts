@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { z } from 'zod';
-import { SafeErrorMessages } from '@lexon/contracts';
+import { MEMORY_ITEM_LIMIT, SafeErrorMessages } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { projectDeny } from '../../src/infrastructure/db/testing/project-fixture.js';
 import {
   AiOperationRepository,
   AiRunRepository,
@@ -36,6 +38,8 @@ import {
   type ToolDefinition,
 } from '../../src/modules/chat/index.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
+import { ApprovalService } from '../../src/modules/chat/approval.service.js';
+import { OperationExpirySweep } from '../../src/modules/chat/expiry-sweep.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
@@ -108,6 +112,18 @@ const deadlineCalculator = () =>
   productionTools.find((tool) => tool.id === 'deadline_calculator')!;
 const renameChat = () =>
   productionTools.find((tool) => tool.id === 'rename_chat')!;
+const proposeMemory = () =>
+  productionTools.find((tool) => tool.id === 'propose_memory')!;
+
+const memoryProfile: RunProfile = {
+  ...f5Profile,
+  id: 'chat',
+  capabilities: ['memory.propose'],
+};
+const memoryProjectProfile: RunProfile = {
+  ...memoryProfile,
+  id: 'project-chat',
+};
 
 const questionInput = {
   questions: [
@@ -122,7 +138,7 @@ const questionInput = {
 
 function toolScript(
   calls: readonly { toolName: string; input: unknown; callId?: string }[],
-) {
+): Parameters<typeof createScriptedModelGateway>[0][number] {
   return {
     events: [
       ...calls.map(
@@ -1084,6 +1100,914 @@ test('a run that burned its iterations on tool pauses fails AI_ITERATION_LIMIT w
     expect(SafeErrorMessages.AI_ITERATION_LIMIT).toBe(
       'The AI could not complete this request. Please try again.',
     );
+  } finally {
+    await ai.close();
+  }
+});
+
+function memoryInput(overrides: Record<string, unknown> = {}) {
+  return {
+    scope: 'user',
+    operation: 'add',
+    content: 'Use synthetic memory content for tests.',
+    reason: 'durable synthetic preference',
+    ...overrides,
+  };
+}
+
+async function startMemoryProposal(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  input: Record<string, unknown>,
+  scripts: Parameters<typeof createScriptedModelGateway>[0] = [doneScript],
+  resourceIds?: readonly string[],
+  profile: RunProfile = memoryProfile,
+) {
+  const h = await setup(
+    ai,
+    [toolScript([{ toolName: 'propose_memory', input }]), ...scripts],
+    {
+      tools: [proposeMemory()],
+      profile,
+      ...(resourceIds ? { resourceIds } : {}),
+    },
+  );
+  if (resourceIds?.[0]) await linkRunToChat(ai, h, resourceIds[0]);
+  await h.executor.execute(
+    job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+    abort(),
+  );
+  const operations = await operationsFor(ai, h);
+  return { h, operations };
+}
+
+async function decideMemoryProposal(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  h: Awaited<ReturnType<typeof setup>>,
+  operationId: string,
+  snapshotHash: string,
+  decision: 'approve' | 'reject',
+) {
+  const before = await runFor(ai, h);
+  if (!before || before.status !== 'awaiting_approval')
+    throw new Error('memory proposal run is not awaiting approval');
+  const sequence = before.nextSequence;
+  const expectedVersion = before.runVersion + 1;
+  const service = new ApprovalService(
+    ai.database,
+    h.runs,
+    h.steps,
+    h.operations,
+    new RunActorFactsRepository(),
+    h.authorization,
+    h.outbox,
+    h.registry,
+  );
+  await actorScope(h.tenant, h.authorization, async (actor) => {
+    await service.decideOperation(actor, {
+      runId: h.runId,
+      operationId,
+      snapshotHash,
+      decision,
+    });
+  });
+  await h.executor.execute(
+    job(h.runId, h.tenant, sequence, expectedVersion, 'run.resume.v1'),
+    abort(),
+  );
+}
+
+async function decideMemoryProposalExpectAccessLoss(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  h: Awaited<ReturnType<typeof setup>>,
+  operationId: string,
+  snapshotHash: string,
+) {
+  const service = new ApprovalService(
+    ai.database,
+    h.runs,
+    h.steps,
+    h.operations,
+    new RunActorFactsRepository(),
+    h.authorization,
+    h.outbox,
+    h.registry,
+  );
+  let refusal: unknown;
+  await actorScope(h.tenant, h.authorization, async (actor) => {
+    try {
+      await service.decideOperation(actor, {
+        runId: h.runId,
+        operationId,
+        snapshotHash,
+        decision: 'approve',
+      });
+    } catch (error) {
+      refusal = error;
+    }
+  });
+  expect(refusal).toBeInstanceOf(Error);
+  expect((refusal as Error).message).toBe('AI approval decision refused');
+}
+
+async function memoryRowsDirect(
+  services: Parameters<typeof createPlatformPools>[0],
+  orgId: string,
+  scope: 'user' | 'project',
+  projectId?: string,
+) {
+  const pools = createPlatformPools(services);
+  try {
+    const rows = await pools.migrator.query<{ id: string; content: string }>(
+      `SELECT id, content FROM app.memory_items
+       WHERE org_id=$1 AND scope=$2
+         AND (scope='user' OR project_id=$3::uuid)`,
+      [orgId, scope, projectId ?? null],
+    );
+    return rows.rows;
+  } finally {
+    await pools.close();
+  }
+}
+
+async function memoryAccessLossState(
+  services: Parameters<typeof createPlatformPools>[0],
+  runId: string,
+  operationId: string,
+) {
+  const pools = createPlatformPools(services);
+  try {
+    const operation = await pools.migrator.query<{
+      status: string;
+      decision: string | null;
+      result: Record<string, unknown> | null;
+      error_code: string | null;
+    }>(
+      `SELECT status, decision, result, error_code
+       FROM app.ai_operations WHERE id=$1`,
+      [operationId],
+    );
+    const run = await pools.migrator.query<{
+      status: string;
+      error_code: string | null;
+    }>(`SELECT status, error_code FROM app.ai_runs WHERE id=$1`, [runId]);
+    return { operation: operation.rows[0], run: run.rows[0] };
+  } finally {
+    await pools.close();
+  }
+}
+
+async function memoryRows(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  scope: 'user' | 'project',
+  projectId?: string,
+) {
+  return ai.withTenant(0, async (tx) => {
+    const { client, ctx } = requireSession(tx);
+    const rows = await client.query<{
+      id: string;
+      content: string;
+      source: string;
+      source_chat_id: string | null;
+      updated_by: string;
+    }>(
+      `SELECT id, content, source, source_chat_id, updated_by
+       FROM app.memory_items
+       WHERE org_id = $1 AND scope = $2
+         AND (scope = 'user' OR project_id = $3::uuid)
+       ORDER BY updated_at ASC`,
+      [ctx.orgId, scope, projectId ?? null],
+    );
+    return rows.rows;
+  });
+}
+
+async function insertMemoryItem(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  input: {
+    scope: 'user' | 'project';
+    content: string;
+    projectId?: string;
+    updatedAt?: string;
+  },
+) {
+  const id = randomUUID();
+  await ai.withTenant(0, async (tx) => {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `INSERT INTO app.memory_items (
+         id, org_id, scope, user_id, project_id, content, source,
+         source_chat_id, created_by, updated_by, updated_at
+       ) VALUES ($1,$2,$3,$4,$5,$6,'manual',NULL,$7,$7,$8)`,
+      [
+        id,
+        ctx.orgId,
+        input.scope,
+        input.scope === 'user' ? ctx.userId : null,
+        input.scope === 'project' ? input.projectId : null,
+        input.content,
+        ctx.userId,
+        input.updatedAt ?? new Date().toISOString(),
+      ],
+    );
+  });
+  return id;
+}
+
+async function setMemoryEnabled(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  scope: 'user' | 'project',
+  enabled: boolean,
+  projectId?: string,
+) {
+  await ai.withTenant(0, async (tx) => {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `INSERT INTO app.memory_settings (
+         org_id, scope, user_id, project_id, enabled
+       ) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT ON CONSTRAINT memory_settings_scope_key
+       DO UPDATE SET enabled = EXCLUDED.enabled`,
+      [
+        ctx.orgId,
+        scope,
+        scope === 'user' ? ctx.userId : null,
+        scope === 'project' ? projectId : null,
+        enabled,
+      ],
+    );
+  });
+}
+
+async function seedMemoryMatter(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+) {
+  const seeded = await ai.seedProjectScenarios({
+    memory: 'synthetic matter instructions',
+  });
+  const chatId = seeded.get(0)!.get('memory')!;
+  const projectId = await ai.withTenant(0, async (tx) => {
+    const { client } = requireSession(tx);
+    const row = await client.query<{ project_id: string | null }>(
+      'SELECT project_id FROM app.chats WHERE id = $1',
+      [chatId],
+    );
+    return row.rows[0]?.project_id ?? null;
+  });
+  if (!projectId) throw new Error('memory matter seed missing project id');
+  return { chatId, projectId };
+}
+
+async function linkRunToChat(
+  ai: Awaited<ReturnType<typeof createAiFixture>>,
+  h: Awaited<ReturnType<typeof setup>>,
+  chatId: string,
+) {
+  await ai.withTenant(0, async (tx) => {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `INSERT INTO app.chat_runs (org_id, chat_id, run_id, kind)
+       VALUES ($1,$2,$3,'answer')`,
+      [ctx.orgId, chatId, h.runId],
+    );
+  });
+}
+
+async function memoryAuditEvents(
+  services: Parameters<typeof createPlatformPools>[0],
+  eventType: string,
+  runId: string,
+) {
+  const pools = createPlatformPools(services);
+  try {
+    const rows = await pools.migrator.query<{
+      type: string;
+      actor_user_id: string | null;
+      outcome: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `SELECT type, actor_user_id, outcome, metadata
+       FROM ops.audit_events
+       WHERE type = $1 AND (metadata->>'runId' = $2 OR metadata->>'itemId' = $2)
+       ORDER BY occurred_at,event_id`,
+      [eventType, runId],
+    );
+    return rows.rows;
+  } finally {
+    await pools.close();
+  }
+}
+
+function boundChatId(run: { resolvedConfig: unknown } | null) {
+  const resolved = run?.resolvedConfig as { resourceIds?: unknown } | undefined;
+  const ids = resolved?.resourceIds;
+  if (!Array.isArray(ids) || typeof ids[0] !== 'string')
+    throw new Error('memory test run has no bound chat');
+  return ids[0];
+}
+
+test('propose_memory validates and enriches an add proposal, then approval writes user memory with minimal confirmation and metadata-only audit', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const input = memoryInput({ content: 'Prefer concise synthetic answers.' });
+    const { h, operations } = await startMemoryProposal(ai, input);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      toolName: 'propose_memory',
+      status: 'awaiting_approval',
+      approvalRequired: true,
+    });
+    expect(operations[0]!.args).toMatchObject({
+      scope: 'user',
+      operation: 'add',
+      content: input.content,
+      display: { scopeLabel: 'Personal memory' },
+    });
+    expect(
+      (operations[0]!.args as Record<string, unknown>).display,
+    ).not.toHaveProperty('previousContent');
+
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[0]!.id,
+      operations[0]!.snapshotHash,
+      'approve',
+    );
+    const stored = await operationsFor(ai, h);
+    expect(stored[0]).toMatchObject({
+      status: 'succeeded',
+      result: { saved: true, scope: 'user', operation: 'add' },
+    });
+    expect(stored[0]!.result).not.toHaveProperty('content');
+    expect(stored[0]!.result).not.toHaveProperty('reason');
+
+    const rows = await memoryRows(ai, 'user');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      content: input.content,
+      source: 'ai_proposed',
+      updated_by: h.tenant.userId,
+    });
+    const run = await runFor(ai, h);
+    expect(rows[0]!.source_chat_id).toBe(boundChatId(run));
+
+    const audits = await memoryAuditEvents(
+      services,
+      'memory.item_created.v1',
+      rows[0]!.id,
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actor_user_id: h.tenant.userId,
+      outcome: 'success',
+    });
+    expect(audits[0]!.metadata).toMatchObject({
+      scope: 'user',
+      source: 'ai_proposed',
+    });
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(input.content);
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(
+      'synthetic preference',
+    );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('propose_memory update enriches previous content and approval is last-writer-wins without resurrecting or leaking content', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const targetItemId = await insertMemoryItem(ai, {
+      scope: 'user',
+      content: 'original synthetic preference',
+    });
+    const input = memoryInput({
+      operation: 'update',
+      targetItemId,
+      content: 'approved synthetic preference',
+    });
+    const { h, operations } = await startMemoryProposal(ai, input);
+    expect(operations[0]).toMatchObject({ status: 'awaiting_approval' });
+    expect(
+      (operations[0]!.args as Record<string, unknown>).display,
+    ).toMatchObject({
+      scopeLabel: 'Personal memory',
+      previousContent: 'original synthetic preference',
+    });
+
+    await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      await client.query(
+        'UPDATE app.memory_items SET content = $2, updated_at = now() WHERE id = $1',
+        [targetItemId, 'intervening synthetic preference'],
+      );
+    });
+
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[0]!.id,
+      operations[0]!.snapshotHash,
+      'approve',
+    );
+    const rows = await memoryRows(ai, 'user');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: targetItemId,
+      content: 'approved synthetic preference',
+      source: 'ai_proposed',
+    });
+    const stored = await operationsFor(ai, h);
+    expect(stored[0]).toMatchObject({
+      status: 'succeeded',
+      result: { saved: true, scope: 'user', operation: 'update' },
+    });
+    expect(JSON.stringify(stored[0]!.result)).not.toContain(
+      'approved synthetic preference',
+    );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('propose_memory validation refuses disabled, capped, unavailable-scope, and missing-target proposals before any approval exists', async ({
+  services,
+}) => {
+  const cases: readonly {
+    name: string;
+    input: (target?: string) => Record<string, unknown>;
+    prepare?: (
+      ai: Awaited<ReturnType<typeof createAiFixture>>,
+    ) => Promise<string | undefined>;
+    refusal: string;
+  }[] = [
+    {
+      name: 'memory cap',
+      input: () => memoryInput(),
+      prepare: async (ai) => {
+        for (let index = 0; index < MEMORY_ITEM_LIMIT; index += 1) {
+          await insertMemoryItem(ai, {
+            scope: 'user',
+            content: `synthetic cap item ${index}`,
+            updatedAt: new Date(1_700_000_000_000 + index).toISOString(),
+          });
+        }
+        return undefined;
+      },
+      refusal: 'memory_cap_reached',
+    },
+    {
+      name: 'project scope unavailable standalone',
+      input: () => memoryInput({ scope: 'project' }),
+      refusal: 'memory_scope_unavailable',
+    },
+    {
+      name: 'target missing',
+      input: () =>
+        memoryInput({ operation: 'update', targetItemId: randomUUID() }),
+      refusal: 'memory_target_missing',
+    },
+  ];
+  for (const scenario of cases) {
+    const ai = await createAiFixture(services);
+    try {
+      await scenario.prepare?.(ai);
+      const { h, operations } = await startMemoryProposal(ai, scenario.input());
+      expect(operations, scenario.name).toHaveLength(1);
+      expect(operations[0], scenario.name).toMatchObject({
+        status: 'failed',
+        approvalRequired: false,
+        result: { refused: scenario.refusal },
+      });
+      expect(await memoryRows(ai, 'user'), scenario.name).toHaveLength(
+        scenario.refusal === 'memory_cap_reached' ? MEMORY_ITEM_LIMIT : 0,
+      );
+      expect(await runFor(ai, h), scenario.name).not.toMatchObject({
+        status: 'awaiting_approval',
+      });
+    } finally {
+      await ai.close();
+    }
+  }
+});
+
+test('deleting a propose_memory target after the panel is created makes approval fail visibly without reinserting the item', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const targetItemId = await insertMemoryItem(ai, {
+      scope: 'user',
+      content: 'doomed synthetic memory',
+    });
+    const input = memoryInput({
+      operation: 'update',
+      targetItemId,
+      content: 'must not resurrect memory',
+    });
+    const { h, operations } = await startMemoryProposal(ai, input);
+    expect(operations[0]).toMatchObject({ status: 'awaiting_approval' });
+
+    await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      await client.query('DELETE FROM app.memory_items WHERE id = $1', [
+        targetItemId,
+      ]);
+    });
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[0]!.id,
+      operations[0]!.snapshotHash,
+      'approve',
+    );
+
+    const stored = await operationsFor(ai, h);
+    expect(stored[0]!.result).toMatchObject({
+      saved: false,
+      refusal: 'memory_target_missing',
+    });
+    expect(await memoryRows(ai, 'user')).toHaveLength(0);
+  } finally {
+    await ai.close();
+  }
+});
+
+test('approve-time audience races for propose_memory fail closed with zero writes', async ({
+  services,
+}) => {
+  const races: readonly {
+    name: string;
+    scope: 'user' | 'project';
+    mutate: (
+      ai: Awaited<ReturnType<typeof createAiFixture>>,
+      ids: { chatId: string; projectId: string },
+    ) => Promise<void>;
+  }[] = [
+    {
+      name: 'bound chat becomes shared',
+      scope: 'user',
+      mutate: async (ai, ids) => {
+        const pools = createPlatformPools(services);
+        try {
+          await pools.migrator.query(
+            `INSERT INTO app.chat_shares (
+               org_id, chat_id, user_id, granted_by_user_id
+             ) VALUES ($1,$2,$3,$4)`,
+            [
+              ai.tenants[0]!.orgId,
+              ids.chatId,
+              ai.tenants[1]!.userId,
+              ai.tenants[0]!.userId,
+            ],
+          );
+        } finally {
+          await pools.close();
+        }
+      },
+    },
+    {
+      name: 'matter member is added',
+      scope: 'user',
+      mutate: async (ai, ids) => {
+        const pools = createPlatformPools(services);
+        try {
+          await pools.migrator.query(
+            `INSERT INTO app.project_members (
+               org_id, project_id, user_id, role
+             ) VALUES ($1,$2,$3,'viewer')`,
+            [ai.tenants[0]!.orgId, ids.projectId, ai.tenants[1]!.userId],
+          );
+        } finally {
+          await pools.close();
+        }
+      },
+    },
+    {
+      name: 'ethical wall is applied',
+      scope: 'project',
+      mutate: async (ai, ids) => {
+        const pools = createPlatformPools(services);
+        try {
+          await projectDeny(pools.migrator, {
+            orgId: ai.tenants[0]!.orgId,
+            projectId: ids.projectId,
+            userId: ai.tenants[0]!.userId,
+            setByUserId: ai.tenants[0]!.userId,
+          });
+        } finally {
+          await pools.close();
+        }
+      },
+    },
+    {
+      name: 'memory is toggled off',
+      scope: 'user',
+      mutate: async (ai) => setMemoryEnabled(ai, 'user', false),
+    },
+  ];
+
+  // These mutations are migrator-level fault injections of post-commit data
+  // states, not claims that every row is creatable through today's API. In
+  // particular project-chat shares are not API-creatable yet, but the audience
+  // matrix deliberately remains defense-in-depth against shared-bound chats.
+  for (const race of races) {
+    const ai = await createAiFixture(services);
+    try {
+      const ids = await seedMemoryMatter(ai);
+      const input = memoryInput({ scope: race.scope });
+      const { h, operations } = await startMemoryProposal(
+        ai,
+        input,
+        [doneScript],
+        [ids.chatId],
+        memoryProjectProfile,
+      );
+      expect(operations[0], race.name).toMatchObject({
+        status: 'awaiting_approval',
+      });
+
+      await race.mutate(ai, ids);
+      const wall = race.name === 'ethical wall is applied';
+      if (wall) {
+        // Once the wall lands the run is intentionally RLS-invisible to the
+        // initiator. Production settles the click through the definer-backed
+        // access-loss arm; do not pre-read the hidden run as the visible-path
+        // helper does. The service throws after committing the terminal settle.
+        await decideMemoryProposalExpectAccessLoss(
+          ai,
+          h,
+          operations[0]!.id,
+          operations[0]!.snapshotHash,
+        );
+        expect(
+          await memoryRowsDirect(
+            services,
+            ai.tenants[0]!.orgId,
+            race.scope,
+            ids.projectId,
+          ),
+          race.name,
+        ).toHaveLength(0);
+        const state = await memoryAccessLossState(
+          services,
+          h.runId,
+          operations[0]!.id,
+        );
+        expect(state.operation, race.name).toMatchObject({
+          status: 'rejected',
+          decision: 'reject',
+          error_code: 'AI_ACCESS_REVOKED',
+        });
+        expect(state.operation?.result, race.name).toMatchObject({
+          errorCode: 'AI_ACCESS_REVOKED',
+        });
+        expect(state.run, race.name).toMatchObject({
+          status: 'failed',
+          error_code: 'AI_ACCESS_REVOKED',
+        });
+        expect(
+          JSON.stringify(state.operation?.result ?? {}),
+          race.name,
+        ).not.toContain(input.content);
+        continue;
+      }
+
+      // Share/member/toggle races leave the run visible to its initiator: the
+      // normal precheck plus resume execution path must remain the path under
+      // test, with execute revalidating the now-ineligible scope in-transaction.
+      await decideMemoryProposal(
+        ai,
+        h,
+        operations[0]!.id,
+        operations[0]!.snapshotHash,
+        'approve',
+      );
+
+      const stored = await operationsFor(ai, h);
+      expect(
+        await memoryRows(ai, race.scope, ids.projectId),
+        race.name,
+      ).toHaveLength(0);
+      const failedClosed =
+        stored[0]!.status === 'rejected' ||
+        (stored[0]!.result as { saved?: boolean } | null)?.saved === false;
+      expect(failedClosed, race.name).toBe(true);
+      expect(JSON.stringify(stored[0]!.result ?? {}), race.name).not.toContain(
+        input.content,
+      );
+    } finally {
+      await ai.close();
+    }
+  }
+});
+
+test('rejecting a propose_memory approval writes nothing and emits the zero-content rejection audit', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const input = memoryInput({ content: 'rejected synthetic memory' });
+    const { h, operations } = await startMemoryProposal(ai, input);
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[0]!.id,
+      operations[0]!.snapshotHash,
+      'reject',
+    );
+    expect(await memoryRows(ai, 'user')).toHaveLength(0);
+    const stored = await operationsFor(ai, h);
+    expect(stored[0]).toMatchObject({ status: 'rejected' });
+    const audits = await memoryAuditEvents(
+      services,
+      'memory.proposal_rejected.v1',
+      h.runId,
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actor_user_id: h.tenant.userId,
+      outcome: 'success',
+    });
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(input.content);
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(input.reason);
+  } finally {
+    await ai.close();
+  }
+});
+
+test('expiring a propose_memory approval writes nothing and emits the actorless zero-content expiry audit', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const input = memoryInput({ content: 'expired synthetic memory' });
+    const { h, operations } = await startMemoryProposal(ai, input);
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `UPDATE app.ai_operations SET expires_at = now() - interval '1 minute'
+         WHERE id = $1`,
+        [operations[0]!.id],
+      );
+    } finally {
+      await pools.close();
+    }
+    const sweep = new OperationExpirySweep({
+      database: ai.database,
+      runs: h.runs,
+      steps: h.steps,
+      operations: new AiOperationRepository(ai.database),
+      facts: new RunActorFactsRepository(),
+      authorization: h.authorization,
+      outbox: h.outbox,
+      registry: h.registry,
+    });
+    await sweep.sweep();
+
+    expect(await memoryRows(ai, 'user')).toHaveLength(0);
+    const stored = await operationsFor(ai, h);
+    expect(stored[0]).toMatchObject({ status: 'expired' });
+    const audits = await memoryAuditEvents(
+      services,
+      'memory.proposal_expired.v1',
+      h.runId,
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actor_user_id: null,
+      outcome: 'failure',
+    });
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(input.content);
+    expect(JSON.stringify(audits[0]!.metadata)).not.toContain(input.reason);
+  } finally {
+    await ai.close();
+  }
+});
+
+test('propose_memory enforces maxPerRun=2 and refuses the third proposal in the same run without additional writes', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const first = memoryInput({ content: 'first approved synthetic memory' });
+    const second = memoryInput({ content: 'second approved synthetic memory' });
+    const third = memoryInput({ content: 'third refused synthetic memory' });
+    const h = await setup(
+      ai,
+      [
+        toolScript([{ toolName: 'propose_memory', input: first }]),
+        toolScript([{ toolName: 'propose_memory', input: second }]),
+        toolScript([{ toolName: 'propose_memory', input: third }]),
+        doneScript,
+      ],
+      { tools: [proposeMemory()], profile: memoryProfile },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    let operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(1);
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[0]!.id,
+      operations[0]!.snapshotHash,
+      'approve',
+    );
+    await advance(ai, h, 3);
+
+    operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(2);
+    await decideMemoryProposal(
+      ai,
+      h,
+      operations[1]!.id,
+      operations[1]!.snapshotHash,
+      'approve',
+    );
+    await advance(ai, h, 5);
+
+    operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(3);
+    expect(operations[2]).toMatchObject({
+      status: 'failed',
+      approvalRequired: false,
+    });
+    expect(operations[2]!.result).toMatchObject({ maxPerRun: 2 });
+    expect(operations[2]!.result).toHaveProperty('refused');
+    expect(await memoryRows(ai, 'user')).toHaveLength(2);
+    expect(proposeMemory().maxPerRun).toBe(2);
+  } finally {
+    await ai.close();
+  }
+});
+
+test('memory.propose is not advertised when the capability gate removes it before generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const h = await setup(ai, [doneScript], {
+      tools: [proposeMemory()],
+      profile: memoryProfile,
+      captured,
+    });
+    const run = await runFor(ai, h);
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.chat_shares (
+           org_id, chat_id, user_id, granted_by_user_id
+         ) VALUES ($1,$2,$3,$4)`,
+        [
+          ai.tenants[0]!.orgId,
+          boundChatId(run),
+          ai.tenants[1]!.userId,
+          ai.tenants[0]!.userId,
+        ],
+      );
+    } finally {
+      await pools.close();
+    }
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    expect(captured).toHaveLength(1);
+    expect(captured[0]!.schemas ?? {}).not.toHaveProperty('propose_memory');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('propose_memory validation still refuses a disabled personal scope when project scope keeps the umbrella capability advertised', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const ids = await seedMemoryMatter(ai);
+    await setMemoryEnabled(ai, 'user', false);
+    const { operations } = await startMemoryProposal(
+      ai,
+      memoryInput(),
+      [doneScript],
+      [ids.chatId],
+      memoryProjectProfile,
+    );
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      status: 'failed',
+      approvalRequired: false,
+      result: { refused: 'memory_disabled' },
+    });
+    expect(await memoryRows(ai, 'user')).toHaveLength(0);
   } finally {
     await ai.close();
   }

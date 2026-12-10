@@ -14,6 +14,7 @@ import type {
 import { requireSession } from '../../infrastructure/db/index.js';
 import type { RunStreams } from '../../infrastructure/queue/index.js';
 import { AuditService } from '../audit/index.js';
+import { memoryProposalLifecycleMetadata } from '../memory/index.js';
 import type { RunAuthorizationService } from '../identity-access/index.js';
 import { stepJobId } from './step-job-id.js';
 import { isRouting } from './run-routing.js';
@@ -172,6 +173,24 @@ export class OperationExpirySweep {
             status: 'expired',
           },
         });
+        if (operation.toolName === 'propose_memory') {
+          const metadata = memoryProposalLifecycleMetadata(
+            operation.args,
+            candidate.runId,
+            operation.id,
+          );
+          if (!metadata)
+            throw new Error('AI memory proposal audit unavailable');
+          await this.audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            type: 'memory.proposal_expired.v1',
+            occurredAt: new Date().toISOString(),
+            outcome: 'failure',
+            orgId: candidate.orgId,
+            metadata,
+          } as Parameters<AuditService['append']>[1]);
+        }
         // §6.5: an expired panel invalidates the chat view — the notify lands
         // at this transaction's commit whether the run resumes or fails closed.
         await this.#notifyChatInvalidated(tx, candidate);
