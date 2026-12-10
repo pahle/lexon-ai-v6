@@ -228,6 +228,10 @@ const basePolicyFacts = {
   projectId: '40000000-0000-4000-8000-000000000001',
   ownerProjectRole: 'owner' as const,
   ownerDenied: false,
+  personalMemoryEnabled: false,
+  matterMemoryEnabled: false,
+  activeShareCount: 0,
+  projectMemberCount: 0,
 };
 
 test('the capability gate walls off denied owners, viewer standing and standalone project-chat runs', () => {
