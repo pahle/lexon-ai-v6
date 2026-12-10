@@ -23,6 +23,16 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### STOP (b) — prototype r23 adjudicated — APPROVED round 1, 2026-12-10
+
+- Owner inspected all 12 states x 48 views directly: crisp, legible, zero
+  truncation, faithful to LEX-DS-001. All 3 interpretation notes ACCEPTED
+  (F5 compact decision-record reuse without extra r23 states; explicit
+  "Organization owners and admins" privacy copy; Matter Memory before
+  Instructions in right rail).
+- PR #245 squash-merged into f9-memory at `598f4458` (CI was green pre-merge).
+- T5-T7 UI UNBLOCKED once backend dependencies (T3/T4) land per owner.
+
 ### STOP (a) — spec + plan adjudicated — APPROVED 2026-12-10
 
 - Spec+plan PR #244 merged into `f9-memory` at `8537e9a6` (squash); CI green
