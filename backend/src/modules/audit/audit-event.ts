@@ -919,6 +919,93 @@ const documentUploadRefused = z.strictObject({
   metadata: uploadContainerMetadata({ reason: documentReason }),
 });
 
+// F9 task 3 — memory audit facts are deliberately narrow: ids, scope,
+// source/count/toggle facts and actor/envelope identifiers only. Memory
+// content (K1) has no representable key in these metadata unions.
+const memoryMetadata = <T extends z.ZodRawShape>(extra: T) =>
+  z.union([
+    z.strictObject({ scope: z.literal('user'), ...extra }),
+    z.strictObject({
+      scope: z.literal('project'),
+      projectId: UuidSchema,
+      ...extra,
+    }),
+  ]);
+const memoryBase = {
+  ...base,
+  orgId: UuidSchema,
+  outcome: z.literal('success'),
+};
+const memoryItemCreated = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.item_created.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryMetadata({
+    itemId: UuidSchema,
+    source: z.enum(['manual', 'ai_proposed']),
+  }),
+});
+const memoryItemUpdated = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.item_updated.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryMetadata({ itemId: UuidSchema }),
+});
+const memoryItemDeleted = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.item_deleted.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryMetadata({ itemId: UuidSchema }),
+});
+const memoryScopeCleared = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.scope_cleared.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryMetadata({ count: z.number().int().min(0).max(100).safe() }),
+});
+const memoryScopeToggled = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.scope_toggled.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryMetadata({ enabled: z.boolean() }),
+});
+const memoryProposalMetadata = memoryMetadata({
+  runId: UuidSchema,
+  operationId: UuidSchema,
+  operation: z.enum(['add', 'update']),
+  targetItemId: UuidSchema.optional(),
+}).superRefine((metadata, context) => {
+  if (metadata.operation === 'update' && !metadata.targetItemId)
+    context.addIssue({
+      code: 'custom',
+      path: ['targetItemId'],
+      message: 'Update proposals require targetItemId',
+    });
+  if (metadata.operation === 'add' && metadata.targetItemId)
+    context.addIssue({
+      code: 'custom',
+      path: ['targetItemId'],
+      message: 'Add proposals cannot carry targetItemId',
+    });
+});
+const memoryProposalRejected = z.strictObject({
+  ...memoryBase,
+  type: z.literal('memory.proposal_rejected.v1'),
+  actorUserId: UuidSchema,
+  metadata: memoryProposalMetadata,
+});
+const memoryProposalExpired = z
+  .strictObject({
+    ...base,
+    orgId: UuidSchema,
+    type: z.literal('memory.proposal_expired.v1'),
+    outcome: z.literal('failure'),
+    metadata: memoryProposalMetadata,
+  })
+  .refine((event) => event.actorUserId === undefined, {
+    message: 'Expired proposals have no actor',
+  });
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -985,6 +1072,13 @@ export const AuditEventSchema = z.union([
   folderMoved,
   folderCreated,
   folderRenamed,
+  memoryItemCreated,
+  memoryItemUpdated,
+  memoryItemDeleted,
+  memoryScopeCleared,
+  memoryScopeToggled,
+  memoryProposalRejected,
+  memoryProposalExpired,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

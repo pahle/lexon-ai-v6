@@ -745,7 +745,9 @@ export async function revertMemory0085ForUpgradeTest(
 export async function revertMemoryActorFacts0086ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0086 is the chain head — nothing newer exists to rewind first.
+  // 0087 is newer — rewind the memory audit validator extension first so
+  // replay re-applies the actor-facts extension and audit admission in order.
+  await revertMemoryAudit0087ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -775,6 +777,46 @@ export async function revertMemoryActorFacts0086ForUpgradeTest(
     );
     if ((removed.rowCount ?? 0) !== 1)
       throw new Error('Expected to remove the 0086 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertMemoryAudit0087ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0087 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0087_memory_audit',
+    );
+    if (!migration) throw new Error('Migration 0087 journal entry missing');
+    await client.query('BEGIN');
+    // Capture-delegate audit validator: dropping the 0087 dispatcher and
+    // restoring the predecessor name returns admission to the exact post-0084
+    // vocabulary until replay re-applies 0087.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0087(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0087 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

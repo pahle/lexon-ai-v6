@@ -696,7 +696,7 @@ test('project deletion cascades matter memory rows in the same deletion flow and
 });
 
 test(
-  '0085/0086 revert rewinds newest-first and concatenated replay restores both migrations exactly once',
+  '0085/0086/0087 revert rewinds newest-first and concatenated replay restores all memory migrations exactly once',
   { timeout: 240000 },
   async ({ services }) => {
     const cloneName = `lexon_test_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -739,12 +739,19 @@ test(
           const journal = await client.query<{ count: number }>(
             `SELECT count(*)::integer AS count
              FROM drizzle.__drizzle_migrations
-             WHERE created_at IN (1793808000085,1793808000086)`,
+             WHERE created_at IN (1793808000085,1793808000086,1793808000087)`,
+          );
+          const auditCapture = await client.query<{ count: number }>(
+            `SELECT count(*)::integer AS count
+             FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+             WHERE n.nspname='auth'
+               AND p.proname='lexon_validate_audit_pre_0087'`,
           );
           return {
             tables: tables.rows[0]!.count,
             definerWidth: output.rows[0]!.count - columns.rows[0]!.count,
             journal: journal.rows[0]!.count,
+            auditCapture: auditCapture.rows[0]!.count,
           };
         } finally {
           await client.end();
@@ -754,19 +761,22 @@ test(
       expect(await shape()).toEqual({
         tables: 2,
         definerWidth: 18,
-        journal: 2,
+        journal: 3,
+        auditCapture: 1,
       });
       await revertMemory0085ForUpgradeTest(migratorUrl);
       expect(await shape()).toEqual({
         tables: 0,
         definerWidth: 14,
         journal: 0,
+        auditCapture: 0,
       });
       await migrateDatabase(migratorUrl);
       expect(await shape()).toEqual({
         tables: 2,
         definerWidth: 18,
-        journal: 2,
+        journal: 3,
+        auditCapture: 1,
       });
     } finally {
       await dropDatabase(adminConnection, cloneName);
