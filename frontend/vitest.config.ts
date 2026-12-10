@@ -5,5 +5,9 @@ export default defineProject({
     environment: 'jsdom',
     name: 'frontend',
     include: ['test/**/*.spec.tsx'],
+    // Raw stylesheet imports are still CSS requests in Vite; without this
+    // narrow inclusion Vitest replaces them with empty modules before the
+    // asset plugin can expose the file text to static design-token guards.
+    css: { include: [/globals\.css\?raw$/] },
   },
 });

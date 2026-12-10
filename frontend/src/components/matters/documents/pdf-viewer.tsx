@@ -495,17 +495,19 @@ export const PdfViewer: FC<{
                 className="border-border border bg-white shadow-sm"
               />
               {citationBox ? (
-                <span
-                  data-citation-highlight
-                  aria-hidden="true"
-                  className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-[#F7E6E8] px-px shadow-[0_0_0_1.5px_rgba(179,32,42,.45)] motion-reduce:animate-none"
-                  style={{
-                    left: `${citationBox.left}px`,
-                    top: `${citationBox.top}px`,
-                    width: `${citationBox.width}px`,
-                    height: `${citationBox.height}px`,
-                  }}
-                />
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <span
+                    data-citation-highlight
+                    aria-hidden="true"
+                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-[#F7E6E8] px-px shadow-[0_0_0_1.5px_rgba(179,32,42,.45)] mix-blend-multiply motion-reduce:animate-none"
+                    style={{
+                      left: `${citationBox.left}px`,
+                      top: `${citationBox.top}px`,
+                      width: `${citationBox.width}px`,
+                      height: `${citationBox.height}px`,
+                    }}
+                  />
+                </div>
               ) : null}
             </div>
             {(ocrNotice === undefined
