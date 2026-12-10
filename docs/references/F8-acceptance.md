@@ -170,3 +170,14 @@ untouched. The shard-3 platform-accounts lane failure in the same matrix run is
 adjudicated infrastructure noise: admin-activation request unsettled >10s in
 enrollAdministrator before any capture, DB-lock contention class, no causal path from
 the visual promotion.
+
+## STOP (e) — final integration matrix GREEN (2026-12-10, head a6410517)
+
+Run 48501747298 over a6410517: all lanes success — changes, unit-integration,
+compose-e2e shards 1/2/3, merge-e2e; visual-assemble skipped (zero pending ids, as
+designed). This is the first matrix in which all 260 STOP-(d)-adjudicated baselines —
+including the 30 deterministically recaptured r22 citation states — compared rather
+than captured, across independent CI capture runs: every one held. Visual governance
+end state: 0 pending, 4 planned (library-upload-collision variants, owner-ruled KEEP
+for a follow-up slice), 660 approved images, 13 amendments. F8 Retrieval & Citations
+acceptance evidence is complete; the slice closes at STOP (e).
