@@ -28,6 +28,7 @@ import {
   type ChatOperationRecord,
 } from '@/components/chat/chat-runtime';
 import { readDockQuestions } from '@/components/chat/chat-tool-row';
+import { readMemoryProposal } from '@/components/chat/memory-proposal';
 import { formatPlatformDateTime } from '@/components/platform/platform-format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -98,6 +99,100 @@ function DescriptorFields({
           </dd>
         </div>
       ))}
+    </dl>
+  );
+}
+
+function MemoryFieldRow({
+  label,
+  value,
+  valueClassName,
+  marker,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly valueClassName?: string | undefined;
+  readonly marker?:
+    | 'data-memory-previous'
+    | 'data-memory-proposed'
+    | 'data-memory-reason'
+    | undefined;
+}) {
+  return (
+    <div className="flex items-baseline gap-4 text-sm max-md:flex-col max-md:gap-0">
+      <dt className="text-muted-foreground w-[110px] shrink-0 max-md:w-auto">
+        {label}
+      </dt>
+      <dd
+        {...(marker ? { [marker]: '' } : {})}
+        className={cn(
+          'text-foreground min-w-0 whitespace-pre-wrap break-words max-md:mb-1.5',
+          valueClassName,
+        )}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The r23 memory approval field list (spec §9): the bold scope label, the
+ * struck-through current memory for updates (`.memold` — muted text, 1px
+ * red-text strike), the proposed memory in weight 500 (`.memnew`), and the
+ * optional reason. The stored args' internal keys (scope/operation enums,
+ * targetItemId, projectId) never render. Memory content is normalized LF
+ * text, so the value keeps pre-wrap.
+ */
+function MemoryApprovalFields({
+  input,
+}: {
+  readonly input: Record<string, unknown> | undefined;
+}) {
+  const proposal = readMemoryProposal(input);
+  return (
+    <dl
+      data-memory-scope
+      className="bg-muted mx-3 mt-1 flex flex-col gap-1 rounded-[10px] px-3 py-2.5 max-md:gap-0"
+    >
+      {proposal.scopeLabel !== undefined ? (
+        <MemoryFieldRow
+          label="Scope"
+          value={proposal.scopeLabel}
+          valueClassName="font-semibold"
+        />
+      ) : null}
+      {proposal.operation === 'update' &&
+      proposal.previousContent !== undefined ? (
+        <div className="flex items-baseline gap-4 text-sm max-md:flex-col max-md:gap-0">
+          <dt className="text-muted-foreground w-[110px] shrink-0 max-md:w-auto">
+            Current memory
+          </dt>
+          <dd
+            data-memory-previous
+            className="text-foreground min-w-0 max-md:mb-1.5"
+          >
+            <s className="text-muted-foreground decoration-(--lexon-red-text) whitespace-pre-wrap break-words line-through decoration-1">
+              {proposal.previousContent}
+            </s>
+          </dd>
+        </div>
+      ) : null}
+      {proposal.content !== undefined ? (
+        <MemoryFieldRow
+          label={proposal.operation === 'update' ? 'New memory' : 'Memory'}
+          value={proposal.content}
+          valueClassName="font-medium"
+          marker="data-memory-proposed"
+        />
+      ) : null}
+      {proposal.reason !== undefined ? (
+        <MemoryFieldRow
+          label="Reason"
+          value={proposal.reason}
+          marker="data-memory-reason"
+        />
+      ) : null}
     </dl>
   );
 }
@@ -211,10 +306,20 @@ function useDecisionSender(
   return [send, error, sending];
 }
 
-const approvalSummaryText = (toolName: string | undefined) =>
-  toolName === 'rename_chat'
-    ? 'Lexon wants to rename this chat'
-    : `Lexon wants to run ${prettifyKey(toolName ?? 'this operation')}`;
+const approvalSummaryText = (
+  toolName: string | undefined,
+  input: Record<string, unknown> | undefined,
+) => {
+  if (toolName === 'rename_chat') return 'Lexon wants to rename this chat';
+  // r23: "Lexon wants to save a memory" / "Lexon wants to update a memory".
+  // The fallback reads as the add variant: a §9-capped frame without input
+  // redraws as soon as the tree refetch lands.
+  if (toolName === 'propose_memory')
+    return input?.operation === 'update'
+      ? 'Lexon wants to update a memory'
+      : 'Lexon wants to save a memory';
+  return `Lexon wants to run ${prettifyKey(toolName ?? 'this operation')}`;
+};
 
 // The `.kbd2` hint chip: a subtle currentColor wash inside the button.
 const kbdClasses =
@@ -257,9 +362,11 @@ function ApprovalDock({
       event.preventDefault();
     }
   };
+  const isMemory = summary.toolName === 'propose_memory';
   return (
     <section
       data-slot="operation-dock"
+      {...(isMemory ? { 'data-memory-approval': '' } : {})}
       role="status"
       aria-label="Approval needed"
       onKeyDown={onKeyDown}
@@ -272,7 +379,7 @@ function ApprovalDock({
         {/* `.dh` — header row, padded 12px/10px/6px/16px. */}
         <div className="flex items-center justify-between gap-3 pt-3 pr-2.5 pb-1.5 pl-4">
           <h2 className="flex items-center gap-1.5 text-[15px] font-medium">
-            {approvalSummaryText(summary.toolName)}
+            {approvalSummaryText(summary.toolName, summary.input)}
             <ChevronDownIcon
               aria-hidden="true"
               className="text-muted-foreground size-3.5"
@@ -290,6 +397,8 @@ function ApprovalDock({
             <Skeleton className="h-5 w-full" />
             <Skeleton className="h-5 w-2/3" />
           </div>
+        ) : isMemory ? (
+          <MemoryApprovalFields input={summary.input} />
         ) : (
           <DescriptorFields input={summary.input} display={summary.display} />
         )}

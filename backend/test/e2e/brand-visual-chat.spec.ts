@@ -960,6 +960,63 @@ test('F5 tool rows, question docks, approvals, and decision records', async ({
       );
     },
   });
+
+  // F9 r23: the memory approval dock. The add state is a standalone private
+  // chat; the update state is bound to the PT Sinar Abadi matter, so the
+  // shell header carries the matter chip. Both resume the deterministic
+  // snapshot stream whose operation args mirror the real server-enriched
+  // propose_memory shape (validateProposal display object inside input).
+  await captureBrandViews(page, 'chat-memory-approval-add', {
+    open: async (viewport) => {
+      await openAwaiting(
+        viewport,
+        'memory-approval-add',
+        'Ask Lexon about a contract, a regulation, or a case...',
+      );
+      await expect(dock).toContainText('Lexon wants to save a memory');
+      await expect(dock.locator('[data-memory-scope]')).toContainText(
+        'Personal memory',
+      );
+      await expect(dock.locator('[data-memory-proposed]')).toHaveText(
+        'Prefer concise answers with Indonesian legal terms in italics.',
+      );
+      await expect(dock.locator('[data-memory-reason]')).toHaveText(
+        'You asked Lexon to remember this preference.',
+      );
+      await expect(dock.getByRole('button', { name: /Approve/ })).toBeVisible();
+    },
+    close: closeStreamed,
+  });
+
+  await captureBrandViews(page, 'chat-memory-approval-update', {
+    open: async (viewport) => {
+      await openAwaiting(
+        viewport,
+        'memory-approval-update',
+        'Ask Lexon about a contract, a regulation, or a case...',
+      );
+      await expect(dock).toContainText('Lexon wants to update a memory');
+      await expect(dock.locator('[data-memory-scope]')).toContainText(
+        'Matter memory: PT Sinar Abadi — wanprestasi',
+      );
+      await expect(dock.locator('[data-memory-previous]')).toContainText(
+        'The client wants exposure analysis separated into liability and evidence.',
+      );
+      await expect(dock.locator('[data-memory-proposed]')).toHaveText(
+        'The client wants exposure analysis separated into liability, evidence, and recovery.',
+      );
+      await expect(dock.locator('[data-memory-reason]')).toHaveText(
+        'The client confirmed the extra recovery section.',
+      );
+      await expect(dock.getByRole('button', { name: /Approve/ })).toBeVisible();
+      // r23: the update state is matter-bound — the shell header carries the
+      // matter chip before the chat title.
+      await expect(
+        page.locator('[data-slot="chat-header-matter-chip"]'),
+      ).toContainText('PT Sinar Abadi — wanprestasi');
+    },
+    close: closeStreamed,
+  });
 });
 
 // Indicator frames. The thinking indicator is driven by the page clock, so
