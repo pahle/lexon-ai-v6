@@ -1,6 +1,40 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { Page } from '@playwright/test';
-import { runHeldClockFor } from '../e2e/brand-visual-support.js';
+import {
+  runBrandAxe,
+  runBrandAxeOnHeldClock,
+  runHeldClockFor,
+} from '../e2e/brand-visual-support.js';
+
+// Records every AxeBuilder construction in call order: withTags, the
+// optional setLegacyMode, and analyze. The legacy opt-in is the whole
+// protection against the finishRun/clock-stepper race, so the wiring —
+// which scans set it, and that it is set before analyze — is behavior worth
+// pinning beyond the static source checks.
+const axeBuilders = vi.hoisted(() => ({
+  instances: [] as { calls: string[] }[],
+}));
+
+vi.mock('@axe-core/playwright', () => ({
+  default: class MockAxeBuilder {
+    calls: string[] = [];
+    constructor() {
+      axeBuilders.instances.push(this);
+    }
+    withTags() {
+      this.calls.push('withTags');
+      return this;
+    }
+    setLegacyMode(mode: boolean) {
+      this.calls.push(`setLegacyMode:${String(mode)}`);
+      return this;
+    }
+    analyze() {
+      this.calls.push('analyze');
+      return Promise.resolve({ violations: [] });
+    }
+  },
+}));
 
 // Task 0c: a stepping loop that keeps advancing the held clock after the
 // target died lets the clock fault replace the measurement's own error —
@@ -57,4 +91,36 @@ it('swallows the target-closed fault when the page was already closed', async ()
   });
   close();
   await expect(runHeldClockFor(page, 50)).resolves.toBeUndefined();
+});
+
+it('scans without legacy mode when the option is absent', async () => {
+  axeBuilders.instances.length = 0;
+  const { page } = mockPage(async () => {});
+  await runBrandAxe(page, 'some-view');
+  expect(axeBuilders.instances).toHaveLength(1);
+  expect(axeBuilders.instances[0]!.calls).toEqual(['withTags', 'analyze']);
+});
+
+it('applies legacy mode before analyzing when the scan opts in', async () => {
+  axeBuilders.instances.length = 0;
+  const { page } = mockPage(async () => {});
+  await runBrandAxe(page, 'some-view', { legacy: true });
+  expect(axeBuilders.instances).toHaveLength(1);
+  expect(axeBuilders.instances[0]!.calls).toEqual([
+    'withTags',
+    'setLegacyMode:true',
+    'analyze',
+  ]);
+});
+
+it('scans in legacy mode on a held clock, where its own stepper steps', async () => {
+  axeBuilders.instances.length = 0;
+  const { page } = mockPage(async () => {});
+  await runBrandAxeOnHeldClock(page, 'some-view');
+  expect(axeBuilders.instances).toHaveLength(1);
+  expect(axeBuilders.instances[0]!.calls).toEqual([
+    'withTags',
+    'setLegacyMode:true',
+    'analyze',
+  ]);
 });
