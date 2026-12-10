@@ -232,6 +232,7 @@ describe('run registry', () => {
         'chat.deadline',
         'chat.rename',
         'documents.retrieve',
+        'memory.propose',
       ],
       maxIterations: 6,
     });
@@ -243,12 +244,15 @@ describe('run registry', () => {
         'chat.deadline',
         'chat.rename',
         'documents.retrieve',
+        'memory.propose',
       ],
       maxIterations: 6,
       contextBudgets: {
         'chat-history': 131_072,
         project: 2_000,
         documents: 65_536,
+        'memory-matter': 8_192,
+        'memory-personal': 8_192,
       },
     });
     expect(byId.get('chat-title')).toMatchObject({
@@ -263,7 +267,7 @@ describe('run registry', () => {
       ]),
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(3);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(5);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(6);
   });
 });
 
@@ -536,5 +540,22 @@ describe('chat tool input schemas', () => {
         );
       }
     });
+  });
+});
+
+describe('propose_memory production registration', () => {
+  it('is an approval-gated transactional write capped at two proposals per run', () => {
+    const tool = PRODUCTION_ENGINE_REGISTRATIONS.tools.find(
+      (registeredTool) => registeredTool.id === 'propose_memory',
+    );
+    expect(tool).toMatchObject({
+      version: 1,
+      kind: 'write',
+      pauseKind: 'approval',
+      idempotency: { mode: 'transactional' },
+      capabilities: ['memory.propose'],
+      maxPerRun: 2,
+    });
+    expect(tool?.validateProposal).toBeTypeOf('function');
   });
 });
