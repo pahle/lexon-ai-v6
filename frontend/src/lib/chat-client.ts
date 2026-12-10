@@ -118,6 +118,14 @@ export function createChatClient(options: ChatClientOptions): ChatApi {
         contracts.ChatSearchRequestSchema.parse(input),
         signal,
       ),
+    documentOptions: (signal) =>
+      call(
+        '/chats/document-options',
+        contracts.ChatDocumentOptionsSchema,
+        'GET',
+        undefined,
+        signal,
+      ),
     resolveSearchMatch: (chatId, messageId) =>
       call(
         `/chats/${id(chatId)}/search-match/${id(messageId)}`,

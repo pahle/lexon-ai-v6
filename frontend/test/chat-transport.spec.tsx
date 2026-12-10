@@ -575,15 +575,56 @@ it('maps an explicit branch edit to IDs-only backend mutation data', async () =>
       body: expect.stringContaining('parentMessageId'),
     }),
   );
-  const body = JSON.parse(fetch.mock.calls[0]![1]?.body as string) as Record<
-    string,
-    unknown
-  >;
+  const body = JSON.parse(
+    (fetch.mock.calls[0]![1] as RequestInit).body as string,
+  ) as Record<string, unknown>;
   expect(Object.keys(body).sort()).toEqual(
     ['effort', 'parentMessageId', 'text', 'userMessageId'].sort(),
   );
   expect(body.text).toBe('New text');
   expect(body.parentMessageId).toBeNull();
+});
+
+it('forwards composer-selected document version ids on the send mutation', async () => {
+  const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
+  const versionId = '88888888-8888-4888-8888-888888888888';
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    void init;
+    if (String(input).endsWith('/events'))
+      return new Response('', {
+        headers: { 'x-lexon-stream-recovery-result': 'snapshot' },
+      });
+    return Response.json(
+      { chatId, userMessageId: userId, assistantMessageId: assistantId, runId },
+      { status: 201 },
+    );
+  });
+  const transport = new LexonChatTransport({
+    baseUrl: '/api',
+    chatId,
+    actorScope: 'tenant-1:user-1',
+    fetch,
+    getDocumentVersionIds: () => [versionId],
+  });
+
+  await transport.sendMessages({
+    trigger: 'submit-message',
+    chatId,
+    messageId: undefined,
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Use this document' }],
+      },
+    ],
+    abortSignal: undefined,
+  });
+
+  const body = JSON.parse(
+    (fetch.mock.calls[0]![1] as RequestInit).body as string,
+  ) as Record<string, unknown>;
+  expect(body.documentVersionIds).toEqual([versionId]);
 });
 
 it('uses the explicitly selected server leaf as the new user parent, never the SDK list predecessor', async () => {

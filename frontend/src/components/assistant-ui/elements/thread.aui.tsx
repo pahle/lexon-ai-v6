@@ -13,6 +13,7 @@ import {
   HideAnswerPulseContext,
   MarkdownText,
 } from '@/components/chat/markdown-text';
+import { CitationPinProvider } from '@/components/chat/citation-markdown';
 import {
   PersistedReasoning,
   showsThinkingLabel,
@@ -21,6 +22,7 @@ import {
 import { ChatGreeting } from '@/components/chat/chat-greeting';
 import { ChatOperationPanel } from '@/components/chat/chat-operation-panel';
 import { ChatToolRow } from '@/components/chat/chat-tool-row';
+import { ChatSearchActivityRow } from '@/components/chat/search-activity';
 import {
   ChatComposerCancel,
   useChatAccess,
@@ -50,6 +52,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   type AssistantState,
+  type DataMessagePartProps,
   useAui,
   useAuiState,
 } from '@assistant-ui/react';
@@ -67,6 +70,10 @@ import {
   WifiIcon,
 } from 'lucide-react';
 import { useEditFocusRestore } from './use-edit-focus-restore';
+import {
+  ComposerDocumentChip,
+  ComposerDocumentPicker,
+} from '@/components/chat/composer-document';
 import {
   createContext,
   useCallback,
@@ -109,11 +116,26 @@ export type ThreadProps = {
   displayName: string;
   effort?: 'high' | 'max';
   onEffortChange?: ((effort: 'high' | 'max') => void) | undefined;
+  selectedDocument?: { versionId: string; name: string } | null | undefined;
+  onSelectedDocumentChange?:
+    | ((document: { versionId: string; name: string } | null) => void)
+    | undefined;
   onFeedback?:
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
   reconnecting?: boolean | undefined;
 };
+
+const SearchActivityPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').ChatSearchActivityData>
+> = ({ data }) => <ChatSearchActivityRow activity={data} />;
+
+// Citation data parts carry positions into the text part; MarkdownText reads
+// them from message state and injects the pills inline, so the data part itself
+// has no standalone visual representation.
+const CitationPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').ChatCitationData>
+> = () => null;
 
 // B-22: a stable Parts components map — a fresh object per render would hand
 // each part new component identities and remount the message content.
@@ -121,6 +143,12 @@ const messagePartComponents = {
   Text: MarkdownText,
   Reasoning: () => null,
   tools: { Fallback: ChatToolRow },
+  data: {
+    by_name: {
+      citation: CitationPart,
+      'search-activity': SearchActivityPart,
+    },
+  },
 };
 
 const preventFileDrop = (event: DragEvent<HTMLFormElement>) => {
@@ -150,6 +178,8 @@ const isHistoryLoadingView = (state: AssistantState) =>
 
 export const Thread: FC<ThreadProps> = ({
   displayName,
+  selectedDocument,
+  onSelectedDocumentChange,
   effort = 'high',
   onEffortChange,
   onFeedback,
@@ -207,14 +237,16 @@ export const Thread: FC<ThreadProps> = ({
               data-slot="aui_message-group"
               className="flex flex-col gap-8 empty:hidden max-md:gap-[22px]"
             >
-              <ThreadPrimitive.Messages>
-                {() => (
-                  <ThreadMessage
-                    onFeedback={onFeedback}
-                    reconnecting={reconnecting}
-                  />
-                )}
-              </ThreadPrimitive.Messages>
+              <CitationPinProvider>
+                <ThreadPrimitive.Messages>
+                  {() => (
+                    <ThreadMessage
+                      onFeedback={onFeedback}
+                      reconnecting={reconnecting}
+                    />
+                  )}
+                </ThreadPrimitive.Messages>
+              </CitationPinProvider>
             </div>
             {reconnecting ? (
               <p
@@ -251,7 +283,12 @@ export const Thread: FC<ThreadProps> = ({
                   aria-hidden="true"
                   className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
                 />
-                <Composer effort={effort} onEffortChange={onEffortChange} />
+                <Composer
+                  effort={effort}
+                  onEffortChange={onEffortChange}
+                  selectedDocument={selectedDocument}
+                  onSelectedDocumentChange={onSelectedDocumentChange}
+                />
               </ThreadPrimitive.ViewportFooter>
             ) : null}
           </div>
@@ -1078,9 +1115,19 @@ const ReadOnlyBar: FC<{ view: ChatAccessView }> = ({ view }) => {
   );
 };
 
-const Composer: FC<Pick<ThreadProps, 'effort' | 'onEffortChange'>> = ({
+const Composer: FC<
+  Pick<
+    ThreadProps,
+    | 'effort'
+    | 'onEffortChange'
+    | 'selectedDocument'
+    | 'onSelectedDocumentChange'
+  >
+> = ({
   effort = 'high',
   onEffortChange,
+  selectedDocument,
+  onSelectedDocumentChange,
 }) => {
   const aui = useAui();
   const serverActive = useChatActiveRun();
@@ -1170,6 +1217,12 @@ const Composer: FC<Pick<ThreadProps, 'effort' | 'onEffortChange'>> = ({
       <ScrollToLatest />
       <ChatOperationPanel />
       <div data-slot="aui_composer-shell" className={composerClasses.shell}>
+        {selectedDocument ? (
+          <ComposerDocumentChip
+            name={selectedDocument.name}
+            onRemove={() => onSelectedDocumentChange?.(null)}
+          />
+        ) : null}
         <ComposerPrimitive.Input
           placeholder={
             ownWordsHint
@@ -1198,6 +1251,10 @@ const Composer: FC<Pick<ThreadProps, 'effort' | 'onEffortChange'>> = ({
             composerClasses.toolbar,
           )}
         >
+          <ComposerDocumentPicker
+            selectedDocument={selectedDocument ?? null}
+            onChange={(document) => onSelectedDocumentChange?.(document)}
+          />
           <Tooltip>
             <TooltipTrigger
               render={

@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 21</title>
+<title>Lexon v4.1 Prototype, revision 22</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -655,6 +655,52 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .dialog.libdlg,.app.mobile .dialog.libdlg.wide{width:calc(100% - 24px);max-height:calc(100% - 28px);overflow:auto;padding:20px}
 .app.mobile .lib-copygrid{grid-template-columns:1fr}
 .app.mobile .lib-keyhint .kbd2{display:inline-flex}
+
+/* ===== Revision 22 (F8): retrieval & citations — citation pills, popovers, search activity, viewer jump, composer document ===== */
+:root{--warn:#8A5300;--success:#2F6B3A}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--warn:#E0A83A;--success:#7CC08A}}
+:root[data-theme="dark"]{--warn:#E0A83A;--success:#7CC08A}
+/* Citation pill: a compact inline marker on tint (LEX-DS-001 §5.3). The number is ink on tint —
+   red stays reserved for what Lexon flags for checking: the unverified pill. */
+.cite{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;margin:0 1px;border-radius:999px;background:var(--tint);color:var(--fg);font-size:12px;font-weight:500;line-height:1;cursor:pointer;vertical-align:middle;white-space:nowrap}
+.cite:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--redtext) 35%,transparent)}
+.cite:focus-visible,.cite.on{outline:2px solid var(--ring);outline-offset:1px}
+.cite.uv{color:var(--redtext);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--redtext) 45%,transparent)}
+.cite.uv:hover{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--redtext) 70%,transparent)}
+.citewrap{position:relative;white-space:nowrap}
+/* Citation popover: document title + reference, the quoted passage in the document font, then the verdict. */
+.citepop{position:absolute;left:50%;transform:translateX(calc(-50% + var(--cpd,0px)));top:calc(100% + 5px);z-index:26;width:320px;background:var(--pop);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.45;text-align:left;white-space:normal;cursor:default}
+.cp-title{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;font-size:14px;font-weight:500;color:var(--fg);cursor:pointer;border-radius:6px;line-height:1.35}
+.cp-title:hover{color:var(--redtext)}
+.cp-title>svg{flex:none;color:var(--mfg)}
+.cp-title .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-title .go{margin-left:auto;color:var(--mfg)}
+.cp-ref{font-size:13px;color:var(--mfg);margin-top:-5px;padding-left:23px}
+.cp-quote{display:block;border-left:2px solid var(--tint);padding:1px 0 1px 10px;font-family:var(--doc);font-size:13.5px;line-height:1.6;color:var(--fg)}
+.cp-badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.cp-badge.ok{color:var(--success)}
+.cp-badge.uv{color:var(--redtext)}
+.cp-note{font-size:13px;color:var(--mfg);line-height:1.45;margin-top:-5px}
+.cp-ocr{display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:1.4;color:var(--warn)}
+.cp-ocr svg{flex:none;margin-top:2px}
+.app.mobile .citepop{width:min(320px,calc(100vw - 40px));transform:translateX(calc(-50% + var(--cpm,var(--cpd,0px))))}
+.app.mobile .citepop.upm{top:auto;bottom:calc(100% + 5px)}
+/* Search activity zero-coverage: the coverage fragment rides on the row in the warning tone. */
+.tcov{display:flex;align-items:flex-start;gap:7px;margin:-4px 0 0 22px;font-size:13px;line-height:1.45;color:var(--warn)}
+.tcov svg{flex:none;margin-top:2px}
+/* Viewer citation jump: the flash highlight on the white paper is the same in both themes (owner ruling:
+   PDF pages render as the original document). Base style is the settled highlight; the animation is the flash. */
+.citehl{background:#F7E6E8;border-radius:3px;padding:0 1px;box-shadow:0 0 0 1.5px rgba(179,32,42,.45);animation:citeflash 1.2s ease-out 3}
+@keyframes citeflash{0%,55%{box-shadow:0 0 0 3.5px rgba(179,32,42,.8)}100%{box-shadow:0 0 0 1.5px rgba(179,32,42,.45)}}
+@media (prefers-reduced-motion:reduce){.citehl{animation:none}}
+/* Composer document chip: the selected document rides inside the composer box above the text. */
+.compdoc{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;max-width:100%;height:30px;padding:0 4px 0 8px;border:1px solid var(--border);border-radius:9px;background:var(--muted);font-size:13px;font-weight:500;color:var(--fg)}
+.compdoc>svg{flex:none;color:var(--mfg)}
+.compdoc .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compdocrow{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.compdocnote{font-size:12px;color:var(--mfg);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app.mobile .compdocnote{display:none}
+.pdfstage.cj .pdfpage{flex:none}
 </style>
 <div id="root"></div>
 <script>
@@ -1413,7 +1459,7 @@ function previewPreparing(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 
-const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing']);
+const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-viewer-citation-jump']);
 function matterScreen(st){
  if(st==='matters-list'||st==='matters-empty'||st==='matter-new'){
   const main=`<div class="main">${topbar('',{nopill:true})}<div class="view">${mattersList(st==='matters-empty'?'empty':'list')}</div></div>`;
@@ -1456,6 +1502,7 @@ function matterScreen(st){
  if(st==='document-preview-preparing') return previewPreparing();
  if(st==='document-delete') return docDelete();
  if(st==='document-not-found') return docNotFound();
+ if(st==='document-viewer-citation-jump') return docViewerCitationJump();
 }
 // ---- Revision 19 (F7): Documents in matters ----
 Object.assign(I,{file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',filetext:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',zoomin:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',zoomout:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',clockh:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'});
@@ -1782,14 +1829,112 @@ function matterDocumentsFolders(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',libSide(null,MU.andi,0))}${pmain(page)}</div>`;
 }
 
+/* ===== Revision 22 (F8): retrieval & citations =====
+   Nine states: citation pills and popovers in answers, the search-activity row and its expanded
+   field lists, coverage honesty at zero matches, the document-viewer citation jump, and the
+   composer document chip for the single-document full-context path.
+   World: matter "PT Sinar Abadi — wanprestasi", a chat about the seller warranties in
+   Perjanjian Jual Beli Tanah. Citation [1] is verified, [2] is the hallucination the verification
+   pass catches (the deed says two installments, never three), [3] is a verified citation into a
+   low-confidence OCR scan. */
+Object.assign(I,{
+ paperclip:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+ arrowupright:'<path d="M7 7h10v10"/><path d="M7 17 17 7"/>'
+});
+const F8PJB='Perjanjian Jual Beli Tanah.pdf', F8AKTA='Akta jual beli 2009.tif';
+/* Inline citation pill — always a <button> so it is focusable and keyboard-operable.
+   n: number · uv: unverified flag · open: popover drawn open · pop: popover markup when open. */
+const cite=(n,{uv=false,open=false,pop='',doc='',tail=''}={})=>{
+ const what=doc?`Citation ${n}: ${doc}${uv?', unverified':', verified'}`:`Citation ${n}${uv?', unverified':''}`;
+ return `<span class="citewrap"><button type="button" class="cite${uv?' uv':''}${open?' on':''}" aria-expanded="${open?'true':'false'}"${open?' aria-controls="cpop"':''} aria-label="${what}" data-citation-pill${uv?' data-citation-unverified':''}>${uv?sv('alert',11):''}${n}</button>${tail}${pop}</span>`;
+};
+/* Citation popover: document title + reference, the quoted passage in the document font,
+   then the verdict badge — verified is a quiet positive line, unverified is red-text with a
+   verify-first note, OCR low confidence is an extra warning line. Never a JSON dump. */
+const citePop=({doc,ref,quote,status,ocr=false,cpd=0,cpm=0,flip=false})=>{
+ const badge=status==='ok'
+  ?`<span class="cp-badge ok" data-citation-verified>${sv('checkc',14)}Verified — matches the document text</span>`
+  :`<span class="cp-badge uv" data-citation-unverified-note>${sv('alert',14)}Unverified</span><span class="cp-note">This passage was not found in the document text — check the source before relying on it.</span>`;
+ return `<span class="citepop${flip?' upm':''}" id="cpop" style="--cpd:${cpd}px;--cpm:${cpm}px" role="dialog" aria-label="Citation details" data-citation-popover><button type="button" class="cp-title" aria-label="Open ${doc} at this citation in the document viewer">${sv('file',15)}<span class="t">${doc}</span><span class="go">${sv('arrowupright',13)}</span></button><span class="cp-ref">${ref}</span><span class="cp-quote">${quote}</span>${badge}${ocr?`<span class="cp-ocr" data-citation-ocr-warning>${sv('scan',13)}<span>This page was read with low-confidence OCR — verify the citation against the scan.</span></span>`:''}</span>`;
+};
+const F8C1={doc:F8PJB,ref:'Page 2 · Pasal 3',quote:'“Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan”',status:'ok'};
+const F8C2={doc:F8PJB,ref:'Page 2 · Pasal 2',quote:'“harga jual disepakati para pihak dan dibayarkan dalam tiga termin sesuai jadwal pada lampiran”',status:'uv'};
+const F8C3={doc:F8AKTA,ref:'Page 4 · paragraph 2',quote:'“penjual menyatakan bahwa tanah tersebut bebas dari sengketa, sitaan, dan beban hak tanggungan”',status:'ok',ocr:true};
+/* The shared seller-warranties answer. Pills sit directly after the claim they support, before
+   punctuation; [2] draws its unverified flag in every state because verification status is a
+   property of the citation, not of which popover is open. */
+const f8WarrantyAnswer=(openFor)=>{
+ const c1=cite(1,{open:openFor===1,pop:openFor===1?citePop({...F8C1,cpm:-85}):'',doc:F8PJB,tail:'.'});
+ const c2=cite(2,{uv:true,open:openFor===2,pop:openFor===2?citePop({...F8C2,cpm:-30}):'',doc:F8PJB,tail:'.'});
+ const c3=cite(3,{open:openFor===3,pop:openFor===3?citePop({...F8C3,cpm:75,flip:true}):'',doc:F8AKTA,tail:'.'});
+ return `<p>The seller guarantees that the land is free of disputes, seizure, and encumbrances${c1} The certificate of ownership is registered in the seller’s own name.</p><p>The price is paid in three installments following the schedule in the appendix${c2} The same warranty already appears in the 2009 deed from the previous owner, so the chain of title is consistent${c3}</p>`;
+};
+/* Search-activity row and panel reuse the F5.3 tool-row language exactly: one plain muted line,
+   15px icon, key result in foreground weight 500, chevron; expanded detail is a field list on
+   muted blocks — never raw SQL, never JSON, never retrieved chunk content. */
+const searchRow=(count='12 matches')=>trow('search',`Searched matter documents: <b>${count}</b>`);
+const searchZeroRow=()=>`<div class="texp"><button type="button" class="trow" aria-expanded="false" data-search-activity>${sv('search',15)}<span class="lb">Searched matter documents: <b>No matches</b></span>${sv('chevron',14)}</button><span class="tcov" data-coverage-warning>${sv('alert',13)}<span>3 of 14 documents are not yet searchable — 2 still indexing, 1 failed.</span></span></div>`;
+const searchPanel=()=>`<div class="texp">${trow('search','Searched matter documents: <b>12 matches</b>',true)}<div class="tpanel" data-search-activity-detail><div class="tsec"><div class="tl">Search</div><dl class="kv"><dt>Scope</dt><dd>Matter documents — PT Sinar Abadi — wanprestasi</dd><dt>Query</dt><dd>wanprestasi termin KUHPer Pasal 1266</dd><dt>Interpreted as</dt><dd>3 keywords + 1 article reference · “KUHPer” widened to “Kitab Undang-Undang Hukum Perdata”</dd></dl></div><div class="tsec"><div class="tl">Matches and coverage</div><dl class="kv"><dt>Keyword matches</dt><dd>9</dd><dt>Citation-pattern matches</dt><dd>5</dd><dt>After merging duplicates</dt><dd><b>12</b></dd><dt>Indexed</dt><dd>11 of 14 documents</dd><dt>Still indexing</dt><dd>2 documents</dd><dt>Failed to index</dt><dd>1 document</dd><dt>OCR-incomplete</dt><dd>1 document partially searchable</dd></dl></div></div></div>`;
+/* Composer with a selected document: the chip rides inside the composer box above the text,
+   with a quiet note that the full document text goes with the message. */
+const composerDocument=(text)=>{
+ const chip=`<span class="compdocrow"><span class="compdoc" data-composer-document>${sv('file',14)}<span class="n">${F8PJB}</span><button type="button" class="lib-ia" aria-label="Remove document">${sv('x',13)}</button></span><span class="compdocnote">The full document text is included with your message.</span></span>`;
+ return composer({text})
+  .replace('<label for="cmp"',`<span data-composer-document-state>${chip}</span><label for="cmp"`)
+  .replace('<span style="position:relative;display:inline-flex"><button class="pill"',`<span style="position:relative;display:inline-flex;align-items:center;gap:6px"><button type="button" class="ib" style="width:32px;height:32px" aria-label="Attach a document" data-composer-attach>${sv('paperclip',15)}</button><button class="pill"`);
+};
+const F8_TITLE='Seller warranties — Perjanjian Jual Beli Tanah';
+const F8_Q='What warranties does the seller give in the land sale agreement, and how is the price paid?';
+function f8Screen(st){
+ let title=F8_TITLE,q=F8_Q,b='',c=composer();
+ const answer=(inner)=>`<div class="am">${who('Thought for 14 seconds',false)}${inner}${abar()}</div>`;
+ if(st==='chat-citation-verified'||st==='chat-citation-unverified'||st==='chat-citation-ocr-warning'){
+  const openFor=st==='chat-citation-verified'?1:st==='chat-citation-unverified'?2:3;
+  b=um(q)+answer(f8WarrantyAnswer(openFor));
+ }else if(st==='chat-citations-multiple'){
+  const cc=(n,o={})=>cite(n,o);
+  b=um('Which warranties chain back through the earlier deeds?')+answer(`<p>Under the agreement the seller warrants that the land is free of disputes${cc(1,{doc:F8PJB,tail:','})} seizure${cc(2,{doc:F8PJB,tail:','})} and encumbrances of hak tanggungan${cc(3,{doc:F8PJB})}${cc(4,{uv:true,doc:F8PJB,tail:';'})} the certificate of ownership is registered in the seller’s name${cc(5,{doc:F8PJB,tail:','})} and the 2009 deed records the same warranty from the previous owner${cc(6,{doc:F8AKTA,tail:'.'})}</p><p>Because the object is certified and the warranty chain reaches back to 2009, the remaining title risk sits with the survey boundary rather than with ownership.</p>`);
+ }else if(st==='chat-search-activity'||st==='chat-search-activity-expanded'){
+  title='Remedies for buyer default';
+  q='What remedies do we have if the buyer defaults on an installment?';
+  const intro=`<p>I looked for the default and remedy provisions in the matter documents first.</p>`;
+  const activity=st==='chat-search-activity'?searchRow():searchPanel();
+  const rest=`<p>The agreement does not give the seller a direct termination right for late installments, but it does make the buyer liable for damages once formally in default${cite(1,{doc:F8PJB,tail:'.'})} A written notice (somasi) is the usual first step; disputes then go to musyawarah before any court action${cite(2,{doc:F8PJB,tail:'.'})}</p>`;
+  b=um(q)+answer(intro+activity+rest);
+ }else if(st==='chat-search-activity-zero-coverage'){
+  title='Force majeure — Perjanjian Jual Beli Tanah';
+  q='Does the agreement have a force majeure clause?';
+  const intro=`<p>I searched the matter documents for force majeure and keadaan memaksa provisions.</p>`;
+  const rest=`<p>I could not find a force majeure clause in the indexed documents for this matter.</p><p><b>This is not proof the clause is absent</b> — it may still sit in one of the documents that are not yet searchable. I can search again once indexing finishes, or read one document in full if you attach it below.</p>`;
+  b=um(q)+answer(intro+searchZeroRow()+rest);
+ }else if(st==='chat-composer-document-selected'){
+  b=um('What warranties does the seller give in the land sale agreement?')+`<div class="am">${who('Thought for 14 seconds',false)}<p>The seller guarantees that the land is free of disputes, seizure, and encumbrances${cite(1,{doc:F8PJB,tail:','})} and the certificate is registered in the seller’s name.</p>${abar()}</div>`;
+  c=composerDocument('List every payment obligation in this agreement, with the pasal references.');
+ }
+ chats=CHATS0.slice();chats[0]=title;
+ const side={org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),library:{on:null},active:'a'};
+ const main=`<div class="main">${matterTopbar(MATTERS[0].n,title)}<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${c}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${main}</div>`;
+}
+/* Document viewer after a citation jump: page 2 of the agreement sits at the top of the scroll
+   position with the quoted passage flashed — the bounding-box highlight in the reference color
+   on the white paper. */
+const pdfSheetCitation=()=>`<div class="pdfpage" data-citation-page><div class="pdftext"><span>Pasal 2 — Harga jual disepakati para pihak dan dibayarkan dalam dua termin sesuai jadwal pada lampiran perjanjian ini.</span><span>Pasal 3 — <span class="citehl" data-citation-highlight>Penjual menjamin bahwa objek perjanjian bebas dari sengketa, sitaan, dan beban hak tanggungan.</span></span><span>Pasal 4 — Segala perselisihan yang timbul dari perjanjian ini diselesaikan terlebih dahulu secara musyawarah.</span><span>Pasal 5 — Para pihak sepakat bahwa peralihan hak atas tanah dilakukan di hadapan pejabat pembuat akta tanah yang berwenang.</span><span>Pasal 6 — Biaya pembuatan akta dan peralihan hak ditanggung para pihak sesuai kesepakatan dalam lampiran perjanjian ini.</span></div></div>`;
+function docViewerCitationJump(){
+ const toolbar=`<div class="pdfbar"><span class="pgnav"><button class="ib" aria-label="First page">${sv('left2',15)}</button><button class="ib" aria-label="Previous page">${sv('left',15)}</button><span class="pgnum"><input class="inp" value="2" aria-label="Page number"> / 14</span><button class="ib" aria-label="Next page">${sv('right',15)}</button><button class="ib" aria-label="Last page">${sv('right2',15)}</button></span><span class="sp"></span><span class="pgnav"><button class="ib" aria-label="Zoom out">${sv('zoomout',15)}</button><button class="lnk pdfzoompct" style="min-width:56px;text-align:center">100%</button><button class="ib" aria-label="Zoom in">${sv('zoomin',15)}</button><button class="btn outline sm pdf-fit" aria-pressed="true">Fit width</button></span></div>`;
+ const body=`<div class="docview"><div class="doccol">${toolbar}<div class="pdfstage cj">${pdfSheet()}${pdfSheetCitation()}${pdfSheet()}</div></div></div>`;
+ const main=`<div class="main">${docTopbar(F8PJB)}<div class="view">${body}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
+}
+
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
- ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired']],
+ ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
- ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found']],
+ ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found','document-viewer-citation-jump']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
@@ -1801,6 +1946,7 @@ function screen(st){
  UI={fmenu:st==='chat-floating-menu'};
  chats=CHATS0.slice();crumbT=CRUMB0;
  if(/^chat-(tool|question|approval)/.test(st)) return f5Screen(st);
+ if(/^chat-(citation|search-activity|composer-document)/.test(st)) return f8Screen(st);
  if(st==='chats-waiting') return chatsWaiting();
  if(LSTATES.has(st)) return libraryScreen(st);
  if(MSTATES.has(st)) return matterScreen(st);
@@ -1858,6 +2004,15 @@ function render(){
     const delta=card.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
     scroller.scrollTop+=delta-12;
    }
+  }
+ }
+ // Citation jump: the viewer opens scrolled so the citation page sits at the top of the frame.
+ if(st==='document-viewer-citation-jump'){
+  const hl=document.querySelector('[data-citation-highlight]');
+  const stage=document.querySelector('.pdfstage');
+  if(hl&&stage){
+   const delta=hl.getBoundingClientRect().top-stage.getBoundingClientRect().top;
+   stage.scrollTop+=delta-Math.round(stage.clientHeight*0.32);
   }
  }
  // PDF viewer: the zoom label shows the effective fit-width scale (A4 at 794px = 100%).

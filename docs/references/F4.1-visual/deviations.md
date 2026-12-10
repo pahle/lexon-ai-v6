@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F8 composer document picker — intentional-change pending transition (2026-12-10)
+
+The permanent composer document picker (the paperclip) is an intentional, owner-adjudicated prototype r22 addition, not a visual regression or a revert. Every indexed state captured on the new-chat or owner-thread composer surface is therefore in `index.json`'s `pending` list (59 states, 236 variants), including dialog and menu states captured over those screens. The existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F8 STOP (d) visual gate, after which the approved captures are re-baselined through the governed pending-promotion mechanism.
+
 ## F7.1 OCR/conversion states — zoom adjudication (prototype revision 20 approval, 2026-12-06)
 
 **Viewer zoom percentage and page width are illustrative — reviewer ruling.** The zoom percentage and the page width drawn in revision-20 viewer states (`document-pdf-viewer`, `document-pdf-low-text`, `document-pdf-ocr-running`, `document-pdf-ocr-low-confidence`, `document-image-viewer`, `document-docx-preview`) are illustrative. The app keeps its F7 zoom behavior (desktop opens at the F7 default; mobile opens at fit width per #161/#172); the capture comparison treats a zoom-percentage/page-width difference inside the column as the existing interactive-zoom category, not as a defect. The viewer column geometry itself (centered bounded column, toolbar spanning it) is not covered by this adjudication — it is the approved shape.
@@ -341,3 +345,37 @@ fitting the container. Presented honestly in the owner packet; no code change.
   the pager always, but hiding a useless pager is correct UX — accepted.
 - The upload dialog carries a close X that r19 omits — an accessibility
   addition — accepted.
+
+## F8 — r22 citation baselines invalidated and returned to pending (2026-12-10)
+
+The 30 r22 citation/search/composer/viewer variants first promoted at the F8 STOP (d)
+governed promotion (411dea22) were captured by a nondeterministic harness: fixture
+document names embedded random run suffixes visible in the UI, and captures could fire
+before the answer run reached terminal streaming state. Byte comparison against the
+now-deterministic harness output (two consecutive capture runs, 36/36 byte-identical)
+shows 30 of the 36 promoted variants do not match what CI will reproducibly produce;
+the remaining 6 mobile variants are byte-identical and stay promoted. The 30 are
+returned to `pending` here for deterministic CI recapture; re-promotion proceeds under
+the same owner STOP (d) adjudication, whose design approval is unaffected — this is a
+capture-mechanics correction, not a design change. Harness fix in the same branch.
+
+## F8 — document-viewer-citation-jump: owner-ruled highlight semantics + fixture composition (STOP (d), 2026-12-09/10)
+
+Two owner-approved intentional deviations mean the prototype comparison for all four
+`document-viewer-citation-jump` variants exceeds the 1.5% reference threshold by design:
+
+1. **Highlight rendering** — the implementation follows the STOP (d) Option (i) ruling:
+   constant multiply-blended fill with the prototype's box-shadow ring keyframes and no
+   opacity keyframes, so the cited passage is 100% legible at rest. The static r22 frame
+   depicts one animation phase of the pulse; the implemented resting state is a
+   legibility-first reinterpretation the owner explicitly approved after capture evidence
+   surfaced the original opaque-overlay defect.
+2. **Fixture composition** — per the same ruling the state uses a realistic multi-page
+   multi-chunk agreement jumping to page ≥2 (page 3 of 4 in captures), so the visible
+   page content, chrome, and jump target diverge from the prototype's static first-page
+   framing by intent.
+
+Both deviations were adjudicated at STOP (d) with the implementation then verified in
+the regenerated capture (cited passage fully legible through the multiply tint). No
+further action; recorded so the >1.5% prototype-compare numbers are not re-read as
+regression signal.

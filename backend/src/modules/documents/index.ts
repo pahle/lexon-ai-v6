@@ -59,3 +59,12 @@ export {
   ProjectMoveController,
   LibraryMoveController,
 } from './move.controller.js';
+export {
+  DocumentRetrievalInputError,
+  DocumentRetrievalService,
+  DocumentRetrievalTimeoutError,
+  type DocumentChunkRead,
+  type DocumentContextChunk,
+  type DocumentContextRead,
+  type DocumentRetrievalMatch,
+} from './retrieval/document-retrieval.service.js';

@@ -206,6 +206,8 @@ test.describe('brand visual library action captures', () => {
       // and axe reports that dimming as color-contrast even though WCAG
       // 1.4.3 exempts text in a momentary component state. The close hook
       // still axes the whole page with exactly the dragged rows excluded.
+      // This spec never pauses the fake clock, so no stepper runs anywhere
+      // near the scan and no legacy mode is needed.
       axe: false,
       close: async () => {
         await runBrandAxeExcept(page, 'library-drag', '.opacity-60');

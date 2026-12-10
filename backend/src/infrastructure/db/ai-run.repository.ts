@@ -335,6 +335,98 @@ export class AiRunRepository {
         id: attemptId ?? row.id,
         text: row.reasoning_summary,
       });
+    const citationRows = await client.query<{
+      message_id: string;
+      citation_seq: number;
+      document_version_id: string;
+      chunk_index: number;
+      quote: string;
+      char_offset: number;
+      status: 'verified' | 'unverified';
+      tier: 1 | 2 | 3 | 4 | null;
+      ocr_low_confidence: boolean;
+      anchor: Record<string, unknown> | null;
+      document_id: string | null;
+      project_id: string | null;
+      document_title: string | null;
+    }>(
+      `SELECT mc.message_id,mc.citation_seq,mc.document_version_id,mc.chunk_index,
+        mc.quote,mc.char_offset,mc.status,mc.tier,mc.ocr_low_confidence,mc.anchor,
+        mc.document_id,mc.project_id,mc.document_title
+       FROM app.message_citations mc
+       JOIN app.chat_messages m ON m.org_id=mc.org_id AND m.id=mc.message_id
+       WHERE mc.org_id=$1 AND m.run_id=$2
+       ORDER BY mc.citation_seq`,
+      [scope.orgId, runId],
+    );
+    for (const citation of citationRows.rows) {
+      const citationId = `${citation.message_id}:${citation.citation_seq}`;
+      parts.push({
+        type: 'data-citation' as const,
+        id: citationId,
+        data: {
+          citationId,
+          chunkRef: {
+            documentVersionId: citation.document_version_id,
+            chunkIndex: citation.chunk_index,
+          },
+          quote: citation.quote,
+          status: citation.status,
+          tier: citation.tier,
+          ocrLowConfidence: citation.ocr_low_confidence,
+          anchor: citation.anchor,
+          position: citation.char_offset,
+          ...(citation.document_id && citation.document_title
+            ? {
+                document: {
+                  documentId: citation.document_id,
+                  projectId: citation.project_id,
+                  title: citation.document_title,
+                },
+              }
+            : {}),
+        },
+      });
+    }
+    const activityRows = await client.query<{
+      operation_id: string;
+      scope_label:
+        | 'all_accessible'
+        | 'matter'
+        | 'personal_library'
+        | 'firm_library'
+        | 'document';
+      match_count: number;
+      coverage: Record<string, unknown> | null;
+      arm_stats: Record<string, number>;
+      error_category: 'invalid_input' | 'timeout' | 'unavailable' | null;
+      query_text: string | null;
+      interpretation: Record<string, unknown> | null;
+    }>(
+      `SELECT msa.operation_id,msa.scope_label,msa.match_count,msa.coverage,
+        msa.arm_stats,msa.error_category,msa.query_text,msa.interpretation
+       FROM app.message_search_activity msa
+       JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
+       WHERE msa.org_id=$1 AND m.run_id=$2
+       ORDER BY msa.activity_seq`,
+      [scope.orgId, runId],
+    );
+    for (const activity of activityRows.rows) {
+      parts.push({
+        type: 'data-search-activity' as const,
+        id: activity.operation_id,
+        data: {
+          operationId: activity.operation_id,
+          scopeLabel: activity.scope_label,
+          matchCount: activity.match_count,
+          coverage: activity.coverage,
+          armStats: activity.arm_stats,
+          errorCategory: activity.error_category,
+          queryText: activity.query_text,
+          interpretation: activity.interpretation,
+        },
+      });
+    }
     // Ops replay as tool parts in stored order so the client rebuilds the
     // rows identically to the live stream (§9); outcome is the wire status.
     for (const operation of operations) {

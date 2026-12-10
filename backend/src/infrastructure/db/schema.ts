@@ -458,6 +458,7 @@ export const chatMessages = app.table(
       table.id,
     ),
     uniqueIndex('chat_messages_org_run').on(table.orgId, table.runId),
+    uniqueIndex('chat_messages_org_id_id_key').on(table.orgId, table.id),
     index('chat_messages_tree').on(
       table.orgId,
       table.chatId,
@@ -478,6 +479,77 @@ export const chatMessages = app.table(
       name: 'chat_messages_run_fk',
       columns: [table.orgId, table.chatId, table.runId],
       foreignColumns: [chatRuns.orgId, chatRuns.chatId, chatRuns.runId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const messageCitations = app.table(
+  'message_citations',
+  {
+    orgId: uuid('org_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    citationSeq: integer('citation_seq').notNull(),
+    documentVersionId: uuid('document_version_id').notNull(),
+    chunkIndex: integer('chunk_index').notNull(),
+    quote: text().notNull(),
+    charOffset: integer('char_offset').notNull(),
+    status: text().notNull(),
+    tier: integer(),
+    ocrLowConfidence: boolean('ocr_low_confidence').notNull(),
+    anchor: jsonb('anchor'),
+    documentId: uuid('document_id'),
+    projectId: uuid('project_id'),
+    documentTitle: text('document_title'),
+    verifiedAt: timestamp('verified_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orgId, table.messageId, table.citationSeq],
+    }),
+    index('message_citations_chunk_lookup').on(
+      table.orgId,
+      table.documentVersionId,
+      table.chunkIndex,
+    ),
+    foreignKey({
+      name: 'message_citations_message_fk',
+      columns: [table.orgId, table.messageId],
+      foreignColumns: [chatMessages.orgId, chatMessages.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const messageSearchActivity = app.table(
+  'message_search_activity',
+  {
+    orgId: uuid('org_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    activitySeq: integer('activity_seq').notNull(),
+    operationId: uuid('operation_id').notNull(),
+    scopeLabel: text('scope_label').notNull(),
+    matchCount: integer('match_count').notNull(),
+    coverage: jsonb('coverage'),
+    armStats: jsonb('arm_stats').notNull(),
+    errorCategory: text('error_category'),
+    queryText: text('query_text'),
+    interpretation: jsonb('interpretation'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orgId, table.messageId, table.activitySeq],
+    }),
+    foreignKey({
+      name: 'message_search_activity_message_fk',
+      columns: [table.orgId, table.messageId],
+      foreignColumns: [chatMessages.orgId, chatMessages.id],
     }).onDelete('cascade'),
   ],
 );
@@ -783,6 +855,7 @@ export const documentChunks = app.table(
     searchVector: tsvector('search_vector').notNull(),
     anchor: jsonb('anchor').notNull(),
     pageNo: integer('page_no'),
+    ocrLowConfidence: boolean('ocr_low_confidence').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [

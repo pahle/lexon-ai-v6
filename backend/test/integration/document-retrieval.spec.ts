@@ -1,0 +1,456 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import { test } from '../setup/file-services.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import {
+  createProjectScenario,
+  withAppTenantSession,
+  type ProjectScenario,
+  type Queryable,
+} from '../../src/infrastructure/db/testing/project-fixture.js';
+import {
+  DocumentRetrievalService,
+  DocumentRetrievalTimeoutError,
+  type DocumentRetrievalPage,
+} from '../../src/modules/documents/retrieval/document-retrieval.service.js';
+
+interface SeedChunk {
+  text: string;
+  chunkIndex?: number;
+  pageNo?: number | null;
+  ocrLowConfidence?: boolean;
+}
+
+interface SeedDocumentInput {
+  orgId: string;
+  uploaderUserId: string;
+  projectId?: string | null;
+  libraryScope?: 'personal' | 'firm' | null;
+  libraryOwnerUserId?: string | null;
+  status?: string;
+  ocrState?: string;
+  language?: string;
+  chunks?: readonly SeedChunk[];
+}
+
+async function seedDocument(
+  migrator: Queryable,
+  input: SeedDocumentInput,
+): Promise<{ documentId: string; versionId: string }> {
+  const documentId = randomUUID();
+  const versionId = randomUUID();
+  const projectId = input.projectId ?? null;
+  const libraryScope = input.libraryScope ?? null;
+  const libraryKind = libraryScope ? 'files' : null;
+  const libraryOwnerUserId =
+    libraryScope === 'personal'
+      ? (input.libraryOwnerUserId ?? input.uploaderUserId)
+      : null;
+  await migrator.query(
+    `INSERT INTO app.documents
+       (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+        uploaded_by_user_id,display_name,version_count)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'retrieval-spec.pdf',1)`,
+    [
+      input.orgId,
+      documentId,
+      projectId,
+      libraryScope,
+      libraryKind,
+      libraryOwnerUserId,
+      input.uploaderUserId,
+    ],
+  );
+  await migrator.query(
+    `INSERT INTO app.document_versions
+       (org_id,id,document_id,version_number,original_file_name,media_type,
+        size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+     VALUES ($1,$2,$3,1,'retrieval-spec.pdf','application/pdf',1024,
+       decode(repeat('ab',32),'hex'),$4,$5,$6,$7,$8)`,
+    [
+      input.orgId,
+      versionId,
+      documentId,
+      `active/${versionId}`,
+      input.status ?? 'ready',
+      input.uploaderUserId,
+      input.language ?? 'ind',
+      input.ocrState ?? 'not_needed',
+    ],
+  );
+  for (const [index, chunk] of (input.chunks ?? []).entries()) {
+    const chunkIndex = chunk.chunkIndex ?? index;
+    const searchConfig =
+      input.language === 'ind' ? 'lexon_indonesian' : 'english';
+    await migrator.query(
+      `INSERT INTO app.document_chunks
+         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+       VALUES ($1,$2,$3,$4,$5,
+         to_tsvector(CASE WHEN $5='lexon_indonesian'
+           THEN 'app.lexon_indonesian'::regconfig ELSE 'pg_catalog.english'::regconfig END,$4),
+         $6::jsonb,$7,$8)`,
+      [
+        input.orgId,
+        versionId,
+        chunkIndex,
+        chunk.text,
+        searchConfig,
+        JSON.stringify({ versionId, chunkIndex }),
+        chunk.pageNo ?? null,
+        chunk.ocrLowConfidence ?? false,
+      ],
+    );
+  }
+  return { documentId, versionId };
+}
+
+async function search(
+  pools: ReturnType<typeof createPlatformPools>,
+  scenario: ProjectScenario,
+  userId: string,
+  input: Parameters<DocumentRetrievalService['search']>[1],
+): Promise<DocumentRetrievalPage> {
+  const service = new DocumentRetrievalService();
+  return withAppTenantSession(
+    pools.app,
+    { orgId: scenario.orgId, userId },
+    (session) => service.search(session, input),
+  );
+}
+
+test('bilingual legal abbreviation expansion recalls abbreviation-bearing and expansion-bearing content in both directions', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const abbreviation = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'UU mengatur ketenagakerjaan para pihak.' }],
+    });
+    const expansion = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'undang-undang mengatur ketenagakerjaan para pihak.' }],
+    });
+    const ppAbbreviation = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'PP tentang pelaksanaan kontrak.' }],
+    });
+    const ppExpansion = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'peraturan pemerintah tentang pelaksanaan kontrak.' }],
+    });
+
+    for (const query of ['UU', 'undang-undang']) {
+      const page = await search(pools, scenario, scenario.users.viewer, {
+        query,
+        scope: 'matter',
+        matterId: scenario.projectId,
+      });
+      expect(
+        new Set(page.matches.map((match) => match.documentVersionId)),
+      ).toEqual(new Set([abbreviation.versionId, expansion.versionId]));
+      expect(page.expansionCount).toBe(1);
+    }
+    for (const query of ['PP', 'peraturan pemerintah']) {
+      const page = await search(pools, scenario, scenario.users.viewer, {
+        query,
+        scope: 'matter',
+        matterId: scenario.projectId,
+      });
+      expect(
+        new Set(page.matches.map((match) => match.documentVersionId)),
+      ).toEqual(new Set([ppAbbreviation.versionId, ppExpansion.versionId]));
+      expect(page.expansionCount).toBe(1);
+    }
+  } finally {
+    await pools.close();
+  }
+});
+
+test('RRF merges one chunk present in both arms into one row with both arm ranks', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const seed = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'Dalam pasal 12 ayat 1 diatur pembayaran termin.' }],
+    });
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'pasal 12',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    const rows = page.matches.filter(
+      (match) => match.documentVersionId === seed.versionId,
+    );
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.ftsRank).toEqual(expect.any(Number));
+    expect(rows[0]!.trigramRank).toEqual(expect.any(Number));
+    expect(Number(rows[0]!.rrfScore)).toBeGreaterThan(1 / 61);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('trigram arm catches a citation typo while the floor excludes garbage queries', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [
+        { text: 'Dalam pasal 12 ayat 1 diatur pembayaran termin.' },
+        {
+          text: 'filler words neutral document text common clauses',
+          chunkIndex: 1,
+        },
+      ],
+    });
+    const typo = await search(pools, scenario, scenario.users.viewer, {
+      query: 'pasl 12',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(typo.matches.length).toBeGreaterThan(0);
+    expect(typo.matches[0]!.ftsRank).toBeNull();
+    expect(typo.matches[0]!.trigramRank).toEqual(expect.any(Number));
+    for (const garbage of ['zxqvfr', 'pasl 99 zzzzz']) {
+      const page = await search(pools, scenario, scenario.users.viewer, {
+        query: garbage,
+        scope: 'matter',
+        matterId: scenario.projectId,
+      });
+      expect(page.matches, `garbage query ${garbage}`).toEqual([]);
+    }
+  } finally {
+    await pools.close();
+  }
+});
+
+test('coverage counts exact version states in explicit matter scope even when there are no matches', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const base = {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+    };
+    await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha' }],
+    });
+    await seedDocument(pools.migrator, {
+      ...base,
+      ocrState: 'running',
+      chunks: [{ text: 'beta' }],
+    });
+    await seedDocument(pools.migrator, { ...base, status: 'scanning' });
+    await seedDocument(pools.migrator, { ...base, status: 'failed' });
+    await seedDocument(pools.migrator, { ...base, status: 'blocked' });
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'no-such-retrieval-term',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(page.matches).toEqual([]);
+    expect(page.coverage).toEqual({
+      total: 5,
+      indexed: 2,
+      pending: 1,
+      failed: 2,
+      ocrIncomplete: 1,
+    });
+  } finally {
+    await pools.close();
+  }
+});
+
+test('keyset pagination is stable with no duplicate or missing rows across pages', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: Array.from({ length: 12 }, (_, index) => ({
+        text: `pasal pagination synthetic clause ${index}`,
+        chunkIndex: index,
+      })),
+    });
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    const lengths: number[] = [];
+    for (let pageIndex = 0; pageIndex < 3; pageIndex += 1) {
+      const page = await search(pools, scenario, scenario.users.viewer, {
+        query: 'pasal pagination',
+        scope: 'matter',
+        matterId: scenario.projectId,
+        limit: 5,
+        ...(cursor ? { cursor } : {}),
+      });
+      lengths.push(page.matches.length);
+      seen.push(
+        ...page.matches.map(
+          (match) => `${match.documentVersionId}:${match.chunkIndex}`,
+        ),
+      );
+      cursor = page.nextCursor ?? undefined;
+    }
+    expect(lengths).toEqual([5, 5, 2]);
+    expect(new Set(seen).size).toBe(12);
+    expect(cursor).toBeUndefined();
+  } finally {
+    await pools.close();
+  }
+});
+
+test('explicit scope filters select matter, personal library, firm library, and one document in-query', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const text = 'scopefilter synthetic lexeme';
+    const matter = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text }],
+    });
+    const personal = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.viewer,
+      libraryScope: 'personal',
+      libraryOwnerUserId: scenario.users.viewer,
+      chunks: [{ text }],
+    });
+    const firm = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.admin,
+      libraryScope: 'firm',
+      chunks: [{ text }],
+    });
+    const run = (input: Parameters<DocumentRetrievalService['search']>[1]) =>
+      search(pools, scenario, scenario.users.viewer, input);
+    expect(
+      (await run({ query: 'scopefilter' })).matches
+        .map((m) => m.documentVersionId)
+        .sort(),
+    ).toEqual([matter.versionId, personal.versionId, firm.versionId].sort());
+    expect(
+      (
+        await run({
+          query: 'scopefilter',
+          scope: 'matter',
+          matterId: scenario.projectId,
+        })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([matter.versionId]);
+    expect(
+      (
+        await run({ query: 'scopefilter', scope: 'personal_library' })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([personal.versionId]);
+    expect(
+      (await run({ query: 'scopefilter', scope: 'firm_library' })).matches.map(
+        (m) => m.documentVersionId,
+      ),
+    ).toEqual([firm.versionId]);
+    expect(
+      (
+        await run({
+          query: 'scopefilter',
+          scope: 'document',
+          documentId: personal.documentId,
+        })
+      ).matches.map((m) => m.documentVersionId),
+    ).toEqual([personal.versionId]);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('operator-safe expansion applies negation to the whole abbreviation group at execution time', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const base = {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+    };
+    const expansionHit = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha undang-undang forbidden' }],
+    });
+    const abbreviationHit = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha UU forbidden' }],
+    });
+    const clean = await seedDocument(pools.migrator, {
+      ...base,
+      chunks: [{ text: 'alpha clean retained' }],
+    });
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'alpha - UU',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    const ids = page.matches.map((match) => match.documentVersionId);
+    expect(ids).toEqual([clean.versionId]);
+    expect(ids).not.toContain(expansionHit.versionId);
+    expect(ids).not.toContain(abbreviationHit.versionId);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('statement timeout fails closed with a safe categorized error', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'timeout synthetic pasal 12 text' }],
+    });
+    await expect(
+      search(pools, scenario, scenario.users.viewer, {
+        query: 'pasal 12',
+        scope: 'matter',
+        matterId: scenario.projectId,
+        statementTimeoutMs: 1,
+      }),
+    ).rejects.toBeInstanceOf(DocumentRetrievalTimeoutError);
+  } finally {
+    await pools.close();
+  }
+});

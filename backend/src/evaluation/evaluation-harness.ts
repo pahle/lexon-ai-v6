@@ -71,6 +71,7 @@ import {
 } from '../modules/chat/index.js';
 import { CHAT_TOOLS } from '../modules/chat/chat-tools.js';
 import { ProjectContextProvider } from '../modules/chat/project-context.js';
+import { DocumentsContextProvider } from '../modules/chat/documents-context.js';
 import { PROJECT_CONTEXT_ID } from '../modules/chat/chat-profiles.js';
 import { AskUserToolInputSchema, type OperationAnswer } from '@lexon/contracts';
 import type { RunProfile } from '../modules/chat/run-contracts.js';
@@ -217,6 +218,7 @@ export async function createEvaluationHarness(
       profiles,
       contexts: [
         new ProjectContextProvider(database),
+        new DocumentsContextProvider(database),
         {
           id: 'hostile-context',
           version: 1,

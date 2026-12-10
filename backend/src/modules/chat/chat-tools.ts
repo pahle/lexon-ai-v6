@@ -2,6 +2,9 @@ import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
   RenameChatToolInputSchema,
+  ReadChunkToolInputSchema,
+  SearchDocumentsToolInputSchema,
+  type ChatSearchQueryInterpretation,
 } from '@lexon/contracts';
 import {
   AiRunRepository,
@@ -9,6 +12,13 @@ import {
   type TenantSession,
 } from '../../infrastructure/db/index.js';
 import { executeDeadlineCalculation } from './deadline-calculator.js';
+import {
+  DocumentRetrievalInputError,
+  DocumentRetrievalService,
+  DocumentRetrievalTimeoutError,
+  type DocumentChunkRead,
+  type DocumentRetrievalMatch,
+} from '../documents/index.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,
@@ -23,6 +33,7 @@ import type {
 
 const runs = new AiRunRepository();
 const chats = new ChatRepository();
+const documentRetrieval = new DocumentRetrievalService();
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -36,6 +47,229 @@ function runChatId(resolvedConfig: unknown): string | null {
   const chatId = resources[0];
   return typeof chatId === 'string' ? chatId : null;
 }
+
+function integerAttribute(value: unknown): number | null {
+  return Number.isSafeInteger(value) && (value as number) >= 0
+    ? (value as number)
+    : null;
+}
+
+function anchorAttributes(anchor: unknown): {
+  readonly pageStart: number | null;
+  readonly pageEnd: number | null;
+  readonly paragraphStart: number | null;
+  readonly paragraphEnd: number | null;
+} {
+  const record =
+    anchor !== null && typeof anchor === 'object' && !Array.isArray(anchor)
+      ? (anchor as Record<string, unknown>)
+      : {};
+  return {
+    pageStart: integerAttribute(record.pageStart),
+    pageEnd: integerAttribute(record.pageEnd),
+    paragraphStart: integerAttribute(record.paragraphStart),
+    paragraphEnd: integerAttribute(record.paragraphEnd),
+  };
+}
+
+function snippet(text: string): string {
+  const codePoints = [...text];
+  return codePoints.length <= 700
+    ? text
+    : `${codePoints.slice(0, 700).join('')}…`;
+}
+
+function retrievalMatchResult(match: DocumentRetrievalMatch) {
+  const anchor = anchorAttributes(match.anchor);
+  return {
+    chunkRef: {
+      documentVersionId: match.documentVersionId,
+      chunkIndex: match.chunkIndex,
+    },
+    documentId: match.documentId,
+    snippet: snippet(match.text),
+    pageNo: match.pageNo,
+    ...anchor,
+    ocrLowConfidence: match.ocrLowConfidence,
+  };
+}
+
+function chunkResult(chunk: DocumentChunkRead) {
+  const anchor = anchorAttributes(chunk.anchor);
+  return {
+    chunkRef: {
+      documentVersionId: chunk.documentVersionId,
+      chunkIndex: chunk.chunkIndex,
+    },
+    text: chunk.text,
+    pageNo: chunk.pageNo,
+    ...anchor,
+    ocrLowConfidence: chunk.ocrLowConfidence,
+  };
+}
+
+function retrievalArmStats(matches: readonly DocumentRetrievalMatch[]) {
+  return {
+    fullText: matches.filter((match) => match.ftsRank !== null).length,
+    trigram: matches.filter((match) => match.trigramRank !== null).length,
+  };
+}
+
+function searchActivityShape(input: {
+  readonly scopeLabel:
+    | 'all_accessible'
+    | 'matter'
+    | 'personal_library'
+    | 'firm_library'
+    | 'document';
+  readonly matchCount: number;
+  readonly coverage: unknown;
+  readonly armStats: { readonly fullText: number; readonly trigram: number };
+  readonly errorCategory: 'invalid_input' | 'timeout' | 'unavailable' | null;
+  readonly queryText: string | null;
+  readonly interpretation: ChatSearchQueryInterpretation | null;
+}) {
+  return input;
+}
+
+function retrievalError(category: 'invalid_input' | 'timeout' | 'unavailable') {
+  return {
+    status: 'error',
+    error: { category },
+    matches: [],
+    coverage: null,
+    nextPage: null,
+    activity: searchActivityShape({
+      scopeLabel: 'all_accessible',
+      matchCount: 0,
+      coverage: null,
+      armStats: { fullText: 0, trigram: 0 },
+      errorCategory: category,
+      queryText: null,
+      interpretation: null,
+    }),
+  };
+}
+
+function readChunkError(category: 'invalid_input' | 'timeout' | 'unavailable') {
+  return { status: 'error', error: { category } };
+}
+
+function retrievalFailure(error: unknown) {
+  if (error instanceof DocumentRetrievalTimeoutError)
+    return retrievalError('timeout');
+  if (
+    error instanceof DocumentRetrievalInputError ||
+    (typeof error === 'object' &&
+      error !== null &&
+      (error as { name?: unknown }).name === 'ZodError')
+  )
+    return retrievalError('invalid_input');
+  return retrievalError('unavailable');
+}
+
+function chunkFailure(error: unknown) {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === '57014'
+  )
+    return readChunkError('timeout');
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'ZodError'
+  )
+    return readChunkError('invalid_input');
+  return readChunkError('unavailable');
+}
+
+const searchDocumentsTool: ReadToolDefinition = {
+  id: 'search_documents',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: SearchDocumentsToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    try {
+      if (!context.tenant) return retrievalError('unavailable');
+      const args = SearchDocumentsToolInputSchema.parse(input);
+      const page = await documentRetrieval.search(context.tenant, {
+        query: args.query,
+        ...(args.scope ? { scope: args.scope } : {}),
+        ...(args.matterId ? { matterId: args.matterId } : {}),
+        ...(args.documentId ? { documentId: args.documentId } : {}),
+        ...(args.page ? { cursor: args.page } : {}),
+      });
+      return {
+        status: 'ok',
+        matches: page.matches.map(retrievalMatchResult),
+        // Coverage honesty is the contract boundary: pass the service's exact
+        // counts through without rounding, omitting, or inferring success.
+        coverage: page.coverage,
+        nextPage: page.nextCursor,
+        expansionCount: page.expansionCount,
+        truncatedExpansions: page.truncatedExpansions,
+        activity: searchActivityShape({
+          scopeLabel: args.scope ?? 'all_accessible',
+          matchCount: page.matches.length,
+          coverage: page.coverage,
+          armStats: retrievalArmStats(page.matches),
+          errorCategory: null,
+          queryText: args.query,
+          interpretation: page.interpretation,
+        }),
+      };
+    } catch (error) {
+      return retrievalFailure(error);
+    }
+  },
+};
+
+const readChunkTool: ReadToolDefinition = {
+  id: 'read_chunk',
+  version: 1,
+  kind: 'read',
+  pauseKind: null,
+  inputSchema: ReadChunkToolInputSchema,
+  timeoutMs: 5_000,
+  maxResultBytes: 16_384,
+  capabilities: ['documents.retrieve'],
+  async execute(input, context) {
+    try {
+      if (!context.tenant) return readChunkError('unavailable');
+      const args = ReadChunkToolInputSchema.parse(input);
+      const target = await documentRetrieval.readChunk(
+        context.tenant,
+        args.chunkRef,
+      );
+      // Missing and unauthorized are deliberately indistinguishable, and no
+      // neighbor read happens unless the target itself is visible.
+      if (!target) return { status: 'not_found' };
+      const neighbors: { before?: unknown; after?: unknown } = {};
+      if (args.includeNeighbors) {
+        if (args.chunkRef.chunkIndex > 0) {
+          const before = await documentRetrieval.readChunk(context.tenant, {
+            documentVersionId: args.chunkRef.documentVersionId,
+            chunkIndex: args.chunkRef.chunkIndex - 1,
+          });
+          if (before) neighbors.before = chunkResult(before);
+        }
+        const after = await documentRetrieval.readChunk(context.tenant, {
+          documentVersionId: args.chunkRef.documentVersionId,
+          chunkIndex: args.chunkRef.chunkIndex + 1,
+        });
+        if (after) neighbors.after = chunkResult(after);
+      }
+      return { status: 'ok', chunk: chunkResult(target), neighbors };
+    } catch (error) {
+      return chunkFailure(error);
+    }
+  },
+};
 
 const askUserTool: PauseToolDefinition = {
   id: 'ask_user',
@@ -92,5 +326,7 @@ const renameChatTool: TransactionalWriteToolDefinition = {
 export const CHAT_TOOLS: readonly ToolDefinition[] = Object.freeze([
   askUserTool,
   deadlineCalculatorTool,
+  searchDocumentsTool,
+  readChunkTool,
   renameChatTool,
 ]);

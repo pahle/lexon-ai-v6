@@ -37,6 +37,7 @@ export const E2E_SHARD_PLAN = [
     projects: ['brand-visual', 'identity-api', 'identity-browser'],
     files: [
       e2e('brand-visual-chat'),
+      e2e('brand-visual-citations'),
       e2e('identity-api'),
       e2e('rate-limit-proxy'),
       e2e('foreign-org-bearer'),
@@ -73,6 +74,7 @@ export const E2E_SHARD_PLAN = [
       e2e('chat-accessibility'),
       e2e('documents'),
       e2e('library'),
+      e2e('retrieval-citations'),
     ],
   },
   {

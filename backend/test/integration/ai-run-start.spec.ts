@@ -22,6 +22,7 @@ import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
 import { AuditService } from '../../src/modules/audit/audit.service.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 
 const model = 'openai/gpt-6-luna';
 const profile: RunProfile = {
@@ -280,7 +281,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 16_384,
       resolvedConfig: {
         resolvedEffort: 'high',
-        instructionVersion: 'chat.instructions.v2',
+        instructionVersion: 'chat.instructions.v4',
         maxOutputTokens: 16_384,
       },
     });
@@ -289,7 +290,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 32_768,
       resolvedConfig: {
         resolvedEffort: 'max',
-        instructionVersion: 'chat.instructions.v2',
+        instructionVersion: 'chat.instructions.v4',
         maxOutputTokens: 32_768,
       },
     });
@@ -341,7 +342,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
     });
     expect(ledger).toEqual({
       resolved_effort: 'max',
-      instruction_version: 'chat.instructions.v2',
+      instruction_version: 'chat.instructions.v4',
     });
   } finally {
     await ai.close();
@@ -504,6 +505,70 @@ test('startWithin stores a copied valid resource reference list in the run snaps
       });
     });
   } finally {
+    await ai.close();
+  }
+});
+
+test('startWithin filters composer document inputs to versions visible to the initiating actor', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    const tenant = ai.tenants[0]!;
+    const foreignTenant = ai.tenants[1]!;
+    async function seedPersonalDocument(owner: {
+      orgId: string;
+      userId: string;
+    }): Promise<string> {
+      const documentId = randomUUID();
+      const versionId = randomUUID();
+      await migrator.query(
+        `INSERT INTO app.documents
+           (org_id,id,library_scope,library_kind,library_owner_user_id,uploaded_by_user_id,display_name,version_count)
+         VALUES ($1,$2,'personal','files',$3,$3,'selected.pdf',1)`,
+        [owner.orgId, documentId, owner.userId],
+      );
+      await migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,
+            size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+         VALUES ($1,$2,$3,1,'selected.pdf','application/pdf',1024,
+           decode(repeat('ef',32),'hex'),$4,'ready',$5,'ind','not_needed')`,
+        [
+          owner.orgId,
+          versionId,
+          documentId,
+          `active/${versionId}`,
+          owner.userId,
+        ],
+      );
+      return versionId;
+    }
+    const visibleVersionId = await seedPersonalDocument(tenant);
+    const foreignVersionId = await seedPersonalDocument(foreignTenant);
+    const missingVersionId = randomUUID();
+    const { authorization, service } = runService(ai);
+    await identityScope(tenant, authorization, async (actor) => {
+      await ai.withTenant(0, async (tx) => {
+        const result = await service.startWithin(tx, actor, {
+          profileId: profile.id,
+          prompt: 'Use the selected document.',
+          resourceIds: [randomUUID()],
+          documentVersionIds: [
+            visibleVersionId.toUpperCase(),
+            foreignVersionId,
+            missingVersionId,
+          ],
+        } as never);
+        const run = await new AiRunRepository().find(tx, result.runId);
+        expect(
+          (run?.resolvedConfig as Record<string, unknown>).documentVersionIds,
+        ).toEqual([visibleVersionId]);
+      });
+    });
+  } finally {
+    await migrator.end();
     await ai.close();
   }
 });

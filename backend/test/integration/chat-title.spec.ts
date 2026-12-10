@@ -12,6 +12,7 @@ import {
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
+import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
 import { ChatTitleService } from '../../src/modules/chat/chat-title.service.js';
 import { ChatService } from '../../src/modules/chat/chat.service.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -197,7 +198,10 @@ async function createTitleScenario(
     },
     {
       profiles: [CHAT_PROFILES.chat, CHAT_PROFILES.title],
-      contexts: [new ChatHistoryContextProvider(fixture.database)],
+      contexts: [
+        new ChatHistoryContextProvider(fixture.database),
+        new DocumentsContextProvider(fixture.database),
+      ],
       tools: [],
     },
     gateway,

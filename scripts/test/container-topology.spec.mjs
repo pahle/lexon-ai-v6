@@ -40,8 +40,29 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
     );
     const config = JSON.parse(output.stdout);
     const services = config.services;
-    for (const key of ['postgres', 'valkey', 'seaweedfs'])
+    for (const key of ['valkey', 'seaweedfs'])
       assert.equal(services[key].image, images[key]);
+    // F8 task 2: postgres is no longer a runtime pull of the pinned image —
+    // the lexon_indonesian text-search configuration needs dictionary files
+    // baked onto the server filesystem, so infra/postgres/ builds a local
+    // derivative. The supply-chain contract is unchanged and mirrors the
+    // LibreOffice sandbox exactly: only the digest-pinned base enters the
+    // rendered topology, as a build arg, and the service carries no unpinned
+    // image reference at all.
+    assert.equal(
+      services.postgres.image,
+      undefined,
+      'locally built postgres must not carry an unpinned image reference',
+    );
+    assert.equal(
+      services.postgres.build.args.POSTGRES_IMAGE,
+      images.postgres,
+      'postgres build must use the digest-pinned base',
+    );
+    assert.ok(
+      services.postgres.build.context.endsWith('infra/postgres'),
+      'postgres build context must be the infra/postgres derivative',
+    );
     assert.equal(services.valkey.mem_limit, String(1024 * 1024 * 1024));
     assert.match(services.valkey.command.join(' '), /--maxmemory 768mb/);
     assert.notEqual(config.networks.edge.internal, true);

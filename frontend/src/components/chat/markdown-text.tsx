@@ -9,12 +9,22 @@ import { useAuiState, type TextMessagePartProps } from '@assistant-ui/react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useChatAwaiting } from '@/components/chat/chat-runtime';
+import {
+  CitationInjectionContext,
+  sortedCitations,
+  sourceWithCitationMarkers,
+  useCitationInjectedChildren,
+  type OrderedCitation,
+} from '@/components/chat/citation-markdown';
 import { cn } from '@/lib/utils';
 import {
   createContext,
   useContext,
   useSyncExternalStore,
   type ComponentPropsWithoutRef,
+  type ReactNode,
+  useCallback,
+  useMemo,
 } from 'react';
 
 // Smoothing values (F4.2 G2). minCommitMs is tuned once against the G4 stress
@@ -54,6 +64,11 @@ export const HideAnswerPulseContext = createContext(false);
 type MarkdownComponentMap = NonNullable<
   Parameters<typeof memoizeMarkdownComponents>[0]
 >;
+
+function CitationChildren({ children }: { readonly children?: ReactNode }) {
+  return <>{useCitationInjectedChildren(children)}</>;
+}
+
 function createMarkdownComponents(dimmed: boolean): MarkdownComponentMap {
   const muted = dimmed && 'text-muted-foreground';
   const markerMuted = dimmed && 'marker:text-muted-foreground';
@@ -66,7 +81,7 @@ function createMarkdownComponents(dimmed: boolean): MarkdownComponentMap {
           muted,
         )}
       >
-        {children}
+        <CitationChildren>{children}</CitationChildren>
       </h1>
     ),
     h2: ({ children }) => (
@@ -76,7 +91,7 @@ function createMarkdownComponents(dimmed: boolean): MarkdownComponentMap {
           muted,
         )}
       >
-        {children}
+        <CitationChildren>{children}</CitationChildren>
       </h2>
     ),
     h3: ({ children }) => (
@@ -86,27 +101,37 @@ function createMarkdownComponents(dimmed: boolean): MarkdownComponentMap {
           muted,
         )}
       >
-        {children}
+        <CitationChildren>{children}</CitationChildren>
       </h3>
     ),
     p: ({ children }: ComponentPropsWithoutRef<'p'>) => (
-      <p className="mb-2">{children}</p>
+      <p className="mb-2">
+        <CitationChildren>{children}</CitationChildren>
+      </p>
     ),
     ul: ({ children }) => (
-      <ul className="mb-2 ps-[22px] list-disc">{children}</ul>
+      <ul className="mb-2 ps-[22px] list-disc">
+        <CitationChildren>{children}</CitationChildren>
+      </ul>
     ),
     ol: ({ children }) => (
-      <ol className="mb-2 ps-[22px] list-decimal">{children}</ol>
+      <ol className="mb-2 ps-[22px] list-decimal">
+        <CitationChildren>{children}</CitationChildren>
+      </ol>
     ),
     strong: ({ children }) => (
-      <strong className={cn('font-bold', muted)}>{children}</strong>
+      <strong className={cn('font-bold', muted)}>
+        <CitationChildren>{children}</CitationChildren>
+      </strong>
     ),
     li: ({ children }) => (
-      <li className={cn('my-[3px]', markerMuted)}>{children}</li>
+      <li className={cn('my-[3px]', markerMuted)}>
+        <CitationChildren>{children}</CitationChildren>
+      </li>
     ),
     blockquote: ({ children }) => (
       <blockquote className="border-border text-muted-foreground my-4 border-s-2 ps-4">
-        {children}
+        <CitationChildren>{children}</CitationChildren>
       </blockquote>
     ),
     a: ({ children, href, ...attributes }: ComponentPropsWithoutRef<'a'>) =>
@@ -120,7 +145,7 @@ function createMarkdownComponents(dimmed: boolean): MarkdownComponentMap {
           target="_blank"
           className={cn('underline underline-offset-2', muted)}
         >
-          {children}
+          <CitationChildren>{children}</CitationChildren>
         </a>
       ),
   };
@@ -150,14 +175,77 @@ function LiveMarkdownText(props: MarkdownProps) {
   const live = useAuiState((state) => state.message.status?.type === 'running');
   const reducedMotion = usePrefersReducedMotion();
   const smooth = live && !reducedMotion ? SMOOTH_REVEAL : false;
-  return <MarkdownBody {...props} smooth={smooth} />;
+  const parts = useAuiState((state) => state.message.parts);
+  const part = useAuiState((state) => state.part);
+  const citations = useMemo(
+    () =>
+      parts.flatMap((messagePart) =>
+        messagePart.type === 'data' && messagePart.name === 'citation'
+          ? [messagePart.data]
+          : [],
+      ),
+    [parts],
+  );
+  const baseOffset = useMemo(() => {
+    const index = parts.indexOf(part as never);
+    if (index < 0) return 0;
+    return parts
+      .slice(0, index)
+      .reduce(
+        (total, messagePart) =>
+          total + (messagePart.type === 'text' ? messagePart.text.length : 0),
+        0,
+      );
+  }, [parts, part]);
+  const localCitations = useMemo(() => {
+    const end = baseOffset + (props.text?.length ?? Number.MAX_SAFE_INTEGER);
+    return citations
+      .filter(
+        (citation) =>
+          citation.position >= baseOffset && citation.position <= end,
+      )
+      .map((citation) => ({
+        ...citation,
+        position: citation.position - baseOffset,
+      }));
+  }, [citations, baseOffset, props.text]);
+  const orderedCitations = useMemo(
+    () => sortedCitations(localCitations),
+    [localCitations],
+  );
+  const preprocess = useCallback(
+    (text: string) => sourceWithCitationMarkers(text, localCitations),
+    [localCitations],
+  );
+  return (
+    <MarkdownBody
+      {...props}
+      smooth={smooth}
+      citationPreprocess={preprocess}
+      citationOrdered={orderedCitations}
+    />
+  );
+}
+
+function withoutMessagePartProps(props: MarkdownProps): MarkdownProps {
+  const next = { ...props };
+  delete next.type;
+  delete next.text;
+  delete next.status;
+  return next;
 }
 
 function MarkdownBody({
   source,
   smooth,
+  citationPreprocess,
+  citationOrdered = [],
   ...props
-}: MarkdownProps & { readonly smooth: false | typeof SMOOTH_REVEAL }) {
+}: MarkdownProps & {
+  readonly smooth: false | typeof SMOOTH_REVEAL;
+  readonly citationPreprocess?: (text: string) => string;
+  readonly citationOrdered?: readonly OrderedCitation[];
+}) {
   const dimmed = useContext(AnswerDimmedContext);
   const hidePulse = useContext(HideAnswerPulseContext);
   // While the run waits on the owner the stream stays open, so assistant-ui
@@ -175,21 +263,28 @@ function MarkdownBody({
         </ReactMarkdown>
       </div>
     );
+  // MarkdownTextPrimitive reads the live text from assistant-ui context. The
+  // raw `text` prop supplied by MessagePrimitive.Parts must not be forwarded:
+  // the primitive spreads unknown props after its preprocessed text, so a raw
+  // text prop would overwrite the citation-marker rewrite before parsing.
   return (
-    <MarkdownTextPrimitive
-      {...props}
-      remarkPlugins={[remarkGfm]}
-      components={components}
-      className={wrapperClass}
-      containerProps={
-        paused
-          ? ({
-              'data-status': 'requires-action',
-            } as ComponentPropsWithoutRef<'div'>)
-          : undefined
-      }
-      smooth={smooth}
-      defer
-    />
+    <CitationInjectionContext.Provider value={citationOrdered}>
+      <MarkdownTextPrimitive
+        {...withoutMessagePartProps(props)}
+        {...(citationPreprocess ? { preprocess: citationPreprocess } : {})}
+        remarkPlugins={[remarkGfm]}
+        components={components}
+        className={wrapperClass}
+        containerProps={
+          paused
+            ? ({
+                'data-status': 'requires-action',
+              } as ComponentPropsWithoutRef<'div'>)
+            : undefined
+        }
+        smooth={smooth}
+        defer
+      />
+    </CitationInjectionContext.Provider>
   );
 }

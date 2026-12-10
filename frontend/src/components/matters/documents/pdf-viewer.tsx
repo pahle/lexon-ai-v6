@@ -66,6 +66,16 @@ export const PdfViewer: FC<{
   renditionNotice?: boolean;
   /** Single-image chrome replaces the page navigation for one-page images. */
   singleImage?: boolean;
+  /** F8 r22 citation deep link: page plus the extraction-space bounding box. */
+  citationAnchor?: {
+    readonly page: number;
+    readonly bbox: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    } | null;
+  };
 }> = ({
   document: doc,
   initialPage = 1,
@@ -76,11 +86,12 @@ export const PdfViewer: FC<{
   onRetryOcr,
   renditionNotice = false,
   singleImage = false,
+  citationAnchor,
 }) => {
   const isMobileHook = useIsMobile();
   const isMobile = isMobileProp ?? isMobileHook;
   const [pageNumber, setPageNumber] = useState(
-    Math.min(Math.max(1, initialPage), doc.pageCount),
+    Math.min(Math.max(1, citationAnchor?.page ?? initialPage), doc.pageCount),
   );
   // Zoom is either a percentage or fit-width (scale computed from the
   // container and the page's natural width — the readout names the mode).
@@ -104,6 +115,7 @@ export const PdfViewer: FC<{
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
 
   useEffect(() => {
     setDraftPage(String(pageNumber));
@@ -129,7 +141,10 @@ export const PdfViewer: FC<{
     if (!doc.pageSize) return;
     let cancelled = false;
     void doc.pageSize(pageNumber).then((size) => {
-      if (!cancelled) setPageWidth(size.width);
+      if (!cancelled) {
+        setPageWidth(size.width);
+        setPageHeight(size.height);
+      }
     });
     return () => {
       cancelled = true;
@@ -221,6 +236,22 @@ export const PdfViewer: FC<{
   // correct fit-width render. The window is one effect tick — waiting costs
   // nothing, the wrong first paint costs a cropped flash.
   if (isMobile === undefined) return null;
+
+  const citationBox =
+    citationAnchor?.bbox && citationAnchor.page === pageNumber
+      ? {
+          left: citationAnchor.bbox.x * scale,
+          top:
+            pageHeight > 0
+              ? (pageHeight -
+                  citationAnchor.bbox.y -
+                  citationAnchor.bbox.height) *
+                scale
+              : 0,
+          width: citationAnchor.bbox.width * scale,
+          height: citationAnchor.bbox.height * scale,
+        }
+      : null;
 
   return (
     <div
@@ -457,11 +488,28 @@ export const PdfViewer: FC<{
             className="flex flex-col items-center gap-1.5"
             {...(singleImage ? { 'data-image-page': '' } : {})}
           >
-            <canvas
-              ref={canvasRef}
-              aria-label={`Page ${pageNumber}`}
-              className="border-border border bg-white shadow-sm"
-            />
+            <div className="relative">
+              <canvas
+                ref={canvasRef}
+                aria-label={`Page ${pageNumber}`}
+                className="border-border border bg-white shadow-sm"
+              />
+              {citationBox ? (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <span
+                    data-citation-highlight
+                    aria-hidden="true"
+                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-[#F7E6E8] px-px shadow-[0_0_0_1.5px_rgba(179,32,42,.45)] mix-blend-multiply motion-reduce:animate-none"
+                    style={{
+                      left: `${citationBox.left}px`,
+                      top: `${citationBox.top}px`,
+                      width: `${citationBox.width}px`,
+                      height: `${citationBox.height}px`,
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
             {(ocrNotice === undefined
               ? []
               : Array.isArray(ocrNotice)

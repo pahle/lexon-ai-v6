@@ -9,7 +9,10 @@ import type { ChatMutationResult } from '@lexon/contracts';
 import type { ChatTransport, UIMessage, UIMessageChunk } from 'ai';
 import { createChatClient } from '@/lib/chat-client';
 import { chatClientError, ChatClientError } from '@/lib/chat-errors';
-import { createChatUIMessageStream } from '@/lib/chat-stream';
+import {
+  createChatUIMessageStream,
+  type ChatDataParts,
+} from '@/lib/chat-stream';
 import type { StreamOperationUpdate } from '@/lib/chat-stream';
 import { notifyIdentityFallbackHint } from '@/lib/identity-client';
 
@@ -53,6 +56,7 @@ export interface LexonChatTransportOptions {
    */
   readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
+  readonly getDocumentVersionIds?: () => readonly string[] | undefined;
   readonly initialRunId?: string;
   readonly fetch?: typeof fetch;
   readonly onRunId?: (runId: string | undefined) => void;
@@ -81,7 +85,7 @@ export interface ChatMessageMetadata {
   readonly chatOperation?: { readonly type: 'edit'; readonly sourceId: string };
 }
 
-export type ChatUIMessage = UIMessage<ChatMessageMetadata>;
+export type ChatUIMessage = UIMessage<ChatMessageMetadata, ChatDataParts>;
 
 interface RecoveryRecord {
   readonly actorScope: string;
@@ -279,6 +283,13 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                     parentMessageId,
                     text,
                     effort: this.effort,
+                    ...(this.options.getDocumentVersionIds?.() !== undefined
+                      ? {
+                          documentVersionIds: [
+                            ...this.options.getDocumentVersionIds()!,
+                          ],
+                        }
+                      : {}),
                   },
                   request.abortSignal,
                 );

@@ -128,4 +128,45 @@ describe('detectLanguageHeuristic', () => {
     expect(detectLanguageHeuristic('?????? ??????')).toBe('unknown');
     expect(detectLanguageHeuristic('')).toBe('unknown');
   });
+
+  // F8 task 2 — synthetic Indonesian legal-register prose (K1: written for
+  // these tests, never copied from a real document).
+  const INDONESIAN_CONTRACT =
+    'Perjanjian ini dibuat oleh dan antara para pihak yang bertanda tangan ' +
+    'di bawah ini dengan memperhatikan ketentuan undang-undang yang berlaku ' +
+    'di wilayah negara Republik Indonesia dalam rangka melaksanakan ketentuan ' +
+    'peraturan perundang-undangan tersebut.';
+
+  it('classifies confident Indonesian legal text as ind', () => {
+    expect(detectLanguageHeuristic(INDONESIAN_CONTRACT)).toBe('ind');
+  });
+
+  it('keeps classifying English text as eng when no Indonesian evidence exists', () => {
+    expect(
+      detectLanguageHeuristic(
+        'The quick brown fox jumps over the lazy dog and the agreement ' +
+          'is made between the parties with respect to the property.',
+      ),
+    ).toBe('eng');
+  });
+
+  it('does not let isolated Indonesian citations flip English text to ind', () => {
+    expect(
+      detectLanguageHeuristic(
+        'This agreement is governed by the laws of the Republic of Indonesia ' +
+          'and the parties refer to Undang-Undang Nomor 13 Tahun 2003 in ' +
+          'respect of the employment matters that are the subject hereof.',
+      ),
+    ).toBe('eng');
+  });
+
+  it('classifies thin evidence as unknown rather than guessing', () => {
+    // Content words only — no function words of either language, so there is
+    // nothing to classify from even though the prose is plainly Indonesian.
+    expect(
+      detectLanguageHeuristic(
+        'Dokumen perjanjian sewa menyewa kantor kawasan industri.',
+      ),
+    ).toBe('unknown');
+  });
 });

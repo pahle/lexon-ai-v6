@@ -166,6 +166,7 @@ export class ToolExecutor {
         runId: run.id,
         operationId: operation.id,
         signal,
+        tenant: tx,
       };
       if (tool.kind === 'read') return tool.execute(operation.args, context);
       if (tool.idempotency.mode !== 'transactional' || !('execute' in tool))

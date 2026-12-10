@@ -38,6 +38,16 @@ export const DocumentPage: FC<{
   matter?: { name: string; access: DocumentAccess };
   userId?: string;
   loadDocument?: (src: string) => Promise<PdfDocumentHandle>;
+  initialPage?: number;
+  citationAnchor?: {
+    readonly page: number;
+    readonly bbox: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    } | null;
+  };
 }> = ({
   client,
   projectId,
@@ -45,6 +55,8 @@ export const DocumentPage: FC<{
   matter,
   userId,
   loadDocument = loadPdfDocument,
+  initialPage,
+  citationAnchor,
 }) => {
   const detail = useQuery({
     queryKey: ['documents', projectId, documentId, 'detail'],
@@ -283,6 +295,8 @@ export const DocumentPage: FC<{
                   }
                 : {})}
               loadDocument={loadDocument}
+              {...(initialPage !== undefined ? { initialPage } : {})}
+              {...(citationAnchor !== undefined ? { citationAnchor } : {})}
             />
           );
         })()}
@@ -308,6 +322,16 @@ const PdfViewerLoader: FC<{
   onRetryOcr?: () => void;
   renditionNotice?: boolean;
   singleImage?: boolean;
+  initialPage?: number;
+  citationAnchor?: {
+    readonly page: number;
+    readonly bbox: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    } | null;
+  };
 }> = ({
   src,
   lowTextPages,
@@ -316,6 +340,8 @@ const PdfViewerLoader: FC<{
   onRetryOcr,
   renditionNotice = false,
   singleImage = false,
+  initialPage,
+  citationAnchor,
 }) => {
   const [handle, setHandle] = useState<PdfDocumentHandle | null>(null);
   const [failed, setFailed] = useState(false);
@@ -354,6 +380,8 @@ const PdfViewerLoader: FC<{
       {...(onRetryOcr !== undefined ? { onRetryOcr } : {})}
       renditionNotice={renditionNotice}
       singleImage={singleImage}
+      {...(initialPage !== undefined ? { initialPage } : {})}
+      {...(citationAnchor !== undefined ? { citationAnchor } : {})}
     />
   );
 };

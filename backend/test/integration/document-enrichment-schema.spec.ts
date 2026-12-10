@@ -268,18 +268,36 @@ test('document_version_ocr_pages has the spec shape, constraints, and FORCE RLS 
       )
     ).rows;
     expect(policies.map((row) => row.policyname).sort()).toEqual([
-      'document_version_ocr_pages_access_select',
       'document_version_ocr_pages_internal',
+      'document_version_ocr_pages_library_access_select',
+      'document_version_ocr_pages_project_access_select',
     ]);
-    const access = policies.find(
-      (row) => row.policyname === 'document_version_ocr_pages_access_select',
+    const projectAccess = policies.find(
+      (row) =>
+        row.policyname === 'document_version_ocr_pages_project_access_select',
     );
-    expect(access?.cmd).toBe('SELECT');
-    expect(access?.roles).toContain('lexon_app');
-    expect(access?.qual?.toLowerCase()).toContain(
+    expect(projectAccess?.cmd).toBe('SELECT');
+    expect(projectAccess?.roles).toContain('lexon_app');
+    expect(projectAccess?.qual?.toLowerCase()).toContain(
       `nullif(current_setting('app.org_id'`,
     );
-    expect(access?.qual).toContain('ops.lexon_project_access');
+    expect(projectAccess?.qual).toContain('ops.lexon_project_access');
+    expect(projectAccess?.qual?.toLowerCase()).toContain(
+      'd.project_id is not null',
+    );
+    const libraryAccess = policies.find(
+      (row) =>
+        row.policyname === 'document_version_ocr_pages_library_access_select',
+    );
+    expect(libraryAccess?.cmd).toBe('SELECT');
+    expect(libraryAccess?.roles).toContain('lexon_app');
+    expect(libraryAccess?.qual?.toLowerCase()).toContain(
+      `nullif(current_setting('app.org_id'`,
+    );
+    expect(libraryAccess?.qual).toContain('ops.lexon_library_access');
+    expect(libraryAccess?.qual?.toLowerCase()).toContain(
+      'd.library_scope is not null',
+    );
     const internal = policies.find(
       (row) => row.policyname === 'document_version_ocr_pages_internal',
     );

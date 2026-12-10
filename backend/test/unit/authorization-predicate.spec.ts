@@ -120,6 +120,72 @@ it('shared chat where emits the standalone share arm only (never project chats, 
   );
 });
 
+it('document retrieval where emits the matter, personal-library, and firm-library disjunction', () => {
+  const scope = buildAuthorizationPredicate({
+    scope: 'document-retrieval',
+    orgId: '11111111-1111-4111-8111-111111111111',
+    userId: '22222222-2222-4222-8222-222222222222',
+    excludeDeleted: true,
+  });
+  expect(scope).toEqual({
+    orgId: '11111111-1111-4111-8111-111111111111',
+    userId: '22222222-2222-4222-8222-222222222222',
+    excludeDeleted: true,
+    where: expect.any(Function),
+  });
+  expect(Object.isFrozen(scope)).toBe(true);
+  // S6/migration 0074 semantics: project access is one arm; the library arms
+  // are the exact SELECT-time expansion of ops.lexon_library_access — a valid
+  // library kind, the caller claim bound to the same user, current org
+  // membership, then personal-owner or firm-container. Departed owners and
+  // org-only service lanes therefore fail closed exactly as the RLS helper does.
+  expect(scope.where('d', '$1', '$2')).toBe(
+    'd.org_id=$1 AND d.deleted_at IS NULL AND (' +
+      "(d.project_id IS NOT NULL AND ops.lexon_project_access(d.org_id,d.project_id,$2)<>'none') OR " +
+      "(d.library_kind IN ('files','templates') " +
+      "AND NULLIF(current_setting('app.user_id',true),'')::uuid=$2 " +
+      'AND ops.lexon_org_member(d.org_id,$2) AND ' +
+      "((d.library_scope='personal' AND d.library_owner_user_id=$2) OR " +
+      "(d.library_scope='firm' AND d.library_owner_user_id IS NULL))))",
+  );
+  expect(scope.where('doc', '$3', '$7')).toContain('doc.org_id=$3');
+  expect(scope.where('doc', '$3', '$7')).toContain(
+    'ops.lexon_project_access(doc.org_id,doc.project_id,$7)',
+  );
+  expect(scope.where('doc', '$3', '$7')).toContain(
+    'ops.lexon_org_member(doc.org_id,$7)',
+  );
+});
+
+it('document retrieval scope rejects malformed bags', () => {
+  const orgId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  expect(() =>
+    buildAuthorizationPredicate({
+      scope: 'document-retrieval',
+      orgId,
+      excludeDeleted: true,
+    } as never),
+  ).toThrow('userId');
+  expect(() =>
+    buildAuthorizationPredicate({
+      scope: 'document-retrieval',
+      orgId,
+      userId,
+      excludeDeleted: false,
+    } as never),
+  ).toThrow();
+  expect(() =>
+    buildAuthorizationPredicate({
+      scope: 'document-retrieval',
+      orgId,
+      userId,
+      excludeDeleted: true,
+      extra: 'nope',
+    } as never),
+  ).toThrow();
+});
+
 it('chat scope builders reject malformed bags and unknown scope kinds', () => {
   const orgId = '11111111-1111-4111-8111-111111111111';
   const userId = '22222222-2222-4222-8222-222222222222';

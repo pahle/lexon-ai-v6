@@ -665,9 +665,247 @@ export async function revertFolderCascade0078ForUpgradeTest(
   }
 }
 
+export async function revertMessageCitations0084ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0084 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0084_message_citations',
+    );
+    if (!migration) throw new Error('Migration 0084 journal entry missing');
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.message_search_activity');
+    await client.query('DROP TABLE IF EXISTS app.message_citations');
+    await client.query(
+      'ALTER TABLE app.chat_messages DROP CONSTRAINT IF EXISTS chat_messages_org_id_id_key',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0084 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentContextRead0083ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0084 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertMessageCitations0084ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0083_document_context_read',
+    );
+    if (!migration) throw new Error('Migration 0083 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_context_read(uuid,integer)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0083 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOcrPagesLibraryRls0082ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0083 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertDocumentContextRead0083ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0082_document_ocr_pages_library_rls',
+    );
+    if (!migration) throw new Error('Migration 0082 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP POLICY IF EXISTS document_version_ocr_pages_project_access_select ON app.document_version_ocr_pages',
+    );
+    await client.query(
+      'DROP POLICY IF EXISTS document_version_ocr_pages_library_access_select ON app.document_version_ocr_pages',
+    );
+    // Restore the exact pre-0082 project-only policy body from 0065. Replaying
+    // the migration statement avoids a hand-copied drift point in the rewind.
+    await replayMigrationStatement(
+      client,
+      '0065_document_enrichment.sql',
+      /CREATE POLICY document_version_ocr_pages_access_select/,
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0082 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertControlledRetrieval0081ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0082 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertOcrPagesLibraryRls0082ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0081_document_controlled_retrieval',
+    );
+    if (!migration) throw new Error('Migration 0081 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_chunk_read(uuid,integer)',
+    );
+    await client.query('GRANT SELECT ON app.document_chunks TO lexon_app');
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0081 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLanguageAwareIndexing0080ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0081 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertControlledRetrieval0081ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0080_language_aware_indexing',
+    );
+    if (!migration) throw new Error('Migration 0080 journal entry missing');
+    await client.query('BEGIN');
+    // Restore the pre-0080 write-path definers first so nothing references
+    // the config objects or helper while they are dropped. The bodies come
+    // straight out of the migration files that last defined them (0053 for
+    // the born-digital path — 0063 only mentions it in a comment — and 0072
+    // for the OCR path), so the rewind cannot drift from what replay expects.
+    await replayMigrationFunctions(client, '0053_documents.sql', [
+      'ops.document_chunks_replace',
+    ]);
+    await replayMigrationFunctions(client, '0072_document_ocr_batching.sql', [
+      'ops.document_ocr_integrate',
+    ]);
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_search_config_for_language(text)',
+    );
+    await client.query(
+      'ALTER TABLE app.document_chunks DROP COLUMN IF EXISTS ocr_low_confidence',
+    );
+    // Restore the pre-0080 data shape: every row sat at the 'english' default
+    // because no write path ever stamped anything else. Replay re-derives the
+    // language-aware values through the backfill, so rewound rows must not
+    // carry migrated values forward or the backfill verification becomes
+    // vacuous.
+    await client.query(
+      "UPDATE app.document_chunks SET search_config='english' WHERE search_config<>'english'",
+    );
+    await client.query(
+      'DROP TEXT SEARCH CONFIGURATION IF EXISTS app.lexon_indonesian',
+    );
+    await client.query(
+      'DROP TEXT SEARCH DICTIONARY IF EXISTS app.lexon_indonesian_stop',
+    );
+    await client.query(
+      'DROP TEXT SEARCH DICTIONARY IF EXISTS app.lexon_legal_syn',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0080 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertUploadDirectoryAudit0079ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0080 is newer — the rewind chain is a linked list, each revert first
+  // rewinds the migration one step newer so replay re-applies in order.
+  await revertLanguageAwareIndexing0080ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

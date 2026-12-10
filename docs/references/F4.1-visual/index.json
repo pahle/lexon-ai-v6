@@ -5144,6 +5144,294 @@
       "state": "Matter documents card with folders",
       "prototypeReference": "r14/matter-documents-folders-m.png",
       "replaces": []
+    },
+    "chat-citation-verified-desktop-dark": {
+      "path": "review/chat-citation-verified-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with the verified citation popover open",
+      "prototypeReference": "r14/chat-citation-verified-d-dark.png",
+      "replaces": []
+    },
+    "chat-citation-verified-desktop-light": {
+      "path": "review/chat-citation-verified-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with the verified citation popover open",
+      "prototypeReference": "r14/chat-citation-verified-d.png",
+      "replaces": []
+    },
+    "chat-citation-verified-mobile-dark": {
+      "path": "review/chat-citation-verified-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with the verified citation popover open",
+      "prototypeReference": "r14/chat-citation-verified-m-dark.png",
+      "replaces": []
+    },
+    "chat-citation-verified-mobile-light": {
+      "path": "review/chat-citation-verified-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with the verified citation popover open",
+      "prototypeReference": "r14/chat-citation-verified-m.png",
+      "replaces": []
+    },
+    "chat-citation-unverified-desktop-dark": {
+      "path": "review/chat-citation-unverified-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with the unverified citation popover open",
+      "prototypeReference": "r14/chat-citation-unverified-d-dark.png",
+      "replaces": []
+    },
+    "chat-citation-unverified-desktop-light": {
+      "path": "review/chat-citation-unverified-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with the unverified citation popover open",
+      "prototypeReference": "r14/chat-citation-unverified-d.png",
+      "replaces": []
+    },
+    "chat-citation-unverified-mobile-dark": {
+      "path": "review/chat-citation-unverified-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with the unverified citation popover open",
+      "prototypeReference": "r14/chat-citation-unverified-m-dark.png",
+      "replaces": []
+    },
+    "chat-citation-unverified-mobile-light": {
+      "path": "review/chat-citation-unverified-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with the unverified citation popover open",
+      "prototypeReference": "r14/chat-citation-unverified-m.png",
+      "replaces": []
+    },
+    "chat-citation-ocr-warning-desktop-dark": {
+      "path": "review/chat-citation-ocr-warning-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with a citation popover carrying the OCR low-confidence warning",
+      "prototypeReference": "r14/chat-citation-ocr-warning-d-dark.png",
+      "replaces": []
+    },
+    "chat-citation-ocr-warning-desktop-light": {
+      "path": "review/chat-citation-ocr-warning-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with a citation popover carrying the OCR low-confidence warning",
+      "prototypeReference": "r14/chat-citation-ocr-warning-d.png",
+      "replaces": []
+    },
+    "chat-citation-ocr-warning-mobile-dark": {
+      "path": "review/chat-citation-ocr-warning-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with a citation popover carrying the OCR low-confidence warning",
+      "prototypeReference": "r14/chat-citation-ocr-warning-m-dark.png",
+      "replaces": []
+    },
+    "chat-citation-ocr-warning-mobile-light": {
+      "path": "review/chat-citation-ocr-warning-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with a citation popover carrying the OCR low-confidence warning",
+      "prototypeReference": "r14/chat-citation-ocr-warning-m.png",
+      "replaces": []
+    },
+    "chat-citations-multiple-desktop-dark": {
+      "path": "review/chat-citations-multiple-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with several citation pills in one paragraph",
+      "prototypeReference": "r14/chat-citations-multiple-d-dark.png",
+      "replaces": []
+    },
+    "chat-citations-multiple-desktop-light": {
+      "path": "review/chat-citations-multiple-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with several citation pills in one paragraph",
+      "prototypeReference": "r14/chat-citations-multiple-d.png",
+      "replaces": []
+    },
+    "chat-citations-multiple-mobile-dark": {
+      "path": "review/chat-citations-multiple-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with several citation pills in one paragraph",
+      "prototypeReference": "r14/chat-citations-multiple-m-dark.png",
+      "replaces": []
+    },
+    "chat-citations-multiple-mobile-light": {
+      "path": "review/chat-citations-multiple-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with several citation pills in one paragraph",
+      "prototypeReference": "r14/chat-citations-multiple-m.png",
+      "replaces": []
+    },
+    "chat-search-activity-desktop-dark": {
+      "path": "review/chat-search-activity-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with the collapsed search activity row",
+      "prototypeReference": "r14/chat-search-activity-d-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-desktop-light": {
+      "path": "review/chat-search-activity-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with the collapsed search activity row",
+      "prototypeReference": "r14/chat-search-activity-d.png",
+      "replaces": []
+    },
+    "chat-search-activity-mobile-dark": {
+      "path": "review/chat-search-activity-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with the collapsed search activity row",
+      "prototypeReference": "r14/chat-search-activity-m-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-mobile-light": {
+      "path": "review/chat-search-activity-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with the collapsed search activity row",
+      "prototypeReference": "r14/chat-search-activity-m.png",
+      "replaces": []
+    },
+    "chat-search-activity-expanded-desktop-dark": {
+      "path": "review/chat-search-activity-expanded-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with the search activity row expanded",
+      "prototypeReference": "r14/chat-search-activity-expanded-d-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-expanded-desktop-light": {
+      "path": "review/chat-search-activity-expanded-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with the search activity row expanded",
+      "prototypeReference": "r14/chat-search-activity-expanded-d.png",
+      "replaces": []
+    },
+    "chat-search-activity-expanded-mobile-dark": {
+      "path": "review/chat-search-activity-expanded-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with the search activity row expanded",
+      "prototypeReference": "r14/chat-search-activity-expanded-m-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-expanded-mobile-light": {
+      "path": "review/chat-search-activity-expanded-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with the search activity row expanded",
+      "prototypeReference": "r14/chat-search-activity-expanded-m.png",
+      "replaces": []
+    },
+    "chat-search-activity-zero-coverage-desktop-dark": {
+      "path": "review/chat-search-activity-zero-coverage-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat answer with zero matches and partial search coverage",
+      "prototypeReference": "r14/chat-search-activity-zero-coverage-d-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-zero-coverage-desktop-light": {
+      "path": "review/chat-search-activity-zero-coverage-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat answer with zero matches and partial search coverage",
+      "prototypeReference": "r14/chat-search-activity-zero-coverage-d.png",
+      "replaces": []
+    },
+    "chat-search-activity-zero-coverage-mobile-dark": {
+      "path": "review/chat-search-activity-zero-coverage-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat answer with zero matches and partial search coverage",
+      "prototypeReference": "r14/chat-search-activity-zero-coverage-m-dark.png",
+      "replaces": []
+    },
+    "chat-search-activity-zero-coverage-mobile-light": {
+      "path": "review/chat-search-activity-zero-coverage-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat answer with zero matches and partial search coverage",
+      "prototypeReference": "r14/chat-search-activity-zero-coverage-m.png",
+      "replaces": []
+    },
+    "document-viewer-citation-jump-desktop-dark": {
+      "path": "review/document-viewer-citation-jump-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document viewer jumped to a citation with the flash highlight",
+      "prototypeReference": "r14/document-viewer-citation-jump-d-dark.png",
+      "replaces": []
+    },
+    "document-viewer-citation-jump-desktop-light": {
+      "path": "review/document-viewer-citation-jump-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document viewer jumped to a citation with the flash highlight",
+      "prototypeReference": "r14/document-viewer-citation-jump-d.png",
+      "replaces": []
+    },
+    "document-viewer-citation-jump-mobile-dark": {
+      "path": "review/document-viewer-citation-jump-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document viewer jumped to a citation with the flash highlight",
+      "prototypeReference": "r14/document-viewer-citation-jump-m-dark.png",
+      "replaces": []
+    },
+    "document-viewer-citation-jump-mobile-light": {
+      "path": "review/document-viewer-citation-jump-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document viewer jumped to a citation with the flash highlight",
+      "prototypeReference": "r14/document-viewer-citation-jump-m.png",
+      "replaces": []
+    },
+    "chat-composer-document-selected-desktop-dark": {
+      "path": "review/chat-composer-document-selected-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat composer with a document attached",
+      "prototypeReference": "r14/chat-composer-document-selected-d-dark.png",
+      "replaces": []
+    },
+    "chat-composer-document-selected-desktop-light": {
+      "path": "review/chat-composer-document-selected-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat composer with a document attached",
+      "prototypeReference": "r14/chat-composer-document-selected-d.png",
+      "replaces": []
+    },
+    "chat-composer-document-selected-mobile-dark": {
+      "path": "review/chat-composer-document-selected-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat composer with a document attached",
+      "prototypeReference": "r14/chat-composer-document-selected-m-dark.png",
+      "replaces": []
+    },
+    "chat-composer-document-selected-mobile-light": {
+      "path": "review/chat-composer-document-selected-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat composer with a document attached",
+      "prototypeReference": "r14/chat-composer-document-selected-m.png",
+      "replaces": []
     }
   },
   "planned": [

@@ -62,6 +62,8 @@ const tree = {
       reasoningDurationMs: null,
       feedback: null,
       operations: [],
+      citations: [],
+      searchActivity: [],
       runId: null,
       requestId: null,
       status: null,

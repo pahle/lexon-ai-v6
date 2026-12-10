@@ -35,6 +35,10 @@ import { composerClasses } from '@/components/chat/composer-styles';
 import { cn } from 'cn';
 import { ChatGreeting } from '@/components/chat/chat-greeting';
 import { StarterPills } from '@/components/chat/starter-pills';
+import {
+  ComposerDocumentChip,
+  ComposerDocumentPicker,
+} from '@/components/chat/composer-document';
 
 export { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
 
@@ -54,6 +58,7 @@ type PendingCreateIdentity = {
   readonly requestId: string;
   readonly text: string;
   readonly effort: 'high' | 'max';
+  readonly documentVersionId?: string;
 };
 
 // B-19: a refreshed tree identical to the mounted one must not allocate a new
@@ -123,6 +128,10 @@ function ChatViewSession({
   const [notFound, setNotFound] = useState(false);
   const [text, setText] = useState('');
   const [effort, setEffort] = useState<'high' | 'max'>('high');
+  const [selectedDocument, setSelectedDocument] = useState<{
+    versionId: string;
+    name: string;
+  } | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
@@ -268,7 +277,9 @@ function ChatViewSession({
       if (!chatId) {
         const pending = pendingCreateIdentity.current;
         const identity =
-          pending?.text === value && pending.effort === effort
+          pending?.text === value &&
+          pending.effort === effort &&
+          pending.documentVersionId === selectedDocument?.versionId
             ? pending
             : {
                 chatId: crypto.randomUUID(),
@@ -276,6 +287,9 @@ function ChatViewSession({
                 requestId: crypto.randomUUID(),
                 text: value,
                 effort,
+                ...(selectedDocument
+                  ? { documentVersionId: selectedDocument.versionId }
+                  : {}),
               };
         pendingCreateIdentity.current = identity;
         const result = await client.create({
@@ -284,6 +298,9 @@ function ChatViewSession({
           requestId: identity.requestId,
           text: value,
           effort,
+          ...(selectedDocument
+            ? { documentVersionIds: [selectedDocument.versionId] }
+            : {}),
         });
         if (pendingCreateIdentity.current === identity)
           pendingCreateIdentity.current = null;
@@ -292,6 +309,7 @@ function ChatViewSession({
         });
         setText('');
         setEffort('high');
+        setSelectedDocument(null);
         const path = `/chats/${result.chatId}`;
         if (onNavigate) onNavigate(path);
         else router.push(path);
@@ -366,6 +384,9 @@ function ChatViewSession({
   if (chatId && tree)
     return (
       <ChatRuntime
+        {...(selectedDocument
+          ? { documentVersionIds: [selectedDocument.versionId] }
+          : {})}
         actorScope={actorScope}
         chatId={chatId}
         tree={tree}
@@ -380,6 +401,8 @@ function ChatViewSession({
       >
         <Thread
           displayName={displayName}
+          selectedDocument={selectedDocument}
+          onSelectedDocumentChange={setSelectedDocument}
           effort={effort}
           reconnecting={reconnecting}
           onEffortChange={setEffort}
@@ -401,6 +424,12 @@ function ChatViewSession({
       <ChatGreeting displayName={displayName} />
       <form onSubmit={submit} className={composerClasses.wrapper}>
         <div data-slot="aui_composer-shell" className={composerClasses.shell}>
+          {selectedDocument ? (
+            <ComposerDocumentChip
+              name={selectedDocument.name}
+              onRemove={() => setSelectedDocument(null)}
+            />
+          ) : null}
           <PlaceholderHighlightTextarea
             ref={textareaRef}
             aria-label="Message input"
@@ -425,6 +454,11 @@ function ChatViewSession({
           />
           <div className={cn(composerClasses.toolbar)}>
             <div className="flex min-w-0 flex-nowrap items-center gap-3">
+              <ComposerDocumentPicker
+                selectedDocument={selectedDocument}
+                onChange={setSelectedDocument}
+                disabled={sending}
+              />
               <Tooltip>
                 <TooltipTrigger
                   render={

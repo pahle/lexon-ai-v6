@@ -450,6 +450,10 @@ test('copied answer and given feedback hold their timers', async ({
 
   let undoCopiedHover: (() => void) | undefined;
   await captureBrandViews(page, 'chat-copied', {
+    // clock.hold() below starts the stepper before the capture and
+    // clock.release() stops it after, so the capture-time axe scan is
+    // concurrent with it and must run in legacy mode (see runBrandAxe).
+    axeLegacy: true,
     open: async (viewport) => {
       await load();
       const scroll = threadScroll(page);
@@ -475,6 +479,9 @@ test('copied answer and given feedback hold their timers', async ({
   });
 
   await captureBrandViews(page, 'chat-feedback', {
+    // Same stepper overlap as chat-copied: clock.hold() in the open hook,
+    // clock.release() in the close hook, the capture-time scan in between.
+    axeLegacy: true,
     open: async () => {
       await load();
       const scroll = threadScroll(page);
@@ -1208,7 +1215,10 @@ test('indicator frames at fixed times in a held run', async ({
     env.state = 'thinking';
     if (thinkingAxe) {
       // Axe needs live timers, so the thinking thread is checked on a first
-      // load with the clock running; the timed frame loads it again.
+      // load with the clock running; the timed frame loads it again. No
+      // legacy mode here: the clock is resumed and no stepper is active —
+      // nothing issues concurrent runFor calls, so axe's finishRun temp
+      // page cannot race one (see runBrandAxe).
       await page.goto(env.stack.frontendUrl + '/chats/' + chatId);
       await expect(page.getByText('Thinking…')).toBeVisible();
       await runBrandAxe(

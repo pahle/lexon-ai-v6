@@ -166,6 +166,7 @@ export interface ChatRuntimeProps {
   readonly chatId: string;
   readonly tree: ChatTree;
   readonly effort?: 'high' | 'max';
+  readonly documentVersionIds?: readonly string[];
   readonly children: ReactNode;
   readonly onTreeRefresh?: (
     signal: AbortSignal,
@@ -274,6 +275,7 @@ function ChatRuntimeSession({
   chatId,
   tree,
   effort = 'high',
+  documentVersionIds,
   children,
   onTreeRefresh,
   treeEtag,
@@ -282,6 +284,10 @@ function ChatRuntimeSession({
   onStreamState,
   onStopReady,
 }: ChatRuntimeProps) {
+  const documentVersionIdsRef = useRef(documentVersionIds);
+  useEffect(() => {
+    documentVersionIdsRef.current = documentVersionIds;
+  }, [documentVersionIds]);
   const [runId, setRunId] = useState<string | undefined>(
     () => findActiveRun(tree)?.runId,
   );
@@ -387,6 +393,7 @@ function ChatRuntimeSession({
         setSelectedLeafId: leafStore.setSelectedLeafId,
         releaseSelectedLeaf: leafStore.releasePendingLeaf,
         effort,
+        getDocumentVersionIds: () => documentVersionIdsRef.current,
         onStreamState: (state) => {
           streamReconnectingRef.current = state === 'reconnecting';
           onStreamStateRef.current?.(state);
@@ -1230,10 +1237,25 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
       ...(message.reasoningSummary
         ? [{ type: 'reasoning' as const, text: message.reasoningSummary }]
         : []),
-      ...interleaveOpsWithText(
-        message.text,
-        message.operations.map(operationToToolPart),
+      ...(message.citations ?? []).map(
+        (citation) =>
+          ({
+            type: 'data-citation',
+            id: citation.citationId,
+            data: citation,
+          }) as ChatUIMessage['parts'][number],
       ),
+      ...interleaveOpsWithText(message.text, [
+        ...(message.searchActivity ?? []).map(
+          (activity) =>
+            ({
+              type: 'data-search-activity',
+              id: activity.operationId,
+              data: activity,
+            }) as ChatUIMessage['parts'][number],
+        ),
+        ...message.operations.map(operationToToolPart),
+      ]),
     ],
     metadata: {
       status: message.status,
@@ -1250,7 +1272,7 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
  */
 function operationToToolPart(
   operation: ChatOperationSnapshot,
-): UIMessage['parts'][number] {
+): ChatUIMessage['parts'][number] {
   const status = operation.status;
   const denied =
     status === 'rejected' || status === 'dismissed' || status === 'expired';
@@ -1284,7 +1306,7 @@ function operationToToolPart(
           },
         }
       : {}),
-  } as UIMessage['parts'][number];
+  } as ChatUIMessage['parts'][number];
 }
 
 function findActiveRun(
@@ -1570,8 +1592,16 @@ function toCanonicalAssistantMessage(
           };
         })
       : preservedContent.filter((part) => part.type === 'tool-call');
+  const citationContent = (canonical.citations ?? []).map((citation) => ({
+    type: 'data' as const,
+    name: 'citation',
+    id: citation.citationId,
+    data: citation,
+  }));
   const otherContent = preservedContent.filter(
-    (part) => part.type !== 'tool-call',
+    (part) =>
+      part.type !== 'tool-call' &&
+      !(part.type === 'data' && part.name === 'citation'),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1606,6 +1636,7 @@ function toCanonicalAssistantMessage(
               },
             ]
           : []),
+        ...citationContent,
         ...interleaveOpsWithText<(typeof operationContent)[number]>(
           canonical.text,
           operationContent,

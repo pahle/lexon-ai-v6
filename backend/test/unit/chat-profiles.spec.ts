@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_HISTORY_CONTEXT_ID,
   CHAT_PROFILES,
+  DOCUMENTS_CONTEXT_ID,
 } from '../../src/modules/chat/chat-profiles.js';
 import { assembleModelInput } from '../../src/modules/chat/model-input.js';
 import { fitModelContext } from '../../src/modules/chat/model-input.js';
@@ -20,6 +21,7 @@ describe('production chat profiles', () => {
     expect(CHAT_PROFILES.chat.maxEstimatedInputTokens).toBe(163_840);
     expect(CHAT_PROFILES.chat.contextBudgets).toEqual({
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
+      [DOCUMENTS_CONTEXT_ID]: 65_536,
     });
     expect(CHAT_PROFILES.chat.queue).toBe('ai-interactive');
     expect(CHAT_PROFILES.chat.priority).toBe(1);
@@ -28,6 +30,7 @@ describe('production chat profiles', () => {
       'chat.ask',
       'chat.deadline',
       'chat.rename',
+      'documents.retrieve',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and
