@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { descriptor, containerId, docker } from './runtime-support.js';
 import { captureBrandViews } from './brand-visual-support.js';
-import { gotoWorkspace } from './brand-visual-world.js';
+import { gotoWorkspace, sharedWorld } from './brand-visual-world.js';
 import { authenticateApi } from './identity-support.js';
 import { adilWorld, dewi, signInAs } from './matter-state-fixtures.js';
 import {
@@ -119,16 +119,31 @@ async function waitVersionStatus(versionId: string, status: string) {
     .toBe(status);
 }
 
+async function waitChatRunTerminal(chatId: string) {
+  await expect
+    .poll(
+      () =>
+        psql(
+          `SELECT coalesce(bool_and(run.status IN ('completed', 'failed', 'cancelled')),false) FROM app.chat_runs link JOIN app.ai_runs run ON run.org_id=link.org_id AND run.id=link.run_id WHERE link.chat_id='${chatId}' AND link.kind='answer'`,
+        ),
+      { timeout: 120_000, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe('t');
+}
+
 async function sendPrompt(page: Page, prompt: string) {
   await page.goto(`${stack().frontendUrl}/workspace`);
   const composer = page.getByRole('textbox', { name: 'Message input' });
   await composer.fill(prompt);
   await composer.press('Enter');
   await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i);
-  return new URL(page.url()).pathname.split('/').at(-1)!;
+  const chatId = new URL(page.url()).pathname.split('/').at(-1)!;
+  await waitChatRunTerminal(chatId);
+  return chatId;
 }
 
 async function openChat(page: Page, chatId: string) {
+  await waitChatRunTerminal(chatId);
   await page.goto(`${stack().frontendUrl}/chats/${chatId}`);
   await expect(
     page.locator('[data-citation-pill], [data-search-activity]').first(),
@@ -143,72 +158,160 @@ async function openPopover(page: Page, chatId: string) {
   await expect(page.locator('[data-citation-popover]').first()).toBeVisible();
 }
 
+type CitationWorld = {
+  orgId: string;
+  agreementName: string;
+  verifiedChat: string;
+  unverifiedChat: string;
+  ocrChat: string;
+  multipleChat: string;
+};
+
+async function citationWorld(
+  page: Page,
+  playwright: Parameters<typeof adilWorld>[1],
+): Promise<CitationWorld> {
+  return sharedWorld(page, 'citations', async () => {
+    const { orgId } = await adilWorld(page, playwright);
+    await signInAs(page, dewi);
+    await api(page, '/api/organizations/active', {
+      data: { organizationId: orgId },
+    });
+    await gotoWorkspace(page, 'Dewi');
+    const matterId = await createMatter(page, 'Visual citations');
+    const agreementName = 'visual-agreement.pdf';
+    const scanName = 'visual-scan.pdf';
+    const agreement = await uploadMatterPdf(
+      page,
+      matterId,
+      agreementName,
+      citationAgreementPdf(),
+    );
+    const scan = await uploadMatterPdf(
+      page,
+      matterId,
+      scanName,
+      pagedTextPdf([
+        [
+          'We the people affirm this scanned declaration.',
+          'The agreement parties obligations are recorded in this scan.',
+        ],
+      ]),
+    );
+    await waitVersionStatus(agreement.versionId, 'ready');
+    await waitVersionStatus(scan.versionId, 'ready');
+    await psql(
+      `UPDATE app.document_chunks SET ocr_low_confidence=true WHERE document_version_id='${scan.versionId}'`,
+    );
+
+    const verifiedChat = await sendPrompt(
+      page,
+      'What does the agreement say about the indemnification ceiling?',
+    );
+    await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    const unverifiedChat = await sendPrompt(
+      page,
+      'Summarize the payment protection in the agreement.',
+    );
+    await expect(
+      page.locator('[data-citation-unverified]').first(),
+    ).toBeVisible({ timeout: 60_000 });
+    const ocrChat = await sendPrompt(
+      page,
+      'What text appears in the scanned declaration?',
+    );
+    await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    const multipleChat = await sendPrompt(
+      page,
+      'Which warranties chain back through the earlier deeds?',
+    );
+    await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    return {
+      orgId,
+      agreementName,
+      verifiedChat,
+      unverifiedChat,
+      ocrChat,
+      multipleChat,
+    };
+  });
+}
+
+type ZeroCoverageWorld = {
+  orgId: string;
+  zeroChat: string;
+};
+
+async function zeroCoverageWorld(page: Page): Promise<ZeroCoverageWorld> {
+  return sharedWorld(page, 'citation-zero', async () => {
+    const headers = await authenticateApi(page.request, {
+      name: 'Visual Zero',
+      email: 'visual-zero@example.test',
+    });
+    expect(
+      (
+        await page.request.post(
+          `${stack().apiUrl}/api/identity/onboarding/complete`,
+          { headers, data: {} },
+        )
+      ).status(),
+    ).toBe(204);
+    const created = await page.request.post(
+      `${stack().apiUrl}/api/organizations`,
+      {
+        headers,
+        data: { name: 'Visual Zero', slug: 'visual-zero' },
+      },
+    );
+    expect(created.status()).toBe(201);
+    const { id: orgId } = (await created.json()) as { id: string };
+    await api(page, '/api/organizations/active', {
+      data: { organizationId: orgId },
+    });
+    await gotoWorkspace(page, 'Visual');
+    const matterId = await createMatter(page, 'Visual zero');
+    const failed = await uploadMatterPdf(
+      page,
+      matterId,
+      'visual-zero-failed.pdf',
+      brokenPdf(),
+    );
+    await waitVersionStatus(failed.versionId, 'failed');
+    const zeroChat = await sendPrompt(
+      page,
+      'Does the agreement have a force majeure clause?',
+    );
+    await expect(page.locator('[data-coverage-warning]')).toBeVisible({
+      timeout: 60_000,
+    });
+    return { orgId, zeroChat };
+  });
+}
+
 test('r22 citation, search activity, composer, and viewer states', async ({
   page,
   playwright,
 }) => {
   test.setTimeout(600_000);
-  const { orgId } = await adilWorld(page, playwright);
+  const {
+    orgId,
+    agreementName,
+    verifiedChat,
+    unverifiedChat,
+    ocrChat,
+    multipleChat,
+  } = await citationWorld(page, playwright);
   await signInAs(page, dewi);
   await api(page, '/api/organizations/active', {
     data: { organizationId: orgId },
   });
   await gotoWorkspace(page, 'Dewi');
-  const unique = randomUUID().slice(0, 8);
-  const matterId = await createMatter(page, `Visual citations ${unique}`);
-  const agreementName = `visual-agreement-${unique}.pdf`;
-  const scanName = `visual-scan-${unique}.pdf`;
-  const agreement = await uploadMatterPdf(
-    page,
-    matterId,
-    agreementName,
-    citationAgreementPdf(),
-  );
-  const scan = await uploadMatterPdf(
-    page,
-    matterId,
-    scanName,
-    pagedTextPdf([
-      [
-        'We the people affirm this scanned declaration.',
-        'The agreement parties obligations are recorded in this scan.',
-      ],
-    ]),
-  );
-  await waitVersionStatus(agreement.versionId, 'ready');
-  await waitVersionStatus(scan.versionId, 'ready');
-  await psql(
-    `UPDATE app.document_chunks SET ocr_low_confidence=true WHERE document_version_id='${scan.versionId}'`,
-  );
-
-  const verifiedChat = await sendPrompt(
-    page,
-    'What does the agreement say about the indemnification ceiling?',
-  );
-  await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
-    timeout: 60_000,
-  });
-  const unverifiedChat = await sendPrompt(
-    page,
-    'Summarize the payment protection in the agreement.',
-  );
-  await expect(page.locator('[data-citation-unverified]').first()).toBeVisible({
-    timeout: 60_000,
-  });
-  const ocrChat = await sendPrompt(
-    page,
-    'What text appears in the scanned declaration?',
-  );
-  await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
-    timeout: 60_000,
-  });
-  const multipleChat = await sendPrompt(
-    page,
-    'Which warranties chain back through the earlier deeds?',
-  );
-  await expect(page.locator('[data-citation-pill]').first()).toBeVisible({
-    timeout: 60_000,
-  });
 
   await captureBrandViews(page, 'chat-search-activity', {
     open: () => openChat(page, verifiedChat),
@@ -270,52 +373,11 @@ test('r22 citation, search activity, composer, and viewer states', async ({
 
 test('r22 zero-coverage warning state', async ({ page }) => {
   test.setTimeout(300_000);
-  const headers = await authenticateApi(page.request, {
-    name: 'Visual Zero',
-    email: `visual-zero-${randomUUID()}@example.test`,
-  });
-  expect(
-    (
-      await page.request.post(
-        `${stack().apiUrl}/api/identity/onboarding/complete`,
-        { headers, data: {} },
-      )
-    ).status(),
-  ).toBe(204);
-  const created = await page.request.post(
-    `${stack().apiUrl}/api/organizations`,
-    {
-      headers,
-      data: {
-        name: `Visual Zero ${randomUUID().slice(0, 8)}`,
-        slug: `visual-zero-${randomUUID().slice(0, 8)}`,
-      },
-    },
-  );
-  expect(created.status()).toBe(201);
-  const { id: orgId } = (await created.json()) as { id: string };
+  const { orgId, zeroChat } = await zeroCoverageWorld(page);
   await api(page, '/api/organizations/active', {
     data: { organizationId: orgId },
   });
   await gotoWorkspace(page, 'Visual');
-  const matterId = await createMatter(
-    page,
-    `Visual zero ${randomUUID().slice(0, 8)}`,
-  );
-  const failed = await uploadMatterPdf(
-    page,
-    matterId,
-    'visual-zero-failed.pdf',
-    brokenPdf(),
-  );
-  await waitVersionStatus(failed.versionId, 'failed');
-  const zeroChat = await sendPrompt(
-    page,
-    'Does the agreement have a force majeure clause?',
-  );
-  await expect(page.locator('[data-coverage-warning]')).toBeVisible({
-    timeout: 60_000,
-  });
   await captureBrandViews(page, 'chat-search-activity-zero-coverage', {
     open: () => openChat(page, zeroChat),
   });
