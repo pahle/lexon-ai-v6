@@ -9,40 +9,13 @@ import { captureBrandViews } from './brand-visual-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import { authenticateApi } from './identity-support.js';
 import { adilWorld, dewi, signInAs } from './matter-state-fixtures.js';
+import {
+  citationAgreementPdf,
+  expectCitationJumpLanding,
+  pagedTextPdf,
+} from './citation-agreement-fixture.js';
 
 const stack = () => descriptor();
-
-function textPdf(lines: readonly string[]): Buffer {
-  const escaped = lines.map((line) =>
-    line.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)'),
-  );
-  const stream = escaped
-    .map(
-      (line, index) => `${index === 0 ? '72 720 Td' : '0 -28 Td'} (${line}) Tj`,
-    )
-    .join('\n');
-  const body = `BT /F1 11 Tf\n${stream}\nET`;
-  const objects = [
-    '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>',
-    '',
-    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
-  ];
-  objects[3] = `<</Length ${Buffer.byteLength(body, 'latin1')}>>\nstream\n${body}\nendstream`;
-  let pdf = '%PDF-1.4\n';
-  const offsets: number[] = [];
-  objects.forEach((object, index) => {
-    offsets.push(Buffer.byteLength(pdf, 'latin1'));
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const xrefAt = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets)
-    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
-  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
-}
 
 function brokenPdf(): Buffer {
   return Buffer.from('%PDF-1.4\nnot a parseable pdf fixture');
@@ -189,19 +162,17 @@ test('r22 citation, search activity, composer, and viewer states', async ({
     page,
     matterId,
     agreementName,
-    textPdf([
-      'This agreement is made by the parties for the sale of equipment.',
-      'The indemnification ceiling survives termination of this agreement.',
-      'The parties agree that notice and payment obligations continue.',
-    ]),
+    citationAgreementPdf(),
   );
   const scan = await uploadMatterPdf(
     page,
     matterId,
     scanName,
-    textPdf([
-      'We the people affirm this scanned declaration.',
-      'The agreement parties obligations are recorded in this scan.',
+    pagedTextPdf([
+      [
+        'We the people affirm this scanned declaration.',
+        'The agreement parties obligations are recorded in this scan.',
+      ],
     ]),
   );
   await waitVersionStatus(agreement.versionId, 'ready');
@@ -262,11 +233,10 @@ test('r22 citation, search activity, composer, and viewer states', async ({
       await expect(page.locator('canvas').first()).toBeVisible({
         timeout: 30_000,
       });
-      await expect(
-        page.locator('[data-citation-highlight]').first(),
-      ).toBeVisible({
-        timeout: 15_000,
-      });
+      // The jump must actually jump: the multi-page agreement lands the
+      // citation mid-document with the highlight wrapping one passage among
+      // surrounding visible text — the geometry the capture is evidence of.
+      await expectCitationJumpLanding(page);
     },
   });
   await captureBrandViews(page, 'chat-citation-unverified', {

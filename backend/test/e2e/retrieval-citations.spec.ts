@@ -15,43 +15,14 @@ import {
   signInAs,
   worldPassword,
 } from './matter-state-fixtures.js';
+import {
+  CITATION_JUMP_PAGE,
+  citationAgreementPdf,
+  expectCitationJumpLanding,
+  pagedTextPdf,
+} from './citation-agreement-fixture.js';
 
 const stack = () => descriptor();
-
-/** Minimal structurally valid text PDF with deterministic xref offsets. The
- * lines are ASCII/latin1 so the one-byte PDF text operators are exact. */
-function textPdf(lines: readonly string[]): Buffer {
-  const escaped = lines.map((line) =>
-    line.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)'),
-  );
-  const stream = escaped
-    .map(
-      (line, index) => `${index === 0 ? '72 720 Td' : '0 -28 Td'} (${line}) Tj`,
-    )
-    .join('\n');
-  const body = `BT /F1 11 Tf\n${stream}\nET`;
-  const objects = [
-    '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>',
-    '',
-    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
-  ];
-  objects[3] = `<</Length ${Buffer.byteLength(body, 'latin1')}>>\nstream\n${body}\nendstream`;
-  let pdf = '%PDF-1.4\n';
-  const offsets: number[] = [];
-  objects.forEach((object, index) => {
-    offsets.push(Buffer.byteLength(pdf, 'latin1'));
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const xrefAt = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objects.length + 1}\n`;
-  pdf += '0000000000 65535 f \n';
-  for (const offset of offsets)
-    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
-  pdf += `trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefAt}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
-}
 
 function brokenPdf(): Buffer {
   return Buffer.concat([
@@ -384,22 +355,16 @@ test('retrieval answers render verified, Indonesian, hallucinated, OCR, and deni
   const indonesianName = `indonesian-retrieval-${unique}.pdf`;
   const scanName = `ocr-scan-${unique}.pdf`;
 
-  const englishPath = await fixtureFile(
-    englishName,
-    textPdf([
-      'This agreement is made for the sale and supply of equipment.',
-      'The indemnification ceiling survives termination of this agreement.',
-      'The parties agree that notice and payment obligations continue.',
-      'This document is written in English and is not confidential.',
-    ]),
-  );
+  const englishPath = await fixtureFile(englishName, citationAgreementPdf());
   const indonesianPath = await fixtureFile(
     indonesianName,
-    textPdf([
-      'Perjanjian ini dibuat oleh para pihak dalam rangka kerja sama.',
-      'Klausul pengalihan kerja memerlukan persetujuan tertulis dari para pihak.',
-      'Ketentuan ini berlaku dan tidak mengurangi hak yang diberikan undang undang.',
-      'Setiap pemberitahuan disampaikan kepada para pihak dengan itikad baik.',
+    pagedTextPdf([
+      [
+        'Perjanjian ini dibuat oleh para pihak dalam rangka kerja sama.',
+        'Klausul pengalihan kerja memerlukan persetujuan tertulis dari para pihak.',
+        'Ketentuan ini berlaku dan tidak mengurangi hak yang diberikan undang undang.',
+        'Setiap pemberitahuan disampaikan kepada para pihak dengan itikad baik.',
+      ],
     ]),
   );
   const scanJpeg = await readFile('evals/ocr-fixtures/eng-scan-200dpi.jpg');
@@ -442,14 +407,21 @@ test('retrieval answers render verified, Indonesian, hallucinated, OCR, and deni
   await verifiedPopover
     .getByRole('link', { name: `Open ${englishName} at this citation` })
     .click();
+  // The jump must actually jump: the cited chunk sits mid-document on page
+  // 3 of the multi-page agreement, never on page 1, and the URL carries both
+  // the page and the bounding-box anchor of the citation.
   await expect(page).toHaveURL(
-    new RegExp(`/matters/${matterId}/documents/[0-9a-f-]{36}\\?page=1`),
+    new RegExp(
+      `/matters/${matterId}/documents/[0-9a-f-]{36}\\?page=${CITATION_JUMP_PAGE}&`,
+    ),
   );
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+  await expectCitationJumpLanding(page);
+  // Proof the highlight is page-scoped rather than always painted: leaving
+  // the cited page removes the highlight entirely.
+  await page.getByRole('button', { name: 'First page' }).click();
   await expect(page.getByLabel('Page number')).toHaveValue('1');
-  await expect(page.locator('[data-citation-highlight]').first()).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.locator('[data-citation-highlight]')).toHaveCount(0);
 
   // Indonesian-language content is indexed with the Indonesian configuration
   // and recalled by an Indonesian query through the same retrieval path.
