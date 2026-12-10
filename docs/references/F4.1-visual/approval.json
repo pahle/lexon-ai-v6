@@ -5239,98 +5239,98 @@
     },
     "chat-citation-ocr-warning-desktop-dark": {
       "path": "review/chat-citation-ocr-warning-desktop-dark.png",
-      "sha256": "c37552026b4d334aa455a5d8730fe3160efb1679391bd8308d046da05471096c",
+      "sha256": "87978c42e9cd511070e9d90bcbba46f6c35e1a9343c078a56e36677d44c703a0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-ocr-warning-desktop-light": {
       "path": "review/chat-citation-ocr-warning-desktop-light.png",
-      "sha256": "d3b3e68a80924f10c3eab5bdd5e3030a3332b2cc99ba003901fda71b13b68e60",
+      "sha256": "0b6bee167f3173a3ee1f4b3f19ddff30c3eba0fa11a85d4c66df2878ec5d4ebc",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-ocr-warning-mobile-dark": {
       "path": "review/chat-citation-ocr-warning-mobile-dark.png",
-      "sha256": "873abd9e9791a9a8b57dbb32890a1716f262368d405bbcffc155e5cbdeb3578d",
+      "sha256": "bb4389c82aad124728abfd6c199a9b651840272fd919f17e6ce3659767fe6826",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citation-ocr-warning-mobile-light": {
       "path": "review/chat-citation-ocr-warning-mobile-light.png",
-      "sha256": "59afdb22919b18e139dd9fc8d7466bd47b8c60c894c8557a995d67903b7b18fe",
+      "sha256": "595200c29bb225cbd1d2ebc43367362ebda9deac34b28d60508f01c4fb1e7843",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citation-unverified-desktop-dark": {
       "path": "review/chat-citation-unverified-desktop-dark.png",
-      "sha256": "c0815c842616baed988fc66dadd9721f20984984e4c329737904234a8564bb80",
+      "sha256": "4f8abee6fb8d00865e86471ea7f2611f9d730c528ce540567e6ccf7aef2b44d2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-unverified-desktop-light": {
       "path": "review/chat-citation-unverified-desktop-light.png",
-      "sha256": "0990ec6eec21beb45dd1ba2cefab44bbbb69147427a8184c1c6f2f4fce402a8a",
+      "sha256": "730ef0fa1344ba0da1c25d66448feac7951de76f1a299b079405834cf54a416c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-unverified-mobile-dark": {
       "path": "review/chat-citation-unverified-mobile-dark.png",
-      "sha256": "8f2dce3765d38740680c93a998f32bb88d69cc2e1490c57b4e6cb46789f1740c",
+      "sha256": "eae936cf5d1aa3d4bc275710c34751d0c7f5b373d1e637655c27d5b53627263a",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citation-unverified-mobile-light": {
       "path": "review/chat-citation-unverified-mobile-light.png",
-      "sha256": "40dc8389c53981a4bc3e4f0c825b1ae5a7d39db9e21cdf76a9dec50d6db046e3",
+      "sha256": "9ec16303b34067dbaf2a969bba238266551a35a5f0928ef64205691866132c9a",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citation-verified-desktop-dark": {
       "path": "review/chat-citation-verified-desktop-dark.png",
-      "sha256": "ddeb2f64a0aab552371f45853f557937f8485bcbf69df82572292ed97510c299",
+      "sha256": "6ae8b351f1e936dce694dcceaf0b940c5c2444168d37220f49307cdf8781eb40",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-verified-desktop-light": {
       "path": "review/chat-citation-verified-desktop-light.png",
-      "sha256": "130991f4d240491d5722ae6d97236d40b25df1a8512d5ced023834884ea27687",
+      "sha256": "cde462c9e641b7d14975287b5cbe0d352e94835cae2f8a0ce4b7cf867de81816",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citation-verified-mobile-dark": {
       "path": "review/chat-citation-verified-mobile-dark.png",
-      "sha256": "c96a0b698b711ba3b4626e531031d144951f062f4a62c1468ea789629532d7cb",
+      "sha256": "69c304e5a3e74fd5ac83351ff2ff5c34a78f918a95deb095fe3444274851ff17",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citation-verified-mobile-light": {
       "path": "review/chat-citation-verified-mobile-light.png",
-      "sha256": "139e9af9989c68e649efde5cfa623b57c363b8e1c3aec27583ccc7f6c84d9de8",
+      "sha256": "f0689f5f3d1fd70bf9acdc31b7ab118288593026744dfb6b18db6b120b4da91a",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-citations-multiple-desktop-dark": {
       "path": "review/chat-citations-multiple-desktop-dark.png",
-      "sha256": "074906c811504b481ff44b5d140249ddec39a7b64fcd82929281afc17f628a88",
+      "sha256": "778718560a22a900ffd6190fb376a2271f1d82e856021544c3fd2b889c2aff41",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-citations-multiple-desktop-light": {
       "path": "review/chat-citations-multiple-desktop-light.png",
-      "sha256": "7e2fc106bce6ebfc785bc0d583dde6523bc88a6ea702454bb8057a65c1c388c0",
+      "sha256": "e0caa8fde9461c8ecd83ce985903008771324b16dd6100689b2da7cde0f43e11",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5351,56 +5351,56 @@
     },
     "chat-composer-document-selected-desktop-dark": {
       "path": "review/chat-composer-document-selected-desktop-dark.png",
-      "sha256": "51cbcdad5d5e350f7f67b52b51bde0ef180485b5466c8f75971b9f13325a6f15",
+      "sha256": "2b7b0edb04c1c511379cfa35ed1a2ee7ec3305bfceef86eea2fde68b441ca7df",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-composer-document-selected-desktop-light": {
       "path": "review/chat-composer-document-selected-desktop-light.png",
-      "sha256": "3f1de6c13b26e8781f14bfe9295bd247d3fab9b882697fcf17e8cfa018186c20",
+      "sha256": "f8d25ab7ef879ff56dea4014d8b6b6502a9b92a8f7574398ebfa5f76d4c7cf80",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-composer-document-selected-mobile-dark": {
       "path": "review/chat-composer-document-selected-mobile-dark.png",
-      "sha256": "a54ee4bece43ca102773e576fbfeee8c9f8ba951c3cfa6630ee56412f424c4a0",
+      "sha256": "33aa24c91b1980cc2f1a9c990479fc78037cedfed6ad85c0abe1ab92334acb24",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-composer-document-selected-mobile-light": {
       "path": "review/chat-composer-document-selected-mobile-light.png",
-      "sha256": "ffa617d9073484f3c8f0149c7078754b2f472ea31e787569840e42ed6c5e37cc",
+      "sha256": "e8c69dd5dcc0bbcb77e11494924f1f8bdd07f589b251bd03023e97a11f416a1a",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-search-activity-desktop-dark": {
       "path": "review/chat-search-activity-desktop-dark.png",
-      "sha256": "ffaf22fa15cec05870b036bcf79685407c8e1d428b3624da0c025502d443154a",
+      "sha256": "45155e068a04bf9ba046430288e9607a0ada073828a69fb485bc9c9d8ec2882e",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-search-activity-desktop-light": {
       "path": "review/chat-search-activity-desktop-light.png",
-      "sha256": "fc03812f59095a0e85b8d5f1442d8e6a82defca7c9ec7daba6b3e24fcd1da47d",
+      "sha256": "df99c61ae44895adc6dfe0487418947ae1efcc33947197f1ad22b1c23589d4a7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-search-activity-expanded-desktop-dark": {
       "path": "review/chat-search-activity-expanded-desktop-dark.png",
-      "sha256": "eebb64a7e39cdcecc611f3ccdf1b64b6c378ad97f1188844c6489ecb5bfd390d",
+      "sha256": "8eac326aa20208973b228ae5a7703bbe6c3f582dd4500995c6c2b6901dda6f32",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-search-activity-expanded-desktop-light": {
       "path": "review/chat-search-activity-expanded-desktop-light.png",
-      "sha256": "b271a4d967fcf61485733ba2e090422a7a1146f25d7f49858fbb01377345e3b6",
+      "sha256": "ad60ca46ec67689d4b2f78d45a3ca19d7f52837245644695fc8f2eefc3f25b15",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5435,14 +5435,14 @@
     },
     "chat-search-activity-zero-coverage-desktop-dark": {
       "path": "review/chat-search-activity-zero-coverage-desktop-dark.png",
-      "sha256": "cb8bfe2100b13a5f8e168480ee512fff722665cd12406466ff754af7beddca53",
+      "sha256": "77d71e78f40d079db935e318f0a5e701e83f27cd4b8b00422bb59563e88183c7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-search-activity-zero-coverage-desktop-light": {
       "path": "review/chat-search-activity-zero-coverage-desktop-light.png",
-      "sha256": "6f2b8bdee39ea40a87dcc3bef6162718f020a33e7ffd22cd051bfac7b0a2f54f",
+      "sha256": "8787e78fdcc0d71c848554a8e5d1264ebbaf5ae0acab2178260908daf802ee30",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5463,28 +5463,28 @@
     },
     "document-viewer-citation-jump-desktop-dark": {
       "path": "review/document-viewer-citation-jump-desktop-dark.png",
-      "sha256": "3a6cf9c2c4e83175b3dabe0d155e58d2d6be872d3719977bc8b542734a29f47b",
+      "sha256": "0769c2da4d3220a3dbe4e8e6faa17c7acc38afe4a437349d53a8becb06b62622",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-viewer-citation-jump-desktop-light": {
       "path": "review/document-viewer-citation-jump-desktop-light.png",
-      "sha256": "91a6b99c6cdb66004f271aa0521b0fada8f184e7899bf5a8b3d7d82c9369a3a3",
+      "sha256": "8453a47e528f0564bcc9cb0113b8051609d7b6d272819ba671140d0a1b603530",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "document-viewer-citation-jump-mobile-dark": {
       "path": "review/document-viewer-citation-jump-mobile-dark.png",
-      "sha256": "08b95f82fd74c328ef3a94b5cfd4cf08df7007d2324413a76a22eff03594ec1c",
+      "sha256": "12667319a6411997ae5c69850c1db30e3fbb216a2779ce38fab8254a65f2b983",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "document-viewer-citation-jump-mobile-light": {
       "path": "review/document-viewer-citation-jump-mobile-light.png",
-      "sha256": "151a85e25caba232f2e71d124b5e00cebd6f15954c0c4f39f1548a19bc653dfb",
+      "sha256": "756c33c7d56e2e877adbc135f4ad7bf99debf531e2010f0dda162fefccc4de55",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -7021,6 +7021,43 @@
         "user-menu-open-desktop-light",
         "user-menu-open-mobile-dark",
         "user-menu-open-mobile-light"
+      ]
+    },
+    {
+      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) — deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
+      "date": "2026-12-10",
+      "sourceSha": "c19aabd9b6030db712b06f024b8aa5f36e664031",
+      "viewIds": [
+        "chat-citation-ocr-warning-desktop-dark",
+        "chat-citation-ocr-warning-desktop-light",
+        "chat-citation-ocr-warning-mobile-dark",
+        "chat-citation-ocr-warning-mobile-light",
+        "chat-citation-unverified-desktop-dark",
+        "chat-citation-unverified-desktop-light",
+        "chat-citation-unverified-mobile-dark",
+        "chat-citation-unverified-mobile-light",
+        "chat-citation-verified-desktop-dark",
+        "chat-citation-verified-desktop-light",
+        "chat-citation-verified-mobile-dark",
+        "chat-citation-verified-mobile-light",
+        "chat-citations-multiple-desktop-dark",
+        "chat-citations-multiple-desktop-light",
+        "chat-composer-document-selected-desktop-dark",
+        "chat-composer-document-selected-desktop-light",
+        "chat-composer-document-selected-mobile-dark",
+        "chat-composer-document-selected-mobile-light",
+        "chat-search-activity-desktop-dark",
+        "chat-search-activity-desktop-light",
+        "chat-search-activity-expanded-desktop-dark",
+        "chat-search-activity-expanded-desktop-light",
+        "chat-search-activity-expanded-mobile-dark",
+        "chat-search-activity-expanded-mobile-light",
+        "chat-search-activity-zero-coverage-desktop-dark",
+        "chat-search-activity-zero-coverage-desktop-light",
+        "document-viewer-citation-jump-desktop-dark",
+        "document-viewer-citation-jump-desktop-light",
+        "document-viewer-citation-jump-mobile-dark",
+        "document-viewer-citation-jump-mobile-light"
       ]
     }
   ]
