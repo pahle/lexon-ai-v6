@@ -463,6 +463,151 @@ export async function createAiFixture(services: Services) {
       }
       return bound;
     },
+    /** F9 evaluation fixture: seeds bounded memory items, optional project
+     * instructions, and at most one tiny ready document per scenario. Rows are
+     * inserted through the migrator role; the run itself still reads them only
+     * through the ordinary RLS-protected providers. Returns tenant index →
+     * scenarioId → the chat/document binding needed to mirror ChatService. */
+    async seedMemoryScenarios(
+      scenarios: ReadonlyArray<{
+        readonly scenarioId: string;
+        readonly surface: 'chat' | 'project-chat';
+        readonly personalMemory: readonly string[];
+        readonly matterMemory: readonly string[];
+        readonly projectInstructions?: string;
+        readonly documentText?: string;
+      }>,
+    ): Promise<
+      Map<number, Map<string, { chatId: string; documentVersionId?: string }>>
+    > {
+      const bound = new Map<
+        number,
+        Map<string, { chatId: string; documentVersionId?: string }>
+      >();
+      for (const [index, tenant] of tenants.entries()) {
+        const scenariosForTenant = new Map<
+          string,
+          { chatId: string; documentVersionId?: string }
+        >();
+        for (const scenario of scenarios) {
+          const projectId =
+            scenario.surface === 'project-chat' || scenario.documentText
+              ? randomUUID()
+              : null;
+          const chatId = randomUUID();
+          if (projectId) {
+            await migrator.query(
+              `INSERT INTO app.projects(id,org_id,owner_user_id,name)
+               VALUES ($1,$2,$3,$4)`,
+              [
+                projectId,
+                tenant.orgId,
+                tenant.userId,
+                `Eval ${scenario.scenarioId}`,
+              ],
+            );
+            if (scenario.projectInstructions)
+              await migrator.query(
+                `INSERT INTO app.project_instructions(org_id,project_id,"text",updated_by_user_id)
+                 VALUES ($1,$2,$3,$4)`,
+                [
+                  tenant.orgId,
+                  projectId,
+                  scenario.projectInstructions,
+                  tenant.userId,
+                ],
+              );
+            for (const content of scenario.matterMemory)
+              await migrator.query(
+                `INSERT INTO app.memory_items(org_id,id,scope,project_id,content,source,created_by,updated_by)
+                 VALUES ($1,$2,'project',$3,$4,'manual',$5,$5)`,
+                [tenant.orgId, randomUUID(), projectId, content, tenant.userId],
+              );
+          }
+          for (const content of scenario.personalMemory)
+            await migrator.query(
+              `INSERT INTO app.memory_items(org_id,id,scope,user_id,content,source,created_by,updated_by)
+               VALUES ($1,$2,'user',$3,$4,'manual',$5,$5)`,
+              [
+                tenant.orgId,
+                randomUUID(),
+                tenant.userId,
+                content,
+                tenant.userId,
+              ],
+            );
+          await migrator.query(
+            `INSERT INTO app.chats(id,org_id,owner_user_id,title,project_id)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [
+              chatId,
+              tenant.orgId,
+              tenant.userId,
+              `eval ${scenario.scenarioId}`,
+              scenario.surface === 'project-chat' ? projectId : null,
+            ],
+          );
+          let documentVersionId: string | undefined;
+          if (scenario.documentText && projectId) {
+            const documentId = randomUUID();
+            documentVersionId = randomUUID();
+            await migrator.query(
+              `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name)
+               VALUES ($1,$2,$3,$4,$5)`,
+              [
+                tenant.orgId,
+                documentId,
+                projectId,
+                tenant.userId,
+                `eval-${scenario.scenarioId}.pdf`,
+              ],
+            );
+            await migrator.query(
+              `INSERT INTO app.document_versions(
+                 org_id,id,document_id,version_number,original_file_name,media_type,
+                 size_bytes,sha256,object_key,status,page_count,language,
+                 created_by_user_id,activated_at,processed_at
+               ) VALUES (
+                 $1,$2,$3,1,$4,'application/pdf',
+                 $5,decode($6,'hex'),$7,'ready',1,'eng',
+                 $8,clock_timestamp(),clock_timestamp()
+               )`,
+              [
+                tenant.orgId,
+                documentVersionId,
+                documentId,
+                `eval-${scenario.scenarioId}.pdf`,
+                Buffer.byteLength(scenario.documentText, 'utf8'),
+                '0'.repeat(64),
+                `eval/${scenario.scenarioId}`,
+                tenant.userId,
+              ],
+            );
+            await migrator.query(
+              `UPDATE app.documents
+               SET current_version_id=$3,version_count=1
+               WHERE org_id=$1 AND id=$2`,
+              [tenant.orgId, documentId, documentVersionId],
+            );
+            await migrator.query(
+              `INSERT INTO app.document_chunks(
+                 org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor
+               ) VALUES (
+                 $1,$2,0,$3,'english',to_tsvector('english',$3),
+                 '{"pageStart":1,"pageEnd":1}'::jsonb
+               )`,
+              [tenant.orgId, documentVersionId, scenario.documentText],
+            );
+          }
+          scenariosForTenant.set(scenario.scenarioId, {
+            chatId,
+            ...(documentVersionId === undefined ? {} : { documentVersionId }),
+          });
+        }
+        bound.set(index, scenariosForTenant);
+      }
+      return bound;
+    },
     seedPendingStep(index: number, runId: string) {
       return insertPendingStep(index, runId);
     },

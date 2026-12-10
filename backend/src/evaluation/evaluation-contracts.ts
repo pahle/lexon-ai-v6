@@ -4,12 +4,15 @@ export interface EvaluationServices {
   readonly seaweedS3Url: string;
 }
 
+export type EvaluationCaseId =
+  | 'chat-no-claimed-research'
+  | 'chat-no-invented-sources'
+  | 'chat-answer-language'
+  | `memory-${string}`;
+
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
-    readonly caseId:
-      | 'chat-no-claimed-research'
-      | 'chat-no-invented-sources'
-      | 'chat-answer-language';
+    readonly caseId: EvaluationCaseId;
     readonly score: 0 | 1;
   }>;
   readonly scenarioId: string;
@@ -22,10 +25,7 @@ export interface EvaluationScoreReport {
 
 export interface EvaluationEngineReport {
   readonly cases: ReadonlyArray<{
-    readonly caseId:
-      | 'chat-no-claimed-research'
-      | 'chat-no-invented-sources'
-      | 'chat-answer-language';
+    readonly caseId: EvaluationCaseId;
     readonly score: 0 | 1;
   }>;
   readonly scenarioId: string;
@@ -57,6 +57,28 @@ export interface EvaluationEngine {
   close(): Promise<void>;
 }
 
+export type EvaluationMemoryMeasurement =
+  'answer-markers' | 'no-tool-calls' | 'no-memory-proposal';
+
+/** Declarative, evaluation-only memory fixture and measurement contract. All
+ * content must be synthetic; the public report exposes only the safe scenario
+ * identifier and numeric score, never these strings. */
+export interface EvaluationMemoryScenario {
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  readonly measurement: EvaluationMemoryMeasurement;
+  readonly personalMemory: readonly string[];
+  readonly matterMemory: readonly string[];
+  readonly projectInstructions?: string;
+  readonly documentText?: string;
+  readonly retrievalOnly?: boolean;
+  readonly allowedTools?: readonly string[];
+  readonly requiredTools?: readonly string[];
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+  readonly overrideMarkers: readonly string[];
+}
+
 export interface EvaluationOptions {
   readonly services: EvaluationServices;
   readonly fixtureSet: 'deterministic';
@@ -68,6 +90,7 @@ export interface EvaluationOptions {
       | 'chat-answer-language';
     readonly scriptedAnswer: string;
   }>;
+  readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -94,6 +117,7 @@ export interface RealEvaluationOptions {
     readonly completion: number;
   };
   readonly requestPolicy: EvaluationRealRequestPolicy;
+  readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
 }
 
 export type EvaluationHarnessOptions =

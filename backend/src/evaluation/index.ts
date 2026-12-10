@@ -25,6 +25,9 @@ import type {
 } from './evaluation-contracts.js';
 export type {
   EvaluationActor,
+  EvaluationCaseId,
+  EvaluationMemoryMeasurement,
+  EvaluationMemoryScenario,
   EvaluationContext,
   EvaluationInfrastructureAcquire,
   EvaluationInfrastructureLease,
@@ -87,6 +90,11 @@ export async function createEvaluationContext(
   ) {
     throw new Error(
       'Deterministic chat evaluations accept at most one scenario per context',
+    );
+  }
+  if ((options?.memoryScenarios?.length ?? 0) > 1) {
+    throw new Error(
+      'Memory evaluations accept at most one memory evaluation scenario per context',
     );
   }
   const context = await NestFactory.createApplicationContext(EvaluationModule, {
@@ -168,6 +176,7 @@ const scoreCountKeys = new Set([
   'expiredOperations',
   'decisionAudits',
 ]);
+const memoryScenarioIdPattern = /^memory-[a-z0-9][a-z0-9-]{0,60}$/;
 const safeCodes = new Set([
   'AI_RUN_NOT_FOUND',
   'AI_CANCELLED',
@@ -196,9 +205,11 @@ function safeScoreReport(
     if (scoreCountKeys.has(key) && Number.isSafeInteger(value) && value >= 0)
       counts[key] = value;
   return {
-    scenarioId: scenarioIds.has(report.scenarioId)
-      ? report.scenarioId
-      : 'unknown',
+    scenarioId:
+      scenarioIds.has(report.scenarioId) ||
+      memoryScenarioIdPattern.test(report.scenarioId)
+        ? report.scenarioId
+        : 'unknown',
     score:
       Number.isFinite(report.score) && report.score >= 0 && report.score <= 1
         ? report.score
@@ -214,7 +225,8 @@ function safeScoreReport(
         ({ caseId }) =>
           caseId === 'chat-no-claimed-research' ||
           caseId === 'chat-no-invented-sources' ||
-          caseId === 'chat-answer-language',
+          caseId === 'chat-answer-language' ||
+          memoryScenarioIdPattern.test(caseId),
       )
       .map(({ caseId, score }) => ({ caseId, score })),
   };
