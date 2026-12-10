@@ -23,6 +23,30 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### T4b + T7 + T8 + STOP (c) — backend/evals gate COMPLETE 2026-12-10
+
+- T4b PR #251 merged at `29d754c8`: memory context providers (8192-byte exact
+  budgets, item-boundary truncation, audience-matrix collect-time checks),
+  propose_memory transactional approval tool with display enrichment; the
+  owner-mandated matrix all green — deleted-target fail-closed
+  (memory_target_missing, no resurrection), 4 approve-time races zero-writes
+  fail-closed (share/member-add/wall/toggle-off; wall via real accessLossDecide
+  production path), maxPerRun=2, capability gating; chat.instructions.v5 with
+  memory precedence ordering and secrets prohibition.
+- T8 PR #253 merged: eval suites — recall+precedence (5 cases), injection
+  resistance (2), secret-proposal refusal (2); artifacts zero-K1; real-eval
+  budget envelope unchanged ($0.10/16 req).
+- T7 PR #252 (approval cards + refusal-copy decision records) delivered;
+  merges when the flaky chat-sse-load lane clears — UI surface, not
+  gate-blocking.
+- STOP (c) report filed + reviewer notified; deviations informational:
+  T4a profileId='chat' standalone arm; T4b bounded {saved:false} execute
+  refusals (copy-mapped in T7); enriched projectId in hashed args for audit.
+- Lane instability recorded for owner visibility: chat-sse-load failed 4x in
+  one day (pre-memory mechanism proven; admission-startup lease timing);
+  hardening investigation recommended outside F9. document-upload-races
+  (F8-adjudicated) recurred twice — consistent with existing ruling.
+
 ### T4a + T3 — engine contract + memory module — MERGED 2026-12-10
 
 - T4a PR #247 merged: contract-generic `validateProposal` hook (refusals store
