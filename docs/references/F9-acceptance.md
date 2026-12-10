@@ -23,6 +23,22 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### T4a + T3 — engine contract + memory module — MERGED 2026-12-10
+
+- T4a PR #247 merged: contract-generic `validateProposal` hook (refusals store
+  `{refused}` operations pre-panel, enrichment hashed pre-snapshot) + memory
+  capability gate (17-row audience matrix, live plumbing through
+  RunAuthorizationService). Documented deviation: standalone arm keys on
+  profileId='chat' (facts carry no positive bound-chat bit).
+- T3 PR #248 merged at `7e4e28c5`: shared contracts, memory service (cap/
+  validation/exact-count clear-all, per-scope advisory lock), personal+matter
+  controllers with uniform-404 existence hiding, audit migration 0087 with
+  structurally content-free metadata. CI defects handled: route-family
+  structural classification fixed in-run (memory paths classified service);
+  chat-sse-load failure adjudicated flake (green on rerun + sibling lanes).
+- T6 PR #249 delivered pre-rebase; orchestrator rebased to UI-only diff
+  (T1 precedent for task-branch transplants).
+
 ### T2 — memory tables + RLS + actor-facts definer — MERGED 2026-12-10
 
 - PR #246 squash-merged at `d158e61e`; full CI matrix green pre-merge
