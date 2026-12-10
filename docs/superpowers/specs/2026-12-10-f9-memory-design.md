@@ -1,18 +1,18 @@
 # F9 — Memory — design spec
 
-| Field              | Value                                                       |
-| ------------------ | ----------------------------------------------------------- |
-| Brief              | `docs/briefs/F9-memory.md` (#242)                           |
-| Architecture       | LEX-ARC-001 §3.1, §3.2, §4.7, §5.1, §6, §9                  |
-| Status             | for owner review at stop (a)                                |
-| Integration branch | `f9-memory` (draft PR #243)                                 |
+| Field              | Value                                      |
+| ------------------ | ------------------------------------------ |
+| Brief              | `docs/briefs/F9-memory.md` (#242)          |
+| Architecture       | LEX-ARC-001 §3.1, §3.2, §4.7, §5.1, §6, §9 |
+| Status             | for owner review at stop (a)               |
+| Integration branch | `f9-memory` (draft PR #243)                |
 
 ## 1. Intent and scope
 
 F9 gives the assistant scoped, inspectable, editable memory at two levels: **Personal memory**
 (strictly private per `(org_id, user_id)`) and **Matter memory** (shared across authorized
 members of a matter, per `(org_id, project_id)`). Users manage discrete memory items directly
-(500 characters, 100 per scope); the assistant can *propose* additions or updates during a chat
+(500 characters, 100 per scope); the assistant can _propose_ additions or updates during a chat
 only behind the F5 approval panel — never silently. Enabled memory is injected into eligible
 runs by dedicated context providers as delimited, untrusted data within strict byte budgets,
 under fail-closed RLS, the central authorization predicate, ethical-wall denial, and a
@@ -77,14 +77,14 @@ codebase facts verified file:line on `main` (`d5fe6c2f`).
    Zod `inputSchema` from `@lexon/contracts`; `execute(input, {…, tenant})` runs **inside the
    step commit transaction** after the decision (`tool-executor.ts:160-175`) — structural
    revalidation point. Structural enforcement: `tool.pauseKind !== null &&
-   operation.decision !== 'approve'` refuses execution (`tool-executor.ts:160-161`).
+operation.decision !== 'approve'` refuses execution (`tool-executor.ts:160-161`).
 6. **Pre-pause validation is schema-only today**: `prepareOperationProposals`
    (`step-executor.ts:2492-2560`) is synchronous and pure — closed-world tool check, input
    size cap, `inputSchema.safeParse`. No resource-level validation exists pre-pause; the brief
    mandates it (settlement S1 below).
 7. **Decision path** (`approval.service.ts`): idempotent CAS decide by `snapshotHash`;
    reauthorization recomputed at decision time (`authorization.authorize(tx, facts, …,
-   'decision')`, lines 219-231); audit append; run transitions back to `running`; resume job
+'decision')`, lines 219-231); audit append; run transitions back to `running`; resume job
    through the outbox; SSE publish of status + operation-status. Access-loss settle paths
    already exist (`accessLossDecide`, `rejectApprovalForAccessLoss`) and apply unchanged.
 8. **Capability policy** (`identity-access/run-capability-policy.ts`): a pure function over
@@ -94,7 +94,7 @@ codebase facts verified file:line on `main` (`d5fe6c2f`).
    gate already encodes ethical-wall denial (`ownerDenied`) and role standing
    (`ownerProjectRole`) — the fact-collection mechanism F9 extends (settlement S2).
 9. **Context providers** (`run-contracts.ts:60-72`): `collect({actor, runId, input, budget})
-   → ContextPiece[]`; providers are selected purely by the profile's `contextBudgets` keys
+→ ContextPiece[]`; providers are selected purely by the profile's `contextBudgets` keys
    (zero engine branches — `chat-profiles.ts` F6 §9 comment). Template:
    `project-context.ts` — budget-equality self-check, query through `withTenant` under the
    initiator's claims (RLS does tenant isolation), byte-budgeted shrink. Fencing:
@@ -115,11 +115,11 @@ owner sees differently is a STOP (a) correction.
 
 ### S1 — Pre-pause resource validation: extend the tool contract with `validateProposal`
 
-The brief mandates server validation *before creating the approval request*: `targetItemId`
+The brief mandates server validation _before creating the approval request_: `targetItemId`
 must exist in the scope for `update`, cap overflow rejected, disallowed scope rejected.
 
 - **(a) Generic optional async hook on the tool contract** — `validateProposal(args, context)
-  → { ok: true, enrichedArgs } | { ok: false, refusal }`, invoked inside the step transaction
+→ { ok: true, enrichedArgs } | { ok: false, refusal }`, invoked inside the step transaction
   during proposal preparation; failures become stored refusal operations exactly like the
   existing `one_decision_at_a_time` refusals (the model reads the refusal and relays it; no
   panel ever appears).
@@ -139,7 +139,7 @@ The brief requires the capability policy to advertise memory proposing only when
 eligible target scope is enabled and writable, with scope restrictions per surface. Two
 structural facts shape the settlement: capabilities are binary strings, and the tool
 advertisement check (`prepareOperationProposals`, `step-executor.ts:2507-2510`) requires
-*every* capability a tool lists — all-or-nothing. Splitting scope into two capabilities
+_every_ capability a tool lists — all-or-nothing. Splitting scope into two capabilities
 (`memory.propose.user` / `memory.propose.project`) therefore cannot work: an actor eligible
 for exactly one scope would lose the tool entirely.
 
@@ -157,14 +157,14 @@ RLS-invisibility exactly like the existing owner-standing facts. `RunActorFacts`
 out of the returned capabilities unless the matrix yields at least one eligible writable
 scope. The fact collector computes the full audience matrix fresh per phase:
 
-| Surface | user scope | project scope |
-|---|---|---|
-| Private standalone chat | eligible (if personal memory on) | — |
-| Shared standalone chat (active read-only share) | — | — |
-| Personal-workspace matter, zero other members | eligible if on | eligible if on |
-| Team matter, owner/editor | — | eligible if on |
-| Team matter, viewer | — | — |
-| Either scope toggled off | ineligible | ineligible |
+| Surface                                         | user scope                       | project scope  |
+| ----------------------------------------------- | -------------------------------- | -------------- |
+| Private standalone chat                         | eligible (if personal memory on) | —              |
+| Shared standalone chat (active read-only share) | —                                | —              |
+| Personal-workspace matter, zero other members   | eligible if on                   | eligible if on |
+| Team matter, owner/editor                       | —                                | eligible if on |
+| Team matter, viewer                             | —                                | —              |
+| Either scope toggled off                        | ineligible                       | ineligible     |
 
 The **scope dimension** is then enforced server-side twice, independent of advertisement:
 `validateProposal` (S1) hard-rejects a disallowed scope pre-pause with a relayable refusal,
@@ -198,7 +198,7 @@ The approval card must show scope label (incl. matter name), operation, proposed
 previous content for updates, and optional reason. The model supplies only
 `scope/operation/content/targetItemId/reason`. **Settlement:** the `validateProposal` hook
 (S1) enriches the stored args with a server-resolved `display` object — matter name or
-"Personal memory", and for updates the current content of the target item — *before* hashing,
+"Personal memory", and for updates the current content of the target item — _before_ hashing,
 so the panel renders exactly what the user will approve and the snapshot hash covers it. At
 execute time the server re-validates existence/authorization/cap/enabled inside the
 transaction but **applies the approved content unconditionally** — the user endorsed the new
@@ -276,18 +276,18 @@ established harness.
 
 ### 4.1 `app.memory_items`
 
-| column | type | notes |
-|---|---|---|
-| `org_id` | uuid not null | tenant key, RLS |
-| `id` | uuid not null default gen_random_uuid() | pk (org_id, id) following tenant-table precedent |
-| `scope` | text not null | `'user' \| 'project'` CHECK |
-| `user_id` | uuid null | set iff scope=user |
-| `project_id` | uuid null | set iff scope=project |
-| `content` | text not null | CHECK char_length 1–500 after trim; control-char rejection enforced app-layer AND by CHECK (`content !~ '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'`) |
-| `source` | text not null | `'manual' \| 'ai_proposed'` |
-| `source_chat_id` | uuid null | set for ai_proposed |
-| `created_by` / `updated_by` | uuid not null | actor ids |
-| `created_at` / `updated_at` | timestamptz not null default now() | updated_at maintained app-layer |
+| column                      | type                                    | notes                                                                                                                                        |
+| --------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `org_id`                    | uuid not null                           | tenant key, RLS                                                                                                                              |
+| `id`                        | uuid not null default gen_random_uuid() | pk (org_id, id) following tenant-table precedent                                                                                             |
+| `scope`                     | text not null                           | `'user' \| 'project'` CHECK                                                                                                                  |
+| `user_id`                   | uuid null                               | set iff scope=user                                                                                                                           |
+| `project_id`                | uuid null                               | set iff scope=project                                                                                                                        |
+| `content`                   | text not null                           | CHECK char_length 1–500 after trim; control-char rejection enforced app-layer AND by CHECK (`content !~ '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'`) |
+| `source`                    | text not null                           | `'manual' \| 'ai_proposed'`                                                                                                                  |
+| `source_chat_id`            | uuid null                               | set for ai_proposed                                                                                                                          |
+| `created_by` / `updated_by` | uuid not null                           | actor ids                                                                                                                                    |
+| `created_at` / `updated_at` | timestamptz not null default now()      | updated_at maintained app-layer                                                                                                              |
 
 CHECK: `(scope='user' AND user_id IS NOT NULL AND project_id IS NULL) OR
 (scope='project' AND project_id IS NOT NULL AND user_id IS NULL)`.
@@ -304,7 +304,7 @@ enabled** (default true) — no backfill; first toggle writes the row.
 ### 4.3 RLS policies (fail-closed, `NULLIF` form)
 
 - user-scope: `org_id = <current_org> AND user_id = NULLIF(current_setting('app.user_id',
-  true), '')::uuid` for ALL operations — no role escape, strictly private.
+true), '')::uuid` for ALL operations — no role escape, strictly private.
 - project-scope: org match AND active membership AND matter membership AND NOT
   deny-listed — the policies reuse the existing security-definer helpers
   (`ops.lexon_project_access`, `ops.lexon_org_member`, `ops.lexon_project_denied`, 0043)
