@@ -23,6 +23,24 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### T9 + STOP (d) — capture adjudication COMPLETE 2026-12-10
+
+- T9 PR #254 merged at `f649cb83`: browser e2e — settings CRUD/persistence/
+  cross-org isolation, matter role matrix on a real 5-user org, real
+  propose→approve→recall loop incl. expiry sweep; 5/5 × 7 consecutive
+  determinism runs; recall proven through system-role-only token scanning.
+- STOP (d) report filed + reviewer notified. Capture run 48655237265:
+  70/70 pendings captured exactly, single-pass zero flake adjudications.
+- **Owner rulings (binding):** all 70 pendings APPROVED round 1. Fidelity
+  notes accepted as shipped: (1) wire-derived provenance labels; (2) server
+  "Matter memory: " scope prefix; (3) real shell matter-chip chrome; (4)
+  MemoryOffNote copy; (5) access-loss decision-record copy — logged as
+  post-F9 cross-tool hardening (shared with rename/ask_user).
+- Governed promotion executed: 70 pixel-locked ids promoted (shard-artifact
+  selection from run 48655237265, source sha e6dd3b0b), amendment 14 recorded
+  in approval.json; index now 0 pending / 708 approved images / 4 planned
+  (library-upload-collision carryover family).
+
 ### T4b + T7 + T8 + STOP (c) — backend/evals gate COMPLETE 2026-12-10
 
 - T4b PR #251 merged at `29d754c8`: memory context providers (8192-byte exact
