@@ -132,3 +132,14 @@ Brief: `docs/briefs/F8-retrieval-citations.md` (#224).
 - CI noise adjudications: shard-2 cancellation (infrastructure, rerun exposed real bug below), OCR popover CI failure was the remount race — real bug, fixed, not adjudicated.
 - Verification: CI run 48402361455 success all lanes; full frontend sweep 1187/1187; retrieval spec 3 consecutive green runs locally.
 - Caveats: OCR fixture remains manually-marked text PDF (not true image-only scan); streamed progressive data-citation frames omit document metadata (transient, covered by post-reconcile enrichment — possible follow-up hardening noted).
+
+## STOP (d) — capture-sheet adjudication APPROVED (owner ruling 2026-12-10)
+
+Owner inspected the 9 F8 contact sheets directly; package `/tmp/lexon-f8/capture-assembly/` (68 sheets, INVENTORY.md, adjudication-aid.md, 272/272 captures).
+
+- **(a) 8 of 9 r22 citation/search/composer states APPROVED as designed** — with PR #239's mobile popover clearance + zero-coverage pluralization fixes applying in the recapture.
+- **(b) Paperclip permanence APPROVED** — permanent composer fixture across all contexts; all 236 composer-bearing re-captures APPROVED.
+- **(c) document-viewer-citation-jump: Option (i) approved** — mix-blend-mode multiply constant fill + prototype box-shadow ring keyframes, opacity keyframes removed, cited text 100% legible at rest; plus PR #237 multi-page fixture (page ≥2 jump). Defect originally surfaced by honest capture evidence: opaque overlay resting at opacity 1 hid the cited passage for every user (pdf-viewer.tsx:497-509, globals.css lexon-citeflash).
+- **(d) library-upload-collision KEPT as planned** for a follow-up slice (remains in index `planned`).
+- **(e) All 4 addendum fidelity-scrutiny items ACCEPTED**: chat-tool-activity layout shift, chat-question-answered spacing, chat-composer-document-selected empty-new-chat context, user-menu-open/mobile-sheet-open sidebar sections.
+- Supplementary approvals since the package: PR #238 axe/stepper race eliminated (harness); PR #239 defect fixes.
