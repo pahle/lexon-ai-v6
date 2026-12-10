@@ -44,6 +44,72 @@ const recentChats = async (page: Page) => {
   await installRunStreamFixture(page);
 };
 
+const prototypeMemoryItems = [
+  {
+    id: '00000000-0000-4000-8000-000000000201',
+    scope: 'user' as const,
+    projectId: null,
+    content: 'Prefer concise answers with Indonesian legal terms in italics.',
+    source: 'manual' as const,
+    sourceChatId: null,
+    createdAt: '2026-11-12T04:00:00.000Z',
+    updatedAt: '2026-11-12T04:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000202',
+    scope: 'user' as const,
+    projectId: null,
+    content: 'For litigation matters, always check the filing deadline first.',
+    source: 'ai_proposed' as const,
+    sourceChatId: chatId,
+    createdAt: '2026-11-13T04:00:00.000Z',
+    updatedAt: '2026-11-13T04:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000203',
+    scope: 'user' as const,
+    projectId: null,
+    content:
+      'Do not treat templates as binding precedent without checking the issuer and date.',
+    source: 'manual' as const,
+    sourceChatId: null,
+    createdAt: '2026-11-04T04:00:00.000Z',
+    updatedAt: '2026-11-04T04:00:00.000Z',
+  },
+];
+
+/** Serves the r23 personal-memory fixture at the prototype clock. */
+async function installPrototypeMemory(page: Page) {
+  let enabled = true;
+  let items = prototypeMemoryItems;
+  const matcher = (url: URL) => url.pathname === '/api/memory/personal';
+  const handler = async (route: import('@playwright/test').Route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        enabled,
+        items,
+        count: items.length,
+        limit: 100,
+      }),
+    });
+  };
+  await page.route(matcher, handler);
+  return {
+    setEnabled(next: boolean) {
+      enabled = next;
+    },
+    setItems(next: typeof prototypeMemoryItems) {
+      items = next;
+    },
+    async remove() {
+      await page.unroute(matcher, handler);
+    },
+  };
+}
+
 test.beforeEach(({ page }) => hideDevOverlayOnLoad(page));
 
 test('chats empty and loading lists', async ({ page, playwright }) => {
@@ -72,7 +138,7 @@ test('chats empty and loading lists', async ({ page, playwright }) => {
 });
 
 test('Settings sections for the team owner', async ({ page, playwright }) => {
-  test.setTimeout(230_000);
+  test.setTimeout(430_000);
   const env = await startTeamChatStates(page, playwright);
   const { teamId } = env;
   const thread = `${env.stack.frontendUrl}/chats/${chatId}`;
@@ -237,6 +303,124 @@ test('Settings sections for the team owner', async ({ page, playwright }) => {
     );
   } finally {
     await sessions.remove();
+  }
+  const memory = await installPrototypeMemory(page);
+  try {
+    const populatedMemory = settingsHooks('Memory', (p) =>
+      p
+        .getByRole('dialog', { name: 'Settings' })
+        .getByText('Syarat sah perjanjian (Pasal 1320)', { exact: true }),
+    );
+    await captureBrandViews(page, 'settings-memory-populated', populatedMemory);
+
+    memory.setItems([]);
+    try {
+      await captureBrandViews(
+        page,
+        'settings-memory-empty',
+        settingsHooks('Memory', (p) =>
+          p.getByText('No personal memories yet', { exact: true }),
+        ),
+      );
+    } finally {
+      memory.setItems(prototypeMemoryItems);
+    }
+
+    memory.setEnabled(false);
+    try {
+      await captureBrandViews(
+        page,
+        'settings-memory-disabled',
+        settingsHooks('Memory', (p) =>
+          p.getByText('Personal memory is off.', { exact: false }),
+        ),
+      );
+    } finally {
+      memory.setEnabled(true);
+    }
+
+    const editMemory = settingsHooks('Memory', (p) =>
+      p
+        .getByRole('dialog', { name: 'Settings' })
+        .getByText('Syarat sah perjanjian (Pasal 1320)', { exact: true }),
+    );
+    await captureBrandViews(page, 'settings-memory-edit', {
+      open: async (viewport) => {
+        await editMemory.open(viewport);
+        const dialog = page.getByRole('dialog', { name: 'Settings' });
+        await dialog
+          .getByRole('button', { name: 'Edit memory' })
+          .first()
+          .click();
+        const editor = dialog.getByRole('textbox', { name: 'Edit memory' });
+        await expect(editor).toHaveValue(prototypeMemoryItems[0]!.content);
+        await expect(
+          dialog.getByText('62 / 500', { exact: true }),
+        ).toBeVisible();
+      },
+      close: editMemory.close,
+      keepFocus: true,
+    });
+
+    const addMemory = settingsHooks('Memory', (p) =>
+      p
+        .getByRole('dialog', { name: 'Settings' })
+        .getByText('Syarat sah perjanjian (Pasal 1320)', { exact: true }),
+    );
+    const addText =
+      'Prefer Indonesian for client-facing summaries unless I ask otherwise.';
+    await captureBrandViews(page, 'settings-memory-add', {
+      open: async (viewport) => {
+        await addMemory.open(viewport);
+        const dialog = page.getByRole('dialog', { name: 'Settings' });
+        await dialog
+          .getByRole('button', { name: 'Add memory', exact: true })
+          .first()
+          .click();
+        const editor = dialog.getByLabel('Add a memory');
+        await editor.fill(addText);
+        await expect(editor).toHaveValue(addText);
+        await expect(
+          dialog.getByText('69 / 500', { exact: true }),
+        ).toBeVisible();
+      },
+      close: addMemory.close,
+      keepFocus: true,
+    });
+
+    const clearMemory = settingsHooks('Memory', (p) =>
+      p
+        .getByRole('dialog', { name: 'Settings' })
+        .getByText('Syarat sah perjanjian (Pasal 1320)', { exact: true }),
+    );
+    await captureBrandViews(page, 'settings-memory-clear-confirm', {
+      open: async (viewport) => {
+        await clearMemory.open(viewport);
+        const dialog = page.getByRole('dialog', { name: 'Settings' });
+        await dialog.getByRole('button', { name: 'Clear all' }).click();
+        const confirm = page.getByRole('alertdialog', {
+          name: 'Clear all personal memories?',
+        });
+        await expect(confirm).toBeVisible();
+        await expect(confirm).toContainText(
+          'This permanently deletes all 3 personal memories.',
+        );
+      },
+      close: async (viewport) => {
+        await page
+          .getByRole('alertdialog', { name: 'Clear all personal memories?' })
+          .getByRole('button', { name: 'Cancel' })
+          .click();
+        await expect(
+          page.getByRole('alertdialog', {
+            name: 'Clear all personal memories?',
+          }),
+        ).toBeHidden();
+        await clearMemory.close(viewport);
+      },
+    });
+  } finally {
+    await memory.remove();
   }
   const members = await installTask9MemberOrderNormalization(page, teamId, [
     team.members[0].email,

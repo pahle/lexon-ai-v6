@@ -35,6 +35,10 @@ import {
   StepCoordinator,
   StepExecutor,
 } from '../../src/modules/chat/index.js';
+import {
+  MemoryMatterContextProvider,
+  MemoryPersonalContextProvider,
+} from '../../src/modules/memory/memory-context.providers.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
@@ -885,6 +889,8 @@ test('pausing, deciding, superseding and expiring each deliver chat.invalidated 
       registry: createProductionRunRegistry([
         new ChatHistoryContextProvider(database),
         new DocumentsContextProvider(database),
+        new MemoryPersonalContextProvider(database),
+        new MemoryMatterContextProvider(database),
       ]),
       gateway,
       streams: app.get(RunStreams),

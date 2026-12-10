@@ -28,6 +28,11 @@ import { OrgMembersController } from '../../modules/projects/org-members.control
 import { OrgProjectsController } from '../../modules/projects/org-projects.controller.js';
 import { projectsApiProviders } from '../../modules/projects/projects.providers.js';
 import {
+  MatterMemoryController,
+  PersonalMemoryController,
+  memoryApiProviders,
+} from '../../modules/memory/index.js';
+import {
   UploadSessionsController,
   LibraryUploadSessionsController,
   UploadSessionsService,
@@ -96,6 +101,7 @@ export class ApiRootModule {
           ? [
               { provide: OrganizationAuthPort, useValue: auth.port },
               ...projectsApiProviders(config),
+              ...memoryApiProviders(),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],
@@ -187,6 +193,8 @@ export class ApiRootModule {
               ProjectsController,
               OrgMembersController,
               OrgProjectsController,
+              PersonalMemoryController,
+              MatterMemoryController,
               ChatSharesController,
               UploadSessionsController,
               LibraryUploadSessionsController,

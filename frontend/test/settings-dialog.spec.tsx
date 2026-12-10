@@ -123,6 +123,7 @@ test.each([
   ['profile', new URLSearchParams('settings=profile'), 'profile'],
   ['appearance', new URLSearchParams('settings=appearance'), 'appearance'],
   ['security', new URLSearchParams('settings=security'), 'security'],
+  ['memory', new URLSearchParams('settings=memory'), 'memory'],
   ['members', new URLSearchParams('settings=members'), 'members'],
   ['invitations', new URLSearchParams('settings=invitations'), 'invitations'],
   ['general', new URLSearchParams('settings=general'), 'general'],

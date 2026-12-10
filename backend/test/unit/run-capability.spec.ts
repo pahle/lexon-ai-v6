@@ -22,6 +22,12 @@ const baseFacts = {
   projectId: null,
   ownerProjectRole: null,
   ownerDenied: false,
+  // F9 S2 memory-gate inputs; the standalone zero-audience default is
+  // overridden per matrix row below.
+  personalMemoryEnabled: true,
+  matterMemoryEnabled: false,
+  activeShareCount: 0,
+  projectMemberCount: 0,
 };
 
 describe('decideRunCapabilities', () => {
@@ -86,6 +92,190 @@ describe('decideRunCapabilities', () => {
     });
 
     expect(decision.capabilities).toEqual(['chat:read']);
+  });
+});
+
+describe('memory.propose capability gate', () => {
+  const projectId = '40000000-0000-4000-8000-000000000101';
+  const memoryCapabilities = ['chat.ask', 'memory.propose'];
+  const privateStandalone = {
+    ...baseFacts,
+    profileId: 'chat',
+    capabilities: memoryCapabilities,
+    projectId: null,
+    ownerProjectRole: null,
+    personalMemoryEnabled: true,
+    matterMemoryEnabled: false,
+    activeShareCount: 0,
+    projectMemberCount: 0,
+  };
+  const personalSoloMatter = {
+    ...privateStandalone,
+    profileId: 'project-chat',
+    organizationKind: 'personal',
+    projectId,
+    ownerProjectRole: 'owner' as const,
+    matterMemoryEnabled: true,
+    projectMemberCount: 1,
+  };
+  const teamMatterOwner = {
+    ...privateStandalone,
+    profileId: 'project-chat',
+    organizationKind: 'team',
+    projectId,
+    ownerProjectRole: 'owner' as const,
+    matterMemoryEnabled: true,
+    projectMemberCount: 2,
+  };
+
+  type PolicyInput = Parameters<typeof decideRunCapabilities>[0];
+  const rows: Array<[string, PolicyInput, boolean, boolean]> = [
+    [
+      'private standalone chat enables the user scope',
+      privateStandalone,
+      true,
+      true,
+    ],
+    [
+      'an actively shared standalone chat enables neither scope',
+      { ...privateStandalone, activeShareCount: 1 },
+      false,
+      true,
+    ],
+    [
+      'two active shares on a standalone chat still enable neither scope',
+      { ...privateStandalone, activeShareCount: 2 },
+      false,
+      true,
+    ],
+    [
+      'a solo personal-workspace matter enables user and project scopes',
+      personalSoloMatter,
+      true,
+      true,
+    ],
+    [
+      'a team matter owner enables the project scope',
+      teamMatterOwner,
+      true,
+      true,
+    ],
+    [
+      'a team matter editor enables the project scope',
+      { ...teamMatterOwner, ownerProjectRole: 'editor' as const },
+      true,
+      true,
+    ],
+    [
+      'a team matter viewer enables neither scope',
+      { ...teamMatterOwner, ownerProjectRole: 'viewer' as const },
+      false,
+      false,
+    ],
+    [
+      'personal memory toggled off removes the standalone user scope',
+      { ...privateStandalone, personalMemoryEnabled: false },
+      false,
+      true,
+    ],
+    [
+      'matter memory toggled off removes the only writable team-matter scope',
+      { ...teamMatterOwner, matterMemoryEnabled: false },
+      false,
+      true,
+    ],
+    [
+      'both scopes toggled off remove a solo personal-workspace matter',
+      {
+        ...personalSoloMatter,
+        personalMemoryEnabled: false,
+        matterMemoryEnabled: false,
+      },
+      false,
+      true,
+    ],
+    [
+      'personal off still leaves the solo matter project scope eligible',
+      { ...personalSoloMatter, personalMemoryEnabled: false },
+      true,
+      true,
+    ],
+    [
+      'matter off still leaves the solo personal-workspace user scope eligible',
+      { ...personalSoloMatter, matterMemoryEnabled: false },
+      true,
+      true,
+    ],
+    [
+      'personal-workspace member count zero fails closed outside the exact solo boundary',
+      {
+        ...personalSoloMatter,
+        matterMemoryEnabled: false,
+        projectMemberCount: 0,
+      },
+      false,
+      true,
+    ],
+    [
+      'personal-workspace member count one stays inside the solo boundary',
+      {
+        ...personalSoloMatter,
+        matterMemoryEnabled: false,
+        projectMemberCount: 1,
+      },
+      true,
+      true,
+    ],
+    [
+      'personal-workspace member count two crosses the personal-memory audience boundary',
+      {
+        ...personalSoloMatter,
+        matterMemoryEnabled: false,
+        projectMemberCount: 2,
+      },
+      false,
+      true,
+    ],
+    [
+      'a one-person team matter still never enables the user scope',
+      {
+        ...teamMatterOwner,
+        matterMemoryEnabled: false,
+        projectMemberCount: 1,
+      },
+      false,
+      true,
+    ],
+    [
+      'a zero-resource run outside the chat surfaces enables no memory scope',
+      {
+        ...privateStandalone,
+        profileId: 'executor-test-profile',
+      },
+      false,
+      true,
+    ],
+  ];
+
+  for (const [name, facts, memoryExpected, allowedExpected] of rows) {
+    test(name, () => {
+      const decision = decideRunCapabilities(facts);
+      expect(decision.allowed).toBe(allowedExpected);
+      expect(decision.capabilities.includes('memory.propose')).toBe(
+        memoryExpected,
+      );
+    });
+  }
+
+  test('leaves the capability list untouched when memory.propose is not requested', () => {
+    const capabilities = ['chat.ask', 'documents.retrieve'];
+    const decision = decideRunCapabilities({
+      ...privateStandalone,
+      activeShareCount: 1,
+      capabilities,
+    });
+
+    expect(decision.capabilities).toEqual(capabilities);
   });
 });
 

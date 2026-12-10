@@ -95,6 +95,10 @@ export class RunAuthorizationService {
       projectId: actorFacts.projectId,
       ownerProjectRole: actorFacts.ownerProjectRole,
       ownerDenied: actorFacts.ownerDenied,
+      personalMemoryEnabled: actorFacts.personalMemoryEnabled,
+      matterMemoryEnabled: actorFacts.matterMemoryEnabled,
+      activeShareCount: actorFacts.activeShareCount,
+      projectMemberCount: actorFacts.projectMemberCount,
     });
   }
 }

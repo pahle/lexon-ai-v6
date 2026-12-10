@@ -75,6 +75,7 @@ export const E2E_SHARD_PLAN = [
       e2e('documents'),
       e2e('library'),
       e2e('retrieval-citations'),
+      e2e('memory'),
     ],
   },
   {

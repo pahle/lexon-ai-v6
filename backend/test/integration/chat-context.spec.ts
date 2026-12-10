@@ -13,6 +13,10 @@ import { createAiHarness } from '../setup/ai-harness.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
 import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
+import {
+  MemoryMatterContextProvider,
+  MemoryPersonalContextProvider,
+} from '../../src/modules/memory/memory-context.providers.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -363,6 +367,8 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
         contexts: [
           contextProvider!,
           new DocumentsContextProvider(fixture.database),
+          new MemoryPersonalContextProvider(fixture.database),
+          new MemoryMatterContextProvider(fixture.database),
         ],
         tools: [],
       },

@@ -19,6 +19,7 @@ import {
   type DocumentChunkRead,
   type DocumentRetrievalMatch,
 } from '../documents/index.js';
+import { proposeMemoryTool } from '../memory/index.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,
@@ -329,4 +330,5 @@ export const CHAT_TOOLS: readonly ToolDefinition[] = Object.freeze([
   searchDocumentsTool,
   readChunkTool,
   renameChatTool,
+  proposeMemoryTool,
 ]);

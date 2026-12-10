@@ -20,7 +20,9 @@ import type {
   ProjectDetail,
 } from '@/lib/matters-api';
 import { createDocumentsClient, type DocumentsApi } from '@/lib/documents-api';
+import { createMemoryClient, type MemoryApi } from '@/lib/memory-api';
 import { DocumentsCard } from '@/components/matters/documents/documents-card';
+import { MatterMemoryCard } from '@/components/memory/matter-memory-card';
 import {
   ConfirmDialog,
   DataStates,
@@ -83,6 +85,7 @@ export function MatterPage({
   projectId,
   chatClient,
   documentsClient: documentsClientProp,
+  memoryClient: memoryClientProp,
   orgRole,
   teamWorkspace = true,
   initialFolderId,
@@ -92,6 +95,7 @@ export function MatterPage({
   projectId: string;
   chatClient?: ChatApi;
   documentsClient?: DocumentsApi;
+  memoryClient?: MemoryApi;
   orgRole?: OrgRole;
   teamWorkspace?: boolean;
   initialFolderId?: string | undefined;
@@ -100,6 +104,10 @@ export function MatterPage({
   const documentsClient = useMemo(
     () => documentsClientProp ?? createDocumentsClient({ baseUrl: '/api' }),
     [documentsClientProp],
+  );
+  const memoryClient = useMemo(
+    () => memoryClientProp ?? createMemoryClient({ baseUrl: '/api' }),
+    [memoryClientProp],
   );
   const queryClient = useQueryClient();
   const [membersOpen, setMembersOpen] = useState(false);
@@ -281,12 +289,18 @@ export function MatterPage({
             </p>
           )}
         </DataTableCard>
-        <InstructionsCard
-          client={client}
-          detail={detail}
-          onSaved={invalidateProject}
-          className="order-1 md:order-2"
-        />
+        <div className="order-1 flex flex-col gap-4 md:order-2 md:gap-5">
+          <MatterMemoryCard
+            client={memoryClient}
+            scope={scope}
+            projectId={projectId}
+          />
+          <InstructionsCard
+            client={client}
+            detail={detail}
+            onSaved={invalidateProject}
+          />
+        </div>
       </div>
       <DocumentsCard
         client={documentsClient}

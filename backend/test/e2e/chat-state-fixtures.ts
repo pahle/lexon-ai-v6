@@ -210,6 +210,8 @@ export function chatTree(state: string): ChatDetail {
       ],
       viewedLeafId: assistantMessageId,
       access: 'owner',
+      ...(f5.projectId !== undefined ? { projectId: f5.projectId } : {}),
+      ...(f5.projectName !== undefined ? { projectName: f5.projectName } : {}),
       createdAt: timestamp,
       updatedAt: timestamp,
     });
@@ -235,6 +237,11 @@ export function chatTree(state: string): ChatDetail {
 export const deadlineOperationId = '00000000-0000-4000-8000-000000000201';
 export const askOperationId = '00000000-0000-4000-8000-000000000202';
 export const renameOperationId = '00000000-0000-4000-8000-000000000203';
+export const memoryOperationId = '00000000-0000-4000-8000-000000000204';
+// F9 r23 memory fixture entities keep their own id series so they can never
+// collide with the chat (01xx), operation (02xx), or matter/user fixtures.
+export const memoryTargetItemId = '00000000-0000-4000-8000-000000000401';
+export const memoryMatterId = '00000000-0000-4000-8000-000000000402';
 // The prototype's expiry line reads "Expires 24 Nov 2026, 10:42" (WIB).
 export const operationExpiresAt = '2026-11-24T03:42:00.000Z';
 const operationDecidedAt = '2026-11-14T03:42:00.000Z';
@@ -475,6 +482,48 @@ const renameOperation = (status: OperationStatus, output?: unknown) =>
     ...(output !== undefined ? { output } : {}),
   });
 
+// F9 r23: the propose_memory fixture args mirror the real T4b server-enriched
+// shape — the model's core input plus the nested `display` object the
+// validateProposal hook stamps into the hash-bound args (spec S4): the scope
+// label (including the "Matter memory: " prefix the server writes) and, for
+// updates, the struck previous content. The memory content itself is the
+// prototype's synthetic fixture text, never real client data.
+export const memoryAddInput = {
+  scope: 'user',
+  operation: 'add',
+  content: 'Prefer concise answers with Indonesian legal terms in italics.',
+  reason: 'You asked Lexon to remember this preference.',
+  display: { scopeLabel: 'Personal memory' },
+};
+export const memoryUpdateInput = {
+  scope: 'project',
+  operation: 'update',
+  content:
+    'The client wants exposure analysis separated into liability, evidence, and recovery.',
+  targetItemId: memoryTargetItemId,
+  projectId: memoryMatterId,
+  reason: 'The client confirmed the extra recovery section.',
+  display: {
+    scopeLabel: 'Matter memory: PT Sinar Abadi — wanprestasi',
+    previousContent:
+      'The client wants exposure analysis separated into liability and evidence.',
+  },
+};
+const memoryOperation = (
+  status: OperationStatus,
+  input: Record<string, unknown>,
+  output?: unknown,
+) =>
+  f5Operation({
+    operationId: memoryOperationId,
+    kind: 'approval',
+    toolName: 'propose_memory',
+    approvalRequired: true,
+    status,
+    input,
+    ...(output !== undefined ? { output } : {}),
+  });
+
 export type F5State = {
   /** The chat title (the approved rename keeps the new title). */
   readonly title: string;
@@ -487,6 +536,9 @@ export type F5State = {
   readonly operations: readonly ChatOperationSnapshot[];
   /** The Recent/Chats rows show the "Waiting for you" markers. */
   readonly waiting?: boolean;
+  /** Project-bound chats carry the matter chip in the shell header (r18). */
+  readonly projectId?: string;
+  readonly projectName?: string;
 };
 
 // The paused/running states resume the snapshot stream; their keys are the
@@ -616,6 +668,29 @@ export const f5States: Record<string, F5State> = {
     status: 'completed',
     reasoningDurationMs: 2_000,
     operations: [renameOperation('expired', { expired: 'approval' })],
+  },
+  // F9 r23 memory approval states. The add variant is a standalone private
+  // chat (the prototype's default shell); the update variant is bound to the
+  // PT Sinar Abadi matter, so the tree carries the project chip fields.
+  'memory-approval-add': {
+    title: 'Remember concise legal answers',
+    user: 'Please remember that I prefer concise answers with Indonesian legal terms in italics.',
+    text: 'I can save that as a personal memory for future private chats.',
+    status: 'awaiting_approval',
+    reasoningDurationMs: 2_000,
+    operations: [memoryOperation('awaiting_approval', memoryAddInput)],
+    waiting: true,
+  },
+  'memory-approval-update': {
+    title: 'Seller warranties — Perjanjian Jual Beli Tanah',
+    user: 'Please update the matter memory: recovery should be part of the exposure analysis.',
+    text: 'I can update the existing matter memory for everyone in this matter.',
+    status: 'awaiting_approval',
+    reasoningDurationMs: 2_000,
+    operations: [memoryOperation('awaiting_approval', memoryUpdateInput)],
+    waiting: true,
+    projectId: memoryMatterId,
+    projectName: 'PT Sinar Abadi — wanprestasi',
   },
 };
 
@@ -880,6 +955,8 @@ export function validateFixtures() {
     'question-multi',
     'question-nda',
     'approval-pending',
+    'memory-approval-add',
+    'memory-approval-update',
   ])
     f5RunFrames(state);
 }
@@ -951,6 +1028,8 @@ export async function installRunStreamFixture(page: Page) {
     'question-multi': f5RunFrames('question-multi'),
     'question-nda': f5RunFrames('question-nda'),
     'approval-pending': f5RunFrames('approval-pending'),
+    'memory-approval-add': f5RunFrames('memory-approval-add'),
+    'memory-approval-update': f5RunFrames('memory-approval-update'),
   };
   await page.addInitScript(
     ({

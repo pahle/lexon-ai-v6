@@ -23,6 +23,7 @@ it('keeps production engine registries limited to approved product profiles', ()
     'search_documents',
     'read_chunk',
     'rename_chat',
+    'propose_memory',
   ]);
 });
 

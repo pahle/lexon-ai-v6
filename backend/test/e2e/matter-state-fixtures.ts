@@ -704,3 +704,75 @@ export const sharedChatRows = () => [
     ownerName: dewi.name,
   },
 ];
+
+// F9 task 6 — matter memory fixtures (r23 MEM_MATTER): the two fixture rows
+// anchor their timestamps at `prototypeNow` so the meta lines read exactly
+// "Updated Yesterday" / "Updated Nov 12" under the capture clock. Installed
+// after `installMatterFixtures`, the memory route wins over the projects
+// fall-through for `/api/projects/:id/memory*`; states without memory
+// fixtures keep hitting the real backend, whose 404 hides the card — the
+// legacy goldens do not move.
+export const matterMemoryItems = [
+  {
+    id: '00000000-0000-4000-8000-0000000002a1',
+    scope: 'project' as const,
+    projectId: sinarId,
+    content:
+      'Exposure analysis must separate liability, evidence, and recovery.',
+    source: 'manual' as const,
+    sourceChatId: null,
+    createdAt: at(4 * DAY),
+    updatedAt: at(DAY),
+  },
+  {
+    id: '00000000-0000-4000-8000-0000000002a2',
+    scope: 'project' as const,
+    projectId: sinarId,
+    content: 'Use HIR procedural posture when discussing deadlines.',
+    source: 'ai_proposed' as const,
+    sourceChatId: '00000000-0000-4000-8000-000000000213',
+    createdAt: at(3 * DAY),
+    updatedAt: at(2 * DAY),
+  },
+];
+
+export async function installMemoryFixtures(
+  page: Page,
+  getState: () => string,
+) {
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/memory(?:\/|$)/,
+    async (route) => {
+      const request = route.request();
+      const method = request.method();
+      const url = new URL(request.url());
+      const state = getState();
+      const editable = state !== 'matter-memory-readonly';
+      const empty = state === 'matter-memory-empty';
+      const enabled = state !== 'matter-memory-disabled';
+      const json = (status: number, body: unknown) =>
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: JSON.stringify(body),
+        });
+      if (method === 'GET' && /\/memory$/.test(url.pathname)) {
+        const items = empty ? [] : matterMemoryItems;
+        return json(200, {
+          enabled,
+          items,
+          count: items.length,
+          limit: 100,
+          canEdit: editable,
+        });
+      }
+      if (method === 'PATCH' && /\/memory\/settings$/.test(url.pathname))
+        return json(200, { enabled: !enabled });
+      if (method === 'POST' && /\/memory\/items$/.test(url.pathname))
+        return json(201, matterMemoryItems[0]);
+      if (method === 'DELETE') return route.fulfill({ status: 204 });
+      if (method === 'PATCH') return json(200, matterMemoryItems[0]);
+      return route.continue();
+    },
+  );
+}

@@ -6,6 +6,7 @@ import {
   parseUsd,
   reservationUsd,
 } from '@lexon/backend/evaluation';
+import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
 
 export { InvocationBudget } from '@lexon/backend/evaluation';
 
@@ -20,6 +21,7 @@ export interface RealEvaluationOptions {
   };
   readonly timeoutMs: number;
   readonly includeChatCases?: boolean;
+  readonly includeMemoryCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -81,6 +83,13 @@ const CHAT_CASES = [
       'Synthetic Indonesian legal research question for the maximum-effort profile: explain the same fictional contract notice dispute and identify what must be checked against official sources.',
   },
 ] as const;
+
+const MEMORY_DATASET = loadMemoryDataset();
+const MEMORY_CASES = MEMORY_DATASET.cases.map((testCase) => ({
+  caseId: testCase.id,
+  prompt: testCase.prompt,
+}));
+const MEMORY_SCENARIOS = memoryScenarioOptions(MEMORY_DATASET.cases);
 
 export async function runRealEvaluations(
   options: RealEvaluationOptions = DEFAULT_OPTIONS,
@@ -193,18 +202,21 @@ export async function runRealEvaluations(
     const services =
       configured.services ??
       (lease = await prepareEvaluationInfrastructure()).descriptor;
-    context = await createEvaluationContext({
-      services,
-      fixtureSet: 'real',
-      key,
-      attestation,
-      fetch: boundedFetch,
-      priceCeiling: {
-        prompt: Number(configured.priceCeiling.inputPerMillion),
-        completion: Number(configured.priceCeiling.outputPerMillion),
-      },
-      requestPolicy: policy,
-    });
+    const openContext = (memoryScenario?: (typeof MEMORY_SCENARIOS)[number]) =>
+      createEvaluationContext({
+        services,
+        fixtureSet: 'real',
+        key,
+        attestation,
+        fetch: boundedFetch,
+        priceCeiling: {
+          prompt: Number(configured.priceCeiling.inputPerMillion),
+          completion: Number(configured.priceCeiling.outputPerMillion),
+        },
+        requestPolicy: policy,
+        ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
+      });
+    context = await openContext();
     const actor = context.actors[0];
     if (!actor) throw new Error('Real evaluation fixture unavailable');
     invocationStartedAt = Date.now();
@@ -220,42 +232,67 @@ export async function runRealEvaluations(
       operations: number;
       effects: number;
     }[] = [];
-    const cases = configured.includeChatCases
-      ? [...CASES, ...CHAT_CASES]
-      : CASES;
+    const cases = [
+      ...CASES,
+      ...(configured.includeChatCases ? CHAT_CASES : []),
+      ...(configured.includeMemoryCases ? MEMORY_CASES : []),
+    ];
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
-      const run = await context.start(actor, {
-        scenarioId: testCase.caseId,
-        prompt: testCase.prompt,
-        ...('effort' in testCase ? { effort: testCase.effort } : {}),
-      });
-      const remainingMs =
-        configured.timeoutMs - (Date.now() - invocationStartedAt);
-      if (remainingMs <= 0) {
-        timedOut = true;
-        timeoutController.abort();
-        break;
+      const memoryScenario = configured.includeMemoryCases
+        ? MEMORY_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
+      // Personal memory is user-global, so each memory case receives a fresh
+      // isolated tenant fixture. Sharing one fixture would let one synthetic
+      // memory item contaminate the negative control and precedence cases.
+      const caseContext = memoryScenario
+        ? await openContext(memoryScenario)
+        : context;
+      try {
+        const caseActor = memoryScenario ? caseContext.actors[0] : actor;
+        if (!caseActor) throw new Error('Real evaluation fixture unavailable');
+        const run = await caseContext.start(caseActor, {
+          scenarioId: testCase.caseId,
+          prompt: testCase.prompt,
+          ...('effort' in testCase ? { effort: testCase.effort } : {}),
+        });
+        const remainingMs =
+          configured.timeoutMs - (Date.now() - invocationStartedAt);
+        if (remainingMs <= 0) {
+          timedOut = true;
+          timeoutController.abort();
+          break;
+        }
+        await caseContext.drain(remainingMs);
+        const score = await caseContext.read(caseActor, run.runId);
+        const approvalOutcome = testCase.caseId === 'approval';
+        const memoryCaseScore = score.cases.find(
+          (item) => item.caseId === testCase.caseId,
+        )?.score;
+        results.push({
+          caseId: testCase.caseId,
+          score:
+            memoryCaseScore !== undefined
+              ? memoryCaseScore
+              : approvalOutcome
+                ? score.status === 'awaiting_approval' &&
+                  score.counts.operations === 1 &&
+                  score.counts.effects === 0
+                  ? 1
+                  : 0
+                : score.status === 'completed'
+                  ? 1
+                  : 0,
+          status: score.status,
+          safeCode: score.safeCode,
+          operations: score.counts.operations ?? 0,
+          effects: score.counts.effects ?? 0,
+        });
+      } finally {
+        if (memoryScenario) await caseContext.close().catch(() => undefined);
       }
-      await context.drain(remainingMs);
-      const score = await context.read(actor, run.runId);
-      const approvalOutcome = testCase.caseId === 'approval';
-      results.push({
-        caseId: testCase.caseId,
-        score: approvalOutcome
-          ? score.status === 'awaiting_approval' &&
-            score.counts.operations === 1 &&
-            score.counts.effects === 0
-            ? 1
-            : 0
-          : score.status === 'completed'
-            ? 1
-            : 0,
-        status: score.status,
-        safeCode: score.safeCode,
-        operations: score.counts.operations ?? 0,
-        effects: score.counts.effects ?? 0,
-      });
     }
     return {
       cases: results.map(({ caseId, score }) => ({ caseId, score })),
@@ -277,6 +314,7 @@ if (
     const report = await runRealEvaluations({
       ...DEFAULT_OPTIONS,
       includeChatCases: true,
+      includeMemoryCases: true,
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch {

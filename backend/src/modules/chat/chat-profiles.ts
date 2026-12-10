@@ -1,4 +1,9 @@
 import type { RunProfile } from './run-contracts.js';
+import {
+  MEMORY_CONTEXT_BUDGET_BYTES,
+  MEMORY_MATTER_CONTEXT_ID,
+  MEMORY_PERSONAL_CONTEXT_ID,
+} from '../memory/index.js';
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
 
@@ -6,6 +11,11 @@ const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
 export const PROJECT_CONTEXT_ID = 'project';
 export const DOCUMENTS_CONTEXT_ID = 'documents';
+export {
+  MEMORY_CONTEXT_BUDGET_BYTES,
+  MEMORY_MATTER_CONTEXT_ID,
+  MEMORY_PERSONAL_CONTEXT_ID,
+} from '../memory/index.js';
 const DOCUMENTS_CONTEXT_BUDGET = 65_536;
 const PROJECT_CONTEXT_BUDGET = 2_000;
 
@@ -24,12 +34,14 @@ export const CHAT_PROFILES = Object.freeze({
     contextBudgets: {
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+      [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
       'chat.deadline',
       'chat.rename',
       'documents.retrieve',
+      'memory.propose',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -59,12 +71,15 @@ export const CHAT_PROFILES = Object.freeze({
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
       [PROJECT_CONTEXT_ID]: PROJECT_CONTEXT_BUDGET,
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+      [MEMORY_MATTER_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
+      [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
       'chat.deadline',
       'chat.rename',
       'documents.retrieve',
+      'memory.propose',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

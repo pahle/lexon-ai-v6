@@ -27,6 +27,10 @@ import {
   DOCUMENTS_CONTEXT_ID,
   RunRegistry,
 } from '../../src/modules/chat/index.js';
+import {
+  MEMORY_MATTER_CONTEXT_ID,
+  MEMORY_PERSONAL_CONTEXT_ID,
+} from '../../src/modules/memory/index.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { startAiTelemetry } from '../../src/infrastructure/telemetry/index.js';
@@ -279,10 +283,15 @@ test('raw provider errors stay out of API logs, live SSE and production OTLP exp
         );
       },
     });
-    const history = app.get(RunRegistry).context(CHAT_HISTORY_CONTEXT_ID);
-    const documents = app.get(RunRegistry).context(DOCUMENTS_CONTEXT_ID);
+    const registry = app.get(RunRegistry);
+    const history = registry.context(CHAT_HISTORY_CONTEXT_ID);
+    const documents = registry.context(DOCUMENTS_CONTEXT_ID);
+    const personalMemory = registry.context(MEMORY_PERSONAL_CONTEXT_ID);
+    const matterMemory = registry.context(MEMORY_MATTER_CONTEXT_ID);
     expect(history).toBeDefined();
     expect(documents).toBeDefined();
+    expect(personalMemory).toBeDefined();
+    expect(matterMemory).toBeDefined();
     worker = await createAiHarness(
       {
         database: fixture.database,
@@ -294,7 +303,7 @@ test('raw provider errors stay out of API logs, live SSE and production OTLP exp
       },
       {
         profiles: [CHAT_PROFILES.chat],
-        contexts: [history!, documents!],
+        contexts: [history!, documents!, personalMemory!, matterMemory!],
         tools: [],
       },
       gateway,

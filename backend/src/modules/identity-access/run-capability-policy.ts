@@ -20,6 +20,11 @@ export interface RunPolicyFacts {
   readonly projectId: string | null;
   readonly ownerProjectRole: 'owner' | 'editor' | 'viewer' | null;
   readonly ownerDenied: boolean;
+  /** F9 S2 memory audience inputs, mirrored from RunActorFacts. */
+  readonly personalMemoryEnabled: boolean;
+  readonly matterMemoryEnabled: boolean;
+  readonly activeShareCount: number;
+  readonly projectMemberCount: number;
 }
 
 export interface CapabilityDecision {
@@ -58,11 +63,36 @@ export function decideRunCapabilities(
   const allowed = eligible && actorIsInitiator && !projectBlocked;
   const mayDecide = allowed && input.phase === 'decision';
 
+  // F9 S2 audience matrix. `memory.propose` is one umbrella capability, so
+  // it survives only when at least one writable scope is eligible. The
+  // scope dimension itself is revalidated by the proposal hook/write path.
+  // `projectId:null` is also the zero-resource shape; because the definer
+  // inputs carry no positive bound-chat bit, the standalone arm is limited to
+  // the interactive `chat` surface rather than treating every resource-less
+  // profile as a private standalone conversation.
+  const standaloneChat = input.projectId === null && input.profileId === 'chat';
+  const personalWorkspaceMatter =
+    input.projectId !== null &&
+    input.organizationKind === 'personal' &&
+    input.projectMemberCount === 1;
+  const userScopeEligible =
+    input.personalMemoryEnabled &&
+    input.activeShareCount === 0 &&
+    (standaloneChat || personalWorkspaceMatter);
+  const projectScopeEligible =
+    input.matterMemoryEnabled &&
+    input.projectId !== null &&
+    (input.ownerProjectRole === 'owner' || input.ownerProjectRole === 'editor');
+  const memoryProposable = userScopeEligible || projectScopeEligible;
+  const capabilities = allowed ? [...new Set(input.capabilities)] : [];
+
   return Object.freeze({
     allowed,
     mayDecide,
     capabilities: Object.freeze(
-      allowed ? [...new Set(input.capabilities)] : [],
+      memoryProposable
+        ? capabilities
+        : capabilities.filter((capability) => capability !== 'memory.propose'),
     ),
   });
 }

@@ -17,6 +17,10 @@ import { IdentitySummarySchema } from '@lexon/contracts';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
 import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
+import {
+  MemoryMatterContextProvider,
+  MemoryPersonalContextProvider,
+} from '../../src/modules/memory/memory-context.providers.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import {
   createRealModelGateway,
@@ -211,6 +215,8 @@ test('executor streams only typed summaries and reload matches measured timing',
       contexts: [
         new ChatHistoryContextProvider(fixture.database),
         new DocumentsContextProvider(fixture.database),
+        new MemoryPersonalContextProvider(fixture.database),
+        new MemoryMatterContextProvider(fixture.database),
       ],
       tools: [],
     },

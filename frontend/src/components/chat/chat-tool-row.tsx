@@ -2,6 +2,7 @@
 
 import { Fragment, useState, type ReactNode } from 'react';
 import {
+  BrainIcon,
   CalendarDaysIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -25,6 +26,7 @@ import {
   deadlineResultFields,
   type DeadlineField,
 } from '@/components/chat/deadline-format';
+import { readMemoryProposal } from '@/components/chat/memory-proposal';
 import { cn } from '@/lib/utils';
 
 /**
@@ -174,7 +176,51 @@ const TOOL_COPY: Record<
     dismissed: 'Answered in chat',
     expired: 'The question expired unanswered',
   },
+  // F9 spec §9 decision-record copy: the approved row reads "Saved to
+  // memory" for adds and updates alike — the user endorsed the new content,
+  // not the diff (S4).
+  propose_memory: {
+    running: 'Saving the memory…',
+    done: 'Saved to memory',
+    failed: 'Couldn’t save the memory',
+    rejected: 'You rejected the memory',
+    dismissed: 'You dismissed the memory proposal',
+    expired: 'Memory proposal expired after 24 hours',
+  },
 };
+
+// Execute-time and pre-pause memory refusals share one user-appropriate copy
+// mapping (F9 task 7): the code explains why nothing was saved, never the
+// internal predicate names.
+const MEMORY_REFUSAL_COPY: Record<string, string> = {
+  memory_target_missing: 'Couldn’t save the memory — the item was deleted',
+  memory_disabled: 'Couldn’t save the memory — memory was turned off',
+  memory_cap_reached: 'Couldn’t save the memory — memory is full',
+  memory_scope_unavailable:
+    'Couldn’t save the memory — sharing or access changed',
+};
+
+/**
+ * The refusal a stored memory result carries, whichever shape it takes: a
+ * pre-pause validateProposal refusal (`{refused: code}` — the proposal never
+ * became a panel) or an execute-time re-validation refusal inside the
+ * approved transaction (`{saved: false, refusal: code}`, stored with the
+ * wire status `completed` because the tool itself ran cleanly).
+ */
+export function memoryRefusalCopy(output: unknown): string | undefined {
+  if (output === null || typeof output !== 'object' || Array.isArray(output))
+    return undefined;
+  const result = output as Record<string, unknown>;
+  const code =
+    typeof result.refusal === 'string'
+      ? result.refusal
+      : typeof result.refused === 'string'
+        ? result.refused
+        : undefined;
+  if (code !== undefined && code in MEMORY_REFUSAL_COPY)
+    return MEMORY_REFUSAL_COPY[code];
+  return undefined;
+}
 
 function toolIcon(toolName: string) {
   switch (toolName) {
@@ -184,6 +230,8 @@ function toolIcon(toolName: string) {
       return PencilLineIcon;
     case 'ask_user':
       return MessageCircleQuestionIcon;
+    case 'propose_memory':
+      return BrainIcon;
     default:
       return WrenchIcon;
   }
@@ -230,6 +278,34 @@ function genericFields(
   }));
 }
 
+/**
+ * The expanded memory record shows the same field list as the approval
+ * card (r23): scope, the struck-update pair, the reason — never the stored
+ * args' internal keys (scope/operation enums, targetItemId, projectId) or
+ * the nested display object. The result payload is a non-sensitive
+ * confirmation (`{saved, scope, operation}`) or a refusal the row label
+ * already explains, so memory rows carry no Result section at all.
+ */
+export function memoryInputFields(
+  input: Record<string, unknown> | undefined,
+): DeadlineField[] {
+  if (!input) return [];
+  const proposal = readMemoryProposal(input);
+  const fields: DeadlineField[] = [];
+  if (proposal.scopeLabel !== undefined)
+    fields.push({ label: 'Scope', value: proposal.scopeLabel });
+  if (proposal.operation === 'update' && proposal.previousContent !== undefined)
+    fields.push({ label: 'Current memory', value: proposal.previousContent });
+  if (proposal.content !== undefined)
+    fields.push({
+      label: proposal.operation === 'update' ? 'New memory' : 'Memory',
+      value: proposal.content,
+    });
+  if (proposal.reason !== undefined)
+    fields.push({ label: 'Reason', value: proposal.reason });
+  return fields;
+}
+
 /** One `.tsec` card of the expanded tool panel: title over a kv grid. */
 function ToolSection({
   title,
@@ -250,7 +326,9 @@ function ToolSection({
             <dt className="text-muted-foreground">{field.label}</dt>
             <dd
               className={cn(
-                'min-w-0 max-md:mb-1.5',
+                // pre-wrap is inert for the newline-free values of every
+                // other tool and keeps LF-normalized memory content intact.
+                'min-w-0 whitespace-pre-wrap break-words max-md:mb-1.5',
                 field.strong && 'font-semibold',
               )}
             >
@@ -400,13 +478,20 @@ export function ChatToolRow(props: ChatToolRowProps) {
   }
 
   const copy = TOOL_COPY[props.toolName];
+  const isMemory = props.toolName === 'propose_memory';
   const notRun =
     output &&
     typeof output === 'object' &&
     (output as Record<string, unknown>).not_run !== undefined;
+  // An approved memory proposal whose execute-time re-validation refuses
+  // stores `{saved: false, refusal}` with the wire status `completed` — the
+  // tool ran cleanly inside the transaction, but nothing was saved, so the
+  // record surfaces as a failure with the refusal's user-appropriate copy.
+  const refusalCopy = isMemory ? memoryRefusalCopy(output) : undefined;
   const failed =
     status === 'failed' ||
     status === 'outcome_unknown' ||
+    refusalCopy !== undefined ||
     (props.isError === true && !DENIED.has(status as OperationStatus));
   const deniedStatus = status !== undefined && DENIED.has(status);
   // A granted approval gets the neutral circle-check (the prototype's
@@ -436,7 +521,10 @@ export function ChatToolRow(props: ChatToolRowProps) {
     tone = 'bad';
   } else if (failed) {
     icon = CircleAlertIcon;
-    label = copy?.failed ?? `Couldn’t finish ${prettifyKey(props.toolName)}`;
+    label =
+      refusalCopy ??
+      copy?.failed ??
+      `Couldn’t finish ${prettifyKey(props.toolName)}`;
     tone = 'bad';
   } else if (!decided && props.result === undefined && !approvedApproval) {
     label = copy?.running ?? `Running ${prettifyKey(props.toolName)}…`;
@@ -458,14 +546,23 @@ export function ChatToolRow(props: ChatToolRowProps) {
   const isDeadline = props.toolName === 'deadline_calculator';
   const inputFields = isDeadline
     ? deadlineInputFields(input)
-    : genericFields(input);
+    : isMemory
+      ? memoryInputFields(input)
+      : genericFields(input);
   const resultFields = isDeadline
     ? deadlineResultFields(output)
-    : genericFields(
-        output !== null && typeof output === 'object' && !Array.isArray(output)
-          ? (output as Record<string, unknown>)
-          : undefined,
-      );
+    : isMemory
+      ? // Memory results are non-sensitive confirmations or refusals the row
+        // label already explains — never a Result section (spec §9 rows stay
+        // compact; the input card is the detail).
+        []
+      : genericFields(
+          output !== null &&
+            typeof output === 'object' &&
+            !Array.isArray(output)
+            ? (output as Record<string, unknown>)
+            : undefined,
+        );
   const hasDetails = inputFields.length > 0 || resultFields.length > 0;
   const Icon = icon;
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
