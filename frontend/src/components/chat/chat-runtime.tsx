@@ -1592,8 +1592,16 @@ function toCanonicalAssistantMessage(
           };
         })
       : preservedContent.filter((part) => part.type === 'tool-call');
+  const citationContent = (canonical.citations ?? []).map((citation) => ({
+    type: 'data' as const,
+    name: 'citation',
+    id: citation.citationId,
+    data: citation,
+  }));
   const otherContent = preservedContent.filter(
-    (part) => part.type !== 'tool-call',
+    (part) =>
+      part.type !== 'tool-call' &&
+      !(part.type === 'data' && part.name === 'citation'),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1628,6 +1636,7 @@ function toCanonicalAssistantMessage(
               },
             ]
           : []),
+        ...citationContent,
         ...interleaveOpsWithText<(typeof operationContent)[number]>(
           canonical.text,
           operationContent,
