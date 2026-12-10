@@ -5432,12 +5432,444 @@
       "state": "Chat composer with a document attached",
       "prototypeReference": "r14/chat-composer-document-selected-m.png",
       "replaces": []
+    },
+    "settings-memory-populated-desktop-dark": {
+      "path": "review/settings-memory-populated-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory section with saved personal memories",
+      "prototypeReference": "r14/settings-memory-populated-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-populated-desktop-light": {
+      "path": "review/settings-memory-populated-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory section with saved personal memories",
+      "prototypeReference": "r14/settings-memory-populated-d.png",
+      "replaces": []
+    },
+    "settings-memory-populated-mobile-dark": {
+      "path": "review/settings-memory-populated-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory section with saved personal memories",
+      "prototypeReference": "r14/settings-memory-populated-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-populated-mobile-light": {
+      "path": "review/settings-memory-populated-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory section with saved personal memories",
+      "prototypeReference": "r14/settings-memory-populated-m.png",
+      "replaces": []
+    },
+    "settings-memory-empty-desktop-dark": {
+      "path": "review/settings-memory-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory section empty state",
+      "prototypeReference": "r14/settings-memory-empty-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-empty-desktop-light": {
+      "path": "review/settings-memory-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory section empty state",
+      "prototypeReference": "r14/settings-memory-empty-d.png",
+      "replaces": []
+    },
+    "settings-memory-empty-mobile-dark": {
+      "path": "review/settings-memory-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory section empty state",
+      "prototypeReference": "r14/settings-memory-empty-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-empty-mobile-light": {
+      "path": "review/settings-memory-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory section empty state",
+      "prototypeReference": "r14/settings-memory-empty-m.png",
+      "replaces": []
+    },
+    "settings-memory-disabled-desktop-dark": {
+      "path": "review/settings-memory-disabled-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory section with personal memory disabled",
+      "prototypeReference": "r14/settings-memory-disabled-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-disabled-desktop-light": {
+      "path": "review/settings-memory-disabled-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory section with personal memory disabled",
+      "prototypeReference": "r14/settings-memory-disabled-d.png",
+      "replaces": []
+    },
+    "settings-memory-disabled-mobile-dark": {
+      "path": "review/settings-memory-disabled-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory section with personal memory disabled",
+      "prototypeReference": "r14/settings-memory-disabled-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-disabled-mobile-light": {
+      "path": "review/settings-memory-disabled-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory section with personal memory disabled",
+      "prototypeReference": "r14/settings-memory-disabled-m.png",
+      "replaces": []
+    },
+    "settings-memory-edit-desktop-dark": {
+      "path": "review/settings-memory-edit-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory item being edited inline",
+      "prototypeReference": "r14/settings-memory-edit-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-edit-desktop-light": {
+      "path": "review/settings-memory-edit-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory item being edited inline",
+      "prototypeReference": "r14/settings-memory-edit-d.png",
+      "replaces": []
+    },
+    "settings-memory-edit-mobile-dark": {
+      "path": "review/settings-memory-edit-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory item being edited inline",
+      "prototypeReference": "r14/settings-memory-edit-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-edit-mobile-light": {
+      "path": "review/settings-memory-edit-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory item being edited inline",
+      "prototypeReference": "r14/settings-memory-edit-m.png",
+      "replaces": []
+    },
+    "settings-memory-add-desktop-dark": {
+      "path": "review/settings-memory-add-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory add-memory form",
+      "prototypeReference": "r14/settings-memory-add-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-add-desktop-light": {
+      "path": "review/settings-memory-add-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory add-memory form",
+      "prototypeReference": "r14/settings-memory-add-d.png",
+      "replaces": []
+    },
+    "settings-memory-add-mobile-dark": {
+      "path": "review/settings-memory-add-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory add-memory form",
+      "prototypeReference": "r14/settings-memory-add-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-add-mobile-light": {
+      "path": "review/settings-memory-add-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory add-memory form",
+      "prototypeReference": "r14/settings-memory-add-m.png",
+      "replaces": []
+    },
+    "settings-memory-clear-confirm-desktop-dark": {
+      "path": "review/settings-memory-clear-confirm-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings memory clear-all confirmation",
+      "prototypeReference": "r14/settings-memory-clear-confirm-d-dark.png",
+      "replaces": []
+    },
+    "settings-memory-clear-confirm-desktop-light": {
+      "path": "review/settings-memory-clear-confirm-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings memory clear-all confirmation",
+      "prototypeReference": "r14/settings-memory-clear-confirm-d.png",
+      "replaces": []
+    },
+    "settings-memory-clear-confirm-mobile-dark": {
+      "path": "review/settings-memory-clear-confirm-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings memory clear-all confirmation",
+      "prototypeReference": "r14/settings-memory-clear-confirm-m-dark.png",
+      "replaces": []
+    },
+    "settings-memory-clear-confirm-mobile-light": {
+      "path": "review/settings-memory-clear-confirm-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings memory clear-all confirmation",
+      "prototypeReference": "r14/settings-memory-clear-confirm-m.png",
+      "replaces": []
+    },
+    "matter-memory-populated-desktop-dark": {
+      "path": "review/matter-memory-populated-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page with the editable shared memory card",
+      "prototypeReference": "r14/matter-memory-populated-d-dark.png",
+      "replaces": []
+    },
+    "matter-memory-populated-desktop-light": {
+      "path": "review/matter-memory-populated-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page with the editable shared memory card",
+      "prototypeReference": "r14/matter-memory-populated-d.png",
+      "replaces": []
+    },
+    "matter-memory-populated-mobile-dark": {
+      "path": "review/matter-memory-populated-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page with the editable shared memory card",
+      "prototypeReference": "r14/matter-memory-populated-m-dark.png",
+      "replaces": []
+    },
+    "matter-memory-populated-mobile-light": {
+      "path": "review/matter-memory-populated-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page with the editable shared memory card",
+      "prototypeReference": "r14/matter-memory-populated-m.png",
+      "replaces": []
+    },
+    "matter-memory-readonly-desktop-dark": {
+      "path": "review/matter-memory-readonly-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page memory card read-only for a viewer",
+      "prototypeReference": "r14/matter-memory-readonly-d-dark.png",
+      "replaces": []
+    },
+    "matter-memory-readonly-desktop-light": {
+      "path": "review/matter-memory-readonly-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page memory card read-only for a viewer",
+      "prototypeReference": "r14/matter-memory-readonly-d.png",
+      "replaces": []
+    },
+    "matter-memory-readonly-mobile-dark": {
+      "path": "review/matter-memory-readonly-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page memory card read-only for a viewer",
+      "prototypeReference": "r14/matter-memory-readonly-m-dark.png",
+      "replaces": []
+    },
+    "matter-memory-readonly-mobile-light": {
+      "path": "review/matter-memory-readonly-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page memory card read-only for a viewer",
+      "prototypeReference": "r14/matter-memory-readonly-m.png",
+      "replaces": []
+    },
+    "matter-memory-empty-desktop-dark": {
+      "path": "review/matter-memory-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page memory card empty state",
+      "prototypeReference": "r14/matter-memory-empty-d-dark.png",
+      "replaces": []
+    },
+    "matter-memory-empty-desktop-light": {
+      "path": "review/matter-memory-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page memory card empty state",
+      "prototypeReference": "r14/matter-memory-empty-d.png",
+      "replaces": []
+    },
+    "matter-memory-empty-mobile-dark": {
+      "path": "review/matter-memory-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page memory card empty state",
+      "prototypeReference": "r14/matter-memory-empty-m-dark.png",
+      "replaces": []
+    },
+    "matter-memory-empty-mobile-light": {
+      "path": "review/matter-memory-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page memory card empty state",
+      "prototypeReference": "r14/matter-memory-empty-m.png",
+      "replaces": []
+    },
+    "matter-memory-disabled-desktop-dark": {
+      "path": "review/matter-memory-disabled-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter page memory card with matter memory disabled",
+      "prototypeReference": "r14/matter-memory-disabled-d-dark.png",
+      "replaces": []
+    },
+    "matter-memory-disabled-desktop-light": {
+      "path": "review/matter-memory-disabled-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter page memory card with matter memory disabled",
+      "prototypeReference": "r14/matter-memory-disabled-d.png",
+      "replaces": []
+    },
+    "matter-memory-disabled-mobile-dark": {
+      "path": "review/matter-memory-disabled-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter page memory card with matter memory disabled",
+      "prototypeReference": "r14/matter-memory-disabled-m-dark.png",
+      "replaces": []
+    },
+    "matter-memory-disabled-mobile-light": {
+      "path": "review/matter-memory-disabled-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter page memory card with matter memory disabled",
+      "prototypeReference": "r14/matter-memory-disabled-m.png",
+      "replaces": []
+    },
+    "chat-memory-approval-add-desktop-dark": {
+      "path": "review/chat-memory-approval-add-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat with a pending personal-memory approval",
+      "prototypeReference": "r14/chat-memory-approval-add-d-dark.png",
+      "replaces": []
+    },
+    "chat-memory-approval-add-desktop-light": {
+      "path": "review/chat-memory-approval-add-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat with a pending personal-memory approval",
+      "prototypeReference": "r14/chat-memory-approval-add-d.png",
+      "replaces": []
+    },
+    "chat-memory-approval-add-mobile-dark": {
+      "path": "review/chat-memory-approval-add-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat with a pending personal-memory approval",
+      "prototypeReference": "r14/chat-memory-approval-add-m-dark.png",
+      "replaces": []
+    },
+    "chat-memory-approval-add-mobile-light": {
+      "path": "review/chat-memory-approval-add-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat with a pending personal-memory approval",
+      "prototypeReference": "r14/chat-memory-approval-add-m.png",
+      "replaces": []
+    },
+    "chat-memory-approval-update-desktop-dark": {
+      "path": "review/chat-memory-approval-update-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat with a pending matter-memory update approval",
+      "prototypeReference": "r14/chat-memory-approval-update-d-dark.png",
+      "replaces": []
+    },
+    "chat-memory-approval-update-desktop-light": {
+      "path": "review/chat-memory-approval-update-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat with a pending matter-memory update approval",
+      "prototypeReference": "r14/chat-memory-approval-update-d.png",
+      "replaces": []
+    },
+    "chat-memory-approval-update-mobile-dark": {
+      "path": "review/chat-memory-approval-update-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat with a pending matter-memory update approval",
+      "prototypeReference": "r14/chat-memory-approval-update-m-dark.png",
+      "replaces": []
+    },
+    "chat-memory-approval-update-mobile-light": {
+      "path": "review/chat-memory-approval-update-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat with a pending matter-memory update approval",
+      "prototypeReference": "r14/chat-memory-approval-update-m.png",
+      "replaces": []
     }
   },
   "planned": [
     "library-upload-collision-desktop-dark",
     "library-upload-collision-desktop-light",
     "library-upload-collision-mobile-dark",
-    "library-upload-collision-mobile-light"
+    "library-upload-collision-mobile-light",
+    "settings-memory-populated-desktop-dark",
+    "settings-memory-populated-desktop-light",
+    "settings-memory-populated-mobile-dark",
+    "settings-memory-populated-mobile-light",
+    "settings-memory-empty-desktop-dark",
+    "settings-memory-empty-desktop-light",
+    "settings-memory-empty-mobile-dark",
+    "settings-memory-empty-mobile-light",
+    "settings-memory-disabled-desktop-dark",
+    "settings-memory-disabled-desktop-light",
+    "settings-memory-disabled-mobile-dark",
+    "settings-memory-disabled-mobile-light",
+    "settings-memory-edit-desktop-dark",
+    "settings-memory-edit-desktop-light",
+    "settings-memory-edit-mobile-dark",
+    "settings-memory-edit-mobile-light",
+    "settings-memory-add-desktop-dark",
+    "settings-memory-add-desktop-light",
+    "settings-memory-add-mobile-dark",
+    "settings-memory-add-mobile-light",
+    "settings-memory-clear-confirm-desktop-dark",
+    "settings-memory-clear-confirm-desktop-light",
+    "settings-memory-clear-confirm-mobile-dark",
+    "settings-memory-clear-confirm-mobile-light",
+    "matter-memory-populated-desktop-dark",
+    "matter-memory-populated-desktop-light",
+    "matter-memory-populated-mobile-dark",
+    "matter-memory-populated-mobile-light",
+    "matter-memory-readonly-desktop-dark",
+    "matter-memory-readonly-desktop-light",
+    "matter-memory-readonly-mobile-dark",
+    "matter-memory-readonly-mobile-light",
+    "matter-memory-empty-desktop-dark",
+    "matter-memory-empty-desktop-light",
+    "matter-memory-empty-mobile-dark",
+    "matter-memory-empty-mobile-light",
+    "matter-memory-disabled-desktop-dark",
+    "matter-memory-disabled-desktop-light",
+    "matter-memory-disabled-mobile-dark",
+    "matter-memory-disabled-mobile-light",
+    "chat-memory-approval-add-desktop-dark",
+    "chat-memory-approval-add-desktop-light",
+    "chat-memory-approval-add-mobile-dark",
+    "chat-memory-approval-add-mobile-light",
+    "chat-memory-approval-update-desktop-dark",
+    "chat-memory-approval-update-desktop-light",
+    "chat-memory-approval-update-mobile-dark",
+    "chat-memory-approval-update-mobile-light"
   ]
 }
