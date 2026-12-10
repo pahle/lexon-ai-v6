@@ -1,8 +1,14 @@
 # Project state
 
-Last updated: 2026-12-05 by the brief generator.
+Last updated: 2026-12-10 by the brief generator.
 
 ## Next action
+
+**2026-12-10 — F9 (Memory) BRIEF OPEN (PR #242, branch `brief-f9`).** Clean-room research recorded in `notes/f9-reference-research.md`. Key design: discrete editable memory items (max 500 chars, 100/scope, ~8 KiB budget) + per-scope enable/disable toggles; explicit F5 approval via `propose_memory` (no silent background curator per LEX-ARC-001 §3.1); strict cross-org & shared-audience isolation; `MemoryContextProvider` with untrusted-data fencing; Settings → Memory (`?settings=memory`) + Matter Memory card + approval card; prototype r23 before UI. NEXT: merge PR #242 when green, remove worktree, kickoff implementer for F9 with 5 checkpoints (a) spec+plan, (b) r23, (c) backend+evals, (d) Linux captures, (e) final integration.
+
+**2026-12-10 — F8 (Retrieval & Citations) MERGED to main (`d5fe6c2f`, PR #225).** All 5 checkpoints passed with 3 consecutive green integration matrices (head `95e71b9f`), 0 pending visual views, 660 approved goldens. Key highlights: Option 1 controlled SECURITY DEFINER read path proving dual-GIN usage (`document_chunks_search` + `document_chunks_trgm`) over 200k chunks with `enable_seqscan = on`, Recall@5/10 +10.5pt vs stock English (0.947 vs 0.842; ID 0.952 vs 0.810), A2 streaming citation parser + 4-tier fail-closed verification, OCR pages RLS library arms repaired, Option (i) multiply citation highlight + multi-page jump fixture. Carried gaps (documented in `docs/references/F8-acceptance.md`): Library document viewer/citation click-through (deferred to follow-up), `library-upload-collision` (`planned`), pre-existing `document-upload-races` flake.
+
+**2026-12-09 — F7.2 (Library) MERGED to main (`015eb3db`, PR #203).** Migrations 0074–0079, shared firm library + admin templates, copy-not-move into matters through quarantine, deletion ledger, matter list p95 −16.24%, 324 goldens promoted.
 
 **2026-12-08 — F7.2 stop (b) r21 APPROVED (PR #207, 68 new sheets, 0 regressions). Backend in progress. Next notify = stop (c) backend complete.**
 
