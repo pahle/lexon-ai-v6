@@ -358,3 +358,24 @@ the remaining 6 mobile variants are byte-identical and stay promoted. The 30 are
 returned to `pending` here for deterministic CI recapture; re-promotion proceeds under
 the same owner STOP (d) adjudication, whose design approval is unaffected — this is a
 capture-mechanics correction, not a design change. Harness fix in the same branch.
+
+## F8 — document-viewer-citation-jump: owner-ruled highlight semantics + fixture composition (STOP (d), 2026-12-09/10)
+
+Two owner-approved intentional deviations mean the prototype comparison for all four
+`document-viewer-citation-jump` variants exceeds the 1.5% reference threshold by design:
+
+1. **Highlight rendering** — the implementation follows the STOP (d) Option (i) ruling:
+   constant multiply-blended fill with the prototype's box-shadow ring keyframes and no
+   opacity keyframes, so the cited passage is 100% legible at rest. The static r22 frame
+   depicts one animation phase of the pulse; the implemented resting state is a
+   legibility-first reinterpretation the owner explicitly approved after capture evidence
+   surfaced the original opaque-overlay defect.
+2. **Fixture composition** — per the same ruling the state uses a realistic multi-page
+   multi-chunk agreement jumping to page ≥2 (page 3 of 4 in captures), so the visible
+   page content, chrome, and jump target diverge from the prototype's static first-page
+   framing by intent.
+
+Both deviations were adjudicated at STOP (d) with the implementation then verified in
+the regenerated capture (cited passage fully legible through the multiply tint). No
+further action; recorded so the >1.5% prototype-compare numbers are not re-read as
+regression signal.
