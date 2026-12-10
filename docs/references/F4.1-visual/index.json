@@ -5822,7 +5822,9 @@
     "library-upload-collision-desktop-dark",
     "library-upload-collision-desktop-light",
     "library-upload-collision-mobile-dark",
-    "library-upload-collision-mobile-light",
+    "library-upload-collision-mobile-light"
+  ],
+  "pending": [
     "chat-memory-approval-add-desktop-dark",
     "chat-memory-approval-add-desktop-light",
     "chat-memory-approval-add-mobile-dark",
@@ -5830,9 +5832,7 @@
     "chat-memory-approval-update-desktop-dark",
     "chat-memory-approval-update-desktop-light",
     "chat-memory-approval-update-mobile-dark",
-    "chat-memory-approval-update-mobile-light"
-  ],
-  "pending": [
+    "chat-memory-approval-update-mobile-light",
     "matter-memory-disabled-desktop-dark",
     "matter-memory-disabled-desktop-light",
     "matter-memory-disabled-mobile-dark",
