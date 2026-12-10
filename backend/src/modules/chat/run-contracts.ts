@@ -74,6 +74,18 @@ export interface ToolExecutionContext {
   readonly tenant?: TenantSession;
 }
 
+/** Resource-level validation for a schema-valid tool proposal. The hook runs
+ * inside the step commit transaction before any operation row is persisted. */
+export interface ToolProposalValidationContext {
+  readonly actor: RunActor;
+  readonly runId: string;
+  readonly tenant: TenantSession;
+}
+
+export type ToolProposalValidationResult =
+  | { readonly ok: true; readonly enrichedArgs?: unknown }
+  | { readonly ok: false; readonly refusal: string };
+
 interface ToolBase {
   readonly id: string;
   readonly version: number;
@@ -88,6 +100,15 @@ interface ToolBase {
   readonly maxInputBytes?: number;
   readonly maxResultBytes: number;
   readonly capabilities: readonly string[];
+  /**
+   * Optional contract-generic resource validation for a schema-valid proposal.
+   * A refusal is stored as the tool result without creating a pause panel;
+   * enrichment replaces the stored args before their hashes are computed.
+   */
+  readonly validateProposal?: (
+    args: unknown,
+    context: ToolProposalValidationContext,
+  ) => Promise<ToolProposalValidationResult>;
   /**
    * Maximum accepted proposals for this tool per run, counted by tool name
    * across every step and including same-generation proposals.

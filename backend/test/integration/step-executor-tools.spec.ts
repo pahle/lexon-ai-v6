@@ -10,10 +10,12 @@ import {
   AiRunRepository,
   AiStepRepository,
   ChatRepository,
+  hashOperationArgs,
   OutboxRepository,
   requireSession,
   RunActorFactsRepository,
 } from '../../src/infrastructure/db/index.js';
+import { canonicalOperationHash } from '../../src/modules/chat/canonical-operation.js';
 import {
   createScriptedModelGateway,
   ModelAllowlistSchema,
@@ -65,6 +67,39 @@ const readTool: ToolDefinition = {
   maxResultBytes: 16384,
   capabilities: ['chat.deadline'],
   execute: async (input) => ({ lookedUp: (input as { query: string }).query }),
+};
+
+type ValidateProposalHook = (
+  args: unknown,
+  context: {
+    readonly actor: RunActor;
+    readonly runId: string;
+    readonly tenant: unknown;
+  },
+) => Promise<
+  | { readonly ok: true; readonly enrichedArgs?: unknown }
+  | { readonly ok: false; readonly refusal: string }
+>;
+
+function validatedWriteTool(validateProposal?: ValidateProposalHook) {
+  return {
+    id: 'fixture-validated-write',
+    version: 1,
+    kind: 'write',
+    inputSchema: z.strictObject({ value: z.string() }),
+    pauseKind: 'approval',
+    idempotency: { mode: 'transactional' },
+    timeoutMs: 5000,
+    maxResultBytes: 16384,
+    capabilities: ['fixture.validated'],
+    execute: async () => ({ ok: true }),
+    ...(validateProposal ? { validateProposal } : {}),
+  } as const as ToolDefinition;
+}
+
+const validatedProfile: RunProfile = {
+  ...f5Profile,
+  capabilities: [...f5Profile.capabilities, 'fixture.validated'],
 };
 
 const productionTools = PRODUCTION_ENGINE_REGISTRATIONS.tools;
@@ -500,6 +535,188 @@ test('two pause proposals in one generation pause on the first and fail the seco
     expect(operations[1]!.expiresAt).toBeNull();
     const run = await runFor(ai, h);
     expect(run).toMatchObject({ status: 'awaiting_approval' });
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a validateProposal refusal stores a failed refusal op and never creates an approval panel', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const validationCalls: Array<{
+      args: unknown;
+      runId: string;
+      actorUserId: string;
+      tenantOrgId: string;
+      tenantUserId: string;
+    }> = [];
+    const validatingTool = validatedWriteTool(async (args, context) => {
+      const { ctx } = requireSession(
+        context.tenant as Parameters<typeof requireSession>[0],
+      );
+      validationCalls.push({
+        args,
+        runId: context.runId,
+        actorUserId: context.actor.userId,
+        tenantOrgId: ctx.orgId,
+        tenantUserId: ctx.userId!,
+      });
+      return { ok: false, refusal: 'fixture_not_writable' } as const;
+    });
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'fixture-validated-write',
+            input: { value: 'memory candidate' },
+          },
+        ]),
+        doneScript,
+      ],
+      { tools: [validatingTool], profile: validatedProfile, captured },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      toolName: 'fixture-validated-write',
+      kind: 'approval',
+      status: 'failed',
+      approvalRequired: false,
+      result: { refused: 'fixture_not_writable' },
+    });
+    expect(operations[0]!.expiresAt).toBeNull();
+    expect(
+      operations.filter(
+        (operation) => operation.status === 'awaiting_approval',
+      ),
+    ).toHaveLength(0);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(validationCalls).toEqual([
+      {
+        args: { value: 'memory candidate' },
+        runId: h.runId,
+        actorUserId: h.tenant.userId,
+        tenantOrgId: h.tenant.orgId,
+        tenantUserId: h.tenant.userId,
+      },
+    ]);
+
+    // The refusal is model-visible tool output on the next generation, so the
+    // run can relay it and close without ever surfacing a decision panel.
+    await advance(ai, h, 2);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'completed' });
+    expect(captured[1]).toBeDefined();
+    expect(JSON.stringify(captured[1]!.messages)).toContain(
+      'fixture_not_writable',
+    );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('validateProposal enrichment replaces the stored args before the snapshot hash is computed', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    let validationCount = 0;
+    const validatingTool = validatedWriteTool(async (args) => {
+      validationCount += 1;
+      return {
+        ok: true,
+        enrichedArgs: {
+          ...(args as Record<string, unknown>),
+          display: { scopeLabel: 'Server-resolved scope' },
+        },
+      } as const;
+    });
+    const originalArgs = { value: 'memory candidate' };
+    const enrichedArgs = {
+      ...originalArgs,
+      display: { scopeLabel: 'Server-resolved scope' },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-validated-write', input: originalArgs },
+        ]),
+      ],
+      { tools: [validatingTool], profile: validatedProfile },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const operations = await operationsFor(ai, h);
+    expect(validationCount).toBe(1);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      toolName: 'fixture-validated-write',
+      status: 'awaiting_approval',
+      approvalRequired: true,
+    });
+    expect(operations[0]!.args).toEqual(enrichedArgs);
+    expect(operations[0]!.argsHash).toBe(hashOperationArgs(enrichedArgs));
+    expect(operations[0]!.snapshotHash).toBe(
+      canonicalOperationHash({
+        toolId: 'fixture-validated-write',
+        toolVersion: 1,
+        args: enrichedArgs,
+      }),
+    );
+    expect(operations[0]!.argsHash).not.toBe(hashOperationArgs(originalArgs));
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a write tool without validateProposal keeps the schema-only proposal behavior', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const originalArgs = { value: 'memory candidate' };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-validated-write', input: originalArgs },
+        ]),
+      ],
+      { tools: [validatedWriteTool()], profile: validatedProfile },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      toolName: 'fixture-validated-write',
+      status: 'awaiting_approval',
+      approvalRequired: true,
+    });
+    expect(operations[0]!.args).toEqual(originalArgs);
+    expect(operations[0]!.argsHash).toBe(hashOperationArgs(originalArgs));
+    expect(operations[0]!.snapshotHash).toBe(
+      canonicalOperationHash({
+        toolId: 'fixture-validated-write',
+        toolVersion: 1,
+        args: originalArgs,
+      }),
+    );
   } finally {
     await ai.close();
   }
