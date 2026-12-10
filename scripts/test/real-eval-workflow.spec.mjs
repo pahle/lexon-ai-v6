@@ -22,6 +22,7 @@ test('real evaluations are manually dispatched only on trusted main', () => {
   assert.match(workflow, /pnpm\/action-setup@[0-9a-f]{40}/);
   assert.match(workflow, /actions\/setup-node@[0-9a-f]{40}/);
   assert.match(workflow, /pnpm --filter @lexon\/evals eval:real/);
+  assert.match(workflow, /memory evaluation/i);
 });
 
 test('real workflow output is score-only and PR mock evals remain in the CI test gate', () => {
