@@ -151,3 +151,22 @@ Owner inspected the 9 F8 contact sheets directly; package `/tmp/lexon-f8/capture
 - PR #239 (squash `2fdc5d30`) — zero-coverage pluralization matrix; mobile popover collision clearance; **streamed citation metadata gap fixed in both layers**: progressive frames now include `prepared.verification.document` (available at emission — omission was accidental) and terminal reconcile replaces streamed citation data parts with canonical metadata instead of preserving stale parts verbatim.
 - PR #240 (squash `c1fdfa29`) — Option (i) highlight legibility: mix-blend multiply constant fill + prototype ring keyframes, opacity keyframes removed, out-of-page overflow clipped; cited text legible at rest verified empirically (blend probes) and visually.
 - **Governed promotion executed**: `visual-promote-pending.mjs` — 260 approved ids promoted to baselines, 12 non-pixel cleared, amendment recorded (source sha `c1fdfa29f34cfb8e4c54db9257a78a691dd38882`, integration CI run 48476706348 success). Owner-required verification: regenerated `document-viewer-citation-jump` capture inspected — page 3 of 4 landing, cited passage fully legible through multiply tint, one passage among surrounding text. Index state: pending 0, planned 4 (library-upload-collision per ruling d). Scripts gate 514/514.
+
+## Capture-harness determinism fix + r22 re-promotion (2026-12-10, head 3c2b9f45)
+
+The first final-matrix run (48481087714) exposed capture nondeterminism in the newly
+promoted r22 states: fixture names embedded random run suffixes visible in captured UI
+(`visual-agreement-<hex>.pdf`, the entire mobile-light mismatch), and captures could
+fire before the answer run reached terminal streaming state (zero-coverage showed
+"Thinking…" mid-stream). Byte comparison of two consecutive fixed-harness capture runs
+(36/36 byte-identical) against the promoted baselines invalidated 30 of 36 r22
+variants; the 6 byte-identical mobile variants (citations-multiple, search-activity,
+search-activity-zero-coverage) stayed promoted throughout. Fix in PR #241 (bb6ae09a):
+DB-polled terminal run waits, deterministic fixture/world names, shared-world reuse
+navigation; the same branch returned the 30 invalid ids to pending. Deterministic CI
+recapture (run 48495717179, source sha c19aabd9) re-promoted them under the unchanged
+owner STOP (d) adjudication at 3c2b9f45 — capture mechanics corrected, design approval
+untouched. The shard-3 platform-accounts lane failure in the same matrix run is
+adjudicated infrastructure noise: admin-activation request unsettled >10s in
+enrollAdministrator before any capture, DB-lock contention class, no causal path from
+the visual promotion.
