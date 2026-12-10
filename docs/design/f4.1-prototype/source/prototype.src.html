@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 22</title>
+<title>Lexon v4.1 Prototype, revision 23</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -701,6 +701,34 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .compdocnote{font-size:12px;color:var(--mfg);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app.mobile .compdocnote{display:none}
 .pdfstage.cj .pdfpage{flex:none}
+
+/* ===== Revision 23 (F9): Memory — settings management, matter card, approval panels ===== */
+.memoff{margin:0 0 12px;border:1px solid var(--border);background:var(--muted);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--mfg);line-height:1.5}
+.memlist{display:flex;flex-direction:column}
+.memrow{display:flex;gap:10px;align-items:flex-start;padding:12px 20px;border-top:1px solid var(--border)}
+.memrow:first-child{border-top:0}
+.memrow .txt{flex:1;min-width:0;font-size:14px;line-height:1.5;color:var(--fg);overflow-wrap:anywhere}
+.memrow .meta{margin-top:4px;font-size:12px;color:var(--mfg);display:flex;gap:6px;flex-wrap:wrap;line-height:1.4}
+.memrow .acts{display:flex;gap:2px;flex:none;padding-top:1px}
+.memform{padding:14px 20px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.memform:first-child{border-top:0}
+.memform label{font-size:13px;font-weight:500;color:var(--mfg)}
+.memta{width:100%;min-height:86px;border:1px solid var(--input);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:14px;line-height:1.55;resize:vertical;outline:none;font-family:var(--sans)}
+.memta.focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 22%,transparent)}
+.memformfoot{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.memformacts{display:flex;justify-content:flex-end;gap:8px}
+.memscope{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 20px;border-top:1px solid var(--border)}
+.memscope:first-child{border-top:0}
+.memscope .txt{min-width:0}.memscope b{display:block;font-size:14px;font-weight:500}.memscope small{display:block;margin-top:2px;font-size:12px;color:var(--mfg);line-height:1.45}
+.memempty .dv-empty{padding:30px 14px 32px}
+.memrow .meta span+span:before{content:"· "}
+[data-matter-memory-card] .memrow .meta{flex-direction:column;gap:2px}
+[data-matter-memory-card] .memrow .meta span+span:before{content:""}
+.memold s{color:var(--mfg);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--redtext)}
+.memnew{font-weight:500}
+.app.mobile .memrow,.app.mobile .memform,.app.mobile .memscope{padding-left:16px;padding-right:16px}
+.app.mobile .memformfoot{align-items:flex-start;flex-direction:column;gap:4px}
+.app.mobile [data-memory-settings] .dv-chead,.app.mobile [data-matter-memory-card] .dv-chead{flex-direction:column;align-items:flex-start}
 </style>
 <div id="root"></div>
 <script>
@@ -1004,11 +1032,11 @@ function signinVariant(kind){
  <button class="btn primary lg full" ${pend?'aria-disabled="true"':''}>${pend?'<span class="spin" aria-hidden="true"></span>Signing in…':'Sign in'}</button><p class="alt">New to Lexon? <a href="#">Create an account</a></p>`);
 }
 /* settings: one dialog, six sections, fixed size; full-screen sheet on mobile */
-function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matters=null}={}){
- const L={profile:'Profile',appearance:'Appearance',security:'Security',members:'Members',invitations:'Invitations',matters:'Matters',general:'General'};
+function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matters=null,memoryState='settings-memory-populated'}={}){
+ const L={profile:'Profile',appearance:'Appearance',security:'Security',memory:'Memory',members:'Members',invitations:'Invitations',matters:'Matters',general:'General'};
  const ORGN=org?org.name:'Hukum Nusantara';
  const nb=k=>`<button class="nb ${k===sec?'on':''}">${L[k]}</button>`, gl=t=>`<div class="glabel" style="padding:12px 8px 4px">${t}</div>`;
- const nav=gl('Account')+nb('profile')+nb('appearance')+nb('security')+gl(ORGN)+nb('members')+nb('invitations')+(matters?nb('matters'):'')+nb('general');
+ const nav=gl('Account')+nb('profile')+nb('appearance')+nb('security')+(sec==='memory'?nb('memory'):'')+gl(ORGN)+nb('members')+nb('invitations')+(matters?nb('matters'):'')+nb('general');
  const save=t=>`<div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn primary">${t}</button></div>`;
  const B={};
  B.profile=`<h3 class="sh">Profile</h3><p class="sd">How you appear to people in your organizations.</p><div class="srow"><div><div class="rt">Display name</div><div class="rd">How people in your organizations see you.</div></div><input class="inp" style="width:280px" value="Ayu Wardani" aria-label="Display name"></div><div class="srow"><div><div class="rt">Job title</div><div class="rd">Shown under your name in the sidebar.</div></div><input class="inp" style="width:280px" value="Senior Associate" aria-label="Job title"></div><div class="srow"><div><div class="rt">Email</div><div class="rd">Used to sign in. Change it in Security.</div></div><span style="color:var(--mfg)">ayu@hukum-nusantara.co.id</span></div>${save('Save')}`;
@@ -1022,6 +1050,7 @@ function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matt
  const inv=[['dimas@hukum-nusantara.co.id','Member','Expires 25 Nov 2026',false],['lina@hukum-nusantara.co.id','Admin','Expires 24 Nov 2026',false],['bagus@hukum-nusantara.co.id','Member','Expired 12 Nov 2026',true]];
  B.invitations=`<h3 class="sh">Invitations</h3><p class="sd">Invite people by email. An invitation expires after 7 days.</p><div class="irow"><input class="inp" placeholder="name@firm.co.id" aria-label="Email to invite"><button class="btn outline">Member${sv('down2',14)}</button><button class="btn primary">Send invitation</button></div><div class="ssub">Pending invitations</div>${inv.map(([e,r,x,bad])=>`<div class="mrow"><span class="avatar">${sv('mail',16)}</span><div class="two"><span class="a">${e}</span><span class="b">${r} · <span style="${bad?'color:var(--redtext)':''}">${x}</span></span></div><button class="btn outline sm">Resend</button><button class="btn ghost sm">Cancel</button></div>`).join('')}`;
  B.general=`<h3 class="sh">General</h3><p class="sd">Settings for everyone in Hukum Nusantara.</p><div class="srow"><div><div class="rt">Organization name</div><div class="rd">Shown in the organization switcher.</div></div><input class="inp" style="width:280px" value="Hukum Nusantara" aria-label="Organization name"></div><div class="srow"><div><div class="rt">Slug</div><div class="rd">Used in links. Lowercase letters, numbers, and hyphens.</div></div><input class="inp" style="width:280px" value="hukum-nusantara" aria-label="Slug"></div><div class="srow inl"><div><div class="rt">Require two-step verification</div><div class="rd">Members without it must set it up before they can open this workspace.</div></div><span class="sw" role="switch" aria-checked="false" aria-label="Require two-step verification"></span></div>${save('Save changes')}`;
+ if(sec==='memory') B.memory=memorySettingsBody(memoryState);
  if(sec==='matters'){const mcols=[{label:'Name',cls:'wrap'},{label:'Practice area',w:'128px',cls:'wrap'},{label:'Owner',w:'110px',mut:true},{label:'Members',w:'72px',num:true},{label:'Restricted',w:'90px',num:true},{label:'',w:'48px',cls:'w-menu'}];
   const restrictMenu=`<div class="menu" role="menu" style="top:calc(100% + 4px);right:0;min-width:190px"><button class="mi">${sv('lock')}Restrict access</button></div>`;
   B.matters=`<h3 class="sh">Matters</h3><p class="sd">Every matter in ${ORGN}. You see names only, not chats or instructions.</p><div style="margin-top:4px">${dvCard({tool:dvTool({search:'Search matters'}),table:dvTable({cols:mcols,rows:MATTERS.map((m,i)=>({cells:[C.id(m.n,m.num,{av:sv('briefcase',14)}),m.pa,m.owner,m.members,m.restricted||'—',C.menu(i?'':restrictMenu)],m:{lead:`<span class="dv-av">${sv('briefcase',14)}</span>`,title:m.n,sub:m.num,meta:`${m.pa} · ${m.members} members`}}))})})}</div>`;}
@@ -1459,8 +1488,9 @@ function previewPreparing(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 
-const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-viewer-citation-jump']);
+const MSTATES=new Set(['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','document-delete','document-not-found','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']);
 function matterScreen(st){
+ if(st.startsWith('matter-memory-')) return matterMemoryPage(st);
  if(st==='matters-list'||st==='matters-empty'||st==='matter-new'){
   const main=`<div class="main">${topbar('',{nopill:true})}<div class="view">${mattersList(st==='matters-empty'?'empty':'list')}</div></div>`;
   const side=st==='matters-empty'?{org:KA,user:MU.andi,matters:mnav([],'all'),active:null}:{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],'all'),active:null};
@@ -1829,6 +1859,102 @@ function matterDocumentsFolders(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',libSide(null,MU.andi,0))}${pmain(page)}</div>`;
 }
 
+
+/* ===== Revision 23 (F9): Memory =====
+   Twelve states: personal-memory management in the settings dialog, the matter memory card,
+   and the approval-gated propose_memory panels. Personal memory is strictly private to the
+   user in the active organization; matter memory is shared with matter members. */
+const MEM_PERSONAL=[
+ {text:'Prefer concise answers with Indonesian legal terms in italics.',prov:'Added by you',at:'Updated Nov 12'},
+ {text:'For litigation matters, always check the filing deadline first.',prov:'Approved from chat · Syarat sah perjanjian (Pasal 1320)',at:'Updated Yesterday'},
+ {text:'Do not treat templates as binding precedent without checking the issuer and date.',prov:'Added by you',at:'Updated Nov 4'}
+];
+const MEM_MATTER=[
+ {text:'Exposure analysis must separate liability, evidence, and recovery.',prov:'Added by Andi',at:'Updated Yesterday'},
+ {text:'Use HIR procedural posture when discussing deadlines.',prov:'Approved from chat · Seller warranties',at:'Updated Nov 12'}
+];
+const memRow=(it,{editable=true}={})=>`<div class="memrow" data-memory-item><div class="txt"><div>${it.text}</div><div class="meta"><span data-memory-provenance>${it.prov}</span><span>${it.at}</span></div></div>${editable?`<div class="acts"><button class="ib" aria-label="Edit memory">${sv('pen',14)}</button><button class="ib" aria-label="Delete memory">${sv('trash',14)}</button></div>`:''}</div>`;
+const memForm=(kind,text='')=>{const add=kind==='add';const n=text.length;
+ return `<div class="memform" data-memory-${add?'add':'edit'}-form><label for="mem-${add?'new':'edit'}">${add?'Add a memory':'Edit memory'}</label><textarea id="mem-${add?'new':'edit'}" class="memta focus" maxlength="500" aria-describedby="mem-count">${text}</textarea><div class="memformfoot"><span class="fhint">${add?'Save only durable preferences or facts — never secrets.':'Lexon uses the saved text exactly as written.'}</span><span class="fhint" id="mem-count" data-memory-counter>${n} / 500</span></div><div class="memformacts"><button class="btn outline sm">Cancel</button><button class="btn primary sm">${add?'Add memory':'Save memory'}</button></div></div>`;};
+const memList=(items,{editable=true,editIndex=-1}={})=>`<div class="memlist" data-memory-list>${items.map((it,i)=>i===editIndex?memForm('edit',it.text):memRow(it,{editable})).join('')}</div>`;
+const memEmpty=(scope,editable=true)=>`<div class="memempty">${dvEmpty('brain',`No ${scope} memories yet`,scope==='personal'?'Add durable preferences or facts you want Lexon to use in eligible private chats.':'Owners and editors can add facts Lexon should use in this matter.',editable?`<button class="btn primary sm">${sv('plus',14)}Add memory</button>`:'')}</div>`;
+const memScopeRow=({on=true,scope='personal',editable=true})=>`<div class="memscope" data-memory-enabled="${on?'true':'false'}"><div class="txt"><b>Use ${scope} memory</b><small>${scope==='personal'?'Lexon may use these items only in eligible private chats.':'Lexon may use these items in chats inside this matter.'}</small></div>${editable?`<span class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="Use ${scope} memory"></span>`:`<span class="badge">${on?'On':'Off'}</span>`}</div>`;
+function memorySettingsBody(st){
+ const org='Kantor Hukum Adil';
+ const disabled=st==='settings-memory-disabled';
+ const empty=st==='settings-memory-empty';
+ const add=st==='settings-memory-add';
+ const edit=st==='settings-memory-edit';
+ const items=empty?[]:MEM_PERSONAL;
+ const actions=empty?'':`<span style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn outline sm">${sv('plus',14)}Add memory</button><button class="btn ghost sm" style="color:var(--redtext)">${sv('trash',14)}Clear all</button></span>`;
+ const head=dvCHead('Personal memory','Durable preferences and facts Lexon may use when this scope is eligible.',actions,{n:`${items.length} / 100`});
+ let body='';
+ if(add) body=memForm('add','Prefer Indonesian for client-facing summaries unless I ask otherwise.')+memList(items);
+ else if(empty) body=memEmpty('personal');
+ else body=memList(items,{editIndex:edit?0:-1});
+ if(disabled) body=memList(MEM_PERSONAL);
+ return `<h3 class="sh">Memory</h3><p class="sd">Private to you in ${org}. Organization owners and admins cannot see your personal memory.</p><div class="srow inl"><div><div class="rt">Personal memory <span class="badge">${disabled?'Off':'On'}</span></div><div class="rd">When off, Lexon does not use or propose personal memories.</div></div><span class="sw ${disabled?'':'on'}" role="switch" aria-checked="${!disabled}" aria-label="Use personal memory" data-memory-toggle></span></div>${disabled?`<div class="memoff" data-memory-disabled-copy>Personal memory is off. Lexon does not use or propose personal memories. Your 3 saved items stay private and can still be managed.</div>`:''}${dvCard({head,body}).replace('class="dv-card"','class="dv-card" data-memory-settings')}`;
+}
+const memoryClearDialog=()=>`<div class="overlay" style="z-index:32"></div><div class="dialog" style="z-index:33" role="alertdialog" aria-modal="true" aria-labelledby="mct" aria-describedby="mcd" data-memory-clear-confirm><h2 id="mct">Clear all personal memories?</h2><p id="mcd">This permanently deletes all 3 personal memories. Lexon will no longer use them in any chat. This cannot be undone.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn danger">${sv('trash',16)}Clear 3 memories</button></div></div>`;
+const memMatterRows=(editable=true)=>memList(MEM_MATTER,{editable});
+function matterMemoryCard(kind){
+ const viewer=kind==='readonly', empty=kind==='empty', disabled=kind==='disabled', editable=!viewer;
+ const right=editable&&!empty?`<button class="btn outline sm">${sv('plus',14)}Add memory</button>`:'';
+ const desc='Shared with members of this matter.';
+ let body=memScopeRow({on:!disabled,scope:'matter',editable});
+ if(disabled) body+=`<div style="padding:0 20px 12px"><div class="memoff" style="margin:0" data-memory-disabled-copy>Matter memory is off. Lexon does not use or propose memories in this matter. Saved items stay visible to members.</div></div>`;
+ if(empty) body+=memEmpty('matter',editable);
+ else body+=memMatterRows(editable);
+ if(viewer) body+=`<div style="padding:0 20px 14px" class="fhint">Only owners and editors can change matter memory.</div>`;
+ return dvCard({head:dvCHead('Memory',desc,right,{n:`${empty?0:MEM_MATTER.length} / 100`}),body}).replace('class="dv-card"','class="dv-card" data-matter-memory-card');
+}
+function matterMemoryPage(kind){
+ const viewer=kind==='matter-memory-readonly';
+ const short=kind.replace('matter-memory-','');
+ const M=MATTERS[0], CHL=MCHATS;
+ const acts=viewer?'<span style="color:var(--mfg);font-size:14px;padding:0 4px">Viewer</span>':avStack+btn('users','Members')+`<button class="ib" aria-label="Matter settings">${sv('gear',16)}</button>${C.menu()}`;
+ const comp=viewer?`<div class="note">${sv('lock',14)}You can view this matter. Ask the owner for edit access to start chats.</div>`:matterComp;
+ const chatCols=[{label:'Chat'},{label:'Owner',w:'140px',mut:true},{label:'Last activity',w:'130px',mut:true,sort:'down'},{label:'',w:'56px',cls:'w-menu'}];
+ const chatsCard=dvCard({head:dvCHead('Chats','','',{n:CHL.length}),table:dvTable({cols:chatCols,rows:CHL.map(c=>({cells:[`<b style="font-weight:500">${c.t}</b>`,c.o,c.a,!viewer&&c.o==='Andi Wijaya'?C.menu():''],m:{title:c.t,meta:`${c.o} · ${c.a}`,menu:!viewer&&c.o==='Andi Wijaya'}}))}),foot:dvFoot({count:`${CHL.length} chats`})});
+ const instrCard=dvCard({head:dvCHead('Instructions','',viewer?'':btn('pen','Edit','outline sm')),body:`<div style="padding:0 20px 18px;font-size:14px;line-height:1.6"><div class="mclamp">${INSTR}</div><button class="lnk m-more">Show more</button></div>`});
+ const memCard=matterMemoryCard(short);
+ const page=dvPage(M.n,[M.num,M.pa].filter(Boolean).join(' · '),acts,comp+`<div class="dv-split"><div>${chatsCard}</div><div class="m-aside">${memCard}${instrCard}</div></div>`);
+ const side=viewer?{org:KA,user:MU.citra,matters:mnav([0],0),active:null}:{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null};
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${pmain(page)}</div>`;
+}
+const memApprovalDock=(kind)=>{
+ const update=kind==='update';
+ const fields=update
+  ?`<dt>Scope</dt><dd><b>PT Sinar Abadi — wanprestasi</b></dd><dt>Current memory</dt><dd class="memold" data-memory-previous><s>The client wants exposure analysis separated into liability and evidence.</s></dd><dt>New memory</dt><dd class="memnew" data-memory-proposed>The client wants exposure analysis separated into liability, evidence, and recovery.</dd><dt>Reason</dt><dd data-memory-reason>The client confirmed the extra recovery section.</dd>`
+  :`<dt>Scope</dt><dd><b>Personal memory</b></dd><dt>Memory</dt><dd class="memnew" data-memory-proposed>Prefer concise answers with Indonesian legal terms in italics.</dd><dt>Reason</dt><dd data-memory-reason>You asked Lexon to remember this preference.</dd>`;
+ return `<section class="dock" aria-label="Approval needed" data-memory-approval><div class="dh"><span style="display:inline-flex;align-items:center;gap:6px">Lexon wants to ${update?'update':'save'} a memory${sv('down2',14,'style="color:var(--mfg)"')}</span></div><div class="dbox"><dl class="kv" data-memory-scope>${fields}</dl></div><div class="df" style="padding-top:10px"><span class="ox">Expires 24 Nov 2026, 10:42</span><span style="display:inline-flex;gap:8px;margin-left:auto"><button class="btn outline sm">Reject<span class="kbd2">Esc</span></button><button class="btn primary sm">Approve<span class="kbd2">Ctrl ↵</span></button></span></div></section>`;
+};
+function f9MemoryScreen(st){
+ const update=st==='chat-memory-approval-update';
+ let title,q,pre,main,side;
+ if(update){
+  title='Seller warranties — Perjanjian Jual Beli Tanah';
+  q='Please update the matter memory: recovery should be part of the exposure analysis.';
+  pre='<p>I can update the existing matter memory for everyone in this matter.</p>';
+ }else{
+  title='Remember concise legal answers';
+  q='Please remember that I prefer concise answers with Indonesian legal terms in italics.';
+  pre='<p>I can save that as a personal memory for future private chats.</p>';
+ }
+ chats=CHATS0.slice();chats[0]=title;crumbT=title;
+ const b=um(q)+`<div class="am">${who('Thought for 2 seconds',false)}${pre}${waitChip()}</div>`;
+ const c=docked(memApprovalDock(update?'update':'add'));
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${c}</div>`;
+ if(update){
+  main=`<div class="main">${matterTopbar(MATTERS[0].n,title)}${body}</div>`;
+  side={org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:'a',waiting:'a'};
+ }else{
+  main=`<div class="main">${topbar(title)}${body}</div>`;
+  side={active:'a',waiting:'a'};
+ }
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${main}</div>`;
+}
+
 /* ===== Revision 22 (F8): retrieval & citations =====
    Nine states: citation pills and popovers in answers, the search-activity row and its expanded
    field lists, coverage honesty at zero matches, the document-viewer citation jump, and the
@@ -1931,11 +2057,11 @@ const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
- ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected']],
+ ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
- ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found','document-viewer-citation-jump']],
- ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','toast-success']],
+ ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']],
+ ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','settings-memory-populated','settings-memory-empty','settings-memory-disabled','settings-memory-edit','settings-memory-add','settings-memory-clear-confirm','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
 ];
@@ -1946,6 +2072,7 @@ function screen(st){
  UI={fmenu:st==='chat-floating-menu'};
  chats=CHATS0.slice();crumbT=CRUMB0;
  if(/^chat-(tool|question|approval)/.test(st)) return f5Screen(st);
+ if(/^chat-memory-approval-(add|update)$/.test(st)) return f9MemoryScreen(st);
  if(/^chat-(citation|search-activity|composer-document)/.test(st)) return f8Screen(st);
  if(st==='chats-waiting') return chatsWaiting();
  if(LSTATES.has(st)) return libraryScreen(st);
@@ -1958,6 +2085,7 @@ function screen(st){
  if(STATUSMAP[st]) return statusPage(STATUSMAP[st]);
  if(st==='settings-profile-save-failed') return settingsAll('profile',{failed:true});
  if(st==='settings-members-load-failed') return settingsAll('members',{failed:true});
+ if(st.startsWith('settings-memory-')) return settingsAll('memory',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),memoryState:st,extra:st==='settings-memory-clear-confirm'?memoryClearDialog():''});
  if(st.startsWith('settings-')) return settingsAll(st.slice(9));
  if(st==='recent-load-failed'){const main=home('newchat');return app(sidebar('x',{home:true,active:null,failed:true}),main,'',true);}
  if(st==='chats-load-failed') return app(sidebar('x',{page:true,failed:true}),history('failed'));
