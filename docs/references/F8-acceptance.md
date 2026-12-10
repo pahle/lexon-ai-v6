@@ -143,3 +143,11 @@ Owner inspected the 9 F8 contact sheets directly; package `/tmp/lexon-f8/capture
 - **(d) library-upload-collision KEPT as planned** for a follow-up slice (remains in index `planned`).
 - **(e) All 4 addendum fidelity-scrutiny items ACCEPTED**: chat-tool-activity layout shift, chat-question-answered spacing, chat-composer-document-selected empty-new-chat context, user-menu-open/mobile-sheet-open sidebar sections.
 - Supplementary approvals since the package: PR #238 axe/stepper race eliminated (harness); PR #239 defect fixes.
+
+## Endgame merges + governed promotion (2026-12-10)
+
+- PR #237 (squash `ba23308e`) — multi-page agreement fixture; jump lands page 3 of 4; strengthened assertions (zoom-invariant geometry ratios, highlight vanishes off-page).
+- PR #238 (squash `05b096ac`) — axe finish-run/clock-stepper race eliminated via legacy mode at proven vector sites; root cause: context-wide clock ops racing axe's temporary finishRun page close (exact CI step overlap + controlled reproduction).
+- PR #239 (squash `2fdc5d30`) — zero-coverage pluralization matrix; mobile popover collision clearance; **streamed citation metadata gap fixed in both layers**: progressive frames now include `prepared.verification.document` (available at emission — omission was accidental) and terminal reconcile replaces streamed citation data parts with canonical metadata instead of preserving stale parts verbatim.
+- PR #240 (squash `c1fdfa29`) — Option (i) highlight legibility: mix-blend multiply constant fill + prototype ring keyframes, opacity keyframes removed, out-of-page overflow clipped; cited text legible at rest verified empirically (blend probes) and visually.
+- **Governed promotion executed**: `visual-promote-pending.mjs` — 260 approved ids promoted to baselines, 12 non-pixel cleared, amendment recorded (source sha `c1fdfa29f34cfb8e4c54db9257a78a691dd38882`, integration CI run 48476706348 success). Owner-required verification: regenerated `document-viewer-citation-jump` capture inspected — page 3 of 4 landing, cited passage fully legible through multiply tint, one passage among surrounding text. Index state: pending 0, planned 4 (library-upload-collision per ruling d). Scripts gate 514/514.
