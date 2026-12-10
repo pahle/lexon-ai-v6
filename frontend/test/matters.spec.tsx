@@ -313,3 +313,52 @@ it('Matter page: delete confirm names the chat count', async () => {
   expect(alert.textContent).toContain('2 chats');
   await view.unmount();
 });
+
+// F9 task 6 — the matter page wires the memory card into the right rail
+// before Instructions; the memory client is injectable like the other
+// clients so the integration is exercised against a double.
+it('Matter page: the memory card renders in the rail before Instructions', async () => {
+  const memoryClient = {
+    matterState: vi.fn(async () => ({
+      enabled: true,
+      items: [
+        {
+          id: '00000000-0000-4000-8000-000000000401',
+          scope: 'project' as const,
+          projectId: owned.id,
+          content:
+            'Exposure analysis must separate liability, evidence, and recovery.',
+          source: 'manual' as const,
+          sourceChatId: null,
+          createdAt: '2026-11-10T04:00:00.000Z',
+          updatedAt: '2026-11-13T04:00:00.000Z',
+        },
+      ],
+      count: 1,
+      limit: 100,
+      canEdit: true,
+    })),
+  };
+  const view = await render(
+    tree(
+      <MatterPage
+        client={api({})}
+        scope={scope}
+        projectId={owned.id}
+        memoryClient={memoryClient as never}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    view.container.textContent!.includes('Exposure analysis'),
+  );
+  const text = view.container.textContent!;
+  expect(text).toContain('Memory');
+  expect(text).toContain('1 / 100');
+  expect(text).toContain('Use matter memory');
+  // The card sits before Instructions in the rail (r23 matterMemoryPage).
+  expect(text.indexOf('Use matter memory')).toBeLessThan(
+    text.indexOf('Instructions'),
+  );
+  await view.unmount();
+});

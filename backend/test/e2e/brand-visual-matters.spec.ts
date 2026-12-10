@@ -28,6 +28,7 @@ import {
   installAdilMemberCount,
   installChatDetail,
   installMatterFixtures,
+  installMemoryFixtures,
   installSharedChatsFixture,
   matterList,
   mergerId,
@@ -491,5 +492,94 @@ test('F6 organization settings Matters for the admin', async ({
       await expectResting(page, viewport);
     },
     keepFocus: true,
+  });
+});
+
+// F9 task 6 — the matter memory card states (r23 matter-memory-*). The owner
+// states sign in as Andi; the readonly state is the viewer world. Memory
+// fixtures install after the matter fixtures so the memory route wins for
+// `/api/projects/:id/memory*`; every capture waits for the card's terminal
+// content, never a fixed delay.
+test('F9 Matter memory card states for the owner', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  await adilWorld(page, playwright);
+  const andiId = await signInAs(page, andi);
+  await installAdilMemberCount(page);
+  const env = { stack: stack(), state: 'matter-memory-populated' };
+  await installMatterFixtures(page, () => env.state, {
+    userIds: () => ({ [andi.userId]: andiId }),
+  });
+  await installMemoryFixtures(page, () => env.state);
+  await gotoWorkspace(page, 'Andi');
+
+  const openMatterMemory = async (state: string, settledText: string) => {
+    env.state = state;
+    const response = await page.goto(matterUrl(sinarId));
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { name: matterName })).toBeVisible();
+    // The memory card loads asynchronously — captures must not race it: wait
+    // until the query has settled into its deterministic content.
+    await expect(page.getByText(settledText).first()).toBeVisible();
+  };
+
+  await captureBrandViews(page, 'matter-memory-populated', {
+    open: async () => {
+      await openMatterMemory(
+        'matter-memory-populated',
+        'Exposure analysis must separate liability, evidence, and recovery.',
+      );
+      await expect(page.getByText('Use HIR procedural posture')).toBeVisible();
+    },
+  });
+
+  await captureBrandViews(page, 'matter-memory-empty', {
+    open: async () => {
+      await openMatterMemory('matter-memory-empty', 'No matter memories yet');
+    },
+  });
+
+  await captureBrandViews(page, 'matter-memory-disabled', {
+    open: async () => {
+      await openMatterMemory('matter-memory-disabled', 'Matter memory is off.');
+      await expect(
+        page.getByText('Exposure analysis must separate liability'),
+      ).toBeVisible();
+    },
+  });
+});
+
+test('F9 Matter memory card for a viewer', async ({ page, playwright }) => {
+  test.setTimeout(120_000);
+  await adilWorld(page, playwright);
+  const citraId = await signInAs(page, citra);
+  await installAdilMemberCount(page);
+  const env = { stack: stack(), state: 'matter-memory-readonly' };
+  await installMatterFixtures(page, () => env.state, {
+    items: () =>
+      matterList()
+        .filter((row) => row.id === sinarId)
+        .map((row) => ({ ...row, myRole: 'viewer' as const })),
+    userIds: () => ({ [citra.userId]: citraId }),
+  });
+  await installMemoryFixtures(page, () => env.state);
+  await gotoWorkspace(page, 'Citra');
+
+  await captureBrandViews(page, 'matter-memory-readonly', {
+    open: async () => {
+      const response = await page.goto(matterUrl(sinarId));
+      expect(response?.status()).toBe(200);
+      await expect(
+        page.getByRole('heading', { name: matterName }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Exposure analysis must separate liability'),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Only owners and editors can change matter memory.'),
+      ).toBeVisible();
+    },
   });
 });
