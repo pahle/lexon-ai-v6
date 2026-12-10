@@ -581,7 +581,7 @@ test('zero-coverage retrieval shows the dedicated honesty warning and never abse
   const row = page.locator('[data-search-activity]').first();
   await expect(row).toContainText('No matches', { timeout: 60_000 });
   await expect(page.locator('[data-coverage-warning]')).toHaveText(
-    /1 of 1 documents are not yet searchable — 0 still indexing, 1 failed\./,
+    /1 of 1 document is not yet searchable — 0 still indexing, 1 failed\./,
     { timeout: 30_000 },
   );
   await expect(page.locator('[data-citation-pill]')).toHaveCount(0);
