@@ -29,6 +29,9 @@ import { Invitations } from '../organizations/invitations';
 import { OrganizationSettings } from '../organizations/organization-settings';
 import { SettingsMatters } from './settings-matters';
 import { createMattersClient } from '@/lib/matters-api';
+import { createMemoryClient } from '@/lib/memory-api';
+import { createChatClient } from '@/lib/chat-client';
+import { MemorySettings } from './memory-settings';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -38,6 +41,7 @@ const sectionNames: Record<string, string> = {
   profile: 'Profile',
   appearance: 'Appearance',
   security: 'Security',
+  memory: 'Memory',
   members: 'Members',
   invitations: 'Invitations',
   matters: 'Matters',
@@ -93,6 +97,11 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createMattersClient({ baseUrl: '/api' }),
     [],
   );
+  const memoryClient = useMemo(
+    () => createMemoryClient({ baseUrl: '/api' }),
+    [],
+  );
+  const chatClient = useMemo(() => createChatClient({ baseUrl: '/api' }), []);
   const allowed =
     section === 'invalid'
       ? false
@@ -101,6 +110,7 @@ export function SettingsDialog(): React.ReactElement | null {
         : canShowSection &&
           (section === 'profile' ||
             section === 'appearance' ||
+            section === 'memory' ||
             (team &&
               (section === 'members' ||
                 ((identity.organization.role === 'owner' ||
@@ -228,6 +238,17 @@ export function SettingsDialog(): React.ReactElement | null {
               <AppearanceSettings />
             ) : section === 'security' ? (
               <AccountSecurity />
+            ) : section === 'memory' && identity ? (
+              <MemorySettings
+                key={identity.organization.id}
+                client={memoryClient}
+                scope={{
+                  orgId: identity.organization.id,
+                  userId: identity.user.id,
+                }}
+                organizationName={identity.organization.name}
+                chatClient={chatClient}
+              />
             ) : section === 'members' && identity ? (
               <Members
                 key={identity.organization.id}

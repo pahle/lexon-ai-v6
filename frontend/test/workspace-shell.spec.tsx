@@ -338,6 +338,7 @@ test('mobile user menu opens settings and closing restores focus to the navigati
     'Profile',
     'Appearance',
     'Security',
+    'Memory',
     'Members',
     'Invitations',
     'Matters',

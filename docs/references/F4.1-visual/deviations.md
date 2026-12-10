@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F9 settings Memory navigation — intentional-change pending transition (2026-12-10)
+
+Adding `Memory` to the Settings navigation is the intentional F9 personal-memory surface, not a visual regression. The insertion shifts the organization group downward in every approved capture whose final desktop composition visibly renders the Settings dialog navigation. Exactly those 11 states' desktop light/dark variants (22 captures) are in `index.json`'s `pending` list; the mobile variants are not moved because the approved mobile section captures hide the navigation after a section is selected. The 24 new `settings-memory-*` captures are pending as first implementations. Existing baselines are not edited in place: CI captures the pending views for owner adjudication and the governed pending-promotion mechanism re-baselines them after approval.
+
 ## F8 composer document picker — intentional-change pending transition (2026-12-10)
 
 The permanent composer document picker (the paperclip) is an intentional, owner-adjudicated prototype r22 addition, not a visual regression or a revert. Every indexed state captured on the new-chat or owner-thread composer surface is therefore in `index.json`'s `pending` list (59 states, 236 variants), including dialog and menu states captured over those screens. The existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F8 STOP (d) visual gate, after which the approved captures are re-baselined through the governed pending-promotion mechanism.
