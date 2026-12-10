@@ -345,3 +345,16 @@ fitting the container. Presented honestly in the owner packet; no code change.
   the pager always, but hiding a useless pager is correct UX — accepted.
 - The upload dialog carries a close X that r19 omits — an accessibility
   addition — accepted.
+
+## F8 — r22 citation baselines invalidated and returned to pending (2026-12-10)
+
+The 30 r22 citation/search/composer/viewer variants first promoted at the F8 STOP (d)
+governed promotion (411dea22) were captured by a nondeterministic harness: fixture
+document names embedded random run suffixes visible in the UI, and captures could fire
+before the answer run reached terminal streaming state. Byte comparison against the
+now-deterministic harness output (two consecutive capture runs, 36/36 byte-identical)
+shows 30 of the 36 promoted variants do not match what CI will reproducibly produce;
+the remaining 6 mobile variants are byte-identical and stay promoted. The 30 are
+returned to `pending` here for deterministic CI recapture; re-promotion proceeds under
+the same owner STOP (d) adjudication, whose design approval is unaffected — this is a
+capture-mechanics correction, not a design change. Harness fix in the same branch.
