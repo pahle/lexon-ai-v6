@@ -68,6 +68,10 @@ import {
   type SseFrame,
 } from '../../src/infrastructure/queue/stream-hub.js';
 import type { ContextProvider } from '../../src/modules/chat/run-contracts.js';
+import {
+  MemoryMatterContextProvider,
+  MemoryPersonalContextProvider,
+} from '../../src/modules/memory/memory-context.providers.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { RequestIdentity } from '../../src/modules/identity-access/request-identity.js';
 import { currentVerifiedIdentity } from '../../src/modules/identity-access/identity.types.js';
@@ -197,7 +201,11 @@ async function setup(
   const registry = new RunRegistry();
   registry.register({
     profiles: [options.profile ?? profile],
-    contexts: options.contexts ?? [],
+    contexts: [
+      ...(options.contexts ?? []),
+      new MemoryPersonalContextProvider(ai.database),
+      new MemoryMatterContextProvider(ai.database),
+    ],
     tools: options.tools ?? [],
   });
   const allowlist = ModelAllowlistSchema.parse(

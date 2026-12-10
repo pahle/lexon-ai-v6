@@ -14,6 +14,10 @@ import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { ChatHistoryContextProvider } from '../../src/modules/chat/chat-history-context.js';
 import { DocumentsContextProvider } from '../../src/modules/chat/documents-context.js';
+import {
+  MemoryMatterContextProvider,
+  MemoryPersonalContextProvider,
+} from '../../src/modules/memory/memory-context.providers.js';
 import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import {
   CancelSignals,
@@ -152,6 +156,8 @@ export async function createChatApiHarness(
       contexts: [
         new ChatHistoryContextProvider(storage.database),
         new DocumentsContextProvider(storage.database),
+        new MemoryPersonalContextProvider(storage.database),
+        new MemoryMatterContextProvider(storage.database),
       ],
       tools: [],
     },
