@@ -23,6 +23,13 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### STOP (e) — final integration matrix GREEN — F9 Memory COMPLETE 2026-12-10
+
+- Run 48666828003 at `e59a84ed`: changes, unit-integration, compose-e2e 1/2/3,
+  merge-e2e all success — first compare-mode validation of all 70 memory
+  baselines; zero flake adjudications. Slice closed; report filed + reviewer
+  notified. Integration merge decision belongs to the owner (PR #243).
+
 ### T9 + STOP (d) — capture adjudication COMPLETE 2026-12-10
 
 - T9 PR #254 merged at `f649cb83`: browser e2e — settings CRUD/persistence/
