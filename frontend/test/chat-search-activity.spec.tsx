@@ -106,6 +106,60 @@ it('renders zero-coverage honesty as a separate warning-toned line', async () =>
   await view.unmount();
 });
 
+it.each([
+  {
+    name: '1 of 1',
+    total: 1,
+    unavailable: 1,
+    expected:
+      '1 of 1 document is not yet searchable — 1 still indexing, 0 failed.',
+  },
+  {
+    name: '1 of N',
+    total: 3,
+    unavailable: 1,
+    expected:
+      '1 of 3 documents is not yet searchable — 1 still indexing, 0 failed.',
+  },
+  {
+    name: 'N of 1',
+    total: 1,
+    unavailable: 2,
+    expected:
+      '2 of 1 document are not yet searchable — 2 still indexing, 0 failed.',
+  },
+  {
+    name: 'N of M',
+    total: 3,
+    unavailable: 2,
+    expected:
+      '2 of 3 documents are not yet searchable — 2 still indexing, 0 failed.',
+  },
+])(
+  'agrees the zero-coverage subject and document count for $name',
+  async ({ total, unavailable, expected }) => {
+    const view = await render(
+      <ChatSearchActivityRow
+        activity={{
+          ...base,
+          matchCount: 0,
+          coverage: {
+            total,
+            indexed: 0,
+            pending: unavailable,
+            failed: 0,
+            ocr_incomplete: 0,
+          },
+        }}
+      />,
+    );
+    const warning = view.container.querySelector('[data-coverage-warning]');
+    expect(warning).toBeTruthy();
+    expect(warning?.textContent).toBe(expected);
+    await view.unmount();
+  },
+);
+
 it('does not claim absence proof when coverage is incomplete', async () => {
   const view = await render(
     <ChatSearchActivityRow activity={{ ...base, matchCount: 0 }} />,

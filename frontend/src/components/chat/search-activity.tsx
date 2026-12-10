@@ -38,6 +38,24 @@ function plural(count: number, singular: string, pluralized = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralized}`;
 }
 
+function coverageWarningCopy({
+  unavailable,
+  total,
+  pending,
+  failed,
+}: {
+  readonly unavailable: number;
+  readonly total: number;
+  readonly pending: number;
+  readonly failed: number;
+}) {
+  // In the partitive "X of Y documents", X is the subject: it controls the
+  // verb. Y only controls whether the document noun itself is singular.
+  const documentLabel = total === 1 ? 'document' : 'documents';
+  const verb = unavailable === 1 ? 'is' : 'are';
+  return `${unavailable} of ${total} ${documentLabel} ${verb} not yet searchable — ${pending} still indexing, ${failed} failed.`;
+}
+
 function expansionCopy(
   expansion: NonNullable<
     ChatSearchActivityData['interpretation']
@@ -154,8 +172,12 @@ export function ChatSearchActivityRow({
           className="flex items-center gap-1.5 text-sm text-(--lexon-warning)"
         >
           <CircleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
-          {unavailable} of {coverage.total} documents are not yet searchable —{' '}
-          {coverage.pending} still indexing, {coverage.failed} failed.
+          {coverageWarningCopy({
+            unavailable,
+            total: coverage.total,
+            pending: coverage.pending,
+            failed: coverage.failed,
+          })}
         </p>
       ) : null}
       {expanded ? (
