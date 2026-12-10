@@ -3,7 +3,23 @@ import {
   PdfViewer,
   type PdfDocumentHandle,
 } from '../src/components/matters/documents/pdf-viewer';
+import globalsCss from '../src/app/globals.css?raw';
 import { render, settleUntil } from './render';
+
+function bracedBlock(source: string, opening: RegExp) {
+  const match = opening.exec(source);
+  if (!match) throw new Error(`missing CSS block: ${opening}`);
+  const bodyStart = match.index + match[0].length;
+  let depth = 1;
+  let cursor = bodyStart;
+  while (cursor < source.length && depth > 0) {
+    if (source[cursor] === '{') depth += 1;
+    if (source[cursor] === '}') depth -= 1;
+    cursor += 1;
+  }
+  if (depth !== 0) throw new Error(`unterminated CSS block: ${opening}`);
+  return source.slice(bodyStart, cursor - 1);
+}
 
 function fakeDocument(): PdfDocumentHandle {
   return {
@@ -41,6 +57,81 @@ it('opens the citation page and paints the r22 flash highlight from the anchor b
   expect(highlight.style.height).toBe('24px');
   expect(highlight.className).toContain('animate-');
   expect(highlight.className).toContain('shadow');
+  await view.unmount();
+});
+
+it('keeps the cited passage legible while flashing only the prototype ring', async () => {
+  const view = await render(
+    <PdfViewer
+      document={fakeDocument()}
+      initialZoom={100}
+      citationAnchor={{
+        page: 1,
+        bbox: { x: 100, y: 500, width: 220, height: 24 },
+      }}
+    />,
+  );
+  await settleUntil(
+    () => view.container.querySelector('[data-citation-highlight]') !== null,
+  );
+  const highlight = view.container.querySelector(
+    '[data-citation-highlight]',
+  ) as HTMLElement;
+
+  // The canvas is a bitmap, so the highlight remains an overlay. Multiply
+  // makes the constant tint act like a transparent highlighter on the white
+  // paper: white becomes the pink tint while black glyphs stay black.
+  expect(highlight.className).toContain('bg-[#F7E6E8]');
+  expect(highlight.className).toContain('mix-blend-multiply');
+
+  const keyframes = bracedBlock(
+    globalsCss,
+    /@keyframes\s+lexon-citeflash\s*\{/,
+  );
+  expect(keyframes).not.toMatch(/\bopacity\s*:/);
+  expect(keyframes).toMatch(
+    /0%,\s*55%\s*\{[^}]*box-shadow:\s*0 0 0 3\.5px rgba\(\s*179\s*,\s*32\s*,\s*42\s*,\s*0?\.8\s*\)/,
+  );
+  expect(keyframes).toMatch(
+    /100%\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px rgba\(\s*179\s*,\s*32\s*,\s*42\s*,\s*0?\.45\s*\)/,
+  );
+
+  // After the animation finishes with the default fill mode, the element
+  // returns to this same settled ring rather than fading or disappearing.
+  expect(highlight.className).toContain(
+    'shadow-[0_0_0_1.5px_rgba(179,32,42,.45)]',
+  );
+  const flashRule = bracedBlock(globalsCss, /\.lexon-citeflash\s*\{/);
+  expect(flashRule).toContain('animation: lexon-citeflash 1.2s ease-out 3;');
+  await view.unmount();
+});
+
+it('clips out-of-page highlight overflow to the paper bounds', async () => {
+  const view = await render(
+    <PdfViewer
+      document={fakeDocument()}
+      initialZoom={100}
+      citationAnchor={{
+        page: 1,
+        bbox: { x: 590, y: 500, width: 80, height: 24 },
+      }}
+    />,
+  );
+  await settleUntil(
+    () => view.container.querySelector('[data-citation-highlight]') !== null,
+  );
+  const highlight = view.container.querySelector(
+    '[data-citation-highlight]',
+  ) as HTMLElement;
+  const clipFrame = highlight.parentElement;
+
+  // The extraction bbox is page-space data, so nothing it paints may escape
+  // the paper: over the dark viewer backdrop, multiply would otherwise turn
+  // the overflow almost the same dark color as the backdrop itself.
+  expect(clipFrame?.className).toContain('absolute');
+  expect(clipFrame?.className).toContain('inset-0');
+  expect(clipFrame?.className).toContain('overflow-hidden');
+  expect(clipFrame?.contains(highlight)).toBe(true);
   await view.unmount();
 });
 
