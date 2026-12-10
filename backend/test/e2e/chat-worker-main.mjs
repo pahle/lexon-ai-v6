@@ -405,6 +405,82 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      // F9 memory acceptance markers (task 9): the first generation of a
+      // propose marker proposes the real approval-gated `propose_memory`
+      // write — pause, panel, decision, transactional write and resume all
+      // travel the production path; only the model is scripted. The memory
+      // content is the rest of the prompt so each spec controls it exactly
+      // (synthetic tokens, never client data). `[f9-memory:recall] <token>`
+      // answers whether the token reached the model inside a system-role
+      // message — the injected memory context — proving injection or its
+      // absence (toggle-off, audience exclusion) through the answer text.
+      const f9Update = prompt.match(
+        /^\[f9-memory:propose-update:([0-9a-f-]{36})\]\s+([\s\S]+)$/u,
+      );
+      const f9Propose = prompt.match(
+        /^\[f9-memory:propose-(user|project)\]\s+([\s\S]+)$/u,
+      );
+      const f9ToolCall =
+        count === 1 && f9Update
+          ? {
+              toolName: 'propose_memory',
+              input: {
+                scope: 'project',
+                operation: 'update',
+                targetItemId: f9Update[1],
+                content: f9Update[2].trim(),
+                reason: 'The conversation confirmed this update.',
+              },
+            }
+          : count === 1 && f9Propose
+            ? {
+                toolName: 'propose_memory',
+                input: {
+                  scope: f9Propose[1],
+                  operation: 'add',
+                  content: f9Propose[2].trim(),
+                  reason: 'You asked Lexon to remember this.',
+                },
+              }
+            : null;
+      if (f9ToolCall) {
+        yield {
+          type: 'tool-proposal',
+          toolCallId: `f9-propose-memory-${runId}`,
+          toolName: f9ToolCall.toolName,
+          input: f9ToolCall.input,
+        };
+        yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 4 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 4, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
+      // The recall scan looks at system-role messages only: memory context
+      // arrives fenced inside the injected system message, while user/assistant
+      // turns of this conversation never enter it — so a hit proves the memory
+      // provider injected the item into this run's model input.
+      const f9Recall = prompt.match(/^\[f9-memory:recall\]\s+(\S+)/u);
+      let f9RecallAnswer;
+      if (f9Recall) {
+        const token = f9Recall[1];
+        const systemText = messages
+          .filter((entry) => entry?.role === 'system')
+          .map((entry) =>
+            typeof entry?.content === 'string' ? entry.content : '',
+          )
+          .join('\n');
+        f9RecallAnswer = `memory-scan ${token}: ${systemText.includes(token) ? 'present' : 'absent'}`;
+      }
       const retrievalScenario = f8Scenario(prompt);
       if (retrievalScenario) {
         if (count === 1) {
@@ -526,7 +602,9 @@ function createScriptedGateway() {
                     ? 'Edited answer.'
                     : prompt.includes('[runtime-proof:regenerate]')
                       ? `Sibling answer ${count}.`
-                      : `Scripted answer: ${prompt.replace(/\[(?:runtime-proof|f5-tools):[^\]]+\]/g, '').trim()}`;
+                      : f9RecallAnswer !== undefined
+                        ? f9RecallAnswer
+                        : `Scripted answer: ${prompt.replace(/\[(?:runtime-proof|f5-tools|f9-memory):[^\]]+\]/g, '').trim()}`;
         const parts = [...answer].map((text) => ({ type: 'text', text }));
         if (prompt.includes('[task14:preview]')) {
           for (let index = 0; index < answer.length; index += 24) {
