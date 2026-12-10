@@ -23,6 +23,20 @@ STOP (e) and any escalation in between.
 
 ## Evidence log
 
+### T2 — memory tables + RLS + actor-facts definer — MERGED 2026-12-10
+
+- PR #246 squash-merged at `d158e61e`; full CI matrix green pre-merge
+  (unit-integration, compose-e2e 1-3, merge-e2e, search-benchmark, security
+  lanes). Evidence: migrations 0085 (tables/XOR/content CHECKs/RLS/grants) +
+  0086 (definer extension: memory-enabled flags, active share count, effective
+  project audience count); 35/35 integration tests green incl. RED-first
+  negative matrix (missing claims fresh+reused connections, org-owner/admin
+  personal-memory invisibility, cross-tenant/cross-matter/walled/departed,
+  cascade, revert-chain replay).
+- Documented deviations accepted: DROP+CREATE definer (PG cannot CREATE OR
+  REPLACE when adding OUT columns); UNIQUE NULLS NOT DISTINCT settings key;
+  effective audience count includes owner; FK cascade for matter deletion.
+
 ### STOP (b) — prototype r23 adjudicated — APPROVED round 1, 2026-12-10
 
 - Owner inspected all 12 states x 48 views directly: crisp, legible, zero
