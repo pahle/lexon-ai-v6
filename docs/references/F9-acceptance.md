@@ -22,4 +22,3 @@ This protocol is non-negotiable and applies at every gate: STOP (a) through
 STOP (e) and any escalation in between.
 
 ## Evidence log
-
