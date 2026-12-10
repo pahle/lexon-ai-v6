@@ -346,7 +346,10 @@ test('toast after a saved profile', async ({ page, playwright }) => {
     const stepper = startHeldClockStepper(page);
     let stepperError: unknown;
     try {
-      await captureBrandViews(page, 'toast-success');
+      // The stepper steps throughout the captures, so every capture-time
+      // axe scan is concurrent with it and runs in legacy mode (see
+      // runBrandAxe in brand-visual-support.ts for the race that avoids).
+      await captureBrandViews(page, 'toast-success', { axeLegacy: true });
     } finally {
       stepperError = await stepper.stop();
     }

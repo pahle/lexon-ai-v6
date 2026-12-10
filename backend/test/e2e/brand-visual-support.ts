@@ -152,8 +152,28 @@ export function brandViewId(
  * The installTask9* row normalizations apply to Settings tables and are
  * installed by the specs that open those pages, not by the auth set.
  */
-export async function runBrandAxe(page: Page, id: string) {
-  const axe = await new AxeBuilder({ page }).withTags(brandAxeTags).analyze();
+export async function runBrandAxe(
+  page: Page,
+  id: string,
+  options: { legacy?: boolean } = {},
+) {
+  let builder = new AxeBuilder({ page }).withTags(brandAxeTags);
+  // Legacy mode is for scans that run while a clock stepper is active.
+  // Non-legacy axe finishes every scan through axe.finishRun() in a
+  // temporary blank page of the same browser context, and in Playwright
+  // 1.64 every page.clock.runFor call fans out to every page of the
+  // context — it registers an init script that Chromium applies per page
+  // and evaluates the clock controller in every frame. When the temporary
+  // finishRun page closes while such a runFor is in flight, the runFor
+  // rejects with "Target page, context or browser has been closed" (the
+  // closed target is axe's temporary page, not the test page) and the
+  // stepper would rethrow it as a spurious test failure. Legacy mode runs
+  // axe inside the scanned page itself, so no temporary page ever exists
+  // and the race has no vector. Its only documented limitation is that
+  // cross-origin frames are not tested, which is inert here: the frontend
+  // renders no iframes at all.
+  if (options.legacy) builder = builder.setLegacyMode(true);
+  const axe = await builder.analyze();
   expect(
     axe.violations.map((violation) => ({
       id: violation.id,
@@ -168,7 +188,9 @@ export async function runBrandAxe(page: Page, id: string) {
  * affordances axe cannot recognize as incidental (WCAG 1.4.3 exempts text
  * that is part of an inactive or purely transient component state) — the
  * caller names exactly the excluded selector and everything else on the page
- * is still fully audited. */
+ * is still fully audited. Its only call site (library-drag) never runs a
+ * clock stepper, so it takes no legacy opt-in; a future scan that combines
+ * exclusions with a held clock must add one — see runBrandAxe for why. */
 export async function runBrandAxeExcept(
   page: Page,
   id: string,
@@ -246,13 +268,16 @@ export function rethrowLiveStepperError(page: Page, error: unknown) {
  * Runs axe on a page whose fake clock is paused (the held thinking-indicator
  * frames). Axe waits on page timers, which never fire on a paused clock, so
  * the clock is stepped by 1 ms in the background while axe runs. Stepping
- * moves the frame, so call it after the capture and the byte checks.
+ * moves the frame, so call it after the capture and the byte checks. The
+ * scan always runs in legacy mode: it is concurrent with the stepper by
+ * construction, and legacy mode is what keeps axe's finishRun temp page from
+ * racing the stepper's context-wide runFor calls (see runBrandAxe).
  */
 export async function runBrandAxeOnHeldClock(page: Page, id: string) {
   const stepper = startHeldClockStepper(page);
   let stepperError: unknown;
   try {
-    await runBrandAxe(page, id);
+    await runBrandAxe(page, id, { legacy: true });
   } finally {
     stepperError = await stepper.stop();
   }
@@ -336,8 +361,11 @@ export async function captureBrandView(
   state: string,
   { theme, viewport }: { theme: VisualTheme; viewport: BrandViewport },
   // A held fake clock cannot run axe (its timers never fire), so the
-  // indicator frames run axe separately and pass `axe: false`.
-  options: { axe?: boolean; keepFocus?: boolean } = {},
+  // indicator frames run axe separately and pass `axe: false`. `axeLegacy`
+  // is for the opposite shape — a capture whose scan runs while a clock
+  // stepper it does not own is active (the scan inside this function is
+  // concurrent with it); see runBrandAxe for the race it avoids.
+  options: { axe?: boolean; keepFocus?: boolean; axeLegacy?: boolean } = {},
 ) {
   const id = brandViewId(state, viewport, theme);
   const index = await readIndex();
@@ -380,7 +408,8 @@ export async function captureBrandView(
     ).toBeNull();
   }
 
-  if (options.axe !== false) await runBrandAxe(page, id);
+  if (options.axe !== false)
+    await runBrandAxe(page, id, { legacy: options.axeLegacy ?? false });
 
   // Workers do not see the CLI flag in process.argv; the config does.
   const mode = resolveVisualMode({
@@ -471,6 +500,12 @@ export async function captureBrandViews(
     close?: (viewport: BrandViewport, captured: string) => Promise<void>;
     /** Passed to captureBrandView; see its `axe` option. */
     axe?: boolean;
+    /**
+     * Passed to captureBrandView; see its `axeLegacy` option. Required when
+     * the capture-time scan runs while a clock stepper is active — a stepper
+     * the open hook started, or one wrapped around this whole call.
+     */
+    axeLegacy?: boolean;
     /** Keep focus as the state left it, for a state that is about focus. */
     keepFocus?: boolean;
   } = {},
@@ -490,6 +525,7 @@ export async function captureBrandViews(
         { theme, viewport },
         {
           ...(hooks.axe === undefined ? {} : { axe: hooks.axe }),
+          ...(hooks.axeLegacy ? { axeLegacy: true } : {}),
           ...(hooks.keepFocus ? { keepFocus: true } : {}),
         },
       );
