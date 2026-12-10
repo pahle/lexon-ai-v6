@@ -22,3 +22,21 @@ This protocol is non-negotiable and applies at every gate: STOP (a) through
 STOP (e) and any escalation in between.
 
 ## Evidence log
+
+### STOP (a) — spec + plan adjudicated — APPROVED 2026-12-10
+
+- Spec+plan PR #244 merged into `f9-memory` at `8537e9a6` (squash); CI green
+  (changes/unit-integration/compose-e2e 1-3/osv-scanner/sbom all pass).
+- Report: `/tmp/lexon-f9/report-20261210T1109Z-stop-a.md`; reviewer notified
+  via notify-brief.sh per protocol.
+- **Owner rulings (binding):**
+  1. S4 last-writer-wins APPROVED with mandatory edge-case test: targetItemId
+     deleted before Approve click → execute fails closed cleanly, never
+     silently re-inserts a deleted item.
+  2. S8 maxPerRun=2 APPROVED.
+  3. S2 definer-based capability facts APPROVED; T2/T4 tests must cover
+     personal-workspace-solo + member-count<=1 + zero-active-shares audience
+     checks AND the fail-closed races (chat shared / member added / ethical
+     wall applied / memory toggled off between proposal creation and Approve).
+- Wave 1 dispatched: T2 migrations (f9-t2-migrations) + T1 prototype r23
+  (f9-t1-prototype-r23) in parallel.
