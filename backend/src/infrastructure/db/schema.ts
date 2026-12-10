@@ -10,6 +10,7 @@ import {
   numeric,
   index,
   uniqueIndex,
+  unique,
   foreignKey,
   primaryKey,
   smallint,
@@ -681,6 +682,69 @@ export const chatShares = app.table(
       name: 'chat_shares_chat_fk',
       columns: [table.orgId, table.chatId],
       foreignColumns: [chats.orgId, chats.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const memoryItems = app.table(
+  'memory_items',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull().defaultRandom(),
+    scope: text().notNull(),
+    userId: uuid('user_id'),
+    projectId: uuid('project_id'),
+    content: text().notNull(),
+    source: text().notNull(),
+    sourceChatId: uuid('source_chat_id'),
+    createdBy: uuid('created_by').notNull(),
+    updatedBy: uuid('updated_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    index('memory_items_user_newest')
+      .on(table.orgId, table.userId, table.updatedAt.desc())
+      .where(sql`scope = 'user'`),
+    index('memory_items_project_newest')
+      .on(table.orgId, table.projectId, table.updatedAt.desc())
+      .where(sql`scope = 'project'`),
+    foreignKey({
+      name: 'memory_items_project_fk',
+      columns: [table.orgId, table.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const memorySettings = app.table(
+  'memory_settings',
+  {
+    orgId: uuid('org_id').notNull(),
+    scope: text().notNull(),
+    userId: uuid('user_id'),
+    projectId: uuid('project_id'),
+    enabled: boolean().notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (table) => [
+    unique('memory_settings_scope_key')
+      .on(table.orgId, table.scope, table.userId, table.projectId)
+      .nullsNotDistinct(),
+    foreignKey({
+      name: 'memory_settings_project_fk',
+      columns: [table.orgId, table.projectId],
+      foreignColumns: [projects.orgId, projects.id],
     }).onDelete('cascade'),
   ],
 );

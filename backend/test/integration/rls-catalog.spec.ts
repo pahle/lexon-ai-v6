@@ -132,6 +132,28 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       // generic text dummy is not a valid value in either table.
       message_citations: { status: "'unverified'" },
       message_search_activity: { scope_label: "'all_accessible'" },
+      // F9: seed the user-scope arm so strict personal privacy is still
+      // owner-visible in the context probe. The generic parent-FK copy would
+      // otherwise fill project_id and violate the XOR shape; created_by /
+      // updated_by do not end in user_id, so the generic text dummy is not a
+      // uuid.
+      memory_items: {
+        scope: "'user'",
+        user_id:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        project_id: 'NULL',
+        source: "'manual'",
+        created_by:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        updated_by:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+      },
+      memory_settings: {
+        scope: "'user'",
+        user_id:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        project_id: 'NULL',
+      },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

@@ -668,7 +668,9 @@ export async function revertFolderCascade0078ForUpgradeTest(
 export async function revertMessageCitations0084ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0084 is the chain head — nothing newer exists to rewind first.
+  // 0085/0086 are newer — the rewind chain is a linked list, each revert
+  // first rewinds the migration one step newer so replay re-applies in order.
+  await revertMemory0085ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -694,6 +696,85 @@ export async function revertMessageCitations0084ForUpgradeTest(
     );
     if ((removed.rowCount ?? 0) !== 1)
       throw new Error('Expected to remove the 0084 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertMemory0085ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0086 is newer — rewind the actor-facts extension first so replay
+  // re-applies the table migration and the definer extension in order.
+  await revertMemoryActorFacts0086ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0085_memory',
+    );
+    if (!migration) throw new Error('Migration 0085 journal entry missing');
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.memory_settings');
+    await client.query('DROP TABLE IF EXISTS app.memory_items');
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0085 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertMemoryActorFacts0086ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0086 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0086_memory_actor_facts',
+    );
+    if (!migration) throw new Error('Migration 0086 journal entry missing');
+    await client.query('BEGIN');
+    // The memory extension adds OUT columns, so its forward migration had to
+    // DROP+CREATE the definer. Rewind restores the exact 0044 body and grants
+    // by replaying the original migration chunk rather than hand-copying it.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_ai_actor_facts(uuid,uuid,uuid,uuid)',
+    );
+    await replayMigrationFunctions(client, '0044_project_actor_facts.sql', [
+      'auth.lexon_ai_actor_facts',
+    ]);
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0086 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

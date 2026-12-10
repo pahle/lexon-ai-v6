@@ -29,6 +29,14 @@ export interface RunActorFacts {
   readonly ownerProjectRole: ProjectRole | null;
   /** True when the chat owner sits on the project's deny list. */
   readonly ownerDenied: boolean;
+  /** F9 S2: initiating user's personal-memory setting; absent row means true. */
+  readonly personalMemoryEnabled: boolean;
+  /** F9 S2: bound matter's memory setting; false when there is no bound project. */
+  readonly matterMemoryEnabled: boolean;
+  /** F9 S2: active read-only share rows on the bound chat. */
+  readonly activeShareCount: number;
+  /** F9 S2: effective bound-project audience size, including the project owner. */
+  readonly projectMemberCount: number;
 }
 
 interface AuthFactRow {
@@ -49,6 +57,10 @@ interface ExtendedFactRow extends AuthFactRow {
   project_id: string | null;
   owner_project_role: string | null;
   owner_denied: boolean;
+  personal_memory_enabled: boolean;
+  matter_memory_enabled: boolean;
+  active_share_count: number;
+  project_member_count: number;
 }
 
 const factsSessions = new WeakMap<RunActorFacts, TenantSession>();
@@ -100,6 +112,10 @@ export class RunActorFactsRepository {
         projectId: row.project_id,
         ownerProjectRole: parseProjectRole(row.owner_project_role),
         ownerDenied: row.owner_denied === true,
+        personalMemoryEnabled: row.personal_memory_enabled === true,
+        matterMemoryEnabled: row.matter_memory_enabled === true,
+        activeShareCount: row.active_share_count,
+        projectMemberCount: row.project_member_count,
         base: row,
       });
     }
@@ -116,6 +132,14 @@ export class RunActorFactsRepository {
       projectId: null,
       ownerProjectRole: null,
       ownerDenied: false,
+      // The two-argument base definer has no run/chat binding and therefore
+      // cannot resolve memory capability inputs. Keep them fail-closed; the
+      // authorization paths that consume these facts use the four-argument
+      // overload above.
+      personalMemoryEnabled: false,
+      matterMemoryEnabled: false,
+      activeShareCount: 0,
+      projectMemberCount: 0,
       base: row,
     });
   }
@@ -129,6 +153,10 @@ export class RunActorFactsRepository {
       projectId: string | null;
       ownerProjectRole: ProjectRole | null;
       ownerDenied: boolean;
+      personalMemoryEnabled: boolean;
+      matterMemoryEnabled: boolean;
+      activeShareCount: number;
+      projectMemberCount: number;
       base: AuthFactRow;
     },
   ): RunActorFacts {
@@ -147,6 +175,10 @@ export class RunActorFactsRepository {
       projectId: resolved.projectId,
       ownerProjectRole: resolved.ownerProjectRole,
       ownerDenied: resolved.ownerDenied,
+      personalMemoryEnabled: resolved.personalMemoryEnabled,
+      matterMemoryEnabled: resolved.matterMemoryEnabled,
+      activeShareCount: resolved.activeShareCount,
+      projectMemberCount: resolved.projectMemberCount,
     });
     factsSessions.set(facts, tx);
     return facts;
