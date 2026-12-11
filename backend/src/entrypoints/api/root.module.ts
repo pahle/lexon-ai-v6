@@ -33,6 +33,12 @@ import {
   memoryApiProviders,
 } from '../../modules/memory/index.js';
 import {
+  QuickActionsController,
+  WorkflowSharesController,
+  WorkflowsController,
+  workflowsApiProviders,
+} from '../../modules/workflows/index.js';
+import {
   UploadSessionsController,
   LibraryUploadSessionsController,
   UploadSessionsService,
@@ -102,6 +108,7 @@ export class ApiRootModule {
               { provide: OrganizationAuthPort, useValue: auth.port },
               ...projectsApiProviders(config),
               ...memoryApiProviders(),
+              ...workflowsApiProviders(),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],
@@ -195,6 +202,9 @@ export class ApiRootModule {
               OrgProjectsController,
               PersonalMemoryController,
               MatterMemoryController,
+              WorkflowsController,
+              WorkflowSharesController,
+              QuickActionsController,
               ChatSharesController,
               UploadSessionsController,
               LibraryUploadSessionsController,
