@@ -8,17 +8,28 @@ Entries are appended chronologically; rulings are binding once recorded.
 
 ## Gate record
 
-| Gate                           | State   | Evidence |
-| ------------------------------ | ------- | -------- |
-| STOP (a) spec+plan             | pending | —        |
-| STOP (b) prototype r24         | pending | —        |
-| STOP (c) backend+evals         | pending | —        |
-| STOP (d) visual capture sheets | pending | —        |
-| STOP (e) final matrix          | pending | —        |
+| Gate                           | State                       | Evidence               |
+| ------------------------------ | --------------------------- | ---------------------- |
+| STOP (a) spec+plan             | APPROVED 2026-12-11 round 1 | PR #257; rulings below |
+| STOP (b) prototype r24         | pending                     | —                      |
+| STOP (c) backend+evals         | pending                     | —                      |
+| STOP (d) visual capture sheets | pending                     | —                      |
+| STOP (e) final matrix          | pending                     | —                      |
 
 ## Binding owner rulings
 
-(none yet)
+**STOP (a) 2026-12-11** — spec+plan approved round 1; S1–S12 all approved.
+
+1. **Q1 org-scoped creation**: any team-org member may create org-scoped workflows
+   (creator=Owner); org owner/admin retain Owner override; personal orgs reject org-scope creation.
+2. **Q2 revoked explicit workflowId at run start: HARD-FAIL with uniform 404
+   existence-hiding** — NOT silent drop. Rationale: silently omitting a workflow the lawyer
+   explicitly attached risks silent procedure omission in legal work (aligns with brief User
+   Flow #6). Quick Actions listing still silently filters revoked bindings so New Chat never
+   crashes. **Mandated tests**: uniform 404 hard-fail when an explicitly attached workflowId is
+   deleted or share-revoked before send; org-admin denied on another member's unshared Personal
+   workflow.
+3. **Q3** maxPerRun=3 for read_workflow + 200 org-wide custom-workflow cap: approved.
 
 ## Task evidence
 
