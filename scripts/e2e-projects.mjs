@@ -47,6 +47,8 @@ export const E2E_SHARD_PLAN = [
       // and identity-browser comes before brand-visual.
       e2e('brand-visual-platform-organizations'),
       e2e('brand-visual-library-actions'),
+      // F10 workflow catalog/detail/share captures; own-provisioned users.
+      e2e('brand-visual-workflows'),
       e2e('organizations'),
       e2e('shell-accessibility'),
     ],
@@ -107,6 +109,8 @@ export const E2E_SHARD_PLAN = [
       e2e('platform-console-browser'),
       e2e('account-invitations'),
       e2e('signup-account-invitation'),
+      // F10 composer quick-action captures; own-provisioned users.
+      e2e('brand-visual-quickactions'),
       e2e('visual-comparison-regression'),
       e2e('topology'),
       e2e('valkey-policy'),
