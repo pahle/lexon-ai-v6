@@ -41,6 +41,10 @@ on every row. r24 is the visual target; UI tasks T5–T7 unblocked pending backe
 ## Task evidence
 
 (append per task as tasks merge)
+- **T1 prototype r24** (#259, merged `2978d7f8`): 11 states / 44 planned captures;
+  script tests 10/10; STOP (b) approved round 1 after one fix round (modal anatomy,
+  editor textarea, catalog tabs/actions — defects fixed pre-approval).
+
 
 ## Deviations
 
