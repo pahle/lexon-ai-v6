@@ -286,6 +286,28 @@ export class WorkflowsService {
   }
 
   async read(ctx: TenantRequestContext, id: string): Promise<WorkflowDetail> {
+    // built-in catalog entries resolve beside rows, like duplicate does (S1
+    // uniform-uuid typing): without this the read-only detail page 404s.
+    const builtin = BUILTIN_WORKFLOWS.find((w) => w.id === id);
+    if (builtin)
+      return {
+        role: null,
+        canEdit: false,
+        canDelete: false,
+        canManageShares: false,
+        id: builtin.id,
+        scope: 'built_in',
+        visibility: 'organization',
+        slug: builtin.slug,
+        title: builtin.title,
+        description: builtin.description,
+        instructions: builtin.instructions,
+        practiceArea: builtin.practiceArea,
+        jurisdictions: [...builtin.jurisdictions],
+        language: builtin.language,
+        createdAt: '2026-12-11T00:00:00.000Z',
+        updatedAt: '2026-12-11T00:00:00.000Z',
+      };
     return this.database.withTenant(ctx, async (tx) => {
       const access = await this.repository.workflowAccess(tx, id);
       const row = await this.requireRead(tx, id);
