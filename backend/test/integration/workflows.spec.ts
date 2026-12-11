@@ -128,9 +128,9 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
       BUILTIN_WORKFLOWS.length,
     );
     const builtinRow = initial.json.items.find(
-      (w: { id: string }) => w.id === BUILTIN_WORKFLOWS[0].id,
+      (w: { id: string }) => w.id === BUILTIN_WORKFLOWS[0]!.id,
     );
-    expect(builtinRow.scope).toBe('built_in');
+    expect(builtinRow!.scope).toBe('built_in');
 
     // member may create an org-scoped workflow (owner ruling Q1)
     const created = await world.api(member, 'POST', '/api/workflows', {
@@ -197,7 +197,7 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
     const dup = await world.api(
       member,
       'POST',
-      `/api/workflows/${BUILTIN_WORKFLOWS[0].id}/duplicate`,
+      `/api/workflows/${BUILTIN_WORKFLOWS[0]!.id}/duplicate`,
       { scope: 'personal' },
     );
     expect(dup.status).toBe(201);
@@ -226,7 +226,8 @@ test('personal organizations reject org-scoped creation', async ({
   try {
     const solo = await world.signIn('Sara Solo');
     const personalOrg = await world.proof.inspect.personalFor(solo.userId);
-    await world.activate(solo, personalOrg.orgId);
+    expect(personalOrg).not.toBeNull();
+    await world.activate(solo, personalOrg!.orgId);
     const rejected = await world.api(solo, 'POST', '/api/workflows', {
       scope: 'organization',
       title: 'Nope',
@@ -309,7 +310,7 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     // create + toggle + delete + reset roundtrip
     const created = await world.api(owner, 'POST', '/api/quick-actions', {
       name: 'Review a lease',
-      workflowId: BUILTIN_WORKFLOWS[0].id,
+      workflowId: BUILTIN_WORKFLOWS[0]!.id,
     });
     expect(created.status).toBe(201);
     const del = await world.api(
