@@ -8,7 +8,10 @@ export class WorkflowSharesController {
   constructor(private readonly workflows: WorkflowsService) {}
 
   @Get() get(@Param('id') id: string) {
-    return this.workflows.getShares(currentTenantContext(), UuidSchema.parse(id));
+    return this.workflows.getShares(
+      currentTenantContext(),
+      UuidSchema.parse(id),
+    );
   }
 
   @Put() put(@Param('id') id: string, @Body() input: unknown) {

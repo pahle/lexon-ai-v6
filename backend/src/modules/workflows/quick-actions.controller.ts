@@ -35,10 +35,15 @@ export class QuickActionsController {
   @Delete(':id')
   @HttpCode(204)
   remove(@Param('id') id: string) {
-    return this.quickActions.remove(currentTenantContext(), UuidSchema.parse(id));
+    return this.quickActions.remove(
+      currentTenantContext(),
+      UuidSchema.parse(id),
+    );
   }
 
-  @Post('reset') reset() {
+  @Post('reset')
+  @HttpCode(200)
+  reset() {
     return this.quickActions.reset(currentTenantContext());
   }
 }

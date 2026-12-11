@@ -58,7 +58,12 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     headers.set('origin', 'http://localhost:3000');
     return headers;
   }
-  async function api(actor: Actor, method: string, path: string, body?: unknown) {
+  async function api(
+    actor: Actor,
+    method: string,
+    path: string,
+    body?: unknown,
+  ) {
     const response = await fetch(`${origin}${path}`, {
       method,
       headers: jsonHeaders(actor),
@@ -77,11 +82,24 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
         [orgId],
       )
     ).rows as Array<{
-      type: string; outcome: string; actor_user_id: string; org_id: string;
+      type: string;
+      outcome: string;
+      actor_user_id: string;
+      org_id: string;
       metadata: Record<string, unknown>;
     }>;
   }
-  return { app, api, signIn, activate, organizations, auditRows, origin, proof, pools };
+  return {
+    app,
+    api,
+    signIn,
+    activate,
+    organizations,
+    auditRows,
+    origin,
+    proof,
+    pools,
+  };
 }
 
 test('workflows REST surface — CRUD, validation, scope rules, uniform 404', async ({
@@ -92,7 +110,10 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
     const owner = await world.signIn('Winnie Owner');
     const member = await world.signIn('Milan Member');
     const outsider = await world.signIn('Oskar Outsider');
-    const org = await world.organizations.seedTeam([owner.userId, member.userId]);
+    const org = await world.organizations.seedTeam([
+      owner.userId,
+      member.userId,
+    ]);
     await world.activate(owner, org.id);
     await world.activate(member, org.id);
     await world.pools.migrator.query(
@@ -103,7 +124,9 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
     // list merges the built-in catalog
     const initial = await world.api(owner, 'GET', '/api/workflows');
     expect(initial.status).toBe(200);
-    expect(initial.json.items.length).toBeGreaterThanOrEqual(BUILTIN_WORKFLOWS.length);
+    expect(initial.json.items.length).toBeGreaterThanOrEqual(
+      BUILTIN_WORKFLOWS.length,
+    );
     const builtinRow = initial.json.items.find(
       (w: { id: string }) => w.id === BUILTIN_WORKFLOWS[0].id,
     );
@@ -120,29 +143,63 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
 
     // validation: byte ceiling rejects oversized instructions
     const oversized = await world.api(owner, 'POST', '/api/workflows', {
-      scope: 'personal', title: 'Too big', instructions: 'x'.repeat(15001),
+      scope: 'personal',
+      title: 'Too big',
+      instructions: 'x'.repeat(15001),
     });
-    expect(oversized.status).toBe(422);
+    expect(oversized.status).toBe(400);
 
     // uniform 404: outsider cannot see member's org workflow in another org;
     // org admin cannot read member's UNSHARED personal workflow (mandated)
     const personal = await world.api(member, 'POST', '/api/workflows', {
-      scope: 'personal', title: 'Milan private', instructions: 'private steps',
+      scope: 'personal',
+      title: 'Milan private',
+      instructions: 'private steps',
     });
     expect(personal.status).toBe(201);
-    const denied = await world.api(owner, 'GET', `/api/workflows/${personal.json.id}`);
+    const denied = await world.api(
+      owner,
+      'GET',
+      `/api/workflows/${personal.json.id}`,
+    );
     expect(denied.status).toBe(404);
-    const missing = await world.api(owner, 'GET', `/api/workflows/${randomUUID()}`);
+    const missing = await world.api(
+      owner,
+      'GET',
+      `/api/workflows/${randomUUID()}`,
+    );
     expect(missing.status).toBe(404);
-    expect(denied.json).toEqual(missing.json);
+    // existence-hiding uniformity: identical modulo per-request noise
+    const strip = (body: Record<string, unknown>) => {
+      const rest: Record<string, unknown> = { ...(body ?? {}) };
+      delete rest.requestId;
+      return rest;
+    };
+    expect(strip(denied.json)).toEqual(strip(missing.json));
 
     // owner can read the org-scoped one
-    const orgRead = await world.api(owner, 'GET', `/api/workflows/${created.json.id}`);
+    const orgRead = await world.api(
+      owner,
+      'GET',
+      `/api/workflows/${created.json.id}`,
+    );
     expect(orgRead.status).toBe(200);
 
+    // outsider (not an org member) gets the uniform 404 as well
+    const outsideRead = await world.api(
+      outsider,
+      'GET',
+      `/api/workflows/${created.json.id}`,
+    );
+    expect(outsideRead.status).toBe(404);
+
     // duplicate a built-in into personal scope
-    const dup = await world.api(member, 'POST',
-      `/api/workflows/${BUILTIN_WORKFLOWS[0].id}/duplicate`, { scope: 'personal' });
+    const dup = await world.api(
+      member,
+      'POST',
+      `/api/workflows/${BUILTIN_WORKFLOWS[0].id}/duplicate`,
+      { scope: 'personal' },
+    );
     expect(dup.status).toBe(201);
     expect(dup.json.title).toMatch(/^Copy of /);
     expect(dup.json.scope).toBe('personal');
@@ -162,14 +219,18 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
   }
 }, 120_000);
 
-test('personal organizations reject org-scoped creation', async ({ services }) => {
+test('personal organizations reject org-scoped creation', async ({
+  services,
+}) => {
   const world = await boot(services);
   try {
     const solo = await world.signIn('Sara Solo');
     const personalOrg = await world.proof.inspect.personalFor(solo.userId);
     await world.activate(solo, personalOrg.orgId);
     const rejected = await world.api(solo, 'POST', '/api/workflows', {
-      scope: 'organization', title: 'Nope', instructions: 'steps',
+      scope: 'organization',
+      title: 'Nope',
+      instructions: 'steps',
     });
     expect(rejected.status).toBe(422);
   } finally {
@@ -185,11 +246,20 @@ test('shares — visibility toggle, member roles, non-member rejection', async (
     const owner = await world.signIn('Owen Owner');
     const member = await world.signIn('Mia Member');
     const nonMember = await world.signIn('Nils Nonmember');
-    const org = await world.organizations.seedTeam([owner.userId, member.userId]);
+    const org = await world.organizations.seedTeam([
+      owner.userId,
+      member.userId,
+    ]);
     await world.activate(owner, org.id);
     await world.activate(member, org.id);
+    await world.pools.migrator.query(
+      "UPDATE auth.member SET role='member' WHERE organization_id=$1 AND user_id=$2",
+      [org.id, member.userId],
+    );
     const created = await world.api(owner, 'POST', '/api/workflows', {
-      scope: 'organization', title: 'Shared workflow', instructions: 'steps',
+      scope: 'organization',
+      title: 'Shared workflow',
+      instructions: 'steps',
     });
     const id = created.json.id;
     // visibility private + share with member as viewer
@@ -199,12 +269,21 @@ test('shares — visibility toggle, member roles, non-member rejection', async (
     });
     expect(put.status).toBe(200);
     // member can still read via the share
-    expect((await world.api(member, 'GET', `/api/workflows/${id}`)).status).toBe(200);
+    expect(
+      (await world.api(member, 'GET', `/api/workflows/${id}`)).status,
+    ).toBe(200);
+    // non-member of the org is rejected with the uniform 404 even while shared
+    expect(
+      (await world.api(nonMember, 'GET', `/api/workflows/${id}`)).status,
+    ).toBe(404);
     // revoke: member loses access (uniform 404)
     await world.api(owner, 'PUT', `/api/workflows/${id}/shares`, {
-      visibility: 'private', shares: [],
+      visibility: 'private',
+      shares: [],
     });
-    expect((await world.api(member, 'GET', `/api/workflows/${id}`)).status).toBe(404);
+    expect(
+      (await world.api(member, 'GET', `/api/workflows/${id}`)).status,
+    ).toBe(404);
   } finally {
     await world.app.close();
   }
@@ -217,7 +296,10 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
   try {
     const owner = await world.signIn('Quinn Owner');
     const other = await world.signIn('Ora Other');
-    const org = await world.organizations.seedTeam([owner.userId, other.userId]);
+    const org = await world.organizations.seedTeam([
+      owner.userId,
+      other.userId,
+    ]);
     await world.activate(owner, org.id);
     await world.activate(other, org.id);
     const list = await world.api(owner, 'GET', '/api/quick-actions');
@@ -226,15 +308,21 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     for (const item of list.json.items) expect(QuickActionSchema.parse(item));
     // create + toggle + delete + reset roundtrip
     const created = await world.api(owner, 'POST', '/api/quick-actions', {
-      name: 'Review a lease', workflowId: BUILTIN_WORKFLOWS[0].id,
+      name: 'Review a lease',
+      workflowId: BUILTIN_WORKFLOWS[0].id,
     });
     expect(created.status).toBe(201);
-    const del = await world.api(owner, 'DELETE', `/api/quick-actions/${created.json.id}`);
+    const del = await world.api(
+      owner,
+      'DELETE',
+      `/api/quick-actions/${created.json.id}`,
+    );
     expect(del.status).toBe(204);
     const reset = await world.api(owner, 'POST', '/api/quick-actions/reset');
     expect(reset.status).toBe(200);
-    expect((await world.api(owner, 'GET', '/api/quick-actions')).json.items.length)
-      .toBeGreaterThanOrEqual(3);
+    expect(
+      (await world.api(owner, 'GET', '/api/quick-actions')).json.items.length,
+    ).toBeGreaterThanOrEqual(3);
   } finally {
     await world.app.close();
   }

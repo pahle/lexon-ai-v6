@@ -21,7 +21,6 @@ import { AuditService } from '../audit/index.js';
 import { WorkflowsRepository } from './workflows.repository.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
-const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
 const conflict = () => new IdentityError('CONFLICT', 409);
 
 export class QuickActionsService {
@@ -35,7 +34,10 @@ export class QuickActionsService {
   private async append(
     tx: Parameters<WorkflowsRepository['workflowAccess']>[0],
     ctx: TenantRequestContext,
-    type: 'quick_action.created.v1' | 'quick_action.updated.v1' | 'quick_action.deleted.v1',
+    type:
+      | 'quick_action.created.v1'
+      | 'quick_action.updated.v1'
+      | 'quick_action.deleted.v1',
     metadata: Record<string, unknown>,
   ) {
     await this.audit.append(tx, {
@@ -87,7 +89,10 @@ export class QuickActionsService {
         } else {
           // The RLS-protected read doubles as the silent-drop access check:
           // invisible bindings yield no row and vanish from the listing.
-          const title = await this.repository.workflowTitle(tx, item.workflowId);
+          const title = await this.repository.workflowTitle(
+            tx,
+            item.workflowId,
+          );
           if (title === null) continue;
           workflowTitle = title;
         }
@@ -104,7 +109,10 @@ export class QuickActionsService {
       if (existing.length >= QUICK_ACTION_LIMIT) throw conflict();
       const builtin = BUILTIN_WORKFLOWS.some((w) => w.id === parsed.workflowId);
       if (!builtin) {
-        const access = await this.repository.workflowAccess(tx, parsed.workflowId);
+        const access = await this.repository.workflowAccess(
+          tx,
+          parsed.workflowId,
+        );
         if (access === 'none') throw notFound();
       }
       const row = await this.repository.insertQuickAction(tx, {
@@ -129,14 +137,17 @@ export class QuickActionsService {
       const rows = await this.repository.quickActions(tx);
       if (!rows.some((row) => row.id === id)) throw notFound();
       const row = await this.repository.updateQuickAction(tx, id, {
-        ...(parsed.name !== undefined ? { name: normalizeWorkflowText(parsed.name) } : {}),
+        ...(parsed.name !== undefined
+          ? { name: normalizeWorkflowText(parsed.name) }
+          : {}),
         ...(parsed.prompt !== undefined ? { prompt: parsed.prompt } : {}),
         ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
-        ...(parsed.sortOrder !== undefined ? { sortOrder: parsed.sortOrder } : {}),
+        ...(parsed.sortOrder !== undefined
+          ? { sortOrder: parsed.sortOrder }
+          : {}),
       });
       await this.append(tx, ctx, 'quick_action.updated.v1', {
         quickActionId: id,
-        workflowId: row?.workflowId,
       });
       return row;
     });
@@ -147,7 +158,9 @@ export class QuickActionsService {
       const rows = await this.repository.quickActions(tx);
       if (!rows.some((row) => row.id === id)) throw notFound();
       await this.repository.deleteQuickAction(tx, id);
-      await this.append(tx, ctx, 'quick_action.deleted.v1', { quickActionId: id });
+      await this.append(tx, ctx, 'quick_action.deleted.v1', {
+        quickActionId: id,
+      });
     });
   }
 

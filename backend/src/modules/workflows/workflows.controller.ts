@@ -57,7 +57,10 @@ export class WorkflowsController {
     return this.workflows.remove(currentTenantContext(), UuidSchema.parse(id));
   }
 
-  @Post(':id/duplicate') duplicate(@Param('id') id: string, @Body() input: unknown) {
+  @Post(':id/duplicate') duplicate(
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
     return this.workflows.duplicate(
       currentTenantContext(),
       UuidSchema.parse(id),

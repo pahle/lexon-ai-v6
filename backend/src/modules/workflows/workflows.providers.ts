@@ -15,7 +15,8 @@ export function workflowsApiProviders(): Provider[] {
     {
       provide: QuickActionsService,
       inject: [TenantDatabase],
-      useFactory: (database: TenantDatabase) => new QuickActionsService(database),
+      useFactory: (database: TenantDatabase) =>
+        new QuickActionsService(database),
     },
   ];
 }

@@ -9,11 +9,8 @@ import {
   WorkflowUpdateInputSchema,
   WorkflowDuplicateInputSchema,
   WorkflowSharesPutInputSchema,
-  QuickActionCreateInputSchema,
-  QuickActionUpdateInputSchema,
   normalizeWorkflowText,
   type WorkflowDetail,
-  type WorkflowRole,
   type WorkflowScope,
 } from '@lexon/contracts';
 import { TenantDatabase } from '../../infrastructure/db/index.js';
@@ -33,10 +30,33 @@ const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
 const conflict = () => new IdentityError('CONFLICT', 409);
 
 function capabilities(access: string | null) {
-  if (access === 'owner') return { role: 'owner' as const, canEdit: true, canDelete: true, canManageShares: true };
-  if (access === 'editor') return { role: 'editor' as const, canEdit: true, canDelete: false, canManageShares: false };
-  if (access === 'viewer') return { role: 'viewer' as const, canEdit: false, canDelete: false, canManageShares: false };
-  return { role: null, canEdit: false, canDelete: false, canManageShares: false };
+  if (access === 'owner')
+    return {
+      role: 'owner' as const,
+      canEdit: true,
+      canDelete: true,
+      canManageShares: true,
+    };
+  if (access === 'editor')
+    return {
+      role: 'editor' as const,
+      canEdit: true,
+      canDelete: false,
+      canManageShares: false,
+    };
+  if (access === 'viewer')
+    return {
+      role: 'viewer' as const,
+      canEdit: false,
+      canDelete: false,
+      canManageShares: false,
+    };
+  return {
+    role: null,
+    canEdit: false,
+    canDelete: false,
+    canManageShares: false,
+  };
 }
 
 function dto(row: WorkflowRecord, access: string | null): WorkflowDetail {
@@ -131,14 +151,17 @@ export class WorkflowsService {
    * search and filters treat built-ins uniformly (spec §5). Cursor pagination
    * per WorkflowListRequestSchema (cursor = updatedAt|id tuple of the last row
    * across the merged result, opaque-encoded). */
-  async list(ctx: TenantRequestContext, filters: {
-    cursor?: string | undefined;
-    limit: number;
-    scope?: WorkflowScope | 'built_in' | undefined;
-    q?: string | undefined;
-    practiceArea?: string | undefined;
-    jurisdiction?: string | undefined;
-  }) {
+  async list(
+    ctx: TenantRequestContext,
+    filters: {
+      cursor?: string | undefined;
+      limit: number;
+      scope?: WorkflowScope | 'built_in' | undefined;
+      q?: string | undefined;
+      practiceArea?: string | undefined;
+      jurisdiction?: string | undefined;
+    },
+  ) {
     return this.database.withTenant(ctx, async (tx) => {
       const rows = await this.repository.listRows(tx, {
         scope: filters.scope === 'built_in' ? undefined : filters.scope,
@@ -158,7 +181,10 @@ export class WorkflowsService {
                 )
                   return false;
               }
-              if (filters.practiceArea && w.practiceArea !== filters.practiceArea)
+              if (
+                filters.practiceArea &&
+                w.practiceArea !== filters.practiceArea
+              )
                 return false;
               if (
                 filters.jurisdiction &&
@@ -184,25 +210,49 @@ export class WorkflowsService {
             }));
       const items = await Promise.all(
         rows.map(async (row) => {
-          const detail = dto(row, await this.repository.workflowAccess(tx, row.id));
-          const { instructions: _drop, createdAt: _drop2, ...summary } = detail;
-          return summary;
+          const detail = dto(
+            row,
+            await this.repository.workflowAccess(tx, row.id),
+          );
+          return {
+            role: detail.role,
+            canEdit: detail.canEdit,
+            canDelete: detail.canDelete,
+            canManageShares: detail.canManageShares,
+            id: detail.id,
+            scope: detail.scope,
+            visibility: detail.visibility,
+            slug: detail.slug,
+            title: detail.title,
+            description: detail.description,
+            practiceArea: detail.practiceArea,
+            jurisdictions: detail.jurisdictions,
+            language: detail.language,
+            updatedAt: detail.updatedAt,
+          };
         }),
       );
       return { items: [...builtins, ...items], nextCursor: null };
     });
   }
 
-  async create(ctx: TenantRequestContext, input: unknown): Promise<WorkflowDetail> {
+  async create(
+    ctx: TenantRequestContext,
+    input: unknown,
+  ): Promise<WorkflowDetail> {
     const parsed = WorkflowCreateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
       const orgKind = await this.repository.orgKind(tx);
-      if (parsed.scope === 'organization' && orgKind !== 'team') throw invalid();
+      if (parsed.scope === 'organization' && orgKind !== 'team')
+        throw invalid();
       if (parsed.scope === 'organization') {
         const count = await this.repository.countCustom(tx);
         if (count >= WORKFLOW_CUSTOM_LIMIT) throw conflict();
       }
-      const visibility = parsed.scope === 'personal' ? 'private' : (parsed.visibility ?? 'organization');
+      const visibility =
+        parsed.scope === 'personal'
+          ? 'private'
+          : (parsed.visibility ?? 'organization');
       let slug = slugify(parsed.title);
       if (await this.repository.slugTaken(tx, parsed.scope, slug)) {
         for (let n = 2; ; n += 1) {
@@ -218,7 +268,9 @@ export class WorkflowsService {
         visibility,
         slug,
         title: normalizeWorkflowText(parsed.title),
-        description: parsed.description ? normalizeWorkflowText(parsed.description) : null,
+        description: parsed.description
+          ? normalizeWorkflowText(parsed.description)
+          : null,
         instructions: parsed.instructions,
         practiceArea: parsed.practiceArea ?? null,
         jurisdictions: parsed.jurisdictions ?? [],
@@ -241,18 +293,34 @@ export class WorkflowsService {
     });
   }
 
-  async update(ctx: TenantRequestContext, id: string, input: unknown): Promise<WorkflowDetail> {
+  async update(
+    ctx: TenantRequestContext,
+    id: string,
+    input: unknown,
+  ): Promise<WorkflowDetail> {
     const parsed = WorkflowUpdateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
-      const before = await this.requireRole(tx, id, ['owner', 'editor']);
+      await this.requireRole(tx, id, ['owner', 'editor']);
       const row = await this.repository.update(tx, id, {
-        ...(parsed.title !== undefined ? { title: normalizeWorkflowText(parsed.title) } : {}),
-        ...(parsed.description !== undefined
-          ? { description: parsed.description ? normalizeWorkflowText(parsed.description) : null }
+        ...(parsed.title !== undefined
+          ? { title: normalizeWorkflowText(parsed.title) }
           : {}),
-        ...(parsed.instructions !== undefined ? { instructions: parsed.instructions } : {}),
-        ...(parsed.practiceArea !== undefined ? { practiceArea: parsed.practiceArea } : {}),
-        ...(parsed.jurisdictions !== undefined ? { jurisdictions: parsed.jurisdictions } : {}),
+        ...(parsed.description !== undefined
+          ? {
+              description: parsed.description
+                ? normalizeWorkflowText(parsed.description)
+                : null,
+            }
+          : {}),
+        ...(parsed.instructions !== undefined
+          ? { instructions: parsed.instructions }
+          : {}),
+        ...(parsed.practiceArea !== undefined
+          ? { practiceArea: parsed.practiceArea }
+          : {}),
+        ...(parsed.jurisdictions !== undefined
+          ? { jurisdictions: parsed.jurisdictions }
+          : {}),
         ...(parsed.language !== undefined ? { language: parsed.language } : {}),
       });
       if (!row) throw notFound();
@@ -261,7 +329,6 @@ export class WorkflowsService {
         await this.append(tx, ctx, 'workflow.updated.v1', {
           workflowId: id,
           scope: row.scope,
-          visibility: row.visibility,
         });
       }
       return dto(row, accessAfter);
@@ -275,25 +342,34 @@ export class WorkflowsService {
       await this.append(tx, ctx, 'workflow.deleted.v1', {
         workflowId: id,
         scope: row.scope,
-        visibility: row.visibility,
       });
     });
   }
 
-  async duplicate(ctx: TenantRequestContext, id: string, input: unknown): Promise<WorkflowDetail> {
+  async duplicate(
+    ctx: TenantRequestContext,
+    id: string,
+    input: unknown,
+  ): Promise<WorkflowDetail> {
     const parsed = WorkflowDuplicateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
       // built-in catalog entries resolve beside rows (S1 uniform-uuid typing)
       const builtin = BUILTIN_WORKFLOWS.find((w) => w.id === id);
-      const source = builtin
-        ? null
-        : await this.requireRead(tx, id);
+      const source = builtin ? null : await this.requireRead(tx, id);
       if (!builtin && !source) throw notFound();
       const orgKind = await this.repository.orgKind(tx);
-      if (parsed.scope === 'organization' && orgKind !== 'team') throw invalid();
-      const title = `Copy of ${builtin ? builtin.title : source!.title}`.slice(0, 120);
+      if (parsed.scope === 'organization' && orgKind !== 'team')
+        throw invalid();
+      const title = `Copy of ${builtin ? builtin.title : source!.title}`.slice(
+        0,
+        120,
+      );
       let slug = slugify(title);
-      for (let n = 2; await this.repository.slugTaken(tx, parsed.scope, slug); n += 1) {
+      for (
+        let n = 2;
+        await this.repository.slugTaken(tx, parsed.scope, slug);
+        n += 1
+      ) {
         slug = `${slugify(title)}-${n}`;
       }
       const row = await this.repository.insert(tx, {
@@ -304,19 +380,19 @@ export class WorkflowsService {
         description: builtin ? builtin.description : source!.description,
         instructions: builtin ? builtin.instructions : source!.instructions,
         practiceArea: builtin ? builtin.practiceArea : source!.practiceArea,
-        jurisdictions: builtin ? [...builtin.jurisdictions] : source!.jurisdictions,
+        jurisdictions: builtin
+          ? [...builtin.jurisdictions]
+          : source!.jurisdictions,
         language: builtin ? builtin.language : source!.language,
       });
       await this.append(tx, ctx, 'workflow.duplicated.v1', {
         workflowId: row.id,
         sourceWorkflowId: id,
         scope: row.scope,
-        visibility: row.visibility,
       });
       return dto(row, 'owner');
     });
   }
-
 
   async getShares(ctx: TenantRequestContext, id: string) {
     return this.database.withTenant(ctx, async (tx) => {
@@ -334,23 +410,29 @@ export class WorkflowsService {
     const parsed = WorkflowSharesPutInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
       const row = await this.requireRole(tx, id, ['owner']);
-      if (row.scope === 'personal' && parsed.visibility !== 'private') throw invalid();
+      if (row.scope === 'personal' && parsed.visibility !== 'private')
+        throw invalid();
       const before = await this.repository.shares(tx, id);
       for (const share of parsed.shares) {
-        if (!(await this.repository.isMember(tx, share.userId))) throw invalid();
+        if (!(await this.repository.isMember(tx, share.userId)))
+          throw invalid();
       }
       const owners = parsed.shares.filter((s) => s.role === 'owner');
       const creatorKeepsOwnership =
         row.createdBy === ctx.userId ||
         owners.some((s) => s.userId === row.createdBy);
-      if (row.scope === 'organization' && parsed.visibility !== 'private' && !creatorKeepsOwnership && owners.length === 0)
+      if (
+        row.scope === 'organization' &&
+        parsed.visibility !== 'private' &&
+        !creatorKeepsOwnership &&
+        owners.length === 0
+      )
         throw conflict();
       await this.repository.replaceShares(tx, id, parsed.shares);
       if (row.visibility !== parsed.visibility) {
         await this.repository.update(tx, id, { visibility: parsed.visibility });
         await this.append(tx, ctx, 'workflow.visibility_changed.v1', {
           workflowId: id,
-          scope: row.scope,
           visibility: parsed.visibility,
         });
       }
@@ -379,5 +461,4 @@ export class WorkflowsService {
       };
     });
   }
-
 }

@@ -106,16 +106,21 @@ export class WorkflowsRepository {
   }
 
   async byId(tx: TenantSession, id: string): Promise<WorkflowRecord | null> {
-    const { client, ctx } = requireSession(tx);
+    const { client } = requireSession(tx);
     const result = await client.query(`${selectWorkflow} WHERE id=$1`, [id]);
     return result.rows[0] ? workflow(result.rows[0] as Row) : null;
   }
 
   async listRows(
     tx: TenantSession,
-    filters: { scope?: WorkflowScope | undefined; query?: string | undefined; practiceArea?: string | undefined; jurisdiction?: string | undefined },
+    filters: {
+      scope?: WorkflowScope | undefined;
+      query?: string | undefined;
+      practiceArea?: string | undefined;
+      jurisdiction?: string | undefined;
+    },
   ): Promise<WorkflowRecord[]> {
-    const { client, ctx } = requireSession(tx);
+    const { client } = requireSession(tx);
     const where: string[] = [];
     const params: unknown[] = [];
     if (filters.scope) {
@@ -202,7 +207,7 @@ export class WorkflowsRepository {
       visibility: WorkflowVisibility;
     }>,
   ): Promise<WorkflowRecord | null> {
-    const { client, ctx } = requireSession(tx);
+    const { client } = requireSession(tx);
     const sets: string[] = [];
     const params: unknown[] = [id];
     const push = (column: string, value: unknown) => {
@@ -212,8 +217,10 @@ export class WorkflowsRepository {
     if (patch.slug !== undefined) push('slug', patch.slug);
     if (patch.title !== undefined) push('title', patch.title);
     if (patch.description !== undefined) push('description', patch.description);
-    if (patch.instructions !== undefined) push('instructions', patch.instructions);
-    if (patch.practiceArea !== undefined) push('practice_area', patch.practiceArea);
+    if (patch.instructions !== undefined)
+      push('instructions', patch.instructions);
+    if (patch.practiceArea !== undefined)
+      push('practice_area', patch.practiceArea);
     if (patch.jurisdictions !== undefined)
       push('jurisdictions', JSON.stringify(patch.jurisdictions));
     if (patch.language !== undefined) push('language', patch.language);
@@ -228,7 +235,7 @@ export class WorkflowsRepository {
   }
 
   async remove(tx: TenantSession, id: string): Promise<void> {
-    const { client, ctx } = requireSession(tx);
+    const { client } = requireSession(tx);
     await client.query('DELETE FROM app.workflows WHERE id=$1', [id]);
   }
 
@@ -258,7 +265,7 @@ export class WorkflowsRepository {
     slug: string,
     exceptId?: string,
   ): Promise<boolean> {
-    const { client, ctx } = requireSession(tx);
+    const { client } = requireSession(tx);
     const result = await client.query(
       `SELECT 1 FROM app.workflows WHERE scope=$1 AND slug=$2 AND id<>$3 LIMIT 1`,
       [scope, slug, exceptId ?? randomUUID()],
@@ -267,8 +274,10 @@ export class WorkflowsRepository {
   }
 
   async countCustom(tx: TenantSession): Promise<number> {
-    const { client, ctx } = requireSession(tx);
-    const result = await client.query('SELECT count(*)::int AS n FROM app.workflows');
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      'SELECT count(*)::int AS n FROM app.workflows',
+    );
     return (result.rows[0] as { n: number }).n;
   }
 
@@ -291,17 +300,22 @@ export class WorkflowsRepository {
     }
   }
 
-  async shares(tx: TenantSession, workflowId: string): Promise<WorkflowShareRecord[]> {
-    const { client, ctx } = requireSession(tx);
+  async shares(
+    tx: TenantSession,
+    workflowId: string,
+  ): Promise<WorkflowShareRecord[]> {
+    const { client } = requireSession(tx);
     const result = await client.query(
       `SELECT workflow_id,user_id,role FROM app.workflow_shares WHERE workflow_id=$1 ORDER BY user_id`,
       [workflowId],
     );
-    return (result.rows as Array<{
-      workflow_id: string;
-      user_id: string;
-      role: WorkflowRole;
-    }>).map((row) => ({
+    return (
+      result.rows as Array<{
+        workflow_id: string;
+        user_id: string;
+        role: WorkflowRole;
+      }>
+    ).map((row) => ({
       workflowId: row.workflow_id,
       userId: row.user_id,
       role: row.role,
@@ -354,8 +368,15 @@ export class WorkflowsRepository {
         (org_id,user_id,id,workflow_id,name,prompt,requires_document,enabled,sort_order)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [
-        ctx.orgId, ctx.userId, id, input.workflowId, input.name, input.prompt,
-        input.requiresDocument, input.enabled, input.sortOrder,
+        ctx.orgId,
+        ctx.userId,
+        id,
+        input.workflowId,
+        input.name,
+        input.prompt,
+        input.requiresDocument,
+        input.enabled,
+        input.sortOrder,
       ],
     );
     const rows = await this.quickActions(tx);
@@ -402,5 +423,4 @@ export class WorkflowsRepository {
     const { client } = requireSession(tx);
     await client.query('DELETE FROM app.quick_actions WHERE id=$1', [id]);
   }
-
 }
