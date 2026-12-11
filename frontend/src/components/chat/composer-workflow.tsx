@@ -35,15 +35,15 @@ export function ComposerWorkflowChip({
   return (
     <div
       data-wf-chip-row
-      className="flex min-w-0 items-center gap-2.5 self-start"
+      className="flex min-w-0 max-w-full items-center gap-2.5 self-start"
     >
       <span
         data-wf-chip
-        className="bg-muted border-border flex h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border py-0 pr-1 pl-2 text-[13px] font-medium"
+        className="bg-muted border-border flex h-[30px] min-w-0 max-w-full items-center gap-1.5 rounded-[9px] border py-0 pr-1 pl-2 text-[13px] font-medium"
       >
         {glyph}
         <span className="min-w-0 truncate">{title}</span>
-        <WorkflowScopeBadge scope={scope} />
+        <WorkflowScopeBadge scope={scope} className="shrink-0" />
         <button
           type="button"
           aria-label="Remove workflow"
@@ -51,7 +51,7 @@ export function ComposerWorkflowChip({
             event.stopPropagation();
             onRemove();
           }}
-          className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mr-0.5 inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mr-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1"
         >
           <XIcon aria-hidden="true" className="size-3.5" />
         </button>
@@ -246,8 +246,10 @@ export function WorkflowSlashMenu({
                 {row.title}
               </span>
             </span>
-            <code className="text-muted-foreground text-xs">/{row.slug}</code>
-            <WorkflowScopeBadge scope={row.scope} />
+            <code className="text-muted-foreground hidden text-xs sm:inline">
+              /{row.slug}
+            </code>
+            <WorkflowScopeBadge scope={row.scope} className="shrink-0" />
           </button>
         ))}
       </div>
