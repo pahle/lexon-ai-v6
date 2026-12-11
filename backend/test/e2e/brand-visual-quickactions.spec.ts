@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { descriptor } from './runtime-support.js';
 import {
@@ -8,6 +7,11 @@ import {
 } from './brand-visual-support.js';
 import { gotoWorkspace, prepareIdentity } from './brand-visual-world.js';
 import { ayu } from './prototype-fixtures.js';
+import {
+  chatTree,
+  chatId as fixtureChatId,
+  installChatFixtures,
+} from './chat-state-fixtures.js';
 
 // F4.1 visual set, F10 composer quick-action states: the pill row at rest,
 // the manage dialog, the slash menu, the attached chip, the template
@@ -61,6 +65,7 @@ test('quick-action composer states', async ({ page }) => {
   });
 
   await captureBrandViews(page, 'chat-slash-menu-open', {
+    keepFocus: true,
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
       await gotoWorkspace(page, ayu.firstName);
@@ -68,10 +73,14 @@ test('quick-action composer states', async ({ page }) => {
       await input.click();
       await input.pressSequentially('/');
       await expect(page.getByRole('listbox')).toBeVisible();
+      // Options arrive with the asynchronous catalog fetch; capturing the
+      // empty listbox is both unf faithful and an axe violation.
+      await expect(page.getByRole('option').first()).toBeVisible();
     },
   });
 
   await captureBrandViews(page, 'chat-composer-workflow-chip', {
+    keepFocus: true,
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
       await gotoWorkspace(page, ayu.firstName);
@@ -79,6 +88,7 @@ test('quick-action composer states', async ({ page }) => {
       await input.click();
       await input.pressSequentially('/');
       await expect(page.getByRole('listbox')).toBeVisible();
+      await expect(page.getByRole('option').first()).toBeVisible();
       await input.press('Enter');
       await expect(
         page.getByRole('button', { name: 'Remove workflow' }),
@@ -106,6 +116,7 @@ test('quick-action composer states', async ({ page }) => {
   expect(seeded.status()).toBe(201);
 
   await captureBrandViews(page, 'chat-starter-pill', {
+    keepFocus: true,
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
       await gotoWorkspace(page, ayu.firstName);
@@ -122,51 +133,59 @@ test('quick-action composer states', async ({ page }) => {
 });
 
 test('applied-workflow indicator state', async ({ page }) => {
-  const headers = await qaUser(page);
-  const frontend = descriptor().frontendUrl;
-  // Same origin requirement as the composer-states test above.
-  await page.goto(frontend);
-
-  const createWorkflow = await page.request.post(
-    `${descriptor().apiUrl}/api/workflows`,
-    {
-      headers,
-      data: {
-        title: 'Visual indicator workflow',
-        scope: 'personal',
-        visibility: 'private',
-        instructions: '# Checklist\n\n1. Examine each material clause.',
-      },
+  await qaUser(page);
+  // The indicator hydrates from the persisted thread tree. Capture it through
+  // the answer-complete fixture with the application injected: a live run is
+  // streaming-state, and a full-page load of an in-progress thread is outside
+  // what this capture needs to prove (T9 covers the real persistence flow).
+  const workflowId = 'a1b2c3d4-1000-4000-8000-000000000001';
+  await installChatFixtures(
+    page,
+    () => 'answer-complete',
+    () => undefined,
+  );
+  // The later route wins over the fixture's thread response.
+  await page.route(
+    (url) => url.pathname === `/api/chats/${fixtureChatId}`,
+    (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const tree = chatTree('answer-complete');
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...tree,
+          messages: tree.messages.map((message) =>
+            message.role === 'assistant'
+              ? {
+                  ...message,
+                  workflowApplied: [
+                    {
+                      workflowId,
+                      title: 'Contract Risk Review',
+                      scope: 'built_in',
+                      source: 'attached',
+                      operationId: null,
+                    },
+                  ],
+                }
+              : message,
+          ),
+        }),
+      });
     },
   );
-  expect(createWorkflow.status()).toBe(201);
-  const workflowId = (await createWorkflow.json()).id as string;
+  await page.goto(descriptor().frontendUrl);
 
   await captureBrandViews(page, 'chat-workflow-applied', {
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
-      // One chat per variant: the backend persists the application
-      // transactionally with the run when the workflow id is attached.
-      const chatId = randomUUID();
-      const create = await page.request.post(
-        `${descriptor().apiUrl}/api/chats`,
-        {
-          headers,
-          data: {
-            chatId,
-            userMessageId: randomUUID(),
-            requestId: randomUUID(),
-            text: 'Apply the workflow to this matter.',
-            effort: 'high',
-            workflowId,
-          },
-        },
+      const response = await page.goto(
+        `${descriptor().frontendUrl}/chats/${fixtureChatId}`,
       );
-      expect(create.status()).toBe(201);
-      const response = await page.goto(`${frontend}/chats/${chatId}`);
       expect(response?.status()).toBe(200);
       await expect(page.getByText(/Workflow applied/)).toBeVisible({
-        timeout: 30_000,
+        timeout: 10_000,
       });
     },
   });
