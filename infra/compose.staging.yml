@@ -1,0 +1,33 @@
+# Lexon staging override (16 GB VPS, LEX-ARC-001 §5.3): same topology as
+# infra/compose.prod.yml with reduced memory envelopes. Render with:
+# docker compose -f infra/compose.prod.yml -f infra/compose.staging.yml config
+services:
+  postgres:
+    mem_limit: 2g
+  clamav:
+    mem_limit: 1536m
+    environment:
+      CLAMD_CONF_TCPAddr: 0.0.0.0
+      # 16 GB staging cannot hold two copies of the signature database during
+      # a reload; serialized reloads are the documented LEX-ARC-001 trade-off.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+  document-worker:
+    mem_limit: 2g
+  libreoffice-sandbox:
+    mem_limit: 1536m
+  api:
+    mem_limit: 1g
+  ai-worker:
+    mem_limit: 768m
+  frontend:
+    mem_limit: 512m
+  dispatcher:
+    mem_limit: 128m
+  caddy:
+    mem_limit: 128m
+  clamav-freshclam:
+    mem_limit: 128m
+  otel-collector:
+    mem_limit: 128m
+  sentry-relay:
+    mem_limit: 128m

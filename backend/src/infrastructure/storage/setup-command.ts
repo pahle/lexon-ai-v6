@@ -8,9 +8,11 @@ import {
   PutBucketCorsCommand,
 } from '@aws-sdk/client-s3';
 import pino from 'pino';
+import { resolveSecretEnv } from '../../config/secret-env.js';
 export async function provisionStorage(
   env: Record<string, string | undefined>,
 ): Promise<void> {
+  env = resolveSecretEnv(env);
   const value = (key: string) => {
     if (!env[key]) throw new Error('Missing storage setup configuration');
     return env[key];

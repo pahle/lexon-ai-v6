@@ -1,0 +1,97 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+{$LEXON_APP_HOST} {
+	{$LEXON_CADDY_TLS_DIRECTIVE}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		X-Frame-Options "SAMEORIGIN"
+		Content-Security-Policy "frame-ancestors 'self'"
+		-Server
+	}
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:3001 {
+			flush_interval -1
+			transport http {
+				read_timeout 60s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+{$LEXON_S3_HOST} {
+	{$LEXON_CADDY_TLS_DIRECTIVE}
+
+	request_body {
+		max_size 512MB
+	}
+
+	@blocked path /cluster/* /dir/* /vol/* /admin/* /admin
+	handle @blocked {
+		respond 403
+	}
+
+	@allowedPreflight {
+		method OPTIONS
+		header Origin {$LEXON_APP_ORIGIN}
+	}
+	handle @allowedPreflight {
+		header Access-Control-Allow-Origin "{$LEXON_APP_ORIGIN}"
+		header Access-Control-Allow-Methods "PUT, OPTIONS"
+		header Access-Control-Allow-Headers "content-type, x-amz-checksum-sha256"
+		header Access-Control-Max-Age "300"
+		header Vary "Origin"
+		respond 204
+	}
+
+	@foreignPreflight method OPTIONS
+	handle @foreignPreflight {
+		respond 403
+	}
+
+	@allowedOrigin header Origin {$LEXON_APP_ORIGIN}
+	header @allowedOrigin Access-Control-Allow-Origin "{$LEXON_APP_ORIGIN}"
+	header Vary "Origin"
+
+	handle {
+		reverse_proxy seaweedfs:8333 {
+			header_down -Access-Control-Allow-Origin
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
+
+{$LEXON_ADDIN_HOST} {
+	{$LEXON_CADDY_TLS_DIRECTIVE}
+
+	root * /srv/word-add-in
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; style-src 'self' 'unsafe-inline'; connect-src 'self' {$LEXON_APP_ORIGIN}; frame-ancestors https://*.officeapps.live.com https://*.sharepoint.com 'self'"
+		-Server
+	}
+
+	file_server
+}

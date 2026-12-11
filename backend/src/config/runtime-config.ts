@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 
 import { RuntimeConfigurationError } from './configuration-error.js';
+import { resolveSecretEnv } from './secret-env.js';
 import { readAuthConfig, type AuthConfig } from './auth-config.js';
 import { readAiConfig, type AiConfig } from './ai-config.js';
 import { readChatConfig, type ChatConfig } from './chat-config.js';
@@ -402,35 +403,36 @@ export function loadRuntimeConfig(
   runtime: RuntimeName,
   env: Record<string, string | undefined>,
 ): RuntimeConfig {
-  const config = readCommon(env);
+  const resolvedEnv = resolveSecretEnv(env);
+  const config = readCommon(resolvedEnv);
   switch (runtime) {
     case 'api':
       return {
         ...config,
         runtime,
-        storage: readStorage(env),
-        documentObjectKeys: readDocumentObjectKeys(env),
-        port: read(apiSchema, env).PORT,
-        auth: readAuthConfig(env),
-        ai: readAiConfig(env),
-        chat: readChatConfig(env),
+        storage: readStorage(resolvedEnv),
+        documentObjectKeys: readDocumentObjectKeys(resolvedEnv),
+        port: read(apiSchema, resolvedEnv).PORT,
+        auth: readAuthConfig(resolvedEnv),
+        ai: readAiConfig(resolvedEnv),
+        chat: readChatConfig(resolvedEnv),
       };
     case 'document-worker':
       return {
         ...config,
         runtime,
-        storage: readStorage(env),
-        documentObjectKeys: readDocumentObjectKeys(env),
-        documents: readDocuments(env),
+        storage: readStorage(resolvedEnv),
+        documentObjectKeys: readDocumentObjectKeys(resolvedEnv),
+        documents: readDocuments(resolvedEnv),
       };
     case 'dispatcher':
-      return { ...config, runtime, dispatcher: readDispatcher(env) };
+      return { ...config, runtime, dispatcher: readDispatcher(resolvedEnv) };
     case 'ai-worker':
       return {
         ...config,
         runtime,
-        ai: readAiConfig(env),
-        chat: readChatConfig(env),
+        ai: readAiConfig(resolvedEnv),
+        chat: readChatConfig(resolvedEnv),
       };
   }
 }
