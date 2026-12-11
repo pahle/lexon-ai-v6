@@ -2,6 +2,39 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
+
+Adding `Workflows` to the main sidebar between Library and Matters is the intentional
+F10 workflows surface (spec §7, approved prototype r24), not a visual regression. The
+insertion shifts the Matters and Platform navigation groups downward in every approved
+capture whose composition visibly renders the main sidebar navigation. Following the
+F9 settings-navigation precedent, affected states transition through `index.json`'s
+`pending` list rather than editing baselines in place: CI captures the pending views
+for owner adjudication at the F10 STOP (d) visual gate, after which the approved
+captures are re-baselined through the governed pending-promotion mechanism. The sidebar-cascade
+enumeration was executed when the first compose-e2e shard empirically confirmed the
+insertion diffs (12 desktop-light states in shard 1, all inside the set): every desktop
+light/dark variant of the states whose compositions render the main sidebar — all
+indexed states except the chromeless auth/invitation/status groups (`accept-*`,
+`admin-*`, `forgot-*`, `reset-*`, `sign-*`, `two-*`, `verify-*`, `not-found`) — plus
+the mobile variants of `mobile-sheet-open`, the one mobile state whose composition
+opens the navigation sheet (F9 precedent: mobile captures otherwise hide the
+navigation). 338 variants transition to `pending` on that rule. Two corrections landed with the
+merge-e2e pending gate, which requires every pending id to be capture-covered in the
+compose-e2e shards: (1) the 24 `workflows-catalog-*`, `workflow-detail-*`,
+`workflow-new-*`, and `workflow-share-dialog-*` variants returned to `planned` — they
+are implemented but nothing captures them until T9/T10, and the gate rejects pending
+ids no shard captures; they convert when their capture coverage lands. (2) The
+shell states (`mobile-sheet-open`, `sidebar-collapsed`, `user-menu-open`) initially
+left pending on the same reading, but the gate's "uncaptured" verdict was
+shard-failure collateral — comparison failures aborted the shards before their
+capture steps ran, so no pending captures uploaded. `user-menu-open-desktop-light`
+then failed comparison empirically, proving these states are both captured and
+cascade-affected; all twelve variants are restored to pending. The mobile cascade covers `recent-menu`'s mobile variants because the
+mobile recent menu renders inside the open navigation sheet. The remaining r24 workflow states
+(`chat-slash-menu-open`, `chat-composer-workflow-chip`, `chat-workflow-applied`,
+`chat-quick-actions`, `quick-actions-manage`) stay `planned` until T6/T7 implement them.
+
 ## F9 memory approval states — implementation-truth notes (2026-12-11)
 
 The eight `chat-memory-approval-*` captures are pending as first implementations. Two wire-truth differences from the r23 drawing are flagged for owner adjudication, not defects:
