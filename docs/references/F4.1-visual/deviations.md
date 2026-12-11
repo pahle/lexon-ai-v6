@@ -473,7 +473,7 @@ behind or beside their overlays — `recent-load-failed` (proven by pixel
 diff), `organization-switcher-open`, `user-menu-open`, and
 `mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
 for capture and owner adjudication at STOP (d). Thread-surface states carry
- HEAD
+HEAD
 no pill row and stay compared. The four `chat-starter-pill-*` states
 capture the template-insertion mechanics — composer carrying an inserted
 prompt with bracketed placeholders — which quick actions still produce,
@@ -504,3 +504,17 @@ bookkeeping gap the T10 capture assembly surfaced. The capture blocks in
 `brand-visual-workflows.spec.ts` render each state against the deterministic
 curated built-in set plus API-seeded personal rows, and the 24 variants
 transition to `pending` for capture and owner adjudication at STOP (d).
+
+## F10 T10 composer quick-action captures
+
+The six composer quick-action states — `chat-quick-actions` (pill row at
+rest), `quick-actions-manage`, `chat-slash-menu-open`,
+`chat-composer-workflow-chip`, `chat-starter-pill` (the template-insertion
+mechanics, produced by clicking a template-carrying quick action), and
+`chat-workflow-applied` (real-stack: the backend persists the application
+transactionally when a workflow id attaches at chat create) — gain capture
+blocks in `brand-visual-quickactions.spec.ts` against real identity and the
+deterministic curated defaults, and their 24 variants transition `planned`
+→ `pending` for owner adjudication at STOP (d). After this wave the only
+remaining `planned` state is `library-upload-collision`, which is genuinely
+unimplemented.
