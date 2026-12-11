@@ -482,6 +482,16 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       data: ChatSearchActivityDataSchema,
       final: z.boolean(),
     }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-workflow-applied'),
+      id: opaqueId,
+      data: ChatWorkflowAppliedDataSchema,
+      final: z.boolean(),
+    }),
   ]),
   z.strictObject({
     version: z.literal(1),

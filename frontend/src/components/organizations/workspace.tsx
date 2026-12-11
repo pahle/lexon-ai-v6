@@ -36,6 +36,9 @@ export function Workspace() {
         displayName={identity.user.name}
         orgId={identity.organization.id}
         userId={identity.user.id}
+        {...(searchParams.get('workflowId')
+          ? { bootWorkflowId: searchParams.get('workflowId')! }
+          : {})}
       />
     </div>
   );

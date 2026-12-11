@@ -68,12 +68,21 @@ import {
   ThumbsDownIcon,
   ThumbsUpIcon,
   WifiIcon,
+  Columns3Icon,
 } from 'lucide-react';
 import { useEditFocusRestore } from './use-edit-focus-restore';
 import {
   ComposerDocumentChip,
   ComposerDocumentPicker,
 } from '@/components/chat/composer-document';
+import {
+  ComposerWorkflowChip,
+  ComposerWorkflowPicker,
+  WorkflowSlashMenu,
+  useWorkflowOptions,
+  type ComposerWorkflowSelection,
+} from '@/components/chat/composer-workflow';
+import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
 import {
   createContext,
   useCallback,
@@ -120,6 +129,9 @@ export type ThreadProps = {
   onSelectedDocumentChange?:
     | ((document: { versionId: string; name: string } | null) => void)
     | undefined;
+  selectedWorkflow?: ComposerWorkflowSelection | null | undefined;
+  onSelectedWorkflowChange?:
+    ((workflow: ComposerWorkflowSelection | null) => void) | undefined;
   onFeedback?:
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
@@ -129,6 +141,52 @@ export type ThreadProps = {
 const SearchActivityPart: FC<
   DataMessagePartProps<import('@lexon/contracts').ChatSearchActivityData>
 > = ({ data }) => <ChatSearchActivityRow activity={data} />;
+
+/**
+ * S9 compact applied-workflow indicator: one row per assistant turn reading
+ * "Workflow applied: <first title>" with a "+n" suffix when several
+ * applications landed (explicit attach plus tool reads). The row renders on
+ * the first workflow-applied part only; the rest render nothing.
+ */
+const WorkflowAppliedPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').ChatWorkflowAppliedData>
+> = ({ data }) => {
+  const aggregate = useAuiState((state) => {
+    // The runtime's message state types do not propagate the augmented data
+    // part union (chat-stream.ts ChatDataParts), so read structurally here.
+    const parts = (state.message?.parts ?? []) as readonly {
+      type: string;
+      data?: unknown;
+    }[];
+    const applied = parts.filter(
+      (part) => part.type === 'data-workflow-applied',
+    );
+    const first = applied[0]?.data as
+      import('@lexon/contracts').ChatWorkflowAppliedData | undefined;
+    return {
+      count: applied.length,
+      isFirst:
+        first !== undefined &&
+        first.workflowId === data.workflowId &&
+        first.operationId === data.operationId &&
+        first.source === data.source,
+      firstTitle: first?.title ?? data.title,
+    };
+  });
+  if (!aggregate.isFirst) return null;
+  return (
+    <div
+      data-wf-applied
+      className="text-muted-foreground flex items-center gap-1.5 pt-1.5 pb-0.5 text-[12.5px]"
+    >
+      <Columns3Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span>
+        Workflow applied: <b className="font-medium">{aggregate.firstTitle}</b>
+        {aggregate.count > 1 ? ` +${aggregate.count - 1}` : ''}
+      </span>
+    </div>
+  );
+};
 
 // Citation data parts carry positions into the text part; MarkdownText reads
 // them from message state and injects the pills inline, so the data part itself
@@ -147,6 +205,7 @@ const messagePartComponents = {
     by_name: {
       citation: CitationPart,
       'search-activity': SearchActivityPart,
+      'workflow-applied': WorkflowAppliedPart,
     },
   },
 };
@@ -180,6 +239,8 @@ export const Thread: FC<ThreadProps> = ({
   displayName,
   selectedDocument,
   onSelectedDocumentChange,
+  selectedWorkflow,
+  onSelectedWorkflowChange,
   effort = 'high',
   onEffortChange,
   onFeedback,
@@ -288,6 +349,8 @@ export const Thread: FC<ThreadProps> = ({
                   onEffortChange={onEffortChange}
                   selectedDocument={selectedDocument}
                   onSelectedDocumentChange={onSelectedDocumentChange}
+                  selectedWorkflow={selectedWorkflow}
+                  onSelectedWorkflowChange={onSelectedWorkflowChange}
                 />
               </ThreadPrimitive.ViewportFooter>
             ) : null}
@@ -1122,12 +1185,16 @@ const Composer: FC<
     | 'onEffortChange'
     | 'selectedDocument'
     | 'onSelectedDocumentChange'
+    | 'selectedWorkflow'
+    | 'onSelectedWorkflowChange'
   >
 > = ({
   effort = 'high',
   onEffortChange,
   selectedDocument,
   onSelectedDocumentChange,
+  selectedWorkflow,
+  onSelectedWorkflowChange,
 }) => {
   const aui = useAui();
   const serverActive = useChatActiveRun();
@@ -1143,6 +1210,62 @@ const Composer: FC<
     (useAuiState((state) => state.thread.isRunning) || serverActive) && !paused;
   const loading = useAuiState((state) => state.thread.isLoading);
   const composerText = useAuiState((state) => state.composer.text);
+  // S8 slash menu in the thread composer — same contract as the new-chat
+  // composer (chat-view.tsx); the composer text lives in the aui store here.
+  const slash = slashQuery(composerText);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [slashActive, setSlashActive] = useState(0);
+  const slashOpen = slash !== null && !slashDismissed;
+  const { options: workflowOptions } = useWorkflowOptions(slashOpen);
+  const slashRows = slashOpen
+    ? rankWorkflows(workflowOptions ?? [], slash ?? '')
+    : [];
+  const slashListboxId = 'wf-slash-listbox-thread';
+  const slashTokenRef = useRef<string | null>(null);
+  if ((slash ?? null) !== slashTokenRef.current) {
+    slashTokenRef.current = slash ?? null;
+    if (slashActive !== 0) setSlashActive(0);
+    if (slashDismissed) setSlashDismissed(false);
+  }
+  const commitWorkflow = (workflow: ComposerWorkflowSelection) => {
+    onSelectedWorkflowChange?.(workflow);
+    aui.composer.setText('');
+    setSlashDismissed(false);
+  };
+  const slashKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (!slashOpen) return false;
+    if (slashRows.length > 0) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSlashActive((i) => Math.min(i + 1, slashRows.length - 1));
+        return true;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSlashActive((i) => Math.max(i - 1, 0));
+        return true;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        event.stopPropagation();
+        const row = slashRows[slashActive] ?? slashRows[0];
+        if (row)
+          commitWorkflow({
+            id: row.id,
+            title: row.title,
+            scope: row.scope,
+            slug: row.slug,
+          });
+        return true;
+      }
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setSlashDismissed(true);
+      return true;
+    }
+    return false;
+  };
   const tooLong = promptByteLength(composerText) > MAX_PROMPT_BYTES;
   const [attempted, setAttempted] = useState(false);
   useEffect(() => {
@@ -1216,11 +1339,21 @@ const Composer: FC<
     >
       <ScrollToLatest />
       <ChatOperationPanel />
-      <div data-slot="aui_composer-shell" className={composerClasses.shell}>
+      <div
+        data-slot="aui_composer-shell"
+        className={cn(composerClasses.shell, 'relative')}
+      >
         {selectedDocument ? (
           <ComposerDocumentChip
             name={selectedDocument.name}
             onRemove={() => onSelectedDocumentChange?.(null)}
+          />
+        ) : null}
+        {selectedWorkflow ? (
+          <ComposerWorkflowChip
+            title={selectedWorkflow.title}
+            scope={selectedWorkflow.scope}
+            onRemove={() => onSelectedWorkflowChange?.(null)}
           />
         ) : null}
         <ComposerPrimitive.Input
@@ -1241,8 +1374,23 @@ const Composer: FC<
           enterKeyHint="send"
           aria-label="Message input"
           disabled={loading}
-          onKeyDown={attemptWhileBusy}
-          onKeyDownCapture={attemptPausedEnter}
+          onKeyDown={(event) => {
+            if (!slashKeyDown(event)) attemptWhileBusy(event);
+          }}
+          onKeyDownCapture={(event) => {
+            if (!slashOpen) attemptPausedEnter(event);
+          }}
+          {...(slashOpen
+            ? {
+                role: 'combobox',
+                'aria-expanded': true,
+                'aria-controls': slashListboxId,
+                'aria-activedescendant':
+                  slashRows.length > 0
+                    ? `${slashListboxId}-option-${slashActive}`
+                    : undefined,
+              }
+            : {})}
           onPaste={ignoreBlankPaste}
         />
         <div
@@ -1254,6 +1402,10 @@ const Composer: FC<
           <ComposerDocumentPicker
             selectedDocument={selectedDocument ?? null}
             onChange={(document) => onSelectedDocumentChange?.(document)}
+          />
+          <ComposerWorkflowPicker
+            selectedWorkflow={selectedWorkflow ?? null}
+            onChange={(workflow) => onSelectedWorkflowChange?.(workflow)}
           />
           <Tooltip>
             <TooltipTrigger
@@ -1342,6 +1494,21 @@ const Composer: FC<
           <p role="alert" className="text-destructive px-2 text-sm">
             Messages can be up to 16,384 bytes.
           </p>
+        ) : null}
+        {slashOpen ? (
+          <WorkflowSlashMenu
+            rows={slashRows}
+            activeIndex={slashActive}
+            listboxId={slashListboxId}
+            onSelect={(row) =>
+              commitWorkflow({
+                id: row.id,
+                title: row.title,
+                scope: row.scope,
+                slug: row.slug,
+              })
+            }
+          />
         ) : null}
       </div>
       <ComposerReason reason={reason} />
