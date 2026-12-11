@@ -10,6 +10,7 @@ await runEntrypoint(import.meta.url, 'ai-worker', async () => {
       ? { collectorUrl: config.otelCollectorUrl }
       : {}),
     serviceName: 'lexon-ai-worker',
+    metricExportIntervalMs: config.telemetry.metricExportIntervalMs,
   });
   try {
     registerAiSdkTelemetry();

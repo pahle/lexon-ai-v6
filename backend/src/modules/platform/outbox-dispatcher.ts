@@ -2,6 +2,7 @@ import {
   OutboxRepository,
   DispatcherSession,
 } from '../../infrastructure/db/index.js';
+import { getOperationalMetrics } from '../../infrastructure/telemetry/index.js';
 import type { QueueProducer } from '../../infrastructure/queue/index.js';
 export interface DispatcherOptions {
   pollMs: number;
@@ -11,6 +12,14 @@ export interface DispatcherOptions {
   leaseMs: number;
   enqueueTimeoutMs: number;
 }
+function recordOutboxAge(ageMs: number) {
+  try {
+    getOperationalMetrics().recordOutboxOldestPendingAge(ageMs);
+  } catch {
+    // Telemetry must never break dispatching.
+  }
+}
+
 export class OutboxDispatcher {
   #status: 'active' | 'standby' | 'unhealthy' = 'unhealthy';
   #enqueueFailed = false;
@@ -44,6 +53,11 @@ export class OutboxDispatcher {
           }
           this.#lastProgress = Date.now();
           this.#status = this.#enqueueFailed ? 'unhealthy' : 'active';
+          // LEX-ARC-001 §7.1: outbox backlog age is a leader-only gauge.
+          void this.repository
+            .oldestPendingAgeMs?.()
+            .then((ageMs) => recordOutboxAge(ageMs))
+            .catch(() => undefined);
           const claims = await this.repository.claimBatch({
             now: new Date(),
             limit: this.options.batchSize,

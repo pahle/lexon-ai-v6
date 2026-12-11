@@ -10,6 +10,7 @@ import {
 } from '../db/index.js';
 import type { StepClaim, TenantDatabase } from '../db/index.js';
 import { StepPermitReferenceRepository } from '../db/index.js';
+import { getOperationalMetrics } from '../telemetry/index.js';
 import type { JobHandlerRegistry, QueueJobHandler } from './job-contracts.js';
 import {
   StepPermitManager,
@@ -70,6 +71,35 @@ const DEFAULT_WORKER_SET: readonly ('ai-interactive' | 'ai-batch')[] = [
   'ai-interactive',
   'ai-batch',
 ];
+
+const OPERATIONAL_QUEUE_NAMES = new Set([
+  'ai-interactive',
+  'ai-batch',
+  'document',
+  'doc-scan',
+  'doc-ocr',
+  'doc-chunk',
+  'doc-convert',
+]);
+
+function recordOperationalQueueLatency(queueName: string, waitMs: number) {
+  if (!OPERATIONAL_QUEUE_NAMES.has(queueName)) return;
+  try {
+    getOperationalMetrics().recordQueueLatency(
+      queueName as
+        | 'ai-interactive'
+        | 'ai-batch'
+        | 'document'
+        | 'doc-scan'
+        | 'doc-ocr'
+        | 'doc-chunk'
+        | 'doc-convert',
+      waitMs,
+    );
+  } catch {
+    // Telemetry must never break job processing.
+  }
+}
 
 export class QueueConsumer {
   #app: INestApplicationContext | undefined;
@@ -317,6 +347,12 @@ export class QueueConsumer {
       try {
         envelope = parseJobEnvelope(job.data);
         if (job.name !== envelope.type) throw new Error('Job type mismatch');
+        // LEX-ARC-001 §7.1: enqueue-to-first-dispatch latency is operational
+        // telemetry for every queue, keyed strictly by the queue enum.
+        recordOperationalQueueLatency(
+          job.queueName,
+          job.timestamp ? Math.max(0, Date.now() - job.timestamp) : 0,
+        );
         // Queue wait is the enqueue-to-first-dispatch measurement. Delayed
         // cleanup-work re-entry (notably OCR capacity waits) is orchestration
         // time, not initial queue wait, and attemptsStarted is incremented by

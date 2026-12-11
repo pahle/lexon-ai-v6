@@ -2,6 +2,7 @@
  * fixed low-cardinality enums only; tenant/user/document ids, object keys,
  * file names, checksums, and free text can never be represented by this API. */
 import { metrics, type Meter } from '@opentelemetry/api';
+import { getOperationalMetrics } from '../../infrastructure/telemetry/index.js';
 
 export type ConversionMetricKind = 'doc' | 'image' | 'preview';
 export type ConversionFailureReason =
@@ -10,6 +11,27 @@ export type ConversionFailureReason =
   | 'conversion_unavailable'
   | 'password_protected'
   | 'image_decode_failed';
+
+// LEX-ARC-001 §7.1: forward the same measurements into the operational
+// pipeline-stage instruments. Telemetry forwarding never breaks processing.
+function forwardStage(
+  stage: 'ocr' | 'converting' | 'preview',
+  durationMs: number,
+) {
+  try {
+    getOperationalMetrics().recordDocumentStageDuration(stage, durationMs);
+  } catch {
+    // Telemetry must never break document processing.
+  }
+}
+
+function forwardFailure(stage: 'converting' | 'preview', reason: string) {
+  try {
+    getOperationalMetrics().recordDocumentFailure(stage, reason);
+  } catch {
+    // Telemetry must never break document processing.
+  }
+}
 
 export class DocumentMetrics {
   readonly #ocrQueueWaitMs;
@@ -55,6 +77,7 @@ export class DocumentMetrics {
       return;
     this.#ocrPagesPerMinute.record((input.pages / input.durationMs) * 60_000);
     this.#ocrPageDurationMs.record(input.durationMs / input.pages);
+    forwardStage('ocr', input.durationMs);
     for (const confidence of input.confidences)
       if (Number.isFinite(confidence) && confidence >= 0 && confidence <= 100)
         this.#ocrConfidence.record(confidence);
@@ -68,6 +91,10 @@ export class DocumentMetrics {
     this.#conversionDurationMs.record(input.durationMs, {
       kind: input.kind,
     });
+    forwardStage(
+      input.kind === 'preview' ? 'preview' : 'converting',
+      input.durationMs,
+    );
   }
 
   recordConversionFailure(input: {
@@ -78,6 +105,10 @@ export class DocumentMetrics {
       kind: input.kind,
       reason: input.reason,
     });
+    forwardFailure(
+      input.kind === 'preview' ? 'preview' : 'converting',
+      input.reason,
+    );
   }
 }
 
