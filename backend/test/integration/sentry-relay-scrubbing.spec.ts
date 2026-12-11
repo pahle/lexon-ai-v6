@@ -13,7 +13,14 @@ import {
 import type { AddressInfo } from 'node:net';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, rm, mkdir, copyFile, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  rm,
+  mkdir,
+  copyFile,
+  writeFile,
+  readFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +32,6 @@ const inflate = promisify(inflateCb);
 const brotliDecompress = promisify(brotliDecompressCb);
 const zstdDecompress = promisify(zstdDecompressCb);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const RELAY_IMAGE = 'ghcr.io/getsentry/relay:26.11.0';
 const PUBLIC_KEY = 'b'.repeat(32);
 const PROJECT_ID = 42;
 
@@ -132,7 +138,7 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
       });
     });
     await new Promise<void>((resolve) =>
-      upstream!.listen(0, '127.0.0.1', resolve),
+      upstream!.listen(0, '0.0.0.0', resolve),
     );
     const upstreamPort = (upstream.address() as AddressInfo).port;
 
@@ -140,13 +146,20 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
     // on first boot) and the shipped managed-mode config.
     await mkdir(join(scratch, '.relay'), { recursive: true });
     await docker(['network', 'create', network]);
+    const imagesEnv = await readFile(
+      join(ROOT, 'config/container-images.env'),
+      'utf8',
+    );
+    const image = imagesEnv.match(/^SENTRY_RELAY_IMAGE=(.+)$/m)?.[1]?.trim();
+    if (!image) throw new Error('SENTRY_RELAY_IMAGE pin missing');
+
     // Managed mode refuses to boot without credentials. Generate the
     // keypair via --stdout and place credentials.json ourselves — the
     // container's default config path is unreliable across volumes.
     const generated = await docker([
       'run',
       '--rm',
-      RELAY_IMAGE,
+      image,
       'credentials',
       'generate',
       '--stdout',
@@ -176,7 +189,7 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
       `SENTRY_UPSTREAM_URL=${upstreamUrl}`,
       '-v',
       `${join(scratch, '.relay')}:/work/.relay`,
-      RELAY_IMAGE,
+      image,
     ]);
     containerStarted = true;
     const portLine = (await docker(['port', name, '3000/tcp'])).stdout.trim();
