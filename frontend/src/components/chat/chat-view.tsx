@@ -34,7 +34,8 @@ import { chatListQueryKey } from '@/lib/chat-queries';
 import { composerClasses } from '@/components/chat/composer-styles';
 import { cn } from 'cn';
 import { ChatGreeting } from '@/components/chat/chat-greeting';
-import { StarterPills } from '@/components/chat/starter-pills';
+import { QuickActionsPills } from '@/components/chat/quick-actions-pills';
+import { QuickActionsManageDialog } from '@/components/chat/quick-actions-manage';
 import {
   ComposerDocumentChip,
   ComposerDocumentPicker,
@@ -147,6 +148,7 @@ function ChatViewSession({
   } | null>(null);
   const [selectedWorkflow, setSelectedWorkflow] =
     useState<ComposerWorkflowSelection | null>(null);
+  const [managingQuickActions, setManagingQuickActions] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
@@ -659,11 +661,17 @@ function ChatViewSession({
         ) : null}
       </form>
       <div className="mt-3.5 w-full max-w-[880px] max-md:mt-[13px]">
-        <StarterPills
+        <QuickActionsPills
           textareaRef={textareaRef}
           value={text}
           onValueChange={setText}
+          onAttachWorkflow={setSelectedWorkflow}
           disabled={sending}
+          onManage={() => setManagingQuickActions(true)}
+        />
+        <QuickActionsManageDialog
+          open={managingQuickActions}
+          onOpenChange={setManagingQuickActions}
         />
       </div>
     </div>
