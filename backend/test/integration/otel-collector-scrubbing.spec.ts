@@ -64,9 +64,7 @@ test(
       });
     });
     try {
-      await new Promise<void>((resolve) =>
-        sink.listen(0, '127.0.0.1', resolve),
-      );
+      await new Promise<void>((resolve) => sink.listen(0, '0.0.0.0', resolve));
       const sinkPort = (sink.address() as AddressInfo).port;
 
       const imagesEnv = await readFile(
@@ -83,6 +81,8 @@ test(
         '-d',
         '--name',
         container,
+        '--add-host',
+        'host.docker.internal:host-gateway',
         '-p',
         '127.0.0.1:0:4318',
         '-e',
