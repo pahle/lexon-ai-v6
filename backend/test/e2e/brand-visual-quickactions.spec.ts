@@ -34,24 +34,6 @@ test('quick-action composer states', async ({ page }) => {
   const headers = await qaUser(page);
   const frontend = descriptor().frontendUrl;
 
-  // Seed one template-carrying custom action for the insertion capture.
-  const clauseTemplate =
-    'Check this clause for risks and missing terms: [paste clause]';
-  const seeded = await page.request.post(
-    `${descriptor().apiUrl}/api/quick-actions`,
-    {
-      headers,
-      data: {
-        workflowId: 'a1b2c3d4-1000-4000-8000-000000000001',
-        name: 'Check a clause',
-        prompt: clauseTemplate,
-        requiresDocument: false,
-        enabled: true,
-        sortOrder: 10,
-      },
-    },
-  );
-  expect(seeded.status()).toBe(201);
 
   await captureBrandViews(page, 'chat-quick-actions', {
     open: async () => {
@@ -102,6 +84,25 @@ test('quick-action composer states', async ({ page }) => {
       ).toBeVisible();
     },
   });
+
+  // Seed one template-carrying custom action for the insertion capture.
+  const clauseTemplate =
+    'Check this clause for risks and missing terms: [paste clause]';
+  const seeded = await page.request.post(
+    `${descriptor().apiUrl}/api/quick-actions`,
+    {
+      headers,
+      data: {
+        workflowId: 'a1b2c3d4-1000-4000-8000-000000000001',
+        name: 'Check a clause',
+        prompt: clauseTemplate,
+        requiresDocument: false,
+        enabled: true,
+        sortOrder: 10,
+      },
+    },
+  );
+  expect(seeded.status()).toBe(201);
 
   await captureBrandViews(page, 'chat-starter-pill', {
     open: async () => {
