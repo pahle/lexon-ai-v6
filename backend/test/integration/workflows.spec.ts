@@ -9,6 +9,7 @@ import { expect } from 'vitest';
 import {
   WorkflowDetailSchema,
   QuickActionSchema,
+  QuickActionListResponseSchema,
   WORKFLOW_AUDIT_EVENT_TYPES,
   BUILTIN_WORKFLOWS,
 } from '@lexon/contracts';
@@ -305,14 +306,19 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     await world.activate(other, org.id);
     const list = await world.api(owner, 'GET', '/api/quick-actions');
     expect(list.status).toBe(200);
-    expect(list.json.items.length).toBeGreaterThanOrEqual(3);
-    for (const item of list.json.items) expect(QuickActionSchema.parse(item));
-    // create + toggle + delete + reset roundtrip
+    const listEnvelope = QuickActionListResponseSchema.parse(list.json);
+    expect(listEnvelope.customized).toBe(false);
+    expect(listEnvelope.items.length).toBeGreaterThanOrEqual(3);
+    for (const item of listEnvelope.items)
+      expect(QuickActionSchema.parse(item));
+    // create + toggle + delete + reset roundtrip — every mutation response
+    // must satisfy the strict shared contract the browser client parses with.
     const created = await world.api(owner, 'POST', '/api/quick-actions', {
       name: 'Review a lease',
       workflowId: BUILTIN_WORKFLOWS[0]!.id,
     });
     expect(created.status).toBe(201);
+    expect(QuickActionSchema.parse(created.json));
     const del = await world.api(
       owner,
       'DELETE',
@@ -321,6 +327,10 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     expect(del.status).toBe(204);
     const reset = await world.api(owner, 'POST', '/api/quick-actions/reset');
     expect(reset.status).toBe(200);
+    const resetEnvelope = QuickActionListResponseSchema.parse(reset.json);
+    expect(resetEnvelope.customized).toBe(false);
+    for (const item of resetEnvelope.items)
+      expect(QuickActionSchema.parse(item));
     expect(
       (await world.api(owner, 'GET', '/api/quick-actions')).json.items.length,
     ).toBeGreaterThanOrEqual(3);

@@ -445,3 +445,35 @@ total. Composer-free captures (`chats-*` lists, library, matters, settings,
 platform, documents, menu-open overlays) are unaffected and keep their
 regression protection. No baselines are edited in place; promotion
 happens only after owner sign-off in the governed re-baseline step.
+||||||| parent of 6c4054cc (F10 T7: retire the static starter pills — e2e and capture migration)
+
+## F10 T7 — starter pills retired (intentional change, transition)
+
+The static F4.1 starter pills are replaced by endpoint-backed quick actions
+per the approved prototype r24. The `chat-starter-pill` state no longer exists
+in the product — its capture block and four index entries retire with the
+component. The successor states `chat-quick-actions` (pill row at rest) and
+`chat-composer-workflow-chip` are registered from r24 and gain capture
+coverage with T9/T10, converting `planned` → `pending` then.
+
+## F10 T7 quick-actions pill swap
+
+The T7 quick actions replace the static starter-prompt pills on the new-chat
+surface with the dynamic quick-action row (spec §11, prototype r24). Every
+capture whose frame includes the new-chat composer area pixels-diffs against
+the pre-F10 goldens. Most pill-bearing states already transitioned to
+`pending` under the T5/T6 cascades; the audit of the remaining compared
+surface converts the four families whose frames still show the composer area
+behind or beside their overlays — `recent-load-failed` (proven by pixel
+diff), `organization-switcher-open`, `user-menu-open`, and
+`mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
+for capture and owner adjudication at STOP (d). Thread-surface states carry
+no pill row and stay compared. The four `chat-starter-pill-*` states
+capture the template-insertion mechanics — composer carrying an inserted
+prompt with bracketed placeholders — which quick actions still produce,
+so the state is product-real. A first-pass retirement misread the state
+as the removed static pill row; the entries are restored as `planned`
+(the prototype parity spec enforces an exact index match) and return to
+`pending` when the T10 capture block renders the insertion through a
+quick action. The retired approval/baseline artifacts stay retired: a
+fresh capture supersedes them at promotion.

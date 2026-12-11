@@ -5,7 +5,7 @@ import { ChatView } from '../src/components/chat/chat-view';
 import { ChatHistory } from '../src/components/chat/chat-history';
 import { ChatFloatingActions } from '../src/components/chat/chat-floating-actions';
 import ChatsPage from '../src/app/(workspace)/chats/page';
-import { render, settle } from './render';
+import { render, settle, settleUntil } from './render';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -27,6 +27,36 @@ vi.mock('../src/components/shell/workspace-provider', () => ({
       organization: { id: '00000000-0000-4000-8000-000000000001' },
       user: { id: '00000000-0000-4000-8000-000000000002' },
     },
+  }),
+}));
+vi.mock('../src/lib/quick-actions-api', () => ({
+  createQuickActionsClient: () => ({
+    list: vi.fn(async () => ({
+      items: [
+        {
+          id: '55555555-5555-4555-8555-555555555551',
+          workflowId: 'a1b2c3d4-1000-4000-8000-000000000001',
+          workflowTitle: 'Contract Risk Review',
+          name: 'Review contract risks',
+          prompt: 'Review this contract for Indonesian law risks.',
+          requiresDocument: true,
+          enabled: true,
+          sortOrder: 0,
+          isDefault: true,
+        },
+      ],
+      customized: false,
+    })),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
+vi.mock('../src/lib/workflows-api', () => ({
+  createWorkflowsClient: () => ({
+    list: vi.fn(async () => ({ items: [], nextCursor: null })),
+    read: vi.fn(),
   }),
 }));
 vi.mock('../src/lib/chat-client', () => ({
@@ -68,15 +98,18 @@ it('centers a large greeting above the composer', async () => {
   await view.unmount();
 });
 
-it('puts the disclaimer directly under the composer and the starter pills below it', async () => {
+it('puts the disclaimer directly under the composer and the quick actions below it', async () => {
   const view = await renderNewChat();
+  await settleUntil(
+    () => view.container.querySelector('[data-qa-row]') !== null,
+  );
   const shell = view.container.querySelector(
     '[data-slot="aui_composer-shell"]',
   )!;
   const disclaimer = [...view.container.querySelectorAll('p')].find((p) =>
     p.textContent?.includes('Lexon can make mistakes'),
   )!;
-  const pills = view.container.querySelector('[aria-label="Starter prompts"]')!;
+  const pills = view.container.querySelector('[data-qa-row]')!;
   const after = (a: Node, b: Node) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   expect(after(shell, disclaimer)).toBe(true);
