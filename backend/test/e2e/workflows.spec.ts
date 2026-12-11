@@ -87,7 +87,9 @@ test('catalog: create via dialog, filter, edit in detail editor, delete', async 
   await expect(page.getByRole('row', { name: new RegExp(title) })).toBeHidden({
     timeout: 15_000,
   });
-  await expect(page.getByText('No workflows here yet')).toBeVisible({
+  // An active query with no matches is the no-results state; the empty copy
+  // is reserved for scoped views that hold nothing at all.
+  await expect(page.getByText('No workflows match these filters')).toBeVisible({
     timeout: 15_000,
   });
 

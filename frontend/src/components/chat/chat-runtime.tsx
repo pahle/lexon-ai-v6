@@ -1611,10 +1611,22 @@ function toCanonicalAssistantMessage(
     id: citation.citationId,
     data: citation,
   }));
+  // Same treatment as citations: canonical applications are authoritative,
+  // so a reloaded tree shows the applied-workflow indicator the live stream
+  // produced (the elements iterate this content array, not toUIMessage's).
+  const workflowAppliedContent = (canonical.workflowApplied ?? []).map(
+    (applied, index) => ({
+      type: 'data' as const,
+      name: 'workflow-applied',
+      id: applied.operationId ?? `workflow-applied-${index}`,
+      data: applied,
+    }),
+  );
   const otherContent = preservedContent.filter(
     (part) =>
       part.type !== 'tool-call' &&
-      !(part.type === 'data' && part.name === 'citation'),
+      !(part.type === 'data' && part.name === 'citation') &&
+      !(part.type === 'data' && part.name === 'workflow-applied'),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1650,6 +1662,7 @@ function toCanonicalAssistantMessage(
             ]
           : []),
         ...citationContent,
+        ...workflowAppliedContent,
         ...interleaveOpsWithText<(typeof operationContent)[number]>(
           canonical.text,
           operationContent,
