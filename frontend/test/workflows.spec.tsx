@@ -120,6 +120,21 @@ it('Workflows catalog: scope tab selection reaches the API', async () => {
   await view.unmount();
 });
 
+it('Workflows catalog: a scoped tab with no rows shows the empty copy, not no-results', async () => {
+  nav.search = 'scope=personal';
+  const view = await render(
+    tree(<WorkflowsPage client={api({})} scope={scope} />),
+  );
+  await settleUntil(() =>
+    view.container.textContent!.includes('No workflows here yet'),
+  );
+  expect(view.container.textContent).not.toContain(
+    'No workflows match these filters',
+  );
+  nav.search = '';
+  await view.unmount();
+});
+
 it('Workflows catalog: empty state copy and New workflow dialog with scope pills', async () => {
   const view = await render(
     tree(<WorkflowsPage client={api({})} scope={scope} />),

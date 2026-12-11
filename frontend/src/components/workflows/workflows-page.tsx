@@ -89,9 +89,10 @@ export function WorkflowsPage({
     () => list.data?.pages.flatMap((page) => page.items) ?? [],
     [list.data],
   );
-  const filtered = Boolean(
-    view.query || scopeTab !== 'all' || practiceArea || jurisdiction,
-  );
+  // The scope tab is a lens, not a filter: a scoped view with nothing in it
+  // is the approved empty state ("Duplicate a built-in or create your own"),
+  // not a no-results state. Only the search words and facets hide rows.
+  const filtered = Boolean(view.query || practiceArea || jurisdiction);
   const state = list.isPending
     ? 'loading'
     : list.isError
