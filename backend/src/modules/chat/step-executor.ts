@@ -72,6 +72,7 @@ import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
   persistMessageSearchActivity,
+  persistMessageWorkflowApplication,
   verifyAndPersistMessageCitations,
   verifyMessageCitation,
   type PreparedCitationMarkerReference,
@@ -529,6 +530,7 @@ export class StepExecutor {
           }
           let committed: 'committed' | 'stale';
           let searchActivityEvents: RunStreamEvent[] = [];
+          let workflowAppliedEvents: RunStreamEvent[] = [];
           try {
             committed = await this.options.coordinator.commit(job, claim, {
               state: 'committed',
@@ -621,6 +623,56 @@ export class StepExecutor {
                               errorCategory: persisted.errorCategory,
                               queryText: persisted.queryText,
                               interpretation: persisted.interpretation,
+                            },
+                          },
+                        ];
+                    }
+                  }
+                }
+                if (
+                  operation.toolName === 'read_workflow' &&
+                  result.status === 'succeeded' &&
+                  result.result !== null &&
+                  typeof result.result === 'object' &&
+                  !Array.isArray(result.result) &&
+                  'application' in result.result
+                ) {
+                  const application = (result.result as Record<string, unknown>)
+                    .application;
+                  if (application !== null && typeof application === 'object') {
+                    const shape = application as Record<string, unknown>;
+                    if (
+                      typeof shape.workflowId === 'string' &&
+                      typeof shape.title === 'string' &&
+                      typeof shape.scope === 'string'
+                    ) {
+                      const persisted = await persistMessageWorkflowApplication(
+                        tx,
+                        {
+                          runId: claim.runId,
+                          operationId: operation.id,
+                          application: {
+                            workflowId: shape.workflowId,
+                            title: shape.title,
+                            scope: shape.scope as
+                              'built_in' | 'organization' | 'personal',
+                            source: 'tool',
+                          },
+                        },
+                      );
+                      if (persisted)
+                        workflowAppliedEvents = [
+                          {
+                            version: 1,
+                            runId: claim.runId,
+                            type: 'data-workflow-applied',
+                            id: operation.id,
+                            data: {
+                              workflowId: persisted.workflowId,
+                              title: persisted.title,
+                              scope: persisted.scope,
+                              source: 'tool',
+                              operationId: operation.id,
                             },
                           },
                         ];
@@ -836,7 +888,7 @@ export class StepExecutor {
                 claim,
                 committedRun,
                 [operation.id],
-                searchActivityEvents,
+                [...searchActivityEvents, ...workflowAppliedEvents],
               );
           }
           setRunSpanStatus(committed === 'committed' ? 'continued' : 'failed');
@@ -874,6 +926,7 @@ export class StepExecutor {
             input: Object.freeze({
               prompt: run.inputText,
               documentVersionIds: documentVersionInputs(run.resolvedConfig),
+              workflowId: workflowInput(run.resolvedConfig),
             }),
             budget,
           });
@@ -2676,6 +2729,19 @@ function validateContextPieces(
       Buffer.byteLength(piece.text, 'utf8');
   }
   if (bytes > budget) throw new Error('AI context budget exceeded');
+}
+
+function workflowInput(resolvedConfig: unknown): string | undefined {
+  if (
+    resolvedConfig === null ||
+    typeof resolvedConfig !== 'object' ||
+    Array.isArray(resolvedConfig)
+  )
+    return undefined;
+  const value = (resolvedConfig as Record<string, unknown>).workflowId;
+  return typeof value === 'string' && z.uuid().safeParse(value).success
+    ? value
+    : undefined;
 }
 
 function documentVersionInputs(resolvedConfig: unknown): readonly string[] {

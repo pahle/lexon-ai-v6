@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { BUILTIN_WORKFLOWS } from '@lexon/contracts';
 import type { AiConfig } from '../../config/ai-config.js';
 import type { ModelAllowlistSchema } from '../../infrastructure/ai/index.js';
 import {
@@ -46,6 +47,7 @@ export interface StartRunInput {
    * not authority: start filters them through the initiating actor's current
    * document visibility and stores only the visible canonical ids. */
   readonly documentVersionIds?: readonly string[];
+  readonly workflowId?: string;
 }
 
 function normalizeResourceIds(
@@ -70,6 +72,15 @@ function normalizeResourceIds(
     normalized.push(canonicalId);
   }
   return Object.freeze(normalized);
+}
+
+/** F10 S2: explicit workflow attachment access failure — chat.service maps
+ * this to the uniform existence-hiding 404 (STOP a ruling). */
+export class WorkflowAccessDeniedError extends Error {
+  constructor() {
+    super('AI run workflow unavailable');
+    this.name = 'WorkflowAccessDeniedError';
+  }
 }
 
 export class RunService {
@@ -168,6 +179,9 @@ export class RunService {
       tx,
       requestedDocumentVersionIds,
     );
+    // F10 S2: an explicitly attached workflow hard-fails the run start with
+    // uniform existence-hiding when inaccessible — never silent omission.
+    const workflowId = await this.verifiedWorkflowId(tx, input.workflowId);
     await this.runs.insert(tx, {
       id: runId,
       orgId: actor.orgId,
@@ -196,6 +210,7 @@ export class RunService {
         maxEstimatedInputTokens: profile.maxEstimatedInputTokens ?? null,
         resourceIds,
         documentVersionIds,
+        ...(workflowId ? { workflowId } : {}),
       },
       modelId,
       inputText: input.prompt,
@@ -237,6 +252,24 @@ export class RunService {
    * not. RLS makes this query the fail-closed visibility filter for selected
    * inputs, while every content read still goes through controlled functions.
    * Input order is preserved and invisible/nonexistent ids are dropped. */
+  /** STOP (a) hard-fail: an explicitly attached workflow must verify as
+   * accessible at run start — built-ins resolve through the catalog, rows
+   * through the RLS-protected read. Anything else is existence-hidden. */
+  private async verifiedWorkflowId(
+    tx: TenantSession,
+    workflowId: string | undefined,
+  ): Promise<string | undefined> {
+    if (!workflowId) return undefined;
+    if (BUILTIN_WORKFLOWS.some((w) => w.id === workflowId)) return workflowId;
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      'SELECT id FROM app.workflows WHERE id=$1',
+      [workflowId],
+    );
+    if (!result.rows.length) throw new WorkflowAccessDeniedError();
+    return workflowId;
+  }
+
   private async visibleDocumentVersionIds(
     tx: TenantSession,
     ids: readonly string[],

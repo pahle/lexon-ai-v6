@@ -23,6 +23,7 @@ export interface ChatMessageRecord {
   readonly operations: readonly unknown[];
   readonly citations: readonly unknown[];
   readonly searchActivity: readonly unknown[];
+  readonly workflowApplied: readonly unknown[];
   readonly createdAt: Date;
 }
 
@@ -62,6 +63,7 @@ interface TreeRow {
   operations: unknown[] | null;
   citations: unknown[] | null;
   search_activity: unknown[] | null;
+  workflow_applied: unknown[] | null;
   created_at: Date;
 }
 
@@ -110,6 +112,7 @@ export function treeSql(
     COALESCE(ops.operations,'[]'::jsonb) AS operations,
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
     COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity
+    COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
   LEFT JOIN app.ai_runs r ON r.org_id=m.org_id AND r.id=m.run_id
@@ -196,6 +199,19 @@ export function treeSql(
     FROM app.message_search_activity msa
     WHERE msa.org_id=m.org_id AND msa.message_id=m.id
   ) search_activity ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'workflowId',mwa.workflow_id,
+        'title',mwa.workflow_title,
+        'scope',mwa.workflow_scope,
+        'source',mwa.source,
+        'operationId',mwa.operation_id
+      ) ORDER BY mwa.created_at,mwa.workflow_id
+    ) AS workflow_applied
+    FROM app.message_workflow_applications mwa
+    WHERE mwa.org_id=m.org_id AND mwa.message_id=m.id
+  ) workflow_applied ON true
   WHERE ${scope.where('c', '$1', '$2')} AND c.id=$3
   ORDER BY m.created_at,m.id`;
 }
@@ -447,6 +463,7 @@ export class ChatMessageRepository {
         operations: row.operations ?? [],
         citations: row.citations ?? [],
         searchActivity: row.search_activity ?? [],
+        workflowApplied: row.workflow_applied ?? [],
         createdAt: row.created_at,
       })),
     };
