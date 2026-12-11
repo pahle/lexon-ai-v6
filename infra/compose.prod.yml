@@ -60,13 +60,21 @@ services:
       args:
         POSTGRES_IMAGE: ${POSTGRES_IMAGE:?Use the manifest loader}
     user: '999:999'
+    command:
+      [postgres, -c, include_if_exists=/etc/postgresql/postgresql.prod.conf]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
     secrets:
       - postgres_admin_password
-    volumes: [postgres-data:/var/lib/postgresql/data]
+      - pgbackrest_s3_key
+      - pgbackrest_s3_key_secret
+      - pgbackrest_cipher_pass
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./backup/postgresql.prod.conf:/etc/postgresql/postgresql.prod.conf:ro
+      - ./backup:/opt/lexon/backup:ro
     tmpfs:
       - /var/run/postgresql:size=16777216,uid=999,gid=999,mode=0700
       - /tmp:size=67108864,uid=999,gid=999,mode=0700
@@ -716,3 +724,17 @@ secrets:
     file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/sentry_dsn
   sentry_relay_credentials:
     file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/sentry_relay_credentials
+  pgbackrest_s3_key:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/pgbackrest_s3_key
+  pgbackrest_s3_key_secret:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/pgbackrest_s3_key_secret
+  pgbackrest_cipher_pass:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/pgbackrest_cipher_pass
+  rclone_offsite_key:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/rclone_offsite_key
+  rclone_offsite_key_secret:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/rclone_offsite_key_secret
+  rclone_crypt_password:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/rclone_crypt_password
+  rclone_crypt_password2:
+    file: ${LEXON_SECRETS_DIR:?Set LEXON_SECRETS_DIR}/rclone_crypt_password2

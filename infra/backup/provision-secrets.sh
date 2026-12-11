@@ -151,6 +151,15 @@ JSON
   echo "created: s3_config"
 fi
 
+# --- backup infrastructure secrets ------------------------------------------
+write_generated pgbackrest_cipher_pass random_hex
+write_generated rclone_crypt_password random_hex
+write_generated rclone_crypt_password2 random_hex
+write_external pgbackrest_s3_key LEXON_INIT_PGBACKREST_S3_KEY
+write_external pgbackrest_s3_key_secret LEXON_INIT_PGBACKREST_S3_KEY_SECRET
+write_external rclone_offsite_key LEXON_INIT_RCLONE_OFFSITE_KEY
+write_external rclone_offsite_key_secret LEXON_INIT_RCLONE_OFFSITE_KEY_SECRET
+
 # --- external operator-supplied secrets -------------------------------------
 write_external smtp_url LEXON_INIT_SMTP_URL
 write_external openrouter_api_key LEXON_INIT_OPENROUTER_API_KEY
