@@ -31,6 +31,13 @@ Entries are appended chronologically; rulings are binding once recorded.
    workflow.
 3. **Q3** maxPerRun=3 for read_workflow + 200 org-wide custom-workflow cap: approved.
 
+## STOP (b) 2026-12-11 — prototype r24 APPROVED (round 1 after one fix round)
+
+All 6 interpretation notes accepted. Fix-round defects (all fixed before approval):
+modal anatomy rewritten to the real `.dialog` card, editor instructions textarea
+multi-line + coherent PKWT fixture, catalog desktop active-tab ring + action trigger
+on every row. r24 is the visual target; UI tasks T5–T7 unblocked pending backend deps.
+
 ## Task evidence
 
 (append per task as tasks merge)
