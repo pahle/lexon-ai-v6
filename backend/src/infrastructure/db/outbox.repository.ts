@@ -18,6 +18,14 @@ export interface ClaimedOutbox {
   priority: number | null;
 }
 export class OutboxRepository {
+  async oldestPendingAgeMs(): Promise<number> {
+    const result = await this.pool().query<{ age_ms: number }>(
+      `SELECT COALESCE(EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at))) * 1000, 0)::double precision AS age_ms
+       FROM ops.outbox WHERE sent_at IS NULL`,
+    );
+    return result.rows[0]?.age_ms ?? 0;
+  }
+
   constructor(private readonly database?: TenantDatabase) {}
   private pool() {
     if (!this.database) throw new Error('Dispatcher database required');

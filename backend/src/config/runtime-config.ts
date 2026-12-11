@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 
+import { readTelemetryConfig } from './telemetry-config.js';
 import { RuntimeConfigurationError } from './configuration-error.js';
 import { resolveSecretEnv } from './secret-env.js';
 import { readAuthConfig, type AuthConfig } from './auth-config.js';
@@ -107,6 +108,7 @@ function readCommon(env: Record<string, string | undefined>) {
       dependencyTimeoutMs: values.DEPENDENCY_TIMEOUT_MS,
     },
     otelCollectorUrl: values.LEXON_OTEL_COLLECTOR_URL,
+    telemetry: readTelemetryConfig(env),
   };
 }
 function readStorage(env: Record<string, string | undefined>) {
