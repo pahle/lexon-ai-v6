@@ -403,5 +403,12 @@ intentionally affected implemented variants — mobile variants of the `chat-*`,
 `shell-*`, and `indicator-*` view families, both themes, 104 variants —
 transition to `pending` for capture and owner adjudication at STOP (d); the
 dark-theme variants that still pass convert along so adjudication sees the
-complete unaffected comparison. No baselines are edited in place; promotion
+complete unaffected comparison. Desktop variants of the same families convert
+on the same rule after `chat-deep-thinking-desktop-light` proved the button
+lands outside tolerance in some desktop layouts, and the family audit adds
+`matter-chat` (the matter-scoped composer) and `sidebar-collapsed` (whose
+capture frames the workspace content with the composer) — 212 variants in
+total. Composer-free captures (`chats-*` lists, library, matters, settings,
+platform, documents, menu-open overlays) are unaffected and keep their
+regression protection. No baselines are edited in place; promotion
 happens only after owner sign-off in the governed re-baseline step.
