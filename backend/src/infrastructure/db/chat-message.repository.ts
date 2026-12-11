@@ -111,7 +111,7 @@ export function treeSql(
     feedback.rating AS feedback,m.created_at,c.viewed_leaf_id,
     COALESCE(ops.operations,'[]'::jsonb) AS operations,
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
-    COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity
+    COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity,
     COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
