@@ -656,6 +656,36 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .lib-copygrid{grid-template-columns:1fr}
 .app.mobile .lib-keyhint .kbd2{display:inline-flex}
 
+/* ===== Revision 24 (F10): workflows & quick actions ===== */
+.tbl.wf .tr{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px 110px 40px;gap:12px;align-items:center}
+.tbl.wf .c1{display:flex;flex-direction:column;min-width:0}
+.tbl.wf .c1 small{color:var(--mfg);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl.wf .c4{font-size:12.5px;color:var(--mfg)}
+[data-wf-scope]{text-transform:none}
+[data-wf-scope=built_in]{background:var(--tint);color:var(--redtext)}
+.wfmenu{padding:4px;max-height:280px;overflow:auto}
+.wfmenu .wfmi{display:flex;align-items:center;gap:8px;text-align:left}
+.wfmenu .wfmi.on{background:var(--hover)}
+.wfmenu .wft{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wfmenu .wfs{display:block;font-size:11px;color:var(--mfg);font-family:var(--mono)}
+.doctags{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 6px}
+.wftag{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--hover);font-size:12.5px;max-width:100%}
+.wftag .wftt{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wfapplied{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mfg);padding:6px 0 2px}
+.wfapplied b{font-weight:500;color:var(--fg)}
+.qarow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:640px}
+.qapill{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;background:var(--bg);box-shadow:0 0 0 1px var(--border);font-size:13px;font-weight:500;cursor:pointer;color:var(--fg)}
+.qapill:hover{box-shadow:0 0 0 1px var(--border),0 4px 12px -6px rgba(8,6,6,.18)}
+.qapill.qa-customize{color:var(--mfg)}
+.vopt{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;box-shadow:0 0 0 1px var(--border);cursor:pointer}
+.vopt b{font-size:13.5px;font-weight:600}
+.vopt span{font-size:12.5px;color:var(--mfg)}
+.vopt.on{box-shadow:0 0 0 1.5px var(--redtext)}
+.mrow .drag{color:var(--mfg);cursor:grab}
+.app.mobile .tbl.wf .tr{grid-template-columns:minmax(0,1fr) 40px}
+.app.mobile .tbl.wf .c2,.app.mobile .tbl.wf .c3,.app.mobile .tbl.wf .c4{display:none}
+.app.mobile .tbl.wf .th{display:none}
+
 /* ===== Revision 22 (F8): retrieval & citations — citation pills, popovers, search activity, viewer jump, composer document ===== */
 :root{--warn:#8A5300;--success:#2F6B3A}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--warn:#E0A83A;--success:#7CC08A}}
@@ -776,7 +806,7 @@ function sidebar(S,c){
   <div style="position:relative"><button class="nb big">${S==='personal'?`<span class="ini" style="background:var(--bg);box-shadow:0 0 0 1px var(--border)"><img src="${MONO}" alt="" style="width:20px;height:20px"></span><span class="two"><span class="a">Personal</span><span class="b">Your private workspace</span></span>`:c.org?`<span class="ini">${c.org.ini}</span><span class="two"><span class="a">${c.org.name}</span><span class="b">${c.org.sub}</span></span>`:`<span class="ini">HN</span><span class="two"><span class="a">Hukum Nusantara</span><span class="b">3 members</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${orgMenu}</div>
   <div style="height:8px"></div>
   <button class="nb ${!c.page&&!c.home?'':''}">${sv('chats')}<span class="t" style="font-weight:500">Assistant</span>${sv('down2',16,'style="color:var(--mfg)"')}</button>
-  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
+  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.workflows?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Workflows</span></button>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
   <div class="glabel">Recent</div>${rec}
   <div style="margin-top:auto;position:relative"><button class="nb big">${c.platform?`<span class="avatar">DP</span><span class="two"><span class="a">Dimas Prasetyo</span><span class="b">Platform administrator</span></span>`:c.user?`<span class="avatar">${c.user.ini}</span><span class="two"><span class="a">${c.user.name}</span><span class="b">${c.user.sub}</span></span>`:`<span class="avatar">AW</span><span class="two"><span class="a">Ayu Wardani</span><span class="b">Senior Associate</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${userMenu}</div>
  </aside>`;
@@ -1955,6 +1985,129 @@ function f9MemoryScreen(st){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${main}</div>`;
 }
 
+
+/* ===== Revision 24 (F10): workflows & quick actions =====
+   Eleven states: the workflows catalog and detail/editor surfaces, creation and share dialogs,
+   the composer slash menu, workflow chip, applied-workflow indicator, quick-action pills on the
+   new-chat screen, and the manage-quick-actions modal. The sidebar Workflows entry renders only
+   where states opt in (c.workflows), so no existing state changes. */
+const WF_BUILTINS=[
+ {id:'a1b2c3d4-1000-4000-8000-000000000001',slug:'contract-risk-review',t:'Contract Risk Review',d:'Review a commercial agreement for Indonesian law risks, clause by clause, with severity-ranked findings.',pa:'corporate',scope:'built_in',upd:'Built in'},
+ {id:'a1b2c3d4-1000-4000-8000-000000000002',slug:'legal-opinion-drafting',t:'Legal Opinion Drafting',d:'Structure and draft a formal legal opinion (LO) on an Indonesian law question.',pa:'general',scope:'built_in',upd:'Built in'},
+ {id:'a1b2c3d4-1000-4000-8000-000000000003',slug:'somasi-dispute-analysis',t:'Somasi & Dispute Posture Analysis',d:'Analyze a somasi or litigation exposure and map the dispute posture.',pa:'litigation',scope:'built_in',upd:'Built in'},
+ {id:'a1b2c3d4-1000-4000-8000-000000000004',slug:'employment-clause-check',t:'Employment Clause Check',d:'Check employment clauses against the Job Creation Law framework.',pa:'employment',scope:'built_in',upd:'Built in'},
+ {id:'a1b2c3d4-1000-4000-8000-000000000005',slug:'regulatory-summary',t:'Regulatory Summary',d:'Summarize a regulation: structure, key obligations, effective dates, impact.',pa:'regulatory',scope:'built_in',upd:'Built in'},
+ {id:'a1b2c3d4-1000-4000-8000-000000000006',slug:'board-shareholder-resolution',t:'Board / Shareholder Resolution Drafting',d:'Draft board or shareholder resolutions for an Indonesian PT.',pa:'corporate',scope:'built_in',upd:'Built in'}];
+const WF_CUSTOM=[
+ {slug:'pkwt-review-firm',t:'PKWT Review — firm positions',d:'Employment clause review with the firm standard positions on probation and severance.',pa:'employment',scope:'organization',upd:'Edited 3 days ago'},
+ {slug:'nda-fast-check',t:'NDA fast check',d:'My quick pass for mutual NDAs — only deviations from the standard template.',pa:'corporate',scope:'personal',upd:'Edited yesterday'}];
+const wfScopeBadge=s=>s==='built_in'?'<span class="badge" data-wf-scope="built_in">Built-in</span>':s==='organization'?'<span class="badge" data-wf-scope="organization">Organization</span>':'<span class="badge" data-wf-scope="personal">Personal</span>';
+const wfRow=(w,menu)=>`<div class="tr" data-wf-row><span class="c1"><b style="font-weight:500">${w.t}</b><small>${w.d}</small></span><span class="c2">${wfScopeBadge(w.scope)}</span><span class="c3" style="text-transform:capitalize">${w.pa}</span><span class="c4">${w.upd}</span><span class="c5">${menu||''}</span></div>`;
+function workflowsCatalogPage(kind){
+ const empty=kind==='empty';
+ const rowMenu=`<div class="menu" role="menu" style="top:calc(100% + 4px);right:0;min-width:180px"><button class="mi">${sv('chats')}Run in chat</button><button class="mi">${sv('copy')}Duplicate</button><div class="msep"></div><button class="mi dz">${sv('trash')}Delete</button></div>`;
+ const rows=empty?'':WF_BUILTINS.map((w,i)=>wfRow(w,i===0?`<button class="ib" aria-label="Workflow actions">${sv('dots')}</button>`:'')).join('')+WF_CUSTOM.map((w,i)=>wfRow(w,i===0?`<button class="ib" aria-label="Workflow actions" aria-expanded="true">${sv('dots')}</button>${rowMenu}`:'<button class="ib" aria-label="Workflow actions">'+sv('dots')+'</button>')).join('');
+ const head=`<div class="tr th" data-wf-head><span>Workflow</span><span>Scope</span><span>Practice area</span><span>Updated</span><span></span></div>`;
+ const tabs=[['All',true],['Built-in',false],['Organization',false],['Personal',false]].map(([n,on])=>`<button class="pill" role="tab" aria-selected="${on}" data-wf-tab>${n}</button>`).join('');
+ const body=empty
+  ?`<div class="empty" style="padding:40px 0;border:1px dashed var(--border);border-radius:12px" data-wf-empty><div class="ic">${sv('columns',20)}</div><h2>No workflows here yet</h2><p style="margin:0">Duplicate a built-in workflow or create your own to see it in this view.</p><div style="margin-top:12px">${btn('plus','New workflow','primary')}</div></div>`
+  :`<div class="tbl wf" data-wf-table>${head}${rows}</div>`;
+ const view=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1 class="ptitle" style="margin:0">Workflows</h1><p class="pd" style="margin:4px 0 0">Reusable AI procedures for recurring legal work. Run one in chat, or duplicate a built-in to make it yours.</p></div>${btn('plus','New workflow','primary')}</div><div style="display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap" role="tablist" aria-label="Workflow scope">${tabs}<span style="flex:1"></span><input class="inp" style="width:240px" placeholder="Search workflows" aria-label="Search workflows"><button class="btn outline sm">Practice area${sv('down2',14)}</button><button class="btn outline sm">Jurisdiction${sv('down2',14)}</button></div><div style="margin-top:16px">${body}</div>`;
+ const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:960px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,active:null})}${main}</div>`;
+}
+function workflowDetailPage(kind){
+ const ro=kind==='readonly';
+ const w=WF_BUILTINS[0];
+ const instr=ro
+  ?`<div class="dv-card" style="padding:16px 20px" data-wf-instructions><h3 class="sh" style="margin-top:0">Instructions</h3><div style="font-size:14px;line-height:1.6;color:var(--fg);white-space:pre-wrap"># Contract Risk Review
+
+Review the contract the user provides under Indonesian law. Work through the document systematically and produce a structured risk review.
+
+## Steps
+
+1. Identify the contract type, the parties, and the governing law clause.
+2. Examine each material clause: scope of work, payment terms, termination, liability, warranties, dispute resolution.
+3. Assess risk under Indonesian law, including the Civil Code and Law 24 of 2009 where applicable.
+
+## Output format
+
+Executive summary, then severity-ranked findings, then missing clauses and open questions.</div></div>`
+  :`<div class="dv-card" style="padding:16px 20px" data-wf-instructions><h3 class="sh" style="margin-top:0">Instructions</h3><textarea class="inp" rows="12" style="width:100%;font-family:var(--mono);font-size:13px;resize:vertical" aria-label="Workflow instructions"># Contract Risk Review — firm positions
+
+Review the contract the user provides under Indonesian law. Work through the document systematically and produce a structured risk review.</textarea><div style="display:flex;justify-content:space-between;margin-top:6px"><span class="fhint">Markdown supported. The instructions guide the AI procedure when this workflow runs.</span><span class="fhint" data-wf-counter>212 / 16000</span></div></div>`;
+ const meta=ro
+  ?`<div class="srow"><div><div class="rt">Scope</div><div class="rd">${wfScopeBadge('built_in')} Built-in workflows are curated by Lexon and read-only. Duplicate to customize.</div></div></div><div class="srow"><div><div class="rt">Practice area</div><div class="rd">Corporate</div></div><div class="rt" style="text-align:right">Jurisdiction</div><div class="rd">Indonesia</div></div>`
+  :`<div class="srow inl"><div><div class="rt">Title</div></div><input class="inp" style="width:320px" value="PKWT Review — firm positions" aria-label="Workflow title"></div><div class="srow inl"><div><div class="rt">Description</div></div><input class="inp" style="width:320px" value="Employment clause review with the firm standard positions." aria-label="Workflow description"></div><div class="srow inl"><div><div class="rt">Practice area</div></div><input class="inp" style="width:200px" value="employment" aria-label="Practice area"></div><div class="srow inl"><div><div class="rt">Jurisdictions</div></div><input class="inp" style="width:200px" value="Indonesia" aria-label="Jurisdictions"></div>`;
+ const acts=ro
+  ?`${btn('chats','Run in chat','primary')}<button class="btn outline">${sv('copy')}Duplicate</button>`
+  :`<button class="btn primary">Save</button>${btn('chats','Run in chat','outline')}<button class="btn outline">${sv('users')}Share</button><button class="btn outline dz">${sv('trash')}Delete</button>`;
+ const title=ro?'Contract Risk Review':'PKWT Review — firm positions';
+ const view=`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div style="display:flex;align-items:center;gap:8px"><h1 class="ptitle" style="margin:0">${title}</h1>${wfScopeBadge(ro?'built_in':'organization')}</div><p class="pd" style="margin:4px 0 0">${ro?w.d:'Employment clause review with the firm standard positions on probation and severance.'}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div><div style="margin-top:20px;display:flex;flex-direction:column;gap:16px"><div class="dv-card" style="padding:16px 20px">${meta}</div>${instr}</div>`;
+ const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:860px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,active:null})}${main}</div>`;
+}
+function workflowNewDialog(){
+ return `<div class="overlay"></div><div class="dlg" role="dialog" aria-modal="true" aria-label="New workflow" data-wf-new><div class="dhd"><h2>New workflow</h2><button class="ib" aria-label="Close">${sv('x')}</button></div><div class="dbody"><div class="field"><label for="wfs">Scope</label><div style="display:flex;gap:8px" role="radiogroup" aria-label="Scope"><button class="pill" role="radio" aria-checked="true">Personal</button><button class="pill" role="radio" aria-checked="false">Organization</button></div><span class="fhint">Personal workflows are private to you. Organization workflows can be shared with the team.</span></div><div class="field"><label for="wft">Title</label><input id="wft" class="inp" placeholder="e.g. Lease review — retail"></div><div class="field"><label for="wfd">Description <span style="color:var(--mfg);font-weight:400">(optional)</span></label><input id="wfd" class="inp" placeholder="What this workflow does"></div><div class="field"><label for="wfi">Instructions</label><textarea id="wfi" class="inp" rows="8" style="font-family:var(--mono);font-size:13px" placeholder="# Workflow title&#10;&#10;Steps the AI should follow…"></textarea><span class="fhint">Markdown supported, up to 16,000 characters.</span></div></div><div class="dft"><button class="btn outline">Cancel</button><button class="btn primary">Create workflow</button></div></div>`;
+}
+function workflowShareDialog(){
+ const mem=[['RP','Rizky Pratama','rizky@hukum-nusantara.co.id','Editor'],['SW','Sari Wibowo','sari@hukum-nusantara.co.id','Viewer']];
+ return `<div class="overlay"></div><div class="dlg" role="dialog" aria-modal="true" aria-label="Share workflow" data-wf-share><div class="dhd"><h2>Share “PKWT Review — firm positions”</h2><button class="ib" aria-label="Close">${sv('x')}</button></div><div class="dbody"><div class="field"><label>Visibility</label><div style="display:flex;flex-direction:column;gap:8px"><button class="vopt" role="radio" aria-checked="false"><b>Private</b><span>Only you and people you share with.</span></button><button class="vopt on" role="radio" aria-checked="true"><b>Organization</b><span>Everyone in Hukum Nusantara can view and run this workflow.</span></button></div></div><div class="ssub">People</div>${mem.map(([i,n,e,r])=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div><button class="btn outline sm">${r}${sv('down2',14)}</button><button class="ib" aria-label="Remove ${n}">${sv('x')}</button></div>`).join('')}<div class="irow" style="margin-top:10px"><input class="inp" placeholder="member@hukum-nusantara.co.id" aria-label="Add member"><button class="btn outline">Viewer${sv('down2',14)}</button><button class="btn primary sm">Add</button></div><p class="fhint" style="margin-top:8px">Only members of Hukum Nusantara can be added.</p></div><div class="dft"><button class="btn outline">Cancel</button><button class="btn primary">Save sharing</button></div></div>`;
+}
+
+/* F10 chat states: slash menu, workflow chip, applied indicator, quick actions, manage modal */
+const wfGlyph='<span style="display:inline-flex;color:var(--mfg)">'+sv('columns',14)+'</span>';
+function chatSlashMenu(){
+ chats=CHATS0.slice();crumbT='New chat';
+ const rows=[
+  {t:'Contract Risk Review',s:'built_in',sl:'/contract-risk-review',on:true},
+  {t:'Contract review — firm positions',s:'organization',sl:'/contract-review-firm',on:false},
+  {t:'Consultation intake',s:'personal',sl:'/consultation-intake',on:false}];
+ const menu=`<div class="menu wfmenu" role="listbox" aria-label="Workflows" data-wf-slashmenu style="position:absolute;bottom:calc(100% + 6px);left:0;right:0;min-width:0"><div class="ml">Workflows — select one to attach</div>${rows.map((r,i)=>`<button class="mi wfmi ${r.on?'on':''}" role="option" aria-selected="${r.on}" data-wf-option><span class="wfg">${wfGlyph}</span><span style="flex:1;min-width:0"><span class="wft">${r.t}</span><code class="wfs">${r.sl}</code></span>${wfScopeBadge(r.s)}</button>`).join('')}<div class="msep"></div><button class="mi" style="color:var(--mfg)">${sv('plus')}New workflow</button></div>`;
+ const send=`<button class="send" aria-label="Send message" aria-disabled="true">${sv('arrowup',18)}</button>`;
+ const comp=`<div class="cw"><div class="comp"><label for="cmp" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="cmp" rows="2" placeholder="Ask Lexon about a contract, a regulation, or a case…">/con</textarea><div class="crow"><span style="position:relative;display:inline-flex"><button class="pill" aria-pressed="false">${sv('brain')}Deep thinking</button></span>${send}</div>${menu}</div><div class="disc">Lexon can make mistakes. Verify important legal information.</div></div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread"></div></div>${comp}</div>`;
+ const main=`<div class="main">${topbar('')}${body}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,home:true})}${main}</div>`;
+}
+function chatWorkflowChip(){
+ chats=CHATS0.slice();crumbT='New chat';
+ const chip=`<div class="doctags" data-wf-chip-row><span class="wftag" data-wf-chip>${wfGlyph}<span class="wftt">Contract Risk Review</span><span class="badge" data-wf-scope="built_in">Built-in</span><button class="ib sm" aria-label="Remove workflow">${sv('x',14)}</button></span></div>`;
+ const send=`<button class="send" aria-label="Send message">${sv('arrowup',18)}</button>`;
+ const comp=`<div class="cw"><div class="comp">${chip}<label for="cmp" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="cmp" rows="2" placeholder="Ask Lexon about a contract, a regulation, or a case…">Review the attached distribution agreement.</textarea><div class="crow"><span style="position:relative;display:inline-flex"><button class="pill" aria-pressed="false">${sv('brain')}Deep thinking</button></span>${send}</div></div><div class="disc">Lexon can make mistakes. Verify important legal information.</div></div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread"></div></div>${comp}</div>`;
+ const main=`<div class="main">${topbar('')}${body}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,home:true})}${main}</div>`;
+}
+function chatWorkflowApplied(){
+ const title='Contract review — Perjanjian Distribusi';
+ chats=CHATS0.slice();chats[0]=title;crumbT=title;
+ const applied=`<div class="wfapplied" data-wf-applied>${wfGlyph}<span>Workflow applied: <b>Contract Risk Review</b></span></div>`;
+ const b=um('Review the attached distribution agreement.')+`<div class="am">${who('Thought for 9 seconds',false)}${applied}<p>Here is the structured risk review of the distribution agreement, following the Contract Risk Review procedure.</p><p><b>Executive summary.</b> The agreement is broadly balanced, but three clauses carry material risk under Indonesian law: the termination-for-convenience clause (clause 12.3), the uncapped indemnity (clause 14), and the dispute resolution clause, which does not specify a BANI seat.</p>${abar()}</div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${composer()}</div>`;
+ const main=`<div class="main">${topbar(title)}${body}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,active:'a'})}${main}</div>`;
+}
+function chatQuickActions(){
+ chats=CHATS0.slice();crumbT='New chat';
+ const qas=[
+  ['columns','Review a contract','Runs Contract Risk Review'],
+  ['pen','Draft a legal opinion','Runs Legal Opinion Drafting'],
+  ['shield','Analyze a somasi','Runs Somasi & Dispute Posture Analysis'],
+  ['columns','Summarize a regulation','Runs Regulatory Summary']];
+ const pillrow=`<div class="chips" style="margin-top:14px" data-qa-row>${qas.map(([ic,t,tt])=>`<button class="chip" data-qa-pill title="${tt}">${sv(ic,13)} ${t}</button>`).join('')}<button class="chip" data-qa-customize style="color:var(--mfg)">${sv('gear',13)} Customize</button></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,home:true})}<div class="main home">${topbar('')}<div class="view" style="justify-content:center;gap:22px;padding-bottom:80px"><div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center"><h1 style="margin:0;font-family:var(--serif);font-weight:400;font-size:46px;letter-spacing:-.01em" data-qa-heading>Good morning, Ayu</h1></div>${composer()}${pillrow}</div></div></div>`;
+}
+function quickActionsManage(){
+ const rows=[
+  ['Review a contract','Contract Risk Review',true],
+  ['Draft a legal opinion','Legal Opinion Drafting',true],
+  ['Analyze a somasi','Somasi & Dispute Posture Analysis',true],
+  ['Summarize a regulation','Regulatory Summary',false]];
+ const row=r=>`<div class="mrow" data-qa-manage-row><span class="drag" aria-hidden="true">${sv('dots',14)}</span><div class="two"><span class="a">${r[0]}</span><span class="b">Runs ${r[1]}</span></div><span class="sw" role="switch" aria-checked="${r[2]}" aria-label="Show ${r[0]}"></span><button class="ib" aria-label="Edit ${r[0]}">${sv('pen')}</button><button class="ib" aria-label="Delete ${r[0]}">${sv('trash')}</button></div>`;
+ return `<div class="overlay"></div><div class="dlg" role="dialog" aria-modal="true" aria-label="Customize quick actions" data-qa-manage><div class="dhd"><h2>Customize quick actions</h2><button class="ib" aria-label="Close">${sv('x')}</button></div><div class="dbody"><p class="pd" style="margin-top:0">Quick actions start a new chat with a workflow attached. Reorder, hide, or bind them to the workflows you use most.</p>${rows.map(row).join('')}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn outline sm">${sv('plus')}New quick action</button><button class="lnk" style="font-size:13px">Reset to defaults</button></div></div><div class="dft"><button class="btn primary">Done</button></div></div>`;
+}
+
 /* ===== Revision 22 (F8): retrieval & citations =====
    Nine states: citation pills and popovers in answers, the search-activity row and its expanded
    field lists, coverage honesty at zero matches, the document-viewer citation jump, and the
@@ -2057,9 +2210,10 @@ const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
- ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update']],
+ ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
+ ['Workflows',['workflows-catalog-populated','workflows-catalog-empty','workflow-detail-readonly','workflow-detail-editor','workflow-new','workflow-share-dialog']],
  ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','settings-memory-populated','settings-memory-empty','settings-memory-disabled','settings-memory-edit','settings-memory-add','settings-memory-clear-confirm','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
@@ -2072,6 +2226,17 @@ function screen(st){
  UI={fmenu:st==='chat-floating-menu'};
  chats=CHATS0.slice();crumbT=CRUMB0;
  if(/^chat-(tool|question|approval)/.test(st)) return f5Screen(st);
+ if(st==='workflows-catalog-empty') return workflowsCatalogPage('empty');
+ if(st==='workflows-catalog-populated') return workflowsCatalogPage('populated');
+ if(st==='workflow-detail-readonly') return workflowDetailPage('readonly');
+ if(st==='workflow-detail-editor') return workflowDetailPage('editor');
+ if(st==='workflow-new'){const h=workflowsCatalogPage('populated');return h.slice(0,-6)+workflowNewDialog()+'</div>';}
+ if(st==='workflow-share-dialog'){const h=workflowDetailPage('editor');return h.slice(0,-6)+workflowShareDialog()+'</div>';}
+ if(st==='chat-slash-menu-open') return chatSlashMenu();
+ if(st==='chat-composer-workflow-chip') return chatWorkflowChip();
+ if(st==='chat-workflow-applied') return chatWorkflowApplied();
+ if(st==='chat-quick-actions') return chatQuickActions();
+ if(st==='quick-actions-manage'){const h=chatQuickActions();return h.slice(0,-6)+quickActionsManage()+'</div>';}
  if(/^chat-memory-approval-(add|update)$/.test(st)) return f9MemoryScreen(st);
  if(/^chat-(citation|search-activity|composer-document)/.test(st)) return f8Screen(st);
  if(st==='chats-waiting') return chatsWaiting();
