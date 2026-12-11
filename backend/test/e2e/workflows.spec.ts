@@ -88,8 +88,11 @@ test('catalog: create via dialog, filter, edit in detail editor, delete', async 
     timeout: 15_000,
   });
   // An active query with no matches is the no-results state; the empty copy
-  // is reserved for scoped views that hold nothing at all.
-  await expect(page.getByText('No workflows match these filters')).toBeVisible({
+  // is reserved for scoped views that hold nothing at all. The copy quotes
+  // the query verbatim.
+  await expect(
+    page.getByText(/No workflows match .zzz-no-match-zzz./),
+  ).toBeVisible({
     timeout: 15_000,
   });
 
