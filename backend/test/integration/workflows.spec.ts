@@ -133,6 +133,22 @@ test('workflows REST surface — CRUD, validation, scope rules, uniform 404', as
     );
     expect(builtinRow!.scope).toBe('built_in');
 
+    // built-in detail reads resolve beside rows: read-only, instructions present
+    const builtinDetail = await world.api(
+      owner,
+      'GET',
+      `/api/workflows/${BUILTIN_WORKFLOWS[0]!.id}`,
+    );
+    expect(builtinDetail.status).toBe(200);
+    const parsedBuiltin = WorkflowDetailSchema.parse(builtinDetail.json);
+    expect(parsedBuiltin.scope).toBe('built_in');
+    expect(parsedBuiltin.title).toBe(BUILTIN_WORKFLOWS[0]!.title);
+    expect(parsedBuiltin.instructions.length).toBeGreaterThan(200);
+    expect(parsedBuiltin.instructions).toContain('Indonesian law');
+    expect(parsedBuiltin.canEdit).toBe(false);
+    expect(parsedBuiltin.canDelete).toBe(false);
+    expect(parsedBuiltin.canManageShares).toBe(false);
+
     // member may create an org-scoped workflow (owner ruling Q1)
     const created = await world.api(member, 'POST', '/api/workflows', {
       scope: 'organization',
@@ -319,6 +335,14 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     });
     expect(created.status).toBe(201);
     expect(QuickActionSchema.parse(created.json));
+    // S12 copy-on-write: the first create materializes the curated defaults
+    // as rows — the listing keeps them beside the custom action instead of
+    // collapsing to the custom row alone.
+    const postCreateList = QuickActionListResponseSchema.parse(
+      (await world.api(owner, 'GET', '/api/quick-actions')).json,
+    );
+    expect(postCreateList.customized).toBe(true);
+    expect(postCreateList.items.length).toBeGreaterThan(1);
     const del = await world.api(
       owner,
       'DELETE',

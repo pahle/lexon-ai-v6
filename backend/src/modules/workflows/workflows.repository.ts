@@ -359,10 +359,13 @@ export class WorkflowsRepository {
       requiresDocument: boolean;
       enabled: boolean;
       sortOrder: number;
+      /** Copy-on-write materialization reuses the synthesized default id
+       * (the binding workflow id) so client-side references survive. */
+      id?: string;
     },
   ) {
     const { client, ctx } = requireSession(tx);
-    const id = randomUUID();
+    const id = input.id ?? randomUUID();
     await client.query(
       `INSERT INTO app.quick_actions
         (org_id,user_id,id,workflow_id,name,prompt,requires_document,enabled,sort_order)

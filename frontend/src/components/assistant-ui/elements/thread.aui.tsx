@@ -151,15 +151,22 @@ const SearchActivityPart: FC<
 const WorkflowAppliedPart: FC<
   DataMessagePartProps<import('@lexon/contracts').ChatWorkflowAppliedData>
 > = ({ data }) => {
-  const aggregate = useAuiState((state) => {
+  // Select the parts array itself — a reference stable across renders — and
+  // derive the aggregate in useMemo. An object-literal selector result is a
+  // fresh snapshot every render and loops the subscription (React #185).
+  const parts = useAuiState((state) => state.message?.parts) as
+    readonly { type: string; data?: unknown }[] | undefined;
+  const aggregate = useMemo(() => {
     // The runtime's message state types do not propagate the augmented data
     // part union (chat-stream.ts ChatDataParts), so read structurally here.
-    const parts = (state.message?.parts ?? []) as readonly {
-      type: string;
-      data?: unknown;
-    }[];
-    const applied = parts.filter(
-      (part) => part.type === 'data-workflow-applied',
+    // Runtime state carries normalized thread parts — { type: 'data',
+    // name: 'workflow-applied' } — not the AI SDK wire format whose type
+    // embeds the name. Matching the wire type here is why the indicator
+    // never rendered anywhere.
+    const applied = (parts ?? []).filter(
+      (part) =>
+        part.type === 'data' &&
+        (part as { name?: string }).name === 'workflow-applied',
     );
     const first = applied[0]?.data as
       import('@lexon/contracts').ChatWorkflowAppliedData | undefined;
@@ -172,7 +179,7 @@ const WorkflowAppliedPart: FC<
         first.source === data.source,
       firstTitle: first?.title ?? data.title,
     };
-  });
+  }, [parts, data]);
   if (!aggregate.isFirst) return null;
   return (
     <div

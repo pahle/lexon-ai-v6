@@ -213,15 +213,15 @@ export function WorkflowSlashMenu({
       data-wf-slashmenu
       className="bg-popover border-border absolute bottom-[calc(100%+6px)] right-0 left-0 z-40 overflow-hidden rounded-xl border shadow-lg"
     >
+      <div className="text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs">
+        Workflows — select one to attach
+      </div>
       <div
         role="listbox"
         aria-label="Workflows"
         id={listboxId}
         className="max-h-64 overflow-y-auto p-1"
       >
-        <div className="text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs">
-          Workflows — select one to attach
-        </div>
         {rows.map((row, index) => (
           <button
             key={row.id}
@@ -250,15 +250,15 @@ export function WorkflowSlashMenu({
             <WorkflowScopeBadge scope={row.scope} />
           </button>
         ))}
-        <div className="border-border mx-1 my-1 border-t" aria-hidden="true" />
-        <Link
-          href="/workflows"
-          className="text-muted-foreground hover:bg-accent flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm"
-        >
-          <PlusIcon aria-hidden="true" className="size-3.5" />
-          New workflow
-        </Link>
       </div>
+      <div className="border-border mx-1 my-1 border-t" aria-hidden="true" />
+      <Link
+        href="/workflows"
+        className="text-muted-foreground hover:bg-accent flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm"
+      >
+        <PlusIcon aria-hidden="true" className="size-3.5" />
+        New workflow
+      </Link>
     </div>
   );
 }
