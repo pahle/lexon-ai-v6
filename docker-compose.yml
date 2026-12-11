@@ -7,6 +7,7 @@ x-runtime: &runtime
   init: true
   read_only: true
   cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
   tmpfs:
     - /run/lexon/health:size=1048576,uid=1000,gid=1000,mode=0700
     - /tmp:size=16777216,uid=1000,gid=1000,mode=0700

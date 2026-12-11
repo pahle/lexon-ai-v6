@@ -4,11 +4,13 @@ import {
   bootstrapDatabase,
   configureRuntimeRolePasswords,
 } from './bootstrap.js';
+import { resolveSecretEnv } from '../../config/secret-env.js';
 import { migrateDatabase } from './migrate.js';
 export async function runDatabaseSetup(
   command: string | undefined,
   env: Record<string, string | undefined>,
 ): Promise<void> {
+  env = resolveSecretEnv(env);
   const value = (key: string) => {
     if (!env[key]) throw new Error('Missing database setup configuration');
     return env[key];
