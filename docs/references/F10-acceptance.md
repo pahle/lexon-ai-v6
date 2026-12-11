@@ -38,6 +38,23 @@ modal anatomy rewritten to the real `.dialog` card, editor instructions textarea
 multi-line + coherent PKWT fixture, catalog desktop active-tab ring + action trigger
 on every row. r24 is the visual target; UI tasks T5–T7 unblocked pending backend deps.
 
+## STOP (c) 2026-12-11 — backend + evals APPROVED
+
+origin/f10-workflows @ 17c70603. T2 #258, T3 #260, T4 #261, T8 #262 all merged and
+directly verified by the owner: migrations 0088–0090 (RLS/definer/team-org-only
+org-scope/personal-private/15KB byte ceiling/strictly private quick_actions/
+denormalized message_workflow_applications); STOP-a Q2 hard-fail 404 on revoked
+explicit workflowId; WorkflowContextProvider nested collision-checked nonce fencing
+
+- mid-run fail-closed; list_workflows/read_workflow (maxPerRun 3, execution-time RLS
+  re-check, transactional data-workflow-applied); instructions v6 precedence +
+  carve-out; T8 three-lens five-case suite + full green matrix. The eval-surface
+  adjudication note is ACCEPTED: workflow tools compose into the evaluation harness
+  only when workflow scenarios are present, preserving the owner-approved 16,384
+  real-eval envelope for memory-only runs while workflow evals test full tool
+  fidelity; production chat/project-chat profiles carry the full surface. Documented
+  flake adjudications accepted.
+
 ## Task evidence
 
 (append per task as tasks merge)
@@ -45,19 +62,6 @@ on every row. r24 is the visual target; UI tasks T5–T7 unblocked pending backe
 - **T1 prototype r24** (#259, merged `2978d7f8`): 11 states / 44 planned captures;
   script tests 10/10; STOP (b) approved round 1 after one fix round (modal anatomy,
   editor textarea, catalog tabs/actions — defects fixed pre-approval).
-
-## Deviations
-
-(none yet)
-
-## Post-F10 deferred items
-
-(carried in from brief out-of-scope: library viewer click-through,
-`library-upload-collision` planned captures, `chat-sse-load` admission-startup
-lease hardening, `document-upload-races` flake family, generic access-loss
-decision-record copy — all owned by post-F9 hardening, not F10)
-
-## Task evidence
 
 **T2 migrations+contracts** — MERGED PR #258 at 4b8648eb. Migrations 0088–0090
 (workflows, shares, quick actions, message_workflow_applications, builtin catalog seed),
@@ -115,3 +119,14 @@ note for STOP (c): production chats always carry the full tool surface; the memo
 eval therefore measures compliance on a marginally smaller surface than production —
 accepted because memory cases never exercise workflow tools and the workflow suite
 validates workflow behavior with the tools present.
+
+## Deviations
+
+(none yet)
+
+## Post-F10 deferred items
+
+(carried in from brief out-of-scope: library viewer click-through,
+`library-upload-collision` planned captures, `chat-sse-load` admission-startup
+lease hardening, `document-upload-races` flake family, generic access-loss
+decision-record copy — all owned by post-F9 hardening, not F10)
