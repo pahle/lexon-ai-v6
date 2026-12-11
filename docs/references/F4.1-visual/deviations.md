@@ -468,7 +468,12 @@ behind or beside their overlays — `recent-load-failed` (proven by pixel
 diff), `organization-switcher-open`, `user-menu-open`, and
 `mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
 for capture and owner adjudication at STOP (d). Thread-surface states carry
-no pill row and stay compared. The four retired `chat-starter-pill-*` states
-are removed across all governance artifacts (index, approval images,
-baseline manifest, golden files) because the static surface no longer
-exists; the retirement itself is owner-adjudicated at STOP (d).
+no pill row and stay compared. The four `chat-starter-pill-*` states
+capture the template-insertion mechanics — composer carrying an inserted
+prompt with bracketed placeholders — which quick actions still produce,
+so the state is product-real. A first-pass retirement misread the state
+as the removed static pill row; the entries are restored as `planned`
+(the prototype parity spec enforces an exact index match) and return to
+`pending` when the T10 capture block renders the insertion through a
+quick action. The retired approval/baseline artifacts stay retired: a
+fresh capture supersedes them at promotion.

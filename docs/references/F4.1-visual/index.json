@@ -965,6 +965,38 @@
       "prototypeReference": "r14/chat-new-m-dark.png",
       "replaces": []
     },
+    "chat-starter-pill-desktop-dark": {
+      "path": "review/chat-starter-pill-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "New chat, starter prompt inserted",
+      "prototypeReference": "r14/chat-starter-pill-d-dark.png",
+      "replaces": []
+    },
+    "chat-starter-pill-desktop-light": {
+      "path": "review/chat-starter-pill-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "New chat, starter prompt inserted",
+      "prototypeReference": "r14/chat-starter-pill-d.png",
+      "replaces": []
+    },
+    "chat-starter-pill-mobile-dark": {
+      "path": "review/chat-starter-pill-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "New chat, starter prompt inserted",
+      "prototypeReference": "r14/chat-starter-pill-m-dark.png",
+      "replaces": []
+    },
+    "chat-starter-pill-mobile-light": {
+      "path": "review/chat-starter-pill-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "New chat, starter prompt inserted",
+      "prototypeReference": "r14/chat-starter-pill-m.png",
+      "replaces": []
+    },
     "chat-new-mobile-light": {
       "path": "review/chat-new-mobile-light.png",
       "viewport": "mobile",
@@ -6186,7 +6218,11 @@
     "workflows-catalog-populated-desktop-dark",
     "workflows-catalog-populated-desktop-light",
     "workflows-catalog-populated-mobile-dark",
-    "workflows-catalog-populated-mobile-light"
+    "workflows-catalog-populated-mobile-light",
+    "chat-starter-pill-desktop-dark",
+    "chat-starter-pill-desktop-light",
+    "chat-starter-pill-mobile-dark",
+    "chat-starter-pill-mobile-light"
   ],
   "pending": [
     "chat-answer-actions-desktop-dark",
