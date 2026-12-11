@@ -17,6 +17,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -369,6 +370,7 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
           new DocumentsContextProvider(fixture.database),
           new MemoryPersonalContextProvider(fixture.database),
           new MemoryMatterContextProvider(fixture.database),
+          new WorkflowContextProvider(fixture.database),
         ],
         tools: [],
       },

@@ -18,6 +18,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import {
   CancelSignals,
@@ -158,6 +159,7 @@ export async function createChatApiHarness(
         new DocumentsContextProvider(storage.database),
         new MemoryPersonalContextProvider(storage.database),
         new MemoryMatterContextProvider(storage.database),
+        new WorkflowContextProvider(storage.database),
       ],
       tools: [],
     },

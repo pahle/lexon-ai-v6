@@ -72,6 +72,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
 import { RequestIdentity } from '../../src/modules/identity-access/request-identity.js';
 import { currentVerifiedIdentity } from '../../src/modules/identity-access/identity.types.js';
@@ -205,6 +206,7 @@ async function setup(
       ...(options.contexts ?? []),
       new MemoryPersonalContextProvider(ai.database),
       new MemoryMatterContextProvider(ai.database),
+      new WorkflowContextProvider(ai.database),
     ],
     tools: options.tools ?? [],
   });

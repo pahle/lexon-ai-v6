@@ -4,6 +4,7 @@ import {
   CHAT_PROFILES,
   DOCUMENTS_CONTEXT_ID,
   MEMORY_PERSONAL_CONTEXT_ID,
+  WORKFLOW_CONTEXT_ID,
 } from '../../src/modules/chat/chat-profiles.js';
 import { assembleModelInput } from '../../src/modules/chat/model-input.js';
 import { fitModelContext } from '../../src/modules/chat/model-input.js';
@@ -24,6 +25,8 @@ describe('production chat profiles', () => {
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
       [DOCUMENTS_CONTEXT_ID]: 65_536,
       [MEMORY_PERSONAL_CONTEXT_ID]: 8_192,
+
+      [WORKFLOW_CONTEXT_ID]: 16_384,
     });
     expect(CHAT_PROFILES.chat.queue).toBe('ai-interactive');
     expect(CHAT_PROFILES.chat.priority).toBe(1);
@@ -34,6 +37,7 @@ describe('production chat profiles', () => {
       'chat.rename',
       'documents.retrieve',
       'memory.propose',
+      'workflows.read',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and

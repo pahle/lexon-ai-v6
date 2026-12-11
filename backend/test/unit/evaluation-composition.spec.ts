@@ -24,6 +24,8 @@ it('keeps production engine registries limited to approved product profiles', ()
     'read_chunk',
     'rename_chat',
     'propose_memory',
+    'list_workflows',
+    'read_workflow',
   ]);
 });
 

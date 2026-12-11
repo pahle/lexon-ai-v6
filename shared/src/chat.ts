@@ -1,3 +1,4 @@
+import { ChatWorkflowAppliedDataSchema } from './workflows.js';
 import { z } from 'zod';
 import {
   ChatCitationDataSchema,
@@ -68,6 +69,7 @@ const assistantMessageSchema = z.strictObject({
   operations: z.array(ChatOperationSnapshotSchema),
   citations: z.array(ChatCitationDataSchema).optional(),
   searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
+  workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
   createdAt: timestamp,
 });
 
@@ -287,6 +289,7 @@ export const CreateChatInputSchema = z.strictObject({
   // the run-start full-context fast path. The server re-checks visibility and
   // silently drops versions the actor cannot see.
   documentVersionIds: z.array(uuid).max(8).optional(),
+  workflowId: uuid.optional(),
 });
 export type CreateChatInput = z.infer<typeof CreateChatInputSchema>;
 
@@ -296,6 +299,11 @@ export const SendMessageInputSchema = z.strictObject({
   text: chatText,
   effort: ChatEffortSchema,
   documentVersionIds: z.array(uuid).max(8).optional(),
+  // F10 S2: at most one explicitly attached workflow per message. Unlike
+  // document pins, an inaccessible id HARD-FAILS the run start with uniform
+  // 404 existence-hiding (STOP a ruling — silent omission risks silent
+  // procedure omission in legal work).
+  workflowId: uuid.optional(),
 });
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>;
 
@@ -345,6 +353,11 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     type: z.literal('data-search-activity'),
     id: opaqueId,
     data: ChatSearchActivityDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-workflow-applied'),
+    id: opaqueId,
+    data: ChatWorkflowAppliedDataSchema,
   }),
 ]);
 

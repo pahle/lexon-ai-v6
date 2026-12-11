@@ -294,6 +294,51 @@ export async function persistMessageSearchActivity(
   };
 }
 
+/** F10 §6: persists the applied-workflow receipt on the assistant message.
+ * Denormalized title/scope survive later deletion of the workflow; the
+ * primary key dedupes repeat applications per (message, workflow, source). */
+export async function persistMessageWorkflowApplication(
+  tx: TenantSession,
+  input: {
+    readonly runId: string;
+    readonly operationId: string | null;
+    readonly application: {
+      readonly workflowId: string;
+      readonly title: string;
+      readonly scope: 'built_in' | 'organization' | 'personal';
+      readonly source: 'attached' | 'tool';
+    };
+  },
+): Promise<{
+  workflowId: string;
+  title: string;
+  scope: 'built_in' | 'organization' | 'personal';
+  source: 'attached' | 'tool';
+  operationId: string | null;
+} | null> {
+  const messageId = await assistantMessageId(tx, input.runId);
+  if (!messageId) return null;
+  const { client, ctx } = requireSession(tx);
+  const inserted = await client.query(
+    `INSERT INTO app.message_workflow_applications
+      (org_id,message_id,workflow_id,workflow_title,workflow_scope,source,operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)
+     ON CONFLICT (org_id,message_id,workflow_id,source) DO NOTHING
+     RETURNING workflow_id`,
+    [
+      ctx.orgId,
+      messageId,
+      input.application.workflowId,
+      input.application.title,
+      input.application.scope,
+      input.application.source,
+      input.operationId,
+    ],
+  );
+  if (!inserted.rows.length) return null; // already recorded — dedupe
+  return { operationId: input.operationId, ...input.application };
+}
+
 export function citationWireData(
   receipt: PersistedCitationReceipt,
 ): ChatCitationData {

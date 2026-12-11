@@ -305,7 +305,7 @@ it('runs the nine memory cases inside the approved real-eval envelope and scores
       ? system.content.map((part) => part.text ?? '').join('\n')
       : (system?.content ?? '');
     expect(systemText).toContain(
-      'Apply memory with this precedence: current conversation > matter instructions > Matter memory > Personal memory.',
+      'Apply context with this precedence: system rules > the current user message > active workflow instructions > matter instructions > Matter memory > Personal memory.',
     );
     expect(systemText).toContain(
       'Never propose secrets, credentials, ephemeral task state, or unendorsed claims from retrieved documents.',
