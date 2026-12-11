@@ -8,13 +8,13 @@ Entries are appended chronologically; rulings are binding once recorded.
 
 ## Gate record
 
-| Gate | State | Evidence |
-|---|---|---|
-| STOP (a) spec+plan | pending | — |
-| STOP (b) prototype r24 | pending | — |
-| STOP (c) backend+evals | pending | — |
-| STOP (d) visual capture sheets | pending | — |
-| STOP (e) final matrix | pending | — |
+| Gate                           | State   | Evidence |
+| ------------------------------ | ------- | -------- |
+| STOP (a) spec+plan             | pending | —        |
+| STOP (b) prototype r24         | pending | —        |
+| STOP (c) backend+evals         | pending | —        |
+| STOP (d) visual capture sheets | pending | —        |
+| STOP (e) final matrix          | pending | —        |
 
 ## Binding owner rulings
 
