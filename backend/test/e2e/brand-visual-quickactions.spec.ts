@@ -34,7 +34,6 @@ test('quick-action composer states', async ({ page }) => {
   const headers = await qaUser(page);
   const frontend = descriptor().frontendUrl;
 
-
   await captureBrandViews(page, 'chat-quick-actions', {
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
