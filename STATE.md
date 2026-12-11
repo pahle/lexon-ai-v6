@@ -1,8 +1,20 @@
 # Project state
 
-Last updated: 2026-12-10 by the brief generator.
+Last updated: 2026-12-12 by the brief generator.
 
 ## Next action
+
+**2026-12-12 — OWNER APPROVED 2-TRACK PARALLEL ROADMAP ("nol drama") & F20 (Production Operations) STARTED on Track B (`tmux lexon2`, brief PR #268 merged `48254873`).**
+- Owner authorized relaxing the single-slice default to **max 2 non-conflicting parallel tracks** across 4 waves:
+  - **Wave 0 (now):** Track A (`lexon`) finishing **F10** (T6→T7→T9→T10) ∥ Track B (`lexon2`, worktree `/private/tmp/lexon-f20`) starting **F20 Production Operations** (zero UI, zero DB migrations, zero overlap with F10/F11).
+  - **Wave 1:** Track A **F11 (Web research)** ∥ Track B **F20** (if still running).
+  - **Wave 2:** Track A **F12 (Subagents)** ∥ Track B **F17 (Usage, quotas & audit)** — serial merge & Linux visual capture queue so the second slice rebases migrations/visuals once before capture.
+  - **Wave 3:** Track A **F14 (DOCX Editor / EigenPal, Spike S1)** ∥ Track B **F18 (Retention, deletion & export)** — F14 precedes F13 to unblock F19.
+  - **Wave 4:** Track A **F13 (Tabular Review, Spike S4)** ∥ Track B **F19 (Word add-in, isolated in `word-add-in/`)**.
+- Watchdog `~/.config/devin/hooks/lexon-watchdog.sh` upgraded to accept session arg; running for both `lexon` and `lexon2`.
+- **Track A (F10 status):** STOP (a) spec+plan approved, STOP (b) prototype r24 approved (PR #259 after 1 fix round), STOP (c) backend+evals approved (T2/T3/T4/T8 all merged into `f10-workflows` @ `325073fe`, full CI green; T8 eval-harness conditional `WORKFLOW_TOOLS` adjudication accepted). T5 catalog/detail/share UI pushed in PR #263; T6 composer UI in progress. Next Track A gate: **STOP (d)** Linux visual contact sheets.
+- **Track B (F20 status):** Brief `docs/briefs/F20-production-operations.md` merged to `main` via PR #268 (`48254873`, all CI green). Implementer #2 kicked off in `tmux lexon2` (`/private/tmp/lexon-f20`) with 3 checkpoints: (a) spec+plan, (b) implementation + Spike S5 restore drill + OTel/Sentry K1-scrubbing proofs, (c) final integration matrix.
+- **Next brief-generator prep (while F10 finishes):** clean-room research & brief prep for **F11 (Web research)** so Track A starts F11 immediately after F10 merges.
 
 **2026-12-11 — F10 (Workflows & Quick Actions) STARTED (brief PR #255).** Clean-room research recorded in `notes/f10-reference-research.md`. Key design: Built-in (≥6 Indonesian legal starter workflows), Organization, and Personal workflows with within-org sharing (Viewer/Editor/Owner, org-admin cannot read unshared Personal workflows); invocation via catalog "Run in chat", composer `/` slash command listbox, workflow picker, Quick Actions on New Chat (defaulting to curated built-ins, customizable), and AI `list_workflows`/`read_workflow` read-only tools; `WorkflowContextProvider` + nonce-fenced `WORKFLOW INSTRUCTIONS` below Lexon system policy; prototype r24 before UI; 3-lens evals + Playwright E2E. Implementer kicked off with 5 checkpoints: (a) spec+plan, (b) r24, (c) backend+evals, (d) Linux captures, (e) final integration.
 
