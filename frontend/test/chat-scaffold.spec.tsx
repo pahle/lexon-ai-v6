@@ -71,6 +71,18 @@ vi.mock('next/navigation', () => ({
 vi.mock('../src/lib/chat-title-invalidation.js', () => ({
   subscribeToChatInvalidations: () => () => undefined,
 }));
+// The quick-action row is an intentional data dependency of the approved
+// new-chat surface (F10 spec §11); mocking the client module keeps the
+// scaffold guard's no-invented-fetch assertion meaningful for everything else.
+vi.mock('../src/lib/quick-actions-api', () => ({
+  createQuickActionsClient: () => ({
+    list: vi.fn(async () => ({ items: [], customized: false })),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({
     setChatTitle: workspaceState.setChatTitle,
