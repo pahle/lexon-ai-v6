@@ -304,27 +304,21 @@ test('applied indicator: attached workflow persists on the reloaded thread', asy
     `Indicator ${randomUUID().slice(0, 8)}`,
   );
   // Create a chat with the workflow attached and one message — the backend
-  // persists the application transactionally with the run.
+  // persists the application transactionally with the run. The client picks
+  // the ids per the create contract.
+  const chatId = randomUUID();
   const create = await page.request.post(descriptor().apiUrl + '/api/chats', {
     headers,
     data: {
+      chatId,
+      userMessageId: randomUUID(),
+      requestId: randomUUID(),
+      text: 'Apply the workflow to this matter.',
+      effort: 'high',
       workflowId,
-      text: 'Apply the workflow.',
     },
   });
-  if (create.status() !== 201 && create.status() !== 200) {
-    test.skip(
-      true,
-      'chat creation with a real run is unavailable in this environment',
-    );
-    return;
-  }
-  const chat = (await create.json()) as { id?: string; chatId?: string };
-  const chatId = chat.id ?? chat.chatId;
-  if (!chatId) {
-    test.skip(true, 'chat id not present in create response');
-    return;
-  }
+  expect(create.status()).toBe(201);
   await page.goto(descriptor().frontendUrl + '/chats/' + chatId);
   await expect(page.getByText(/Workflow applied/)).toBeVisible({
     timeout: 30_000,
