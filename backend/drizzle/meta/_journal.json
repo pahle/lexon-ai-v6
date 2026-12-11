@@ -617,6 +617,27 @@
       "when": 1793808000087,
       "tag": "0087_memory_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1793808000088,
+      "tag": "0088_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1793808000089,
+      "tag": "0089_quick_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1793808000090,
+      "tag": "0090_workflows_audit",
+      "breakpoints": true
     }
   ]
 }
