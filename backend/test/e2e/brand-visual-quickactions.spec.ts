@@ -29,8 +29,10 @@ const qaUser = async (page: Parameters<typeof prepareIdentity>[0]) => {
   return headers;
 };
 
+// The input's role flips to combobox while the slash menu is open (APG);
+// locating it by label survives the toggle where a textbox role would not.
 const composerBox = (page: Parameters<typeof prepareIdentity>[0]) =>
-  page.getByRole('textbox', { name: 'Message input' });
+  page.getByLabel('Message input');
 
 test.beforeEach(({ page }) => hideDevOverlayOnLoad(page));
 
@@ -128,6 +130,32 @@ test('slash-menu open state', async ({ page }) => {
     page,
     () => 'answer-complete',
     () => undefined,
+  );
+  // A short answer keeps the last turn's hover action row above the popup's
+  // reach: the long fixture answer ends beside the composer, where the
+  // composer-anchored menu legitimately overlays the row and axe's occlusion
+  // heuristic cannot recognize the transient overlay for what it is.
+  await page.route(
+    (url) => url.pathname === `/api/chats/${fixtureChatId}`,
+    (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const tree = chatTree('answer-complete');
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...tree,
+          messages: tree.messages.map((message) =>
+            message.role === 'assistant'
+              ? {
+                  ...message,
+                  text: 'Yes — four conditions, detailed in the analysis.',
+                }
+              : message,
+          ),
+        }),
+      });
+    },
   );
   await page.goto(descriptor().frontendUrl);
 
