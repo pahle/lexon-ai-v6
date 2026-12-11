@@ -82,9 +82,12 @@ exactly the brief's specified behavior.
 through `CreateChatInputSchema`/`SendMessageInputSchema` (`shared/src/chat.ts:277-298`) as
 `workflowId: uuid.optional()` — at most one per message. At run start, `run.service.ts` re-verifies
 access in the active organization exactly like `visibleDocumentVersionIds` (`run.service.ts:168`):
-inaccessible or revoked IDs are **silently dropped** (the run proceeds without a workflow; the
-composer chip already disappeared client-side because the same access hydration feeds it — see
-§13 question 2 for the alternative). The verified ID persists in `resolvedConfig`, and the
+inaccessible or revoked IDs **hard-fail the run start with uniform 404 existence-hiding**
+(owner ruling, STOP (a): silently omitting a workflow the lawyer explicitly attached risks silent
+procedure omission in legal work, aligning with brief User Flow #6). The composer chip normally
+disappears client-side on hydration before this state is reachable; the hard-fail is the fail-closed
+backstop for the narrow race. Quick Actions listing still silently filters revoked bindings so the
+new-chat screen never breaks. The verified ID persists in `resolvedConfig`, and the
 step-executor threads it into provider input beside `documentVersionIds`
 (`step-executor.ts:868-882`) — a contract-generic input-shape extension, not a workflow branch.
 Attachment does **not** carry into edits or regenerations: `EditMessageInputSchema`/`RegenerateInputSchema`
@@ -343,14 +346,15 @@ post-F8/F9 carried hardening items.
 
 ## 13. Questions for the owner (STOP a)
 
-1. **Org-scoped workflow creation rights.** The brief is ambiguous: the owner/admin row grants
+1. **RESOLVED — any team-org member may create (creator=Owner); org owner/admin override;
+   personal orgs reject org-scope (owner ruling, STOP (a)).** ~~Org-scoped workflow creation rights.~~ The brief is ambiguous: the owner/admin row grants
    create/edit/delete of org-scoped workflows, while the member row says "Create Personal workflows
    (and Organization workflows if allowed by org membership — creator is Owner)". _Recommendation:
    any team-org member may create org-scoped workflows (creator becomes workflow Owner), with org
    owner/admin retaining the management override — this matches the collaborative sharing model and
    the permissions table's owner/admin row without contradiction._ Ruling requested.
-2. **Silent-drop vs hard-fail at run start when attachment access was revoked between chip and
-   send.** The document-pin precedent silently drops; the brief says in-flight runs fail closed
+2. **RESOLVED — HARD-FAIL (uniform 404) per owner ruling.** ~~Silent-drop vs hard-fail at run
+   start when attachment access was revoked between chip and send.~~ The document-pin precedent silently drops; the brief says in-flight runs fail closed
    "(404/unauthorized)" for _direct_ invocation. _Recommendation: silent drop for the implicit
    composer path (consistent with documents), because the chip itself disappears on hydration once
    access is lost, so the state where a stale chip survives to send is already a narrow race; the
