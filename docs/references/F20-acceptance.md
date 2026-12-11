@@ -25,3 +25,8 @@ matrix is green. Gate cadence (3 STOP gates):
 
 - Branch `f20-production-ops` branched from `origin/main` (`48254873`).
 - Acceptance ledger initialized; STOP (a) spec + plan PR next.
+
+### STOP (a) owner approval — 2026-12-12
+
+- Spec + plan PR #270 merged into `f20-production-ops` at `d04ef448` after owner review.
+- STOP (a) approved: implementation tasks may proceed against `f20-production-ops`.

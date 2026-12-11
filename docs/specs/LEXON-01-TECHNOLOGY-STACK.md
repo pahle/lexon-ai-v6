@@ -4,10 +4,10 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-TS-001 |
-| **Version** | 1.16 |
+| **Version** | 1.17 |
 | **Status** | **LOCKED** — subject to validation prerequisites (§9) |
-| **Date** | 6 December 2026 |
-| **Supersedes** | v1.15 (3 December 2026) |
+| **Date** | 12 December 2026 |
+| **Supersedes** | v1.16 (6 December 2026) |
 | **Product** | Lexon — Indonesian Legal AI Workspace |
 | **Classification** | Internal · Product & Engineering |
 
@@ -279,6 +279,24 @@ Mammoth is removed from the document-extraction baseline. It may appear only as
 a development/test cross-check if ever needed, not as the positional anchor
 authority.
 
+### F20 additions (v1.17)
+
+Revision accepted in the F20 spec review, 12 December 2026.
+Reason: production operations (LEX-ARC-001 §5) requires the OpenTelemetry
+Collector and Sentry Relay telemetry services, encrypted backups through
+pgBackRest and rclone, and direct backend metrics exports. Every image is
+pinned by exact tag and digest in `config/container-images.env` and satisfies
+the 7-day release-age rule.
+
+| Package / image | Exact pin | License | Purpose |
+|---|---|---|---|
+| `otel/opentelemetry-collector-contrib` | `0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f` | Apache-2.0 | Second-layer K3 telemetry allowlist enforcement and OTLP fan-out |
+| `ghcr.io/getsentry/relay` | `26.11.0@sha256:730b1adebcb8b2ee560c35a7804e905dc60a9d82959640a80d69db32c706285c` | FSL-1.1-Apache-2.0 | Server-side PII scrubbing of error envelopes before the Sentry upstream |
+| `rclone/rclone` | `1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466` | MIT | Encrypted off-site object-storage replication (`rclone sync` + `crypt`) |
+| `pgbackrest` | `2.60.1-1.pgdg12+1` (PGDG apt package in `infra/postgres/Dockerfile`) | MIT | Encrypted PostgreSQL backups with WAL archiving (AES-256-CBC) |
+| `@opentelemetry/exporter-metrics-otlp-http` | `0.223.2` | Apache-2.0 | Direct backend dependency: OTLP HTTP metrics export (previously transitive through `@opentelemetry/sdk-node`) |
+| `@opentelemetry/sdk-metrics` | `2.12.1` | Apache-2.0 | Direct backend dependency: metrics SDK (previously transitive through `@opentelemetry/sdk-node`) |
+
 ## 8. Integration Principles
 
 1. **One source of contracts:** the frontend, backend, workers, and add-in use the same Zod schemas and event contracts from `shared/`; domain logic lives only in the backend.
@@ -340,6 +358,10 @@ This section is not legal advice.
 | fflate | MIT | OOXML ZIP validation/extraction inside the allowlist |
 | fast-xml-parser | MIT | XML parsing inside the allowlist; untrusted XML is parsed with entity processing disabled and DTD/DOCTYPE rejected before parsing |
 | OCRmyPDF / Tesseract / LibreOffice | MPL-2.0 / Apache-2.0 / MPL-2.0 | Run as separate processes or services |
+| OpenTelemetry Collector Contrib | Apache-2.0 | Runs as a separate container service |
+| Sentry Relay | FSL-1.1-Apache-2.0 | Runs as a separate container service; the license permits internal and non-competing commercial operations and converts to Apache-2.0 two years after each release |
+| pgBackRest | MIT | Installed inside the PostgreSQL container image as a pinned PGDG package |
+| rclone | MIT | Runs as a separate container service for encrypted off-site replication |
 
 **Mitigating EigenPal dependency:**
 1. `EditorPort` isolates the editor from the domain.
@@ -372,3 +394,4 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.14 | **Changed (product owner, F4.4, 2026-11-24):** dependency upgrades that close the 16 OSV-Scanner findings of the supply-chain baseline: OpenTelemetry SDK `0.219.0` → `0.223.2`, Next.js `16.4.3` → `16.4.6`, `mdast-util-to-hast` `13.2.0` → `13.2.1`, ESLint `10.15.0`, `typescript-eslint` `8.73.0`, `@nestjs/cli` `12.0.13`, and scoped overrides for `qs`, `glob`, `minimatch` and `esbuild` (§7, F4.4 dependency upgrades). The OSV allowlist is empty |
 | 1.15 | **Changed (accepted in F7 spec review, 2026-12-03):** Mammoth is removed as the DOCX text-extraction baseline because its documented API does not expose positional citation anchors. **Added:** exact pins `pdfjs-dist` 6.5.438 (Apache-2.0), `fflate` 0.8.3 (MIT), and `fast-xml-parser` 5.12.1 (MIT) for PDF extraction/rendering and bounded OOXML extraction (§7, F7 additions). Licenses are inside the MIT/Apache-2.0/BSD/ISC allowlist |
 | 1.16 | **Changed (product owner, F7.1 brief, 2026-12-06):** OCR ships with English and Indonesian (`eng+ind`) from its first release instead of English only. OCRmyPDF, Tesseract (with its language data tier), and LibreOffice exact versions are pinned in the F7.1 spec review. |
+| 1.17 | **Added (product owner, F20, 2026-12-12):** exact digest pins for the OpenTelemetry Collector Contrib 0.166.0, Sentry Relay 26.11.0, and rclone 1.76.0 container images, the pgBackRest `2.60.1-1.pgdg12+1` PGDG package for encrypted PostgreSQL backups, and the promotion of `@opentelemetry/exporter-metrics-otlp-http` 0.223.2 and `@opentelemetry/sdk-metrics` 2.12.1 to direct backend dependencies (zero new transitive packages). License rows added in §10; Sentry Relay's FSL-1.1-Apache-2.0 permits internal and non-competing commercial operations and converts to Apache-2.0 after two years |
