@@ -446,6 +446,7 @@ platform, documents, menu-open overlays) are unaffected and keep their
 regression protection. No baselines are edited in place; promotion
 happens only after owner sign-off in the governed re-baseline step.
 ||||||| parent of 6c4054cc (F10 T7: retire the static starter pills — e2e and capture migration)
+
 ## F10 T7 — starter pills retired (intentional change, transition)
 
 The static F4.1 starter pills are replaced by endpoint-backed quick actions
@@ -454,4 +455,3 @@ in the product — its capture block and four index entries retire with the
 component. The successor states `chat-quick-actions` (pill row at rest) and
 `chat-composer-workflow-chip` are registered from r24 and gain capture
 coverage with T9/T10, converting `planned` → `pending` then.
-

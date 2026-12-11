@@ -631,85 +631,85 @@
       "id": "chat-approval",
       "variant": "d",
       "percent": 1.55,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "d-dark",
       "percent": 1.59,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m",
       "percent": 4.96,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m-dark",
       "percent": 5.22,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m",
       "percent": 6.61,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m-dark",
       "percent": 6.86,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m",
       "percent": 5.93,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m-dark",
       "percent": 6.21,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d-dark",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m-dark",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m",
       "percent": 3,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m-dark",
       "percent": 3.14,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval-approved",
@@ -2013,34 +2013,6 @@
     "chat-deep-thinking-mobile-dark": {
       "path": "review/chat-deep-thinking-mobile-dark.png",
       "sha256": "90c14d4d9c7e9474f80b2a16ed663d57353b4d89b193b3d0f832462cefb9683d",
-      "width": 390,
-      "height": 844,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-desktop-light": {
-      "path": "review/chat-starter-pill-desktop-light.png",
-      "sha256": "16cba75c59c9142b495c8b81541241dfa77cadd7be24afed5258787a0453dafc",
-      "width": 1440,
-      "height": 900,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-desktop-dark": {
-      "path": "review/chat-starter-pill-desktop-dark.png",
-      "sha256": "74c686e540302738e52b880df5d4384b876ae15b180f7d8f14bc027271268d90",
-      "width": 1440,
-      "height": 900,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-mobile-light": {
-      "path": "review/chat-starter-pill-mobile-light.png",
-      "sha256": "fa3170d6d4c0b60d7ec7f7db8a11aaffc1d50b73680030c38d89a5b16743f330",
-      "width": 390,
-      "height": 844,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-mobile-dark": {
-      "path": "review/chat-starter-pill-mobile-dark.png",
-      "sha256": "82c879a9000f1a8f28ef926de836047399cd2027f7231ad38fe34650bedf2a62",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -6060,7 +6032,7 @@
       ]
     },
     {
-      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only — no pixel baselines, locks unchanged",
+      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only \u2014 no pixel baselines, locks unchanged",
       "date": "2026-11-26",
       "sourceSha": "0accec6cbf12566f25ca37f26a26d3382b9fdc74",
       "viewIds": [
@@ -6314,7 +6286,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
+      "reference": "F6 task 12 round 7 \u2014 owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
       "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
@@ -6605,7 +6577,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged \u2014 no desktop goldens written",
       "date": "2026-12-01",
       "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
       "viewIds": [
@@ -6616,7 +6588,7 @@
       ]
     },
     {
-      "reference": "F7 documents visual packet — reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
+      "reference": "F7 documents visual packet \u2014 reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
       "date": "2026-12-05",
       "sourceSha": "d9231cdfdef7a436ef98efb9b14497a83344bdf5",
       "viewIds": [
@@ -6679,7 +6651,7 @@
       ]
     },
     {
-      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z — all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
+      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z \u2014 all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
       "date": "2026-12-07",
       "sourceSha": "d2759d6cfcfc55288e50bafc70ab9b2424da4482",
       "viewIds": [
@@ -6762,7 +6734,7 @@
       ]
     },
     {
-      "reference": "F7.2 stop (d) adjudication — owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
+      "reference": "F7.2 stop (d) adjudication \u2014 owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
       "date": "2026-12-09",
       "sourceSha": "6d82eeab59989f0bcdebb4358e92fb065dfcc84e",
       "viewIds": [
@@ -7093,7 +7065,7 @@
       ]
     },
     {
-      "reference": "F8 stop (d) adjudication — owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
+      "reference": "F8 stop (d) adjudication \u2014 owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
       "date": "2026-12-10",
       "sourceSha": "c1fdfa29f34cfb8e4c54db9257a78a691dd38882",
       "viewIds": [
@@ -7360,7 +7332,7 @@
       ]
     },
     {
-      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) — deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
+      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) \u2014 deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
       "date": "2026-12-10",
       "sourceSha": "c19aabd9b6030db712b06f024b8aa5f36e664031",
       "viewIds": [
@@ -7397,7 +7369,7 @@
       ]
     },
     {
-      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 — all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
+      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 \u2014 all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
       "date": "2026-12-10",
       "sourceSha": "e6dd3b0b59d9b5e888a90caecab3d8e88a25dcc0",
       "viewIds": [
