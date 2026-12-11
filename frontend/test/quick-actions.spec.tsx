@@ -162,7 +162,7 @@ it('a mid-click hydration failure skips the chip but still inserts the prompt', 
 it('the manage dialog renders rows with switches, edit and delete affordances, and footer actions', async () => {
   listSpy.mockResolvedValue({ items: [summarize, review], customized: true });
   wfListSpy.mockResolvedValue({ items: [], nextCursor: null });
-  const view = await render(
+  await render(
     wrapped(<QuickActionsManageDialog open onOpenChange={() => undefined} />),
   );
   await settleUntil(
