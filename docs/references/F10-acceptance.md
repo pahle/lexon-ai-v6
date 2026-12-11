@@ -99,3 +99,19 @@ budgeted provider is accounted by the harness contextFixtures detection (attache
 case ctx=1; revoked case ctx=0 — content absent rather than over-budget). Spec §8
 defines exactly three lenses; the plan's budget-conformance phrase is satisfied as
 harness/budget conformance evidence, not a fourth lens.
+
+Envelope-conformance incident (CI-caught, fixed same-branch): registering
+WORKFLOW_TOOLS uniformly in the eval harness inflated the byte-conservative input
+estimate (flat 256/tool plus schema bytes) and pushed the largest memory cases past
+the owner-approved real-eval ceiling (16,384 estimated input tokens, hard-enforced
+in real-evals.ts — raising it is not a calibration option). The envelope's budget
+breaker then permanently tripped and silently dropped the last four memory cases
+(memory-injection-_, memory-secret-_). Resolution: workflow tools compose into the
+eval surface only when workflow scenarios are present — memory-only compositions
+keep the F9-era surface, the workflow suite exercises them at full fidelity.
+Verified: memory-real-eval 14/14 case ids complete within the ceiling, workflow
+suite 5/5, memory suite green, real-eval-budget green (21/21 combined). Adjudication
+note for STOP (c): production chats always carry the full tool surface; the memory
+eval therefore measures compliance on a marginally smaller surface than production —
+accepted because memory cases never exercise workflow tools and the workflow suite
+validates workflow behavior with the tools present.

@@ -408,7 +408,11 @@ export async function createEvaluationHarness(
         transactionalTool('fixture-write-approval', true),
         transactionalTool('fixture-rename', true),
         ...CHAT_TOOLS,
-        ...WORKFLOW_TOOLS,
+        // Workflow tools enter the surface only when workflow scenarios are
+        // evaluated: memory-only compositions keep the F9-era surface so the
+        // owner-approved real-eval envelope (16,384 estimated input tokens)
+        // still holds; the workflow suite exercises them at full fidelity.
+        ...(workflowScenarios.length > 0 ? WORKFLOW_TOOLS : []),
       ],
     });
     const allowlist = ModelAllowlistSchema.parse(
