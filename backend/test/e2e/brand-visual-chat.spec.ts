@@ -70,7 +70,7 @@ test('new chat, Deep thinking, and a starter prompt', async ({
           .getByRole('link', { name: fileNames.default, exact: true }),
       ).toBeVisible();
     await expect(
-      page.getByRole('group', { name: 'Starter prompts' }),
+      page.getByRole('group', { name: 'Quick actions' }),
     ).toBeVisible();
   };
   await captureBrandViews(page, 'chat-new', { open: openNewChat });
@@ -93,7 +93,6 @@ test('new chat, Deep thinking, and a starter prompt', async ({
     },
     close: async () => undoHover?.(),
   });
-
 });
 
 test('completed answers, editing, branches, stopped, and failed runs', async ({

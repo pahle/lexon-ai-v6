@@ -455,3 +455,20 @@ in the product — its capture block and four index entries retire with the
 component. The successor states `chat-quick-actions` (pill row at rest) and
 `chat-composer-workflow-chip` are registered from r24 and gain capture
 coverage with T9/T10, converting `planned` → `pending` then.
+
+## F10 T7 quick-actions pill swap
+
+The T7 quick actions replace the static starter-prompt pills on the new-chat
+surface with the dynamic quick-action row (spec §11, prototype r24). Every
+capture whose frame includes the new-chat composer area pixels-diffs against
+the pre-F10 goldens. Most pill-bearing states already transitioned to
+`pending` under the T5/T6 cascades; the audit of the remaining compared
+surface converts the four families whose frames still show the composer area
+behind or beside their overlays — `recent-load-failed` (proven by pixel
+diff), `organization-switcher-open`, `user-menu-open`, and
+`mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
+for capture and owner adjudication at STOP (d). Thread-surface states carry
+no pill row and stay compared. The four retired `chat-starter-pill-*` states
+are removed across all governance artifacts (index, approval images,
+baseline manifest, golden files) because the static surface no longer
+exists; the retirement itself is owner-adjudicated at STOP (d).

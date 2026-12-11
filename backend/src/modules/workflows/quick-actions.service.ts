@@ -19,6 +19,7 @@ import {
 } from '../identity-access/index.js';
 import { AuditService } from '../audit/index.js';
 import { WorkflowsRepository } from './workflows.repository.js';
+import type { TenantSession } from '../../infrastructure/db/index.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const conflict = () => new IdentityError('CONFLICT', 409);
@@ -55,6 +56,40 @@ export class QuickActionsService {
   /** Hydrated listing: rows the user customized, or the curated defaults when
    * the (org,user) pair has no rows yet. Bindings whose workflow became
    * inaccessible are silently dropped (never a 404, never a crash). */
+  // Strict-contract hydration shared by every endpoint: resolves the bound
+  // workflow title (builtins without a round-trip; tenant rows through the
+  // RLS-protected read that doubles as the silent-drop access check).
+  private async hydrateQuickActionItems(
+    tx: TenantSession,
+    source: readonly {
+      id: string;
+      workflowId: string;
+      name: string;
+      prompt: string | null;
+      requiresDocument: boolean;
+      enabled: boolean;
+      sortOrder: number;
+      isDefault?: true;
+    }[],
+  ) {
+    const items = [];
+    for (const item of source) {
+      const builtin = BUILTIN_WORKFLOWS.find((w) => w.id === item.workflowId);
+      let workflowTitle: string;
+      if (builtin) {
+        workflowTitle = builtin.title;
+      } else {
+        // The RLS-protected read doubles as the silent-drop access check:
+        // invisible bindings yield no row and vanish from the listing.
+        const title = await this.repository.workflowTitle(tx, item.workflowId);
+        if (title === null) continue;
+        workflowTitle = title;
+      }
+      items.push({ ...item, workflowTitle });
+    }
+    return items;
+  }
+
   async listHydrated(ctx: TenantRequestContext) {
     return this.database.withTenant(ctx, async (tx) => {
       const rows = await this.repository.quickActions(tx);
@@ -80,25 +115,10 @@ export class QuickActionsService {
             sortOrder: def.sortOrder,
             isDefault: true as const,
           }));
-      const items = [];
-      for (const item of source) {
-        const builtin = BUILTIN_WORKFLOWS.find((w) => w.id === item.workflowId);
-        let workflowTitle: string;
-        if (builtin) {
-          workflowTitle = builtin.title;
-        } else {
-          // The RLS-protected read doubles as the silent-drop access check:
-          // invisible bindings yield no row and vanish from the listing.
-          const title = await this.repository.workflowTitle(
-            tx,
-            item.workflowId,
-          );
-          if (title === null) continue;
-          workflowTitle = title;
-        }
-        items.push({ ...item, workflowTitle });
-      }
-      return { items };
+      const items = await this.hydrateQuickActionItems(tx, source);
+      // customized distinguishes materialized rows from the synthesized
+      // curated set — the strict list envelope requires it.
+      return { items, customized: rows.length > 0 };
     });
   }
 
@@ -127,7 +147,11 @@ export class QuickActionsService {
         quickActionId: row.id,
         workflowId: row.workflowId,
       });
-      return row;
+      // The browser client parses with the strict shared schema: hydrate the
+      // workflow title so the response satisfies QuickActionSchema exactly.
+      const [item] = await this.hydrateQuickActionItems(tx, [row]);
+      if (!item) throw new Error('quick action hydration vanished post-insert');
+      return item;
     });
   }
 
@@ -149,7 +173,10 @@ export class QuickActionsService {
       await this.append(tx, ctx, 'quick_action.updated.v1', {
         quickActionId: id,
       });
-      return row;
+      if (!row) throw notFound();
+      const [item] = await this.hydrateQuickActionItems(tx, [row]);
+      if (!item) throw new Error('quick action hydration vanished post-update');
+      return item;
     });
   }
 
@@ -172,20 +199,25 @@ export class QuickActionsService {
       for (const row of rows) {
         await this.repository.deleteQuickAction(tx, row.id);
       }
-      // no rows remain — the response is the curated default set directly
-      // (calling listHydrated here would nest a transaction).
-      return {
-        items: DEFAULT_QUICK_ACTIONS.map((def) => ({
-          id: null,
+      // No rows remain — the response is the curated default set directly
+      // (calling listHydrated here would nest a transaction). The synthesis
+      // matches the listing exactly: the binding workflow id doubles as the
+      // deterministic action id, and every binding is builtin so hydration
+      // never touches the database.
+      const items = await this.hydrateQuickActionItems(
+        tx,
+        DEFAULT_QUICK_ACTIONS.map((def) => ({
+          id: def.workflowId,
           workflowId: def.workflowId,
           name: def.name,
           prompt: def.prompt,
           requiresDocument: def.requiresDocument,
           enabled: true,
           sortOrder: def.sortOrder,
-          custom: false,
+          isDefault: true as const,
         })),
-      };
+      );
+      return { items, customized: false };
     });
   }
 }
