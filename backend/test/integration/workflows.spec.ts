@@ -335,6 +335,14 @@ test('quick actions — defaults synthesized, CRUD, reset, owner-private', async
     });
     expect(created.status).toBe(201);
     expect(QuickActionSchema.parse(created.json));
+    // S12 copy-on-write: the first create materializes the curated defaults
+    // as rows — the listing keeps them beside the custom action instead of
+    // collapsing to the custom row alone.
+    const postCreateList = QuickActionListResponseSchema.parse(
+      (await world.api(owner, 'GET', '/api/quick-actions')).json,
+    );
+    expect(postCreateList.customized).toBe(true);
+    expect(postCreateList.items.length).toBeGreaterThan(1);
     const del = await world.api(
       owner,
       'DELETE',

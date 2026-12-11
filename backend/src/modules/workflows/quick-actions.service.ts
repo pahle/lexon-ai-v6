@@ -90,6 +90,27 @@ export class QuickActionsService {
     return items;
   }
 
+  /** S12 copy-on-write: the first write materializes the curated defaults
+   * as rows, reusing the synthesized ids (the binding workflow id), so the
+   * effective list the client already rendered stays addressable. Rows are
+   * authoritative from then on; reset deletes them back to zero-cost. */
+  private async materializeDefaultsIfRowEmpty(tx: TenantSession) {
+    const rows = await this.repository.quickActions(tx);
+    if (rows.length > 0) return rows;
+    for (const def of DEFAULT_QUICK_ACTIONS) {
+      await this.repository.insertQuickAction(tx, {
+        id: def.workflowId,
+        workflowId: def.workflowId,
+        name: def.name,
+        prompt: def.prompt,
+        requiresDocument: def.requiresDocument,
+        enabled: true,
+        sortOrder: def.sortOrder,
+      });
+    }
+    return this.repository.quickActions(tx);
+  }
+
   async listHydrated(ctx: TenantRequestContext) {
     return this.database.withTenant(ctx, async (tx) => {
       const rows = await this.repository.quickActions(tx);
@@ -125,7 +146,7 @@ export class QuickActionsService {
   async create(ctx: TenantRequestContext, input: unknown) {
     const parsed = QuickActionCreateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
-      const existing = await this.repository.quickActions(tx);
+      const existing = await this.materializeDefaultsIfRowEmpty(tx);
       if (existing.length >= QUICK_ACTION_LIMIT) throw conflict();
       const builtin = BUILTIN_WORKFLOWS.some((w) => w.id === parsed.workflowId);
       if (!builtin) {
@@ -158,7 +179,7 @@ export class QuickActionsService {
   async update(ctx: TenantRequestContext, id: string, input: unknown) {
     const parsed = QuickActionUpdateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
-      const rows = await this.repository.quickActions(tx);
+      const rows = await this.materializeDefaultsIfRowEmpty(tx);
       if (!rows.some((row) => row.id === id)) throw notFound();
       const row = await this.repository.updateQuickAction(tx, id, {
         ...(parsed.name !== undefined
@@ -182,7 +203,7 @@ export class QuickActionsService {
 
   async remove(ctx: TenantRequestContext, id: string): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
-      const rows = await this.repository.quickActions(tx);
+      const rows = await this.materializeDefaultsIfRowEmpty(tx);
       if (!rows.some((row) => row.id === id)) throw notFound();
       await this.repository.deleteQuickAction(tx, id);
       await this.append(tx, ctx, 'quick_action.deleted.v1', {

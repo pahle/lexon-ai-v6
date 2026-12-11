@@ -158,7 +158,7 @@ test('cross-org existence hiding: another user sees the uniform not-found', asyn
   );
   expect(response.status()).toBe(404);
   await other.goto(descriptor().frontendUrl + '/workflows/' + workflowId);
-  await expect(other.getByText(/not found/i).first()).toBeVisible({
+  await expect(other.getByText('Workflow unavailable')).toBeVisible({
     timeout: 15_000,
   });
   await other.close();
