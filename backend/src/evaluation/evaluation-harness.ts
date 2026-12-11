@@ -80,6 +80,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../modules/memory/index.js';
+import { WorkflowContextProvider } from '../modules/chat/workflow-context.js';
 import { PROJECT_CONTEXT_ID } from '../modules/chat/chat-profiles.js';
 import { AskUserToolInputSchema, type OperationAnswer } from '@lexon/contracts';
 import type { RunProfile } from '../modules/chat/run-contracts.js';
@@ -304,6 +305,7 @@ export async function createEvaluationHarness(
         new DocumentsContextProvider(database),
         new MemoryPersonalContextProvider(database),
         new MemoryMatterContextProvider(database),
+        new WorkflowContextProvider(database),
         {
           id: 'hostile-context',
           version: 1,

@@ -39,6 +39,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
@@ -891,6 +892,7 @@ test('pausing, deciding, superseding and expiring each deliver chat.invalidated 
         new DocumentsContextProvider(database),
         new MemoryPersonalContextProvider(database),
         new MemoryMatterContextProvider(database),
+        new WorkflowContextProvider(database),
       ]),
       gateway,
       streams: app.get(RunStreams),
