@@ -1517,38 +1517,6 @@
       "prototypeReference": "r14/chat-slash-menu-open-m.png",
       "replaces": []
     },
-    "chat-starter-pill-desktop-dark": {
-      "path": "review/chat-starter-pill-desktop-dark.png",
-      "viewport": "desktop",
-      "theme": "dark",
-      "state": "New chat, starter prompt inserted",
-      "prototypeReference": "r14/chat-starter-pill-d-dark.png",
-      "replaces": []
-    },
-    "chat-starter-pill-desktop-light": {
-      "path": "review/chat-starter-pill-desktop-light.png",
-      "viewport": "desktop",
-      "theme": "light",
-      "state": "New chat, starter prompt inserted",
-      "prototypeReference": "r14/chat-starter-pill-d.png",
-      "replaces": []
-    },
-    "chat-starter-pill-mobile-dark": {
-      "path": "review/chat-starter-pill-mobile-dark.png",
-      "viewport": "mobile",
-      "theme": "dark",
-      "state": "New chat, starter prompt inserted",
-      "prototypeReference": "r14/chat-starter-pill-m-dark.png",
-      "replaces": []
-    },
-    "chat-starter-pill-mobile-light": {
-      "path": "review/chat-starter-pill-mobile-light.png",
-      "viewport": "mobile",
-      "theme": "light",
-      "state": "New chat, starter prompt inserted",
-      "prototypeReference": "r14/chat-starter-pill-m.png",
-      "replaces": []
-    },
     "chat-stopped-desktop-dark": {
       "path": "review/chat-stopped-desktop-dark.png",
       "viewport": "desktop",
@@ -6373,10 +6341,6 @@
     "chat-shared-readonly-desktop-light",
     "chat-shared-readonly-mobile-dark",
     "chat-shared-readonly-mobile-light",
-    "chat-starter-pill-desktop-dark",
-    "chat-starter-pill-desktop-light",
-    "chat-starter-pill-mobile-dark",
-    "chat-starter-pill-mobile-light",
     "chat-stopped-desktop-dark",
     "chat-stopped-desktop-light",
     "chat-stopped-mobile-dark",

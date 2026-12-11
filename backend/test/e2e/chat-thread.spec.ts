@@ -149,9 +149,25 @@ test('new chat accepts a prompt, navigates to a stable thread, and renders the s
   });
   const clauseTemplate =
     'Check this clause for risks and missing terms: [paste clause]';
-  await page
-    .getByRole('group', { name: 'Starter prompts' })
-    .getByRole('button', { name: 'Check a clause' })
+  // F10: the static starter pills are quick actions now — seed one carrying
+  // the bracketed prompt so the insertion/selection flow stays end-to-end.
+  const seeded = await page.request.post(`${stack.apiUrl}/api/quick-actions`, {
+    headers,
+    data: {
+      workflowId: 'a1b2c3d4-1000-4000-8000-000000000001',
+      name: 'Check a clause',
+      prompt: clauseTemplate,
+      requiresDocument: false,
+      enabled: true,
+      sortOrder: 10,
+    },
+  });
+  expect(seeded.status()).toBe(201);
+  await page.reload();
+  const quickRow = page.locator('[data-qa-row]');
+  await expect(quickRow).toBeVisible();
+  await quickRow
+    .locator('[data-qa-pill]', { hasText: 'Check a clause' })
     .click();
   await expect(composer).toHaveValue(clauseTemplate);
   await expect(composer).toBeFocused();

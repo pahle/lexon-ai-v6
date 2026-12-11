@@ -1,28 +1,3 @@
-export const STARTER_TEMPLATES: readonly {
-  readonly label: string;
-  readonly template: string;
-}[] = [
-  {
-    label: 'Explain an article',
-    template:
-      'Explain Article [number] of [law or regulation] in plain language.',
-  },
-  {
-    label: 'Compare two rules',
-    template:
-      'Compare [first rule] with [second rule] and list the differences that matter in practice.',
-  },
-  {
-    label: 'Check a clause',
-    template: 'Check this clause for risks and missing terms: [paste clause]',
-  },
-  {
-    label: 'Summarize a regulation',
-    template:
-      'Summarize [regulation], including who it applies to and the key obligations.',
-  },
-];
-
 export type TextRange = { readonly start: number; readonly end: number };
 
 /** The first `[...]` at or after `from`, brackets included. */

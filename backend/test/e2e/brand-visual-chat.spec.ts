@@ -94,21 +94,6 @@ test('new chat, Deep thinking, and a starter prompt', async ({
     close: async () => undoHover?.(),
   });
 
-  const template =
-    'Explain Article [number] of [law or regulation] in plain language.';
-  await captureBrandViews(page, 'chat-starter-pill', {
-    open: async (viewport) => {
-      await openNewChat(viewport);
-      await page
-        .getByRole('group', { name: 'Starter prompts' })
-        .getByRole('button', { name: 'Explain an article', exact: true })
-        .click();
-      const input = page.getByRole('textbox', { name: 'Message input' });
-      await expect(input).toHaveValue(template);
-      await expect(input).toBeFocused();
-      await calm(page);
-    },
-  });
 });
 
 test('completed answers, editing, branches, stopped, and failed runs', async ({
