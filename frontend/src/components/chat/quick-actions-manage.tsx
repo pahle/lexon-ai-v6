@@ -134,9 +134,12 @@ function ManageBody({ onDone }: { onDone: () => void }) {
         </p>
       ) : null}
       {list.isPending ? (
-        <p className="text-muted-foreground py-4 text-sm">
-          Loading quick actions…
-        </p>
+        <div aria-hidden="true" className="flex flex-col gap-1.5 py-1">
+          <div className="bg-muted h-11 animate-pulse rounded-lg" />
+          <div className="bg-muted h-11 animate-pulse rounded-lg" />
+          <div className="bg-muted h-11 animate-pulse rounded-lg" />
+          <span className="sr-only">Loading quick actions…</span>
+        </div>
       ) : (
         <ul className="flex flex-col gap-0.5" data-qa-manage-list>
           {rows.map((row, index) => (
