@@ -39,6 +39,8 @@ const GROUPS = [
   'platform-organizations',
   'matters',
   'documents',
+  'workflows',
+  'quickactions',
 ];
 
 function readDescriptor() {

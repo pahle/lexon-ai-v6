@@ -450,11 +450,16 @@ happens only after owner sign-off in the governed re-baseline step.
 ## F10 T7 — starter pills retired (intentional change, transition)
 
 The static F4.1 starter pills are replaced by endpoint-backed quick actions
-per the approved prototype r24. The `chat-starter-pill` state no longer exists
-in the product — its capture block and four index entries retire with the
-component. The successor states `chat-quick-actions` (pill row at rest) and
-`chat-composer-workflow-chip` are registered from r24 and gain capture
-coverage with T9/T10, converting `planned` → `pending` then.
+per the approved prototype r24. The successor states `chat-quick-actions`
+(pill row at rest) and `chat-composer-workflow-chip` are registered from r24
+and gain capture coverage with T9/T10, converting `planned` → `pending` then.
+
+Correction recorded in the pill-swap entry below: the `chat-starter-pill`
+state itself is NOT retired — rereading r24 shows it captures the
+template-insertion mechanics (inserted prompt with bracketed placeholders),
+which quick actions still produce. The first-pass retirement misread the
+state as the static pill row; the index entries are restored as `planned`
+and return to `pending` with the insertion-state capture.
 
 ## F10 T7 quick-actions pill swap
 
@@ -468,6 +473,7 @@ behind or beside their overlays — `recent-load-failed` (proven by pixel
 diff), `organization-switcher-open`, `user-menu-open`, and
 `mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
 for capture and owner adjudication at STOP (d). Thread-surface states carry
+HEAD
 no pill row and stay compared. The four `chat-starter-pill-*` states
 capture the template-insertion mechanics — composer carrying an inserted
 prompt with bracketed placeholders — which quick actions still produce,
@@ -477,3 +483,38 @@ as the removed static pill row; the entries are restored as `planned`
 `pending` when the T10 capture block renders the insertion through a
 quick action. The retired approval/baseline artifacts stay retired: a
 fresh capture supersedes them at promotion.
+||||||| parent of d3f6af61 (F10 T10: workflow-surface visual captures + planned-to-pending conversion)
+no pill row and stay compared. The four retired `chat-starter-pill-*` states
+are removed across all governance artifacts (index, approval images,
+baseline manifest, golden files) because the static surface no longer
+exists; the retirement itself is owner-adjudicated at STOP (d).
+no pill row and stay compared. The four retired `chat-starter-pill-*` states
+are removed across all governance artifacts (index, approval images,
+baseline manifest, golden files) because the static surface no longer
+exists; the retirement itself is owner-adjudicated at STOP (d).
+
+## F10 T10 workflow-surface captures
+
+The six approved prototype-r24 states of the workflows surface —
+`workflow-new`, `workflows-catalog-empty`, `workflows-catalog-populated`,
+`workflow-detail-readonly`, `workflow-detail-editor`, and
+`workflow-share-dialog`, four variants each — were enumerated `planned`
+before implementation and never converted when the surface landed, a
+bookkeeping gap the T10 capture assembly surfaced. The capture blocks in
+`brand-visual-workflows.spec.ts` render each state against the deterministic
+curated built-in set plus API-seeded personal rows, and the 24 variants
+transition to `pending` for capture and owner adjudication at STOP (d).
+
+## F10 T10 composer quick-action captures
+
+The six composer quick-action states — `chat-quick-actions` (pill row at
+rest), `quick-actions-manage`, `chat-slash-menu-open`,
+`chat-composer-workflow-chip`, `chat-starter-pill` (the template-insertion
+mechanics, produced by clicking a template-carrying quick action), and
+`chat-workflow-applied` (real-stack: the backend persists the application
+transactionally when a workflow id attaches at chat create) — gain capture
+blocks in `brand-visual-quickactions.spec.ts` against real identity and the
+deterministic curated defaults, and their 24 variants transition `planned`
+→ `pending` for owner adjudication at STOP (d). After this wave the only
+remaining `planned` state is `library-upload-collision`, which is genuinely
+unimplemented.
