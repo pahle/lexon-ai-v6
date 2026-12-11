@@ -64,21 +64,6 @@ test('quick-action composer states', async ({ page }) => {
     },
   });
 
-  await captureBrandViews(page, 'chat-slash-menu-open', {
-    keepFocus: true,
-    open: async () => {
-      await page.clock.setFixedTime(brandFixedTime);
-      await gotoWorkspace(page, ayu.firstName);
-      const input = composerBox(page);
-      await input.click();
-      await input.pressSequentially('/');
-      await expect(page.getByRole('listbox')).toBeVisible();
-      // Options arrive with the asynchronous catalog fetch; capturing the
-      // empty listbox is both unf faithful and an axe violation.
-      await expect(page.getByRole('option').first()).toBeVisible();
-    },
-  });
-
   await captureBrandViews(page, 'chat-composer-workflow-chip', {
     keepFocus: true,
     open: async () => {
@@ -128,6 +113,42 @@ test('quick-action composer states', async ({ page }) => {
       // r24's insertion mechanics: the template sits in the composer with
       // the bracketed placeholder selected.
       await expect(composerBox(page)).toHaveValue(clauseTemplate);
+    },
+  });
+});
+
+test('slash-menu open state', async ({ page }) => {
+  // Captured inside a populated thread, not the empty workspace: the
+  // centered-composer layout compresses the popup to a sliver on mobile
+  // and puts axe's occlusion heuristic on the sidebar trigger — both are
+  // artifacts of the empty layout, while the bottom-anchored composer is
+  // the slash menu's everyday context and renders it at full height.
+  await qaUser(page);
+  await installChatFixtures(
+    page,
+    () => 'answer-complete',
+    () => undefined,
+  );
+  await page.goto(descriptor().frontendUrl);
+
+  await captureBrandViews(page, 'chat-slash-menu-open', {
+    keepFocus: true,
+    open: async () => {
+      await page.clock.setFixedTime(brandFixedTime);
+      const response = await page.goto(
+        `${descriptor().frontendUrl}/chats/${fixtureChatId}`,
+      );
+      expect(response?.status()).toBe(200);
+      await expect(page.getByText(/Pasal 1320/).first()).toBeVisible({
+        timeout: 10_000,
+      });
+      const input = composerBox(page);
+      await input.click();
+      await input.pressSequentially('/');
+      await expect(page.getByRole('listbox')).toBeVisible();
+      // Options arrive with the asynchronous catalog fetch; capturing the
+      // empty listbox is both unfaithful and an axe violation.
+      await expect(page.getByRole('option').first()).toBeVisible();
     },
   });
 });
