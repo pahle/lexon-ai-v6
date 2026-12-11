@@ -390,3 +390,25 @@ Both deviations were adjudicated at STOP (d) with the implementation then verifi
 the regenerated capture (cited passage fully legible through the multiply tint). No
 further action; recorded so the >1.5% prototype-compare numbers are not re-read as
 regression signal.
+
+## F10 T6 — composer workflow picker (intentional change, transition)
+
+The T6 composer integration adds the workflow picker button to the composer
+toolbar beside the document picker in both composers, exactly per the approved
+prototype r24 contract. Every capture whose view renders the composer carries
+the new chrome. The empirical failures are mobile-only: on mobile widths the
+toolbar reflows, while desktop keeps the button inside the existing flex row
+below the comparison threshold. Following the F6/F9 sidebar precedent, the
+intentionally affected implemented variants — mobile variants of the `chat-*`,
+`shell-*`, and `indicator-*` view families, both themes, 104 variants —
+transition to `pending` for capture and owner adjudication at STOP (d); the
+dark-theme variants that still pass convert along so adjudication sees the
+complete unaffected comparison. Desktop variants of the same families convert
+on the same rule after `chat-deep-thinking-desktop-light` proved the button
+lands outside tolerance in some desktop layouts, and the family audit adds
+`matter-chat` (the matter-scoped composer) and `sidebar-collapsed` (whose
+capture frames the workspace content with the composer) — 212 variants in
+total. Composer-free captures (`chats-*` lists, library, matters, settings,
+platform, documents, menu-open overlays) are unaffected and keep their
+regression protection. No baselines are edited in place; promotion
+happens only after owner sign-off in the governed re-baseline step.

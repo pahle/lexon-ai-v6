@@ -167,6 +167,7 @@ export interface ChatRuntimeProps {
   readonly tree: ChatTree;
   readonly effort?: 'high' | 'max';
   readonly documentVersionIds?: readonly string[];
+  readonly workflowId?: string;
   readonly children: ReactNode;
   readonly onTreeRefresh?: (
     signal: AbortSignal,
@@ -276,6 +277,7 @@ function ChatRuntimeSession({
   tree,
   effort = 'high',
   documentVersionIds,
+  workflowId,
   children,
   onTreeRefresh,
   treeEtag,
@@ -285,9 +287,11 @@ function ChatRuntimeSession({
   onStopReady,
 }: ChatRuntimeProps) {
   const documentVersionIdsRef = useRef(documentVersionIds);
+  const workflowIdRef = useRef(workflowId);
   useEffect(() => {
     documentVersionIdsRef.current = documentVersionIds;
-  }, [documentVersionIds]);
+    workflowIdRef.current = workflowId;
+  }, [documentVersionIds, workflowId]);
   const [runId, setRunId] = useState<string | undefined>(
     () => findActiveRun(tree)?.runId,
   );
@@ -394,6 +398,7 @@ function ChatRuntimeSession({
         releaseSelectedLeaf: leafStore.releasePendingLeaf,
         effort,
         getDocumentVersionIds: () => documentVersionIdsRef.current,
+        getWorkflowId: () => workflowIdRef.current,
         onStreamState: (state) => {
           streamReconnectingRef.current = state === 'reconnecting';
           onStreamStateRef.current?.(state);
@@ -1243,6 +1248,14 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             type: 'data-citation',
             id: citation.citationId,
             data: citation,
+          }) as ChatUIMessage['parts'][number],
+      ),
+      ...(message.workflowApplied ?? []).map(
+        (applied, index) =>
+          ({
+            type: 'data-workflow-applied',
+            id: applied.operationId ?? `workflow-applied-${index}`,
+            data: applied,
           }) as ChatUIMessage['parts'][number],
       ),
       ...interleaveOpsWithText(message.text, [
