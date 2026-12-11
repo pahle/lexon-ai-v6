@@ -57,9 +57,9 @@ test('catalog: create via dialog, filter, edit in detail editor, delete', async 
   await page.goto(descriptor().frontendUrl + '/workflows');
 
   // Catalog renders with the scope tabs and search per r24.
-  await expect(
-    page.getByRole('tab', { name: 'Built-in' }),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('tab', { name: 'Built-in' })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(
     page.getByRole('row', { name: /Contract Risk Review/ }),
   ).toBeVisible({ timeout: 15_000 });
@@ -84,9 +84,9 @@ test('catalog: create via dialog, filter, edit in detail editor, delete', async 
     timeout: 15_000,
   });
   await page.getByLabel('Search workflows').fill('zzz-no-match-zzz');
-  await expect(
-    page.getByRole('row', { name: new RegExp(title) }),
-  ).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole('row', { name: new RegExp(title) })).toBeHidden({
+    timeout: 15_000,
+  });
   await expect(page.getByText('No workflows here yet')).toBeVisible({
     timeout: 15_000,
   });
@@ -103,9 +103,9 @@ test('catalog: create via dialog, filter, edit in detail editor, delete', async 
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Delete workflow' })
     .click();
-  await expect(
-    page.getByRole('row', { name: new RegExp(title) }),
-  ).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole('row', { name: new RegExp(title) })).toBeHidden({
+    timeout: 15_000,
+  });
 
   // The seeded workflow is gone from the API too.
   void headers;
@@ -123,9 +123,9 @@ test('detail: built-in is read-only for everyone; duplicate creates an editable 
     page.getByText('Contract Risk Review', { exact: false }).first(),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('Title')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Duplicate' }),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Duplicate' })).toBeVisible({
+    timeout: 15_000,
+  });
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await expect(page).toHaveURL(/\/workflows\/(?!a1b2c3d4)[0-9a-f-]{36}/, {
     timeout: 15_000,
@@ -179,10 +179,7 @@ test('slash menu: keyboard flow filters, commits the chip, and send carries the 
   ).toBeVisible({ timeout: 15_000 });
   // ArrowDown moves the active descendant; Enter commits.
   await input.press('ArrowDown');
-  await expect(input).toHaveAttribute(
-    'aria-activedescendant',
-    /option-\d+/,
-  );
+  await expect(input).toHaveAttribute('aria-activedescendant', /option-\d+/);
   await input.press('Enter');
   // The chip is attached and the token is cleared.
   await expect(
@@ -204,9 +201,7 @@ test('boot path: invalid workflowId drops silently; valid id attaches the chip',
 
   // A bogus id silently does not attach — no error, no chip.
   await page.goto(
-    descriptor().frontendUrl +
-      '/chat/new?workflowId=' +
-      randomUUID(),
+    descriptor().frontendUrl + '/chat/new?workflowId=' + randomUUID(),
   );
   await expect(page.getByRole('textbox').first()).toBeVisible({
     timeout: 15_000,
