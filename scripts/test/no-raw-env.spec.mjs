@@ -7,7 +7,7 @@ const root = new URL('../../', import.meta.url);
 // config in backend/src/config/; testing fixtures may still build fake envs.
 // Covers dot access, bracket access and object destructuring.
 const names =
-  '(?:OPENROUTER_API_KEY|LEXON_OPENROUTER_ZDR_ONLY_VERIFIED|LEXON_OTEL_COLLECTOR_URL)';
+  '(?:OPENROUTER_API_KEY|LEXON_OPENROUTER_ZDR_ONLY_VERIFIED|LEXON_OTEL_COLLECTOR_URL|SENTRY_RELAY_URL|SENTRY_DSN|SENTRY_TUNNEL_ALLOWED_DSNS)';
 const banned = new RegExp(
   String.raw`process\.env\.${names}\b|process\.env\s*\[\s*['"]${names}['"]|\{\s*[^}]*\b${names}\b[^}]*\}\s*=\s*process\.env`,
   'u',

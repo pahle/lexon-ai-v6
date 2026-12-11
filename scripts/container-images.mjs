@@ -21,8 +21,13 @@ export function readContainerImages(path) {
     'caddy',
     'k6',
     'clamav',
+    'otelCollector',
+    'sentryRelay',
+    'rclone',
   ]) {
-    const value = values.get(`${name.toUpperCase()}_IMAGE`);
+    const value = values.get(
+      `${name.replace(/[A-Z]/gu, (c) => `_${c}`).toUpperCase()}_IMAGE`,
+    );
     if (!value || !/^[\w./-]+:[\w][\w.-]*@sha256:[a-f0-9]{64}$/.test(value))
       throw new Error(`Image ${name} must have an exact tag and digest`);
     result[name] = value;
