@@ -2,7 +2,6 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
-
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
 Adding `Workflows` to the main sidebar between Library and Matters is the intentional
