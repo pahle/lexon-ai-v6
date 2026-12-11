@@ -87,3 +87,15 @@ real cross-org content at stake. Harness extension: scenario contract, sibling-
 tenant seeding, gateway scripting, scoring, sanitizer registration. Eval input-
 budget calibration raised 16384→24576 after the expanded tool surface squeezed
 measured context (memory regression caught it; both suites green after).
+
+Budget-conformance with instructions v6 (plan T8 requirement) — evidence closure:
+the F9 harness shape carries memory-era input budgets; conforming it to the v6
+instruction surface (workflow precedence tier + expanded tool definitions) required
+the recalibration above, and both suites now assemble within bounded input under
+v6. Shrink-to-budget behavior of the provider itself is covered at unit level
+(workflow-context.spec budget case: oversized instructions shrink within the
+workflow allocation; foreign-budget denied), and end-to-end rendering through the
+budgeted provider is accounted by the harness contextFixtures detection (attached
+case ctx=1; revoked case ctx=0 — content absent rather than over-budget). Spec §8
+defines exactly three lenses; the plan's budget-conformance phrase is satisfied as
+harness/budget conformance evidence, not a fourth lens.
