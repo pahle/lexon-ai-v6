@@ -166,7 +166,9 @@ test('slash menu: keyboard flow filters, commits the chip, and send carries the 
 }) => {
   await onboardedUser(page, 'Slash typer');
   await page.goto(descriptor().frontendUrl + '/chat/new');
-  const input = page.getByRole('textbox').first();
+  // The input's role flips textbox→combobox while the menu is open (APG);
+  // locating it by label survives the toggle.
+  const input = page.getByLabel('Message input');
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.click();
   await input.pressSequentially('/');
