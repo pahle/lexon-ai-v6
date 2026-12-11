@@ -5,12 +5,7 @@ import {
   captureBrandViews,
   hideDevOverlayOnLoad,
 } from './brand-visual-support.js';
-import {
-  prepareIdentity,
-  teamPassword,
-  teamWorld,
-} from './brand-visual-world.js';
-import { authenticateApi } from './identity-support.js';
+import { prepareIdentity, teamWorld } from './brand-visual-world.js';
 import { ayu } from './prototype-fixtures.js';
 
 // F4.1 visual set, F10 workflows group: the six approved prototype-r24 states
@@ -130,11 +125,11 @@ test('workflow catalog and detail states', async ({ page }) => {
 test('workflow share dialog state', async ({ page, playwright }) => {
   const { teamId } = await teamWorld(page, playwright);
   const frontend = descriptor().frontendUrl;
-  const headers = await authenticateApi(page.request, {
-    name: ayu.name,
-    email: ayu.email,
-    password: teamPassword,
-  });
+  // teamWorld signs the owner in and sharedWorld restores those cookies
+  // into this context — the session is already authenticated. A second
+  // authenticateApi sign-up would duplicate-register the owner address,
+  // which better-auth answers silently with no verification mail.
+  const headers = { origin: frontend };
   expect(
     (
       await page.request.post(
