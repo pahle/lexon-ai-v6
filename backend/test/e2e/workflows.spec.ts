@@ -235,13 +235,14 @@ test('quick actions: default pills render; clicking attaches the chip and insert
   const row = page.locator('[data-qa-row]');
   await expect(row).toBeVisible({ timeout: 15_000 });
   await expect(
-    row.locator('[data-qa-pill]', { hasText: 'Review a contract' }),
+    row.locator('[data-qa-pill]', { hasText: 'Review contract risks' }),
   ).toBeVisible();
   await expect(row.locator('[data-qa-customize]')).toBeVisible();
 
-  // Clicking inserts the prompt and attaches the bound workflow chip.
+  // Clicking inserts the prompt and attaches the bound workflow chip —
+  // Draft legal opinion is the one default that does not open the picker.
   await row
-    .locator('[data-qa-pill]', { hasText: 'Summarize a regulation' })
+    .locator('[data-qa-pill]', { hasText: 'Draft legal opinion' })
     .click();
   await expect(input).not.toHaveValue('', { timeout: 15_000 });
   await expect(
