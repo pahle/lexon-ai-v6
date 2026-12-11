@@ -41,3 +41,20 @@ RUN set -eux; \
     rm -rf /tmp/lexon-tsearch; \
     test -s "$sharedir/tsearch_data/indonesian.stop"; \
     test -s "$sharedir/tsearch_data/lexon_legal.syn"
+
+# F20 task 3 (spec S4): encrypted pgBackRest backups run inside the PostgreSQL
+# container itself (approach A1) — archive_command executes as the postgres
+# OS user with zero extra egress beyond the narrow backup-egress proxy. The
+# pinned PGDG package is the exact version verified in the F20 spec review;
+# the postgres base image already carries the apt.postgresql.org repository.
+# The log/spool directories are created here with postgres ownership so the
+# production tmpfs mounts (infra/compose.prod.yml) inherit a sane layout, and
+# the build fails loudly if the pinned binary is not the installed one.
+RUN set -eux; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      pgbackrest=2.60.1-1.pgdg12+1; \
+    rm -rf /var/lib/apt/lists/*; \
+    install -o postgres -g postgres -m 0750 -d /var/log/pgbackrest; \
+    install -o postgres -g postgres -m 0750 -d /var/spool/pgbackrest; \
+    pgbackrest version | grep -F 'pgBackRest 2.60.1'

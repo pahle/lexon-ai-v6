@@ -1,0 +1,36 @@
+# rclone configuration template (F20 spec S4). Rendered at runtime by
+# rclone-sync.sh from Docker secrets — never committed with real values.
+#
+# [source] is the primary SeaweedFS gateway holding the encrypted object
+# store; [offsite] is the operator's off-site S3 bucket; [offsite-crypt]
+# wraps it with NaCl SecretBox encryption of contents, file names, and
+# directory names. `rclone sync source: offsite-crypt:` propagates
+# deletions; retention window W = 35 days is enforced by off-site bucket
+# versioning plus a 35-day NoncurrentVersionExpiration lifecycle rule.
+[source]
+type = s3
+provider = Other
+env_auth = false
+access_key_id = __SOURCE_S3_KEY__
+secret_access_key = __SOURCE_S3_KEY_SECRET__
+endpoint = __SOURCE_S3_ENDPOINT__
+region = us-east-1
+force_path_style = true
+
+[offsite]
+type = s3
+provider = __OFFSITE_S3_PROVIDER__
+env_auth = false
+access_key_id = __OFFSITE_S3_KEY__
+secret_access_key = __OFFSITE_S3_KEY_SECRET__
+endpoint = __OFFSITE_S3_ENDPOINT__
+region = __OFFSITE_S3_REGION__
+force_path_style = __OFFSITE_S3_PATH_STYLE__
+
+[offsite-crypt]
+type = crypt
+remote = offsite:__OFFSITE_S3_BUCKET__
+filename_encryption = standard
+directory_name_encryption = true
+password = __CRYPT_PASSWORD_OBSCURED__
+password2 = __CRYPT_SALT_OBSCURED__
