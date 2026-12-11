@@ -1,0 +1,31 @@
+# pgBackRest configuration template (F20 spec S4). Rendered at runtime by
+# pgbackrest-backup.sh / restore.sh from Docker secrets — every credential
+# is a __PLACEHOLDER__ substituted from /run/secrets/* and never committed.
+# Retention window W = 35 days by time, encryption AES-256-CBC inside the
+# repository, so the off-site bucket only ever holds ciphertext.
+[global]
+repo1-type=s3
+repo1-s3-uri-style=path
+repo1-s3-bucket=__REPO1_S3_BUCKET__
+repo1-s3-endpoint=__REPO1_S3_ENDPOINT__
+repo1-s3-region=__REPO1_S3_REGION__
+repo1-s3-key=__REPO1_S3_KEY__
+repo1-s3-key-secret=__REPO1_S3_KEY_SECRET__
+repo1-storage-verify-tls=__REPO1_STORAGE_VERIFY_TLS__
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass=__REPO1_CIPHER_PASS__
+repo1-retention-full-type=time
+repo1-retention-full=35
+repo1-path=/repo1
+start-fast=y
+archive-async=y
+process-max=2
+log-level-console=info
+log-level-file=detail
+log-path=/var/log/pgbackrest
+spool-path=/var/spool/pgbackrest
+
+[lexon]
+pg1-path=__PG1_PATH__
+pg1-port=__PG1_PORT__
+pg1-user=__PG1_USER__
