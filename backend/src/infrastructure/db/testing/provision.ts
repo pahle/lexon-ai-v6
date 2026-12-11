@@ -890,7 +890,9 @@ export async function revertQuickActions0089ForUpgradeTest(
     );
     if (!migration) throw new Error('Migration 0089 journal entry missing');
     await client.query('BEGIN');
-    await client.query('DROP TABLE IF EXISTS app.message_workflow_applications');
+    await client.query(
+      'DROP TABLE IF EXISTS app.message_workflow_applications',
+    );
     await client.query('DROP TABLE IF EXISTS app.quick_actions');
     const removed = await client.query(
       'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
