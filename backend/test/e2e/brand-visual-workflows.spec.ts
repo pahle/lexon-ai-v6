@@ -5,7 +5,12 @@ import {
   captureBrandViews,
   hideDevOverlayOnLoad,
 } from './brand-visual-support.js';
-import { prepareIdentity } from './brand-visual-world.js';
+import {
+  prepareIdentity,
+  teamPassword,
+  teamWorld,
+} from './brand-visual-world.js';
+import { authenticateApi } from './identity-support.js';
 import { ayu } from './prototype-fixtures.js';
 
 // F4.1 visual set, F10 workflows group: the six approved prototype-r24 states
@@ -38,6 +43,7 @@ const seedPersonal = async (
       headers,
       data: {
         title,
+        scope: 'personal',
         visibility: 'private',
         instructions: '# Review checklist\n\n1. Examine each material clause.',
       },
@@ -52,14 +58,16 @@ test.beforeEach(({ page }) => hideDevOverlayOnLoad(page));
 test('workflow catalog and detail states', async ({ page }) => {
   const headers = await workflowUser(page);
   const frontend = descriptor().frontendUrl;
+  // captureBrandViews applies the theme before the open hook navigates, so
+  // the page must already hold an origin: about:blank has no localStorage.
+  await page.goto(frontend);
 
   const openCatalogPopulated = async () => {
     await page.clock.setFixedTime(brandFixedTime);
     const response = await page.goto(`${frontend}/workflows`);
     expect(response?.status()).toBe(200);
-    await expect(
-      page.getByRole('row', { name: /Contract Risk Review/ }).first(),
-    ).toBeVisible();
+    // Desktop renders a table row, mobile a list item: assert the title text.
+    await expect(page.getByText('Contract Risk Review').first()).toBeVisible();
   };
   // The empty capture precedes seeding: the Personal scope tab of a fresh
   // account holds no rows yet.
@@ -118,15 +126,50 @@ test('workflow catalog and detail states', async ({ page }) => {
       ).toBeVisible();
     },
   });
-
+});
+test('workflow share dialog state', async ({ page, playwright }) => {
+  const { teamId } = await teamWorld(page, playwright);
+  const frontend = descriptor().frontendUrl;
+  const headers = await authenticateApi(page.request, {
+    name: ayu.name,
+    email: ayu.email,
+    password: teamPassword,
+  });
+  expect(
+    (
+      await page.request.post(
+        `${descriptor().apiUrl}/api/organizations/active`,
+        { headers, data: { organizationId: teamId } },
+      )
+    ).status(),
+  ).toBe(200);
+  const create = await page.request.post(
+    `${descriptor().apiUrl}/api/workflows`,
+    {
+      headers,
+      data: {
+        title: 'PKWT Review — firm positions',
+        scope: 'organization',
+        visibility: 'organization',
+        instructions: '# PKWT review\n\n1. Examine each material clause.',
+      },
+    },
+  );
+  expect(create.status()).toBe(201);
+  const workflowId = (await create.json()).id as string;
+  // The share capture needs no personal-empty ordering: the dialog is a
+  // detail-page overlay.
+  await page.goto(frontend);
   await captureBrandViews(page, 'workflow-share-dialog', {
     open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
-      const response = await page.goto(`${frontend}/workflows/${personalId}`);
+      const response = await page.goto(`${frontend}/workflows/${workflowId}`);
       expect(response?.status()).toBe(200);
       await page.getByRole('button', { name: 'Share', exact: true }).click();
       await expect(
-        page.getByRole('dialog').getByText('Share “Lease review checklist”'),
+        page
+          .getByRole('dialog')
+          .getByText('Share “PKWT Review — firm positions”'),
       ).toBeVisible();
     },
   });

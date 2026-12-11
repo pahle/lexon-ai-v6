@@ -32,6 +32,9 @@ test.beforeEach(({ page }) => hideDevOverlayOnLoad(page));
 
 test('quick-action composer states', async ({ page }) => {
   const headers = await qaUser(page);
+  // captureBrandViews applies the theme before the open hook navigates, so
+  // the page must already hold an origin: about:blank has no localStorage.
+  await page.goto(descriptor().frontendUrl);
 
   await captureBrandViews(page, 'chat-quick-actions', {
     open: async () => {
@@ -121,6 +124,8 @@ test('quick-action composer states', async ({ page }) => {
 test('applied-workflow indicator state', async ({ page }) => {
   const headers = await qaUser(page);
   const frontend = descriptor().frontendUrl;
+  // Same origin requirement as the composer-states test above.
+  await page.goto(frontend);
 
   const createWorkflow = await page.request.post(
     `${descriptor().apiUrl}/api/workflows`,
@@ -128,6 +133,7 @@ test('applied-workflow indicator state', async ({ page }) => {
       headers,
       data: {
         title: 'Visual indicator workflow',
+        scope: 'personal',
         visibility: 'private',
         instructions: '# Checklist\n\n1. Examine each material clause.',
       },
