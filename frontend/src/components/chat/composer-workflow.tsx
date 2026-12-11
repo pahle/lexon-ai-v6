@@ -146,9 +146,12 @@ export function ComposerWorkflowPicker({
               Workflows could not be loaded.
             </p>
           ) : options === null ? (
-            <p className="text-muted-foreground px-2.5 py-2 text-sm">
-              Loading workflows…
-            </p>
+            <div aria-hidden="true" className="flex flex-col gap-1.5 p-1.5">
+              <div className="bg-muted h-8 animate-pulse rounded-md" />
+              <div className="bg-muted h-8 animate-pulse rounded-md" />
+              <div className="bg-muted h-8 animate-pulse rounded-md" />
+              <span className="sr-only">Loading workflows…</span>
+            </div>
           ) : options.length === 0 ? (
             <p className="text-muted-foreground px-2.5 py-2 text-sm">
               No workflows are available yet.
