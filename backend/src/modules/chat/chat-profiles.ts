@@ -46,6 +46,7 @@ export const CHAT_PROFILES = Object.freeze({
       'documents.retrieve',
       'memory.propose',
       'workflows.read',
+      'webresearch.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -86,6 +87,7 @@ export const CHAT_PROFILES = Object.freeze({
       'documents.retrieve',
       'memory.propose',
       'workflows.read',
+      'webresearch.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

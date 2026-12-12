@@ -395,3 +395,17 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.15 | **Changed (accepted in F7 spec review, 2026-12-03):** Mammoth is removed as the DOCX text-extraction baseline because its documented API does not expose positional citation anchors. **Added:** exact pins `pdfjs-dist` 6.5.438 (Apache-2.0), `fflate` 0.8.3 (MIT), and `fast-xml-parser` 5.12.1 (MIT) for PDF extraction/rendering and bounded OOXML extraction (§7, F7 additions). Licenses are inside the MIT/Apache-2.0/BSD/ISC allowlist |
 | 1.16 | **Changed (product owner, F7.1 brief, 2026-12-06):** OCR ships with English and Indonesian (`eng+ind`) from its first release instead of English only. OCRmyPDF, Tesseract (with its language data tier), and LibreOffice exact versions are pinned in the F7.1 spec review. |
 | 1.17 | **Added (product owner, F20, 2026-12-12):** exact digest pins for the OpenTelemetry Collector Contrib 0.166.0, Sentry Relay 26.11.0, and rclone 1.76.0 container images, the pgBackRest `2.60.1-1.pgdg12+1` PGDG package for encrypted PostgreSQL backups, and the promotion of `@opentelemetry/exporter-metrics-otlp-http` 0.223.2 and `@opentelemetry/sdk-metrics` 2.12.1 to direct backend dependencies (zero new transitive packages). License rows added in §10; Sentry Relay's FSL-1.1-Apache-2.0 permits internal and non-competing commercial operations and converts to Apache-2.0 after two years |
+| 1.18 | **Added (proposed in F11 spec review, 2026-12-12):** exact pins `defuddle` 0.19.13 (MIT) and `linkedom` 0.18.15 (ISC) for HTML main-content extraction in the web research page reader; `pdfjs-dist` is reused for PDF page reads (§7, F11 additions) |
+
+Revision proposed in the F11 spec review, 12 December 2026.
+Reason: web research (spec §1/§5.1) requires HTML main-content extraction.
+`defuddle` (by the Obsidian Web Clipper author) is the mature readbility-style
+extractor; it is DOM-implementation-agnostic and pairs with `linkedom` for a
+fast server-side DOM. `pdfjs-dist` is already pinned for documents and is
+reused for PDF page reads — no new PDF dependency. Both new packages satisfy
+the 7-day release-age rule at pin time.
+
+| Package | Exact pin | License | Purpose |
+|---|---|---|---|
+| `defuddle` | `0.19.13` | MIT | HTML main-content extraction to markdown for the page reader |
+| `linkedom` | `0.18.15` | ISC | Server-side DOM implementation backing defuddle in the API worker |

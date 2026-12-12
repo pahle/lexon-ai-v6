@@ -26,6 +26,7 @@ export const SECRET_ENV_KEYS = Object.freeze([
   'S3_ACCESS_KEY',
   'S3_SECRET_KEY',
   'OPENROUTER_API_KEY',
+  'TAVILY_API_KEY',
   'SMTP_URL',
   'SENTRY_DSN',
 ] as const);
