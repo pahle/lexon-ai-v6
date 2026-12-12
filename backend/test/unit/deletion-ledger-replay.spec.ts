@@ -45,6 +45,67 @@ describe('DeletionLedgerExportEntrySchema', () => {
   );
 });
 
+describe('F18 versioned ledger entries', () => {
+  it('accepts a strict schemaVersion-2 non-document row', () => {
+    const entry = {
+      schemaVersion: 2,
+      id: randomUUID(),
+      orgId: randomUUID(),
+      resourceType: 'chat',
+      resourceId: randomUUID(),
+      objectKeys: [],
+      streamKeys: ['stream:chat:1'],
+      cacheKeys: ['cache:chat:1'],
+      actorUserId: randomUUID(),
+      deletedAt: new Date().toISOString(),
+      basis: 'chat_delete',
+    };
+    expect(DeletionLedgerExportEntrySchema.parse(entry)).toMatchObject({
+      schemaVersion: 2,
+      resourceType: 'chat',
+    });
+  });
+
+  it('rejects documentVersionIds on schemaVersion-2 rows', () => {
+    expect(() =>
+      DeletionLedgerExportEntrySchema.parse({
+        schemaVersion: 2,
+        id: randomUUID(),
+        orgId: randomUUID(),
+        resourceType: 'workflow',
+        resourceId: randomUUID(),
+        objectKeys: [],
+        streamKeys: [],
+        cacheKeys: [],
+        documentVersionIds: [randomUUID()],
+        deletedAt: new Date().toISOString(),
+        basis: 'workflow_delete',
+      }),
+    ).toThrow();
+  });
+
+  it('round-trips mixed v1/v2 JSONL', () => {
+    const v1 = validEntry();
+    const v2 = {
+      schemaVersion: 2 as const,
+      id: randomUUID(),
+      orgId: randomUUID(),
+      resourceType: 'chat' as const,
+      resourceId: randomUUID(),
+      objectKeys: [],
+      streamKeys: ['stream:x'],
+      cacheKeys: [],
+      deletedAt: new Date().toISOString(),
+      basis: 'chat_delete' as const,
+    };
+    expect(
+      parseDeletionLedgerJsonl(
+        serializeDeletionLedgerJsonl([v1, v2]),
+      ),
+    ).toEqual([v1, v2]);
+  });
+});
+
 describe('parseDeletionLedgerJsonl', () => {
   it('parses a serialized round trip', () => {
     const entries = [validEntry(), validEntry()];

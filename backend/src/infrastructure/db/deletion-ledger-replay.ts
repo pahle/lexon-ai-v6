@@ -44,7 +44,12 @@ async function defaultClientFactory(
 interface LedgerRow {
   org_id: string;
   id: string;
-  document_id: string;
+  schema_version: number;
+  resource_type: string;
+  resource_id: string;
+  document_id: string | null;
+  stream_keys: unknown;
+  cache_keys: unknown;
   document_version_ids: unknown;
   object_keys: unknown;
   actor_user_id: string | null;
@@ -53,13 +58,10 @@ interface LedgerRow {
 }
 
 function toEntry(row: LedgerRow): DeletionLedgerExportEntry {
-  return DeletionLedgerExportEntrySchema.parse({
-    schemaVersion: 1,
+  const common = {
     id: row.id,
     orgId: row.org_id,
-    resourceType: 'document',
-    resourceId: row.document_id,
-    documentVersionIds: row.document_version_ids ?? [],
+    resourceId: row.resource_id,
     objectKeys: row.object_keys ?? [],
     ...(row.actor_user_id ? { actorUserId: row.actor_user_id } : {}),
     deletedAt:
@@ -67,6 +69,20 @@ function toEntry(row: LedgerRow): DeletionLedgerExportEntry {
         ? row.created_at.toISOString()
         : new Date(row.created_at as unknown as string).toISOString(),
     basis: row.cause,
+  };
+  if (row.schema_version === 1)
+    return DeletionLedgerExportEntrySchema.parse({
+      ...common,
+      schemaVersion: 1,
+      resourceType: 'document',
+      documentVersionIds: row.document_version_ids ?? [],
+    });
+  return DeletionLedgerExportEntrySchema.parse({
+    ...common,
+    schemaVersion: 2,
+    resourceType: row.resource_type,
+    streamKeys: row.stream_keys ?? [],
+    cacheKeys: row.cache_keys ?? [],
   });
 }
 
@@ -80,7 +96,8 @@ export async function exportDeletionLedger(options: {
   const { client, end } = await factory();
   try {
     const result = await client.query(
-      `SELECT org_id, id, document_id, document_version_ids, object_keys,
+      `SELECT org_id, id, schema_version, resource_type, resource_id, document_id,
+              document_version_ids, object_keys, stream_keys, cache_keys,
               actor_user_id, cause, created_at
        FROM ops.deletion_ledger
        ORDER BY created_at ASC, id ASC`,
@@ -155,6 +172,52 @@ export async function replayDeletionLedger(options: {
     let ledgerRowsRestored = 0;
     const verifiedKeys = new Map<DeletionLedgerExportEntry, string[]>();
     for (const entry of entries) {
+      if (entry.schemaVersion === 2 && entry.resourceType !== 'document') {
+        const table =
+          entry.resourceType === 'chat'
+            ? 'app.chats'
+            : entry.resourceType === 'workflow'
+              ? 'app.workflows'
+              : null;
+        if (!table)
+          throw new Error(
+            'Deletion ledger replay handler unavailable for resource type',
+          );
+        for (const key of entry.objectKeys)
+          if (await options.storage.objectExists(key)) {
+            await options.storage.deleteObject(key);
+            objectsDeleted += 1;
+          }
+        await transactionally(client, async () => {
+          await client.query(
+            `DELETE FROM ${table} WHERE org_id = $1 AND id = $2`,
+            [entry.orgId, entry.resourceId],
+          );
+          const restored = await client.query(
+            `INSERT INTO ops.deletion_ledger
+               (org_id,id,schema_version,resource_type,resource_id,document_id,document_version_ids,object_keys,stream_keys,cache_keys,actor_user_id,cause,created_at)
+             VALUES ($1,$2,2,$3,$4,NULL,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11::timestamptz)
+             ON CONFLICT (org_id,id) DO NOTHING`,
+            [
+              entry.orgId,
+              entry.id,
+              entry.resourceType,
+              entry.resourceId,
+              '[]',
+              JSON.stringify(entry.objectKeys),
+              JSON.stringify(entry.streamKeys),
+              JSON.stringify(entry.cacheKeys),
+              entry.actorUserId ?? NIL_USER,
+              entry.basis,
+              entry.deletedAt,
+            ],
+          );
+          ledgerRowsRestored += restored.rowCount ?? 0;
+        });
+        continue;
+      }
+      if (entry.schemaVersion !== 1)
+        throw new Error('Unsupported deletion ledger entry');
       const derived = await client.query(
         'SELECT ops.document_deletion_object_keys($1::uuid, $2::uuid) AS keys',
         [entry.orgId, entry.resourceId],
@@ -184,9 +247,11 @@ export async function replayDeletionLedger(options: {
         );
         const restored = await client.query(
           `INSERT INTO ops.deletion_ledger
-             (org_id, id, document_id, document_version_ids, object_keys,
+             (org_id, id, schema_version, resource_type, resource_id, document_id,
+              document_version_ids, object_keys, stream_keys, cache_keys,
               actor_user_id, cause, created_at)
-           VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::timestamptz)
+           VALUES ($1, $2, 1, 'document', $3, $3, $4::jsonb, $5::jsonb,
+             '[]'::jsonb, '[]'::jsonb, $6, $7, $8::timestamptz)
            ON CONFLICT (org_id, id) DO NOTHING`,
           [
             entry.orgId,
@@ -206,6 +271,28 @@ export async function replayDeletionLedger(options: {
     // Fail-closed verification: convergence is proved, never assumed. Any
     // surviving row or object aborts the replay with a non-zero exit.
     for (const entry of entries) {
+      if (entry.schemaVersion === 2 && entry.resourceType !== 'document') {
+        const table =
+          entry.resourceType === 'chat'
+            ? 'app.chats'
+            : entry.resourceType === 'workflow'
+              ? 'app.workflows'
+              : null;
+        if (!table)
+          throw new Error('Deletion ledger replay verification failed');
+        const rows = await client.query(
+          `SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1 AND id = $2`,
+          [entry.orgId, entry.resourceId],
+        );
+        if ((rows.rows[0]?.n as number) !== 0)
+          throw new Error('Deletion ledger replay verification failed');
+        for (const key of entry.objectKeys)
+          if (await options.storage.objectExists(key))
+            throw new Error('Deletion ledger replay verification failed');
+        continue;
+      }
+      if (entry.schemaVersion !== 1)
+        throw new Error('Deletion ledger replay verification failed');
       const documents = await client.query(
         'SELECT count(*)::int AS n FROM app.documents WHERE org_id = $1 AND id = $2',
         [entry.orgId, entry.resourceId],
