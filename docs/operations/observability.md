@@ -54,9 +54,11 @@ queue backlogs and key-prefix growth before the eviction policy engages.
 ## 4. Sentry Relay & tunnel
 
 - `infra/sentry-relay/config.yml` runs the pinned Relay image in
-  `managed` mode. On first boot Relay self-registers with the upstream
-  (challenge/response against `/api/0/relays/register/*`); credentials
-  persist in its mounted config volume.
+  `managed` mode with the operator-provisioned `sentry_relay_credentials`
+  keypair. On first boot Relay self-registers with the upstream
+  (challenge/response against `/api/0/relays/register/*`); the keypair
+  persists as the Docker secret file, not in a writable container config
+  volume.
 - Apply `infra/sentry-relay/pii-policy.json` in the Sentry organization
   or project settings (Security & Privacy → Advanced Data Scrubbing).
   The policy scrubs sensitive fields (prompts, document text/content,

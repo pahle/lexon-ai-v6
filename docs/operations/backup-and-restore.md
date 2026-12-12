@@ -37,7 +37,7 @@ Secret files and environment configuration are **never** part of the data
 backups. Keep a separate, encrypted archive (operator key, offline media
 or a distinct vault) of:
 
-- every file in `LEXON_SECRETS_DIR` (mode `0400` — copy them with care),
+- every file in `LEXON_SECRETS_DIR` (mode `0440`, owner `root:lexon-secrets` — copy them with care),
 - the hostnames/variables used at deploy time,
 - `config/container-images.env` as deployed (it is in Git, but record the
   exact release checkout).

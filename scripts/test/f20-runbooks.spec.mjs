@@ -88,6 +88,30 @@ test('every backticked repository path referenced in runbooks exists', () => {
   }
 });
 
+test('backup secret mode consistency', () => {
+  const restore = read('docs/operations/backup-and-restore.md');
+  assert.ok(
+    restore.includes('mode `0440`'),
+    'backup-and-restore.md uses the same 0440 secret mode as provisioning',
+  );
+  assert.ok(
+    !restore.includes('mode `0400`'),
+    'backup-and-restore.md must not retain the obsolete 0400 mode',
+  );
+});
+
+test('relay credential persistence accuracy', () => {
+  const observability = read('docs/operations/observability.md');
+  assert.ok(
+    observability.includes('sentry_relay_credentials'),
+    'observability.md names the credential secret operators actually provision',
+  );
+  assert.ok(
+    !observability.includes('mounted config volume'),
+    'production Relay has no writable mounted config volume',
+  );
+});
+
 test('runbooks cover their mandatory operational topics', () => {
   for (const [runbook, topics] of Object.entries(TOPICS)) {
     const content = read(runbook);
