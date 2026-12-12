@@ -56,6 +56,14 @@ ls -l "$LEXON_SECRETS_DIR"   # every file must be -r--r----- root lexon-secrets
 exit
 ```
 
+After leaving the root provisioning shell, make the secret path visible to
+the deploy operator as well; every subsequent compose command in this
+runbook runs as that operator, not as root:
+
+```sh
+export LEXON_SECRETS_DIR=/etc/lexon/secrets
+```
+
 - `infra/backup/provision-secrets.sh` generates internal secrets itself.
 - External values (`smtp_url`, `openrouter_api_key`, `sentry_dsn`,
   `sentry_relay_credentials`, `pgbackrest_s3_key*`) are never invented: the
@@ -75,14 +83,6 @@ sudo sh infra/backup/provision-secrets.sh "$LEXON_SECRETS_DIR"   # re-applies 04
   service; there is no in-place secret mutation path.
 
 ## 4. Image pins
-
-After leaving the root provisioning shell, make the secret path visible to
-the deploy operator as well; every subsequent compose command in this
-runbook runs as that operator, not as root:
-
-```sh
-export LEXON_SECRETS_DIR=/etc/lexon/secrets
-```
 
 All runtime images are digest-pinned in `config/container-images.env`.
 Source it (compose files reference the variables) before every compose

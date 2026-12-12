@@ -104,6 +104,16 @@ test('runbooks cover their mandatory operational topics', () => {
     secretDirExports >= 2,
     'deploy-and-secrets.md re-exports LEXON_SECRETS_DIR for the deploy operator after the root provisioning shell',
   );
+  const rootShellExit = deploy.indexOf('exit\n```');
+  const operatorExport = deploy.indexOf(
+    'export LEXON_SECRETS_DIR=/etc/lexon/secrets',
+    rootShellExit,
+  );
+  const relayCredentialsCommand = deploy.indexOf('credentials generate');
+  assert.ok(
+    operatorExport > rootShellExit && operatorExport < relayCredentialsCommand,
+    'operator export precedes the Relay credential generation command',
+  );
 
   const hardening = read(FIREWALL_RUNBOOK);
   assert.ok(
