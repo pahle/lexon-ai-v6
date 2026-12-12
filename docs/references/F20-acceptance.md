@@ -102,7 +102,9 @@ matrix is green. Gate cadence (3 STOP gates):
   container (self-registration challenge/response + project configs): zero canary bytes
   survive in the decompressed upstream envelope.
 
-### Task 7 — operator runbooks & final deployability hardening — 2026-12-12
+### Task 7 — operator runbooks & final deployability hardening (PR #278) — 2026-12-12
+
+- PR #278 merged at `2678e4da` with the full required matrix green (including `merge-e2e`).
 
 - Four operator runbooks in `docs/operations/`: `deploy-and-secrets.md`,
   `host-hardening.md`, `backup-and-restore.md`, `observability.md`.
@@ -120,3 +122,8 @@ matrix is green. Gate cadence (3 STOP gates):
   and starts the managed listener on `0.0.0.0:3000` even with a read-only root filesystem.
 - `scripts/test/prod-compose-policy.spec.mjs` 17/17 green, including secret-group and
   Relay-command regression proofs.
+
+### STOP (b) implementation completion — 2026-12-12
+
+- Tasks 1–7 are all merged into `f20-production-ops`.
+- Required proofs are recorded above: network isolation 11/11, Spike S5 RTO 26.5 s, live OTel/Relay zero-canary scrubbing, tunnel security tests, runbooks 3/3, and production Compose policy 17/17.
