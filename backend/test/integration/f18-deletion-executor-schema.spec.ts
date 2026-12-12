@@ -175,7 +175,10 @@ test('legal-hold write functions enforce matter-owner/org-admin permission and o
         await client.query(`SELECT set_config('app.user_id',$1,false)`, [
           userId,
         ]);
-        return await client.query(sql, values);
+        return await client.query<{
+          id?: string | null;
+          action?: string | null;
+        }>(sql, [...values]);
       } finally {
         await client.end().catch(() => undefined);
       }
