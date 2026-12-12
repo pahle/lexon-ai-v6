@@ -72,3 +72,11 @@ export const PersonalExportJobPageSchema = z.strictObject({
   items: z.array(PersonalExportJobSchema),
 });
 export type PersonalExportJobPage = z.infer<typeof PersonalExportJobPageSchema>;
+
+export const OrganizationDeletionRequestSchema = z.strictObject({
+  organizationName: z.string().min(1).max(200),
+  confirmIrreversible: z.literal(true),
+});
+export type OrganizationDeletionRequest = z.infer<
+  typeof OrganizationDeletionRequestSchema
+>;

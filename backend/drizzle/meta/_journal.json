@@ -743,6 +743,13 @@
       "when": 1793808000115,
       "tag": "0115_organization_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1793808000116,
+      "tag": "0116_organization_deletion_execution",
+      "breakpoints": true
     }
   ]
 }

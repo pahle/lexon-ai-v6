@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  requireSession,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import type {
   OrganizationKeyOpsConnection,
   OrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
+import { IdentityError } from '../identity-access/index.js';
 
 /** Organization crypto-shredding lane. The key mutation deliberately requires
  * an ops connection because lexon_app has no UPDATE grant on wrapped keys. */
@@ -12,7 +16,68 @@ export class OrganizationDeletionService {
     private readonly database: TenantDatabase,
     private readonly keys: OrganizationKeyProvider,
     private readonly ops: OrganizationKeyOpsConnection,
+    private readonly queuePrefix = 'lexon',
   ) {}
+
+  async request(
+    ctx: { orgId: string; userId: string; role: string },
+    input: { organizationName: string; confirmIrreversible: boolean },
+  ): Promise<{ id: string; status: 'queued' }> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const facts = await client.query<{ name: string; role: string }>(
+        `SELECT o.name,m.role FROM auth.organization o
+         JOIN auth.member m ON m.organization_id=o.id AND m.user_id=$2
+         WHERE o.id=$1`,
+        [ctx.orgId, ctx.userId],
+      );
+      const row = facts.rows[0];
+      if (!row || row.role !== 'owner')
+        throw new IdentityError('ORG_FORBIDDEN', 403);
+      if (
+        input.organizationName !== row.name ||
+        input.confirmIrreversible !== true
+      )
+        throw new IdentityError('VALIDATION_ERROR', 400);
+      const id = randomUUID();
+      try {
+        await client.query(
+          `INSERT INTO app.organization_deletion_jobs(id,org_id,requested_by_user_id)
+           VALUES($1,$2,$3)`,
+          [id, ctx.orgId, ctx.userId],
+        );
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505')
+          throw new IdentityError('CONFLICT', 409);
+        throw error;
+      }
+      return { id, status: 'queued' as const };
+    });
+  }
+
+  async processNext(now = new Date()): Promise<boolean> {
+    const claimed = await this.database.withTenant(
+      { orgId: '00000000-0000-4000-8000-000000000000' },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const result = await client.query<{
+          id: string;
+          org_id: string;
+          requested_by_user_id: string;
+        }>('SELECT * FROM ops.organization_deletion_claim_next($1)', [now]);
+        return result.rows[0] ?? null;
+      },
+    );
+    if (!claimed) return false;
+    await this.database.withTenant({ orgId: claimed.org_id }, async (tx) => {
+      const { client } = requireSession(tx);
+      await client.query(
+        'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
+        [claimed.org_id, claimed.requested_by_user_id, now, this.queuePrefix],
+      );
+    });
+    return true;
+  }
 
   async destroyAndVerifyDek(orgId: string): Promise<boolean> {
     await this.ops.query(
