@@ -19,12 +19,14 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
   try {
     const scenario = await createProjectScenario(pools);
     const writes: Uint8Array[] = [];
+    const deleted: string[] = [];
     const service = new PersonalExportService(
       database,
       {
         writeActive: async (input: { plaintext: Uint8Array }) => {
           writes.push(input.plaintext);
         },
+        readActive: async () => writes[0],
       } as never,
       {
         getOrCreateDek: async () => ({
@@ -32,7 +34,11 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
           dek: new Uint8Array(32),
         }),
       } as never,
-      { delete: async () => undefined } as never,
+      {
+        delete: async (key: string) => {
+          deleted.push(key);
+        },
+      } as never,
     );
     const actor = {
       orgId: scenario.orgId,
@@ -69,6 +75,15 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
     expect(manifest.version).toBe(1);
     expect(manifest.fileCount).toBeGreaterThanOrEqual(3);
     expect(manifest.excludes.join(' ')).toContain('key material');
+    const downloaded = await service.download(actor, requested.id);
+    expect(new Uint8Array(downloaded.bytes)).toEqual(writes[0]);
+    await expect(
+      service.expireDue(new Date('2026-12-19T12:16:00.000Z')),
+    ).resolves.toBe(1);
+    expect(deleted).toEqual([row.rows[0]?.object_key]);
+    await expect(service.download(actor, requested.id)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();

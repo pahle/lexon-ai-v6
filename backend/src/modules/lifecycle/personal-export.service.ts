@@ -43,6 +43,78 @@ export class PersonalExportService {
     });
   }
 
+  async download(
+    ctx: Ctx,
+    exportId: string,
+  ): Promise<{ filename: string; bytes: Uint8Array }> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{
+        id: string;
+        storage_org_id: string;
+        status: string;
+        object_key: string | null;
+        expires_at: Date | null;
+      }>('SELECT * FROM app.personal_export_jobs WHERE id=$1', [exportId]);
+      const row = result.rows[0];
+      if (
+        !row ||
+        row.status !== 'completed' ||
+        !row.object_key ||
+        !row.expires_at ||
+        row.expires_at <= new Date()
+      )
+        throw new IdentityError('NOT_FOUND', 404);
+      const key = await this.keys.getOrCreateDek(tx, row.storage_org_id);
+      const bytes = await this.encrypted.readActive({
+        key: row.object_key,
+        orgId: row.storage_org_id,
+        objectId: row.id,
+        dekId: key.dekId,
+        dek: key.dek,
+      });
+      return { filename: `personal-export-${row.id}.zip`, bytes };
+    });
+  }
+
+  /** Expiry deletes ciphertext first and only then converges the job row. */
+  async expireDue(now = new Date()): Promise<number> {
+    const expired = await this.database.withTenant(
+      { orgId: SERVICE_ORG },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const rows = await client.query<{
+          id: string;
+          user_id: string;
+          storage_org_id: string;
+          object_key: string;
+        }>('SELECT * FROM ops.personal_export_expired($1)', [now]);
+        return rows.rows;
+      },
+    );
+    let count = 0;
+    for (const row of expired) {
+      try {
+        await this.storage.delete(row.object_key);
+      } catch {
+        // Missing ciphertext is already converged.
+      }
+      await this.database.withTenant(
+        { orgId: row.storage_org_id, userId: row.user_id },
+        async (tx) => {
+          const { client } = requireSession(tx);
+          await client.query(
+            `UPDATE app.personal_export_jobs SET status='expired',object_key=NULL
+             WHERE id=$1 AND status='completed' AND expires_at<=$2`,
+            [row.id, now],
+          );
+        },
+      );
+      count += 1;
+    }
+    return count;
+  }
+
   /** Processes at most one export. Data collection is service-lane, while the
    * storage tenant boundary and completion write are recomputed in the
    * requester's active organization context. */

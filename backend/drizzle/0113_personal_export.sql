@@ -32,3 +32,18 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION ops.personal_export_profile(uuid) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.personal_export_profile(uuid) TO lexon_app;
+--> statement-breakpoint
+CREATE FUNCTION ops.personal_export_expired(p_now timestamptz)
+RETURNS TABLE(id uuid,user_id uuid,storage_org_id uuid,object_key text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,ops,pg_temp AS $$
+BEGIN
+  IF NULLIF(current_setting('app.user_id',true),'') IS NOT NULL THEN
+    RAISE EXCEPTION 'personal export expiry requires service lane' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY
+    SELECT j.id,j.user_id,j.storage_org_id,j.object_key FROM app.personal_export_jobs j
+    WHERE j.status='completed' AND j.expires_at<=p_now AND j.object_key IS NOT NULL
+    ORDER BY j.expires_at,j.id LIMIT 100;
+END $$;
+REVOKE ALL ON FUNCTION ops.personal_export_expired(timestamptz) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.personal_export_expired(timestamptz) TO lexon_app;
