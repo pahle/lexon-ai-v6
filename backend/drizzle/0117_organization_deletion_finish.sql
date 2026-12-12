@@ -1,3 +1,15 @@
+CREATE FUNCTION ops.organization_deletion_set_error(p_job uuid,p_error_code text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,pg_temp AS $$
+BEGIN
+  IF NULLIF(current_setting('app.user_id',true),'') IS NOT NULL THEN
+    RAISE EXCEPTION 'organization deletion requires service lane' USING ERRCODE='42501';
+  END IF;
+  UPDATE app.organization_deletion_jobs SET error_code=p_error_code
+   WHERE id=p_job AND status='running';
+END $$;
+REVOKE ALL ON FUNCTION ops.organization_deletion_set_error(uuid,text) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.organization_deletion_set_error(uuid,text) TO lexon_app;
+--> statement-breakpoint
 CREATE FUNCTION ops.organization_deletion_destroy_key(p_org uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,pg_temp AS $$
 BEGIN

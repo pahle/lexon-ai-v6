@@ -102,28 +102,54 @@ export class OrganizationDeletionService {
       },
     );
     if (!claimed) return false;
-    const cleanupReady = await this.database.withTenant(
-      { orgId: claimed.org_id },
-      async (tx) => {
-        const { client } = requireSession(tx);
-        await client.query(
-          'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
-          [claimed.org_id, claimed.requested_by_user_id, now, this.queuePrefix],
+    try {
+      const cleanupReady = await this.database.withTenant(
+        { orgId: claimed.org_id },
+        async (tx) => {
+          const { client } = requireSession(tx);
+          await client.query(
+            'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
+            [
+              claimed.org_id,
+              claimed.requested_by_user_id,
+              now,
+              this.queuePrefix,
+            ],
+          );
+          await client.query(
+            'SELECT ops.organization_deletion_set_error($1,NULL)',
+            [claimed.id],
+          );
+          const ready = await client.query<{ ready: boolean }>(
+            'SELECT ops.organization_deletion_cleanup($1) AS ready',
+            [claimed.org_id],
+          );
+          return ready.rows[0]?.ready === true;
+        },
+      );
+      if (cleanupReady) {
+        await this.destroyAndVerifyDek(claimed.org_id);
+        await this.database.withTenant(
+          { orgId: claimed.org_id },
+          async (tx) => {
+            const { client } = requireSession(tx);
+            await client.query(
+              'SELECT ops.organization_deletion_complete($1,$2,$3)',
+              [claimed.org_id, claimed.id, now],
+            );
+          },
         );
-        const ready = await client.query<{ ready: boolean }>(
-          'SELECT ops.organization_deletion_cleanup($1) AS ready',
-          [claimed.org_id],
-        );
-        return ready.rows[0]?.ready === true;
-      },
-    );
-    if (cleanupReady) {
-      await this.destroyAndVerifyDek(claimed.org_id);
+      }
+    } catch (error) {
+      const errorCode =
+        (error as { code?: string }).code === 'LGLH1'
+          ? 'legal_hold_active'
+          : 'organization_deletion_internal';
       await this.database.withTenant({ orgId: claimed.org_id }, async (tx) => {
         const { client } = requireSession(tx);
         await client.query(
-          'SELECT ops.organization_deletion_complete($1,$2,$3)',
-          [claimed.org_id, claimed.id, now],
+          'SELECT ops.organization_deletion_set_error($1,$2)',
+          [claimed.id, errorCode],
         );
       });
     }
