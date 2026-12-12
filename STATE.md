@@ -8,7 +8,8 @@
 - **F21 Skills:** owner-approved concept — after F11, before F12; v1 = SKILL.md + text references only; zip import/export + file attachments v2. Brief not yet written. Research basis: Legora public product pages + open Agent Skills spec (`agentskills.io`). Distinguishing design: workflows = single-procedure invocation; skills = composable modular expertise, progressive disclosure, multi-skill per task, usable across chat/workflows/subagents/tabular/docx/word-add-in.
 - Roadmap (owner-approved 4 waves): W1 F11∥F20 ✓, W2 F12∥F17 (F17 pulled forward early since F20 finished fast — F12 brief not yet written), W3 F14∥F18, W4 F13∥F19. F21 insertion point: after F11 completes on Track A.
 - Reviewer rules: checkpoint-only (STOP gates), never per-task; implementers ALWAYS on `--model swe-2-1-max` (Fusion caused a quota incident — never again); SWE-2.1 Max is free per owner.
-- Watchdog monitors both `lexon` and `lexon2` (`~/.config/devin/hooks/lexon-watchdog.sh`).
+- Watchdog monitors both `lexon` and `lexon2` (`~/.config/devin/hooks/lexon-watchdog.sh`) — rewritten 2026-12-12: pure screen-state detection (no gh), idle 4min -> nudge every 6min.
+- OPERATIONAL LESSON (2026-12-12): after pasting any verdict/message into an implementer tmux, ALWAYS verify delivery by grepping the pane for distinctive text before treating it as delivered — long pastes can silently fail when racing the implementer's turn end. Also keep verdict resends short.
 
 ## Next actions
 
