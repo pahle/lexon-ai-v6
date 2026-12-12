@@ -57,6 +57,8 @@ export interface LexonChatTransportOptions {
   readonly releaseSelectedLeaf?: () => void;
   readonly effort?: 'high' | 'max';
   readonly getDocumentVersionIds?: () => readonly string[] | undefined;
+  /** The workflow attached in the composer, if any; sent with the next message. */
+  readonly getWorkflowId?: () => string | undefined;
   readonly initialRunId?: string;
   readonly fetch?: typeof fetch;
   readonly onRunId?: (runId: string | undefined) => void;
@@ -289,6 +291,9 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                             ...this.options.getDocumentVersionIds()!,
                           ],
                         }
+                      : {}),
+                    ...(this.options.getWorkflowId?.() !== undefined
+                      ? { workflowId: this.options.getWorkflowId()! }
                       : {}),
                   },
                   request.abortSignal,

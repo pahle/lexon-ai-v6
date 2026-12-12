@@ -1699,34 +1699,6 @@
       "height": 844,
       "deviceScaleFactor": 1
     },
-    "chat-starter-pill-desktop-light": {
-      "path": "baseline/chat-starter-pill-desktop-light.png",
-      "sha256": "5b1759c96d53b51ddd69d45d0b96136629aee20d22ce871fb640f0bc96dfe85d",
-      "width": 1440,
-      "height": 900,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-desktop-dark": {
-      "path": "baseline/chat-starter-pill-desktop-dark.png",
-      "sha256": "0db4df6862e714e35fb8e8dbc00a8077bca433d3012dbfd9316429231c3cc97b",
-      "width": 1440,
-      "height": 900,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-mobile-light": {
-      "path": "baseline/chat-starter-pill-mobile-light.png",
-      "sha256": "ff854ba72e0e9f2427546563600e8b0aa71169ff3aa9a210c9e4abb3cfe3f419",
-      "width": 390,
-      "height": 844,
-      "deviceScaleFactor": 1
-    },
-    "chat-starter-pill-mobile-dark": {
-      "path": "baseline/chat-starter-pill-mobile-dark.png",
-      "sha256": "cedb85ac2aa5e31f82bffc605f5ecd7bb21e839aa23cd6659aeaeed57f45b1b7",
-      "width": 390,
-      "height": 844,
-      "deviceScaleFactor": 1
-    },
     "chat-streaming-scroll-desktop-light": {
       "path": "baseline/chat-streaming-scroll-desktop-light.png",
       "sha256": "7ad29f2a046da8439a2ee9bfc9c8f675a32bd8aeb21e10306ec03c906746a5c5",

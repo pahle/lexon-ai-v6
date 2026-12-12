@@ -20,6 +20,7 @@ import { createProductionRunRegistry, RunRegistry } from './run-registry.js';
 import { ChatHistoryContextProvider } from './chat-history-context.js';
 import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
+import { WorkflowContextProvider } from './workflow-context.js';
 import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
@@ -59,6 +60,12 @@ export function chatRuntimeProviders(): Provider[] {
         new DocumentsContextProvider(database),
     },
     {
+      provide: WorkflowContextProvider,
+      inject: [TenantDatabase],
+      useFactory: (database: TenantDatabase) =>
+        new WorkflowContextProvider(database),
+    },
+    {
       provide: MemoryPersonalContextProvider,
       inject: [TenantDatabase],
       useFactory: (database: TenantDatabase) =>
@@ -78,6 +85,7 @@ export function chatRuntimeProviders(): Provider[] {
         DocumentsContextProvider,
         MemoryPersonalContextProvider,
         MemoryMatterContextProvider,
+        WorkflowContextProvider,
       ],
       useFactory: (
         history: ChatHistoryContextProvider,
@@ -85,6 +93,7 @@ export function chatRuntimeProviders(): Provider[] {
         documents: DocumentsContextProvider,
         personalMemory: MemoryPersonalContextProvider,
         matterMemory: MemoryMatterContextProvider,
+        workflow: WorkflowContextProvider,
       ) =>
         createProductionRunRegistry([
           history,
@@ -92,6 +101,7 @@ export function chatRuntimeProviders(): Provider[] {
           documents,
           personalMemory,
           matterMemory,
+          workflow,
         ]),
     },
   ];

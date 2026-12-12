@@ -82,6 +82,7 @@ export default defineConfig({
         'backend/test/e2e/library.spec.ts',
         'backend/test/e2e/retrieval-citations.spec.ts',
         'backend/test/e2e/memory.spec.ts',
+        'backend/test/e2e/workflows.spec.ts',
       ],
       use: {
         trace: 'off',
@@ -113,6 +114,8 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-library.spec.ts',
         'backend/test/e2e/brand-visual-library-actions.spec.ts',
         'backend/test/e2e/visual-comparison-regression.spec.ts',
+        'backend/test/e2e/brand-visual-workflows.spec.ts',
+        'backend/test/e2e/brand-visual-quickactions.spec.ts',
       ],
       snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
       use: {

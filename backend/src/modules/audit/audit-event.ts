@@ -1006,6 +1006,96 @@ const memoryProposalExpired = z
     message: 'Expired proposals have no actor',
   });
 
+// F10 task 2 — workflow & quick-action audit facts carry ids, scope,
+// visibility and role facts only. Titles, instructions, descriptions and
+// prompts (K1) have no representable key in these metadata unions.
+const workflowBase = {
+  ...base,
+  orgId: UuidSchema,
+  outcome: z.literal('success'),
+};
+const workflowScopeMetadata = <T extends z.ZodRawShape>(extra: T) =>
+  z.strictObject({
+    scope: z.enum(['organization', 'personal']),
+    workflowId: UuidSchema,
+    ...extra,
+  });
+const workflowCreated = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.created.v1'),
+  actorUserId: UuidSchema,
+  metadata: workflowScopeMetadata({
+    visibility: z.enum(['private', 'organization']),
+  }),
+});
+const workflowUpdated = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.updated.v1'),
+  actorUserId: UuidSchema,
+  metadata: workflowScopeMetadata({}),
+});
+const workflowDeleted = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.deleted.v1'),
+  actorUserId: UuidSchema,
+  metadata: workflowScopeMetadata({}),
+});
+const workflowDuplicated = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.duplicated.v1'),
+  actorUserId: UuidSchema,
+  metadata: workflowScopeMetadata({ sourceWorkflowId: UuidSchema }),
+});
+const workflowShared = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.shared.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    workflowId: UuidSchema,
+    targetUserId: UuidSchema,
+    role: z.enum(['viewer', 'editor', 'owner']),
+  }),
+});
+const workflowShareRevoked = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.share_revoked.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    workflowId: UuidSchema,
+    targetUserId: UuidSchema,
+  }),
+});
+const workflowVisibilityChanged = z.strictObject({
+  ...workflowBase,
+  type: z.literal('workflow.visibility_changed.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    workflowId: UuidSchema,
+    visibility: z.enum(['private', 'organization']),
+  }),
+});
+const quickActionCreated = z.strictObject({
+  ...workflowBase,
+  type: z.literal('quick_action.created.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    quickActionId: UuidSchema,
+    workflowId: UuidSchema,
+  }),
+});
+const quickActionUpdated = z.strictObject({
+  ...workflowBase,
+  type: z.literal('quick_action.updated.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({ quickActionId: UuidSchema }),
+});
+const quickActionDeleted = z.strictObject({
+  ...workflowBase,
+  type: z.literal('quick_action.deleted.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({ quickActionId: UuidSchema }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1079,6 +1169,16 @@ export const AuditEventSchema = z.union([
   memoryScopeToggled,
   memoryProposalRejected,
   memoryProposalExpired,
+  workflowCreated,
+  workflowUpdated,
+  workflowDeleted,
+  workflowDuplicated,
+  workflowShared,
+  workflowShareRevoked,
+  workflowVisibilityChanged,
+  quickActionCreated,
+  quickActionUpdated,
+  quickActionDeleted,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

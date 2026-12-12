@@ -328,7 +328,8 @@ export class StreamHub {
         }
         if (
           part.type === 'data-citation' ||
-          part.type === 'data-search-activity'
+          part.type === 'data-search-activity' ||
+          part.type === 'data-workflow-applied'
         ) {
           const dataFrame = {
             version: 1 as const,

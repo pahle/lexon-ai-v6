@@ -21,6 +21,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import {
   createRealModelGateway,
@@ -217,6 +218,7 @@ test('executor streams only typed summaries and reload matches measured timing',
         new DocumentsContextProvider(fixture.database),
         new MemoryPersonalContextProvider(fixture.database),
         new MemoryMatterContextProvider(fixture.database),
+        new WorkflowContextProvider(fixture.database),
       ],
       tools: [],
     },

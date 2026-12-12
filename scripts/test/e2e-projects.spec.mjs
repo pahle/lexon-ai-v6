@@ -83,6 +83,8 @@ test('brand visual selects the runtime proof overlay and the F4.1 snapshot path'
     'backend/test/e2e/brand-visual-library.spec.ts',
     'backend/test/e2e/brand-visual-library-actions.spec.ts',
     'backend/test/e2e/visual-comparison-regression.spec.ts',
+    'backend/test/e2e/brand-visual-workflows.spec.ts',
+    'backend/test/e2e/brand-visual-quickactions.spec.ts',
   ]);
   assert.equal(
     project.snapshotPathTemplate,

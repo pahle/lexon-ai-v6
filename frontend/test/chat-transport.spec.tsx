@@ -627,6 +627,53 @@ it('forwards composer-selected document version ids on the send mutation', async
   expect(body.documentVersionIds).toEqual([versionId]);
 });
 
+it('attaches the selected workflow id to the send body', async () => {
+  const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
+  const workflowId = '88888888-8888-4888-8888-888888888888';
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    void init;
+    if (String(input).endsWith('/events'))
+      return new Response('', {
+        headers: { 'x-lexon-stream-recovery-result': 'snapshot' },
+      });
+    return Response.json(
+      {
+        chatId,
+        userMessageId: userId,
+        assistantMessageId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        runId: '99999999-9999-4999-8999-999999999999',
+      },
+      { status: 201 },
+    );
+  });
+  const transport = new LexonChatTransport({
+    baseUrl: '/api',
+    chatId,
+    actorScope: 'tenant-1:user-1',
+    fetch,
+    getWorkflowId: () => workflowId,
+  });
+
+  await transport.sendMessages({
+    trigger: 'submit-message',
+    chatId,
+    messageId: undefined,
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Run the review' }],
+      },
+    ],
+    abortSignal: undefined,
+  });
+
+  const body = JSON.parse(
+    (fetch.mock.calls[0]![1] as RequestInit).body as string,
+  ) as Record<string, unknown>;
+  expect(body.workflowId).toBe(workflowId);
+});
+
 it('uses the explicitly selected server leaf as the new user parent, never the SDK list predecessor', async () => {
   const { LexonChatTransport } = await import('../src/lib/chat-transport.js');
   const oldBranchAssistantId = '66666666-6666-4666-8666-666666666666';

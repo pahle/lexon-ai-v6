@@ -34,11 +34,21 @@ import { chatListQueryKey } from '@/lib/chat-queries';
 import { composerClasses } from '@/components/chat/composer-styles';
 import { cn } from 'cn';
 import { ChatGreeting } from '@/components/chat/chat-greeting';
-import { StarterPills } from '@/components/chat/starter-pills';
+import { QuickActionsPills } from '@/components/chat/quick-actions-pills';
+import { QuickActionsManageDialog } from '@/components/chat/quick-actions-manage';
 import {
   ComposerDocumentChip,
   ComposerDocumentPicker,
 } from '@/components/chat/composer-document';
+import {
+  ComposerWorkflowChip,
+  ComposerWorkflowPicker,
+  WorkflowSlashMenu,
+  useWorkflowOptions,
+  type ComposerWorkflowSelection,
+} from '@/components/chat/composer-workflow';
+import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
+import { createWorkflowsClient } from '@/lib/workflows-api';
 
 export { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
 
@@ -50,6 +60,8 @@ type ChatViewProps = {
   readonly orgId: string;
   readonly userId: string;
   readonly onNavigate?: (path: string) => void;
+  /** Workflow to attach on a fresh chat (the /chat/new?workflowId= boot). */
+  readonly bootWorkflowId?: string;
 };
 
 type PendingCreateIdentity = {
@@ -59,6 +71,7 @@ type PendingCreateIdentity = {
   readonly text: string;
   readonly effort: 'high' | 'max';
   readonly documentVersionId?: string;
+  readonly workflowId?: string;
 };
 
 // B-19: a refreshed tree identical to the mounted one must not allocate a new
@@ -113,6 +126,7 @@ function ChatViewSession({
   orgId,
   userId,
   onNavigate,
+  bootWorkflowId,
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -132,12 +146,59 @@ function ChatViewSession({
     versionId: string;
     name: string;
   } | null>(null);
+  const [selectedWorkflow, setSelectedWorkflow] =
+    useState<ComposerWorkflowSelection | null>(null);
+  const [managingQuickActions, setManagingQuickActions] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingCreateIdentity = useRef<PendingCreateIdentity | null>(null);
   const bytes = promptByteLength(text);
+  // S8 slash menu: the token is `/` at composer position 0 (or after leading
+  // whitespace) running to the first whitespace; deleting it closes silently.
+  const slash = slashQuery(text);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [slashActive, setSlashActive] = useState(0);
+  const slashOpen = slash !== null && !slashDismissed && !chatId;
+  const { options: workflowOptions } = useWorkflowOptions(slashOpen);
+  const slashRows = slashOpen
+    ? rankWorkflows(workflowOptions ?? [], slash ?? '')
+    : [];
+  const slashListboxId = 'wf-slash-listbox';
+  // The first match is auto-highlighted; reset when the token changes.
+  const slashTokenRef = useRef<string | null>(null);
+  if ((slash ?? null) !== slashTokenRef.current) {
+    slashTokenRef.current = slash ?? null;
+    if (slashActive !== 0) setSlashActive(0);
+    if (slashDismissed) setSlashDismissed(false);
+  }
+  const commitWorkflow = (workflow: ComposerWorkflowSelection) => {
+    setSelectedWorkflow(workflow);
+    setText('');
+    setSlashDismissed(false);
+    textareaRef.current?.focus();
+  };
+
+  // Boot path: /chat/new?workflowId= validates through the hydration endpoint
+  // and attaches the chip; invalid or revoked ids drop silently (spec §7).
+  const bootedRef = useRef(false);
+  useEffect(() => {
+    if (!bootWorkflowId || bootedRef.current || chatId) return;
+    bootedRef.current = true;
+    const workflows = createWorkflowsClient({ baseUrl: '/api' });
+    void workflows
+      .read(bootWorkflowId)
+      .then((workflow) => {
+        setSelectedWorkflow({
+          id: workflow.id,
+          title: workflow.title,
+          scope: workflow.scope,
+          slug: workflow.slug,
+        });
+      })
+      .catch(() => undefined);
+  }, [bootWorkflowId, chatId]);
   const refreshActiveTree = useCallback(
     (signal: AbortSignal, ifNoneMatch: string | undefined) => {
       if (!chatId) throw new Error('This conversation is not available.');
@@ -279,7 +340,8 @@ function ChatViewSession({
         const identity =
           pending?.text === value &&
           pending.effort === effort &&
-          pending.documentVersionId === selectedDocument?.versionId
+          pending.documentVersionId === selectedDocument?.versionId &&
+          pending.workflowId === selectedWorkflow?.id
             ? pending
             : {
                 chatId: crypto.randomUUID(),
@@ -289,6 +351,9 @@ function ChatViewSession({
                 effort,
                 ...(selectedDocument
                   ? { documentVersionId: selectedDocument.versionId }
+                  : {}),
+                ...(selectedWorkflow
+                  ? { workflowId: selectedWorkflow.id }
                   : {}),
               };
         pendingCreateIdentity.current = identity;
@@ -301,6 +366,7 @@ function ChatViewSession({
           ...(selectedDocument
             ? { documentVersionIds: [selectedDocument.versionId] }
             : {}),
+          ...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {}),
         });
         if (pendingCreateIdentity.current === identity)
           pendingCreateIdentity.current = null;
@@ -310,6 +376,7 @@ function ChatViewSession({
         setText('');
         setEffort('high');
         setSelectedDocument(null);
+        setSelectedWorkflow(null);
         const path = `/chats/${result.chatId}`;
         if (onNavigate) onNavigate(path);
         else router.push(path);
@@ -387,6 +454,7 @@ function ChatViewSession({
         {...(selectedDocument
           ? { documentVersionIds: [selectedDocument.versionId] }
           : {})}
+        {...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {})}
         actorScope={actorScope}
         chatId={chatId}
         tree={tree}
@@ -403,6 +471,8 @@ function ChatViewSession({
           displayName={displayName}
           selectedDocument={selectedDocument}
           onSelectedDocumentChange={setSelectedDocument}
+          selectedWorkflow={selectedWorkflow}
+          onSelectedWorkflowChange={setSelectedWorkflow}
           effort={effort}
           reconnecting={reconnecting}
           onEffortChange={setEffort}
@@ -423,11 +493,21 @@ function ChatViewSession({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[22px] pb-20 max-md:pb-[79px]">
       <ChatGreeting displayName={displayName} />
       <form onSubmit={submit} className={composerClasses.wrapper}>
-        <div data-slot="aui_composer-shell" className={composerClasses.shell}>
+        <div
+          data-slot="aui_composer-shell"
+          className={cn(composerClasses.shell, 'relative')}
+        >
           {selectedDocument ? (
             <ComposerDocumentChip
               name={selectedDocument.name}
               onRemove={() => setSelectedDocument(null)}
+            />
+          ) : null}
+          {selectedWorkflow ? (
+            <ComposerWorkflowChip
+              title={selectedWorkflow.title}
+              scope={selectedWorkflow.scope}
+              onRemove={() => setSelectedWorkflow(null)}
             />
           ) : null}
           <PlaceholderHighlightTextarea
@@ -436,7 +516,50 @@ function ChatViewSession({
             placeholder="Ask Lexon about a contract, a regulation, or a case..."
             value={text}
             onChange={(event) => setText(event.target.value)}
+            {...(slashOpen
+              ? {
+                  role: 'combobox',
+                  'aria-expanded': true,
+                  'aria-controls': slashListboxId,
+                  'aria-activedescendant':
+                    slashRows.length > 0
+                      ? `${slashListboxId}-option-${slashActive}`
+                      : undefined,
+                }
+              : {})}
             onKeyDown={(event) => {
+              // S8 menu keys intercept before the submit binding: arrows move
+              // the active option stopping at ends, Enter/Tab commit, Escape
+              // dismisses until the token changes.
+              if (slashOpen && slashRows.length > 0) {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  setSlashActive((i) => Math.min(i + 1, slashRows.length - 1));
+                  return;
+                }
+                if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  setSlashActive((i) => Math.max(i - 1, 0));
+                  return;
+                }
+                if (event.key === 'Enter' || event.key === 'Tab') {
+                  event.preventDefault();
+                  const row = slashRows[slashActive] ?? slashRows[0];
+                  if (row)
+                    commitWorkflow({
+                      id: row.id,
+                      title: row.title,
+                      scope: row.scope,
+                      slug: row.slug,
+                    });
+                  return;
+                }
+              }
+              if (slashOpen && event.key === 'Escape') {
+                event.preventDefault();
+                setSlashDismissed(true);
+                return;
+              }
               if (
                 event.key === 'Enter' &&
                 !event.shiftKey &&
@@ -457,6 +580,11 @@ function ChatViewSession({
               <ComposerDocumentPicker
                 selectedDocument={selectedDocument}
                 onChange={setSelectedDocument}
+                disabled={sending}
+              />
+              <ComposerWorkflowPicker
+                selectedWorkflow={selectedWorkflow}
+                onChange={setSelectedWorkflow}
                 disabled={sending}
               />
               <Tooltip>
@@ -502,6 +630,21 @@ function ChatViewSession({
               <ArrowUpIcon />
             </TooltipIconButton>
           </div>
+          {slashOpen ? (
+            <WorkflowSlashMenu
+              rows={slashRows}
+              activeIndex={slashActive}
+              listboxId={slashListboxId}
+              onSelect={(row) =>
+                commitWorkflow({
+                  id: row.id,
+                  title: row.title,
+                  scope: row.scope,
+                  slug: row.slug,
+                })
+              }
+            />
+          ) : null}
         </div>
         <p className={cn(composerClasses.disclaimer, 'leading-4')}>
           Lexon can make mistakes. Verify important legal information.
@@ -518,11 +661,17 @@ function ChatViewSession({
         ) : null}
       </form>
       <div className="mt-3.5 w-full max-w-[880px] max-md:mt-[13px]">
-        <StarterPills
+        <QuickActionsPills
           textareaRef={textareaRef}
           value={text}
           onValueChange={setText}
+          onAttachWorkflow={setSelectedWorkflow}
           disabled={sending}
+          onManage={() => setManagingQuickActions(true)}
+        />
+        <QuickActionsManageDialog
+          open={managingQuickActions}
+          onOpenChange={setManagingQuickActions}
         />
       </div>
     </div>

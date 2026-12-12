@@ -70,7 +70,7 @@ test('new chat, Deep thinking, and a starter prompt', async ({
           .getByRole('link', { name: fileNames.default, exact: true }),
       ).toBeVisible();
     await expect(
-      page.getByRole('group', { name: 'Starter prompts' }),
+      page.getByRole('group', { name: 'Quick actions' }),
     ).toBeVisible();
   };
   await captureBrandViews(page, 'chat-new', { open: openNewChat });
@@ -92,22 +92,6 @@ test('new chat, Deep thinking, and a starter prompt', async ({
         undoHover = hoverWhenParked(page, () => toggle);
     },
     close: async () => undoHover?.(),
-  });
-
-  const template =
-    'Explain Article [number] of [law or regulation] in plain language.';
-  await captureBrandViews(page, 'chat-starter-pill', {
-    open: async (viewport) => {
-      await openNewChat(viewport);
-      await page
-        .getByRole('group', { name: 'Starter prompts' })
-        .getByRole('button', { name: 'Explain an article', exact: true })
-        .click();
-      const input = page.getByRole('textbox', { name: 'Message input' });
-      await expect(input).toHaveValue(template);
-      await expect(input).toBeFocused();
-      await calm(page);
-    },
   });
 });
 

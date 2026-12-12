@@ -9,6 +9,7 @@ import {
   AiStepRepository,
   OutboxRepository,
   RunActorFactsRepository,
+  requireSession,
 } from '../../src/infrastructure/db/index.js';
 import { ModelAllowlistSchema } from '../../src/infrastructure/ai/index.js';
 import { RunAuthorizationService } from '../../src/modules/identity-access/run-authorization.service.js';
@@ -281,7 +282,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 16_384,
       resolvedConfig: {
         resolvedEffort: 'high',
-        instructionVersion: 'chat.instructions.v5',
+        instructionVersion: 'chat.instructions.v6',
         maxOutputTokens: 16_384,
       },
     });
@@ -290,7 +291,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 32_768,
       resolvedConfig: {
         resolvedEffort: 'max',
-        instructionVersion: 'chat.instructions.v5',
+        instructionVersion: 'chat.instructions.v6',
         maxOutputTokens: 32_768,
       },
     });
@@ -342,7 +343,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
     });
     expect(ledger).toEqual({
       resolved_effort: 'max',
-      instruction_version: 'chat.instructions.v5',
+      instruction_version: 'chat.instructions.v6',
     });
   } finally {
     await ai.close();
@@ -866,6 +867,91 @@ test('AI admission uses actual active organization slots', async ({
     expect(await ai.orgSlotCount(0)).toBe(1);
     expect(await ai.orgSlotCount(1)).toBe(0);
   } finally {
+    await ai.close();
+  }
+});
+
+test('explicit workflow attachment hard-fails uniform existence-hiding when inaccessible, persists when visible', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    await ai.capacity.configure(ai.capacityConfig);
+    const tenant = ai.tenants[0]!;
+    const foreignTenant = ai.tenants[1]!;
+    async function seedWorkflow(owner: {
+      orgId: string;
+      userId: string;
+    }): Promise<string> {
+      const id = randomUUID();
+      await migrator.query(
+        `INSERT INTO app.workflows
+           (org_id,id,scope,visibility,created_by,slug,title,instructions)
+         VALUES ($1,$2,'personal','private',$3,$4,'Seeded workflow','# steps')`,
+        [owner.orgId, id, owner.userId, `seeded-${id}`],
+      );
+      return id;
+    }
+    const ownWorkflowId = await seedWorkflow(tenant);
+    const foreignWorkflowId = await seedWorkflow(foreignTenant);
+    const missingWorkflowId = randomUUID();
+    const { authorization, service } = runService(ai);
+    await identityScope(tenant, authorization, async (actor) => {
+      // visible own workflow persists into resolvedConfig
+      await ai.withTenant(0, async (tx) => {
+        const result = await service.startWithin(tx, actor, {
+          profileId: profile.id,
+          prompt: 'Run with my workflow.',
+          resourceIds: [randomUUID()],
+          workflowId: ownWorkflowId,
+        } as never);
+        const run = await new AiRunRepository().find(tx, result.runId);
+        expect(
+          (run?.resolvedConfig as Record<string, unknown>).workflowId,
+        ).toBe(ownWorkflowId);
+      });
+      // foreign + missing hard-fail identically with zero run effects
+      for (const deniedId of [foreignWorkflowId, missingWorkflowId]) {
+        await ai.withTenant(0, async (tx) => {
+          await expect(
+            service.startWithin(tx, actor, {
+              profileId: profile.id,
+              prompt: 'Run with a workflow I cannot see.',
+              resourceIds: [randomUUID()],
+              workflowId: deniedId,
+            } as never),
+          ).rejects.toThrow('AI run workflow unavailable');
+          const { client } = requireSession(tx);
+          const runs = await client.query(
+            'SELECT count(*)::int AS count FROM app.ai_runs WHERE input_text=$1',
+            ['Run with a workflow I cannot see.'],
+          );
+          expect(runs.rows[0]!.count).toBe(0);
+        });
+      }
+      // share-revoked state: a workflow whose only access path was a share
+      // that no longer exists hard-fails exactly like a missing one
+      const revokedId = randomUUID();
+      await migrator.query(
+        `INSERT INTO app.workflows
+           (org_id,id,scope,visibility,created_by,slug,title,instructions)
+         VALUES ($1,$2,'organization','private',$3,$4,'Revoked share','# x')`,
+        [tenant.orgId, revokedId, tenant.userId, `revoked-${revokedId}`],
+      );
+      await ai.withTenant(0, async (tx) => {
+        // visible to the creator while private — sanity check the happy path
+        const result = await service.startWithin(tx, actor, {
+          profileId: profile.id,
+          prompt: 'Run with revoked-share workflow.',
+          resourceIds: [randomUUID()],
+          workflowId: revokedId,
+        } as never);
+        expect(result.runId).toBeTruthy();
+      });
+    });
+  } finally {
+    await migrator.end();
     await ai.close();
   }
 });

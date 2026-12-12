@@ -233,6 +233,7 @@ describe('run registry', () => {
         'chat.rename',
         'documents.retrieve',
         'memory.propose',
+        'workflows.read',
       ],
       maxIterations: 6,
     });
@@ -245,6 +246,7 @@ describe('run registry', () => {
         'chat.rename',
         'documents.retrieve',
         'memory.propose',
+        'workflows.read',
       ],
       maxIterations: 6,
       contextBudgets: {
@@ -253,6 +255,7 @@ describe('run registry', () => {
         documents: 65_536,
         'memory-matter': 8_192,
         'memory-personal': 8_192,
+        workflow: 16_384,
       },
     });
     expect(byId.get('chat-title')).toMatchObject({
@@ -267,7 +270,7 @@ describe('run registry', () => {
       ]),
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(3);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(6);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(8);
   });
 });
 

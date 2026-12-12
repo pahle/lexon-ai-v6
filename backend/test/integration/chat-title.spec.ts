@@ -17,6 +17,7 @@ import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
 } from '../../src/modules/memory/memory-context.providers.js';
+import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { ChatTitleService } from '../../src/modules/chat/chat-title.service.js';
 import { ChatService } from '../../src/modules/chat/chat.service.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -207,6 +208,7 @@ async function createTitleScenario(
         new DocumentsContextProvider(fixture.database),
         new MemoryPersonalContextProvider(fixture.database),
         new MemoryMatterContextProvider(fixture.database),
+        new WorkflowContextProvider(fixture.database),
       ],
       tools: [],
     },
