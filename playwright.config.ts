@@ -83,6 +83,7 @@ export default defineConfig({
         'backend/test/e2e/retrieval-citations.spec.ts',
         'backend/test/e2e/memory.spec.ts',
         'backend/test/e2e/workflows.spec.ts',
+        'backend/test/e2e/webresearch.spec.ts',
       ],
       use: {
         trace: 'off',

@@ -80,6 +80,8 @@ export const E2E_SHARD_PLAN = [
       e2e('memory'),
       // F10 workflow browser flows; provisioned users keep it order-free.
       e2e('workflows'),
+      // F11 web research browser flows (T10); provisioned users, order-free.
+      e2e('webresearch'),
     ],
   },
   {

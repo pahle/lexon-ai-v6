@@ -241,6 +241,62 @@ function citationQuote(match) {
     .slice(0, 200);
 }
 
+// F11 T10 scripted web research scenarios. Same contract as the F8 retrieval
+// scenarios: only the model is scripted — web_search/read_webpage are the
+// production tools, executed by the real worker through the step executor
+// with real operations, budgets, SSE frames and pill state. The provider and
+// page transport are harness fixtures injected through configureWebresearch
+// after boot (mirroring the evaluation-harness injection): the production
+// SSRF defenses are never weakened, because no network access happens at all.
+const F11_QUERY = 'uu pdp sanksi pasal 26';
+const F11_RESULTS = [
+  {
+    url: 'https://peraturan.go.id/e2e-uu-27-2022',
+    title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
+    snippet: 'Perlindungan Data Pribadi, sanksi administratif pasal 26.',
+  },
+  {
+    url: 'https://peraturan.bpk.go.id/e2e-uu-27-2022',
+    title: 'UU 27/2022 — text as promulgated',
+    snippet: 'Promulgated text in the state gazette database.',
+  },
+];
+const F11_PAGE_MARKDOWN =
+  'Fixture corpus: Pasal 26 UU PDP — sanksi administratif berupa teguran ' +
+  'tertulis, penghentian sementara pemrosesan data pribadi, penghapusan ' +
+  'data, dan denda administratif.';
+const f11FixtureProvider = {
+  id: 'e2e-fixture',
+  async search(query) {
+    if (query === F11_QUERY)
+      return { ok: true, results: F11_RESULTS.map((r) => ({ ...r })) };
+    return { ok: true, results: [] };
+  },
+};
+const f11FixtureReader = {
+  resolveAll: async () => ['93.184.216.34'],
+  transport: async () => ({
+    status: 200,
+    headers: { 'content-type': 'text/html' },
+    stream: (async function* () {
+      yield new TextEncoder().encode('<html><body>fixture</body></html>');
+    })(),
+  }),
+  extractHtml: async () => F11_PAGE_MARKDOWN,
+};
+function f11Scenario(prompt) {
+  const match = prompt.match(/^\[f11-web:(search|read)\]\s*([\s\S]*)$/);
+  if (!match) return null;
+  return { mode: match[1], nonce: match[2].trim().slice(0, 200) };
+}
+const F11_SEARCH_ANSWER =
+  'Pasal 26 UU PDP mengatur sanksi administratif bertingkat — teguran ' +
+  'tertulis, penghentian sementara pemrosesan, penghapusan data, dan denda ' +
+  'administratif. Sources: UU No. 27 Tahun 2022 — Perlindungan Data Pribadi ' +
+  '(peraturan.go.id) and the promulgated text (peraturan.bpk.go.id).';
+const F11_READ_ANSWER =
+  'Saya membaca teks lengkapnya: Pasal 26 memuat empat bentuk sanksi ' +
+  'administratif, termasuk denda. Source: UU No. 27 Tahun 2022 (peraturan.go.id).';
 function citationMarker(match, quote) {
   const ref = match?.chunkRef;
   if (
@@ -480,6 +536,70 @@ function createScriptedGateway() {
           )
           .join('\n');
         f9RecallAnswer = `memory-scan ${token}: ${systemText.includes(token) ? 'present' : 'absent'}`;
+      }
+      const webScenario = f11Scenario(prompt);
+      if (webScenario) {
+        if (count === 1) {
+          yield {
+            type: 'tool-proposal',
+            toolCallId: `f11-search-${runId}`,
+            toolName: 'web_search',
+            input: { query: F11_QUERY },
+          };
+          yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 4 } };
+          yield {
+            type: 'outcome',
+            outcome: {
+              finishReason: 'tool_calls',
+              attemptOutcome: 'succeeded',
+              retryable: false,
+              generationId: `e2e-${runId}`,
+              provider: 'lexon-e2e-scripted',
+              usage: { inputTokens: 8, outputTokens: 4 },
+            },
+          };
+          runs.delete(runId);
+          return;
+        }
+        if (webScenario.mode === 'read' && count === 2) {
+          yield {
+            type: 'tool-proposal',
+            toolCallId: `f11-read-${runId}`,
+            toolName: 'read_webpage',
+            input: { url: F11_RESULTS[0].url },
+          };
+          yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 4 } };
+          yield {
+            type: 'outcome',
+            outcome: {
+              finishReason: 'tool_calls',
+              attemptOutcome: 'succeeded',
+              retryable: false,
+              generationId: `e2e-${runId}`,
+              provider: 'lexon-e2e-scripted',
+              usage: { inputTokens: 8, outputTokens: 4 },
+            },
+          };
+          runs.delete(runId);
+          return;
+        }
+        const answer =
+          webScenario.mode === 'read' ? F11_READ_ANSWER : F11_SEARCH_ANSWER;
+        for (const text of [...answer]) yield { type: 'text', text };
+        yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 8 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'stop',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 8, outputTokens: 8 },
+          },
+        };
+        runs.delete(runId);
+        return;
       }
       const retrievalScenario = f8Scenario(prompt);
       if (retrievalScenario) {
@@ -789,6 +909,18 @@ const testRoot = {
 const app = await NestFactory.createApplicationContext(testRoot, {
   bufferLogs: true,
   abortOnError: false,
+});
+// F11 T10: replace the (dummy-key) production provider with the fixture
+// corpus and fixture page transport — the boot-time wiring inside the
+// application context runs first, so this override must land after it.
+// The holder mutates in place; every subsequently executed run sees the
+// fixtures. The production SSRF path never runs in the harness.
+const { configureWebresearch } = await import(
+  '../../dist/modules/webresearch/index.js'
+);
+configureWebresearch({
+  provider: f11FixtureProvider,
+  reader: f11FixtureReader,
 });
 let closing = false;
 async function close() {
