@@ -53,9 +53,14 @@ describe('web_search tool', () => {
     expect(result.status).toBe('ok');
     expect(result.results).toHaveLength(2);
     expect(result.activity).toMatchObject({
-      kind: 'web-search',
+      v: 1,
       query: 'uu pdp',
-      count: 2,
+      state: 'done',
+      errorKind: null,
+      results: [
+        { url: 'https://a.example/1', title: 'A' },
+        { url: 'https://b.example/2', title: 'B' },
+      ],
     });
     expect(store.isAllowed('run-1', 'https://a.example/1')).toBe(true);
     expect(store.isAllowed('run-1', 'https://b.example/2')).toBe(true);
@@ -143,11 +148,15 @@ describe('read_webpage tool', () => {
     const first = (await t.execute({ url: 'https://a.example/1' }, ctx)) as {
       status: string;
       content: string;
-      activity: { kind: string };
+      activity: { v: number; state: string; errorKind: string | null };
     };
     expect(first.status).toBe('ok');
     expect(first.content.length).toBeGreaterThan(0);
-    expect(first.activity.kind).toBe('web-read');
+    expect(first.activity).toMatchObject({
+      v: 1,
+      state: 'done',
+      errorKind: null,
+    });
     // same-host absorbed, cross-host not
     expect(store.isAllowed('run-1', 'https://a.example/more')).toBe(true);
     expect(store.isAllowed('run-1', 'https://evil.example/z')).toBe(false);
