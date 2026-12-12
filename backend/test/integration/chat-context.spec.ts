@@ -19,7 +19,10 @@ import {
 } from '../../src/modules/memory/memory-context.providers.js';
 import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
-import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
+import {
+  CHAT_INSTRUCTIONS,
+  composeChatInstructionsText,
+} from '../../src/modules/chat/chat-instructions.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { readFileSync } from 'node:fs';
 import {
@@ -431,12 +434,20 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
           message.role === 'user' && message.content === currentPrompt,
       ),
     ).toHaveLength(1);
+    // The instructions themselves document BEGIN UNTRUSTED CONTEXT, so the
+    // finder must exclude every instruction variant — with capability-
+    // conditional composition the stripped variant no longer equals the
+    // static full text and would otherwise match first.
+    const instructionVariants = new Set([
+      CHAT_INSTRUCTIONS.text,
+      composeChatInstructionsText({ webResearch: false }),
+    ]);
     const assembledHistory = received[0]!.messages.find(
       (message) =>
         message.role === 'system' &&
         typeof message.content === 'string' &&
         message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
-        message.content !== CHAT_INSTRUCTIONS.text,
+        !instructionVariants.has(message.content),
     );
     expect(assembledHistory).toBeDefined();
     const assembledHistoryContent = assembledHistory?.content;
@@ -445,9 +456,15 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
       throw new Error('Expected assembled history context to be text');
     expect(assembledHistoryContent).toContain('h'.repeat(128));
     expect(assembledHistoryContent).toContain('oldest-canary-');
+    // Runs in this fixture carry no webresearch capability (no feature
+    // availability wired — fail closed), so the truthful instruction text is
+    // the capability-composed variant, not the full static text.
+    const expectedInstructions = composeChatInstructionsText({
+      webResearch: false,
+    });
     const instructionMessage = received[0]!.messages.find(
       (message) =>
-        message.role === 'system' && message.content === CHAT_INSTRUCTIONS.text,
+        message.role === 'system' && message.content === expectedInstructions,
     );
     expect(instructionMessage).toBeDefined();
     expect(assembledHistoryContent).toContain(hostileEarlierInstruction);
@@ -567,7 +584,7 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
         message.role === 'system' &&
         typeof message.content === 'string' &&
         message.content.includes('BEGIN UNTRUSTED CONTEXT') &&
-        message.content !== CHAT_INSTRUCTIONS.text,
+        !instructionVariants.has(message.content),
     );
     expect(escapedInputHistory?.content).toContain(escaped);
     expect(escapedInputHistory?.content).not.toContain('oldest-canary-');

@@ -35,6 +35,7 @@ it('the selected-column list is the literal tree projection', () => {
     'operations',
     'citations',
     'search_activity',
+    'web_activity',
     'created_at',
     'viewed_leaf_id',
   ]);

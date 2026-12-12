@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   ChatSearchActivityDataSchema,
+  WebSearchActivityDataSchema,
+  WebReadActivityDataSchema,
   RunErrorCodeSchema,
   type OperationStatus,
   type RunStreamEvent,
@@ -72,6 +74,7 @@ import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
   persistMessageSearchActivity,
+  persistMessageWebActivity,
   persistMessageWorkflowApplication,
   verifyAndPersistMessageCitations,
   verifyMessageCitation,
@@ -530,7 +533,52 @@ export class StepExecutor {
           }
           let committed: 'committed' | 'stale';
           let searchActivityEvents: RunStreamEvent[] = [];
+          let webActivityEvents: RunStreamEvent[] = [];
           let workflowAppliedEvents: RunStreamEvent[] = [];
+          // F11 S14: web operations announce their started state before
+          // execution so the activity pill shimmers while the search or
+          // page read is in flight. The completion frame re-emits with the
+          // same operation id and the data part updates in place; the
+          // frame carries no persisted state and rides the transient
+          // publish path exactly like the lifecycle frames.
+          if (
+            (operation.toolName === 'web_search' ||
+              operation.toolName === 'read_webpage') &&
+            this.options.streams
+          ) {
+            const webArgs = operation.args as Record<string, unknown>;
+            const isSearchStart = operation.toolName === 'web_search';
+            const startedData = isSearchStart
+              ? {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  query: typeof webArgs.query === 'string' ? webArgs.query : '',
+                  results: [],
+                  errorKind: null,
+                  state: 'started' as const,
+                }
+              : {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  url: typeof webArgs.url === 'string' ? webArgs.url : '',
+                  finalUrl: null,
+                  errorKind: null,
+                  state: 'started' as const,
+                };
+            const startedValid = (
+              isSearchStart
+                ? WebSearchActivityDataSchema
+                : WebReadActivityDataSchema
+            ).safeParse(startedData);
+            if (startedValid.success)
+              void (await this.#publish(claim, {
+                version: 1,
+                runId: claim.runId,
+                type: isSearchStart ? 'data-web-search' : 'data-web-read',
+                id: operation.id,
+                data: startedValid.data,
+              } as RunStreamEvent));
+          }
           try {
             committed = await this.options.coordinator.commit(job, claim, {
               state: 'committed',
@@ -625,6 +673,53 @@ export class StepExecutor {
                               interpretation: persisted.interpretation,
                             },
                           },
+                        ];
+                    }
+                  }
+                }
+                if (
+                  (operation.toolName === 'web_search' ||
+                    operation.toolName === 'read_webpage') &&
+                  result.status === 'succeeded' &&
+                  result.result !== null &&
+                  typeof result.result === 'object' &&
+                  !Array.isArray(result.result) &&
+                  'activity' in result.result
+                ) {
+                  const activity = (result.result as Record<string, unknown>)
+                    .activity;
+                  if (activity !== null && typeof activity === 'object') {
+                    const isSearch = operation.toolName === 'web_search';
+                    const schema = isSearch
+                      ? WebSearchActivityDataSchema
+                      : WebReadActivityDataSchema;
+                    const parsed = schema.safeParse({
+                      operationId: operation.id,
+                      ...(activity as Record<string, unknown>),
+                    });
+                    if (parsed.success) {
+                      const { operationId: _operationId, ...payload } =
+                        parsed.data as Record<string, unknown> & {
+                          operationId: string;
+                        };
+                      void _operationId;
+                      const persisted = await persistMessageWebActivity(tx, {
+                        runId: claim.runId,
+                        operationId: operation.id,
+                        kind: isSearch ? 'web_search' : 'web_read',
+                        payload,
+                      });
+                      if (persisted)
+                        webActivityEvents = [
+                          {
+                            version: 1,
+                            runId: claim.runId,
+                            type: isSearch
+                              ? 'data-web-search'
+                              : 'data-web-read',
+                            id: operation.id,
+                            data: { operationId: operation.id, ...payload },
+                          } as RunStreamEvent,
                         ];
                     }
                   }
@@ -888,7 +983,11 @@ export class StepExecutor {
                 claim,
                 committedRun,
                 [operation.id],
-                [...searchActivityEvents, ...workflowAppliedEvents],
+                [
+                  ...searchActivityEvents,
+                  ...webActivityEvents,
+                  ...workflowAppliedEvents,
+                ],
               );
           }
           setRunSpanStatus(committed === 'committed' ? 'continued' : 'failed');
@@ -927,6 +1026,12 @@ export class StepExecutor {
               prompt: run.inputText,
               documentVersionIds: documentVersionInputs(run.resolvedConfig),
               workflowId: workflowInput(run.resolvedConfig),
+              // The snapshot profile's instructions are already composed for
+              // this run's effective capabilities (owner envelope ruling) —
+              // context providers that size history against the instruction
+              // cost must measure with the same text the assembly will use,
+              // or capability-less runs lose history budget they actually have.
+              instructions: profile.instructions,
             }),
             budget,
           });

@@ -132,6 +132,9 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       // generic text dummy is not a valid value in either table.
       message_citations: { status: "'unverified'" },
       message_search_activity: { scope_label: "'all_accessible'" },
+      // F11: kind is CHECK-fenced to the web_activity enum values and
+      // activity_seq must be positive; the generic dummies violate both.
+      message_web_activity: { kind: "'web_search'", activity_seq: '1' },
       // F9: seed the user-scope arm so strict personal privacy is still
       // owner-visible in the context probe. The generic parent-FK copy would
       // otherwise fill project_id and violate the XOR shape; created_by /

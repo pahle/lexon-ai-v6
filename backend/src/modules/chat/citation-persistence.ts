@@ -249,6 +249,42 @@ export async function verifyAndPersistMessageCitations(
 /** Persists the categorized retrieval activity receipt. F8/S5 explicitly
  * permits the searcher-visible query text because it belongs to the chat's own
  * audience; raw SQL and retrieved chunk content remain prohibited. */
+/** F11 S8: persists a web research activity receipt. The payload is the
+ * wire shape minus operationId — queries/URLs are conversation content here
+ * (adjudicated boundary) and never cross into observability. */
+export async function persistMessageWebActivity(
+  tx: TenantSession,
+  input: {
+    readonly runId: string;
+    readonly operationId: string;
+    readonly kind: 'web_search' | 'web_read';
+    readonly payload: Record<string, unknown>;
+  },
+): Promise<{ activitySeq: number } | null> {
+  const messageId = await assistantMessageId(tx, input.runId);
+  if (!messageId) return null;
+  const { client, ctx } = requireSession(tx);
+  const inserted = await client.query<{ activity_seq: number }>(
+    `INSERT INTO app.message_web_activity
+      (org_id,message_id,activity_seq,operation_id,kind,payload)
+     VALUES ($1,$2,
+       (SELECT COALESCE(max(activity_seq),0)+1 FROM app.message_web_activity
+        WHERE org_id=$1 AND message_id=$2),
+       $3,$4,$5::jsonb)
+     RETURNING activity_seq`,
+    [
+      ctx.orgId,
+      messageId,
+      input.operationId,
+      input.kind,
+      JSON.stringify(input.payload),
+    ],
+  );
+  if (inserted.rowCount !== 1)
+    throw new Error('Web activity persistence failed');
+  return { activitySeq: inserted.rows[0]!.activity_seq };
+}
+
 export async function persistMessageSearchActivity(
   tx: TenantSession,
   input: {

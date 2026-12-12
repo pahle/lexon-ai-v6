@@ -346,7 +346,9 @@ export class StreamHub {
         if (
           part.type === 'data-citation' ||
           part.type === 'data-search-activity' ||
-          part.type === 'data-workflow-applied'
+          part.type === 'data-workflow-applied' ||
+          part.type === 'data-web-search' ||
+          part.type === 'data-web-read'
         ) {
           const dataFrame = {
             version: 1 as const,
@@ -369,7 +371,8 @@ export class StreamHub {
             // dropping the typed part or exceeding §9's frame bound.
             const reduced = { ...(part.data as Record<string, unknown>) };
             if (part.type === 'data-citation') reduced.anchor = null;
-            else reduced.coverage = null;
+            else if (part.type === 'data-search-activity')
+              reduced.coverage = null;
             frame = ChatSnapshotFrameSchema.parse({
               ...dataFrame,
               data: reduced,

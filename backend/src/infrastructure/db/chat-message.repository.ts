@@ -23,6 +23,7 @@ export interface ChatMessageRecord {
   readonly operations: readonly unknown[];
   readonly citations: readonly unknown[];
   readonly searchActivity: readonly unknown[];
+  readonly webActivity: readonly unknown[];
   readonly workflowApplied: readonly unknown[];
   readonly createdAt: Date;
 }
@@ -63,6 +64,7 @@ interface TreeRow {
   operations: unknown[] | null;
   citations: unknown[] | null;
   search_activity: unknown[] | null;
+  web_activity: unknown[] | null;
   workflow_applied: unknown[] | null;
   created_at: Date;
 }
@@ -87,6 +89,7 @@ export const TREE_SELECTED_COLUMNS = [
   'operations',
   'citations',
   'search_activity',
+  'web_activity',
   'created_at',
   'viewed_leaf_id',
 ] as const;
@@ -112,6 +115,7 @@ export function treeSql(
     COALESCE(ops.operations,'[]'::jsonb) AS operations,
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
     COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity,
+    COALESCE(web_activity.web_activity,'[]'::jsonb) AS web_activity,
     COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
@@ -199,6 +203,17 @@ export function treeSql(
     FROM app.message_search_activity msa
     WHERE msa.org_id=m.org_id AND msa.message_id=m.id
   ) search_activity ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'kind',mwa.kind,
+        'payload',mwa.payload,
+        'operationId',mwa.operation_id
+      ) ORDER BY mwa.activity_seq
+    ) AS web_activity
+    FROM app.message_web_activity mwa
+    WHERE mwa.org_id=m.org_id AND mwa.message_id=m.id
+  ) web_activity ON true
   LEFT JOIN LATERAL (
     SELECT jsonb_agg(
       jsonb_build_object(
@@ -463,6 +478,7 @@ export class ChatMessageRepository {
         operations: row.operations ?? [],
         citations: row.citations ?? [],
         searchActivity: row.search_activity ?? [],
+        webActivity: row.web_activity ?? [],
         workflowApplied: row.workflow_applied ?? [],
         createdAt: row.created_at,
       })),

@@ -3,7 +3,7 @@ import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 
 describe('citation marker instructions', () => {
   it('teaches the strict citation marker syntax, composite chunk reference, escaping, and few-shot example', () => {
-    expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v6');
+    expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v7');
     expect(CHAT_INSTRUCTIONS.text).toContain(
       '〔cite c="<document-version-uuid>:<chunk-index>" q="<verbatim quote>"〕',
     );

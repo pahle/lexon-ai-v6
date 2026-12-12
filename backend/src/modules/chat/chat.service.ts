@@ -21,6 +21,8 @@ import {
   ChatOperationSnapshotSchema,
   ChatPageSchema,
   ChatSearchActivityDataSchema,
+  WebSearchActivityDataSchema,
+  WebReadActivityDataSchema,
 } from '@lexon/contracts';
 import type { RunStreamEvent } from '@lexon/contracts';
 import { RunStatusSchema } from '@lexon/contracts';
@@ -784,6 +786,28 @@ export class ChatService {
               searchActivity: z
                 .array(ChatSearchActivityDataSchema)
                 .parse(message.searchActivity ?? []),
+              // Rows persist as {kind, payload, operationId}; hydration
+              // reconstructs the exact wire shape the stream carried so
+              // reloads render identically (spec S8).
+              webActivity: z
+                .array(
+                  z.union([
+                    WebSearchActivityDataSchema,
+                    WebReadActivityDataSchema,
+                  ]),
+                )
+                .parse(
+                  (message.webActivity ?? []).map((row) => {
+                    const record = row as {
+                      operationId: string;
+                      payload: Record<string, unknown>;
+                    };
+                    return {
+                      operationId: record.operationId,
+                      ...record.payload,
+                    };
+                  }),
+                ),
               workflowApplied: z
                 .array(ChatWorkflowAppliedDataSchema)
                 .parse(message.workflowApplied ?? []),
