@@ -33,7 +33,7 @@ export const usageAuditApi = {
       body: JSON.stringify({ monthlyCreditLimit }),
     }),
   personalAudit: (query = '') =>
-    call(`/me/audit${query}`, contracts.AuditEventPageSchema),
+    call(`/audit/me${query}`, contracts.AuditEventPageSchema),
   organizationAudit: (organizationId: string, query = '') =>
     call(
       `/organizations/${enc(organizationId)}/audit${query}`,
@@ -48,9 +48,9 @@ export const usageAuditApi = {
     scope: 'personal' | 'organization';
     filters?: Record<string, unknown>;
   }) =>
-    call('/audit-exports', contracts.AuditExportJobSchema, {
+    call('/audit/exports', contracts.AuditExportJobSchema, {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  exports: () => call('/audit-exports', contracts.AuditExportJobPageSchema),
+  exports: () => call('/audit/exports', contracts.AuditExportJobPageSchema),
 };

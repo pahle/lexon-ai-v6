@@ -111,7 +111,7 @@ function ExportPanel({
               {job.status === 'completed' ? (
                 <a
                   className="text-primary underline"
-                  href={`/api/audit-exports/${job.exportId}/download`}
+                  href={`/api/audit/exports/${job.exportId}/download`}
                 >
                   Download CSV
                 </a>

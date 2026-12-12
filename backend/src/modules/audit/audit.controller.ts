@@ -20,7 +20,7 @@ export class AuditController {
     private readonly exports: AuditExportService,
   ) {}
 
-  @Get('me/audit')
+  @Get('audit/me')
   @AccountRoute()
   personal(@Query() query: Record<string, unknown>) {
     return this.reads.personal(currentVerifiedIdentity(), auditQuery(query));
@@ -57,7 +57,7 @@ export class AuditController {
     );
   }
 
-  @Post('audit-exports')
+  @Post('audit/exports')
   @AccountRoute()
   requestExport(@Body() input: unknown) {
     return this.exports.request(
@@ -66,13 +66,13 @@ export class AuditController {
     );
   }
 
-  @Get('audit-exports')
+  @Get('audit/exports')
   @AccountRoute()
   listExports() {
     return this.exports.list(currentVerifiedIdentity());
   }
 
-  @Get('audit-exports/:exportId/download')
+  @Get('audit/exports/:exportId/download')
   @AccountRoute()
   async download(
     @Param('exportId') exportId: string,
