@@ -77,6 +77,13 @@ export function WebReadActivityRow({
               Couldn’t read{' '}
               <strong className="text-foreground font-medium">{host}</strong>
             </>
+          ) : activity.title ? (
+            <>
+              Read {host} —{' '}
+              <strong className="text-foreground font-medium">
+                {activity.title}
+              </strong>
+            </>
           ) : (
             <>
               Read{' '}
@@ -89,6 +96,9 @@ export function WebReadActivityRow({
       {expanded ? (
         <div data-web-read-detail className="flex flex-col gap-2">
           <ActivitySection title="Page">
+            {activity.title ? (
+              <Field label="Title" value={activity.title} />
+            ) : null}
             <Field
               label="Host"
               value={

@@ -154,6 +154,7 @@ export function createReadWebpageTool(deps: WebToolsDeps): ReadToolDefinition {
               v: 1,
               url: parsed.url,
               finalUrl: null,
+              title: null,
               errorKind: outcome.kind,
               state: 'error',
             },
@@ -161,6 +162,7 @@ export function createReadWebpageTool(deps: WebToolsDeps): ReadToolDefinition {
         cached = {
           text: outcome.page.text,
           finalUrl: outcome.page.finalUrl,
+          title: outcome.page.title,
           fetchedAt: Date.now(),
         };
         store.cachePage(context.runId, parsed.url, cached);
@@ -183,6 +185,7 @@ export function createReadWebpageTool(deps: WebToolsDeps): ReadToolDefinition {
           v: 1,
           url: parsed.url,
           finalUrl: cached.finalUrl,
+          title: cached.title,
           errorKind: null,
           state: 'done',
         },

@@ -183,6 +183,50 @@ describe('read_webpage tool', () => {
     await t2.execute({ url: 'https://a.example/cached', offset: 0 }, ctx);
     expect(calls).toBe(1);
   });
+  it('carries the extracted page title in the done activity, cached across pagination', async () => {
+    const store = new WebRunStateStore();
+    store.allow('run-1', 'https://a.example/titled');
+    const titled = readerDeps();
+    titled.transport = async () => ({
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      stream: (async function* () {
+        yield new TextEncoder().encode(
+          '<html><head><title>PP 71/2019 — text as promulgated</title></head><body>x</body></html>',
+        );
+      })(),
+    });
+    const t = createReadWebpageTool(
+      depsWith({ store, reader: titled as never }),
+    );
+    const first = (await t.execute(
+      { url: 'https://a.example/titled' },
+      ctx,
+    )) as {
+      status: string;
+      activity: { title: string | null };
+    };
+    expect(first.status).toBe('ok');
+    expect(first.activity.title).toBe('PP 71/2019 — text as promulgated');
+    // paginated re-read serves the cache — title persists without a refetch
+    const second = (await t.execute(
+      { url: 'https://a.example/titled', offset: 100 },
+      ctx,
+    )) as { status: string; activity: { title: string | null } };
+    expect(second.status).toBe('ok');
+    expect(second.activity.title).toBe('PP 71/2019 — text as promulgated');
+  });
+  it('carries a null title in the done activity when the page has none', async () => {
+    const store = new WebRunStateStore();
+    store.allow('run-1', 'https://a.example/1');
+    const t = createReadWebpageTool(depsWith({ store, reader: readerDeps() }));
+    const result = (await t.execute({ url: 'https://a.example/1' }, ctx)) as {
+      status: string;
+      activity: { title: string | null };
+    };
+    expect(result.status).toBe('ok');
+    expect(result.activity.title).toBe(null);
+  });
   it('seed scan pre-allowlists user-given URLs', async () => {
     const store = new WebRunStateStore();
     const t = createReadWebpageTool(
