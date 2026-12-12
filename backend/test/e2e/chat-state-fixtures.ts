@@ -346,6 +346,11 @@ export function chatTree(state: string): ChatDetail {
     return ChatDetailSchema.parse({
       id: chatId,
       title: 'Currency of PP 71/2019',
+      // The approved r25 prototype renders every web state inside the
+      // PT Sinar Abadi matter — the shell header carries the matter chip,
+      // so the fixture tree binds the chat the same way production does.
+      projectId: memoryMatterId,
+      projectName: 'PT Sinar Abadi — wanprestasi',
       messages: [
         { ...userMessage(), text: webUser },
         {
