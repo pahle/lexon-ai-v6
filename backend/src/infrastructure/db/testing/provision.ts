@@ -909,10 +909,169 @@ export async function revertQuickActions0089ForUpgradeTest(
   }
 }
 
+async function migrationWhen(client: Client, tag: string): Promise<number> {
+  const journal = JSON.parse(
+    await readFile(
+      new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { entries: Array<{ tag: string; when: number }> };
+  const migration = journal.entries.find((entry) => entry.tag === tag);
+  if (!migration) throw new Error(`Migration ${tag} journal entry missing`);
+  return migration.when;
+}
+
+async function removeMigrationRow(client: Client, tag: string): Promise<void> {
+  const removed = await client.query(
+    'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+    [await migrationWhen(client, tag)],
+  );
+  if ((removed.rowCount ?? 0) !== 1)
+    throw new Error(`Expected to remove the ${tag} migration journal row`);
+}
+
+/** Test-only newest-first inverse for the F17 migration block. The inverse is
+ * deliberately explicit: replay is the authoritative forward migration, while
+ * upgrade tests need the journal tip and dependent validator names restored
+ * exactly before older migration replay can be proved. */
+export async function revertUsageReconciliation0101ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertUsageQuotas0102ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.usage_reconciliation_candidates(timestamptz,integer);
+      DROP FUNCTION IF EXISTS ops.usage_reconciliation_claim(timestamptz,integer,timestamptz);
+      DROP FUNCTION IF EXISTS ops.usage_reconciliation_apply(uuid,uuid,uuid,text,integer,integer,integer,integer,text);
+      DROP FUNCTION IF EXISTS ops.usage_reconciliation_mark_failure(uuid,uuid,uuid,text,timestamptz);
+      DROP POLICY IF EXISTS usage_reconciliation_service_lane ON app.usage_events;
+      DROP POLICY IF EXISTS usage_reconciliation_update_service_lane ON app.usage_events;
+      DROP INDEX IF EXISTS app.usage_events_reconciliation_candidates;
+      ALTER TABLE app.usage_events
+        DROP CONSTRAINT IF EXISTS usage_events_reconciliation_attempts_check,
+        DROP CONSTRAINT IF EXISTS usage_events_reconciliation_error_code_check,
+        DROP COLUMN IF EXISTS reconciled_at,
+        DROP COLUMN IF EXISTS reconciliation_attempts,
+        DROP COLUMN IF EXISTS reconciliation_error_code,
+        DROP COLUMN IF EXISTS reconciliation_next_attempt_at;
+    `);
+    await removeMigrationRow(client, '0101_usage_reconciliation');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertUsageQuotas0102ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertAuditReadModel0103ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.organization_usage_quotas');
+    await removeMigrationRow(client, '0102_usage_quotas');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertAuditReadModel0103ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertAuditExports0104ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP TRIGGER IF EXISTS lexon_deny_audit_update ON ops.audit_events;
+      DROP TRIGGER IF EXISTS lexon_deny_audit_delete ON ops.audit_events;
+      DROP TRIGGER IF EXISTS lexon_deny_audit_truncate ON ops.audit_events;
+      DROP FUNCTION IF EXISTS auth.lexon_deny_audit_mutation();
+      DROP FUNCTION IF EXISTS ops.lexon_audit_actor_search(uuid,uuid,text,integer);
+      DROP POLICY IF EXISTS audit_actor_subject_select ON ops.audit_events;
+      DROP POLICY IF EXISTS audit_insert_trusted_writer ON ops.audit_events;
+      DROP POLICY IF EXISTS audit_migration_service_select ON ops.audit_events;
+      DROP INDEX IF EXISTS ops.audit_events_org_time;
+      DROP INDEX IF EXISTS ops.audit_events_org_type_time;
+      DROP INDEX IF EXISTS ops.audit_events_actor_time;
+      DROP INDEX IF EXISTS ops.audit_events_subject_time;
+      ALTER TABLE ops.audit_events NO FORCE ROW LEVEL SECURITY;
+      ALTER TABLE ops.audit_events DISABLE ROW LEVEL SECURITY;
+      REVOKE SELECT ON ops.audit_events FROM lexon_app;
+    `);
+    await removeMigrationRow(client, '0103_audit_read_model');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertAuditExports0104ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertF17AuditTaxonomy0105ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.audit_export_claim_next(timestamptz);
+      DROP FUNCTION IF EXISTS ops.audit_expired_exports(timestamptz);
+      DROP TABLE IF EXISTS app.audit_export_jobs;
+    `);
+    await removeMigrationRow(client, '0104_audit_exports');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertF17AuditTaxonomy0105ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0105(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await removeMigrationRow(client, '0105_f17_audit_taxonomy');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertWorkflowsAudit0090ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0090 is the chain head — nothing newer exists to rewind first.
+  // F17 owns the newer 0101-0105 block — rewind it newest-first so replay
+  // re-applies the whole migration chain in order.
+  await revertUsageReconciliation0101ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

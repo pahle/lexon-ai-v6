@@ -41,6 +41,9 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   workflows: 'service',
   'workflows/:id/shares': 'service',
   'quick-actions': 'service',
+  audit: 'identity',
+  'organizations/:organizationId/audit': 'identity',
+  'organizations/active/usage': 'identity',
 };
 
 // The backend tsconfig does not include vite/client types; vitest still
@@ -128,6 +131,7 @@ describe('routeFamily', () => {
       '/api/invitations',
       '/api/platform',
       '/api/auth',
+      '/api/audit',
     ]);
     for (const prefix of IDENTITY_PREFIXES)
       expect(routeFamily(prefix)).toBe('identity');

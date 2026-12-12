@@ -17,6 +17,7 @@ import { createAiFixture } from '../../src/infrastructure/db/testing/ai-fixture.
 import { ChatTitleService } from '../../src/modules/chat/chat-title.service.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
 import { StepExecutor } from '../../src/modules/chat/index.js';
+import { UsageOpsWorker } from '../../src/modules/usage/usage-ops.worker.js';
 
 test('API and dispatcher register no processors; standby is ready and lock loss is unready', async ({
   services,
@@ -156,6 +157,7 @@ test('AI worker boots without storage or provider secrets and closes its process
     expect(app.get(ChatTitleService)).toBeInstanceOf(ChatTitleService);
     expect(app.get(RunService)).toBeInstanceOf(RunService);
     expect(app.get(StepExecutor)).toBeInstanceOf(StepExecutor);
+    expect(app.get(UsageOpsWorker)).toBeInstanceOf(UsageOpsWorker);
     expect('getHttpServer' in app).toBe(false);
     await expect
       .poll(

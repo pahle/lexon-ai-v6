@@ -1,4 +1,5 @@
 import { IdentityError } from '../identity-access/index.js';
+import { OrgQuotaExceededError } from '../usage/index.js';
 import { z } from 'zod';
 import {
   Catch,
@@ -140,7 +141,14 @@ export class SafeErrorFilter implements ExceptionFilter {
       code: 'INTERNAL_ERROR',
       message: 'Internal server error',
     };
-    if (error instanceof IdentityError) {
+    if (error instanceof OrgQuotaExceededError) {
+      status = 429;
+      detail = {
+        code: 'org_quota_exceeded',
+        message:
+          'Organization monthly credit limit reached. Raise the budget in Organization → Usage or contact an organization admin.',
+      };
+    } else if (error instanceof IdentityError) {
       status = error.status;
       detail = {
         code: error.code,

@@ -22,6 +22,20 @@ vi.mock('next/navigation', () => ({
 vi.mock('../src/lib/chat-title-invalidation.js', () => ({
   subscribeToChatInvalidations: vi.fn(() => vi.fn()),
 }));
+vi.mock('../src/lib/usage-audit-api', () => ({
+  usageAuditApi: {
+    usage: vi.fn(async () => ({
+      version: 1,
+      orgId: '00000000-0000-4000-8000-000000000002',
+      periodStart: '2026-12-01T00:00:00.000Z',
+      usedCredits: '0',
+      monthlyCreditLimit: null,
+      ratioBasisPoints: null,
+      thresholdState: 'unlimited',
+      canManage: false,
+    })),
+  },
+}));
 vi.mock('../src/components/shell/workspace-provider.js', () => ({
   useWorkspace: () => workspace,
 }));

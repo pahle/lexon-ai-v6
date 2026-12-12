@@ -108,17 +108,19 @@ test('audit table and function preserve narrow append-only runtime grants', asyn
         metadata: { error: 'secret-sentinel' },
       }),
     ).rejects.toMatchObject({ code: '23514' });
-    for (const role of ['app', 'auth'] as const) {
-      for (const operation of [
-        'SELECT',
-        'UPDATE',
-        'DELETE',
-        'TRUNCATE',
-      ] as const)
-        await expect(inspect.forbidden(role, operation)).rejects.toMatchObject({
-          code: '42501',
-        });
-    }
+    // F17 intentionally grants SELECT to the application role for the
+    // audited read model; FORCE RLS makes the unscoped probe return zero rows
+    // rather than leaking them. The auth role still has no read grant, and
+    // neither runtime role can mutate or truncate the append-only table.
+    await expect(inspect.forbidden('app', 'SELECT')).resolves.toBeUndefined();
+    for (const operation of ['UPDATE', 'DELETE', 'TRUNCATE'] as const)
+      await expect(inspect.forbidden('app', operation)).rejects.toMatchObject({
+        code: '42501',
+      });
+    for (const operation of ['SELECT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const)
+      await expect(inspect.forbidden('auth', operation)).rejects.toMatchObject({
+        code: '42501',
+      });
     await expect(inspect.forbidden('auth', 'INSERT')).rejects.toMatchObject({
       code: '42501',
     });

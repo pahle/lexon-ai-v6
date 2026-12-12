@@ -11,6 +11,7 @@ import {
 } from '../infrastructure/db/index.js';
 import {
   MODEL_GATEWAY,
+  OpenRouterGenerationClient,
   type ModelGateway,
 } from '../infrastructure/ai/index.js';
 import { CancelSignals, RunStreams } from '../infrastructure/queue/index.js';
@@ -21,7 +22,11 @@ import {
   StepExecutor,
 } from '../modules/chat/index.js';
 import { RunAuthorizationService } from '../modules/identity-access/index.js';
-import { AttemptService } from '../modules/usage/index.js';
+import {
+  AttemptService,
+  UsageOpsWorker,
+  UsageReconciliationService,
+} from '../modules/usage/index.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
@@ -34,6 +39,25 @@ export function aiWorkerProviders(
   config: Extract<RuntimeConfig, { runtime: 'ai-worker' }>,
 ): Provider[] {
   return [
+    {
+      provide: UsageReconciliationService,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) =>
+        new UsageReconciliationService(
+          db,
+          config.ai.openRouterApiKey
+            ? new OpenRouterGenerationClient(config.ai.openRouterApiKey)
+            : null,
+        ),
+    },
+    {
+      provide: UsageOpsWorker,
+      inject: [UsageReconciliationService, PinoLogger],
+      useFactory: (
+        reconciliation: UsageReconciliationService,
+        logger: PinoLogger,
+      ) => new UsageOpsWorker(reconciliation, logger),
+    },
     chatRunServiceProvider(config),
     {
       provide: ChatTitleService,
