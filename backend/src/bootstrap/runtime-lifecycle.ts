@@ -31,6 +31,7 @@ import {
 import { DocumentProcessor } from '../modules/documents/pipeline/document-processor.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
+import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
@@ -62,6 +63,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly ocrProcessor?: OcrProcessor,
     private readonly previewProcessor?: PreviewProcessor,
     private readonly ocrBackfill?: DocumentOcrBackfillService,
+    private readonly auditExportWorker?: AuditExportWorker,
   ) {}
   async onModuleInit(): Promise<void> {
     try {

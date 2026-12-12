@@ -273,7 +273,7 @@ export class ChatService {
             text: input.text,
             effort: input.effort,
           });
-          const { runId } = await this.runService.startWithin(tx, actor, {
+          const started = await this.runService.startWithin(tx, actor, {
             // F6 §9: project-bound chats run the project-chat profile so the
             // project context provider is selected. The chat row is already
             // bound, so the capability gate resolves project standing from it.
@@ -286,6 +286,7 @@ export class ChatService {
               : {}),
             ...(input.workflowId ? { workflowId: input.workflowId } : {}),
           });
+          const runId = started.runId;
           await this.chats.associateAnswer(tx, input.chatId, runId);
           await this.messages.insertAssistant(tx, {
             chatId: input.chatId,
@@ -335,6 +336,9 @@ export class ChatService {
             userMessageId: input.userMessageId,
             assistantMessageId: runId,
             runId,
+            ...(started.quotaAdmission
+              ? { quotaAdmission: started.quotaAdmission }
+              : {}),
           };
         } catch (error) {
           if (
@@ -415,7 +419,7 @@ export class ChatService {
                 text: input.text,
                 effort: input.effort,
               });
-              const { runId } = await this.runService.startWithin(tx, actor, {
+              const started = await this.runService.startWithin(tx, actor, {
                 // F6 §9: project-bound chats run the project-chat profile so
                 // the project context provider is selected by contextBudgets
                 // alone.
@@ -428,6 +432,7 @@ export class ChatService {
                   : {}),
                 ...(input.workflowId ? { workflowId: input.workflowId } : {}),
               });
+              const runId = started.runId;
               await this.chats.associateAnswer(tx, chatId, runId);
               await this.messages.insertAssistant(tx, {
                 chatId,
@@ -461,6 +466,9 @@ export class ChatService {
                   userMessageId: input.userMessageId,
                   assistantMessageId: runId,
                   runId,
+                  ...(started.quotaAdmission
+                    ? { quotaAdmission: started.quotaAdmission }
+                    : {}),
                 },
                 superseded,
               };

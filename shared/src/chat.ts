@@ -9,6 +9,7 @@ import {
   RunStatusSchema,
 } from './ai-run.js';
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
+import { QuotaAdmissionSchema } from './usage-audit.js';
 // The operation summary schema lives beside the run stream events that carry
 // it (ai-run.ts); re-export so both import paths keep working.
 export { ChatOperationSnapshotSchema };
@@ -84,6 +85,7 @@ export const ChatMutationResultSchema = z.strictObject({
   userMessageId: uuid,
   assistantMessageId: uuid,
   runId: uuid,
+  quotaAdmission: QuotaAdmissionSchema.optional(),
 });
 export type ChatMutationResult = z.infer<typeof ChatMutationResultSchema>;
 

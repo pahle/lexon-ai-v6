@@ -104,7 +104,10 @@ const OPS_INVENTORY: ReadonlyArray<{
       { name: 'outcome', type: 'text' },
       { name: 'type', type: 'text' },
     ],
-    privileges: ['INSERT'],
+    // F17 deliberately grants SELECT after enabling forced RLS and the
+    // owner/admin/actor-subject read policies in 0103; INSERT remains the
+    // only write privilege and UPDATE/DELETE stay denied.
+    privileges: ['INSERT', 'SELECT'],
   },
   {
     relname: 'deletion_ledger',
