@@ -64,6 +64,7 @@ export class ChatDeletionRepository {
     tx: TenantSession,
     chatId: string,
     graceMs: number,
+    runStreamPrefix?: string,
   ): Promise<boolean> {
     if (
       !uuid.safeParse(chatId).success ||
@@ -101,10 +102,23 @@ export class ChatDeletionRepository {
       basis: 'chat_delete',
       idempotencyKey: `chat_delete:chat:${chatId}`,
     });
+    const streamKeys = runStreamPrefix
+      ? runIds.map(
+          (runId) => `${runStreamPrefix}:{run-streams}:${runId}:events`,
+        )
+      : [];
+    const cacheKeys = runStreamPrefix
+      ? runIds.flatMap((runId) => [
+          `${runStreamPrefix}:{run-streams}:${runId}:guard`,
+          `${runStreamPrefix}:{run-streams}:${runId}:generation`,
+        ])
+      : [];
     await appendLifecycleLedgerV2(tx, {
       resourceType: 'chat',
       resourceId: chatId,
       basis: 'chat_delete',
+      streamKeys,
+      cacheKeys,
     });
     await client.query('SELECT ops.ai_chat_begin_delete_cancel($1,$2,$3)', [
       ctx.orgId,

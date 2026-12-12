@@ -53,9 +53,9 @@ test('chat deletion admission writes exactly one schemaVersion-2 ledger row whil
     const repository = new ChatDeletionRepository();
     const ctx = { orgId: scenario.orgId, userId: scenario.users.owner };
     await database.withTenant(ctx, async (tx) => {
-      expect(await repository.request(tx, scenario.projectChatId, 60_000)).toBe(
-        true,
-      );
+      expect(
+        await repository.request(tx, scenario.projectChatId, 60_000, 'test'),
+      ).toBe(true);
     });
     await database.withTenant(ctx, async (tx) => {
       expect(await repository.request(tx, scenario.projectChatId, 60_000)).toBe(
@@ -78,8 +78,13 @@ test('chat deletion admission writes exactly one schemaVersion-2 ledger row whil
       ledger_count: 1,
     });
     expect(rows.rows[0]?.object_keys).toEqual([]);
-    expect(rows.rows[0]?.stream_keys).toEqual([]);
-    expect(rows.rows[0]?.cache_keys).toEqual([]);
+    expect(rows.rows[0]?.stream_keys).toEqual([
+      `test:{run-streams}:${scenario.runId}:events`,
+    ]);
+    expect(rows.rows[0]?.cache_keys).toEqual([
+      `test:{run-streams}:${scenario.runId}:guard`,
+      `test:{run-streams}:${scenario.runId}:generation`,
+    ]);
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();
