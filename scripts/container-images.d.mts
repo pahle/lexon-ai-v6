@@ -10,7 +10,10 @@ export function readContainerImages(
     | 'mailpit'
     | 'caddy'
     | 'k6'
-    | 'clamav',
+    | 'clamav'
+    | 'otelCollector'
+    | 'sentryRelay'
+    | 'rclone',
     string
   >
 >;

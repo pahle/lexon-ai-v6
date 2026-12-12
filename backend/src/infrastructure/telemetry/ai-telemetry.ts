@@ -1,10 +1,8 @@
 import {
-  context,
   SpanStatusCode,
   trace,
   type Span,
   type SpanContext,
-  type TextMapPropagator,
   type Tracer,
 } from '@opentelemetry/api';
 import { RunErrorCodeSchema } from '@lexon/contracts';
@@ -127,43 +125,27 @@ function safeSpanPort(span: Span): SafeAiSpan {
   };
 }
 
+// Backward-compatible wrapper: the original AI-only call shape now boots
+// the full runtime telemetry (spans + operational metrics). Existing
+// callers pass only collectorUrl/serviceName and get the documented metric
+// export default; the span sanitization contract is unchanged because the
+// same SafeSpanExporter chain backs both paths.
 export async function startAiTelemetry(options: {
   readonly collectorUrl?: string;
   readonly serviceName: string;
+  readonly metricExportIntervalMs?: number;
 }): Promise<{ close(): Promise<void> }> {
-  if (!options.collectorUrl) return { close: async () => undefined };
-  const collector = new URL(options.collectorUrl);
-  if (!['http:', 'https:'].includes(collector.protocol))
-    throw new Error('Invalid telemetry collector URL');
-
-  const [{ NodeSDK }, { OTLPTraceExporter }] = await Promise.all([
-    import('@opentelemetry/sdk-node'),
-    import('@opentelemetry/exporter-trace-otlp-http'),
-  ]);
-  const exporter = new SafeSpanExporter(
-    new OTLPTraceExporter({ url: collector.toString() }),
-    options.serviceName,
-  );
-  const sdk = new NodeSDK({
-    autoDetectResources: false,
+  const { startRuntimeTelemetry } = await import('./runtime-telemetry.js');
+  return startRuntimeTelemetry({
+    ...(options.collectorUrl ? { collectorUrl: options.collectorUrl } : {}),
     serviceName: options.serviceName,
-    traceExporter: exporter,
-    logRecordProcessors: [],
-    metricReaders: [],
-    instrumentations: [],
-    textMapPropagator: noPropagation,
+    ...(options.metricExportIntervalMs !== undefined
+      ? { metricExportIntervalMs: options.metricExportIntervalMs }
+      : {}),
   });
-  sdk.start();
-  return { close: () => sdk.shutdown() };
 }
 
-const noPropagation: TextMapPropagator = {
-  inject() {},
-  extract: () => context.active(),
-  fields: () => [],
-};
-
-class SafeSpanExporter {
+export class SafeSpanExporter {
   constructor(
     private readonly exporter: import('@opentelemetry/sdk-trace-base').SpanExporter,
     private readonly serviceName: string,

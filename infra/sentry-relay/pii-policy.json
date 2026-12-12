@@ -1,0 +1,101 @@
+{
+  "datascrubbingSettings": {
+    "scrubData": true,
+    "scrubDefaults": true,
+    "scrubIpAddresses": true,
+    "sensitiveFields": [
+      "prompt",
+      "documentText",
+      "documentContent",
+      "chunk",
+      "chunks",
+      "content",
+      "authorization",
+      "cookie",
+      "password",
+      "token",
+      "secret",
+      "apiKey",
+      "kek",
+      "dek",
+      "email"
+    ]
+  },
+  "piiConfig": {
+    "rules": {
+      "strip_bearer_tokens": {
+        "type": "pattern",
+        "pattern": "Bearer\\s+[A-Za-z0-9._~+/=-]{8,}",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      },
+      "strip_jwts": {
+        "type": "pattern",
+        "pattern": "eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      },
+      "strip_emails": {
+        "type": "email",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      },
+      "strip_indonesian_nik": {
+        "type": "pattern",
+        "pattern": "\\b\\d{16}\\b",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      },
+      "strip_indonesian_npwp": {
+        "type": "pattern",
+        "pattern": "\\b\\d{2}\\.\\d{3}\\.\\d{3}\\.\\d-\\d{3}\\.\\d{3}\\b",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      },
+      "strip_k1_keys": {
+        "type": "pattern",
+        "pattern": "(?i)(prompt|documentText|documentContent|chunk|content)\\s*[:=]\\s*[^,}\\]]+",
+        "redaction": {
+          "method": "replace",
+          "text": "[Filtered]"
+        }
+      }
+    },
+    "applications": {
+      "$message": [
+        "strip_bearer_tokens",
+        "strip_jwts",
+        "strip_emails",
+        "strip_indonesian_nik",
+        "strip_indonesian_npwp",
+        "strip_k1_keys"
+      ],
+      "$string": [
+        "strip_bearer_tokens",
+        "strip_jwts",
+        "strip_emails",
+        "strip_indonesian_nik",
+        "strip_indonesian_npwp",
+        "strip_k1_keys"
+      ],
+      "$object": [
+        "strip_bearer_tokens",
+        "strip_jwts",
+        "strip_emails",
+        "strip_indonesian_nik",
+        "strip_indonesian_npwp",
+        "strip_k1_keys"
+      ]
+    }
+  }
+}

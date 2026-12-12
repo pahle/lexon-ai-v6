@@ -17,6 +17,9 @@ export async function composeEnvironment(input, directory) {
     CADDY_IMAGE: images.caddy,
     K6_IMAGE: images.k6,
     CLAMAV_IMAGE: images.clamav,
+    OTEL_COLLECTOR_IMAGE: images.otelCollector,
+    SENTRY_RELAY_IMAGE: images.sentryRelay,
+    RCLONE_IMAGE: images.rclone,
   };
   const hostPorts = [
     ['API_HOST_PORT', env.API_HOST_PORT ?? '3001'],

@@ -162,3 +162,8 @@ export {
   withAuthRetry,
   type AuthRetryOptions,
 } from './auth-retry.js';
+export {
+  exportDeletionLedger,
+  replayDeletionLedger,
+} from './deletion-ledger-replay.js';
+export { runDeletionLedgerCommand } from './deletion-ledger-command.js';

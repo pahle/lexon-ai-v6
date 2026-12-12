@@ -1,0 +1,10 @@
+# F20 task 6 (spec S7): managed-mode Relay. It is never exposed through
+# Caddy — the backend tunnel is the only path in, and upstream is the only
+# path out. Relay 26.x substitutes ${VAR} natively at load time.
+relay:
+  mode: managed
+  upstream: ${SENTRY_UPSTREAM_URL}
+  host: 0.0.0.0
+  port: 3000
+logging:
+  level: INFO

@@ -1,0 +1,14 @@
+# Narrow single-upstream backup egress proxy (F20 spec S4, approach A1).
+# postgres/pgbackrest and the rclone sync job reach the off-site S3 endpoint
+# exclusively through this proxy; the containers themselves have zero
+# arbitrary internet egress. TLS termination happens upstream — the proxy
+# speaks plain HTTP only inside the internal core network.
+{
+	admin off
+}
+
+:8080 {
+	reverse_proxy https://{$BACKUP_S3_UPSTREAM} {
+		header_up Host {upstream_hostport}
+	}
+}

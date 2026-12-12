@@ -63,7 +63,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/^config/container-images\\.env$/"],
       "matchStrings": [
-        "[A-Z0-9]+_IMAGE=(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "[A-Z0-9_]+_IMAGE=(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     }

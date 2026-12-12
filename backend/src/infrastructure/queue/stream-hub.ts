@@ -1,3 +1,4 @@
+import { getOperationalMetrics } from '../telemetry/index.js';
 import type {
   StreamEntry,
   StreamSubscription,
@@ -52,6 +53,14 @@ interface SnapshotFallback {
   readonly reload?: () => Promise<SnapshotFallback | undefined>;
 }
 
+function sseDelta(delta: 1 | -1) {
+  try {
+    getOperationalMetrics().recordSseConnectionDelta(delta);
+  } catch {
+    // Telemetry must never break streaming.
+  }
+}
+
 export class StreamHub {
   constructor(
     private readonly reader: SseStreamReader,
@@ -89,6 +98,10 @@ export class StreamHub {
     let queueBytes = 0;
     let writing = false;
     let closed = false;
+    // The SSE active-connection gauge must never drift negative: +1 is
+    // counted only while the subscription is live, and the idempotent
+    // close() decrements only when a +1 actually landed.
+    let counted = false;
     const heartbeat: { timer?: ReturnType<typeof setInterval> } = {};
     const resyncTimer: {
       timer: ReturnType<typeof setInterval> | undefined;
@@ -187,6 +200,10 @@ export class StreamHub {
     ): Promise<void> => {
       if (closed) return;
       closed = true;
+      if (counted) {
+        counted = false;
+        sseDelta(-1);
+      }
       recoveryEpoch++;
       buffered.length = 0;
       bufferedBytes = 0;
@@ -813,6 +830,12 @@ export class StreamHub {
     }
     if (snapshotOnly && fallback) {
       ensureResyncTimer();
+    }
+    // LEX-ARC-001 §7.1: one balanced +1 per established subscription; the
+    // idempotent close() above owns the matching -1 exactly once.
+    if (!closed) {
+      sseDelta(1);
+      counted = true;
     }
     if (closed || terminalSnapshotSent)
       return { close: async () => close(), revoke: async () => close() };

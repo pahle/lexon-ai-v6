@@ -19,5 +19,6 @@ export * from './library.js';
 export * from './memory.js';
 export * from './platform.js';
 export * from './calendar/index.js';
+export * from './deletion-ledger.js';
 export * from './workflows.js';
 export * from './builtin-workflows.js';

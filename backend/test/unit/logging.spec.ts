@@ -221,7 +221,7 @@ it('every OTel trace exporter in the backend is wrapped by the span sanitizer', 
     if (/new (NodeSDK|OTLPTraceExporter)\(/.test(await readFile(file, 'utf8')))
       users.push(file);
   expect(users.map((f) => f.split('backend/')[1])).toEqual([
-    'src/infrastructure/telemetry/ai-telemetry.ts',
+    'src/infrastructure/telemetry/runtime-telemetry.ts',
   ]);
   const source = await readFile(users[0]!, 'utf8');
   expect(source).toContain('new SafeSpanExporter(');

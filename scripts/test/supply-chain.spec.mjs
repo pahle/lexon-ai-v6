@@ -122,14 +122,14 @@ test('renovate pins and updates Docker digests, including the image manifest', (
   const manifest = read('config/container-images.env');
   const expected = manifest
     .split('\n')
-    .filter((line) => /^[A-Z0-9]+_IMAGE=/u.test(line))
+    .filter((line) => /^[A-Z0-9_]+_IMAGE=/u.test(line))
     .map((line) => {
       const [, image] = line.split('=');
       const [ref, digest] = image.split('@');
       const at = ref.lastIndexOf(':');
       return [ref.slice(0, at), ref.slice(at + 1), digest];
     });
-  assert.equal(expected.length, 9);
+  assert.equal(expected.length, 12);
   const managers = (renovate.customManagers ?? []).filter(
     (m) =>
       m.customType === 'regex' &&
