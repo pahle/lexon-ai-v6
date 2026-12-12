@@ -115,6 +115,12 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       project_members: { role: "'editor'" },
       project_denies: { user_id: 'gen_random_uuid()' },
       usage_events: { outcome: "'reserved'" },
+      organization_usage_quotas: { monthly_credit_limit: 'NULL' },
+      audit_export_jobs: {
+        scope: "'personal'",
+        status: "'queued'",
+        filter_snapshot: "'{}'::jsonb",
+      },
       // F7: sha256 is CHECKed to exactly 32 bytes (the bytea dummy is one),
       // media_type to the PDF/DOCX enum, and the tsvector has no DEFAULT.
       document_versions: {

@@ -5,6 +5,7 @@ import { UuidSchema } from '@lexon/contracts';
 import {
   AccountRoute,
   currentVerifiedIdentity,
+  IdentityError,
 } from '../identity-access/index.js';
 import { AuditReadService } from './audit-read.service.js';
 import { AuditExportService } from './audit-export.service.js';
@@ -39,7 +40,7 @@ export class OrganizationAuditController {
   ) {
     const parsedLimit = limit ? Number(limit) : 20;
     if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 50)
-      throw new Error('Invalid actor search limit');
+      throw new IdentityError('VALIDATION_ERROR', 400);
     return this.reads.actors(
       currentVerifiedIdentity(),
       UuidSchema.parse(organizationId),

@@ -12,5 +12,7 @@ ALTER TABLE app.organization_usage_quotas FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_boundary ON app.organization_usage_quotas FOR ALL TO lexon_app
   USING (org_id = NULLIF(current_setting('app.org_id', true), '')::uuid)
   WITH CHECK (org_id = NULLIF(current_setting('app.org_id', true), '')::uuid);
+CREATE POLICY organization_usage_quota_service_lane ON app.organization_usage_quotas FOR ALL TO lexon_migrator
+  USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON app.organization_usage_quotas TO lexon_app;
 REVOKE DELETE, TRUNCATE ON app.organization_usage_quotas FROM lexon_app;

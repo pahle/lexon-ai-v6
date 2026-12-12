@@ -234,6 +234,7 @@ export class ApiRootModule {
         ...(auth?.port
           ? [
               AuditController,
+              OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,
               OrgMembersController,
