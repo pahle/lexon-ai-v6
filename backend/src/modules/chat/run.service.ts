@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { composeInstructionsForCapabilities } from './chat-instructions.js';
 import { BUILTIN_WORKFLOWS } from '@lexon/contracts';
 import type { AiConfig } from '../../config/ai-config.js';
 import type { ModelAllowlistSchema } from '../../infrastructure/ai/index.js';
@@ -194,6 +195,19 @@ export class RunService {
         ));
       if (available) effectiveCapabilities.push(capability);
     }
+    // F11 envelope ruling (owner, option b): compose the chat instructions
+    // for the run's EFFECTIVE capabilities before snapshotting — the web
+    // section ships only when webresearch.read survived the feature gate, so
+    // capability-less runs never pay its cost. Both variants share the v7
+    // contract revision; the snapshot keeps the run self-consistent even if
+    // availability flips mid-run.
+    const composedInstructions = composeInstructionsForCapabilities(
+      profile.instructions,
+      effectiveCapabilities,
+    );
+    const profileForRun = composedInstructions
+      ? { ...profile, instructions: composedInstructions }
+      : profile;
     const decision = await this.authorization.authorize(
       tx,
       actorFacts,
@@ -217,7 +231,7 @@ export class RunService {
       profileId: profile.id,
       profileVersion: profile.version,
       resolvedConfig: {
-        profileSnapshot: snapshotProfile(profile),
+        profileSnapshot: snapshotProfile(profileForRun),
         provider: route.provider,
         region: route.region,
         zeroDataRetention: route.zeroDataRetention,
@@ -227,10 +241,10 @@ export class RunService {
         maxOutputTokens: outputBudgetTokens,
         tokenBudget,
         ...(effort ? { resolvedEffort: effort } : {}),
-        ...(profile.instructions
+        ...(composedInstructions
           ? {
-              instructionVersion: profile.instructions.version,
-              instructions: profile.instructions,
+              instructionVersion: composedInstructions.version,
+              instructions: composedInstructions,
             }
           : {}),
         maxEstimatedInputTokens: profile.maxEstimatedInputTokens ?? null,
