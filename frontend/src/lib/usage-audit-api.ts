@@ -1,4 +1,6 @@
 import * as contracts from '@lexon/contracts';
+import { ChatClientError } from './chat-errors';
+import { notifyIdentityFallbackHint } from './identity-client';
 
 async function call<T>(
   path: string,
@@ -10,6 +12,8 @@ async function call<T>(
     credentials: 'include',
     ...(init?.body ? { headers: { 'content-type': 'application/json' } } : {}),
   });
+  if (notifyIdentityFallbackHint(response))
+    throw new ChatClientError('AI_ACCESS_REVOKED', response.status);
   if (!response.ok) {
     let code = 'request_failed';
     try {
