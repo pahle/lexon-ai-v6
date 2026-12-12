@@ -41,7 +41,8 @@ export function extractHttpUrls(text: string): string[] {
   const urls: string[] = [];
   for (const match of matches) {
     const normalized = normalizeUrl(match);
-    if (normalized !== null && !urls.includes(normalized)) urls.push(normalized);
+    if (normalized !== null && !urls.includes(normalized))
+      urls.push(normalized);
   }
   return urls;
 }

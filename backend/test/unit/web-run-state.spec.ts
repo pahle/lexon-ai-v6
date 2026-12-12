@@ -15,14 +15,22 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('HTTPS://Peraturan.GO.ID:443/uu/1#pasal-5')).toBe(
       'https://peraturan.go.id/uu/1',
     );
-    expect(normalizeUrl('http://EXAMPLE.com:80/a')).toBe('http://example.com/a');
+    expect(normalizeUrl('http://EXAMPLE.com:80/a')).toBe(
+      'http://example.com/a',
+    );
   });
   it('keeps non-default ports', () => {
-    expect(normalizeUrl('https://example.com:8443/x')).toBe('https://example.com:8443/x');
+    expect(normalizeUrl('https://example.com:8443/x')).toBe(
+      'https://example.com:8443/x',
+    );
   });
   it('strips trailing slashes and sentence punctuation from the path', () => {
-    expect(normalizeUrl('https://example.com/a/')).toBe('https://example.com/a');
-    expect(normalizeUrl('https://example.com/a.')).toBe('https://example.com/a');
+    expect(normalizeUrl('https://example.com/a/')).toBe(
+      'https://example.com/a',
+    );
+    expect(normalizeUrl('https://example.com/a.')).toBe(
+      'https://example.com/a',
+    );
   });
   it('rejects non-http(s) and garbage', () => {
     expect(normalizeUrl('javascript:alert(1)')).toBeNull();
@@ -30,17 +38,25 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('not a url')).toBeNull();
   });
   it('preserves query strings', () => {
-    expect(normalizeUrl('https://x.example/s?q=uu')).toBe('https://x.example/s?q=uu');
+    expect(normalizeUrl('https://x.example/s?q=uu')).toBe(
+      'https://x.example/s?q=uu',
+    );
   });
 });
 
 describe('extractHttpUrls', () => {
   it('finds and deduplicates URLs in free text', () => {
-    const text = 'see https://a.example/1 and https://b.example/2 plus https://a.example/1 again';
-    expect(extractHttpUrls(text)).toEqual(['https://a.example/1', 'https://b.example/2']);
+    const text =
+      'see https://a.example/1 and https://b.example/2 plus https://a.example/1 again';
+    expect(extractHttpUrls(text)).toEqual([
+      'https://a.example/1',
+      'https://b.example/2',
+    ]);
   });
   it('strips trailing punctuation the sentence adds', () => {
-    expect(extractHttpUrls('read https://a.example/doc. Thanks!')[0]).toBe('https://a.example/doc');
+    expect(extractHttpUrls('read https://a.example/doc. Thanks!')[0]).toBe(
+      'https://a.example/doc',
+    );
   });
 });
 
@@ -59,7 +75,11 @@ describe('WebRunStateStore allowlist', () => {
   });
   it('cross-host links are not absorbed from pages', () => {
     const store = new WebRunStateStore();
-    store.absorbPageLinks('r1', 'https://a.example/page', 'see https://a.example/more and https://evil.example/x');
+    store.absorbPageLinks(
+      'r1',
+      'https://a.example/page',
+      'see https://a.example/more and https://evil.example/x',
+    );
     expect(store.isAllowed('r1', 'https://a.example/more')).toBe(true);
     expect(store.isAllowed('r1', 'https://evil.example/x')).toBe(false);
   });
@@ -86,7 +106,11 @@ describe('WebRunStateStore budgets', () => {
 describe('WebRunStateStore cache', () => {
   it('caches pages by normalized url', () => {
     const store = new WebRunStateStore();
-    store.cachePage('r1', 'https://a.example/x#frag', { text: 't', finalUrl: 'https://a.example/x', fetchedAt: 1 });
+    store.cachePage('r1', 'https://a.example/x#frag', {
+      text: 't',
+      finalUrl: 'https://a.example/x',
+      fetchedAt: 1,
+    });
     expect(store.cachedPage('r1', 'HTTPS://A.EXAMPLE/x')?.text).toBe('t');
     expect(store.cachedPage('r1', 'https://a.example/other')).toBeNull();
   });
