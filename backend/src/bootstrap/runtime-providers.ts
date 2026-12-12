@@ -44,6 +44,15 @@ import {
   createOrganizationKeyProvider,
 } from '../infrastructure/storage/index.js';
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
+import { OpenRouterGenerationClient } from '../infrastructure/ai/openrouter-generation-client.js';
+import {
+  UsageReconciliationService,
+  UsageOpsWorker,
+} from '../modules/usage/index.js';
+import {
+  AuditExportService,
+  AuditExportWorker,
+} from '../modules/audit/index.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -273,6 +282,28 @@ export function runtimeProviders(
       },
     });
     providers.push({
+      provide: AuditExportService,
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new AuditExportService(
+          db,
+          new EncryptedObjectStorage(storage),
+          createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+        );
+      },
+    });
+    providers.push({
+      provide: AuditExportWorker,
+      inject: [AuditExportService, PinoLogger],
+      useFactory: (service: AuditExportService, logger: PinoLogger) =>
+        new AuditExportWorker(service, logger),
+    });
+    providers.push({
       provide: DocumentOcrBackfillService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
@@ -284,6 +315,28 @@ export function runtimeProviders(
           config.documents.ocrPageCap,
         );
       },
+    });
+  }
+  if (config.runtime === 'ai-worker') {
+    providers.push({
+      provide: UsageReconciliationService,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) => {
+        if (!config.ai.openRouterApiKey)
+          throw new Error('OpenRouter API key unavailable');
+        return new UsageReconciliationService(
+          db,
+          new OpenRouterGenerationClient(config.ai.openRouterApiKey),
+        );
+      },
+    });
+    providers.push({
+      provide: UsageOpsWorker,
+      inject: [UsageReconciliationService, PinoLogger],
+      useFactory: (
+        reconciliation: UsageReconciliationService,
+        logger: PinoLogger,
+      ) => new UsageOpsWorker(reconciliation, logger),
     });
   }
   if (config.runtime === 'dispatcher')

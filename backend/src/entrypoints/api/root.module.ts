@@ -39,6 +39,15 @@ import {
   workflowsApiProviders,
 } from '../../modules/workflows/index.js';
 import {
+  AuditController,
+  AuditExportService,
+  AuditReadService,
+} from '../../modules/audit/index.js';
+import {
+  UsageQuotaController,
+  UsageQuotaService,
+} from '../../modules/usage/index.js';
+import {
   UploadSessionsController,
   LibraryUploadSessionsController,
   UploadSessionsService,
@@ -116,6 +125,31 @@ export class ApiRootModule {
                   database: TenantDatabase,
                   port: OrganizationAuthPort,
                 ) => new ChatSharesService(database, port),
+              },
+              {
+                provide: AuditReadService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AuditReadService(database),
+              },
+              {
+                provide: AuditExportService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new AuditExportService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
+                provide: UsageQuotaService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new UsageQuotaService(database),
               },
               {
                 provide: DocumentLimiter,
@@ -197,6 +231,8 @@ export class ApiRootModule {
         RunEventsController,
         ...(auth?.port
           ? [
+              AuditController,
+              UsageQuotaController,
               ProjectsController,
               OrgMembersController,
               OrgProjectsController,

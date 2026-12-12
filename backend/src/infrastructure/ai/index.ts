@@ -34,3 +34,4 @@ export type {
   ProviderReasoningSignal,
   ProviderSseObserver,
 } from './provider-sse-observer.js';
+export { OpenRouterGenerationClient } from './openrouter-generation-client.js';
