@@ -51,6 +51,8 @@ x-operator-hardening: &operator-hardening
   mem_limit: 256m
   cpus: 0.25
   pids_limit: 128
+x-secret-reader-groups: &secret-reader-groups
+  - '32017'
 
 services:
   postgres:
@@ -60,6 +62,7 @@ services:
       args:
         POSTGRES_IMAGE: ${POSTGRES_IMAGE:?Use the manifest loader}
     user: '999:999'
+    group_add: *secret-reader-groups
     command:
       [postgres, -c, include_if_exists=/etc/postgresql/postgresql.prod.conf]
     environment:
@@ -93,6 +96,7 @@ services:
     <<: *prod-hardening
     image: ${VALKEY_IMAGE:?Use the manifest loader}
     user: '999:1000'
+    group_add: *secret-reader-groups
     command:
       [
         sh,
@@ -121,6 +125,7 @@ services:
     <<: *prod-hardening
     image: ${SEAWEEDFS_IMAGE:?Use the manifest loader}
     user: '1000:1000'
+    group_add: *secret-reader-groups
     command:
       [
         server,
@@ -232,6 +237,7 @@ services:
       <<: *backend-build
       target: api
     user: '1000:1000'
+    group_add: *secret-reader-groups
     environment:
       <<: [*backend-runtime-env, *storage-env]
       DATABASE_AUTH_URL_FILE: /run/secrets/database_auth_url
@@ -293,6 +299,7 @@ services:
       <<: *backend-build
       target: ai-worker
     user: '1000:1000'
+    group_add: *secret-reader-groups
     environment:
       <<: *backend-runtime-env
       OPENROUTER_API_KEY_FILE: /run/secrets/openrouter_api_key
@@ -324,6 +331,7 @@ services:
       <<: *backend-build
       target: document-worker
     user: '1000:1000'
+    group_add: *secret-reader-groups
     environment:
       <<: [*backend-runtime-env, *storage-env]
       DOCUMENT_OBJECT_KEK_FILE: /run/secrets/document_object_kek
@@ -365,6 +373,7 @@ services:
       <<: *backend-build
       target: dispatcher
     user: '1000:1000'
+    group_add: *secret-reader-groups
     environment:
       <<: *backend-runtime-env
       SENTRY_DSN_FILE: /run/secrets/sentry_dsn
@@ -497,6 +506,8 @@ services:
     <<: *prod-hardening
     image: ${SENTRY_RELAY_IMAGE:?Use the manifest loader}
     user: '65532:65532'
+    group_add: *secret-reader-groups
+    command: [run, --config, /etc/relay]
     environment:
       RELAY_MODE: managed
       SENTRY_UPSTREAM_URL: ${SENTRY_UPSTREAM_URL:-https://sentry.io}
@@ -547,6 +558,7 @@ services:
       retries: 6
   bootstrap:
     <<: *operator-hardening
+    group_add: *secret-reader-groups
     build:
       <<: *backend-build
       target: api
@@ -571,6 +583,7 @@ services:
       retries: 2
   migrate:
     <<: *operator-hardening
+    group_add: *secret-reader-groups
     build:
       <<: *backend-build
       target: api
@@ -598,6 +611,7 @@ services:
       retries: 2
   storage-bootstrap:
     <<: *operator-hardening
+    group_add: *secret-reader-groups
     build:
       <<: *backend-build
       target: api
@@ -621,6 +635,7 @@ services:
       retries: 2
   admin-setup:
     <<: *operator-hardening
+    group_add: *secret-reader-groups
     profiles: [operator]
     build:
       <<: *backend-build

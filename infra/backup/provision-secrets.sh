@@ -1,8 +1,8 @@
 #!/bin/sh
 # Provisions the Docker secret files infra/compose.prod.yml consumes into a
 # target directory outside the repository. Existing files are never
-# overwritten or printed; missing files are generated with mode 0400 under
-# umask 077.
+# overwritten or printed; missing files are generated with mode 0440 under
+# umask 077 for the dedicated numeric Lexon secret-reader group 32017.
 #
 # Internal secrets are generated locally. External operator-supplied secrets
 # (smtp_url, openrouter_api_key, sentry_dsn, sentry_relay_credentials) are
@@ -46,7 +46,7 @@ write_generated() {
   fi
   value=$(eval "$generator")
   printf '%s\n' "$value" >"$path"
-  chmod 0400 "$path"
+  chmod 0440 "$path"
   echo "created: $name"
 }
 
@@ -66,7 +66,7 @@ write_external() {
     return 0
   fi
   printf '%s\n' "$value" >"$path"
-  chmod 0400 "$path"
+  chmod 0440 "$path"
   echo "created: $name"
 }
 
@@ -102,7 +102,7 @@ derived() {
   fi
   value=$2
   printf '%s\n' "$value" >"$path"
-  chmod 0400 "$path"
+  chmod 0440 "$path"
   echo "created: $name"
 }
 
@@ -147,7 +147,7 @@ else
   ]
 }
 JSON
-  chmod 0400 "$s3_config_path"
+  chmod 0440 "$s3_config_path"
   echo "created: s3_config"
 fi
 
@@ -165,5 +165,18 @@ write_external smtp_url LEXON_INIT_SMTP_URL
 write_external openrouter_api_key LEXON_INIT_OPENROUTER_API_KEY
 write_external sentry_dsn LEXON_INIT_SENTRY_DSN
 write_external sentry_relay_credentials LEXON_INIT_SENTRY_RELAY_CREDENTIALS
+
+# Docker Compose file-backed secrets are bind-mounted, so service-level
+# uid/gid/mode attributes cannot remap them. Keep every file root:32017 and
+# mode 0440 on the production host; secret-consuming containers receive
+# numeric supplementary group 32017 through group_add in compose.prod.yml.
+chmod 0750 "$target"
+find "$target" -type f -exec chmod 0440 {} +
+if [ "$(id -u)" -eq 0 ]; then
+  chown 0:32017 "$target"
+  find "$target" -type f -exec chown 0:32017 {} +
+else
+  echo "warning: run as root on the production host so files become root:32017" >&2
+fi
 
 echo "done: secrets provisioned in $target"
