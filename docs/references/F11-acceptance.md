@@ -4,6 +4,97 @@ Durable acceptance evidence for the F11 slice. Entries land as the chain
 executes; see the brief (`docs/briefs/F11-web-research.md`) for the acceptance
 criteria this ledger evidences.
 
-## Status
+## Gate record
 
-Chain started 2026-12-12. STOP (a) spec+plan in progress.
+| Gate                           | State                       | Evidence                              |
+| ------------------------------ | --------------------------- | ------------------------------------- |
+| STOP (a) spec+plan             | APPROVED 2026-12-12 round 1 | PR #283; rulings below                |
+| STOP (b) prototype r25         | APPROVED 2026-12-12 round 1 | PR #293; notes A–E verified in pixels |
+| STOP (c) backend+evals         | pending                     | —                                     |
+| STOP (d) visual capture sheets | pending                     | —                                     |
+| STOP (e) final matrix          | pending                     | —                                     |
+
+## Binding owner rulings
+
+**STOP (a) 2026-12-12** — spec+plan approved round 1. Three flagged items all
+adjudicated as proposed:
+
+1. **Provider**: Tavily for v1 (not the brief's Brave) — approved on documented
+   evidence: Brave ended its free tier in Feb 2026 (prepaid credits, card
+   required); Tavily Researcher plan is 1000 credits/mo, no card, 100 RPM,
+   hard stop. The provider abstraction keeps Brave as a future second backend.
+2. **User-Agent string**: spec default approved.
+3. **SSE carriage boundary**: queries/URLs may ride the owning client's SSE
+   stream and run history; NEVER logs, traces, metrics, errors, or telemetry.
+   Mandated proof: extend the three existing scrubbing proofs
+   (otel-collector, sentry-relay, sentry-tunnel) with web-shaped canary
+   strings per S16.
+
+Migration numbering: 0091 assigned to F11; F17 Track B coordinates upward.
+
+**STOP (b) 2026-12-12** — prototype r25 APPROVED in full, round 1. All five
+interpretation notes A–E verified in pixels by the owner; no changes requested.
+r25 is the visual target for T8 pills and the T7 Features section.
+
+## Task evidence
+
+| Task                                     | PR / branch                    | State  | Evidence                                                             |
+| ---------------------------------------- | ------------------------------ | ------ | -------------------------------------------------------------------- |
+| T1 prototype r25                         | #293 `f11-t1-prototype-r25`    | open   | 8 states, 32 captures registered; index validation green             |
+| T2 validated HTTP client                 | #285                           | merged | 67 unit tests; WHATWG normalization, literal-notation rejection      |
+| T3 search provider port + Tavily         | #286                           | merged | 13/13 webresearch tests; typed error taxonomy; secret-env pin        |
+| T4 page reader                           | #287                           | merged | 15 tests incl. real defuddle extraction; charset sniff; PDF reuse    |
+| T5 tools + WebRunState + capability seam | #289                           | merged | run-cache, 2 read tools, frozen-registry availability seam           |
+| T6 instructions v7 + SSE contracts       | #292 `f11-t6-instructions-sse` | open   | emission integration test incl. started-frame capture; canary proofs |
+| T7 settings storage + REST + frontend    | #294 `f11-t7-settings`         | open   | migration 0091; RLS integration 3/3; features-api 5/5                |
+| T8 activity pills                        | #295 `f11-t8-pills`            | open   | stream-ops + hydration mapping; axe 2/2 wcag22aa both themes         |
+| T9 evaluation lenses                     | on #295 (`15b195cd`)           | open   | 3-lens corpus; harness composition; real-evals path; parser guards   |
+| T10 browser E2E + captures               | `f11-t10-browser-e2e`          | open   | capture spec registered; 32 ids moved planned→pending                |
+| T11 integration hardening                | this ledger                    | active | —                                                                    |
+
+## Deviations and discoveries (chain execution)
+
+1. **Tavily provider contract**: error kinds are exactly
+   `not_configured | rejected | rate_limited | failed` — no `timeout` kind;
+   timeout is a `failed` variant. SearchProvider requires `id: string`.
+2. **Step-executor emission validation** (T6 key finding): the pre-F11
+   activity pipeline validated emitted activity against the
+   search-DOCUMENTS-specific schema; web shapes would have dropped silently.
+   T6 extended validation to the per-kind union — registry-driven.
+3. **Capability seam is fail-closed by design**: evaluation and test harnesses
+   must explicitly approve `webresearch.read` or proposals never persist.
+   Profile enumeration: `webresearch.read` added to chat/project-chat
+   profiles.
+4. **Savepoint discipline** (T7 RLS test): a rejected INSERT aborts the
+   surrounding transaction — rejection assertions and success assertions must
+   run in separate `withAppTenant` transactions.
+5. **Hydration mapping** (T8): reload hydration discriminates web parts by
+   `'query' in activity` → `data-web-search` / `data-web-read`; without the
+   mapping pills would vanish on reload (caught in implementation review).
+6. **Wire shapes** (authoritative, `shared/src/ai-run.ts`):
+   WebSearchActivityData = `{operationId: uuid, v: 1, query, results: [{url,
+title}], errorKind: string|null, state: started|done|error}`;
+   WebReadActivityData = `{operationId, v: 1, url, finalUrl: string|null,
+errorKind, state}` — the read pill carries `finalUrl`, not `title`;
+   `operationId` is required on both.
+7. **GitHub CI eventing failure** (2026-12-12/13): `pull_request` synchronize
+   events stopped triggering `ci.yml` for chain pushes; close/reopen did not
+   retrigger. Workaround: `gh workflow run ci.yml --ref <branch>` — manual
+   dispatches attach checks to the PRs. Verified working on all four lanes.
+8. **Scrubbing-proof injection fix**: the sentry-relay proof hardcoded its
+   envelope — newly added web canaries would have scanned vacuously. Fixed by
+   injecting `webSearchQuery`/`webPageUrl` fields into the real payload; the
+   sentry-tunnel proof gained the spec-mandated web-canary coverage (S16
+   third proof) in the same round.
+9. **Emission-test harness wiring** (T6): the step-executor harness needed
+   (a) availability-seam approval wired in setup, (b) a web-enabled test
+   profile (stock profiles lack `webresearch.read`), (c) an assistant-message
+   fixture for the activity/message linkage, (d) a capturing streams stub to
+   assert the started frame. All four documented in the test.
+
+## Deferred / post-F11
+
+- Brave as second search backend (abstraction-ready).
+- Real-eval budget conformance run — pending owner budget authorization.
+- Visual captures must run on Linux CI (`workflow_dispatch` visual_mode:
+  capture) — macOS pixel output differs; STOP (d) packet assembled after.
