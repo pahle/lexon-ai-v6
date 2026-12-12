@@ -20,7 +20,19 @@ function Rows({
   empty: string;
 }) {
   if (!page)
-    return <p className="text-sm text-muted-foreground">Loading activity…</p>;
+    return (
+      <div role="status" aria-label="Loading activity" className="space-y-2">
+        <span className="sr-only">Loading activity</span>
+        {[92, 78, 84, 69].map((width) => (
+          <div
+            key={width}
+            data-slot="skeleton"
+            className="h-5 animate-pulse rounded-md bg-muted"
+            style={{ width: `${width}%` }}
+          />
+        ))}
+      </div>
+    );
   if (!page.items.length)
     return (
       <p className="rounded-lg border p-4 text-sm text-muted-foreground">
