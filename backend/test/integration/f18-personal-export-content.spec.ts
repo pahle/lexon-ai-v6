@@ -89,6 +89,13 @@ test('archive contains owned chats, original documents, memory, workflows, and q
        VALUES($1,$2,'user',$3,'remember this personal fact','manual',$3,$3)`,
       [scenario.orgId, memoryId, scenario.users.owner],
     );
+    await pools.migrator.query(
+      `INSERT INTO app.memory_items
+        (org_id,id,scope,user_id,project_id,content,source,created_by,updated_by,created_at,updated_at)
+       SELECT $1,gen_random_uuid(),'user',$2,NULL,'batched-memory-'||n,'manual',$2,$2,clock_timestamp(),clock_timestamp()
+       FROM generate_series(1,101) n`,
+      [scenario.orgId, scenario.users.owner],
+    );
     const workflowId = randomUUID();
     await pools.migrator.query(
       `INSERT INTO app.workflows(org_id,id,scope,visibility,created_by,slug,title,instructions)
@@ -226,9 +233,15 @@ test('archive contains owned chats, original documents, memory, workflows, and q
         ] ?? new Uint8Array(),
       ),
     ).toBe(activeBytes);
-    expect(text('memory/personal.json')).toContain(
-      'remember this personal fact',
-    );
+    const personalMemory = JSON.parse(text('memory/personal.json')) as {
+      items: { content?: string }[];
+    };
+    expect(
+      personalMemory.items.some(
+        (item) => item.content === 'remember this personal fact',
+      ),
+    ).toBe(true);
+    expect(personalMemory.items.length).toBeGreaterThanOrEqual(101);
     expect(text('workflows/personal.json')).toContain('Personal workflow');
     expect(text('quick-actions/personal.json')).toContain('My quick action');
     const allText = Object.keys(archive)
