@@ -61,7 +61,11 @@ test('cross-user inserts are rejected by the self-access policy', async ({
              VALUES ($1,$2,'web_research',true)`,
             [scenario.orgId, scenario.users.editor],
           ),
-        ).rejects.toThrow();
+        ).rejects.toMatchObject({
+          // 42501 insufficient_privilege: the self-access WITH CHECK
+          // rejects rows whose user_id is not the app user.
+          code: '42501',
+        });
       },
     );
     await withAppTenant(
