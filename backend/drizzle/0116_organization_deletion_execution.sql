@@ -26,6 +26,23 @@ BEGIN
   END IF;
 END $$;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION ops.lexon_org_member(input_org_id uuid, input_user_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,app,auth,pg_temp AS $$
+DECLARE context_org uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  IF context_org IS NULL OR input_org_id IS DISTINCT FROM context_org
+    OR input_user_id IS NULL THEN RETURN false; END IF;
+  RETURN EXISTS(SELECT 1 FROM auth.member m
+    JOIN auth.organization o ON o.id=m.organization_id
+    WHERE m.organization_id=input_org_id AND m.user_id=input_user_id
+      AND o.state='active');
+END $$;
+REVOKE ALL ON FUNCTION ops.lexon_org_member(uuid,uuid) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.lexon_org_member(uuid,uuid) TO lexon_app;
+--> statement-breakpoint
 CREATE FUNCTION ops.organization_deletion_claim_next(p_now timestamptz)
 RETURNS TABLE(id uuid,org_id uuid,requested_by_user_id uuid,status text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,auth,ops,pg_temp AS $$

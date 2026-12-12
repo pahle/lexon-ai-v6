@@ -4,7 +4,10 @@ import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
-import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import {
+  requireSession,
+  TenantDatabase,
+} from '../../src/infrastructure/db/index.js';
 import { OrganizationDeletionService } from '../../src/modules/lifecycle/organization-deletion.service.js';
 import { createOrganizationKeyProvider } from '../../src/infrastructure/storage/index.js';
 
@@ -90,6 +93,18 @@ test('organization deletion fanout tombstones resources, records ledger/work, an
     expect(state.rows[0]!.document_work).toBe(1);
     expect(state.rows[0]!.lifecycle_rows).toBeGreaterThanOrEqual(5);
     expect(state.rows[0]!.ledger_rows).toBeGreaterThanOrEqual(5);
+    const access = await database.withTenant(
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const result = await client.query<{ member: boolean }>(
+          'SELECT ops.lexon_org_member($1,$2) AS member',
+          [scenario.orgId, scenario.users.owner],
+        );
+        return result.rows[0]?.member;
+      },
+    );
+    expect(access).toBe(false);
     const outbox = await pools.migrator.query<{ type: string }>(
       `SELECT DISTINCT type FROM ops.outbox WHERE org_id=$1
        AND type IN ('chat.cleanup.v1','document.cleanup.v1')`,
