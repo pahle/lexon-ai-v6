@@ -32,6 +32,8 @@ import { createMattersClient } from '@/lib/matters-api';
 import { createMemoryClient } from '@/lib/memory-api';
 import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
+import { FeaturesSettings } from './features-settings';
+import { createFeaturesClient } from '@/lib/features-api';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -42,6 +44,7 @@ const sectionNames: Record<string, string> = {
   appearance: 'Appearance',
   security: 'Security',
   memory: 'Memory',
+  features: 'Features',
   members: 'Members',
   invitations: 'Invitations',
   matters: 'Matters',
@@ -97,6 +100,10 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createMattersClient({ baseUrl: '/api' }),
     [],
   );
+  const featuresClient = useMemo(
+    () => createFeaturesClient({ baseUrl: '/api' }),
+    [],
+  );
   const memoryClient = useMemo(
     () => createMemoryClient({ baseUrl: '/api' }),
     [],
@@ -111,6 +118,7 @@ export function SettingsDialog(): React.ReactElement | null {
           (section === 'profile' ||
             section === 'appearance' ||
             section === 'memory' ||
+            section === 'features' ||
             (team &&
               (section === 'members' ||
                 ((identity.organization.role === 'owner' ||
@@ -249,6 +257,8 @@ export function SettingsDialog(): React.ReactElement | null {
                 organizationName={identity.organization.name}
                 chatClient={chatClient}
               />
+            ) : section === 'features' ? (
+              <FeaturesSettings client={featuresClient} />
             ) : section === 'members' && identity ? (
               <Members
                 key={identity.organization.id}

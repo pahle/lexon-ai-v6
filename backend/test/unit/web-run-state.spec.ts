@@ -109,6 +109,7 @@ describe('WebRunStateStore cache', () => {
     store.cachePage('r1', 'https://a.example/x#frag', {
       text: 't',
       finalUrl: 'https://a.example/x',
+      title: null,
       fetchedAt: 1,
     });
     expect(store.cachedPage('r1', 'HTTPS://A.EXAMPLE/x')?.text).toBe('t');

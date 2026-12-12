@@ -58,6 +58,7 @@ export function hostOf(url: string): string | null {
 export interface CachedPage {
   readonly text: string;
   readonly finalUrl: string;
+  readonly title: string | null;
   readonly fetchedAt: number;
 }
 

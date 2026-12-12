@@ -31,6 +31,7 @@ export interface PageContent {
   readonly text: string;
   readonly finalUrl: string;
   readonly totalLength: number;
+  readonly title: string | null;
 }
 
 export type PageReadOutcome =
@@ -77,6 +78,22 @@ export function isPdfBytes(headBytes: Uint8Array): boolean {
     headBytes[3] === 0x46 && // F
     headBytes[4] === 0x2d // -
   );
+}
+
+// Document title for the read pill (owner-ruled wire extension). Parsed from
+// the head region only — titles never live deeper — with entity decoding from
+// the real parser, whitespace collapsed, capped at the 500-character wire
+// boundary so a hostile or broken page cannot fail the activity schema.
+const TITLE_SCAN_CHARS = 65_536;
+const TITLE_WIRE_CAP = 500;
+
+export function extractHtmlTitle(html: string): string | null {
+  const { document } = parseHTML(html.slice(0, TITLE_SCAN_CHARS));
+  const raw = document.querySelector('title')?.textContent;
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.replace(/\s+/g, ' ').trim();
+  if (normalized === '') return null;
+  return normalized.slice(0, TITLE_WIRE_CAP);
 }
 
 async function extractHtmlText(
@@ -153,7 +170,7 @@ export async function readPage(
       if (text === null) return { ok: false, kind: 'no_readable_text' };
       return {
         ok: true,
-        page: { text, finalUrl, totalLength: text.length },
+        page: { text, finalUrl, totalLength: text.length, title: null },
       };
     }
     if (!htmlish) return { ok: false, kind: 'too_large' };
@@ -173,7 +190,12 @@ export async function readPage(
     if (text === null) return { ok: false, kind: 'no_readable_text' };
     return {
       ok: true,
-      page: { text, finalUrl, totalLength: text.length },
+      page: {
+        text,
+        finalUrl,
+        totalLength: text.length,
+        title: extractHtmlTitle(html),
+      },
     };
   } catch {
     return { ok: false, kind: 'unreadable' };

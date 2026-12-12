@@ -166,6 +166,10 @@ export const WebReadActivityDataSchema = z.strictObject({
   v: z.literal(1),
   url: z.string().max(2048),
   finalUrl: z.string().max(2048).nullable(),
+  // Extracted page title (owner-ruled wire extension for the r25 read-pill
+  // fidelity) — additive within v1: defaulted so pre-title persisted payloads
+  // still validate, null on started/error and untitled pages.
+  title: z.string().max(500).nullable().default(null),
   errorKind: z.string().max(80).nullable(),
   state: z.enum(['started', 'done', 'error']),
 });
