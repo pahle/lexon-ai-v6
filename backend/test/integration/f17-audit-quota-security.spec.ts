@@ -20,18 +20,6 @@ function signInEvent(actorUserId: string, orgId?: string) {
     },
   };
 }
-function chatEvent(actorUserId: string, orgId: string) {
-  return {
-    eventId: randomUUID(),
-    version: 1,
-    type: 'chat.created.v1',
-    occurredAt: new Date().toISOString(),
-    outcome: 'success',
-    actorUserId,
-    orgId,
-    metadata: { chatId: randomUUID() },
-  };
-}
 type BackendClient = Awaited<ReturnType<typeof openBackendClient>>;
 async function setTenant(client: BackendClient, orgId: string, userId: string) {
   await client.query('SELECT set_config($1,$2,false),set_config($3,$4,false)', [
@@ -47,16 +35,28 @@ async function orgRoleSeed(
   userId: string,
   role: string,
 ) {
-  await migrator.query(
-    `INSERT INTO auth.organization(id,name,slug,created_at) VALUES($1,$2,$3,now())
-     ON CONFLICT (id) DO NOTHING`,
-    [orgId, `Org ${orgId.slice(0, 8)}`, `org-${orgId.slice(0, 8)}`],
-  );
-  await migrator.query(
-    `INSERT INTO auth.member(organization_id,user_id,role,created_at)
-     VALUES($1,$2,$3,now()) ON CONFLICT DO NOTHING`,
-    [orgId, userId, role],
-  );
+  await migrator.query('BEGIN');
+  try {
+    await migrator.query(
+      `INSERT INTO auth.organization(id,name,slug,created_at) VALUES($1,$2,$3,now())
+       ON CONFLICT (id) DO NOTHING`,
+      [orgId, `Org ${orgId.slice(0, 8)}`, `org-${orgId.slice(0, 8)}`],
+    );
+    await migrator.query(
+      `INSERT INTO auth."user"(id,name,email,email_verified,created_at,updated_at)
+       VALUES($1,$2,$3,true,now(),now()) ON CONFLICT (id) DO NOTHING`,
+      [userId, `User ${userId.slice(0, 8)}`, `user-${userId}@example.test`],
+    );
+    await migrator.query(
+      `INSERT INTO auth.member(organization_id,user_id,role,created_at)
+       VALUES($1,$2,$3,now()) ON CONFLICT DO NOTHING`,
+      [orgId, userId, role],
+    );
+    await migrator.query('COMMIT');
+  } catch (error) {
+    await migrator.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
 }
 
 test('F17 audit RLS gives actor/subject cross-org personal visibility only', async ({
@@ -97,12 +97,14 @@ test('F17 audit RLS limits organization visibility to owner/admin in the active 
   const migrator = await openBackendClient(services.migratorUrl);
   try {
     const org = randomUUID();
+    const owner = randomUUID();
     const admin = randomUUID();
     const member = randomUUID();
     const author = randomUUID();
+    await orgRoleSeed(migrator, org, owner, 'owner');
     await orgRoleSeed(migrator, org, admin, 'admin');
     await orgRoleSeed(migrator, org, member, 'member');
-    const event = chatEvent(author, org);
+    const event = signInEvent(author, org);
     await inspector.authAppend(event);
     await setTenant(app, org, admin);
     expect(
@@ -296,7 +298,7 @@ test('F17 reconciliation and export service lanes execute through trusted define
       [attemptId, org, actor, randomUUID(), randomUUID()],
     );
     const candidates = await app.query(
-      `SELECT * FROM ops.usage_reconciliation_candidates(now() - interval '1 minute', now() + interval '1 minute', 10)`,
+      `SELECT * FROM ops.usage_reconciliation_candidates(now() + interval '1 minute', 10)`,
     );
     expect(candidates.rows.map((row) => row.attempt_id)).toContain(attemptId);
     const exportId = randomUUID();

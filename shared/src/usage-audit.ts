@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { UuidSchema } from './identity.js';
-import { PageInfoSchema } from './pagination.js';
 
 export const DecimalCreditsSchema = z
   .string()
@@ -35,6 +34,10 @@ export const QuotaAdmissionSchema = z.strictObject({
 });
 export type QuotaAdmission = z.infer<typeof QuotaAdmissionSchema>;
 
+const AuditPageInfoSchema = z.strictObject({
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+
 export const AuditOutcomeSchema = z.enum(['success', 'failure', 'refused']);
 export const AuditEventRowSchema = z.strictObject({
   eventId: UuidSchema,
@@ -54,7 +57,7 @@ export const AuditEventRowSchema = z.strictObject({
 export type AuditEventRow = z.infer<typeof AuditEventRowSchema>;
 export const AuditEventPageSchema = z.strictObject({
   items: z.array(AuditEventRowSchema),
-  pageInfo: PageInfoSchema,
+  pageInfo: AuditPageInfoSchema,
 });
 export type AuditEventPage = z.infer<typeof AuditEventPageSchema>;
 export const AuditQuerySchema = z.strictObject({
@@ -91,7 +94,7 @@ export const AuditActorSchema = z.strictObject({
 export type AuditActor = z.infer<typeof AuditActorSchema>;
 export const AuditActorPageSchema = z.strictObject({
   items: z.array(AuditActorSchema),
-  pageInfo: PageInfoSchema,
+  pageInfo: AuditPageInfoSchema,
 });
 
 export const AuditExportScopeSchema = z.enum(['personal', 'organization']);
@@ -121,5 +124,5 @@ export const AuditExportRequestSchema = z.strictObject({
 });
 export const AuditExportJobPageSchema = z.strictObject({
   items: z.array(AuditExportJobSchema),
-  pageInfo: PageInfoSchema,
+  pageInfo: AuditPageInfoSchema,
 });
