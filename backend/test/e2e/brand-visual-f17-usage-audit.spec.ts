@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   captureBrandViews,
   hideDevOverlayOnLoad,
+  type BrandViewport,
 } from './brand-visual-support.js';
 import { startTeamChatStates } from './brand-visual-chats-settings-support.js';
 import { chatId } from './chat-state-fixtures.js';
@@ -324,7 +325,7 @@ test('F17 Settings activity and organization audit states', async ({
     jobs: ReturnType<typeof exportJob>[] = [],
     actorMenu = false,
   ) => ({
-    open: async () => {
+    open: async (viewport: BrandViewport) => {
       fixtures.setAudit(mode);
       fixtures.setJobs(jobs);
       await page.goto(
@@ -333,6 +334,26 @@ test('F17 Settings activity and organization audit states', async ({
       const dialog = page.getByRole('dialog', { name: 'Settings' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText(ready)).toBeVisible();
+      if (
+        viewport === 'mobile' &&
+        (state === 'my-activity-export' || state === 'audit-export-ready')
+      ) {
+        const download = dialog.getByRole('link', { name: 'Download CSV' });
+        await download.evaluate((element) =>
+          element.closest('section')?.scrollIntoView({ block: 'start' }),
+        );
+        await expect(download).toBeInViewport();
+        const request = dialog.getByRole('button', {
+          name: 'Request CSV export',
+        });
+        const viewportWidth = page.viewportSize()?.width ?? 0;
+        for (const action of [download, request]) {
+          const box = await action.boundingBox();
+          expect(box, 'mobile export action is visible').not.toBeNull();
+          expect(box!.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth);
+        }
+      }
       if (actorMenu) {
         await dialog
           .getByRole('button', { name: 'Actor filter: All actors' })
