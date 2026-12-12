@@ -102,6 +102,11 @@ export async function createEvaluationContext(
       'Workflow evaluations accept at most one workflow evaluation scenario per context',
     );
   }
+  if ((options?.webresearchScenarios?.length ?? 0) > 1) {
+    throw new Error(
+      'Webresearch evaluations accept at most one webresearch evaluation scenario per context',
+    );
+  }
   const context = await NestFactory.createApplicationContext(EvaluationModule, {
     logger: false,
     abortOnError: false,

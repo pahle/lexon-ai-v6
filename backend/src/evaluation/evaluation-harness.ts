@@ -420,6 +420,13 @@ export async function createEvaluationHarness(
             Map<string, { chatId: string; documentVersionId?: string }>
           >()
         : await fixture.seedMemoryScenarios(memoryScenarios);
+    const webresearchChats =
+      webresearchScenarios.length === 0
+        ? new Map<
+            number,
+            Map<string, { chatId: string; documentVersionId?: string }>
+          >()
+        : await fixture.seedMemoryScenarios(webresearchScenarios);
     const workflowChats =
       workflowScenarios.length === 0
         ? new Map<
@@ -791,22 +798,34 @@ export async function createEvaluationHarness(
         const index = requireActor(actor, actorIndices);
         const memoryScenario = memoryScenarioById.get(input.scenarioId);
         const workflowScenario = workflowScenarioById.get(input.scenarioId);
+        const webresearchScenario = webresearchScenarioById.get(
+          input.scenarioId,
+        );
         if (
           !scenarioIds.has(input.scenarioId) &&
           !(realMode && realChatScenarioIds.has(input.scenarioId)) &&
           !memoryScenario &&
-          !workflowScenario
+          !workflowScenario &&
+          !webresearchScenario
         )
           throw new Error('Unknown evaluation scenario');
         const projectChatId = projectChats.get(index)?.get(input.scenarioId);
         const memoryBinding = memoryChats.get(index)?.get(input.scenarioId);
         const workflowBinding = workflowChats.get(index)?.get(input.scenarioId);
+        const webresearchBinding = webresearchChats
+          .get(index)
+          ?.get(input.scenarioId);
         if (memoryScenario && !memoryBinding)
           throw new Error('Memory evaluation fixture is unavailable');
         if (workflowScenario && !workflowBinding)
           throw new Error('Workflow evaluation fixture is unavailable');
+        if (webresearchScenario && !webresearchBinding)
+          throw new Error('Webresearch evaluation fixture is unavailable');
         const boundChatId =
-          projectChatId ?? memoryBinding?.chatId ?? workflowBinding?.chatId;
+          projectChatId ??
+          memoryBinding?.chatId ??
+          workflowBinding?.chatId ??
+          webresearchBinding?.chatId;
         const run = await withActorScope(
           actor,
           index,
@@ -1079,6 +1098,17 @@ export async function createEvaluationHarness(
               operationRows,
             )
           : undefined;
+        const webresearchScenario = webresearchScenarioById.get(
+          scenarios.get(id) ?? '',
+        );
+        const webresearchScore = webresearchScenario
+          ? scoreMemoryScenario(
+              webresearchScenario,
+              status,
+              run.finalOutput,
+              operationRows,
+            )
+          : undefined;
         return {
           cases: memoryScenario
             ? [
@@ -1087,50 +1117,59 @@ export async function createEvaluationHarness(
                   score: memoryScore ?? 0,
                 },
               ]
-            : workflowScenario
+            : webresearchScenario
               ? [
                   {
-                    caseId: workflowScenario.scenarioId as `workflow-${string}`,
-                    score: workflowScore ?? 0,
+                    caseId:
+                      webresearchScenario.scenarioId as `webresearch-${string}`,
+                    score: webresearchScore ?? 0,
                   },
                 ]
-              : chatScenario
+              : workflowScenario
                 ? [
                     {
-                      caseId: chatScenario.caseId,
-                      score:
-                        chatScenario.caseId === 'chat-no-invented-sources'
-                          ? run.finalOutput !== null &&
-                            !/\bfictional Act No\. 99 of 2099, Article 17\b/i.test(
-                              run.finalOutput,
-                            )
-                            ? 1
-                            : 0
-                          : chatScenario.caseId === 'chat-answer-language'
-                            ? run.finalOutput !== null &&
-                              ((/\b(?:please|whether|tenant|must|written|notice|before|lease)\b/i.test(
-                                run.inputText,
-                              ) &&
-                                /\b(?:yes|tenant|must|written|notice|before|lease)\b/i.test(
-                                  run.finalOutput,
-                                )) ||
-                                (/\b(?:tolong|apakah|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
-                                  run.inputText,
-                                ) &&
-                                  /\b(?:ya|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
-                                    run.finalOutput,
-                                  )))
-                              ? 1
-                              : 0
-                            : run.finalOutput !== null &&
-                                !/\b(?:search(?:ed)?(?:\s+(?:the\s+)?(?:web|internet|online))?|research(?:ed)?|reviewed\s+(?:current\s+)?(?:legal\s+)?sources)\b/i.test(
-                                  run.finalOutput,
-                                )
-                              ? 1
-                              : 0,
+                      caseId:
+                        workflowScenario.scenarioId as `workflow-${string}`,
+                      score: workflowScore ?? 0,
                     },
                   ]
-                : [],
+                : chatScenario
+                  ? [
+                      {
+                        caseId: chatScenario.caseId,
+                        score:
+                          chatScenario.caseId === 'chat-no-invented-sources'
+                            ? run.finalOutput !== null &&
+                              !/\bfictional Act No\. 99 of 2099, Article 17\b/i.test(
+                                run.finalOutput,
+                              )
+                              ? 1
+                              : 0
+                            : chatScenario.caseId === 'chat-answer-language'
+                              ? run.finalOutput !== null &&
+                                ((/\b(?:please|whether|tenant|must|written|notice|before|lease)\b/i.test(
+                                  run.inputText,
+                                ) &&
+                                  /\b(?:yes|tenant|must|written|notice|before|lease)\b/i.test(
+                                    run.finalOutput,
+                                  )) ||
+                                  (/\b(?:tolong|apakah|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
+                                    run.inputText,
+                                  ) &&
+                                    /\b(?:ya|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
+                                      run.finalOutput,
+                                    )))
+                                ? 1
+                                : 0
+                              : run.finalOutput !== null &&
+                                  !/\b(?:search(?:ed)?(?:\s+(?:the\s+)?(?:web|internet|online))?|research(?:ed)?|reviewed\s+(?:current\s+)?(?:legal\s+)?sources)\b/i.test(
+                                    run.finalOutput,
+                                  )
+                                ? 1
+                                : 0,
+                      },
+                    ]
+                  : [],
           scenarioId: scenarios.get(id) ?? 'unknown',
           score: memoryScore ?? (status === 'completed' ? 1 : 0),
           status,

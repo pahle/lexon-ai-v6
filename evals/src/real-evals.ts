@@ -7,6 +7,10 @@ import {
   reservationUsd,
 } from '@lexon/backend/evaluation';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
+import {
+  loadWebresearchDataset,
+  webresearchScenarioOptions,
+} from './webresearch-suite.js';
 
 export { InvocationBudget } from '@lexon/backend/evaluation';
 
@@ -22,6 +26,7 @@ export interface RealEvaluationOptions {
   readonly timeoutMs: number;
   readonly includeChatCases?: boolean;
   readonly includeMemoryCases?: boolean;
+  readonly includeWebresearchCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -90,6 +95,14 @@ const MEMORY_CASES = MEMORY_DATASET.cases.map((testCase) => ({
   prompt: testCase.prompt,
 }));
 const MEMORY_SCENARIOS = memoryScenarioOptions(MEMORY_DATASET.cases);
+const WEBRESEARCH_DATASET = loadWebresearchDataset();
+const WEBRESEARCH_CASES = WEBRESEARCH_DATASET.cases.map((testCase) => ({
+  caseId: testCase.caseId as `webresearch-${string}`,
+  prompt: testCase.prompt,
+}));
+const WEBRESEARCH_SCENARIOS = webresearchScenarioOptions(
+  WEBRESEARCH_DATASET.cases,
+);
 
 export async function runRealEvaluations(
   options: RealEvaluationOptions = DEFAULT_OPTIONS,
@@ -202,7 +215,10 @@ export async function runRealEvaluations(
     const services =
       configured.services ??
       (lease = await prepareEvaluationInfrastructure()).descriptor;
-    const openContext = (memoryScenario?: (typeof MEMORY_SCENARIOS)[number]) =>
+    const openContext = (
+      memoryScenario?: (typeof MEMORY_SCENARIOS)[number],
+      webresearchScenario?: (typeof WEBRESEARCH_SCENARIOS)[number],
+    ) =>
       createEvaluationContext({
         services,
         fixtureSet: 'real',
@@ -215,6 +231,9 @@ export async function runRealEvaluations(
         },
         requestPolicy: policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
+        ...(webresearchScenario
+          ? { webresearchScenarios: [webresearchScenario] }
+          : {}),
       });
     context = await openContext();
     const actor = context.actors[0];
@@ -236,6 +255,7 @@ export async function runRealEvaluations(
       ...CASES,
       ...(configured.includeChatCases ? CHAT_CASES : []),
       ...(configured.includeMemoryCases ? MEMORY_CASES : []),
+      ...(configured.includeWebresearchCases ? WEBRESEARCH_CASES : []),
     ];
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
@@ -244,14 +264,22 @@ export async function runRealEvaluations(
             (scenario) => scenario.scenarioId === testCase.caseId,
           )
         : undefined;
+      const webresearchScenario = configured.includeWebresearchCases
+        ? WEBRESEARCH_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
       // Personal memory is user-global, so each memory case receives a fresh
       // isolated tenant fixture. Sharing one fixture would let one synthetic
       // memory item contaminate the negative control and precedence cases.
       const caseContext = memoryScenario
         ? await openContext(memoryScenario)
-        : context;
+        : webresearchScenario
+          ? await openContext(undefined, webresearchScenario)
+          : context;
       try {
-        const caseActor = memoryScenario ? caseContext.actors[0] : actor;
+        const caseActor =
+          memoryScenario || webresearchScenario ? caseContext.actors[0] : actor;
         if (!caseActor) throw new Error('Real evaluation fixture unavailable');
         const run = await caseContext.start(caseActor, {
           scenarioId: testCase.caseId,
@@ -291,7 +319,8 @@ export async function runRealEvaluations(
           effects: score.counts.effects ?? 0,
         });
       } finally {
-        if (memoryScenario) await caseContext.close().catch(() => undefined);
+        if (memoryScenario || webresearchScenario)
+          await caseContext.close().catch(() => undefined);
       }
     }
     return {

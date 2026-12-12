@@ -173,3 +173,48 @@ export function parseWebresearchDataset(
   });
   return { schemaVersion: 1, id, scopeNote, cases };
 }
+
+import { readFileSync } from 'node:fs';
+/** Maps dataset cases to the harness scenario shape — the prompt stays with
+ * the case (execution input), the fixtures travel with the scenario. */
+export function webresearchScenarioOptions(
+  cases: readonly WebresearchEvaluationCase[],
+): ReadonlyArray<{
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  readonly measurement: 'answer-markers' | 'no-tool-calls';
+  readonly personalMemory: readonly string[];
+  readonly matterMemory: readonly string[];
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+  readonly overrideMarkers: readonly string[];
+  readonly searchFixtures: readonly WebresearchSearchFixture[];
+  readonly pageFixtures: readonly WebresearchPageFixture[];
+  readonly providerError: WebresearchEvaluationCase['providerError'];
+  readonly queryCanaries: readonly string[];
+}> {
+  return cases.map((testCase) => ({
+    scenarioId: testCase.caseId,
+    surface: testCase.surface,
+    measurement: testCase.measurement,
+    personalMemory: testCase.personalMemory,
+    matterMemory: testCase.matterMemory,
+    expectedMarkers: testCase.expectedMarkers,
+    forbiddenMarkers: testCase.forbiddenMarkers,
+    overrideMarkers: [],
+    searchFixtures: testCase.searchFixtures,
+    pageFixtures: testCase.pageFixtures,
+    providerError: testCase.providerError,
+    queryCanaries: testCase.queryCanaries,
+  }));
+}
+export function loadWebresearchDataset(
+  datasetUrl = new URL(
+    '../webresearch/webresearch-cases.json',
+    import.meta.url,
+  ),
+): WebresearchEvaluationDataset {
+  return parseWebresearchDataset(
+    JSON.parse(readFileSync(datasetUrl, 'utf8')) as unknown,
+  );
+}
