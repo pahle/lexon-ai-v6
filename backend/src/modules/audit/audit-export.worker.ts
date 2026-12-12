@@ -14,10 +14,16 @@ export class AuditExportWorker implements OnModuleInit, OnModuleDestroy {
     private readonly logger: PinoLogger,
   ) {}
   onModuleInit(): void {
-    const pass = () =>
-      this.service
+    const pass = async () => {
+      await this.service
         .processNext()
         .catch(() => this.logger.error({ event: 'audit_export_failed' }));
+      await this.service
+        .expireDue()
+        .catch(() =>
+          this.logger.error({ event: 'audit_export_expiry_failed' }),
+        );
+    };
     void pass();
     this.#timer = setInterval(() => void pass(), 60 * 1000);
   }
