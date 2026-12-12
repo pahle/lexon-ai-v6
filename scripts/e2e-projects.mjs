@@ -49,6 +49,8 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-library-actions'),
       // F10 workflow catalog/detail/share captures; own-provisioned users.
       e2e('brand-visual-workflows'),
+      // F11 web research captures (T10); fixture-driven, order-free.
+      e2e('brand-visual-webresearch'),
       e2e('organizations'),
       e2e('shell-accessibility'),
     ],
@@ -80,6 +82,8 @@ export const E2E_SHARD_PLAN = [
       e2e('memory'),
       // F10 workflow browser flows; provisioned users keep it order-free.
       e2e('workflows'),
+      // F11 web research browser flows (T10); provisioned users, order-free.
+      e2e('webresearch'),
     ],
   },
   {

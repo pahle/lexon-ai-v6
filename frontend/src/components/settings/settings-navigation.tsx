@@ -10,6 +10,7 @@ const accountSections: { id: SettingsSection; label: string }[] = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'security', label: 'Security' },
   { id: 'memory', label: 'Memory' },
+  { id: 'features', label: 'Features' },
 ];
 
 export function SettingsNavigation({

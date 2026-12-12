@@ -725,3 +725,74 @@ it('maps a second operation on the same run without mixing up toolCallIds', asyn
     }),
   );
 });
+
+it('maps a data-web-search stream event to a data part carrying the activity payload', async () => {
+  const payload = {
+    operationId,
+    v: 1,
+    query: 'uu pdp pasal 26 sanksi',
+    results: [
+      {
+        url: 'https://peraturan.go.id/uu-27-2022',
+        title: 'UU No. 27 Tahun 2022',
+      },
+    ],
+    errorKind: null,
+    state: 'done',
+  };
+  const chunks = await streamChunks([
+    {
+      version: 1,
+      runId,
+      type: 'run-start',
+      messageId: assistantId,
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-web-search',
+      id: operationId,
+      data: payload,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  const part = chunks.find((chunk) => chunk.type === 'data-web-search');
+  expect(part).toBeDefined();
+  expect(part && 'data' in part ? part.data : null).toMatchObject({
+    query: 'uu pdp pasal 26 sanksi',
+    state: 'done',
+  });
+});
+
+it('maps a data-web-read stream event to a data part carrying the read payload', async () => {
+  const payload = {
+    operationId,
+    v: 1,
+    url: 'https://peraturan.go.id/uu-27-2022',
+    finalUrl: 'https://peraturan.bpk.go.id/uu-27-2022',
+    errorKind: null,
+    state: 'done',
+  };
+  const chunks = await streamChunks([
+    {
+      version: 1,
+      runId,
+      type: 'run-start',
+      messageId: assistantId,
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-web-read',
+      id: operationId,
+      data: payload,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  const part = chunks.find((chunk) => chunk.type === 'data-web-read');
+  expect(part).toBeDefined();
+  expect(part && 'data' in part ? part.data : null).toMatchObject({
+    finalUrl: 'https://peraturan.bpk.go.id/uu-27-2022',
+    state: 'done',
+  });
+});

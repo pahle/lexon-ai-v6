@@ -53,9 +53,14 @@ describe('web_search tool', () => {
     expect(result.status).toBe('ok');
     expect(result.results).toHaveLength(2);
     expect(result.activity).toMatchObject({
-      kind: 'web-search',
+      v: 1,
       query: 'uu pdp',
-      count: 2,
+      state: 'done',
+      errorKind: null,
+      results: [
+        { url: 'https://a.example/1', title: 'A' },
+        { url: 'https://b.example/2', title: 'B' },
+      ],
     });
     expect(store.isAllowed('run-1', 'https://a.example/1')).toBe(true);
     expect(store.isAllowed('run-1', 'https://b.example/2')).toBe(true);
@@ -143,11 +148,15 @@ describe('read_webpage tool', () => {
     const first = (await t.execute({ url: 'https://a.example/1' }, ctx)) as {
       status: string;
       content: string;
-      activity: { kind: string };
+      activity: { v: number; state: string; errorKind: string | null };
     };
     expect(first.status).toBe('ok');
     expect(first.content.length).toBeGreaterThan(0);
-    expect(first.activity.kind).toBe('web-read');
+    expect(first.activity).toMatchObject({
+      v: 1,
+      state: 'done',
+      errorKind: null,
+    });
     // same-host absorbed, cross-host not
     expect(store.isAllowed('run-1', 'https://a.example/more')).toBe(true);
     expect(store.isAllowed('run-1', 'https://evil.example/z')).toBe(false);
@@ -173,6 +182,50 @@ describe('read_webpage tool', () => {
     await t2.execute({ url: 'https://a.example/cached' }, ctx);
     await t2.execute({ url: 'https://a.example/cached', offset: 0 }, ctx);
     expect(calls).toBe(1);
+  });
+  it('carries the extracted page title in the done activity, cached across pagination', async () => {
+    const store = new WebRunStateStore();
+    store.allow('run-1', 'https://a.example/titled');
+    const titled = readerDeps();
+    titled.transport = async () => ({
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      stream: (async function* () {
+        yield new TextEncoder().encode(
+          '<html><head><title>PP 71/2019 — text as promulgated</title></head><body>x</body></html>',
+        );
+      })(),
+    });
+    const t = createReadWebpageTool(
+      depsWith({ store, reader: titled as never }),
+    );
+    const first = (await t.execute(
+      { url: 'https://a.example/titled' },
+      ctx,
+    )) as {
+      status: string;
+      activity: { title: string | null };
+    };
+    expect(first.status).toBe('ok');
+    expect(first.activity.title).toBe('PP 71/2019 — text as promulgated');
+    // paginated re-read serves the cache — title persists without a refetch
+    const second = (await t.execute(
+      { url: 'https://a.example/titled', offset: 100 },
+      ctx,
+    )) as { status: string; activity: { title: string | null } };
+    expect(second.status).toBe('ok');
+    expect(second.activity.title).toBe('PP 71/2019 — text as promulgated');
+  });
+  it('carries a null title in the done activity when the page has none', async () => {
+    const store = new WebRunStateStore();
+    store.allow('run-1', 'https://a.example/1');
+    const t = createReadWebpageTool(depsWith({ store, reader: readerDeps() }));
+    const result = (await t.execute({ url: 'https://a.example/1' }, ctx)) as {
+      status: string;
+      activity: { title: string | null };
+    };
+    expect(result.status).toBe('ok');
+    expect(result.activity.title).toBe(null);
   });
   it('seed scan pre-allowlists user-given URLs', async () => {
     const store = new WebRunStateStore();

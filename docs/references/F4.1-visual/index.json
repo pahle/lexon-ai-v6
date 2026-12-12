@@ -6168,6 +6168,262 @@
       "state": "Workspace error page",
       "prototypeReference": "r14/workspace-error-m.png",
       "replaces": []
+    },
+    "chat-web-search-running-desktop-light": {
+      "path": "review/chat-web-search-running-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web search activity, searching in progress",
+      "prototypeReference": "r14/chat-web-search-running-d.png",
+      "replaces": []
+    },
+    "chat-web-search-running-desktop-dark": {
+      "path": "review/chat-web-search-running-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web search activity, searching in progress",
+      "prototypeReference": "r14/chat-web-search-running-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-running-mobile-light": {
+      "path": "review/chat-web-search-running-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web search activity, searching in progress",
+      "prototypeReference": "r14/chat-web-search-running-m.png",
+      "replaces": []
+    },
+    "chat-web-search-running-mobile-dark": {
+      "path": "review/chat-web-search-running-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web search activity, searching in progress",
+      "prototypeReference": "r14/chat-web-search-running-m-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-activity-desktop-light": {
+      "path": "review/chat-web-search-activity-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web search activity, sources collapsed",
+      "prototypeReference": "r14/chat-web-search-activity-d.png",
+      "replaces": []
+    },
+    "chat-web-search-activity-desktop-dark": {
+      "path": "review/chat-web-search-activity-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web search activity, sources collapsed",
+      "prototypeReference": "r14/chat-web-search-activity-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-activity-mobile-light": {
+      "path": "review/chat-web-search-activity-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web search activity, sources collapsed",
+      "prototypeReference": "r14/chat-web-search-activity-m.png",
+      "replaces": []
+    },
+    "chat-web-search-activity-mobile-dark": {
+      "path": "review/chat-web-search-activity-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web search activity, sources collapsed",
+      "prototypeReference": "r14/chat-web-search-activity-m-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-expanded-desktop-light": {
+      "path": "review/chat-web-search-expanded-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web search activity, sources expanded",
+      "prototypeReference": "r14/chat-web-search-expanded-d.png",
+      "replaces": []
+    },
+    "chat-web-search-expanded-desktop-dark": {
+      "path": "review/chat-web-search-expanded-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web search activity, sources expanded",
+      "prototypeReference": "r14/chat-web-search-expanded-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-expanded-mobile-light": {
+      "path": "review/chat-web-search-expanded-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web search activity, sources expanded",
+      "prototypeReference": "r14/chat-web-search-expanded-m.png",
+      "replaces": []
+    },
+    "chat-web-search-expanded-mobile-dark": {
+      "path": "review/chat-web-search-expanded-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web search activity, sources expanded",
+      "prototypeReference": "r14/chat-web-search-expanded-m-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-error-desktop-light": {
+      "path": "review/chat-web-search-error-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web search unavailable, honest fallback",
+      "prototypeReference": "r14/chat-web-search-error-d.png",
+      "replaces": []
+    },
+    "chat-web-search-error-desktop-dark": {
+      "path": "review/chat-web-search-error-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web search unavailable, honest fallback",
+      "prototypeReference": "r14/chat-web-search-error-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-search-error-mobile-light": {
+      "path": "review/chat-web-search-error-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web search unavailable, honest fallback",
+      "prototypeReference": "r14/chat-web-search-error-m.png",
+      "replaces": []
+    },
+    "chat-web-search-error-mobile-dark": {
+      "path": "review/chat-web-search-error-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web search unavailable, honest fallback",
+      "prototypeReference": "r14/chat-web-search-error-m-dark.png",
+      "replaces": []
+    },
+    "chat-web-page-reading-desktop-light": {
+      "path": "review/chat-web-page-reading-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web page read in progress",
+      "prototypeReference": "r14/chat-web-page-reading-d.png",
+      "replaces": []
+    },
+    "chat-web-page-reading-desktop-dark": {
+      "path": "review/chat-web-page-reading-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web page read in progress",
+      "prototypeReference": "r14/chat-web-page-reading-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-page-reading-mobile-light": {
+      "path": "review/chat-web-page-reading-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web page read in progress",
+      "prototypeReference": "r14/chat-web-page-reading-m.png",
+      "replaces": []
+    },
+    "chat-web-page-reading-mobile-dark": {
+      "path": "review/chat-web-page-reading-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web page read in progress",
+      "prototypeReference": "r14/chat-web-page-reading-m-dark.png",
+      "replaces": []
+    },
+    "chat-web-page-read-desktop-light": {
+      "path": "review/chat-web-page-read-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat web page read done",
+      "prototypeReference": "r14/chat-web-page-read-d.png",
+      "replaces": []
+    },
+    "chat-web-page-read-desktop-dark": {
+      "path": "review/chat-web-page-read-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat web page read done",
+      "prototypeReference": "r14/chat-web-page-read-d-dark.png",
+      "replaces": []
+    },
+    "chat-web-page-read-mobile-light": {
+      "path": "review/chat-web-page-read-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat web page read done",
+      "prototypeReference": "r14/chat-web-page-read-m.png",
+      "replaces": []
+    },
+    "chat-web-page-read-mobile-dark": {
+      "path": "review/chat-web-page-read-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat web page read done",
+      "prototypeReference": "r14/chat-web-page-read-m-dark.png",
+      "replaces": []
+    },
+    "settings-features-desktop-light": {
+      "path": "review/settings-features-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings Features section, web research on",
+      "prototypeReference": "r14/settings-features-d.png",
+      "replaces": []
+    },
+    "settings-features-desktop-dark": {
+      "path": "review/settings-features-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings Features section, web research on",
+      "prototypeReference": "r14/settings-features-d-dark.png",
+      "replaces": []
+    },
+    "settings-features-mobile-light": {
+      "path": "review/settings-features-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings Features section, web research on",
+      "prototypeReference": "r14/settings-features-m.png",
+      "replaces": []
+    },
+    "settings-features-mobile-dark": {
+      "path": "review/settings-features-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings Features section, web research on",
+      "prototypeReference": "r14/settings-features-m-dark.png",
+      "replaces": []
+    },
+    "settings-features-off-desktop-light": {
+      "path": "review/settings-features-off-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Settings Features section, web research off",
+      "prototypeReference": "r14/settings-features-off-d.png",
+      "replaces": []
+    },
+    "settings-features-off-desktop-dark": {
+      "path": "review/settings-features-off-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Settings Features section, web research off",
+      "prototypeReference": "r14/settings-features-off-d-dark.png",
+      "replaces": []
+    },
+    "settings-features-off-mobile-light": {
+      "path": "review/settings-features-off-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Settings Features section, web research off",
+      "prototypeReference": "r14/settings-features-off-m.png",
+      "replaces": []
+    },
+    "settings-features-off-mobile-dark": {
+      "path": "review/settings-features-off-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Settings Features section, web research off",
+      "prototypeReference": "r14/settings-features-off-m-dark.png",
+      "replaces": []
     }
   },
   "planned": [
@@ -6175,5 +6431,39 @@
     "library-upload-collision-desktop-light",
     "library-upload-collision-mobile-dark",
     "library-upload-collision-mobile-light"
+  ],
+  "pending": [
+    "chat-web-page-read-desktop-dark",
+    "chat-web-page-read-desktop-light",
+    "chat-web-page-read-mobile-dark",
+    "chat-web-page-read-mobile-light",
+    "chat-web-page-reading-desktop-dark",
+    "chat-web-page-reading-desktop-light",
+    "chat-web-page-reading-mobile-dark",
+    "chat-web-page-reading-mobile-light",
+    "chat-web-search-activity-desktop-dark",
+    "chat-web-search-activity-desktop-light",
+    "chat-web-search-activity-mobile-dark",
+    "chat-web-search-activity-mobile-light",
+    "chat-web-search-error-desktop-dark",
+    "chat-web-search-error-desktop-light",
+    "chat-web-search-error-mobile-dark",
+    "chat-web-search-error-mobile-light",
+    "chat-web-search-expanded-desktop-dark",
+    "chat-web-search-expanded-desktop-light",
+    "chat-web-search-expanded-mobile-dark",
+    "chat-web-search-expanded-mobile-light",
+    "chat-web-search-running-desktop-dark",
+    "chat-web-search-running-desktop-light",
+    "chat-web-search-running-mobile-dark",
+    "chat-web-search-running-mobile-light",
+    "settings-features-desktop-dark",
+    "settings-features-desktop-light",
+    "settings-features-mobile-dark",
+    "settings-features-mobile-light",
+    "settings-features-off-desktop-dark",
+    "settings-features-off-desktop-light",
+    "settings-features-off-mobile-dark",
+    "settings-features-off-mobile-light"
   ]
 }

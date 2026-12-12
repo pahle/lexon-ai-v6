@@ -216,6 +216,158 @@ export function chatTree(state: string): ChatDetail {
       updatedAt: timestamp,
     });
   }
+  // F11 r25 web research states: the canonical tree carries webActivity rows
+  // in the exact wire shape (spec S8), and the hydration mapping renders the
+  // pills — the same path a reload takes, so the capture is truthful.
+  // Canonical r25 prototype copy (prototype.src.html F11_Q/F11_SOURCES): the
+  // capture fixtures replicate the approved content exactly so the prototype
+  // comparison isolates rendering divergence rather than fixture noise. The
+  // query is the running-state pill copy; the expanded panel's longer
+  // prototype detail string is a known one-row deviation documented for
+  // adjudication — production carries a single query per operation.
+  const webSearchBase = {
+    operationId: '00000000-0000-4000-8000-000000000106',
+    v: 1 as const,
+    query: 'PP 71/2019 personal data protection',
+  };
+  const webResults = [
+    {
+      url: 'https://peraturan.go.id/pp-71-2019',
+      title: 'Peraturan Pemerintah No. 71 Tahun 2019',
+    },
+    {
+      url: 'https://peraturan.bpk.go.id/pp-71-2019',
+      title: 'PP 71/2019 — text as promulgated',
+    },
+    {
+      url: 'https://ojk.go.id/se-pdp-2023',
+      title: 'OJK circular on electronic personal-data processing',
+    },
+    {
+      url: 'https://kominfo.go.id/pdp-guidance',
+      title: 'Kominfo — PDP implementation guidance',
+    },
+    {
+      url: 'https://peraturan.go.id/uu-27-2022',
+      title: 'UU No. 27 Tahun 2022 — PDP',
+    },
+  ];
+  const webReadBase = {
+    operationId: '00000000-0000-4000-8000-000000000107',
+    v: 1 as const,
+    url: 'https://peraturan.bpk.go.id/pp-71-2019',
+  };
+  const webFinalAnswer =
+    'Yes — PP 71/2019 remains in force as the general framework for electronic system operators, and it now operates alongside UU No. 27 Tahun 2022 on personal data protection as the sectoral baseline ([peraturan.go.id](https://peraturan.go.id/pp-71-2019)). No implementing regulation replacing it has been promulgated this year.\n\nThe OJK circular on electronic personal-data processing still references the PP 71/2019 registration regime for private electronic system operators ([ojk.go.id](https://ojk.go.id/se-pdp-2023)), so compliance analysis should treat the 2019 framework as current.';
+  // The interleave positions the pill after the first paragraph by default —
+  // the preambles are their own paragraph so the render order matches the
+  // prototype exactly: preamble, pill, answer.
+  const webAnswer =
+    'I checked the public regulation databases first.\n\n' + webFinalAnswer;
+  const webUser =
+    'Is Government Regulation 71 of 2019 on personal data protection still the applicable framework, and have any implementing regulations changed this year?';
+  const webStates: Record<
+    string,
+    {
+      status: string;
+      activity: ReadonlyArray<Record<string, unknown>>;
+      text: string;
+    }
+  > = {
+    'web-search-running': {
+      status: 'running',
+      activity: [],
+      text: '',
+    },
+    'web-search-activity': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+      ],
+      text: webAnswer,
+    },
+    'web-search-expanded': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+      ],
+      text: webAnswer,
+    },
+    'web-search-error': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'error',
+          results: [],
+          errorKind: 'provider_down',
+        },
+      ],
+      text: 'I tried to verify the current status against the public regulation databases.\n\n**Web research is unavailable right now**, so this answer comes from training knowledge only: PP 71/2019 was the general framework as of my last update, but **please verify against peraturan.go.id before relying on this** — implementing regulations in this area have been moving.',
+    },
+    'web-page-reading': {
+      status: 'running',
+      activity: [],
+      text: '',
+    },
+    'web-page-read': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+        {
+          ...webReadBase,
+          state: 'done',
+          finalUrl: 'https://peraturan.bpk.go.id/pp-71-2019/full',
+          errorKind: null,
+        },
+      ],
+      text:
+        'The search points at the official text on the BPK database.\n\n' +
+        webFinalAnswer,
+    },
+  };
+  const webSpec = webStates[state];
+  if (webSpec) {
+    return ChatDetailSchema.parse({
+      id: chatId,
+      title: 'Currency of PP 71/2019',
+      // The approved r25 prototype renders every web state inside the
+      // PT Sinar Abadi matter — the shell header carries the matter chip,
+      // so the fixture tree binds the chat the same way production does.
+      projectId: memoryMatterId,
+      projectName: 'PT Sinar Abadi — wanprestasi',
+      messages: [
+        { ...userMessage(), text: webUser },
+        {
+          ...assistantMessage('answer-complete'),
+          text: webSpec.text,
+          status: webSpec.status,
+          webActivity: [...webSpec.activity],
+          // The approved r25 prototype reads 'Thought for 11 seconds'.
+          reasoningDurationMs: 11_000,
+        },
+      ],
+      viewedLeafId: assistantMessageId,
+      access: 'owner',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
   return ChatDetailSchema.parse({
     id: chatId,
     title: fileNames.newChat,
@@ -920,6 +1072,131 @@ export function activeRunFrames(state: string) {
   return frames;
 }
 
+// F11: the in-flight web research captures drive the real live-run render
+// path — the snapshot stream replays the same started/done data frames the
+// production emission publishes (S14), so the pill shimmer in the capture is
+// production truth, not a mock. The tree carries no webActivity for these
+// states because the started frame is transient in production too.
+export function webRunFrames(state: string) {
+  const searchStarted = {
+    operationId: '00000000-0000-4000-8000-000000000106',
+    v: 1 as const,
+    query: 'PP 71/2019 personal data protection',
+    results: [],
+    errorKind: null,
+    state: 'started' as const,
+  };
+  const searchDone = {
+    ...searchStarted,
+    state: 'done' as const,
+    results: [
+      {
+        url: 'https://peraturan.go.id/pp-71-2019',
+        title: 'Peraturan Pemerintah No. 71 Tahun 2019',
+      },
+      {
+        url: 'https://peraturan.bpk.go.id/pp-71-2019',
+        title: 'PP 71/2019 — text as promulgated',
+      },
+      {
+        url: 'https://ojk.go.id/se-pdp-2023',
+        title: 'OJK circular on electronic personal-data processing',
+      },
+      {
+        url: 'https://kominfo.go.id/pdp-guidance',
+        title: 'Kominfo — PDP implementation guidance',
+      },
+      {
+        url: 'https://peraturan.go.id/uu-27-2022',
+        title: 'UU No. 27 Tahun 2022 — PDP',
+      },
+    ],
+  };
+  const readStarted = {
+    operationId: '00000000-0000-4000-8000-000000000107',
+    v: 1 as const,
+    url: 'https://peraturan.bpk.go.id/pp-71-2019',
+    finalUrl: null,
+    errorKind: null,
+    state: 'started' as const,
+  };
+  const textPart = (partIndex: number, text: string) => ({
+    type: 'snapshot-part',
+    version: 1,
+    partIndex,
+    chunkIndex: 0,
+    partType: 'text',
+    id: `chat-visual-web-text-${partIndex}`,
+    text,
+    final: true,
+  });
+  const dataPart = (
+    partIndex: number,
+    partType: string,
+    id: string,
+    data: unknown,
+  ) => ({
+    type: 'snapshot-part',
+    version: 1,
+    partIndex,
+    chunkIndex: 0,
+    partType,
+    id,
+    data,
+    final: true,
+  });
+  const parts =
+    state === 'web-search-running'
+      ? [
+          textPart(
+            0,
+            'I’ll verify the current status against official sources rather than rely on memory.',
+          ),
+          dataPart(
+            1,
+            'data-web-search',
+            'chat-visual-web-search',
+            searchStarted,
+          ),
+        ]
+      : [
+          textPart(
+            0,
+            'The search points at the official text; reading it now.',
+          ),
+          dataPart(1, 'data-web-search', 'chat-visual-web-search', searchDone),
+          dataPart(2, 'data-web-read', 'chat-visual-web-read', readStarted),
+        ];
+  const frames = [
+    {
+      type: 'snapshot-start',
+      version: 1,
+      reset: true,
+      snapshot: {
+        runId,
+        messageId: assistantMessageId,
+        attemptId: null,
+        generation: null,
+        revision: 0,
+        eventId: null,
+        status: 'running',
+        errorCode: null,
+        reasoningDurationMs: null,
+      },
+      partCount: parts.length,
+      operationCount: 0,
+    },
+    ...parts,
+    {
+      type: 'snapshot-end',
+      version: 1,
+      partCount: parts.length,
+      operationCount: 0,
+    },
+  ].map((frame) => ChatSnapshotFrameSchema.parse(frame));
+  return frames;
+}
+
 export function validateFixtures() {
   for (const state of [
     'thinking',
@@ -949,6 +1226,8 @@ export function validateFixtures() {
   });
   activeRunFrames('thinking');
   activeRunFrames('streaming-answer');
+  for (const state of ['web-search-running', 'web-page-reading'])
+    webRunFrames(state);
   for (const state of [
     'tool-running',
     'question-single',
@@ -1030,6 +1309,8 @@ export async function installRunStreamFixture(page: Page) {
     'approval-pending': f5RunFrames('approval-pending'),
     'memory-approval-add': f5RunFrames('memory-approval-add'),
     'memory-approval-update': f5RunFrames('memory-approval-update'),
+    'web-search-running': webRunFrames('web-search-running'),
+    'web-page-reading': webRunFrames('web-page-reading'),
   };
   await page.addInitScript(
     ({

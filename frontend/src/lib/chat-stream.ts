@@ -6,6 +6,8 @@ import type {
   ChatCitationData,
   ChatSearchActivityData,
   ChatWorkflowAppliedData,
+  WebSearchActivityData,
+  WebReadActivityData,
   OperationStatus,
 } from '@lexon/contracts';
 import type { UIMessageChunk } from 'ai';
@@ -17,6 +19,8 @@ export type ChatDataParts = {
   readonly citation: ChatCitationData;
   readonly 'search-activity': ChatSearchActivityData;
   readonly 'workflow-applied': ChatWorkflowAppliedData;
+  readonly 'web-search': WebSearchActivityData;
+  readonly 'web-read': WebReadActivityData;
 };
 import { safeChatError } from './chat-errors';
 
@@ -85,7 +89,9 @@ type StreamState = {
           | 'tool'
           | 'data-citation'
           | 'data-search-activity'
-          | 'data-workflow-applied';
+          | 'data-workflow-applied'
+          | 'data-web-search'
+          | 'data-web-read';
         readonly complete: boolean;
       }
     >;
@@ -101,7 +107,9 @@ type StreamState = {
         | 'tool'
         | 'data-citation'
         | 'data-search-activity'
-        | 'data-workflow-applied';
+        | 'data-workflow-applied'
+        | 'data-web-search'
+        | 'data-web-read';
       nextChunk: number;
     };
   };
@@ -459,7 +467,9 @@ function chunksFromFrame(
       } else if (
         frame.partType === 'data-citation' ||
         frame.partType === 'data-search-activity' ||
-        frame.partType === 'data-workflow-applied'
+        frame.partType === 'data-workflow-applied' ||
+        frame.partType === 'data-web-search' ||
+        frame.partType === 'data-web-read'
       ) {
         chunks.push({
           type: frame.partType,
@@ -799,6 +809,8 @@ function chunksFromFrame(
     }
     case 'data-citation':
     case 'data-search-activity':
+    case 'data-web-search':
+    case 'data-web-read':
       return [
         {
           type: item.type,

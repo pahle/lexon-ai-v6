@@ -41,6 +41,7 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   workflows: 'service',
   'workflows/:id/shares': 'service',
   'quick-actions': 'service',
+  'user-settings/features/web_research': 'service',
 };
 
 // The backend tsconfig does not include vite/client types; vitest still

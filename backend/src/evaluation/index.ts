@@ -102,6 +102,11 @@ export async function createEvaluationContext(
       'Workflow evaluations accept at most one workflow evaluation scenario per context',
     );
   }
+  if ((options?.webresearchScenarios?.length ?? 0) > 1) {
+    throw new Error(
+      'Webresearch evaluations accept at most one webresearch evaluation scenario per context',
+    );
+  }
   const context = await NestFactory.createApplicationContext(EvaluationModule, {
     logger: false,
     abortOnError: false,
@@ -183,6 +188,7 @@ const scoreCountKeys = new Set([
 ]);
 const memoryScenarioIdPattern = /^memory-[a-z0-9][a-z0-9-]{0,60}$/;
 const workflowScenarioIdPattern = /^workflow-[a-z0-9][a-z0-9-]{0,60}$/;
+const webresearchScenarioIdPattern = /^webresearch-[a-z0-9][a-z0-9-]{0,60}$/;
 const safeCodes = new Set([
   'AI_RUN_NOT_FOUND',
   'AI_CANCELLED',
@@ -214,7 +220,8 @@ function safeScoreReport(
     scenarioId:
       scenarioIds.has(report.scenarioId) ||
       memoryScenarioIdPattern.test(report.scenarioId) ||
-      workflowScenarioIdPattern.test(report.scenarioId)
+      workflowScenarioIdPattern.test(report.scenarioId) ||
+      webresearchScenarioIdPattern.test(report.scenarioId)
         ? report.scenarioId
         : 'unknown',
     score:
@@ -234,7 +241,8 @@ function safeScoreReport(
           caseId === 'chat-no-invented-sources' ||
           caseId === 'chat-answer-language' ||
           memoryScenarioIdPattern.test(caseId) ||
-          workflowScenarioIdPattern.test(caseId),
+          workflowScenarioIdPattern.test(caseId) ||
+          webresearchScenarioIdPattern.test(caseId),
       )
       .map(({ caseId, score }) => ({ caseId, score })),
   };

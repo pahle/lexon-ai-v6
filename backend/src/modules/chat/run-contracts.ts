@@ -183,6 +183,7 @@ export interface FeatureAvailability {
   isAvailableForUser(
     capability: string,
     actorFacts: { readonly userId: string; readonly orgId: string },
+    tx?: import('../../infrastructure/db/index.js').TenantSession,
   ): Promise<boolean>;
 }
 

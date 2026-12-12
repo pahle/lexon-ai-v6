@@ -75,7 +75,18 @@ export function createWebSearchTool(deps: WebToolsDeps): ReadToolDefinition {
         maxResults: 10,
         signal: context.signal,
       });
-      if (!outcome.ok) return { status: 'error', kind: outcome.kind };
+      if (!outcome.ok)
+        return {
+          status: 'error',
+          kind: outcome.kind,
+          activity: {
+            v: 1,
+            query: parsed.query,
+            results: [],
+            errorKind: outcome.kind,
+            state: 'error',
+          },
+        };
       await ensureSeeded(store, context.runId, deps);
       for (const result of outcome.results)
         store.allow(context.runId, result.url);
@@ -83,9 +94,14 @@ export function createWebSearchTool(deps: WebToolsDeps): ReadToolDefinition {
         status: 'ok',
         results: outcome.results,
         activity: {
-          kind: 'web-search',
+          v: 1,
           query: parsed.query,
-          count: outcome.results.length,
+          results: outcome.results.map((result) => ({
+            url: result.url,
+            title: result.title,
+          })),
+          errorKind: null,
+          state: 'done',
         },
       };
     },
@@ -134,10 +150,19 @@ export function createReadWebpageTool(deps: WebToolsDeps): ReadToolDefinition {
             ...(outcome.upstreamStatus === undefined
               ? {}
               : { upstreamStatus: outcome.upstreamStatus }),
+            activity: {
+              v: 1,
+              url: parsed.url,
+              finalUrl: null,
+              title: null,
+              errorKind: outcome.kind,
+              state: 'error',
+            },
           };
         cached = {
           text: outcome.page.text,
           finalUrl: outcome.page.finalUrl,
+          title: outcome.page.title,
           fetchedAt: Date.now(),
         };
         store.cachePage(context.runId, parsed.url, cached);
@@ -156,7 +181,14 @@ export function createReadWebpageTool(deps: WebToolsDeps): ReadToolDefinition {
         offset,
         nextOffset: slice.nextOffset,
         content: slice.chunk,
-        activity: { kind: 'web-read', url: cached.finalUrl },
+        activity: {
+          v: 1,
+          url: parsed.url,
+          finalUrl: cached.finalUrl,
+          title: cached.title,
+          errorKind: null,
+          state: 'done',
+        },
       };
     },
   };

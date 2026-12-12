@@ -4,6 +4,8 @@ import {
   ChatCitationDataSchema,
   ChatOperationSnapshotSchema,
   ChatSearchActivityDataSchema,
+  WebSearchActivityDataSchema,
+  WebReadActivityDataSchema,
   OperationStatusSchema,
   RunErrorCodeSchema,
   RunStatusSchema,
@@ -69,6 +71,9 @@ const assistantMessageSchema = z.strictObject({
   operations: z.array(ChatOperationSnapshotSchema),
   citations: z.array(ChatCitationDataSchema).optional(),
   searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
+  webActivity: z
+    .array(z.union([WebSearchActivityDataSchema, WebReadActivityDataSchema]))
+    .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
   createdAt: timestamp,
 });
@@ -355,6 +360,16 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     data: ChatSearchActivityDataSchema,
   }),
   z.strictObject({
+    type: z.literal('data-web-search'),
+    id: opaqueId,
+    data: WebSearchActivityDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-web-read'),
+    id: opaqueId,
+    data: WebReadActivityDataSchema,
+  }),
+  z.strictObject({
     type: z.literal('data-workflow-applied'),
     id: opaqueId,
     data: ChatWorkflowAppliedDataSchema,
@@ -480,6 +495,26 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       partType: z.literal('data-search-activity'),
       id: opaqueId,
       data: ChatSearchActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-web-search'),
+      id: opaqueId,
+      data: WebSearchActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-web-read'),
+      id: opaqueId,
+      data: WebReadActivityDataSchema,
       final: z.boolean(),
     }),
     z.strictObject({
