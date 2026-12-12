@@ -13,7 +13,10 @@ import {
   type WorkflowDetail,
   type WorkflowScope,
 } from '@lexon/contracts';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  requireSession,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -360,7 +363,28 @@ export class WorkflowsService {
   async remove(ctx: TenantRequestContext, id: string): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       const row = await this.requireRole(tx, id, ['owner']);
+      const { client } = requireSession(tx);
+      await client.query(
+        `INSERT INTO app.lifecycle_deletion_work
+          (org_id,resource_type,resource_id,basis,actor_user_id,idempotency_key,status,started_at)
+         VALUES($1,'workflow',$2,'workflow_delete',$3,$4,'running',clock_timestamp())
+         ON CONFLICT (org_id,idempotency_key) DO NOTHING`,
+        [ctx.orgId, id, ctx.userId, `workflow_delete:workflow:${id}`],
+      );
       await this.repository.remove(tx, id);
+      await client.query(
+        'SELECT ops.lifecycle_ledger_append_v2($1,$2,$3,$4,$5,$6,$7,$8)',
+        [
+          ctx.orgId,
+          ctx.userId,
+          'workflow',
+          id,
+          'workflow_delete',
+          '[]',
+          '[]',
+          '[]',
+        ],
+      );
       await this.append(tx, ctx, 'workflow.deleted.v1', {
         workflowId: id,
         scope: row.scope,
