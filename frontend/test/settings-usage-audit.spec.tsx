@@ -450,6 +450,10 @@ describe('F17 usage settings surface', () => {
     expect(view.container.textContent).toContain(
       'New runs still start. Organization owners and admins are warned before admission once usage reaches 80%.',
     );
+    expect(
+      view.container.querySelector('label[for="monthly-credit-limit"]')
+        ?.textContent,
+    ).toBe('Monthly credit limit');
     expect(view.container.textContent).toContain('Exact provider cost');
     expect(view.container.textContent).toContain(
       'Missing rows are reconciled hourly from generation metadata.',
@@ -510,6 +514,10 @@ describe('F17 usage settings surface', () => {
     );
     const clear = [...view.container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Clear limit',
+    );
+    expect(view.container.textContent).toContain('Unlimited');
+    expect(view.container.textContent).toContain(
+      'Clear the limit to disable quota blocking for this organization.',
     );
     expect(clear).toBeTruthy();
     await click(clear!);

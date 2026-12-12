@@ -145,16 +145,26 @@ export function UsageSettings({
           }}
         >
           <h3 className="font-medium">Monthly budget</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Changes apply immediately to new runs. In-flight runs always finish.
-          </p>
           {formError ? (
             <p role="alert" className="mt-3 text-sm text-destructive">
               {formError}
             </p>
           ) : null}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <label
+                htmlFor="monthly-credit-limit"
+                className="text-sm font-medium"
+              >
+                Monthly credit limit
+              </label>
+              <p className="text-sm text-muted-foreground">
+                Changes apply immediately to new runs. In-flight runs always
+                finish.
+              </p>
+            </div>
             <Input
+              id="monthly-credit-limit"
               inputMode="decimal"
               value={limit}
               onChange={(event) => {
@@ -164,7 +174,16 @@ export function UsageSettings({
               placeholder="1000"
               aria-label="Monthly credit limit"
               aria-invalid={Boolean(formError)}
+              className="w-36 shrink-0 text-right"
             />
+          </div>
+          <div className="mt-4 flex items-start justify-between gap-3 border-t pt-4">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">Unlimited</div>
+              <p className="text-sm text-muted-foreground">
+                Clear the limit to disable quota blocking for this organization.
+              </p>
+            </div>
             <Button
               type="button"
               variant="outline"
@@ -173,7 +192,8 @@ export function UsageSettings({
             >
               Clear limit
             </Button>
-            <span className="flex-1" />
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
