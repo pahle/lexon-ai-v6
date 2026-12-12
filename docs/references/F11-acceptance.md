@@ -137,6 +137,22 @@ regression test pinning that `settings=features` renders for the personal-owner 
 all six chat-web states captured in both viewports — the stream-frame capture-truth approach
 (in-flight states driven through the real live-run render path) is validated end-to-end.
 
+## Execution-time feature-gate bypass — privacy-critical defect found and fixed
+
+The runtime-proof evidence program surfaced a real privacy defect: the spec test 'a
+disabled user sees no web pill surface even when the model proposes research' failed in CI
+because the run-start feature gate was enforced only at run creation. The step executor
+re-derives capabilities on every step as profile-intersect-registry with no availability
+check, so a capability stripped at creation was silently regained when the first step
+executed — for a never-enabled user, a proposed web_search would have executed and streamed
+pills regardless of the setting. The fix mirrors the start-path FEATURE_GATED_CAPABILITIES
+filter inside the executor's authorization derivation (fail-closed when the provider is
+absent), wires the availability provider through the worker composition and the evaluation
+harness, and lands an integration regression pin proving a capability-stripped proposal
+never executes and never streams a frame. This is the second real product defect the
+evidence program caught (the first being the settings access gate) — the STOP-gate
+methodology paid for itself twice before adjudication even began.
+
 ## Capture content alignment — the fixture-fidelity lesson
 
 The first successful capture round produced prototype comparisons failing at 3-13% across
