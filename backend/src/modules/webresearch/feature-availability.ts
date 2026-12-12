@@ -4,7 +4,7 @@
 // The user-setting reader is injected — T7 wires the real repository; until
 // then the callback defaults to disabled, which is the safe direction.
 
-import type { FeatureAvailability } from '../chat/run-contracts.js';
+import type { FeatureAvailability } from '../chat/index.js';
 
 export interface WebresearchAvailabilityDeps {
   readonly deploymentConfigured: boolean;

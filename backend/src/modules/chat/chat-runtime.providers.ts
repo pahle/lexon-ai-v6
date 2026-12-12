@@ -26,9 +26,11 @@ import {
   MemoryPersonalContextProvider,
 } from '../memory/index.js';
 import { RunService } from './run.service.js';
-import { configureWebresearch } from '../webresearch/module-wiring.js';
-import { TavilySearchProvider } from '../webresearch/tavily-provider.js';
-import { createWebresearchAvailability } from '../webresearch/feature-availability.js';
+import {
+  configureWebresearch,
+  TavilySearchProvider,
+  createWebresearchAvailability,
+} from '../webresearch/index.js';
 import { ChatService } from './chat.service.js';
 import { ChatSearchService } from './chat-search.service.js';
 import { ChatFeedbackService } from './chat-feedback.service.js';

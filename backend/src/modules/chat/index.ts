@@ -43,6 +43,7 @@ export type {
   ContextProvider,
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   EngineRegistrations,
+  FeatureAvailability,
   IdempotencyKeyWriteToolDefinition,
   PauseToolDefinition,
   ReadToolDefinition,
