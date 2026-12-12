@@ -179,7 +179,9 @@ test('F17 browser personal activity filters exact events and completes the async
   ).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Request CSV export' }).click();
-  await expect(dialog.getByText(/queued|running|completed/)).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { name: /export (queued|running)/ }),
+  ).toBeVisible();
   const download = dialog.getByRole('link', { name: 'Download CSV' });
   await expect(download).toBeVisible({ timeout: 75_000 });
   const href = await download.getAttribute('href');
