@@ -137,6 +137,19 @@ regression test pinning that `settings=features` renders for the personal-owner 
 all six chat-web states captured in both viewports — the stream-frame capture-truth approach
 (in-flight states driven through the real live-run render path) is validated end-to-end.
 
+## Capture content alignment — the fixture-fidelity lesson
+
+The first successful capture round produced prototype comparisons failing at 3-13% across
+all 24 chat variants — and the comparison sheets proved the divergence was fixture *content*,
+not rendering: the invented scenario copy diverged from the approved r25 canon in every text
+element while the pill components rendered faithfully. The 1.5% gate is only meaningful when
+captures replicate prototype content exactly. Fixtures and stream frames were re-aligned to
+the canonical copy verbatim (F11_Q, the five F11_SOURCES entries, per-state preambles and
+answer copy, reasoning duration, chat title); known residual implementation-vs-prototype
+divergences are documented as deviation candidates in the STOP(d) packet rather than hidden —
+the read pill's missing title field is the largest (a wire-shape question only the owner can
+rule on).
+
 ## Owner adjudication — real-eval envelope breach (BLOCKING the chain)
 
 The unit-integration lane fails on every chain branch: `memory-real-eval.spec.ts` loses all
