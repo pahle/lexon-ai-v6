@@ -2,6 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
+import {
+  requireSession,
+  TenantDatabase,
+} from '../../src/infrastructure/db/index.js';
+import {
+  assertRunAdmission,
+  OrgQuotaExceededError,
+} from '../../src/modules/usage/index.js';
 import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 
 function signInEvent(actorUserId: string, orgId?: string) {
@@ -277,6 +285,115 @@ test('F17 audit taxonomy accepts exact metadata-only event shapes and rejects co
     ).rejects.toMatchObject({ code: '23514' });
   } finally {
     await inspector.close();
+  }
+});
+
+async function seedUsageCost(
+  database: TenantDatabase,
+  orgId: string,
+  userId: string,
+  cost: string,
+) {
+  await database.withTenant({ orgId, userId }, async (tx) => {
+    const { client } = requireSession(tx);
+    await client.query(
+      `INSERT INTO app.usage_events(
+        attempt_id,org_id,actor_user_id,run_id,step_id,model_id,requested_provider,
+        profile_id,estimated_input_tokens,reserved_input_tokens,reserved_output_tokens,
+        estimator_version,cost_usd,outcome,settled_at)
+       VALUES($1,$2,$3,$4,$5,'openai/test','openai','chat',1,1,1,'test-v1',$6::numeric,'succeeded',now())`,
+      [randomUUID(), orgId, userId, randomUUID(), randomUUID(), cost],
+    );
+  });
+}
+
+test('F17 quota admission boundary matrix 79/80/100/101 is exact on the real database', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 4,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    for (const [percent, expected] of [
+      [79, 'normal'],
+      [80, 'warning'],
+      [100, 'blocked'],
+      [101, 'blocked'],
+    ] as const) {
+      const orgId = randomUUID();
+      const userId = randomUUID();
+      await database.withTenant({ orgId, userId }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          `INSERT INTO app.organization_usage_quotas(org_id,monthly_credit_limit,updated_by_user_id)
+           VALUES($1,'1.00',$2)`,
+          [orgId, userId],
+        );
+      });
+      await seedUsageCost(database, orgId, userId, (percent / 100).toFixed(2));
+      const admission = database.withTenant({ orgId, userId }, async (tx) =>
+        assertRunAdmission(tx, database, { orgId, userId }),
+      );
+      if (expected === 'blocked') {
+        await expect(admission).rejects.toBeInstanceOf(OrgQuotaExceededError);
+      } else {
+        await expect(admission).resolves.toMatchObject({
+          state: expected,
+          ratioBasisPoints: percent * 100,
+        });
+      }
+    }
+  } finally {
+    await database.close();
+  }
+});
+
+test('F17 unlimited quota admits and an immediate raise changes the next admission', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 4,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    await expect(
+      database.withTenant({ orgId, userId }, async (tx) =>
+        assertRunAdmission(tx, database, { orgId, userId }),
+      ),
+    ).resolves.toBeNull();
+    await database.withTenant({ orgId, userId }, async (tx) => {
+      const { client } = requireSession(tx);
+      await client.query(
+        `INSERT INTO app.organization_usage_quotas(org_id,monthly_credit_limit,updated_by_user_id)
+         VALUES($1,'1.00',$2)`,
+        [orgId, userId],
+      );
+    });
+    await seedUsageCost(database, orgId, userId, '1.01');
+    await expect(
+      database.withTenant({ orgId, userId }, async (tx) =>
+        assertRunAdmission(tx, database, { orgId, userId }),
+      ),
+    ).rejects.toBeInstanceOf(OrgQuotaExceededError);
+    await database.withTenant({ orgId, userId }, async (tx) => {
+      const { client } = requireSession(tx);
+      await client.query(
+        `UPDATE app.organization_usage_quotas SET monthly_credit_limit='2.00' WHERE org_id=$1`,
+        [orgId],
+      );
+    });
+    await expect(
+      database.withTenant({ orgId, userId }, async (tx) =>
+        assertRunAdmission(tx, database, { orgId, userId }),
+      ),
+    ).resolves.toMatchObject({ state: 'normal', ratioBasisPoints: 5050 });
+  } finally {
+    await database.close();
   }
 });
 
