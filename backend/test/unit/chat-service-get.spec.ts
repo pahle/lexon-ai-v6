@@ -64,6 +64,7 @@ const tree = {
       operations: [],
       citations: [],
       searchActivity: [],
+      webActivity: [],
       workflowApplied: [],
       runId: null,
       requestId: null,

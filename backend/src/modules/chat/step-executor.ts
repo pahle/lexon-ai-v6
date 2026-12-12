@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   ChatSearchActivityDataSchema,
+  WebSearchActivityDataSchema,
+  WebReadActivityDataSchema,
   RunErrorCodeSchema,
   type OperationStatus,
   type RunStreamEvent,
@@ -72,6 +74,7 @@ import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
   persistMessageSearchActivity,
+  persistMessageWebActivity,
   persistMessageWorkflowApplication,
   verifyAndPersistMessageCitations,
   verifyMessageCitation,
@@ -530,6 +533,7 @@ export class StepExecutor {
           }
           let committed: 'committed' | 'stale';
           let searchActivityEvents: RunStreamEvent[] = [];
+          let webActivityEvents: RunStreamEvent[] = [];
           let workflowAppliedEvents: RunStreamEvent[] = [];
           try {
             committed = await this.options.coordinator.commit(job, claim, {
@@ -625,6 +629,53 @@ export class StepExecutor {
                               interpretation: persisted.interpretation,
                             },
                           },
+                        ];
+                    }
+                  }
+                }
+                if (
+                  (operation.toolName === 'web_search' ||
+                    operation.toolName === 'read_webpage') &&
+                  result.status === 'succeeded' &&
+                  result.result !== null &&
+                  typeof result.result === 'object' &&
+                  !Array.isArray(result.result) &&
+                  'activity' in result.result
+                ) {
+                  const activity = (result.result as Record<string, unknown>)
+                    .activity;
+                  if (activity !== null && typeof activity === 'object') {
+                    const isSearch = operation.toolName === 'web_search';
+                    const schema = isSearch
+                      ? WebSearchActivityDataSchema
+                      : WebReadActivityDataSchema;
+                    const parsed = schema.safeParse({
+                      operationId: operation.id,
+                      ...(activity as Record<string, unknown>),
+                    });
+                    if (parsed.success) {
+                      const { operationId: _operationId, ...payload } =
+                        parsed.data as Record<string, unknown> & {
+                          operationId: string;
+                        };
+                      void _operationId;
+                      const persisted = await persistMessageWebActivity(tx, {
+                        runId: claim.runId,
+                        operationId: operation.id,
+                        kind: isSearch ? 'web_search' : 'web_read',
+                        payload,
+                      });
+                      if (persisted)
+                        webActivityEvents = [
+                          {
+                            version: 1,
+                            runId: claim.runId,
+                            type: isSearch
+                              ? 'data-web-search'
+                              : 'data-web-read',
+                            id: operation.id,
+                            data: { operationId: operation.id, ...payload },
+                          } as RunStreamEvent,
                         ];
                     }
                   }
@@ -888,7 +939,11 @@ export class StepExecutor {
                 claim,
                 committedRun,
                 [operation.id],
-                [...searchActivityEvents, ...workflowAppliedEvents],
+                [
+                  ...searchActivityEvents,
+                  ...webActivityEvents,
+                  ...workflowAppliedEvents,
+                ],
               );
           }
           setRunSpanStatus(committed === 'committed' ? 'continued' : 'failed');

@@ -71,6 +71,9 @@ const assistantMessageSchema = z.strictObject({
   operations: z.array(ChatOperationSnapshotSchema),
   citations: z.array(ChatCitationDataSchema).optional(),
   searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
+  webActivity: z
+    .array(z.union([WebSearchActivityDataSchema, WebReadActivityDataSchema]))
+    .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
   createdAt: timestamp,
 });
