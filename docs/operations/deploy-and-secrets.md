@@ -25,10 +25,26 @@ in 16 GB RAM.
 ## 3. Secret provisioning
 
 Secrets live **outside the repository** and are mounted as Docker secrets.
-They are generated once, mode `0400` under umask 077, and never printed or
-overwritten.
+They are generated once, mode `0440` under umask 077, owned by
+`root:lexon-secrets` (numeric group `32017`), and never printed or
+overwritten. Docker Compose file-backed secrets are bind-mounted; the
+numeric group is what lets the non-root container processes read exactly the
+secret files mounted into them.
+
+Create the dedicated host group once, add the deploy operator to it, and
+start a new login session so the supplementary group is active:
 
 ```sh
+sudo groupadd --system --gid 32017 lexon-secrets 2>/dev/null || true
+sudo usermod -aG lexon-secrets "$USER"   # log out/in afterwards
+```
+
+Provision in a root shell because `/etc/lexon/secrets` and the ownership
+change require root:
+
+```sh
+sudo -i
+cd /opt/lexon/release   # the release checkout
 export LEXON_SECRETS_DIR=/etc/lexon/secrets
 export LEXON_INIT_SMTP_URL='smtps://user:pass@relay.example:465'
 export LEXON_INIT_OPENROUTER_API_KEY='sk-or-…'   # external, operator-supplied
@@ -36,7 +52,8 @@ export LEXON_INIT_SENTRY_DSN='https://…@sentry.example/1'   # optional
 export LEXON_INIT_PGBACKREST_S3_KEY='…'          # off-site backup bucket
 export LEXON_INIT_PGBACKREST_S3_KEY_SECRET='…'
 sh infra/backup/provision-secrets.sh "$LEXON_SECRETS_DIR"
-ls -l "$LEXON_SECRETS_DIR"   # every file must be -r-------- (0400)
+ls -l "$LEXON_SECRETS_DIR"   # every file must be -r--r----- root lexon-secrets
+exit
 ```
 
 - `infra/backup/provision-secrets.sh` generates internal secrets itself.
@@ -44,6 +61,16 @@ ls -l "$LEXON_SECRETS_DIR"   # every file must be -r-------- (0400)
   `sentry_relay_credentials`, `pgbackrest_s3_key*`) are never invented: the
   script reports them as operator-required when the matching `LEXON_INIT_*`
   variable is unset. Compose fails closed until they exist.
+- `sentry_relay_credentials` is a managed-mode Relay keypair, not a Sentry
+  API token. Generate it with the pinned Relay image when enabling Sentry:
+
+```sh
+set -a; . ./config/container-images.env; set +a
+sudo docker run --rm "$SENTRY_RELAY_IMAGE" credentials generate --stdout \
+  | sudo tee "$LEXON_SECRETS_DIR/sentry_relay_credentials" >/dev/null
+sudo sh infra/backup/provision-secrets.sh "$LEXON_SECRETS_DIR"   # re-applies 0440 root:32017
+```
+
 - Rotating a secret means replacing the file and recreating the affected
   service; there is no in-place secret mutation path.
 

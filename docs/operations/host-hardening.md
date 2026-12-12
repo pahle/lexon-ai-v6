@@ -86,8 +86,8 @@ docker compose -f infra/compose.prod.yml exec api id -u   # expect non-zero
 
 ## 6. Secrets hygiene
 
-- `LEXON_SECRETS_DIR` lives outside the repository, mode `0400` files,
-  owned by root (see `docs/operations/deploy-and-secrets.md`).
+- `LEXON_SECRETS_DIR` lives outside the repository, mode `0440` files,
+  owned by `root:lexon-secrets` (numeric group `32017`) (see `docs/operations/deploy-and-secrets.md`).
 - Never copy secret files into the repository, containers' writable
   layers, or backup payloads other than the dedicated encrypted
   config/secrets backup described in

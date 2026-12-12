@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import {
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+  mkdirSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readContainerImages } from '../container-images.mjs';
@@ -297,6 +303,32 @@ test('non-root users match the verified image UIDs', () => {
     assert.equal(prod.services[name].user, user, `${name} user`);
 });
 
+test('file-backed secrets are readable only through the dedicated secret group', () => {
+  const secretGid = '32017';
+  for (const [name, service] of Object.entries(prod.services)) {
+    const groups = (service.group_add ?? []).map(String);
+    if ((service.secrets ?? []).length > 0)
+      assert.ok(
+        groups.includes(secretGid),
+        `${name} consumes file-backed secrets and must group_add ${secretGid}`,
+      );
+    else
+      assert.ok(
+        !groups.includes(secretGid),
+        `${name} consumes no secrets and must not receive group ${secretGid}`,
+      );
+  }
+});
+
+test('sentry relay explicitly loads its production config folder', () => {
+  const command = prod.services['sentry-relay'].command ?? [];
+  assert.deepEqual(
+    Array.isArray(command) ? command : command.split(' '),
+    ['run', '--config', '/etc/relay'],
+    'managed relay must not boot with the image default no-config path',
+  );
+});
+
 test('staging override lowers memory within the 16 GB envelope', () => {
   assert.equal(Number(staging.services.postgres.mem_limit), 2 * 1024 ** 3);
   assert.equal(Number(staging.services.clamav.mem_limit), 1536 * 1024 ** 2);
@@ -405,6 +437,11 @@ test('provision-secrets.sh generates a valid 32-byte KEK and least-privilege URL
     assert.ok(
       !read('database_app_password').includes('\n'),
       'secrets are single-line',
+    );
+    assert.equal(
+      statSync(join(target, 'database_app_password')).mode & 0o777,
+      0o440,
+      'secret files are group-readable, never world-readable',
     );
   } finally {
     rmSync(target, { recursive: true, force: true });

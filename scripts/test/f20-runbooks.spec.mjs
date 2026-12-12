@@ -20,7 +20,9 @@ const RUNBOOKS = [
 const TOPICS = {
   'docs/operations/deploy-and-secrets.md': [
     'provision-secrets.sh',
-    '0400',
+    '0440',
+    '32017',
+    'credentials generate',
     'infra/compose.prod.yml',
     'infra/compose.staging.yml',
     'LEXON_SECRETS_DIR',

@@ -58,7 +58,7 @@ matrix is green. Gate cadence (3 STOP gates):
 
 ### Task 4 — deletion-ledger export/replay + executable Spike S5 restore drill (PR #275) — 2026-12-12
 
-- PR #275 targets `f20-production-ops` with the drill green.
+- PR #275 merged at `e7f13dda` with the full required matrix green (including `merge-e2e`).
 - `DeletionLedgerExportEntrySchema` shared contract + export/replay CLI
   (`backend/src/infrastructure/db/deletion-ledger-command.ts`): 13/13 unit tests green,
   including parse-before-connect, union of DB-derived + exported object keys,
@@ -73,7 +73,7 @@ matrix is green. Gate cadence (3 STOP gates):
 
 ### Task 5 — OTel Collector + operational metrics + frontend instrumentation (PR #274) — 2026-12-12
 
-- PR #274 targets `f20-production-ops` with CI green.
+- PR #274 merged at `a7cf1c81` with CI green.
 - `infra/otel-collector/config.yaml` validated against the pinned
   `otel/opentelemetry-collector-contrib:0.166.0` image: memory limiter, fail-closed
   K3 transform (`error_mode: propagate`), span-event stripping, traces+metrics only.
@@ -85,7 +85,9 @@ matrix is green. Gate cadence (3 STOP gates):
   zero forbidden attribute keys and zero canary bytes in captured upstream payloads;
   14/14 with `operational-metrics.spec.ts`, frontend 5/5.
 
-### Task 6 — Sentry Relay, envelope tunnel & K3 clients (`f20-t6-sentry`) — 2026-12-12
+### Task 6 — Sentry Relay, envelope tunnel & K3 clients (PR #277) — 2026-12-12
+
+- PR #277 merged at `753ef44f` with the full required matrix green (including `merge-e2e`).
 
 - `infra/sentry-relay/config.yml` (managed mode) + `infra/sentry-relay/pii-policy.json`
   canonical scrubbing policy; image digest-pinned as `SENTRY_RELAY_IMAGE` in
@@ -100,10 +102,21 @@ matrix is green. Gate cadence (3 STOP gates):
   container (self-registration challenge/response + project configs): zero canary bytes
   survive in the decompressed upstream envelope.
 
-### Task 7 — operator runbooks (`f20-t7-runbooks`) — 2026-12-12
+### Task 7 — operator runbooks & final deployability hardening — 2026-12-12
 
 - Four operator runbooks in `docs/operations/`: `deploy-and-secrets.md`,
   `host-hardening.md`, `backup-and-restore.md`, `observability.md`.
 - `scripts/test/f20-runbooks.spec.mjs` 3/3 green: existence, mandatory topic coverage,
   and every backticked repository path referenced by the runbooks verified to exist
   on disk.
+- Final deployability hardening: `infra/compose.prod.yml` gives every secret-consuming
+  service numeric supplementary group `32017`; `infra/backup/provision-secrets.sh`
+  hardens host files to `0440 root:32017`. This is required because Compose
+  file-backed secrets are bind-mounted without service-level uid/gid/mode remapping;
+  root-owned `0400` files would be unreadable to the non-root container processes.
+- `sentry-relay` now explicitly boots with `run --config /etc/relay`. A production-layout
+  container proof confirmed that omitting the argument exits with “launching relay
+  without config folder”, while the explicit argument reads `/etc/relay/credentials.json`
+  and starts the managed listener on `0.0.0.0:3000` even with a read-only root filesystem.
+- `scripts/test/prod-compose-policy.spec.mjs` 17/17 green, including secret-group and
+  Relay-command regression proofs.
