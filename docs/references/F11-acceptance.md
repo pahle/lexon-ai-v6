@@ -322,7 +322,12 @@ on branches carrying the change fail screenshots like settings-matters (1-2%
 pixel diff, the nav row). This is deliberate and was verified pixel-narrow.
 Resolution path: after STOP(d) adjudication, baseline updates through the
 documented `visual_mode: update` lane — to be scheduled so the chain merge is
-not blocked on unrelated-shell baselines.
+not blocked on unrelated-shell baselines. Causal attribution confirmed by
+controlled experiment (2026-12-12, lane 49006744175 vs 49007081170): T1 — main
+plus docs/prototype only, no chain content — ran the same settings/matters
+visual specs green in compose, while the chain-content lane failed exactly
+those captures; the sole T1 compose red was a non-reproducing world-provisioning
+timeout (platform-console-api.spec.ts:220, absent from the chain lane).
 
 ## Blocking adjudication outside this packet
 
