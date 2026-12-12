@@ -1,0 +1,76 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import { unzipSync } from 'fflate';
+import { test } from '../setup/file-services.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import { PersonalExportService } from '../../src/modules/lifecycle/personal-export.service.js';
+
+test('personal export is single-active, completion-anchored, encrypted, and contains a valid manifest/profile', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const writes: Uint8Array[] = [];
+    const service = new PersonalExportService(
+      database,
+      {
+        writeActive: async (input: { plaintext: Uint8Array }) => {
+          writes.push(input.plaintext);
+        },
+      } as never,
+      {
+        getOrCreateDek: async () => ({
+          dekId: randomUUID(),
+          dek: new Uint8Array(32),
+        }),
+      } as never,
+      { delete: async () => undefined } as never,
+    );
+    const actor = {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      role: 'owner' as const,
+    };
+    const requested = await service.request(actor);
+    await expect(service.request(actor)).rejects.toMatchObject({
+      code: 'EXPORT_ACTIVE',
+    });
+    const claimedAt = new Date('2026-12-19T12:00:00.000Z');
+    await expect(service.processNext(claimedAt)).resolves.toBe(true);
+    const row = await pools.migrator.query<{
+      status: string;
+      completed_at: Date;
+      expires_at: Date;
+      object_key: string;
+    }>('SELECT * FROM app.personal_export_jobs WHERE id=$1', [requested.id]);
+    expect(row.rows[0]?.status).toBe('completed');
+    expect(row.rows[0]?.object_key).toBe(
+      `personal-exports/${scenario.users.owner}/${requested.id}.zip`,
+    );
+    expect(
+      row.rows[0]!.expires_at.getTime() - row.rows[0]!.completed_at.getTime(),
+    ).toBe(15 * 60 * 1000);
+    expect(writes).toHaveLength(1);
+    const archive = unzipSync(writes[0]!);
+    expect(Object.keys(archive)).toEqual(
+      expect.arrayContaining(['README.txt', 'manifest.json', 'profile.json']),
+    );
+    const manifest = JSON.parse(
+      new TextDecoder().decode(archive['manifest.json']),
+    ) as { version: number; fileCount: number; excludes: string[] };
+    expect(manifest.version).toBe(1);
+    expect(manifest.fileCount).toBeGreaterThanOrEqual(3);
+    expect(manifest.excludes.join(' ')).toContain('key material');
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});

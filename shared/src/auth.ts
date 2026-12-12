@@ -112,6 +112,7 @@ export const IdentityErrorCodeSchema = z.enum([
   'STREAM_UNAVAILABLE',
   'VALIDATION_ERROR',
   'CONFLICT',
+  'EXPORT_ACTIVE',
   'REQUEST_REJECTED',
   'folder_depth_exceeded',
   'INVALID_JSON',
