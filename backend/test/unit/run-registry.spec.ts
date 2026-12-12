@@ -234,7 +234,7 @@ describe('run registry', () => {
         'documents.retrieve',
         'memory.propose',
         'workflows.read',
-      'webresearch.read',
+        'webresearch.read',
       ],
       maxIterations: 6,
     });
@@ -248,7 +248,7 @@ describe('run registry', () => {
         'documents.retrieve',
         'memory.propose',
         'workflows.read',
-      'webresearch.read',
+        'webresearch.read',
       ],
       maxIterations: 6,
       contextBudgets: {
