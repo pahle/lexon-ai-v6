@@ -126,4 +126,39 @@ matrix is green. Gate cadence (3 STOP gates):
 ### STOP (b) implementation completion — 2026-12-12
 
 - Tasks 1–7 are all merged into `f20-production-ops`.
-- Required proofs are recorded above: network isolation 11/11, Spike S5 RTO 26.5 s, live OTel/Relay zero-canary scrubbing, tunnel security tests, runbooks 3/3, and production Compose policy 17/17.
+- Required proofs are recorded above: network isolation 11/11, Spike S5 RTO 26.5 s, live OTel/Relay zero-canary scrubbing, tunnel security tests, runbooks 5/5, and production Compose policy 17/17.
+
+### STOP (c) final matrix and merge — 2026-12-12
+
+- Final integration head before squash: `092c4faad50b5eff5c400274c809ef57e59638cc`.
+- Exact-head required matrix green: `unit-integration`, `compose-e2e (1/3)`,
+  `compose-e2e (2/3)`, `compose-e2e (3/3)`, `merge-e2e`, `osv-scanner`, and
+  `sbom`; `visual-assemble` skipped because F20 intentionally has zero visual
+  baseline changes.
+- Exact-head supplemental gates green: `chat-sse-load` run `48926417454`,
+  F4 `search-benchmark` run `48926420580`, and F6 `list-gate` run
+  `48926423230`.
+- PR #269 was marked ready for review on the same green head and squash-merged
+  to `main` as `3de8a1b8744d786a52b01d6561d6677e1d3371a7` at 2026-12-12T04:06:41Z.
+
+#### Deliberate out-of-scope-but-justified concurrency fix
+
+The post-F10 final matrix exposed a genuine pre-existing race in
+`backend/test/integration/document-upload-races.spec.ts`: one of five
+concurrent upload-completion requests returned 404 instead of the idempotent
+200 replay. Diagnostic instrumentation showed the losing transaction reached
+`fileForUpdate`, waited behind the winner, and then received zero rows because
+PostgreSQL READ COMMITTED re-evaluated the locked upload-file row while the
+RLS parent-document existence probe still used the statement's pre-commit
+snapshot. The completed file therefore disappeared precisely when the winner
+had committed both the document and the upload-file update.
+
+`DocumentUploadRepository.fileForUpdate` now retries the row-locking read once
+in a fresh READ COMMITTED snapshot before treating the file as absent. This is
+deliberately outside F20's original document-domain scope, but owner-adjudicated
+as justified because it is small, idempotency-preserving, adds no migration,
+weakens no RLS rule, and root-causes the long-carried `document-upload-races`
+flake family instead of hiding it with a test retry. Evidence: the failure was
+reproduced locally twice before the fix; after the fix the race spec passed
+3/3 in three consecutive local runs, backend typecheck passed, and file-scoped
+eslint passed. The exact-head CI `unit-integration` lane then passed.
