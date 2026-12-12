@@ -136,7 +136,7 @@ function ChatViewSession({
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { setChatTitle, chatTitleRefreshVersion } = useWorkspace();
+  const { setChatTitle, chatTitleRefreshVersion, identity } = useWorkspace();
   const titleRequestVersion = useRef(0);
   const observedTitleRefreshVersion = useRef(chatTitleRefreshVersion);
   const [tree, setTree] = useState<ChatTree | null>(null);
@@ -490,6 +490,7 @@ function ChatViewSession({
           onSelectedWorkflowChange={setSelectedWorkflow}
           effort={effort}
           reconnecting={reconnecting}
+          quotaOrganizationName={identity?.organization.name}
           onEffortChange={setEffort}
           onFeedback={async (messageId, rating) => {
             try {
@@ -508,7 +509,10 @@ function ChatViewSession({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[22px] pb-20 max-md:pb-[79px]">
       <ChatGreeting displayName={displayName} />
       <form onSubmit={submit} className={composerClasses.wrapper}>
-        <QuotaNotice state={quotaUx} />
+        <QuotaNotice
+          state={quotaUx}
+          organizationName={identity?.organization.name}
+        />
         <div
           data-slot="aui_composer-shell"
           className={cn(composerClasses.shell, 'relative')}

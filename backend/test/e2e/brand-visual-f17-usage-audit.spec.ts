@@ -39,18 +39,22 @@ function usage(mode: UsageMode) {
   if (mode === 'unlimited')
     return {
       ...base,
-      usedCredits: '6.250000',
+      usedCredits: '420.000000',
       monthlyCreditLimit: null,
       ratioBasisPoints: null,
       thresholdState: 'unlimited',
     };
   const exceeded = mode === 'exceeded';
-  const warning = mode === 'warning' || mode === 'admin' || mode === 'member';
+  const warning = mode === 'warning';
   return {
     ...base,
-    usedCredits: exceeded ? '10.100000' : warning ? '8.400000' : '4.200000',
-    monthlyCreditLimit: '10.000000',
-    ratioBasisPoints: exceeded ? 10100 : warning ? 8400 : 4200,
+    usedCredits: exceeded
+      ? '1010.000000'
+      : warning
+        ? '840.000000'
+        : '620.000000',
+    monthlyCreditLimit: '1000.000000',
+    ratioBasisPoints: exceeded ? 10100 : warning ? 8400 : 6200,
     thresholdState: exceeded ? 'exceeded' : warning ? 'warning' : 'normal',
   };
 }
@@ -94,7 +98,7 @@ const auditRows = [
     exportId: '00000000-0000-4000-8000-000000000503',
     scope: 'organization',
   }),
-  auditRow(205, 'memory.updated.v1', {
+  auditRow(205, 'memory.item_updated.v1', {
     memoryId: '00000000-0000-4000-8000-000000000504',
     scope: 'user',
   }),
@@ -219,7 +223,7 @@ test('F17 Settings usage states', async ({ page, playwright }) => {
   await captureBrandViews(
     page,
     'settings-usage-admin',
-    openUsage('admin', /credits used since/),
+    openUsage('admin', /credits used of/),
   );
   await captureBrandViews(
     page,
@@ -229,7 +233,7 @@ test('F17 Settings usage states', async ({ page, playwright }) => {
   await captureBrandViews(
     page,
     'settings-usage-exceeded',
-    openUsage('exceeded', /monthly budget is exhausted/),
+    openUsage('exceeded', /New runs are currently blocked/),
   );
   await captureBrandViews(
     page,
@@ -239,7 +243,7 @@ test('F17 Settings usage states', async ({ page, playwright }) => {
   await captureBrandViews(
     page,
     'settings-usage-unlimited',
-    openUsage('unlimited', /Unlimited monthly budget/),
+    openUsage('unlimited', /Unlimited budget/),
   );
   await captureBrandViews(
     page,
@@ -279,14 +283,15 @@ test('F17 Settings activity and organization audit states', async ({
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText(ready)).toBeVisible();
       if (actorMenu) {
-        await dialog.getByLabel('Actor filter').fill('Dewi');
+        await dialog.getByRole('button', { name: 'Actor filter' }).click();
+        await dialog.getByLabel('Search actors').fill('Dewi');
         await expect(
           dialog.getByRole('option', { name: /Dewi Lestari/ }),
         ).toBeVisible();
       }
     },
   });
-  const populated = /document\.viewed\.v1/;
+  const populated = /Document viewed/;
   await captureBrandViews(
     page,
     'settings-my-activity',
@@ -305,7 +310,12 @@ test('F17 Settings activity and organization audit states', async ({
   await captureBrandViews(
     page,
     'settings-my-activity-loading',
-    openAudit('activity', 'my-activity-loading', 'loading', /CSV export/),
+    openAudit(
+      'activity',
+      'my-activity-loading',
+      'loading',
+      /Request CSV export/,
+    ),
   );
   await captureBrandViews(
     page,
@@ -347,7 +357,7 @@ test('F17 Settings activity and organization audit states', async ({
   await captureBrandViews(
     page,
     'settings-org-audit-loading',
-    openAudit('audit', 'org-audit-loading', 'loading', /Loading activity/),
+    openAudit('audit', 'org-audit-loading', 'loading', /Request CSV export/),
   );
   await captureBrandViews(
     page,

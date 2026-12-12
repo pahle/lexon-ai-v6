@@ -170,12 +170,12 @@ test('F17 browser personal activity filters exact events and completes the async
   await page.goto(`${stack().frontendUrl}/workspace?settings=activity`);
   const dialog = settings(page);
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('tbody tr').first()).toBeVisible();
+  await expect(dialog.getByText('Quota budget changed').first()).toBeVisible();
   await dialog
     .getByLabel('Exact event type')
     .fill('organization.quota_changed.v1');
   await expect(
-    dialog.getByText('organization.quota_changed.v1', { exact: true }),
+    dialog.getByText('Quota budget changed', { exact: true }),
   ).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Request CSV export' }).click();
@@ -212,12 +212,11 @@ test('F17 browser organization audit resolves actors and applies the actor filte
   await expect(
     dialog.getByText('Organization audit', { exact: true }),
   ).toBeVisible();
-  await expect(dialog.locator('tbody tr').first()).toBeVisible();
-  await expect(
-    dialog.locator('tbody').getByText('F17 Audit Owner').first(),
-  ).toBeVisible();
+  await expect(dialog.getByText('Quota budget changed').first()).toBeVisible();
+  await expect(dialog.getByText('F17 Audit Owner').first()).toBeVisible();
 
-  await dialog.getByLabel('Actor filter').fill('F17 Audit');
+  await dialog.getByRole('button', { name: 'Actor filter' }).click();
+  await dialog.getByLabel('Search actors').fill('F17 Audit');
   const option = dialog.getByRole('option', { name: /F17 Audit Owner/ });
   await expect(option).toBeVisible();
   await option.click();
@@ -225,7 +224,7 @@ test('F17 browser organization audit resolves actors and applies the actor filte
     .getByLabel('Exact event type')
     .fill('organization.quota_changed.v1');
   await expect(
-    dialog.getByText('organization.quota_changed.v1', { exact: true }),
+    dialog.getByText('Quota budget changed', { exact: true }),
   ).toBeVisible();
   await expect(
     dialog.getByText('No organization audit events match these filters.'),
