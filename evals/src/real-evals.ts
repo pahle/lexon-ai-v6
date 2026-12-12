@@ -344,6 +344,7 @@ if (
       ...DEFAULT_OPTIONS,
       includeChatCases: true,
       includeMemoryCases: true,
+      includeWebresearchCases: true,
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch {
