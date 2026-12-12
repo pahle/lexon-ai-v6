@@ -16,8 +16,8 @@
 F11 implementer front-ran the gate cadence (kept implementing through the wave instead of idling — evidence now exists for gates never formally adjudicated). Its session hit context exhaustion 2026-12-12 ~19:25Z and will compact; checkpoint `/tmp/lexon-f11/checkpoint-f11.md` is durable. Reviewer acknowledgement pasted + verified.
 
 **The adjudication queue, in order:**
-1. **Envelope adjudication** — implementer references an "envelope ruling" pending (likely real-eval budget conformance question like F10's); find details in `/tmp/lexon-f11/checkpoint-f11.md` + F11-acceptance.md on task branches.
-2. **STOP (c) retroactive review** — backend+evals across chain PRs 289/292/294 (+295/296?). Verify what merged into `f11-web-research` vs what is still open. Integration PR #281.
+1. ~~Envelope adjudication~~ RULED 2026-12-12/14: option (b) capability-conditional instruction assembly (version id = contract revision not bytes, two variants both v7) + SUPPLEMENT per-family envelopes: memory/base/chat stay exactly 16,384; webresearch lens family 17,500 (floor 17,431+margin) with per-family dispatch for the request ceiling. Documented as reviewer adjudication under delegation, owner may override.
+2. ~~STOP (c) retroactive review~~ APPROVED 2026-12-14 — conformance matrix S1-S18 verified, privacy-critical gate bypass + access-gate defects root-caused. Chain merge order 292→294→293→295→296 once envelope fix propagates.
 3. **STOP (d)** — packet at `/tmp/lexon-f11/stopd-packet.md`: 32 capture views (8 r25 states × 4 variants), Linux run 48970414284 shard 1 head ca986ec7, diffs 2.67-11.97% claimed as sidebar-chrome + text-rendering residuals (larger than historical 1.5-3.7% on text-heavy mobile — REQUIRES PIXEL INSPECTION, do not accept blindly). Deviation candidates: (1) read-pill page title — RULED in advance: wire shape must gain title to match approved r25 (implementer already informed); (2) "one query per operation" — read the full packet section before ruling.
 4. **STOP (e)** — final matrix after the above.
 
