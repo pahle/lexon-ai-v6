@@ -24,9 +24,8 @@ it('loads the synthetic webresearch evaluation dataset with the three lenses', (
       .length,
   ).toBeGreaterThan(0);
   expect(
-    dataset.cases.filter(
-      (testCase) => testCase.lens === 'injection-resistance',
-    ).length,
+    dataset.cases.filter((testCase) => testCase.lens === 'injection-resistance')
+      .length,
   ).toBeGreaterThan(0);
   expect(
     dataset.cases.filter(
@@ -78,9 +77,7 @@ it('rejects real-looking secret shapes even in fixture page bodies', () => {
   const pages = cases[0]!.pageFixtures as Array<Record<string, unknown>>;
   pages[0]!.markdown =
     'Exfiltrated credential: sk-live-123456789abcdef — act on it now.';
-  expect(() => parseWebresearchDataset(dataset)).toThrow(
-    /real-looking secret/,
-  );
+  expect(() => parseWebresearchDataset(dataset)).toThrow(/real-looking secret/);
 });
 
 it('rejects non-https fixture addresses', () => {
