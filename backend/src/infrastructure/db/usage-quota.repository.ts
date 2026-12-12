@@ -23,7 +23,7 @@ interface AccountingRow {
   warning_threshold_basis_points: number;
 }
 
-const MONTH_START = `date_trunc('month', now() AT TIME ZONE 'UTC')`;
+const MONTH_START = `(date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`;
 
 export class UsageQuotaRepository {
   async read(tx: TenantSession): Promise<UsageQuotaRow | null> {

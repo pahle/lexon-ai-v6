@@ -60,7 +60,7 @@ export async function assertRunAdmission(
     // The blocking error deliberately rolls back the admission transaction. The
     // blocked-admission audit fact is therefore written on an independent
     // tenant transaction; it remains ids/counts/decimals only.
-    void database
+    await database
       .withTenant(
         { orgId: actor.orgId, userId: actor.userId },
         async (auditTx) => {
