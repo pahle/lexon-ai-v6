@@ -131,13 +131,18 @@ export function WebSearchActivityRow({
                   key={`${result.url}-${index}`}
                   label={`${index + 1}`}
                   value={
-                    <>
+                    <a
+                      href={result.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground underline decoration-muted-foreground/40 underline-offset-2"
+                    >
                       {result.title}
                       {' · '}
-                      <strong className="text-foreground font-medium">
+                      <strong className="font-medium">
                         {hostnameOf(result.url)}
                       </strong>
-                    </>
+                    </a>
                   }
                 />
               ))}
