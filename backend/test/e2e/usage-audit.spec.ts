@@ -193,7 +193,8 @@ test('F17 browser personal activity filters exact events and completes the async
   expect(body).toContain(
     'event_id,version,type,occurred_at,outcome,actor_user_id',
   );
-  expect(body).toContain('audit.export_requested.v1');
+  expect(body).toContain('organization.quota_changed.v1');
+  expect(body).not.toContain('audit.export_requested.v1');
   expect(body).not.toContain('document text');
 });
 
