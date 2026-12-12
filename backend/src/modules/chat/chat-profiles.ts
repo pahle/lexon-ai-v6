@@ -10,6 +10,7 @@ import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
 const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
 export const PROJECT_CONTEXT_ID = 'project';
+export const WORKFLOW_CONTEXT_ID = 'workflow';
 export const DOCUMENTS_CONTEXT_ID = 'documents';
 export {
   MEMORY_CONTEXT_BUDGET_BYTES,
@@ -18,6 +19,7 @@ export {
 } from '../memory/index.js';
 const DOCUMENTS_CONTEXT_BUDGET = 65_536;
 const PROJECT_CONTEXT_BUDGET = 2_000;
+const WORKFLOW_CONTEXT_BUDGET = 16_384;
 
 export const CHAT_PROFILES = Object.freeze({
   chat: Object.freeze({
@@ -35,6 +37,7 @@ export const CHAT_PROFILES = Object.freeze({
       [CHAT_HISTORY_CONTEXT_ID]: 131_072,
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
+      [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
     },
     capabilities: [
       'chat.ask',
@@ -42,6 +45,7 @@ export const CHAT_PROFILES = Object.freeze({
       'chat.rename',
       'documents.retrieve',
       'memory.propose',
+      'workflows.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -73,6 +77,7 @@ export const CHAT_PROFILES = Object.freeze({
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
       [MEMORY_MATTER_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
+      [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
     },
     capabilities: [
       'chat.ask',
@@ -80,6 +85,7 @@ export const CHAT_PROFILES = Object.freeze({
       'chat.rename',
       'documents.retrieve',
       'memory.propose',
+      'workflows.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

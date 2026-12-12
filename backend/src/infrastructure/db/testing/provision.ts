@@ -789,7 +789,9 @@ export async function revertMemoryActorFacts0086ForUpgradeTest(
 export async function revertMemoryAudit0087ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0087 is the chain head — nothing newer exists to rewind first.
+  // 0088 is newer — rewind the workflows migration first so replay re-applies
+  // the memory audit validator and the workflow tables in order.
+  await revertWorkflows0088ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -817,6 +819,127 @@ export async function revertMemoryAudit0087ForUpgradeTest(
     );
     if ((removed.rowCount ?? 0) !== 1)
       throw new Error('Expected to remove the 0087 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertWorkflows0088ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0089 is newer — rewind quick actions first so replay re-applies the
+  // workflow tables and the quick-action bindings in order.
+  await revertQuickActions0089ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0088_workflows',
+    );
+    if (!migration) throw new Error('Migration 0088 journal entry missing');
+    await client.query('BEGIN');
+    // Tables first: their RLS policies reference the access definer, so the
+    // function can only drop after the tables (and their policies) are gone.
+    await client.query('DROP TABLE IF EXISTS app.workflow_shares');
+    await client.query('DROP TABLE IF EXISTS app.workflows');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_workflow_access(uuid,uuid,uuid)',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0088 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertQuickActions0089ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0090 is newer — rewind the audit vocabulary first so replay re-applies
+  // the quick-action tables and audit admission in order.
+  await revertWorkflowsAudit0090ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0089_quick_actions',
+    );
+    if (!migration) throw new Error('Migration 0089 journal entry missing');
+    await client.query('BEGIN');
+    await client.query(
+      'DROP TABLE IF EXISTS app.message_workflow_applications',
+    );
+    await client.query('DROP TABLE IF EXISTS app.quick_actions');
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0089 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertWorkflowsAudit0090ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0090 is the chain head — nothing newer exists to rewind first.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0090_workflows_audit',
+    );
+    if (!migration) throw new Error('Migration 0090 journal entry missing');
+    await client.query('BEGIN');
+    // Capture-delegate audit validator: dropping the 0090 dispatcher and
+    // restoring the predecessor name returns admission to the exact post-0087
+    // vocabulary until replay re-applies 0090.
+    await client.query('DROP FUNCTION auth.lexon_validate_audit(jsonb)');
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0090(jsonb) RENAME TO lexon_validate_audit',
+    );
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0090 migration journal row');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

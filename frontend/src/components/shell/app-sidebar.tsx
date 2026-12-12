@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Ellipsis,
   Library,
+  Workflow,
   MessageCircle,
   Shield,
   X,
@@ -418,6 +419,26 @@ export function AppSidebar() {
                   { title: 'Templates', href: '/library/personal/templates' },
                 ]}
               />
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Workflows"
+                  isActive={pathname.startsWith('/workflows')}
+                  onClick={() => {
+                    if (isMobile) setOpenMobile(false);
+                  }}
+                  render={
+                    <Link
+                      href="/workflows"
+                      onNavigate={() => {
+                        if (pathname !== '/workflows') requestNavigationFocus();
+                      }}
+                    />
+                  }
+                >
+                  <Workflow aria-hidden="true" />
+                  <span>Workflows</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               {chatScope ? (
                 <MattersNav
                   client={mattersClient}

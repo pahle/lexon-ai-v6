@@ -144,7 +144,10 @@ jobs:
     # request reports success from the first step and skips the rest.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # The shard wall time is dominated by the serial browser files (single
+    # worker by design) plus compose boot; successful runs already measure
+    # 21+ minutes, so 25 repeatedly cancelled green work at the wall.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

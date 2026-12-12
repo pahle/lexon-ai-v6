@@ -647,6 +647,10 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     name: 'Templates',
     exact: true,
   });
+  const workflows = primary.getByRole('link', {
+    name: 'Workflows',
+    exact: true,
+  });
   const matters = primary.getByRole('link', { name: 'Matters', exact: true });
   const mattersToggle = primary.getByRole('button', {
     name: 'Toggle Matters navigation',
@@ -681,6 +685,7 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     '/library/personal/files',
     '/library/personal/files',
     '/library/personal/templates',
+    '/workflows',
     '/matters',
     '/matters',
   ]);
@@ -729,6 +734,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(libraryFiles).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(libraryTemplates).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(workflows).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await expect(matters).toHaveAttribute('href', '/matters');
@@ -836,6 +843,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(libraryFiles).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(libraryTemplates).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(workflows).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await page.keyboard.press('Tab');

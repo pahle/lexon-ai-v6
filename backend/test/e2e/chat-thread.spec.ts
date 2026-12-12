@@ -116,6 +116,23 @@ test('new chat accepts a prompt, navigates to a stable thread, and renders the s
     await route.abort();
   });
   await page.setViewportSize({ width: 1440, height: 900 });
+  // F10: the static starter pills are quick actions now — seed one carrying
+  // the bracketed prompt before the first render so the insertion/selection
+  // flow stays end-to-end without a reload.
+  const clauseTemplate =
+    'Check this clause for risks and missing terms: [paste clause]';
+  const seeded = await page.request.post(`${stack.apiUrl}/api/quick-actions`, {
+    headers,
+    data: {
+      workflowId: 'a1b2c3d4-1000-4000-8000-000000000001',
+      name: 'Check a clause',
+      prompt: clauseTemplate,
+      requiresDocument: false,
+      enabled: true,
+      sortOrder: 10,
+    },
+  });
+  expect(seeded.status()).toBe(201);
   await page.goto(`${stack.publicUrl}/workspace`);
   const composer = page.getByRole('textbox', { name: 'Message input' });
   await expect(composer).toBeVisible();
@@ -147,11 +164,10 @@ test('new chat accepts a prompt, navigates to a stable thread, and renders the s
     )
       chatPosts.push(request.url());
   });
-  const clauseTemplate =
-    'Check this clause for risks and missing terms: [paste clause]';
-  await page
-    .getByRole('group', { name: 'Starter prompts' })
-    .getByRole('button', { name: 'Check a clause' })
+  const quickRow = page.locator('[data-qa-row]');
+  await expect(quickRow).toBeVisible({ timeout: 30_000 });
+  await quickRow
+    .locator('[data-qa-pill]', { hasText: 'Check a clause' })
     .click();
   await expect(composer).toHaveValue(clauseTemplate);
   await expect(composer).toBeFocused();

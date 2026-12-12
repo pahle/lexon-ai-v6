@@ -154,6 +154,19 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
           '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
         project_id: 'NULL',
       },
+      // F10: workflow enum-like CHECKs reject the generic text dummy; the
+      // slug shape rejects it too. quick_actions seeds cleanly without
+      // overrides (workflow_id carries no FK by design).
+      workflows: {
+        scope: "'organization'",
+        visibility: "'private'",
+        slug: "'seed-slug'",
+      },
+      workflow_shares: { role: "'viewer'" },
+      message_workflow_applications: {
+        workflow_scope: "'organization'",
+        source: "'attached'",
+      },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

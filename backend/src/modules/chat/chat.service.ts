@@ -9,7 +9,12 @@ import type {
   CreateChatInput,
   SendMessageInput,
 } from '@lexon/contracts';
-import { ChatApiError } from '@lexon/contracts';
+import {
+  ChatApiError,
+  BUILTIN_WORKFLOWS,
+  ChatWorkflowAppliedDataSchema,
+} from '@lexon/contracts';
+import { persistMessageWorkflowApplication } from './citation-persistence.js';
 import {
   ChatCitationDataSchema,
   ChatDetailSchema,
@@ -47,7 +52,7 @@ import { IdentityError } from '../identity-access/index.js';
 import { OrganizationAuthPort } from '../identity-access/index.js';
 import { RunAuthorizationService } from '../identity-access/index.js';
 import { AuditService } from '../audit/index.js';
-import { RunService } from './run.service.js';
+import { WorkflowAccessDeniedError, RunService } from './run.service.js';
 import { titleExcerpt } from './chat-title.service.js';
 import { weakMatch } from './etag.js';
 import { listChatDocumentOptions } from './document-options.js';
@@ -106,6 +111,39 @@ interface SupersededPublication {
   readonly reference: TerminalStreamReference;
   readonly committed: CommittedStreamReference;
   readonly events: readonly RunStreamEvent[];
+}
+
+/** F10 §6: records an explicitly attached workflow on the assistant message
+ * (source 'attached'). The id verified accessible at run start; the read here
+ * resolves title/scope for the denormalized receipt. Built-ins resolve from
+ * the catalog. */
+async function persistAttachedWorkflow(
+  tx: TenantSession,
+  runId: string,
+  workflowId: string | undefined,
+): Promise<void> {
+  if (!workflowId) return;
+  const builtin = BUILTIN_WORKFLOWS.find((w) => w.id === workflowId);
+  let title: string;
+  let scope: 'built_in' | 'organization' | 'personal';
+  if (builtin) {
+    title = builtin.title;
+    scope = 'built_in';
+  } else {
+    const { client } = requireSession(tx);
+    const result = await client.query<{
+      title: string;
+      scope: 'organization' | 'personal';
+    }>('SELECT title, scope FROM app.workflows WHERE id=$1', [workflowId]);
+    if (!result.rows.length) return; // verified at run start; defensive no-op
+    title = result.rows[0]!.title;
+    scope = result.rows[0]!.scope;
+  }
+  await persistMessageWorkflowApplication(tx, {
+    runId,
+    operationId: null,
+    application: { workflowId, title, scope, source: 'attached' },
+  });
 }
 
 export class ChatService {
@@ -246,6 +284,7 @@ export class ChatService {
             ...(input.documentVersionIds
               ? { documentVersionIds: input.documentVersionIds }
               : {}),
+            ...(input.workflowId ? { workflowId: input.workflowId } : {}),
           });
           await this.chats.associateAnswer(tx, input.chatId, runId);
           await this.messages.insertAssistant(tx, {
@@ -254,6 +293,7 @@ export class ChatService {
             parentMessageId: input.userMessageId,
             runId,
           });
+          await persistAttachedWorkflow(tx, runId, input.workflowId);
           await this.mutations.insertMutationRequest(tx, {
             requestId: input.userMessageId,
             kind: 'send',
@@ -305,6 +345,8 @@ export class ChatService {
             ])
           )
             throw new ChatApiError('CHAT_CONFLICT');
+          if (error instanceof WorkflowAccessDeniedError)
+            throw new ChatApiError('CHAT_NOT_FOUND');
           throw error;
         }
       },
@@ -384,6 +426,7 @@ export class ChatService {
                 ...(input.documentVersionIds
                   ? { documentVersionIds: input.documentVersionIds }
                   : {}),
+                ...(input.workflowId ? { workflowId: input.workflowId } : {}),
               });
               await this.chats.associateAnswer(tx, chatId, runId);
               await this.messages.insertAssistant(tx, {
@@ -392,6 +435,7 @@ export class ChatService {
                 parentMessageId: input.userMessageId,
                 runId,
               });
+              await persistAttachedWorkflow(tx, runId, input.workflowId);
               await this.mutations.insertMutationRequest(tx, {
                 requestId: input.userMessageId,
                 kind: 'send',
@@ -428,6 +472,8 @@ export class ChatService {
                 ])
               )
                 throw new ChatApiError('CHAT_CONFLICT');
+              if (error instanceof WorkflowAccessDeniedError)
+                throw new ChatApiError('CHAT_NOT_FOUND');
               throw error;
             }
           },
@@ -738,6 +784,9 @@ export class ChatService {
               searchActivity: z
                 .array(ChatSearchActivityDataSchema)
                 .parse(message.searchActivity ?? []),
+              workflowApplied: z
+                .array(ChatWorkflowAppliedDataSchema)
+                .parse(message.workflowApplied ?? []),
               createdAt: message.createdAt.toISOString(),
             };
       }),

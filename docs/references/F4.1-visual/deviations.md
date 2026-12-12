@@ -2,6 +2,39 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
+
+Adding `Workflows` to the main sidebar between Library and Matters is the intentional
+F10 workflows surface (spec §7, approved prototype r24), not a visual regression. The
+insertion shifts the Matters and Platform navigation groups downward in every approved
+capture whose composition visibly renders the main sidebar navigation. Following the
+F9 settings-navigation precedent, affected states transition through `index.json`'s
+`pending` list rather than editing baselines in place: CI captures the pending views
+for owner adjudication at the F10 STOP (d) visual gate, after which the approved
+captures are re-baselined through the governed pending-promotion mechanism. The sidebar-cascade
+enumeration was executed when the first compose-e2e shard empirically confirmed the
+insertion diffs (12 desktop-light states in shard 1, all inside the set): every desktop
+light/dark variant of the states whose compositions render the main sidebar — all
+indexed states except the chromeless auth/invitation/status groups (`accept-*`,
+`admin-*`, `forgot-*`, `reset-*`, `sign-*`, `two-*`, `verify-*`, `not-found`) — plus
+the mobile variants of `mobile-sheet-open`, the one mobile state whose composition
+opens the navigation sheet (F9 precedent: mobile captures otherwise hide the
+navigation). 338 variants transition to `pending` on that rule. Two corrections landed with the
+merge-e2e pending gate, which requires every pending id to be capture-covered in the
+compose-e2e shards: (1) the 24 `workflows-catalog-*`, `workflow-detail-*`,
+`workflow-new-*`, and `workflow-share-dialog-*` variants returned to `planned` — they
+are implemented but nothing captures them until T9/T10, and the gate rejects pending
+ids no shard captures; they convert when their capture coverage lands. (2) The
+shell states (`mobile-sheet-open`, `sidebar-collapsed`, `user-menu-open`) initially
+left pending on the same reading, but the gate's "uncaptured" verdict was
+shard-failure collateral — comparison failures aborted the shards before their
+capture steps ran, so no pending captures uploaded. `user-menu-open-desktop-light`
+then failed comparison empirically, proving these states are both captured and
+cascade-affected; all twelve variants are restored to pending. The mobile cascade covers `recent-menu`'s mobile variants because the
+mobile recent menu renders inside the open navigation sheet. The remaining r24 workflow states
+(`chat-slash-menu-open`, `chat-composer-workflow-chip`, `chat-workflow-applied`,
+`chat-quick-actions`, `quick-actions-manage`) stay `planned` until T6/T7 implement them.
+
 ## F9 memory approval states — implementation-truth notes (2026-12-11)
 
 The eight `chat-memory-approval-*` captures are pending as first implementations. Two wire-truth differences from the r23 drawing are flagged for owner adjudication, not defects:
@@ -390,3 +423,98 @@ Both deviations were adjudicated at STOP (d) with the implementation then verifi
 the regenerated capture (cited passage fully legible through the multiply tint). No
 further action; recorded so the >1.5% prototype-compare numbers are not re-read as
 regression signal.
+
+## F10 T6 — composer workflow picker (intentional change, transition)
+
+The T6 composer integration adds the workflow picker button to the composer
+toolbar beside the document picker in both composers, exactly per the approved
+prototype r24 contract. Every capture whose view renders the composer carries
+the new chrome. The empirical failures are mobile-only: on mobile widths the
+toolbar reflows, while desktop keeps the button inside the existing flex row
+below the comparison threshold. Following the F6/F9 sidebar precedent, the
+intentionally affected implemented variants — mobile variants of the `chat-*`,
+`shell-*`, and `indicator-*` view families, both themes, 104 variants —
+transition to `pending` for capture and owner adjudication at STOP (d); the
+dark-theme variants that still pass convert along so adjudication sees the
+complete unaffected comparison. Desktop variants of the same families convert
+on the same rule after `chat-deep-thinking-desktop-light` proved the button
+lands outside tolerance in some desktop layouts, and the family audit adds
+`matter-chat` (the matter-scoped composer) and `sidebar-collapsed` (whose
+capture frames the workspace content with the composer) — 212 variants in
+total. Composer-free captures (`chats-*` lists, library, matters, settings,
+platform, documents, menu-open overlays) are unaffected and keep their
+regression protection. No baselines are edited in place; promotion
+happens only after owner sign-off in the governed re-baseline step.
+||||||| parent of 6c4054cc (F10 T7: retire the static starter pills — e2e and capture migration)
+
+## F10 T7 — starter pills retired (intentional change, transition)
+
+The static F4.1 starter pills are replaced by endpoint-backed quick actions
+per the approved prototype r24. The successor states `chat-quick-actions`
+(pill row at rest) and `chat-composer-workflow-chip` are registered from r24
+and gain capture coverage with T9/T10, converting `planned` → `pending` then.
+
+Correction recorded in the pill-swap entry below: the `chat-starter-pill`
+state itself is NOT retired — rereading r24 shows it captures the
+template-insertion mechanics (inserted prompt with bracketed placeholders),
+which quick actions still produce. The first-pass retirement misread the
+state as the static pill row; the index entries are restored as `planned`
+and return to `pending` with the insertion-state capture.
+
+## F10 T7 quick-actions pill swap
+
+The T7 quick actions replace the static starter-prompt pills on the new-chat
+surface with the dynamic quick-action row (spec §11, prototype r24). Every
+capture whose frame includes the new-chat composer area pixels-diffs against
+the pre-F10 goldens. Most pill-bearing states already transitioned to
+`pending` under the T5/T6 cascades; the audit of the remaining compared
+surface converts the four families whose frames still show the composer area
+behind or beside their overlays — `recent-load-failed` (proven by pixel
+diff), `organization-switcher-open`, `user-menu-open`, and
+`mobile-sheet-open`, both viewports and themes, 16 variants — to `pending`
+for capture and owner adjudication at STOP (d). Thread-surface states carry
+HEAD
+no pill row and stay compared. The four `chat-starter-pill-*` states
+capture the template-insertion mechanics — composer carrying an inserted
+prompt with bracketed placeholders — which quick actions still produce,
+so the state is product-real. A first-pass retirement misread the state
+as the removed static pill row; the entries are restored as `planned`
+(the prototype parity spec enforces an exact index match) and return to
+`pending` when the T10 capture block renders the insertion through a
+quick action. The retired approval/baseline artifacts stay retired: a
+fresh capture supersedes them at promotion.
+||||||| parent of d3f6af61 (F10 T10: workflow-surface visual captures + planned-to-pending conversion)
+no pill row and stay compared. The four retired `chat-starter-pill-*` states
+are removed across all governance artifacts (index, approval images,
+baseline manifest, golden files) because the static surface no longer
+exists; the retirement itself is owner-adjudicated at STOP (d).
+no pill row and stay compared. The four retired `chat-starter-pill-*` states
+are removed across all governance artifacts (index, approval images,
+baseline manifest, golden files) because the static surface no longer
+exists; the retirement itself is owner-adjudicated at STOP (d).
+
+## F10 T10 workflow-surface captures
+
+The six approved prototype-r24 states of the workflows surface —
+`workflow-new`, `workflows-catalog-empty`, `workflows-catalog-populated`,
+`workflow-detail-readonly`, `workflow-detail-editor`, and
+`workflow-share-dialog`, four variants each — were enumerated `planned`
+before implementation and never converted when the surface landed, a
+bookkeeping gap the T10 capture assembly surfaced. The capture blocks in
+`brand-visual-workflows.spec.ts` render each state against the deterministic
+curated built-in set plus API-seeded personal rows, and the 24 variants
+transition to `pending` for capture and owner adjudication at STOP (d).
+
+## F10 T10 composer quick-action captures
+
+The six composer quick-action states — `chat-quick-actions` (pill row at
+rest), `quick-actions-manage`, `chat-slash-menu-open`,
+`chat-composer-workflow-chip`, `chat-starter-pill` (the template-insertion
+mechanics, produced by clicking a template-carrying quick action), and
+`chat-workflow-applied` (real-stack: the backend persists the application
+transactionally when a workflow id attaches at chat create) — gain capture
+blocks in `brand-visual-quickactions.spec.ts` against real identity and the
+deterministic curated defaults, and their 24 variants transition `planned`
+→ `pending` for owner adjudication at STOP (d). After this wave the only
+remaining `planned` state is `library-upload-collision`, which is genuinely
+unimplemented.

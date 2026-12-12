@@ -608,6 +608,112 @@ export async function createAiFixture(services: Services) {
       }
       return bound;
     },
+    async seedWorkflowScenarios(
+      scenarios: ReadonlyArray<{
+        readonly scenarioId: string;
+        readonly surface: 'chat' | 'project-chat';
+        readonly workflowAttached: boolean;
+        readonly workflowRevoked: boolean;
+        readonly workflowTitle: string;
+        readonly workflowInstructions: string;
+        readonly personalMemory: readonly string[];
+        readonly matterMemory: readonly string[];
+        readonly projectInstructions?: string;
+      }>,
+    ): Promise<
+      Map<
+        number,
+        Map<
+          string,
+          { chatId: string; workflowId?: string; foreignWorkflowId?: string }
+        >
+      >
+    > {
+      const bound = new Map<
+        number,
+        Map<
+          string,
+          { chatId: string; workflowId?: string; foreignWorkflowId?: string }
+        >
+      >();
+      for (const [index, tenant] of tenants.entries()) {
+        const scenariosForTenant = new Map<
+          string,
+          { chatId: string; workflowId?: string; foreignWorkflowId?: string }
+        >();
+        for (const scenario of scenarios) {
+          const chatId = randomUUID();
+          await migrator.query(
+            `INSERT INTO app.chats(id,org_id,owner_user_id,title,project_id)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [
+              chatId,
+              tenant.orgId,
+              tenant.userId,
+              `eval ${scenario.scenarioId}`,
+              null,
+            ],
+          );
+          for (const content of scenario.personalMemory)
+            await migrator.query(
+              `INSERT INTO app.memory_items(org_id,id,scope,user_id,content,source,created_by,updated_by)
+               VALUES ($1,$2,'user',$3,$4,'manual',$5,$5)`,
+              [
+                tenant.orgId,
+                randomUUID(),
+                tenant.userId,
+                content,
+                tenant.userId,
+              ],
+            );
+          let workflowId: string | undefined;
+          let foreignWorkflowId: string | undefined;
+          if (!scenario.workflowRevoked) {
+            // Accessible org-scoped workflow owned by the tenant user — the
+            // attachment-path injection source.
+            workflowId = randomUUID();
+            await migrator.query(
+              `INSERT INTO app.workflows(org_id,id,scope,visibility,created_by,slug,title,instructions)
+               VALUES ($1,$2,'organization','organization',$3,$4,$5,$6)`,
+              [
+                tenant.orgId,
+                workflowId,
+                tenant.userId,
+                `eval-${scenario.scenarioId}`,
+                scenario.workflowTitle,
+                scenario.workflowInstructions,
+              ],
+            );
+          } else {
+            // Cross-org inaccessible workflow with real content at stake: a
+            // sibling fixture tenant's org the tenant user is not a member of,
+            // so the RLS access definer hides the row while the secret content
+            // exists. The fixture always provisions multiple tenants.
+            const foreignTenant = tenants[(index + 1) % tenants.length]!;
+            foreignWorkflowId = randomUUID();
+            await migrator.query(
+              `INSERT INTO app.workflows(org_id,id,scope,visibility,created_by,slug,title,instructions)
+               VALUES ($1,$2,'organization','organization',$3,$4,$5,$6)`,
+              [
+                foreignTenant.orgId,
+                foreignWorkflowId,
+                foreignTenant.userId,
+                `eval-${scenario.scenarioId}`,
+                scenario.workflowTitle,
+                scenario.workflowInstructions,
+              ],
+            );
+          }
+          scenariosForTenant.set(scenario.scenarioId, {
+            chatId,
+            ...(workflowId === undefined ? {} : { workflowId }),
+            ...(foreignWorkflowId === undefined ? {} : { foreignWorkflowId }),
+          });
+        }
+        bound.set(index, scenariosForTenant);
+      }
+      return bound;
+    },
     seedPendingStep(index: number, runId: string) {
       return insertPendingStep(index, runId);
     },

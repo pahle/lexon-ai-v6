@@ -5,6 +5,7 @@ import {
 import type {
   ChatCitationData,
   ChatSearchActivityData,
+  ChatWorkflowAppliedData,
   OperationStatus,
 } from '@lexon/contracts';
 import type { UIMessageChunk } from 'ai';
@@ -15,6 +16,7 @@ export type { UIMessageChunk };
 export type ChatDataParts = {
   readonly citation: ChatCitationData;
   readonly 'search-activity': ChatSearchActivityData;
+  readonly 'workflow-applied': ChatWorkflowAppliedData;
 };
 import { safeChatError } from './chat-errors';
 
@@ -82,7 +84,8 @@ type StreamState = {
           | 'reasoning'
           | 'tool'
           | 'data-citation'
-          | 'data-search-activity';
+          | 'data-search-activity'
+          | 'data-workflow-applied';
         readonly complete: boolean;
       }
     >;
@@ -97,7 +100,8 @@ type StreamState = {
         | 'reasoning'
         | 'tool'
         | 'data-citation'
-        | 'data-search-activity';
+        | 'data-search-activity'
+        | 'data-workflow-applied';
       nextChunk: number;
     };
   };
@@ -454,7 +458,8 @@ function chunksFromFrame(
           chunks.push({ type: 'reasoning-end', id: frame.id });
       } else if (
         frame.partType === 'data-citation' ||
-        frame.partType === 'data-search-activity'
+        frame.partType === 'data-search-activity' ||
+        frame.partType === 'data-workflow-applied'
       ) {
         chunks.push({
           type: frame.partType,

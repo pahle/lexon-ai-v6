@@ -26,6 +26,7 @@ import {
   CHAT_PROFILES,
   DOCUMENTS_CONTEXT_ID,
   RunRegistry,
+  WORKFLOW_CONTEXT_ID,
 } from '../../src/modules/chat/index.js';
 import {
   MEMORY_MATTER_CONTEXT_ID,
@@ -288,10 +289,12 @@ test('raw provider errors stay out of API logs, live SSE and production OTLP exp
     const documents = registry.context(DOCUMENTS_CONTEXT_ID);
     const personalMemory = registry.context(MEMORY_PERSONAL_CONTEXT_ID);
     const matterMemory = registry.context(MEMORY_MATTER_CONTEXT_ID);
+    const workflow = registry.context(WORKFLOW_CONTEXT_ID);
     expect(history).toBeDefined();
     expect(documents).toBeDefined();
     expect(personalMemory).toBeDefined();
     expect(matterMemory).toBeDefined();
+    expect(workflow).toBeDefined();
     worker = await createAiHarness(
       {
         database: fixture.database,
@@ -303,7 +306,13 @@ test('raw provider errors stay out of API logs, live SSE and production OTLP exp
       },
       {
         profiles: [CHAT_PROFILES.chat],
-        contexts: [history!, documents!, personalMemory!, matterMemory!],
+        contexts: [
+          history!,
+          documents!,
+          personalMemory!,
+          matterMemory!,
+          workflow!,
+        ],
         tools: [],
       },
       gateway,

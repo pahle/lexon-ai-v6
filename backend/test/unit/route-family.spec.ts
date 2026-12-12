@@ -38,6 +38,9 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   'library/:scope/:kind/documents': 'service',
   diagnostics: 'service',
   health: 'service',
+  workflows: 'service',
+  'workflows/:id/shares': 'service',
+  'quick-actions': 'service',
 };
 
 // The backend tsconfig does not include vite/client types; vitest still

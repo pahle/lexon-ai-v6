@@ -143,6 +143,7 @@ test('sidebar shows only eligible Lexon navigation and safe user identity', asyn
     ['Library', '/library/personal/files'],
     ['Files', '/library/personal/files'],
     ['Templates', '/library/personal/templates'],
+    ['Workflows', '/workflows'],
     ['Matters', '/matters'],
     ['All matters', '/matters'],
     ['Platform', '/platform/accounts'],
@@ -564,6 +565,7 @@ test('every active team role gets organization settings; only platform admins ge
       ['Library', '/library/personal/files'],
       ['Files', '/library/personal/files'],
       ['Templates', '/library/personal/templates'],
+      ['Workflows', '/workflows'],
       ['Matters', '/matters'],
       ['All matters', '/matters'],
       ['Platform', '/platform/accounts'],
@@ -618,6 +620,7 @@ test('every active team role gets organization settings; only platform admins ge
     ['Library', '/library/personal/files'],
     ['Files', '/library/personal/files'],
     ['Templates', '/library/personal/templates'],
+    ['Workflows', '/workflows'],
     ['Matters', '/matters'],
     ['All matters', '/matters'],
   ]);

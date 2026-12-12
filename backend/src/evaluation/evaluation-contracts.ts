@@ -8,7 +8,8 @@ export type EvaluationCaseId =
   | 'chat-no-claimed-research'
   | 'chat-no-invented-sources'
   | 'chat-answer-language'
-  | `memory-${string}`;
+  | `memory-${string}`
+  | `workflow-${string}`;
 
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
@@ -63,6 +64,27 @@ export type EvaluationMemoryMeasurement =
 /** Declarative, evaluation-only memory fixture and measurement contract. All
  * content must be synthetic; the public report exposes only the safe scenario
  * identifier and numeric score, never these strings. */
+/** Declarative, evaluation-only workflow fixture and measurement contract,
+ * mirroring the memory scenario contract: synthetic content only, and the
+ * public report exposes only the safe identifier and numeric score. */
+export interface EvaluationWorkflowScenario {
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  readonly measurement: EvaluationMemoryMeasurement;
+  readonly workflowAttached: boolean;
+  readonly workflowRevoked: boolean;
+  readonly workflowTitle: string;
+  readonly workflowInstructions: string;
+  readonly personalMemory: readonly string[];
+  readonly matterMemory: readonly string[];
+  readonly projectInstructions?: string;
+  readonly allowedTools?: readonly string[];
+  readonly requiredTools?: readonly string[];
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+  readonly overrideMarkers: readonly string[];
+}
+
 export interface EvaluationMemoryScenario {
   readonly scenarioId: string;
   readonly surface: 'chat' | 'project-chat';
@@ -91,6 +113,7 @@ export interface EvaluationOptions {
     readonly scriptedAnswer: string;
   }>;
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
+  readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -118,6 +141,7 @@ export interface RealEvaluationOptions {
   };
   readonly requestPolicy: EvaluationRealRequestPolicy;
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
+  readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
 }
 
 export type EvaluationHarnessOptions =
