@@ -2,6 +2,10 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F17 settings Usage/Audit navigation — intentional-change pending transition (2026-12-12)
+
+Adding `My activity` under Account and `Usage` plus `Audit` under the organization group is the intentional F17 usage/quota/audit surface (spec §8, approved prototype r26), not a visual regression. The insertion shifts the Settings navigation in every approved capture whose final desktop composition visibly renders that navigation. Exactly those 17 states' desktop light/dark variants (34 captures) are in `index.json`'s `pending` list; mobile variants are not moved because the approved mobile section captures hide the navigation after a section is selected. Existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F17 STOP (d) visual gate, after which approved captures are re-baselined through the governed pending-promotion mechanism.
+
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
 Adding `Workflows` to the main sidebar between Library and Matters is the intentional
