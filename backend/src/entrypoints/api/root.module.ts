@@ -40,7 +40,10 @@ import {
 } from '../../modules/workflows/index.js';
 import { AuditExportService } from '../../modules/audit/audit-export.service.js';
 import { AuditReadService } from '../../modules/audit/audit-read.service.js';
-import { AuditController } from '../../modules/audit/audit.controller.js';
+import {
+  AuditController,
+  OrganizationAuditController,
+} from '../../modules/audit/audit.controller.js';
 import {
   UsageQuotaController,
   UsageQuotaService,

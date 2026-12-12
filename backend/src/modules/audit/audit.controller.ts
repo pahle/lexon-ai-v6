@@ -13,20 +13,11 @@ function auditQuery(input: Record<string, unknown>) {
   return AuditQuerySchema.parse(input);
 }
 
-@Controller()
-export class AuditController {
-  constructor(
-    private readonly reads: AuditReadService,
-    private readonly exports: AuditExportService,
-  ) {}
+@Controller('organizations/:organizationId/audit')
+export class OrganizationAuditController {
+  constructor(private readonly reads: AuditReadService) {}
 
-  @Get('audit/me')
-  @AccountRoute()
-  personal(@Query() query: Record<string, unknown>) {
-    return this.reads.personal(currentVerifiedIdentity(), auditQuery(query));
-  }
-
-  @Get('organizations/:organizationId/audit')
+  @Get()
   @AccountRoute()
   organization(
     @Param('organizationId') organizationId: string,
@@ -39,7 +30,7 @@ export class AuditController {
     );
   }
 
-  @Get('organizations/:organizationId/audit/actors')
+  @Get('actors')
   @AccountRoute()
   actors(
     @Param('organizationId') organizationId: string,
@@ -56,8 +47,22 @@ export class AuditController {
       parsedLimit,
     );
   }
+}
 
-  @Post('audit/exports')
+@Controller('audit')
+export class AuditController {
+  constructor(
+    private readonly reads: AuditReadService,
+    private readonly exports: AuditExportService,
+  ) {}
+
+  @Get('me')
+  @AccountRoute()
+  personal(@Query() query: Record<string, unknown>) {
+    return this.reads.personal(currentVerifiedIdentity(), auditQuery(query));
+  }
+
+  @Post('exports')
   @AccountRoute()
   requestExport(@Body() input: unknown) {
     return this.exports.request(
@@ -66,13 +71,13 @@ export class AuditController {
     );
   }
 
-  @Get('audit/exports')
+  @Get('exports')
   @AccountRoute()
   listExports() {
     return this.exports.list(currentVerifiedIdentity());
   }
 
-  @Get('audit/exports/:exportId/download')
+  @Get('exports/:exportId/download')
   @AccountRoute()
   async download(
     @Param('exportId') exportId: string,

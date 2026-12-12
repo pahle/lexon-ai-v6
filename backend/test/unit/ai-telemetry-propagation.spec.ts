@@ -70,7 +70,7 @@ it('keeps the AI worker entrypoint the only startAiTelemetry call site', async (
   // process registers the OTel propagator chain.
   expect(
     users
-      .map((f) => f.split('backend/')[1])
+      .map((f) => f.split('/backend/').pop() ?? f)
       .filter((f) => f !== 'src/infrastructure/telemetry/ai-telemetry.ts'),
   ).toEqual(['src/entrypoints/ai-worker/main.ts']);
 });
