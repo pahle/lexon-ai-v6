@@ -75,8 +75,8 @@ r25 is the visual target for T8 pills and the T7 Features section.
    WebSearchActivityData = `{operationId: uuid, v: 1, query, results: [{url,
 title}], errorKind: string|null, state: started|done|error}`;
    WebReadActivityData = `{operationId, v: 1, url, finalUrl: string|null,
-errorKind, state}` — the read pill carries `finalUrl`, not `title`;
-   `operationId` is required on both.
+title: string|null, errorKind, state}` — `title` joined the wire shape by owner
+   ruling (see deviation candidate 1); `operationId` is required on both.
 7. **GitHub CI eventing failure** (2026-12-12/13): `pull_request` synchronize
    events stopped triggering `ci.yml` for chain pushes; close/reopen did not
    retrigger. Workaround: `gh workflow run ci.yml --ref <branch>` — manual
@@ -294,11 +294,18 @@ renders; nothing is mocked at the component level.
 These are known implementation-vs-prototype divergences. Each needs an owner
 ruling: accept (list in the deviations document) or treat as follow-up work.
 
-1. **Read pill has no page title.** The wire shape `WebReadActivityData` carries
-   url/finalUrl/errorKind/state — no title. The implementation renders
-   "Read {host}"; the prototype shows "Read peraturan.bpk.go.id — PP 71/2019".
-   Owner decision: extend the wire shape with a title (spec change, reader
-   already extracts titles) or accept the prototype copy as aspirational.
+1. **Read pill has no page title — RULED (2026-12-14) and implemented.** The
+   owner ruled fidelity requires the title: the wire shape extension is the
+   correct direction, spec refinement rather than redesign. Implemented on
+   `f11-t8-pills` (`69ab6313`): `WebReadActivityData` grows `title` (nullable,
+   default null — additive within v1 so pre-title persisted payloads still
+   validate); the page reader extracts the document title with entity decoding
+   and a 500-char wire cap; the pill renders "Read {host} — {title}" with the
+   title in foreground weight exactly as the r25 prototype, falling back to
+   host-only for untitled pages; the detail panel opens with the full Title
+   row. Capture fixtures deliberately unchanged (null titles render
+   identically) so the mk4 packet under adjudication stays valid — fixture
+   fidelity updates follow the STOP(d) ruling as follow-up work.
 2. **One query per operation.** Production carries a single query string; the
    prototype's expanded panel shows a longer detail variant than the running
    pill. The capture uses the running-pill copy everywhere — one row of one
