@@ -9,8 +9,12 @@ export const MAX_TOOL_PROPOSALS_PER_GENERATION = 15;
 
 export const RUN_REGISTRATION_LIMITS = Object.freeze({
   maxInputBytes: 16_384,
-  maxResultBytes: 16_384,
-  maxTimeoutMs: 5_000,
+  // F11 S4: the web research tools declare 15 s/20 s timeouts and 16/24 KiB
+  // result caps by spec (network-bound reads need more than the F5-era 5 s
+  // database-read envelope). The ceilings are contract-mistake guards, not
+  // per-tool policy — they rise to the widest sanctioned envelope.
+  maxResultBytes: 24_576,
+  maxTimeoutMs: 20_000,
 });
 
 export interface RunProfile {
@@ -170,6 +174,17 @@ export type ToolDefinition =
   | IdempotencyKeyWriteToolDefinition
   | ReconcileWriteToolDefinition
   | PauseToolDefinition;
+
+// F11 S5: feature-gated capabilities are filtered at run authorization by a
+// FeatureAvailability provider — generic infrastructure, not webresearch
+// branching. The provider answers per capability+actor; absence of a
+// provider means feature-gated capabilities are never granted (safe default).
+export interface FeatureAvailability {
+  isAvailableForUser(
+    capability: string,
+    actorFacts: { readonly userId: string; readonly orgId: string },
+  ): Promise<boolean>;
+}
 
 export interface EngineRegistrations {
   readonly profiles: readonly RunProfile[];
