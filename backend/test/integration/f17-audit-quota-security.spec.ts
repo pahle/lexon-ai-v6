@@ -179,3 +179,143 @@ test('F17 organization quotas are tenant-bound and immutable to delete', async (
     await app.end().catch(() => undefined);
   }
 });
+
+test('F17 audit taxonomy accepts exact metadata-only event shapes and rejects content keys', async ({
+  services,
+}) => {
+  const inspector = createAppendGrantInspector(services);
+  try {
+    const org = randomUUID();
+    const actor = randomUUID();
+    const exportId = randomUUID();
+    const base = {
+      version: 1,
+      occurredAt: new Date().toISOString(),
+      orgId: org,
+      actorUserId: actor,
+    };
+    const events = [
+      {
+        ...base,
+        eventId: randomUUID(),
+        type: 'organization.quota_changed.v1',
+        outcome: 'success',
+        metadata: {
+          action: 'set',
+          previousMonthlyCreditLimit: null,
+          monthlyCreditLimit: '10.00',
+        },
+      },
+      {
+        ...base,
+        eventId: randomUUID(),
+        type: 'organization.quota_admission.v1',
+        outcome: 'success',
+        metadata: {
+          outcome: 'warning',
+          usageCredits: '8.00',
+          monthlyCreditLimit: '10.00',
+          ratioBasisPoints: 8000,
+          thresholdBasisPoints: 8000,
+        },
+      },
+      {
+        ...base,
+        eventId: randomUUID(),
+        type: 'usage.reconciliation_completed.v1',
+        outcome: 'success',
+        metadata: {
+          sweepId: randomUUID(),
+          scanned: 1,
+          backfilled: 1,
+          failed: 0,
+          skipped: 0,
+        },
+      },
+      {
+        ...base,
+        eventId: randomUUID(),
+        type: 'audit.export_requested.v1',
+        outcome: 'success',
+        metadata: {
+          exportId,
+          scope: 'organization',
+          filterKinds: ['type', 'actor'],
+          actorFilter: true,
+          rowLimitVersion: 1,
+        },
+      },
+      {
+        ...base,
+        eventId: randomUUID(),
+        type: 'audit.export_finished.v1',
+        outcome: 'success',
+        metadata: {
+          exportId,
+          scope: 'organization',
+          status: 'completed',
+          rowCount: 1,
+          byteCount: 100,
+        },
+      },
+    ];
+    for (const event of events) await inspector.authAppend(event);
+    await expect(
+      inspector.authAppend({
+        ...base,
+        eventId: randomUUID(),
+        type: 'audit.export_requested.v1',
+        outcome: 'success',
+        metadata: {
+          exportId,
+          scope: 'organization',
+          filterKinds: [],
+          actorFilter: false,
+          rowLimitVersion: 1,
+          prompt: 'forbidden content',
+        },
+      }),
+    ).rejects.toMatchObject({ code: '23514' });
+  } finally {
+    await inspector.close();
+  }
+});
+
+test('F17 reconciliation and export service lanes execute through trusted definers', async ({
+  services,
+}) => {
+  const app = new Client({ connectionString: services.appUrl });
+  const migrator = new Client({ connectionString: services.migratorUrl });
+  try {
+    await Promise.all([app.connect(), migrator.connect()]);
+    const org = randomUUID();
+    const actor = randomUUID();
+    const attemptId = randomUUID();
+    await migrator.query(
+      `INSERT INTO app.usage_events(
+        attempt_id,org_id,actor_user_id,run_id,step_id,model_id,requested_provider,
+        profile_id,estimated_input_tokens,reserved_input_tokens,reserved_output_tokens,
+        estimator_version,generation_id,outcome,settled_at)
+       VALUES($1,$2,$3,$4,$5,'openai/test','openai','chat',1,1,1,'test-v1','gen-test','unknown',now())`,
+      [attemptId, org, actor, randomUUID(), randomUUID()],
+    );
+    const candidates = await app.query(
+      `SELECT * FROM ops.usage_reconciliation_candidates(now() - interval '1 minute', now() + interval '1 minute', 10)`,
+    );
+    expect(candidates.rows.map((row) => row.attempt_id)).toContain(attemptId);
+    const exportId = randomUUID();
+    await migrator.query(
+      `INSERT INTO app.audit_export_jobs(
+        export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot)
+       VALUES($1,'organization',$2,$3,$2,'queued','{}'::jsonb)`,
+      [exportId, org, actor],
+    );
+    const claimed = await app.query(
+      'SELECT export_id FROM ops.audit_export_claim_next(now())',
+    );
+    expect(claimed.rows.map((row) => row.export_id)).toContain(exportId);
+  } finally {
+    await app.end().catch(() => undefined);
+    await migrator.end().catch(() => undefined);
+  }
+});
