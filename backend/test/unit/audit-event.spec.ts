@@ -330,3 +330,42 @@ test('F18 legal-hold audits admit note presence/length but never note text', () 
       ).toBe(false);
   }
 });
+
+test('F18 retention policy audits carry category action and days only', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    outcome: 'success',
+    orgId: randomUUID(),
+    actorUserId: randomUUID(),
+    type: 'retention.policy_changed.v1',
+  };
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      metadata: {
+        category: 'documents',
+        action: 'set',
+        retentionDays: 365,
+      },
+    }).success,
+  ).toBe(true);
+  for (const metadata of [
+    {
+      category: 'documents',
+      action: 'set',
+      retentionDays: 365,
+      title: 'secret',
+    },
+    {
+      category: 'documents',
+      action: 'set',
+      retentionDays: 365,
+      documentId: randomUUID(),
+    },
+  ])
+    expect(AuditEventSchema.safeParse({ ...baseEvent, metadata }).success).toBe(
+      false,
+    );
+});

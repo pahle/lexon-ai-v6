@@ -9,3 +9,10 @@ export const LegalHoldSetInputSchema = z.strictObject({
 });
 export type LegalHoldResourceType = z.infer<typeof LegalHoldResourceTypeSchema>;
 export type LegalHoldSetInput = z.infer<typeof LegalHoldSetInputSchema>;
+const retentionDays = z.number().int().min(30).max(3650).nullable();
+export const RetentionPolicyInputSchema = z.strictObject({
+  conversationsRetentionDays: retentionDays,
+  documentsRetentionDays: retentionDays,
+  aiResultsRetentionDays: retentionDays,
+});
+export type RetentionPolicyInput = z.infer<typeof RetentionPolicyInputSchema>;

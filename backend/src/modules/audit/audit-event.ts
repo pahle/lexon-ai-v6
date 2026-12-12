@@ -1226,6 +1226,19 @@ const legalHoldAudit = z
     { message: 'Legal hold audit action does not match event type' },
   );
 
+const retentionPolicyChanged = z.strictObject({
+  ...base,
+  type: z.literal('retention.policy_changed.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    category: z.enum(['conversations', 'documents', 'aiResults']),
+    action: z.enum(['set', 'cleared']),
+    retentionDays: z.number().int().min(30).max(3650).nullable(),
+  }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1316,6 +1329,7 @@ export const AuditEventSchema = z.union([
   auditExportFinished,
   auditExportDownloaded,
   legalHoldAudit,
+  retentionPolicyChanged,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

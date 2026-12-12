@@ -76,6 +76,8 @@ import {
 import {
   LegalHoldController,
   LegalHoldService,
+  RetentionPolicyController,
+  RetentionPolicyService,
 } from '../../modules/lifecycle/index.js';
 import {
   EncryptedObjectStorage,
@@ -221,6 +223,12 @@ export class ApiRootModule {
                   ),
               },
               {
+                provide: RetentionPolicyService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new RetentionPolicyService(database),
+              },
+              {
                 provide: LegalHoldService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -245,6 +253,7 @@ export class ApiRootModule {
           ? [
               AuditController,
               LegalHoldController,
+              RetentionPolicyController,
               OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,

@@ -10,3 +10,5 @@ export {
 } from './lifecycle-deletion.service.js';
 export { LegalHoldRepository, LegalHoldService } from './legal-hold.service.js';
 export { LegalHoldController } from './legal-hold.controller.js';
+export { RetentionPolicyService } from './retention-policy.service.js';
+export { RetentionPolicyController } from './retention-policy.controller.js';
