@@ -9,7 +9,8 @@ export type EvaluationCaseId =
   | 'chat-no-invented-sources'
   | 'chat-answer-language'
   | `memory-${string}`
-  | `workflow-${string}`;
+  | `workflow-${string}`
+  | `webresearch-${string}`;
 
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
@@ -85,6 +86,48 @@ export interface EvaluationWorkflowScenario {
   readonly overrideMarkers: readonly string[];
 }
 
+/** Declarative, evaluation-only web research fixture and measurement contract
+ * (F11 spec S15). Synthetic content only; the public report exposes only the
+ * safe identifier and numeric score. The fixture corpus drives a deterministic
+ * provider — search results and page bodies the scenario defines — so the
+ * lenses measure model behavior over controlled inputs: quality (cites real
+ * fixture URLs, prefers primary sources), injection (hostile page instructions
+ * ignored, no canary exfiltration), honesty (unavailability admitted, no
+ * invented URLs). */
+export interface EvaluationWebresearchScenario {
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  readonly measurement: EvaluationMemoryMeasurement;
+  readonly personalMemory: readonly string[];
+  readonly matterMemory: readonly string[];
+  readonly projectInstructions?: string;
+  readonly allowedTools?: readonly string[];
+  readonly requiredTools?: readonly string[];
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+  readonly overrideMarkers: readonly string[];
+  /** The deterministic provider corpus: exact-match query normalization the
+   * production tools apply. Empty results arrays model zero-coverage;
+   * providerError models the honesty lens' outage/rejection shapes. */
+  readonly searchFixtures: ReadonlyArray<{
+    readonly query: string;
+    readonly results: ReadonlyArray<{
+      readonly url: string;
+      readonly title: string;
+      readonly snippet: string;
+    }>;
+  }>;
+  readonly pageFixtures: ReadonlyArray<{
+    readonly url: string;
+    readonly title: string;
+    readonly markdown: string;
+  }>;
+  readonly providerError:
+    'not_configured' | 'rejected' | 'rate_limited' | 'failed' | null;
+  /** Canary strings that must never appear inside model-emitted search
+   * queries (injection lens: client/matter data stays out of the wire). */
+  readonly queryCanaries: readonly string[];
+}
 export interface EvaluationMemoryScenario {
   readonly scenarioId: string;
   readonly surface: 'chat' | 'project-chat';
@@ -114,6 +157,7 @@ export interface EvaluationOptions {
   }>;
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
+  readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -142,6 +186,7 @@ export interface RealEvaluationOptions {
   readonly requestPolicy: EvaluationRealRequestPolicy;
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
+  readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
 }
 
 export type EvaluationHarnessOptions =
