@@ -118,6 +118,7 @@ export function SettingsDialog(): React.ReactElement | null {
           (section === 'profile' ||
             section === 'appearance' ||
             section === 'memory' ||
+            section === 'features' ||
             (team &&
               (section === 'members' ||
                 ((identity.organization.role === 'owner' ||
