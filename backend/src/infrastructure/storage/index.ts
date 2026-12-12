@@ -9,5 +9,6 @@ export {
 export {
   createOrganizationKeyProvider,
   type OrganizationKeyProvider,
+  type OrganizationKeyOpsConnection,
   type OrganizationKeyProviderOptions,
 } from './key-management.js';

@@ -17,3 +17,4 @@ export { RetentionSweepWorker } from './retention-sweep.worker.js';
 export { PersonalExportService } from './personal-export.service.js';
 export { PersonalExportController } from './personal-export.controller.js';
 export { PersonalExportWorker } from './personal-export.worker.js';
+export { OrganizationDeletionService } from './organization-deletion.service.js';
