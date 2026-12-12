@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   RetentionPolicyInputSchema,
+  RetentionWarningsResponseSchema,
   type RetentionPolicyInput,
+  type RetentionWarningsResponse,
 } from '@lexon/contracts';
 import {
   requireSession,
@@ -41,6 +43,83 @@ export class RetentionPolicyService {
         documentsRetentionDays: row?.documents_retention_days ?? null,
         aiResultsRetentionDays: row?.ai_results_retention_days ?? null,
       };
+    });
+  }
+
+  async warnings(ctx: Ctx): Promise<RetentionWarningsResponse> {
+    if (ctx.role !== 'owner' && ctx.role !== 'admin')
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const batches = await client.query<{
+        id: string;
+        status: string;
+        warned_at: Date;
+        delete_after: Date;
+        item_count: number;
+        held_count: number;
+        failed_count: number;
+      }>(
+        `SELECT id,status,warned_at,delete_after,item_count,held_count,failed_count
+         FROM app.retention_warning_batches WHERE org_id=$1 AND status='open'
+         ORDER BY warned_at,id`,
+        [ctx.orgId],
+      );
+      const items = await client.query<{
+        id: string;
+        batch_id: string;
+        resource_type: string;
+        resource_id: string;
+        status: string;
+        delete_after: Date;
+        title: string | null;
+        held_legal_hold_id: string | null;
+        failure_code: string | null;
+      }>(
+        `SELECT i.id,i.batch_id,i.resource_type,i.resource_id,i.status,i.delete_after,
+          CASE
+            WHEN i.resource_type='document' THEN (
+              SELECT d.display_name FROM app.documents d
+              WHERE d.org_id=i.org_id AND d.id=i.resource_id
+                AND (d.uploaded_by_user_id=$2 OR ops.lexon_project_access(i.org_id,d.project_id,$2)<>'none')
+              LIMIT 1)
+            WHEN i.resource_type='chat' THEN (
+              SELECT c.title FROM app.chats c
+              WHERE c.org_id=i.org_id AND c.id=i.resource_id AND c.owner_user_id=$2
+              LIMIT 1)
+            ELSE NULL
+          END AS title,
+          i.held_legal_hold_id,i.failure_code
+         FROM app.retention_warning_items i
+         JOIN app.retention_warning_batches b ON b.org_id=i.org_id AND b.id=i.batch_id
+         WHERE i.org_id=$1 AND b.status='open'
+         ORDER BY i.delete_after,i.resource_type,i.resource_id`,
+        [ctx.orgId, ctx.userId],
+      );
+      return RetentionWarningsResponseSchema.parse({
+        batches: batches.rows.map((batch) => ({
+          id: batch.id,
+          status: batch.status,
+          warnedAt: batch.warned_at.toISOString(),
+          deleteAfter: batch.delete_after.toISOString(),
+          itemCount: batch.item_count,
+          heldCount: batch.held_count,
+          failedCount: batch.failed_count,
+          items: items.rows
+            .filter((item) => item.batch_id === batch.id)
+            .map((item) => ({
+              id: item.id,
+              batchId: item.batch_id,
+              resourceType: item.resource_type,
+              resourceId: item.resource_id,
+              status: item.status,
+              deleteAfter: item.delete_after.toISOString(),
+              title: item.title,
+              heldLegalHoldId: item.held_legal_hold_id,
+              failureCode: item.failure_code,
+            })),
+        })),
+      });
     });
   }
 

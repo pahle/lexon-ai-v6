@@ -20,6 +20,15 @@ export class RetentionPolicyController {
     return this.retention.read(ctx);
   }
 
+  @Get('warnings')
+  @AccountRoute()
+  warnings(@Param('organizationId') organizationId: string) {
+    const ctx = currentTenantContext();
+    if (UuidSchema.parse(organizationId) !== ctx.orgId)
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    return this.retention.warnings(ctx);
+  }
+
   @Put()
   @AccountRoute()
   update(

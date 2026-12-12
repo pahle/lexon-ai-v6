@@ -16,3 +16,36 @@ export const RetentionPolicyInputSchema = z.strictObject({
   aiResultsRetentionDays: retentionDays,
 });
 export type RetentionPolicyInput = z.infer<typeof RetentionPolicyInputSchema>;
+
+export const RetentionWarningResourceTypeSchema = z.enum([
+  'chat',
+  'document',
+  'ai_run_artifacts',
+]);
+export const RetentionWarningItemSchema = z.strictObject({
+  id: UuidSchema,
+  batchId: UuidSchema,
+  resourceType: RetentionWarningResourceTypeSchema,
+  resourceId: UuidSchema,
+  status: z.enum(['pending', 'cancelled', 'held', 'executed', 'failed']),
+  deleteAfter: z.iso.datetime(),
+  title: z.string().nullable(),
+  heldLegalHoldId: UuidSchema.nullable(),
+  failureCode: z.string().nullable(),
+});
+export const RetentionWarningBatchSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.enum(['open', 'executed', 'cancelled']),
+  warnedAt: z.iso.datetime(),
+  deleteAfter: z.iso.datetime(),
+  itemCount: z.number().int().min(0),
+  heldCount: z.number().int().min(0),
+  failedCount: z.number().int().min(0),
+  items: z.array(RetentionWarningItemSchema),
+});
+export const RetentionWarningsResponseSchema = z.strictObject({
+  batches: z.array(RetentionWarningBatchSchema),
+});
+export type RetentionWarningsResponse = z.infer<
+  typeof RetentionWarningsResponseSchema
+>;

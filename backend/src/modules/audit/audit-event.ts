@@ -1239,6 +1239,30 @@ const retentionPolicyChanged = z.strictObject({
   }),
 });
 
+const retentionWarningCreated = z.strictObject({
+  ...base,
+  type: z.literal('retention.warning_created.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  metadata: z.strictObject({
+    batchId: UuidSchema,
+    itemCount: z.number().int().min(1).max(100000),
+  }),
+});
+
+const retentionSweepCompleted = z.strictObject({
+  ...base,
+  type: z.literal('retention.sweep_completed.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  metadata: z.strictObject({
+    executedCount: z.number().int().min(0).max(100000),
+    heldCount: z.number().int().min(0).max(100000),
+    cancelledCount: z.number().int().min(0).max(100000),
+    failedCount: z.number().int().min(0).max(100000),
+  }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1330,6 +1354,8 @@ export const AuditEventSchema = z.union([
   auditExportDownloaded,
   legalHoldAudit,
   retentionPolicyChanged,
+  retentionWarningCreated,
+  retentionSweepCompleted,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };
