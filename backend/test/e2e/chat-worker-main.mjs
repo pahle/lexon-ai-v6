@@ -915,9 +915,8 @@ const app = await NestFactory.createApplicationContext(testRoot, {
 // application context runs first, so this override must land after it.
 // The holder mutates in place; every subsequently executed run sees the
 // fixtures. The production SSRF path never runs in the harness.
-const { configureWebresearch } = await import(
-  '../../dist/modules/webresearch/index.js'
-);
+const { configureWebresearch } =
+  await import('../../dist/modules/webresearch/index.js');
 configureWebresearch({
   provider: f11FixtureProvider,
   reader: f11FixtureReader,

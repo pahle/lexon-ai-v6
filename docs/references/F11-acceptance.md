@@ -93,14 +93,14 @@ errorKind, state}` — the read pill carries `finalUrl`, not `title`;
    assert the started frame. All four documented in the test.
 
 10. **Chain placement**: the T7 frontend commit (`7b5da443`, Settings →
-   Features section) rides on `f11-t8-pills`, not `f11-t7-settings` —
-   parented on T6-era content during the original session. PR #294 is
-   therefore backend-only (storage/REST/RLS); the integration end-state is
-   unaffected and history was not rewritten. The Features navigation item
-   required expectation updates in two pre-existing enumeration suites
-   (settings, workspace-shell) — fixed on T8 (`ba5ef5dc`), 48/48 green.
-   Discovery lesson: the full frontend suite, not just new test files, is
-   the completion gate for frontend tasks.
+    Features section) rides on `f11-t8-pills`, not `f11-t7-settings` —
+    parented on T6-era content during the original session. PR #294 is
+    therefore backend-only (storage/REST/RLS); the integration end-state is
+    unaffected and history was not rewritten. The Features navigation item
+    required expectation updates in two pre-existing enumeration suites
+    (settings, workspace-shell) — fixed on T8 (`ba5ef5dc`), 48/48 green.
+    Discovery lesson: the full frontend suite, not just new test files, is
+    the completion gate for frontend tasks.
 
 ## Deferred / post-F11
 
