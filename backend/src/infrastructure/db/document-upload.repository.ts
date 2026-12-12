@@ -237,23 +237,29 @@ export class DocumentUploadRepository {
 
   /** Row-locking read for the completion transaction — concurrent completes
    * serialize here, and the loser observes the winner's state inside the same
-   * lock scope. */
+   * lock scope. A contended empty read is retried in a fresh READ COMMITTED
+   * snapshot: the first statement can wait behind the winner but still use a
+   * pre-commit snapshot for the RLS parent-document probe. */
   async fileForUpdate(
     tx: TenantSession,
     sessionId: string,
     fileId: string,
   ): Promise<UploadSessionFileRow | null> {
     const { client, ctx } = requireSession(tx);
-    const result = await client.query(
-      `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,relative_path,
-              target_document_id,state,refusal_reason,quarantine_object_key,
-              resulting_document_id,resulting_version_id
-       FROM app.document_upload_session_files
-       WHERE org_id=$1 AND session_id=$2 AND id=$3 FOR UPDATE`,
-      [ctx.orgId, sessionId, fileId],
-    );
-    return result.rows.length
-      ? mapFile((result.rows as FileDbRow[])[0]!)
+    const read = async () =>
+      client.query(
+        `SELECT id,session_id,declared_name,media_type,size_bytes,sha256,relative_path,
+                target_document_id,state,refusal_reason,quarantine_object_key,
+                resulting_document_id,resulting_version_id
+         FROM app.document_upload_session_files
+         WHERE org_id=$1 AND session_id=$2 AND id=$3 FOR UPDATE`,
+        [ctx.orgId, sessionId, fileId],
+      );
+    const result = await read();
+    if (result.rows.length) return mapFile((result.rows as FileDbRow[])[0]!);
+    const retried = await read();
+    return retried.rows.length
+      ? mapFile((retried.rows as FileDbRow[])[0]!)
       : null;
   }
 
