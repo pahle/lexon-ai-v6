@@ -206,13 +206,6 @@ export async function runRealEvaluations(
     },
   });
   const policy = makePolicy(configured.maxEstimatedInputTokens);
-  // Owner-ruled per-family envelope: webresearch lens scenarios measure
-  // against their scenario-scoped ceiling; every other family keeps the
-  // invariant 16,384 base. Cases execute strictly sequentially, so the
-  // per-context policy selection is race-free.
-  const webresearchPolicy = makePolicy(
-    configured.webresearchMaxEstimatedInputTokens ?? 17500,
-  );
 
   try {
     const services =
@@ -229,7 +222,11 @@ export async function runRealEvaluations(
           prompt: Number(configured.priceCeiling.inputPerMillion),
           completion: Number(configured.priceCeiling.outputPerMillion),
         },
-        requestPolicy: webresearchScenario ? webresearchPolicy : policy,
+        // T6/T7-era tree: the webresearch lens scenarios land later in the
+        // chain — no per-family selection applies here; every case keeps the
+        // base envelope. The 17,500 machinery above is inert until the lens
+        // family arrives with its scenario-scoped contexts.
+        requestPolicy: policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
       });
     context = await openContext();
