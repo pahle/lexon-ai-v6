@@ -19,6 +19,8 @@ const events = new Set([
   'dispatcher_active',
   'dispatcher_standby',
   'dispatcher_retry',
+  'sentry_tunnel_forwarded',
+  'sentry_tunnel_rejected',
 ]);
 
 export function createLoggingOptions(
