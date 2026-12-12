@@ -1,12 +1,12 @@
 # F17 — Usage, quotas & audit acceptance ledger
 
-| Gate                    | State     | Evidence                                                                  |
-| ----------------------- | --------- | ------------------------------------------------------------------------- |
-| STOP (a) spec+plan      | approved  | PR #288 merged as `4774a656`; spec/plan adjudicated without changes       |
-| STOP (b) prototype r26  | approved  | PR #290 merged as `ac58baca`; owner adjudication approved without changes |
-| STOP (c) backend+tests  | complete  | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green           |
-| STOP (d) Linux captures | approved  | owner re-check passed; 114/114 baselines promoted in `382730a9`           |
-| STOP (e) final matrix   | delivered | exact head `99bf2806` fully green in runs `48992898095`/`48992898105`     |
+| Gate                    | State    | Evidence                                                                                    |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| STOP (a) spec+plan      | approved | PR #288 merged as `4774a656`; spec/plan adjudicated without changes                         |
+| STOP (b) prototype r26  | approved | PR #290 merged as `ac58baca`; owner adjudication approved without changes                   |
+| STOP (c) backend+tests  | complete | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green                             |
+| STOP (d) Linux captures | approved | owner re-check passed; 114/114 baselines promoted in `382730a9`                             |
+| STOP (e) final matrix   | complete | exact head `a0889110` fully green in runs `48995909024`/`48995908951`; merged as `7c92ea62` |
 
 ## Evidence log
 
@@ -78,3 +78,15 @@ The first post-promotion matrix run (`48984731052`) exposed one real determinist
 Final exact-head matrix: integration head `99bf28069a22f5e76e901b8e88ba92834a1eacbc` is fully green in Lexon run `48992898095` (`changes`, `unit-integration`, `compose-e2e (1/3)`, `compose-e2e (2/3)`, `compose-e2e (3/3)`, and `merge-e2e` all success) and Supply chain run `48992898105` (`osv-scanner`, `sbom` success). `visual-assemble` is skipped on pull-request events by workflow design; the approved baselines are compared inside the compose visual lane, and shard 2 passed. Local final verification additionally passed real-PostgreSQL migration/F17 security/reconciliation integration 18/18, visual governance tests, focused usage/audit/quota frontend tests, approval-manifest hash verification, and backend/frontend/evals typecheck.
 
 STOP (e) is delivered for merge authorization. PR #284 remains draft/open and must not be merged until the owner explicitly authorizes the merge.
+
+### Endgame closure — 2026-12-12
+
+The owner authorized merge after verifying PR #284 exact head `a0889110a2d9d1d69daa2658b55dd5df199efdf2`, zero non-success/non-skipped checks, an empty F17 visual-pending set, and conflict-free migrations `0101`-`0105`. The exact-head matrix evidence for that verified head is Lexon run `48995909024` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e` success) and Supply chain run `48995908951` (`osv-scanner`, `sbom` success). The earlier `99bf2806`/`48992898095`/`48992898105` chain was superseded only by the acceptance-evidence commit `a0889110`; this entry reconciles that chain explicitly.
+
+PR #284 was marked ready for review. The repository workflow does not emit a separate `ready_for_review` run because its `pull_request` trigger uses default activity types; the exact head remained fully green after the transition and the PR became `CLEAN`/mergeable. PR #284 was then squash-merged to `main` as `7c92ea62a147d60ec9dec8f35fd07080cb2edb3d`.
+
+Post-merge push evidence is green: Supply chain run `48998626342`, Chat SSE load run `48998626405`, F6 list gate run `48998626425`, F4 search benchmark run `48998626480`, and Lexon run `48998626430` all finished successfully. In the first Lexon attempt, `compose-e2e (2/3)` exposed one isolated failure in the pre-existing `workflows.spec.ts` applied-workflow indicator browser test. Artifact triage showed the chat-create API returned 201, the deterministic answer completed, no quota/audit assertion failed, and the indicator alone did not appear within its 30-second polling window. The squash merge tree is byte-identical to the exact pre-merge head (`git diff --quiet a0889110 7c92ea62` passes), and the same tree had passed that shard immediately before merge, so the failure is recorded as a non-deterministic candidate in the F10 workflow-indicator hydration/reconciliation path, not as an F17 regression or a claimed fix. Additional exact-tree local evidence ran the full `workflows.spec.ts` file three consecutive times (`--repeat-each=3`): 24/24 tests passed, including the failed indicator test each time. The failed CI shard was rerun as evidence and passed; run `48998626430` now has overall conclusion `success` on merge SHA `7c92ea62`.
+
+Cleanup evidence: all F17 integration/task worktrees and implementation branches were removed; no F17 compose containers, networks, or project volumes remained. The unrelated pre-existing `t6-merge.log` in the main checkout was left untouched.
+
+F17 is closed on main at merge SHA `7c92ea62a147d60ec9dec8f35fd07080cb2edb3d` with the accepted facts preserved: exact decimal accounting and display, UTC calendar-month accounting, warning exactly at 80%, blocking exactly at 100%, in-flight runs finishing, content-free append-only audit/export data, exports expiring 15 minutes after completion, and typed `org_quota_exceeded` admission failures surfaced as HTTP 429 / `QuotaExceededClientError`.
