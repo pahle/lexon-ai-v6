@@ -1,12 +1,12 @@
 # F17 — Usage, quotas & audit acceptance ledger
 
-| Gate                    | State     | Evidence                                                                                                                                           |
-| ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| STOP (a) spec+plan      | approved  | PR #288 merged as `4774a656`; spec/plan adjudicated without changes                                                                                |
-| STOP (b) prototype r26  | approved  | PR #290 merged as `ac58baca`; owner adjudication approved without changes                                                                          |
-| STOP (c) backend+tests  | complete  | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green                                                                                    |
-| STOP (d) Linux captures | delivered | PR #297 merged as `81e6964e5f3b256f504e11a15685e7f21da15cbe`; exact head `eed185db` fully green; package `/private/tmp/lexon-f17/capture-assembly` |
-| STOP (e) final matrix   | pending   | —                                                                                                                                                  |
+| Gate                    | State      | Evidence                                                                                                                                                                                                               |
+| ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STOP (a) spec+plan      | approved   | PR #288 merged as `4774a656`; spec/plan adjudicated without changes                                                                                                                                                    |
+| STOP (b) prototype r26  | approved   | PR #290 merged as `ac58baca`; owner adjudication approved without changes                                                                                                                                              |
+| STOP (c) backend+tests  | complete   | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green                                                                                                                                                        |
+| STOP (d) Linux captures | fix review | original package `/private/tmp/lexon-f17/capture-assembly` conditionally approved; fix PR #298 merged as `7ea353f2`; exact head `92b6417d` fully green; re-check package `/private/tmp/lexon-f17/capture-fix-assembly` |
+| STOP (e) final matrix   | pending    | —                                                                                                                                                                                                                      |
 
 ## Evidence log
 
@@ -47,3 +47,18 @@ Linux capture package: `/private/tmp/lexon-f17/capture-assembly`. It contains ex
 Product/browser corrective evidence incorporated before delivery: quota visual admission waits for listener hydration; filtered export proof excludes the export event; the actor filter accessible name includes the visible selection after axe exposed a real violation; personal activity resolves the signed-in actor through the identity contract; exact-head `ai-streams` harness timing uses the repository's established two-second deadline/lease margins without changing assertions (whole file 28/28 locally); and the organization fallback browser harness no longer assumes which parallel workspace endpoint performs lazy repair. The fallback investigation also exposed and fixed a genuine F17 client defect: the usage client now publishes verified identity fallback hints and rejects as `AI_ACCESS_REVOKED`, proven RED then GREEN and by two consecutive real-Compose organization browser runs.
 
 STOP (d) is delivered for owner visual adjudication; it is not yet approved and no pending captures have been promoted.
+
+### STOP (d) adjudication fix round delivered — 2026-12-12
+
+The owner adjudicated the original 114-variant package as approved conditional on one small fix round: restore the visible `Monthly credit limit` label, restore the approved `Unlimited` consequences copy (`Clear the limit to disable quota blocking for this organization.`), and recapture the two completed-export mobile states anchored to the export card. PR #298 implemented that round and merged into `f17-usage-quotas-audit` as `7ea353f20b2a870df8454a7c91b91c0050b1c77f`.
+
+Exact tested PR head `92b6417d9b6b584d445b0cc0f8991d876eaaa9bc` was fully green in Lexon run `48980833177` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e` success; `visual-assemble` skipped because baseline approval remains pending) and Supply chain run `48980833132` (`osv-scanner`, `sbom` success). The one earlier exact-head CI failure was only the repository format gate: the pre-existing acceptance-ledger table added at STOP (d) delivery was not Prettier-formatted; the ledger was formatted and the corrected exact head passed.
+
+Fix evidence:
+
+- The usage-editor label/copy restoration was test-driven RED then GREEN in `frontend/test/settings-usage-audit.spec.tsx`; the focused file passes 11/11 and the final integration-branch frontend suite passes 140/140 files and 1320/1320 tests.
+- The completed-export mobile capture assertion first failed RED with the request action clipped outside the 390px viewport (`401.515625 > 390`). The export card now wraps only in the completed state on narrow viewports; the corrected activity/audit visual spec passed 1/1 and asserts both `Download CSV` and `Request CSV export` are inside the mobile viewport. This was a genuine narrow-viewport defect exposed by the requested evidence recapture, not a cosmetic expansion of scope.
+- The exact-decimal input uses the approved wider input at mobile width so `1000.000000` is not visually clipped.
+- The usage visual spec passed 1/1. Representative Linux captures were inspected after assembly: `settings-usage-admin-mobile-light` shows the visible label, full exact decimal input, Unlimited row, and consequences copy; `settings-my-activity-export-mobile-light` shows the export title, row count, expiry disclosure, download link, and unclipped request action.
+
+Re-check package: `/private/tmp/lexon-f17/capture-fix-assembly`. It contains exactly 20 raw Linux captures and 20 prototype comparison sheets, with filtered comparison results (20 rows), inventory, and SHA-256 manifest; no zero-byte files. The set is 16 usage variants (`settings-usage-admin`, `settings-usage-warning`, `settings-usage-exceeded`, and `settings-usage-unlimited` across desktop/mobile × light/dark) because the restored editor is shared by every manageable usage state, plus 4 mobile export variants (`settings-my-activity-export` and `settings-audit-export-ready` × light/dark). Empty/loading/error audit variants were deliberately left visually unchanged by scoping the export-card wrapping to completed exports. No pending captures have been promoted; owner re-check is still required before baseline promotion.
