@@ -27,6 +27,10 @@ import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
 import { chatRunServiceProvider } from '../modules/chat/chat-runtime.providers.js';
+import {
+  createWebresearchAvailability,
+  FeatureSettingsRepository,
+} from '../modules/webresearch/index.js';
 import { StepPermitManager } from '../infrastructure/queue/step-permits.js';
 import { queueStepPermitPrefix } from '../infrastructure/queue/queue-producer.js';
 
@@ -216,6 +220,19 @@ export function aiWorkerProviders(
           undefined,
           operations,
         );
+        // F11 S5: the executor re-derives capabilities on every step, so the
+        // feature gate must be wired here exactly as run.service wires it at
+        // run start — otherwise a stripped capability is regained on the first
+        // step execution. The availability closure is stateless; constructing
+        // it here mirrors chat-runtime.providers.ts.
+        const featureSettings = new FeatureSettingsRepository();
+        const featureAvailability = createWebresearchAvailability({
+          deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
+          userFeatureEnabled: async (_userId, feature, tx) => {
+            if (tx === undefined) return false;
+            return (await featureSettings.enabled(tx, feature)) === true;
+          },
+        });
         return new StepExecutor({
           database: db,
           runs,
@@ -223,6 +240,7 @@ export function aiWorkerProviders(
           operations,
           facts: new RunActorFactsRepository(),
           authorization,
+          featureAvailability,
           coordinator,
           attempts: new AttemptService(),
           registry,
