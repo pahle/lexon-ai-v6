@@ -9,6 +9,10 @@ ALTER TABLE app.usage_events
   ADD CONSTRAINT usage_events_reconciliation_error_code_check
     CHECK (reconciliation_error_code IS NULL OR reconciliation_error_code ~ '^[a-z][a-z0-9_]{0,63}$');
 --> statement-breakpoint
+CREATE POLICY usage_reconciliation_service_lane ON app.usage_events FOR SELECT TO lexon_migrator
+  USING (true);
+CREATE POLICY usage_reconciliation_update_service_lane ON app.usage_events FOR UPDATE TO lexon_migrator
+  USING (true) WITH CHECK (true);
 CREATE INDEX usage_events_reconciliation_candidates
   ON app.usage_events(org_id,coalesce(reconciliation_next_attempt_at,settled_at,created_at),attempt_id)
   WHERE generation_id IS NOT NULL

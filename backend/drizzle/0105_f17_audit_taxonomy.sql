@@ -65,7 +65,7 @@ BEGIN
         AND jsonb_typeof(metadata->'monthlyCreditLimit')='string' AND metadata->>'monthlyCreditLimit' ~ decimal_re
         AND jsonb_typeof(metadata->'ratioBasisPoints')='number'
         AND (metadata->>'ratioBasisPoints')::numeric BETWEEN 0 AND 1000000
-        AND metadata->>'thresholdBasisPoints'='8000'::jsonb
+        AND metadata->'thresholdBasisPoints'='8000'::jsonb
         AND (NOT (metadata ? 'runId') OR (jsonb_typeof(metadata->'runId')='string' AND metadata->>'runId' ~* uuid_re));
     WHEN 'usage.reconciliation_completed.v1' THEN
       allowed_metadata := ARRAY['sweepId','scanned','backfilled','failed','skipped','errorCode'];
@@ -85,7 +85,7 @@ BEGIN
         AND jsonb_typeof(metadata->'filterKinds')='array'
         AND (SELECT count(*) FROM jsonb_array_elements_text(metadata->'filterKinds') x WHERE x IN ('type','category','outcome','from','to','actor')) = jsonb_array_length(metadata->'filterKinds')
         AND jsonb_typeof(metadata->'actorFilter')='boolean'
-        AND metadata->>'rowLimitVersion'='1'::jsonb;
+        AND metadata->'rowLimitVersion'='1'::jsonb;
     WHEN 'audit.export_finished.v1' THEN
       allowed_metadata := ARRAY['exportId','scope','status','rowCount','byteCount','errorCode'];
       valid := event ?& ARRAY['orgId','actorUserId']

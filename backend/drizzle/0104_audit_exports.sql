@@ -55,6 +55,8 @@ CREATE POLICY audit_export_update_visible ON app.audit_export_jobs FOR UPDATE TO
       AND ops.lexon_org_owner_admin(org_id,NULLIF(current_setting('app.user_id', true), '')::uuid)
     )
   );
+CREATE POLICY audit_export_service_lane ON app.audit_export_jobs FOR ALL TO lexon_migrator
+  USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON app.audit_export_jobs TO lexon_app;
 REVOKE DELETE, TRUNCATE ON app.audit_export_jobs FROM lexon_app;
 --> statement-breakpoint
