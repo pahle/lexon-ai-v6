@@ -6,6 +6,10 @@ import { RuntimeConfigurationError } from './configuration-error.js';
 import { resolveSecretEnv } from './secret-env.js';
 import { readAuthConfig, type AuthConfig } from './auth-config.js';
 import { readAiConfig, type AiConfig } from './ai-config.js';
+import {
+  readWebresearchConfig,
+  type WebresearchConfig,
+} from '../modules/webresearch/webresearch-config.js';
 import { readChatConfig, type ChatConfig } from './chat-config.js';
 export { RuntimeConfigurationError } from './configuration-error.js';
 export type RuntimeName =
@@ -380,6 +384,7 @@ export type RuntimeConfig =
       auth: AuthConfig;
       ai: AiConfig;
       chat: ChatConfig;
+      webresearch: WebresearchConfig;
     })
   | (CommonConfig & {
       runtime: 'document-worker';
@@ -395,6 +400,7 @@ export type RuntimeConfig =
       runtime: 'ai-worker';
       ai: AiConfig;
       chat: ChatConfig;
+      webresearch: WebresearchConfig;
     });
 export type ApiConfig = Extract<RuntimeConfig, { runtime: 'api' }>;
 export function loadRuntimeConfig<R extends RuntimeName>(
@@ -418,6 +424,7 @@ export function loadRuntimeConfig(
         auth: readAuthConfig(resolvedEnv),
         ai: readAiConfig(resolvedEnv),
         chat: readChatConfig(resolvedEnv),
+        webresearch: readWebresearchConfig(resolvedEnv),
       };
     case 'document-worker':
       return {
@@ -435,6 +442,7 @@ export function loadRuntimeConfig(
         runtime,
         ai: readAiConfig(resolvedEnv),
         chat: readChatConfig(resolvedEnv),
+        webresearch: readWebresearchConfig(resolvedEnv),
       };
   }
 }
