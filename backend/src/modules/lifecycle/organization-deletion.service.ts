@@ -3,10 +3,8 @@ import {
   requireSession,
   TenantDatabase,
 } from '../../infrastructure/db/index.js';
-import type {
-  OrganizationKeyOpsConnection,
-  OrganizationKeyProvider,
-} from '../../infrastructure/storage/index.js';
+import type { OrganizationKeyProvider } from '../../infrastructure/storage/index.js';
+import type { OrganizationDeletionStatusResponse } from '@lexon/contracts';
 import { IdentityError } from '../identity-access/index.js';
 
 /** Organization crypto-shredding lane. The key mutation deliberately requires
@@ -15,7 +13,6 @@ export class OrganizationDeletionService {
   constructor(
     private readonly database: TenantDatabase,
     private readonly keys: OrganizationKeyProvider,
-    private readonly ops: OrganizationKeyOpsConnection,
     private readonly queuePrefix = 'lexon',
   ) {}
 
@@ -52,6 +49,42 @@ export class OrganizationDeletionService {
         throw error;
       }
       return { id, status: 'queued' as const };
+    });
+  }
+
+  async status(ctx: {
+    orgId: string;
+    userId: string;
+    role: string;
+  }): Promise<OrganizationDeletionStatusResponse> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{
+        id: string;
+        status: 'queued' | 'running' | 'completed' | 'failed';
+        error_code: string | null;
+        created_at: Date;
+        started_at: Date | null;
+        completed_at: Date | null;
+      }>(
+        `SELECT id,status,error_code,created_at,started_at,completed_at
+         FROM app.organization_deletion_jobs WHERE org_id=$1
+         ORDER BY created_at DESC,id DESC LIMIT 1`,
+        [ctx.orgId],
+      );
+      const row = result.rows[0];
+      return {
+        job: row
+          ? {
+              id: row.id,
+              status: row.status,
+              errorCode: row.error_code,
+              createdAt: row.created_at.toISOString(),
+              startedAt: row.started_at?.toISOString() ?? null,
+              completedAt: row.completed_at?.toISOString() ?? null,
+            }
+          : null,
+      };
     });
   }
 
@@ -98,24 +131,20 @@ export class OrganizationDeletionService {
   }
 
   async destroyAndVerifyDek(orgId: string): Promise<boolean> {
-    await this.ops.query(
-      `UPDATE app.organization_keys SET destroyed_at=clock_timestamp()
-       WHERE org_id=$1 AND destroyed_at IS NULL`,
-      [orgId],
-    );
-    const rows = await this.ops.query(
-      `SELECT destroyed_at FROM app.organization_keys WHERE org_id=$1`,
-      [orgId],
-    );
-    const row = rows.rows[0] as { destroyed_at: Date | null } | undefined;
-    if (row && !row.destroyed_at)
-      throw new Error('organization_dek_destroy_unverified');
+    const destroyed = await this.database.withTenant({ orgId }, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{ destroyed: boolean }>(
+        'SELECT ops.organization_deletion_destroy_key($1) AS destroyed',
+        [orgId],
+      );
+      return result.rows[0]?.destroyed === true;
+    });
+    if (!destroyed) throw new Error('organization_dek_destroy_unverified');
     // Read back through the tenant key path with a non-member probe user: the
     // provider itself must refuse the destroyed row before any unwrap attempt.
     await this.database.withTenant(
       { orgId, userId: randomUUID() },
       async (tx) => {
-        if (!row) return;
         await this.keys.getOrCreateDek(tx, orgId).then(
           () => {
             throw new Error('organization_dek_destroy_unverified');

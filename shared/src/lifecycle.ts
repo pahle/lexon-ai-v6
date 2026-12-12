@@ -73,6 +73,24 @@ export const PersonalExportJobPageSchema = z.strictObject({
 });
 export type PersonalExportJobPage = z.infer<typeof PersonalExportJobPageSchema>;
 
+export const OrganizationDeletionJobSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.enum(['queued', 'running', 'completed', 'failed']),
+  errorCode: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  startedAt: z.iso.datetime().nullable(),
+  completedAt: z.iso.datetime().nullable(),
+});
+export type OrganizationDeletionJob = z.infer<
+  typeof OrganizationDeletionJobSchema
+>;
+export const OrganizationDeletionStatusResponseSchema = z.strictObject({
+  job: OrganizationDeletionJobSchema.nullable(),
+});
+export type OrganizationDeletionStatusResponse = z.infer<
+  typeof OrganizationDeletionStatusResponseSchema
+>;
+
 export const OrganizationDeletionRequestSchema = z.strictObject({
   organizationName: z.string().min(1).max(200),
   confirmIrreversible: z.literal(true),

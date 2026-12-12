@@ -22,9 +22,7 @@ test('organization deletion requires owner, exact typed name, and explicit irrev
       activeKekKid: 'test',
       resolveKek: () => new Uint8Array(32).fill(7),
     });
-    const service = new OrganizationDeletionService(database, keys, {
-      query: (text, values) => pools.migrator.query(text, values),
-    });
+    const service = new OrganizationDeletionService(database, keys);
     const org = await pools.migrator.query<{ name: string }>(
       'SELECT name FROM auth.organization WHERE id=$1',
       [scenario.orgId],
@@ -60,6 +58,9 @@ test('organization deletion requires owner, exact typed name, and explicit irrev
       confirmIrreversible: true,
     });
     expect(requested.status).toBe('queued');
+    await expect(service.status(owner)).resolves.toEqual({
+      job: expect.objectContaining({ id: requested.id, status: 'queued' }),
+    });
     const rows = await pools.migrator.query(
       'SELECT id,org_id,requested_by_user_id,status FROM app.organization_deletion_jobs',
     );

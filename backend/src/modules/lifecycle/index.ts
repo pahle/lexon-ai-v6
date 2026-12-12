@@ -18,3 +18,5 @@ export { PersonalExportService } from './personal-export.service.js';
 export { PersonalExportController } from './personal-export.controller.js';
 export { PersonalExportWorker } from './personal-export.worker.js';
 export { OrganizationDeletionService } from './organization-deletion.service.js';
+export { OrganizationDeletionController } from './organization-deletion.controller.js';
+export { OrganizationDeletionWorker } from './organization-deletion.worker.js';

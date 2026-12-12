@@ -27,9 +27,7 @@ test('organization DEK destruction is ops-only, readback-verified, and fails clo
         await keys.getOrCreateDek(tx, scenario.orgId);
       },
     );
-    const deletion = new OrganizationDeletionService(database, keys, {
-      query: (text, values) => pools.migrator.query(text, values),
-    });
+    const deletion = new OrganizationDeletionService(database, keys);
     await expect(deletion.destroyAndVerifyDek(scenario.orgId)).resolves.toBe(
       true,
     );

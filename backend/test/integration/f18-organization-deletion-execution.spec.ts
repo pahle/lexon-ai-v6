@@ -46,9 +46,6 @@ test('organization deletion fanout tombstones resources, records ledger/work, an
     const service = new OrganizationDeletionService(
       database,
       keys,
-      {
-        query: (text, values) => pools.migrator.query(text, values),
-      },
       services.queuePrefix,
     );
     const requested = await service.request(

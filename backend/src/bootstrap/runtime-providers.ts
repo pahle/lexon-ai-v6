@@ -48,6 +48,8 @@ import { AuditExportService } from '../modules/audit/audit-export.service.js';
 import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import { PersonalExportService } from '../modules/lifecycle/personal-export.service.js';
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
+import { OrganizationDeletionService } from '../modules/lifecycle/organization-deletion.service.js';
+import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -321,6 +323,28 @@ export function runtimeProviders(
       inject: [PersonalExportService, PinoLogger],
       useFactory: (service: PersonalExportService, logger: PinoLogger) =>
         new PersonalExportWorker(service, logger),
+    });
+    providers.push({
+      provide: OrganizationDeletionService,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new OrganizationDeletionService(
+          db,
+          createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+          config.queuePrefix,
+        );
+      },
+    });
+    providers.push({
+      provide: OrganizationDeletionWorker,
+      inject: [OrganizationDeletionService, PinoLogger],
+      useFactory: (service: OrganizationDeletionService, logger: PinoLogger) =>
+        new OrganizationDeletionWorker(service, logger),
     });
     providers.push({
       provide: DocumentOcrBackfillService,

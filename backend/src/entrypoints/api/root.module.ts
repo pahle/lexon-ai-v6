@@ -80,6 +80,8 @@ import {
   RetentionPolicyService,
   PersonalExportController,
   PersonalExportService,
+  OrganizationDeletionController,
+  OrganizationDeletionService,
 } from '../../modules/lifecycle/index.js';
 import {
   EncryptedObjectStorage,
@@ -167,6 +169,19 @@ export class ApiRootModule {
                       resolveKek: () => config.documentObjectKeys.kek,
                     }),
                     storage,
+                  ),
+              },
+              {
+                provide: OrganizationDeletionService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new OrganizationDeletionService(
+                    database,
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    config.queuePrefix,
                   ),
               },
               {
@@ -271,6 +286,7 @@ export class ApiRootModule {
               LegalHoldController,
               RetentionPolicyController,
               PersonalExportController,
+              OrganizationDeletionController,
               OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,

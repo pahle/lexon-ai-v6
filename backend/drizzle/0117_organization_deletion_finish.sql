@@ -1,3 +1,16 @@
+CREATE FUNCTION ops.organization_deletion_destroy_key(p_org uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,pg_temp AS $$
+BEGIN
+  IF NULLIF(current_setting('app.user_id',true),'') IS NOT NULL THEN
+    RAISE EXCEPTION 'organization deletion requires service lane' USING ERRCODE='42501';
+  END IF;
+  UPDATE app.organization_keys SET destroyed_at=clock_timestamp()
+   WHERE org_id=p_org AND destroyed_at IS NULL;
+  RETURN EXISTS (SELECT 1 FROM app.organization_keys WHERE org_id=p_org AND destroyed_at IS NOT NULL);
+END $$;
+REVOKE ALL ON FUNCTION ops.organization_deletion_destroy_key(uuid) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.organization_deletion_destroy_key(uuid) TO lexon_app;
+--> statement-breakpoint
 CREATE FUNCTION ops.organization_deletion_cleanup(p_org uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,auth,ops,pg_temp AS $$
 BEGIN
@@ -98,7 +111,7 @@ DECLARE
   metadata jsonb := event->'metadata';
   uuid_re CONSTANT text := '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
 BEGIN
-  IF event->>'type' NOT IN ('organization.deletion_completed.v1','organization.deletion_failed.v1','account.deletion_completed.v1') THEN
+  IF event->>'type' NOT IN ('organization.deletion_completed.v1','account.deletion_completed.v1') THEN
     PERFORM auth.lexon_validate_audit_pre_0117(event);
     RETURN;
   END IF;
@@ -126,8 +139,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid audit timestamp' USING ERRCODE='23514';
   END IF;
   PERFORM (event->>'occurredAt')::timestamptz;
-  IF (event->>'type' LIKE '%.deletion_completed.v1' AND event->>'outcome' IS DISTINCT FROM 'success')
-    OR (event->>'type' LIKE '%.deletion_failed.v1' AND (event->>'outcome' IS DISTINCT FROM 'failure' OR NOT (metadata ? 'errorCode'))) THEN
+  IF event->>'type' LIKE '%.deletion_completed.v1' AND event->>'outcome' IS DISTINCT FROM 'success' THEN
     RAISE EXCEPTION 'Invalid audit event' USING ERRCODE='23514';
   END IF;
   IF event->>'type' LIKE 'organization.%' AND NOT (event ? 'orgId') THEN

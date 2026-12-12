@@ -1268,7 +1268,6 @@ const lifecycleDeletionAudit = z
     ...base,
     type: z.enum([
       'organization.deletion_completed.v1',
-      'organization.deletion_failed.v1',
       'account.deletion_completed.v1',
     ]),
     outcome: z.enum(['success', 'failure']),
