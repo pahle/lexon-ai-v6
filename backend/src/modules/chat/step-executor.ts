@@ -535,6 +535,50 @@ export class StepExecutor {
           let searchActivityEvents: RunStreamEvent[] = [];
           let webActivityEvents: RunStreamEvent[] = [];
           let workflowAppliedEvents: RunStreamEvent[] = [];
+          // F11 S14: web operations announce their started state before
+          // execution so the activity pill shimmers while the search or
+          // page read is in flight. The completion frame re-emits with the
+          // same operation id and the data part updates in place; the
+          // frame carries no persisted state and rides the transient
+          // publish path exactly like the lifecycle frames.
+          if (
+            (operation.toolName === 'web_search' ||
+              operation.toolName === 'read_webpage') &&
+            this.options.streams
+          ) {
+            const webArgs = operation.args as Record<string, unknown>;
+            const isSearchStart = operation.toolName === 'web_search';
+            const startedData = isSearchStart
+              ? {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  query: typeof webArgs.query === 'string' ? webArgs.query : '',
+                  results: [],
+                  errorKind: null,
+                  state: 'started' as const,
+                }
+              : {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  url: typeof webArgs.url === 'string' ? webArgs.url : '',
+                  finalUrl: null,
+                  errorKind: null,
+                  state: 'started' as const,
+                };
+            const startedValid = (
+              isSearchStart
+                ? WebSearchActivityDataSchema
+                : WebReadActivityDataSchema
+            ).safeParse(startedData);
+            if (startedValid.success)
+              void (await this.#publish(claim, {
+                version: 1,
+                runId: claim.runId,
+                type: isSearchStart ? 'data-web-search' : 'data-web-read',
+                id: operation.id,
+                data: startedValid.data,
+              } as RunStreamEvent));
+          }
           try {
             committed = await this.options.coordinator.commit(job, claim, {
               state: 'committed',
