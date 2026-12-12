@@ -477,7 +477,12 @@ function ExportPanel({
             : 'Exports are prepared in the background, contain ids and metadata only, and expire 15 minutes after completion.';
   return (
     <section className="rounded-lg border p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div
+        className={cn(
+          'flex items-start justify-between gap-3',
+          state === 'completed' && 'max-sm:flex-col',
+        )}
+      >
         <div className="min-w-0">
           <h3 className="font-medium">{title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{body}</p>
