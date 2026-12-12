@@ -38,10 +38,8 @@ import {
   WorkflowsController,
   workflowsApiProviders,
 } from '../../modules/workflows/index.js';
-import {
-  AuditExportService,
-  AuditReadService,
-} from '../../modules/audit/index.js';
+import { AuditExportService } from '../../modules/audit/audit-export.service.js';
+import { AuditReadService } from '../../modules/audit/audit-read.service.js';
 import { AuditController } from '../../modules/audit/audit.controller.js';
 import {
   UsageQuotaController,

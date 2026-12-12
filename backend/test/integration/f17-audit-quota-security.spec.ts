@@ -10,7 +10,7 @@ import {
   assertRunAdmission,
   OrgQuotaExceededError,
 } from '../../src/modules/usage/index.js';
-import { AuditExportService } from '../../src/modules/audit/index.js';
+import { AuditExportService } from '../../src/modules/audit/audit-export.service.js';
 import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 
 function signInEvent(actorUserId: string, orgId?: string) {

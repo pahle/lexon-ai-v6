@@ -49,10 +49,8 @@ import {
   UsageReconciliationService,
   UsageOpsWorker,
 } from '../modules/usage/index.js';
-import {
-  AuditExportService,
-  AuditExportWorker,
-} from '../modules/audit/index.js';
+import { AuditExportService } from '../modules/audit/audit-export.service.js';
+import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
