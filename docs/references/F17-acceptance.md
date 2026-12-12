@@ -1,12 +1,12 @@
 # F17 — Usage, quotas & audit acceptance ledger
 
-| Gate | State | Evidence |
-| ---- | ----- | -------- |
-| STOP (a) spec+plan | pending | — |
-| STOP (b) prototype r26 | pending | — |
-| STOP (c) backend+tests | pending | — |
-| STOP (d) Linux captures | pending | — |
-| STOP (e) final matrix | pending | — |
+| Gate                    | State   | Evidence |
+| ----------------------- | ------- | -------- |
+| STOP (a) spec+plan      | pending | —        |
+| STOP (b) prototype r26  | pending | —        |
+| STOP (c) backend+tests  | pending | —        |
+| STOP (d) Linux captures | pending | —        |
+| STOP (e) final matrix   | pending | —        |
 
 ## Evidence log
 
