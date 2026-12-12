@@ -142,10 +142,17 @@ test('an enabled run renders the web search pill with sources as external links 
   // is the done pill with the query and the source list.
   const pill = page.locator('[data-web-search-activity]');
   await expect(pill).toBeVisible({ timeout: 120000 });
-  await expect(pill.getByText('uu pdp sanksi pasal 26')).toBeVisible();
+  // Query and sources render only inside the disclosure — the pill rests
+  // collapsed in production (no defaultOpen), so open it through the real
+  // interaction; the detail is a SIBLING of the pill button, not a
+  // descendant, and must be scoped at page level.
+  if ((await pill.getAttribute('aria-expanded')) !== 'true') await pill.click();
+  const detail = page.locator('[data-web-search-detail]');
+  await expect(detail).toBeVisible();
+  await expect(detail.getByText('uu pdp sanksi pasal 26')).toBeVisible();
   // Sources render as external links with the correct outbound attributes —
   // the spec S14 contract that keeps the user oriented about leaving Lexon.
-  const source = pill.getByRole('link', {
+  const source = detail.getByRole('link', {
     name: /UU No\. 27 Tahun 2022/,
   });
   await expect(source).toBeVisible();
