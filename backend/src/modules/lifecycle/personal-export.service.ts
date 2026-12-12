@@ -10,6 +10,7 @@ import type {
   OrganizationKeyProvider,
   StoragePort,
 } from '../../infrastructure/storage/index.js';
+import { AuditService } from '../audit/index.js';
 import { IdentityError } from '../identity-access/index.js';
 
 type Ctx = { orgId: string; userId: string; role: string };
@@ -17,6 +18,8 @@ const SERVICE_ORG = '00000000-0000-4000-8000-000000000000';
 
 @Injectable()
 export class PersonalExportService {
+  private readonly audit = new AuditService();
+
   constructor(
     private readonly database: TenantDatabase,
     private readonly encrypted: EncryptedObjectStorage,
@@ -39,6 +42,16 @@ export class PersonalExportService {
           throw new IdentityError('EXPORT_ACTIVE', 409);
         throw error;
       }
+      await this.audit.append(tx, {
+        version: 1,
+        eventId: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        type: 'personal_export.requested.v1',
+        outcome: 'success',
+        orgId: ctx.orgId,
+        actorUserId: ctx.userId,
+        metadata: { exportId: id },
+      });
       return { id, status: 'queued' as const };
     });
   }
@@ -72,6 +85,16 @@ export class PersonalExportService {
         objectId: row.id,
         dekId: key.dekId,
         dek: key.dek,
+      });
+      await this.audit.append(tx, {
+        version: 1,
+        eventId: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        type: 'personal_export.downloaded.v1',
+        outcome: 'success',
+        orgId: ctx.orgId,
+        actorUserId: ctx.userId,
+        metadata: { exportId: row.id, byteCount: bytes.length },
       });
       return { filename: `personal-export-${row.id}.zip`, bytes };
     });
@@ -194,6 +217,19 @@ export class PersonalExportService {
               now,
             ],
           );
+          await this.audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            occurredAt: now.toISOString(),
+            type: 'personal_export.completed.v1',
+            outcome: 'success',
+            orgId: claimed.storage_org_id,
+            metadata: {
+              exportId: claimed.id,
+              fileCount: Object.keys(files).length,
+              byteCount: archive.length,
+            },
+          });
         },
       );
       return true;

@@ -84,6 +84,18 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
     await expect(service.download(actor, requested.id)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+    const audit = await pools.migrator.query(
+      `SELECT type,actor_user_id,metadata FROM ops.audit_events
+       WHERE type LIKE 'personal_export.%' ORDER BY occurred_at`,
+    );
+    expect(audit.rows.map((row) => row.type).sort()).toEqual([
+      'personal_export.completed.v1',
+      'personal_export.downloaded.v1',
+      'personal_export.requested.v1',
+    ]);
+    expect(JSON.stringify(audit.rows.map((row) => row.metadata))).not.toContain(
+      '@',
+    );
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();

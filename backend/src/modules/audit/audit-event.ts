@@ -1239,6 +1239,30 @@ const retentionPolicyChanged = z.strictObject({
   }),
 });
 
+const personalExportAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'personal_export.requested.v1',
+      'personal_export.completed.v1',
+      'personal_export.downloaded.v1',
+    ]),
+    outcome: z.literal('success'),
+    orgId: UuidSchema,
+    metadata: z.strictObject({
+      exportId: UuidSchema,
+      fileCount: z.number().int().min(0).max(100000).optional(),
+      byteCount: z.number().int().min(0).max(2_147_483_647).optional(),
+    }),
+  })
+  .refine(
+    (event) =>
+      (event.type !== 'personal_export.requested.v1' &&
+        event.type !== 'personal_export.downloaded.v1') ||
+      Boolean(event.actorUserId),
+    { message: 'Personal export request/download requires an actor' },
+  );
+
 const retentionWarningCreated = z.strictObject({
   ...base,
   type: z.literal('retention.warning_created.v1'),
@@ -1354,6 +1378,7 @@ export const AuditEventSchema = z.union([
   auditExportDownloaded,
   legalHoldAudit,
   retentionPolicyChanged,
+  personalExportAudit,
   retentionWarningCreated,
   retentionSweepCompleted,
 ]);
