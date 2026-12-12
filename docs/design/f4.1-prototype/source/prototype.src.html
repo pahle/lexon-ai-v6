@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 23</title>
+<title>Lexon v4.1 Prototype, revision 26</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -761,6 +761,27 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .memrow,.app.mobile .memform,.app.mobile .memscope{padding-left:16px;padding-right:16px}
 .app.mobile .memformfoot{align-items:flex-start;flex-direction:column;gap:4px}
 .app.mobile [data-memory-settings] .dv-chead,.app.mobile [data-matter-memory-card] .dv-chead{flex-direction:column;align-items:flex-start}
+/* ===== Revision 26 (F17): usage, quotas, personal activity, and organization audit ===== */
+.usage-hero{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;margin:18px 0 14px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--muted)}
+.usage-hero b{display:block;font-size:28px;line-height:1.1;font-weight:600;letter-spacing:-.02em}.usage-hero small{display:block;margin-top:4px;color:var(--mfg);font-size:12px;line-height:1.4}
+.usage-state{font-size:13px;font-weight:500;text-align:right}.usage-state small{display:block;margin-top:3px;font-weight:400;color:var(--mfg)}
+.usage-track{height:8px;margin:10px 0 6px;border-radius:999px;background:color-mix(in srgb,var(--border) 70%,transparent);overflow:hidden}
+.usage-fill{height:100%;border-radius:inherit;background:var(--fg)}
+.usage-fill.warn{background:var(--warn)}.usage-fill.exceeded{background:var(--redtext)}
+.usage-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--mfg)}
+.quota-callout{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--tint);font-size:13px;line-height:1.45;color:var(--fg)}
+.quota-callout.warn{background:color-mix(in srgb,var(--warn) 10%,var(--bg))}.quota-callout.exceeded{background:color-mix(in srgb,var(--redtext) 8%,var(--bg))}
+.quota-callout svg{flex:none;margin-top:1px}.quota-callout b{display:block;font-weight:600}.quota-callout p{margin:2px 0 0;color:var(--mfg)}
+.audit-list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:12px}
+.audit-row{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:start;padding:11px 12px;border-top:1px solid var(--border);font-size:13px}
+.audit-row:first-child{border-top:0}.audit-row time{color:var(--mfg);font-size:12px}.audit-row .ev{font-weight:500;color:var(--fg)}.audit-row .meta{margin-top:2px;color:var(--mfg);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.audit-actor{display:flex;align-items:center;gap:8px;color:var(--mfg);font-size:12px;white-space:nowrap}.audit-actor .avatar{width:24px;height:24px;font-size:10px}
+.audit-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.audit-tools .inp{height:32px;font-size:13px}.audit-tools .btn{height:32px;font-size:13px}
+.export-card{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--muted)}
+.export-card svg{flex:none;margin-top:2px}.export-card b{display:block;font-size:13px}.export-card p{margin:2px 0 0;font-size:12px;color:var(--mfg);line-height:1.45}
+.quota-block{margin:0 auto 12px;max-width:720px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--redtext) 30%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--redtext) 7%,var(--bg));font-size:13px;line-height:1.45}
+.quota-block b{display:flex;gap:8px;align-items:center;font-weight:600}.quota-block p{margin:5px 0 0;color:var(--mfg)}
+.app.mobile .audit-row{grid-template-columns:1fr;gap:5px}.app.mobile .audit-actor{white-space:normal}.app.mobile .usage-hero{grid-template-columns:1fr}.app.mobile .usage-state{text-align:left}
 </style>
 <div id="root"></div>
 <script>
@@ -1064,11 +1085,11 @@ function signinVariant(kind){
  <button class="btn primary lg full" ${pend?'aria-disabled="true"':''}>${pend?'<span class="spin" aria-hidden="true"></span>Signing in…':'Sign in'}</button><p class="alt">New to Lexon? <a href="#">Create an account</a></p>`);
 }
 /* settings: one dialog, six sections, fixed size; full-screen sheet on mobile */
-function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matters=null,memoryState='settings-memory-populated'}={}){
- const L={profile:'Profile',appearance:'Appearance',security:'Security',memory:'Memory',members:'Members',invitations:'Invitations',matters:'Matters',general:'General'};
+function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matters=null,memoryState='settings-memory-populated',f17State=''}={}){
+ const L={profile:'Profile',appearance:'Appearance',security:'Security',memory:'Memory',activity:'My activity',members:'Members',invitations:'Invitations',usage:'Usage',audit:'Audit',matters:'Matters',general:'General'};
  const ORGN=org?org.name:'Hukum Nusantara';
  const nb=k=>`<button class="nb ${k===sec?'on':''}">${L[k]}</button>`, gl=t=>`<div class="glabel" style="padding:12px 8px 4px">${t}</div>`;
- const nav=gl('Account')+nb('profile')+nb('appearance')+nb('security')+(sec==='memory'?nb('memory'):'')+gl(ORGN)+nb('members')+nb('invitations')+(matters?nb('matters'):'')+nb('general');
+ const nav=gl('Account')+nb('profile')+nb('appearance')+nb('security')+nb('activity')+(sec==='memory'?nb('memory'):'')+gl(ORGN)+nb('members')+nb('invitations')+nb('usage')+nb('audit')+(matters?nb('matters'):'')+nb('general');
  const save=t=>`<div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn primary">${t}</button></div>`;
  const B={};
  B.profile=`<h3 class="sh">Profile</h3><p class="sd">How you appear to people in your organizations.</p><div class="srow"><div><div class="rt">Display name</div><div class="rd">How people in your organizations see you.</div></div><input class="inp" style="width:280px" value="Ayu Wardani" aria-label="Display name"></div><div class="srow"><div><div class="rt">Job title</div><div class="rd">Shown under your name in the sidebar.</div></div><input class="inp" style="width:280px" value="Senior Associate" aria-label="Job title"></div><div class="srow"><div><div class="rt">Email</div><div class="rd">Used to sign in. Change it in Security.</div></div><span style="color:var(--mfg)">ayu@hukum-nusantara.co.id</span></div>${save('Save')}`;
@@ -1082,6 +1103,9 @@ function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matt
  const inv=[['dimas@hukum-nusantara.co.id','Member','Expires 25 Nov 2026',false],['lina@hukum-nusantara.co.id','Admin','Expires 24 Nov 2026',false],['bagus@hukum-nusantara.co.id','Member','Expired 12 Nov 2026',true]];
  B.invitations=`<h3 class="sh">Invitations</h3><p class="sd">Invite people by email. An invitation expires after 7 days.</p><div class="irow"><input class="inp" placeholder="name@firm.co.id" aria-label="Email to invite"><button class="btn outline">Member${sv('down2',14)}</button><button class="btn primary">Send invitation</button></div><div class="ssub">Pending invitations</div>${inv.map(([e,r,x,bad])=>`<div class="mrow"><span class="avatar">${sv('mail',16)}</span><div class="two"><span class="a">${e}</span><span class="b">${r} · <span style="${bad?'color:var(--redtext)':''}">${x}</span></span></div><button class="btn outline sm">Resend</button><button class="btn ghost sm">Cancel</button></div>`).join('')}`;
  B.general=`<h3 class="sh">General</h3><p class="sd">Settings for everyone in Hukum Nusantara.</p><div class="srow"><div><div class="rt">Organization name</div><div class="rd">Shown in the organization switcher.</div></div><input class="inp" style="width:280px" value="Hukum Nusantara" aria-label="Organization name"></div><div class="srow"><div><div class="rt">Slug</div><div class="rd">Used in links. Lowercase letters, numbers, and hyphens.</div></div><input class="inp" style="width:280px" value="hukum-nusantara" aria-label="Slug"></div><div class="srow inl"><div><div class="rt">Require two-step verification</div><div class="rd">Members without it must set it up before they can open this workspace.</div></div><span class="sw" role="switch" aria-checked="false" aria-label="Require two-step verification"></span></div>${save('Save changes')}`;
+ if(sec==='usage') B.usage=usageSettingsBody(f17State||'settings-usage-admin');
+ if(sec==='activity') B.activity=activitySettingsBody(f17State||'settings-my-activity');
+ if(sec==='audit') B.audit=auditSettingsBody(f17State||'settings-org-audit');
  if(sec==='memory') B.memory=memorySettingsBody(memoryState);
  if(sec==='matters'){const mcols=[{label:'Name',cls:'wrap'},{label:'Practice area',w:'128px',cls:'wrap'},{label:'Owner',w:'110px',mut:true},{label:'Members',w:'72px',num:true},{label:'Restricted',w:'90px',num:true},{label:'',w:'48px',cls:'w-menu'}];
   const restrictMenu=`<div class="menu" role="menu" style="top:calc(100% + 4px);right:0;min-width:190px"><button class="mi">${sv('lock')}Restrict access</button></div>`;
@@ -2208,16 +2232,81 @@ function docViewerCitationJump(){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),active:null})}${main}</div>`;
 }
 
+/* ===== Revision 26 (F17): usage, activity, audit, and quota admission ===== */
+function usageSettingsBody(state){
+ const loading=state==='settings-usage-loading';
+ const error=state==='settings-usage-error';
+ if(loading) return `<h3 class="sh">Usage</h3><p class="sd">Exact monthly AI credit usage for Kantor Hukum Adil.</p><div class="usage-hero"><div style="width:100%"><div class="skel" style="width:160px;height:28px"></div><div class="skel" style="width:100%;height:8px;margin-top:16px"></div><div class="skel" style="width:220px;height:12px;margin-top:8px"></div></div></div><div class="skel" style="width:100%;height:56px;margin-top:18px"></div>`;
+ if(error) return `<h3 class="sh">Usage</h3><p class="sd">Exact monthly AI credit usage for Kantor Hukum Adil.</p><div class="erow" role="alert" style="margin-top:16px"><span class="ic">${sv('alert',18)}</span><span class="tx">We could not load usage for this organization.</span><button class="btn outline" style="flex:none">${sv('regen',14)}Try again</button></div>`;
+ const member=state==='settings-usage-member';
+ const unlimited=state==='settings-usage-unlimited';
+ const warning=state==='settings-usage-warning';
+ const exceeded=state==='settings-usage-exceeded';
+ const pct=exceeded?101:warning?84:unlimited?42:62;
+ const used=exceeded?'1,010.0000':warning?'840.0000':unlimited?'420.0000':'620.0000';
+ const tone=exceeded?'exceeded':warning?'warn':'';
+ const label=exceeded?'Limit reached':warning?'Warning threshold reached':unlimited?'Unlimited budget':'Within budget';
+ const note=exceeded?'New AI runs are blocked until the budget is raised or the next UTC month starts. Runs already in progress finish.':warning?'New runs still start. Organization owners and admins are warned before admission once usage reaches 80%.':'Usage resets at the start of each UTC month. Exact OpenRouter credits are recorded after each AI step.';
+ const editor=member
+  ?`<div class="srow inl"><div><div class="rt">Monthly credit limit</div><div class="rd">Only organization owners and admins can change the budget.</div></div><span style="font-weight:500">${unlimited?'Unlimited':'1,000 credits'}</span></div>`
+  :`<div class="srow inl"><div><div class="rt">Monthly credit limit</div><div class="rd">Changes apply immediately to new runs. In-flight runs always finish.</div></div><input class="inp" style="width:150px;text-align:right" value="1000" inputmode="decimal" aria-label="Monthly credit limit"></div><div class="srow inl"><div><div class="rt">Unlimited</div><div class="rd">Clear the limit to disable quota blocking for this organization.</div></div><button class="btn outline sm">Clear limit</button></div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn outline">Cancel</button><button class="btn primary">Save budget</button></div>`;
+ return `<h3 class="sh">Usage</h3><p class="sd">Exact monthly AI credit usage for Kantor Hukum Adil. No prompts, documents, or message content are stored in the usage ledger.</p><div class="usage-hero"><div><b>${used}</b><small>credits used ${unlimited?'with no monthly limit':'of 1,000.0000'} in December 2026 (UTC)</small><div class="usage-track"><div class="usage-fill ${tone}" style="width:${Math.min(pct,100)}%"></div></div><div class="usage-scale"><span>0</span><span>80% warning</span><span>100% block</span></div></div><div class="usage-state">${label}<small>${pct}% used</small></div></div>${warning||exceeded?`<div class="quota-callout ${tone}">${sv('alert',16)}<div><b>${exceeded?'New runs are currently blocked.':'Usage is above the 80% warning threshold.'}</b><p>${note}</p></div></div>`:`<p class="sd" style="margin-top:0">${note}</p>`}<div class="ssub">Monthly budget</div>${editor}<div class="ssub">Metering</div><div class="srow inl"><div><div class="rt">Exact provider cost</div><div class="rd">Credits come from OpenRouter usage accounting after each AI step. Missing rows are reconciled hourly from generation metadata.</div></div><span class="badge">Exact</span></div>`;
+}
+function activityRows(){
+ const rows=[
+  ['12 Dec, 14:32','AI run finished','run 7e42…9f · model openai/gpt-5.2','Dewi Lestari','DL'],
+  ['12 Dec, 14:28','Document downloaded','document 31bd…71 · version 9c41…aa','Dewi Lestari','DL'],
+  ['12 Dec, 13:57','Memory item updated','memory 0de1…c4','Dewi Lestari','DL'],
+  ['12 Dec, 11:10','Signed in','session 4f20…be · cookie','Dewi Lestari','DL'],
+  ['11 Dec, 17:44','Export requested','export c911…2e · personal activity','Dewi Lestari','DL']];
+ return rows.map(([time,ev,meta,actor,ini])=>`<div class="audit-row"><time>${time}</time><div><div class="ev">${ev}</div><div class="meta">${meta}</div></div><span class="audit-actor"><span class="avatar">${ini}</span>${actor}</span></div>`).join('');
+}
+function activitySettingsBody(state){
+ if(state==='settings-my-activity-loading') return `<h3 class="sh">My activity</h3><p class="sd">Your audit events across every organization you belong to.</p><div class="audit-list">${[92,78,84,69].map(w=>`<div class="audit-row"><div class="skel" style="width:${w}%;height:18px"></div></div>`).join('')}</div>`;
+ if(state==='settings-my-activity-error') return `<h3 class="sh">My activity</h3><p class="sd">Your audit events across every organization you belong to.</p><div class="erow" role="alert" style="margin-top:16px"><span class="ic">${sv('alert',18)}</span><span class="tx">We could not load your activity.</span><button class="btn outline" style="flex:none">${sv('regen',14)}Try again</button></div>`;
+ const empty=state==='settings-my-activity-empty';
+ const exportReady=state==='settings-my-activity-export';
+ const exportCard=exportReady?`<div class="export-card">${sv('download',18)}<div><b>Personal activity export is ready</b><p>1,248 rows · expires in 11 minutes. Downloading is recorded in the audit log.</p><div style="margin-top:8px;display:flex;gap:8px"><button class="btn primary sm">Download CSV</button><button class="btn outline sm">Dismiss</button></div></div></div>`:`<div class="export-card">${sv('download',18)}<div><b>Export personal activity</b><p>Exports are prepared in the background, contain ids and metadata only, and expire 15 minutes after completion.</p><div style="margin-top:8px"><button class="btn outline sm">Request CSV export</button></div></div></div>`;
+ return `<h3 class="sh">My activity</h3><p class="sd">Your audit events across every organization you belong to. Entries contain ids and operational metadata only.</p><div class="audit-tools"><input class="inp" style="width:170px" value="All event types" aria-label="Event type"><input class="inp" style="width:140px" value="Any outcome" aria-label="Outcome"><input class="inp" style="width:150px" value="Last 30 days" aria-label="Date range"><span style="flex:1"></span><button class="btn outline">Reset</button></div>${empty?`<div class="empty" style="padding:38px 0;border:1px dashed var(--border);border-radius:12px;margin-top:12px"><div class="ic">${sv('search',20)}</div><h2>No activity matches these filters</h2><p style="margin:0">Try a wider date range or clear the event filter.</p></div>`:`<div class="audit-list">${activityRows()}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--mfg)"><span>Showing 5 of 1,248 events</span><button class="btn outline sm">Load more</button></div>`}${exportCard}`;
+}
+function auditSettingsBody(state){
+ if(state==='settings-org-audit-loading') return `<h3 class="sh">Audit</h3><p class="sd">Organization activity visible to owners and admins.</p><div class="audit-list">${[88,74,81,69].map(w=>`<div class="audit-row"><div class="skel" style="width:${w}%;height:18px"></div></div>`).join('')}</div>`;
+ if(state==='settings-org-audit-error') return `<h3 class="sh">Audit</h3><p class="sd">Organization activity visible to owners and admins.</p><div class="erow" role="alert" style="margin-top:16px"><span class="ic">${sv('alert',18)}</span><span class="tx">We could not load organization audit events.</span><button class="btn outline" style="flex:none">${sv('regen',14)}Try again</button></div>`;
+ const empty=state==='settings-org-audit-empty';
+ const actorOpen=state==='settings-org-audit-actor';
+ const actorMenu=actorOpen?`<div class="menu" role="listbox" style="position:absolute;top:calc(100% + 4px);left:0;min-width:260px;z-index:4"><div class="ml">Actors in Kantor Hukum Adil</div>${['Dewi Lestari','Andi Wijaya','Rina Kusuma'].map(n=>`<button class="mi" role="option" aria-selected="${n==='Dewi Lestari'}">${n==='Dewi Lestari'?sv('check',14):'<span style="width:14px"></span>'}${n}</button>`).join('')}</div>`:'';
+ const rows=[
+  ['12 Dec, 14:32','AI run finished','run 7e42…9f · model openai/gpt-5.2','Dewi Lestari','DL'],
+  ['12 Dec, 14:05','Matter member added','matter 81aa…19 · member 4cc8…02','Dewi Lestari','DL'],
+  ['12 Dec, 13:40','Document viewed','document 31bd…71 · version 9c41…aa','Rina Kusuma','RK'],
+  ['12 Dec, 12:16','Quota budget changed','monthly limit 800 → 1,000 credits','Dewi Lestari','DL'],
+  ['12 Dec, 10:58','Workflow shared','workflow d18f…30 · organization','Dewi Lestari','DL']].map(([time,ev,meta,actor,ini])=>`<div class="audit-row"><time>${time}</time><div><div class="ev">${ev}</div><div class="meta">${meta}</div></div><span class="audit-actor"><span class="avatar">${ini}</span>${actor}</span></div>`).join('');
+ return `<h3 class="sh">Audit</h3><p class="sd">Organization activity visible to owners and admins. The log is append-only and never stores document text, prompts, or message content.</p><div class="audit-tools"><span style="position:relative;display:inline-flex"><button class="btn outline" style="min-width:180px;justify-content:space-between">Dewi Lestari${sv('down2',14)}</button>${actorMenu}</span><input class="inp" style="width:170px" value="All event types" aria-label="Event type"><input class="inp" style="width:150px" value="Last 30 days" aria-label="Date range"><span style="flex:1"></span><button class="btn outline">${sv('download',14)}Export CSV</button></div>${empty?`<div class="empty" style="padding:38px 0;border:1px dashed var(--border);border-radius:12px;margin-top:12px"><div class="ic">${sv('search',20)}</div><h2>No organization activity matches these filters</h2><p style="margin:0">Actor search is limited to organizations you administer.</p></div>`:`<div class="audit-list">${rows}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--mfg)"><span>Showing 5 of 842 events in Kantor Hukum Adil</span><button class="btn outline sm">Load more</button></div>`}<div class="export-card">${sv('download',18)}<div><b>Organization audit export queued</b><p>The CSV is generated asynchronously. You will download it here while the 15-minute authenticated link is valid.</p></div></div>`;
+}
+function f17SettingsScreen(st){
+ const sec=st.startsWith('settings-usage')?'usage':st.startsWith('settings-my-activity')?'activity':'audit';
+ return settingsAll(sec,{org:KA,user:MU.dewi,matters:mnav([0,1,2,3,4],0),f17State:st});
+}
+function f17QuotaChat(blocked){
+ const text=blocked?'Monthly credit limit reached':'Usage warning';
+ const copy=blocked?'Kantor Hukum Adil has used 101% of its monthly credit budget. New AI runs are blocked until an owner or admin raises the budget, or the next UTC month starts. Runs already in progress will finish.':'Kantor Hukum Adil has used 84% of its monthly credit budget. This run can start; owners and admins may want to review the budget in Settings → Usage.';
+ const panel=`<div class="quota-block" role="${blocked?'alert':'status'}"><b>${sv(blocked?'ban':'alert',16)}${text}</b><p>${copy}</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:9px"><button class="btn outline sm">Open Usage settings</button>${blocked?'<button class="btn primary sm">Ask an admin to raise the budget</button>':''}</div></div>`;
+ const c=blocked?`<div class="cw">${panel}<div class="comp" aria-disabled="true" style="opacity:.72"><textarea id="cmp" rows="2" placeholder="New AI runs are blocked by the organization budget" disabled></textarea><div class="crow"><span></span><button class="send" aria-label="Send unavailable: organization quota exceeded" aria-disabled="true">${sv('arrowup',18)}</button></div></div><div class="disc">In-flight runs always finish; only new run admission is blocked.</div></div>`:`<div class="cw">${panel}${composer()}</div>`;
+ const b=um('Review the termination clause in the attached distribution agreement.');
+ const main=`<div class="main">${topbar('New chat')}<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${c}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,home:true})}${main}</div>`;
+}
+
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
- ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage']],
+ ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage','chat-quota-warning','chat-quota-blocked']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
  ['Workflows',['workflows-catalog-populated','workflows-catalog-empty','workflow-detail-readonly','workflow-detail-editor','workflow-new','workflow-share-dialog']],
  ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-not-found','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']],
- ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','settings-memory-populated','settings-memory-empty','settings-memory-disabled','settings-memory-edit','settings-memory-add','settings-memory-clear-confirm','toast-success']],
+ ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','settings-memory-populated','settings-memory-empty','settings-memory-disabled','settings-memory-edit','settings-memory-add','settings-memory-clear-confirm','settings-usage-admin','settings-usage-warning','settings-usage-exceeded','settings-usage-member','settings-usage-unlimited','settings-usage-loading','settings-usage-error','settings-my-activity','settings-my-activity-empty','settings-my-activity-loading','settings-my-activity-error','settings-my-activity-export','settings-org-audit','settings-org-audit-actor','settings-org-audit-empty','settings-org-audit-loading','settings-org-audit-error','settings-audit-export-ready','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
  ['Indicator',['indicator']]
 ];
@@ -2240,6 +2329,9 @@ function screen(st){
  if(st==='chat-quick-actions') return chatQuickActions();
  if(st==='quick-actions-manage'){const h=chatQuickActions();return h.slice(0,-6)+quickActionsManage()+'</div>';}
  if(/^chat-memory-approval-(add|update)$/.test(st)) return f9MemoryScreen(st);
+ if(st==='chat-quota-warning') return f17QuotaChat(false);
+ if(st==='chat-quota-blocked') return f17QuotaChat(true);
+ if(/^settings-(usage|my-activity|org-audit|audit-export)/.test(st)) return f17SettingsScreen(st);
  if(/^chat-(citation|search-activity|composer-document)/.test(st)) return f8Screen(st);
  if(st==='chats-waiting') return chatsWaiting();
  if(LSTATES.has(st)) return libraryScreen(st);
