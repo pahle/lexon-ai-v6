@@ -1196,6 +1196,36 @@ const auditExportDownloaded = z.strictObject({
   }),
 });
 
+const legalHoldAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'legal_hold.set.v1',
+      'legal_hold.lifted.v1',
+      'legal_hold.override_lifted.v1',
+    ]),
+    outcome: z.literal('success'),
+    orgId: UuidSchema,
+    actorUserId: UuidSchema,
+    metadata: z.strictObject({
+      legalHoldId: UuidSchema,
+      resourceType: z.enum(['project', 'document']),
+      resourceId: UuidSchema,
+      action: z.enum(['set', 'lifted', 'override']),
+      basisNotePresent: z.boolean(),
+      basisNoteLength: z.number().int().min(0).max(500),
+    }),
+  })
+  .refine(
+    (event) =>
+      (event.type === 'legal_hold.set.v1' && event.metadata.action === 'set') ||
+      (event.type === 'legal_hold.lifted.v1' &&
+        event.metadata.action === 'lifted') ||
+      (event.type === 'legal_hold.override_lifted.v1' &&
+        event.metadata.action === 'override'),
+    { message: 'Legal hold audit action does not match event type' },
+  );
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1285,6 +1315,7 @@ export const AuditEventSchema = z.union([
   auditExportRequested,
   auditExportFinished,
   auditExportDownloaded,
+  legalHoldAudit,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

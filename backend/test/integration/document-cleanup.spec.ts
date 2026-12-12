@@ -181,3 +181,68 @@ test('reconcile sweep drains the deletion-work lane as backstop', async ({
     await pools.close();
   }
 });
+
+test('object deletion failure leaves retryable work and never writes a second ledger row', async ({
+  services,
+}) => {
+  const pools = await seedBase(services);
+  const { storage, db } = harness(services);
+  try {
+    const documentId = randomUUID();
+    const objectKey = `active/${ORG}/${documentId}/${randomUUID()}`;
+    await storage.put(objectKey, new Uint8Array([7, 7, 7]));
+    await pools.migrator.query(
+      `INSERT INTO app.document_deletion_work(org_id,document_id,object_keys,created_at)
+       VALUES ($1,$2,$3::jsonb,clock_timestamp()-interval '25 hours')`,
+      [ORG, documentId, JSON.stringify([objectKey])],
+    );
+    await pools.migrator.query(
+      `INSERT INTO ops.deletion_ledger
+        (org_id,id,schema_version,resource_type,resource_id,document_id,document_version_ids,object_keys,stream_keys,cache_keys,actor_user_id,cause)
+       VALUES ($1,$2,1,'document',$3,$3,'[]'::jsonb,$4::jsonb,'[]'::jsonb,'[]'::jsonb,$5,'document_delete')`,
+      [ORG, randomUUID(), documentId, JSON.stringify([objectKey]), USER],
+    );
+    const originalDelete = storage.delete.bind(storage);
+    storage.delete = async () => {
+      throw new Error('injected object deletion failure');
+    };
+    const failingSweep = new DocumentReconcileService(
+      db,
+      storage,
+      { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+      services.appUrl,
+    );
+    const failed = await failingSweep.reconcile(new Date());
+    expect(failed.deletionWork).toBe(0);
+    expect(await storage.head(objectKey)).not.toBeNull();
+    const during = await pools.migrator.query(
+      `SELECT
+         (SELECT count(*)::int FROM app.document_deletion_work WHERE org_id=$1 AND document_id=$2) AS work,
+         (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_id=$2) AS ledger`,
+      [ORG, documentId],
+    );
+    expect(during.rows[0]).toEqual({ work: 1, ledger: 1 });
+    await failingSweep.close();
+    storage.delete = originalDelete;
+
+    const recovery = new DocumentReconcileService(
+      db,
+      storage,
+      { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+      services.appUrl,
+    );
+    expect((await recovery.reconcile(new Date())).deletionWork).toBe(1);
+    const after = await pools.migrator.query(
+      `SELECT
+         (SELECT count(*)::int FROM app.document_deletion_work WHERE org_id=$1 AND document_id=$2) AS work,
+         (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_id=$2) AS ledger`,
+      [ORG, documentId],
+    );
+    expect(after.rows[0]).toEqual({ work: 0, ledger: 1 });
+    await recovery.close();
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});

@@ -74,6 +74,10 @@ import {
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import {
+  LegalHoldController,
+  LegalHoldService,
+} from '../../modules/lifecycle/index.js';
+import {
   EncryptedObjectStorage,
   createOrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
@@ -217,6 +221,12 @@ export class ApiRootModule {
                   ),
               },
               {
+                provide: LegalHoldService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new LegalHoldService(database),
+              },
+              {
                 provide: FolderDeleteService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -234,6 +244,7 @@ export class ApiRootModule {
         ...(auth?.port
           ? [
               AuditController,
+              LegalHoldController,
               OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,

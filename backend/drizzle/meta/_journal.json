@@ -687,6 +687,13 @@
       "when": 1793808000107,
       "tag": "0107_lifecycle_hold_enforcement",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1793808000108,
+      "tag": "0108_lifecycle_legal_hold",
+      "breakpoints": true
     }
   ]
 }

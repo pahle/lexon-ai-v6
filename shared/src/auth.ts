@@ -101,6 +101,7 @@ export const IdentityErrorCodeSchema = z.enum([
   'ORG_MEMBERSHIP_REQUIRED',
   'ORG_LAST_OWNER',
   'ORG_FORBIDDEN',
+  'LEGAL_HOLD_ACTIVE',
   'ORG_STATE_CHANGED',
   'ORG_SLUG_TAKEN',
   'NOT_FOUND',

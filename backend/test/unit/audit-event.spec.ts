@@ -278,3 +278,55 @@ test('document audit metadata never carries names, object keys, checksums, or pa
     }).success,
   ).toBe(false);
 });
+
+test('F18 legal-hold audits admit note presence/length but never note text', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    outcome: 'success',
+    orgId: randomUUID(),
+    actorUserId: randomUUID(),
+  };
+  for (const [type, action] of [
+    ['legal_hold.set.v1', 'set'],
+    ['legal_hold.lifted.v1', 'lifted'],
+    ['legal_hold.override_lifted.v1', 'override'],
+  ] as const) {
+    expect(
+      AuditEventSchema.safeParse({
+        ...baseEvent,
+        type,
+        metadata: {
+          legalHoldId: randomUUID(),
+          resourceType: 'document',
+          resourceId: randomUUID(),
+          action,
+          basisNotePresent: true,
+          basisNoteLength: 42,
+        },
+      }).success,
+    ).toBe(true);
+    for (const metadata of [
+      {
+        legalHoldId: randomUUID(),
+        resourceType: 'document',
+        resourceId: randomUUID(),
+        action,
+        basisNotePresent: true,
+        basisNoteLength: 42,
+        basisNote: 'secret note',
+      },
+      {
+        legalHoldId: randomUUID(),
+        resourceType: 'document',
+        resourceId: randomUUID(),
+        action,
+        note: 'secret note',
+      },
+    ])
+      expect(
+        AuditEventSchema.safeParse({ ...baseEvent, type, metadata }).success,
+      ).toBe(false);
+  }
+});

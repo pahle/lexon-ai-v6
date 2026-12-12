@@ -24,6 +24,7 @@ import {
   documentProcessJobId,
 } from '../../infrastructure/db/index.js';
 import { weakMatch } from './etag.js';
+import { legalHoldConflict } from '../lifecycle/index.js';
 import {
   currentIdentitySummary,
   currentVerifiedIdentity,
@@ -980,7 +981,12 @@ export class DocumentsService {
           access.access === 'owner' ||
           (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
         if (!mayDelete) throw forbidden();
-        const composed = await this.documents.composeDelete(tx, { documentId });
+        let composed: 'deleted' | 'not_found' | 'forbidden';
+        try {
+          composed = await this.documents.composeDelete(tx, { documentId });
+        } catch (error) {
+          throw legalHoldConflict(error) ?? error;
+        }
         if (composed === 'forbidden') throw forbidden();
         if (composed !== 'deleted') throw notFound();
         await this.outbox.append(
