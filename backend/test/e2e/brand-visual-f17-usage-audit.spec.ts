@@ -389,9 +389,15 @@ test('F17 quota warning and blocked chat states', async ({
   const openChat = (state: 'warning' | 'blocked') => ({
     open: async () => {
       fixtures.setUsage(state === 'blocked' ? 'exceeded' : 'normal');
+      const usageProbe = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            '/api/organizations/active/usage' && response.status() === 200,
+      );
       await page.goto(
         `${env.stack.frontendUrl}/chats/${chatId}?visual-state=quota-${state}`,
       );
+      await usageProbe;
       const composer = page.getByLabel('Message input');
       await expect(composer).toBeVisible();
       if (state === 'warning') {
