@@ -20,3 +20,5 @@ export { PersonalExportWorker } from './personal-export.worker.js';
 export { OrganizationDeletionService } from './organization-deletion.service.js';
 export { OrganizationDeletionController } from './organization-deletion.controller.js';
 export { OrganizationDeletionWorker } from './organization-deletion.worker.js';
+export { AccountDeletionService } from './account-deletion.service.js';
+export { AccountDeletionController } from './account-deletion.controller.js';

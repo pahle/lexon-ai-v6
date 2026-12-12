@@ -113,6 +113,8 @@ export const IdentityErrorCodeSchema = z.enum([
   'VALIDATION_ERROR',
   'CONFLICT',
   'EXPORT_ACTIVE',
+  'ORGANIZATION_DELETION_ACTIVE',
+  'ACCOUNT_SOLE_TEAM_OWNER',
   'REQUEST_REJECTED',
   'folder_depth_exceeded',
   'INVALID_JSON',

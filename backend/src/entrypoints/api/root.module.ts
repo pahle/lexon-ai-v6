@@ -82,6 +82,8 @@ import {
   PersonalExportService,
   OrganizationDeletionController,
   OrganizationDeletionService,
+  AccountDeletionController,
+  AccountDeletionService,
 } from '../../modules/lifecycle/index.js';
 import {
   EncryptedObjectStorage,
@@ -170,6 +172,12 @@ export class ApiRootModule {
                     }),
                     storage,
                   ),
+              },
+              {
+                provide: AccountDeletionService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AccountDeletionService(database, config.queuePrefix),
               },
               {
                 provide: OrganizationDeletionService,
@@ -287,6 +295,7 @@ export class ApiRootModule {
               RetentionPolicyController,
               PersonalExportController,
               OrganizationDeletionController,
+              AccountDeletionController,
               OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,

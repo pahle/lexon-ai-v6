@@ -98,3 +98,10 @@ export const OrganizationDeletionRequestSchema = z.strictObject({
 export type OrganizationDeletionRequest = z.infer<
   typeof OrganizationDeletionRequestSchema
 >;
+
+export const AccountDeletionRequestSchema = z.strictObject({
+  confirmIrreversible: z.literal(true),
+});
+export type AccountDeletionRequest = z.infer<
+  typeof AccountDeletionRequestSchema
+>;

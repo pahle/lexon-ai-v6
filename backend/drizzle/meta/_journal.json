@@ -757,6 +757,13 @@
       "when": 1793808000117,
       "tag": "0117_organization_deletion_finish",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1793808000118,
+      "tag": "0118_account_deletion",
+      "breakpoints": true
     }
   ]
 }
