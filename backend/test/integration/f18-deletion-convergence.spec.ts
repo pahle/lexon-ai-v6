@@ -10,6 +10,7 @@ import {
 import { WorkflowsService } from '../../src/modules/workflows/workflows.service.js';
 import { DocumentsService } from '../../src/modules/documents/documents.service.js';
 import { DocumentRepository } from '../../src/modules/documents/document.repository.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { FolderDeleteService } from '../../src/modules/documents/folder-delete.service.js';
 
 async function seedDocument(
@@ -202,6 +203,52 @@ test('bulk document delete uses the same lifecycle admission lane per item', asy
     });
   } finally {
     await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('project cascade writes v2 ledger rows for contained chats as well as documents', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    const client = await openBackendClient(services.appUrl);
+    try {
+      await client.query(
+        'SELECT set_config($1,$2,false),set_config($3,$4,false)',
+        ['app.org_id', scenario.orgId, 'app.user_id', scenario.users.owner],
+      );
+      const result = await client.query<{ project_delete: unknown }>(
+        'SELECT ops.project_delete($1,$2,$3,$4) AS project_delete',
+        [scenario.orgId, scenario.users.owner, scenario.projectId, 1000],
+      );
+      expect(result.rows[0]?.project_delete).toBeTruthy();
+    } finally {
+      await client.end().catch(() => undefined);
+    }
+    const rows = await pools.migrator.query(
+      `SELECT resource_type,resource_id,cause,schema_version FROM ops.deletion_ledger
+       WHERE org_id=$1 AND resource_id IN ($2,$3) ORDER BY resource_type`,
+      [scenario.orgId, documentId, scenario.projectChatId],
+    );
+    expect(rows.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          resource_type: 'document',
+          resource_id: documentId,
+          cause: 'project_cascade',
+        }),
+        expect.objectContaining({
+          resource_type: 'chat',
+          resource_id: scenario.projectChatId,
+          cause: 'project_cascade',
+          schema_version: 2,
+        }),
+      ]),
+    );
+  } finally {
     await pools.close();
   }
 });

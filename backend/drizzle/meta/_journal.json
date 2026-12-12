@@ -701,6 +701,13 @@
       "when": 1793808000109,
       "tag": "0109_lifecycle_ledger_append",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1793808000110,
+      "tag": "0110_project_cascade_lifecycle",
+      "breakpoints": true
     }
   ]
 }
