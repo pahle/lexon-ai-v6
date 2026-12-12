@@ -219,30 +219,53 @@ export function chatTree(state: string): ChatDetail {
   // F11 r25 web research states: the canonical tree carries webActivity rows
   // in the exact wire shape (spec S8), and the hydration mapping renders the
   // pills — the same path a reload takes, so the capture is truthful.
+  // Canonical r25 prototype copy (prototype.src.html F11_Q/F11_SOURCES): the
+  // capture fixtures replicate the approved content exactly so the prototype
+  // comparison isolates rendering divergence rather than fixture noise. The
+  // query is the running-state pill copy; the expanded panel's longer
+  // prototype detail string is a known one-row deviation documented for
+  // adjudication — production carries a single query per operation.
   const webSearchBase = {
     operationId: '00000000-0000-4000-8000-000000000106',
     v: 1 as const,
-    query: 'uu pdp pasal 26 sanksi',
+    query: 'PP 71/2019 personal data protection',
   };
   const webResults = [
     {
-      url: 'https://peraturan.go.id/uu-27-2022',
-      title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
+      url: 'https://peraturan.go.id/pp-71-2019',
+      title: 'Peraturan Pemerintah No. 71 Tahun 2019',
     },
     {
-      url: 'https://peraturan.bpk.go.id/uu-27-2022',
-      title: 'UU 27/2022 — teks sebagaimana diundangkan',
+      url: 'https://peraturan.bpk.go.id/pp-71-2019',
+      title: 'PP 71/2019 — text as promulgated',
+    },
+    {
+      url: 'https://ojk.go.id/se-pdp-2023',
+      title: 'OJK circular on electronic personal-data processing',
+    },
+    {
+      url: 'https://kominfo.go.id/pdp-guidance',
+      title: 'Kominfo — PDP implementation guidance',
+    },
+    {
+      url: 'https://peraturan.go.id/uu-27-2022',
+      title: 'UU No. 27 Tahun 2022 — PDP',
     },
   ];
   const webReadBase = {
     operationId: '00000000-0000-4000-8000-000000000107',
     v: 1 as const,
-    url: 'https://peraturan.go.id/uu-27-2022',
+    url: 'https://peraturan.bpk.go.id/pp-71-2019',
   };
+  const webFinalAnswer =
+    'Yes — PP 71/2019 remains in force as the general framework for electronic system operators, and it now operates alongside UU No. 27 Tahun 2022 on personal data protection as the sectoral baseline ([peraturan.go.id](https://peraturan.go.id/pp-71-2019)). No implementing regulation replacing it has been promulgated this year.\n\nThe OJK circular on electronic personal-data processing still references the PP 71/2019 registration regime for private electronic system operators ([ojk.go.id](https://ojk.go.id/se-pdp-2023)), so compliance analysis should treat the 2019 framework as current.';
+  // The interleave positions the pill after the first paragraph by default —
+  // the preambles are their own paragraph so the render order matches the
+  // prototype exactly: preamble, pill, answer.
   const webAnswer =
-    'Pasal 26 UU PDP mengatur sanksi administratif bertingkat — teguran tertulis, penghentian sementara pemrosesan data pribadi, penghapusan data, dan denda administratif.';
+    'I checked the public regulation databases first.\n\n' + webFinalAnswer;
   const webUser =
-    'Apa sanksi yang diatur Pasal 26 UU PDP? Jawab dengan sumber resmi.';
+    'Is Government Regulation 71 of 2019 on personal data protection still the applicable framework, and have any implementing regulations changed this year?';
   const webStates: Record<
     string,
     {
@@ -290,7 +313,7 @@ export function chatTree(state: string): ChatDetail {
           errorKind: 'provider_down',
         },
       ],
-      text: 'Pencarian web tidak tersedia saat ini, jadi saya menjawab dari pengetahuan yang ada — tanpa verifikasi sumber terkini.',
+      text: 'I tried to verify the current status against the public regulation databases.\n\n**Web research is unavailable right now**, so this answer comes from training knowledge only: PP 71/2019 was the general framework as of my last update, but **please verify against peraturan.go.id before relying on this** — implementing regulations in this area have been moving.',
     },
     'web-page-reading': {
       status: 'running',
@@ -309,18 +332,20 @@ export function chatTree(state: string): ChatDetail {
         {
           ...webReadBase,
           state: 'done',
-          finalUrl: 'https://peraturan.go.id/uu-27-2022/idhh-pdp.html',
+          finalUrl: 'https://peraturan.bpk.go.id/pp-71-2019/full',
           errorKind: null,
         },
       ],
-      text: `${webAnswer} Teks lengkapnya sudah saya baca dari sumber resminya.`,
+      text:
+        'The search points at the official text on the BPK database.\n\n' +
+        webFinalAnswer,
     },
   };
   const webSpec = webStates[state];
   if (webSpec) {
     return ChatDetailSchema.parse({
       id: chatId,
-      title: 'Sanksi UU PDP Pasal 26',
+      title: 'Currency of PP 71/2019',
       messages: [
         { ...userMessage(), text: webUser },
         {
@@ -328,6 +353,8 @@ export function chatTree(state: string): ChatDetail {
           text: webSpec.text,
           status: webSpec.status,
           webActivity: [...webSpec.activity],
+          // The approved r25 prototype reads 'Thought for 11 seconds'.
+          reasoningDurationMs: 11_000,
         },
       ],
       viewedLeafId: assistantMessageId,
@@ -1049,7 +1076,7 @@ export function webRunFrames(state: string) {
   const searchStarted = {
     operationId: '00000000-0000-4000-8000-000000000106',
     v: 1 as const,
-    query: 'uu pdp pasal 26 sanksi',
+    query: 'PP 71/2019 personal data protection',
     results: [],
     errorKind: null,
     state: 'started' as const,
@@ -1059,23 +1086,45 @@ export function webRunFrames(state: string) {
     state: 'done' as const,
     results: [
       {
-        url: 'https://peraturan.go.id/uu-27-2022',
-        title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
+        url: 'https://peraturan.go.id/pp-71-2019',
+        title: 'Peraturan Pemerintah No. 71 Tahun 2019',
       },
       {
-        url: 'https://peraturan.bpk.go.id/uu-27-2022',
-        title: 'UU 27/2022 — teks sebagaimana diundangkan',
+        url: 'https://peraturan.bpk.go.id/pp-71-2019',
+        title: 'PP 71/2019 — text as promulgated',
+      },
+      {
+        url: 'https://ojk.go.id/se-pdp-2023',
+        title: 'OJK circular on electronic personal-data processing',
+      },
+      {
+        url: 'https://kominfo.go.id/pdp-guidance',
+        title: 'Kominfo — PDP implementation guidance',
+      },
+      {
+        url: 'https://peraturan.go.id/uu-27-2022',
+        title: 'UU No. 27 Tahun 2022 — PDP',
       },
     ],
   };
   const readStarted = {
     operationId: '00000000-0000-4000-8000-000000000107',
     v: 1 as const,
-    url: 'https://peraturan.go.id/uu-27-2022',
+    url: 'https://peraturan.bpk.go.id/pp-71-2019',
     finalUrl: null,
     errorKind: null,
     state: 'started' as const,
   };
+  const textPart = (partIndex: number, text: string) => ({
+    type: 'snapshot-part',
+    version: 1,
+    partIndex,
+    chunkIndex: 0,
+    partType: 'text',
+    id: `chat-visual-web-text-${partIndex}`,
+    text,
+    final: true,
+  });
   const dataPart = (
     partIndex: number,
     partType: string,
@@ -1094,16 +1143,24 @@ export function webRunFrames(state: string) {
   const parts =
     state === 'web-search-running'
       ? [
-          dataPart(
+          textPart(
             0,
+            'I’ll verify the current status against official sources rather than rely on memory.',
+          ),
+          dataPart(
+            1,
             'data-web-search',
             'chat-visual-web-search',
             searchStarted,
           ),
         ]
       : [
-          dataPart(0, 'data-web-search', 'chat-visual-web-search', searchDone),
-          dataPart(1, 'data-web-read', 'chat-visual-web-read', readStarted),
+          textPart(
+            0,
+            'The search points at the official text; reading it now.',
+          ),
+          dataPart(1, 'data-web-search', 'chat-visual-web-search', searchDone),
+          dataPart(2, 'data-web-read', 'chat-visual-web-read', readStarted),
         ];
   const frames = [
     {

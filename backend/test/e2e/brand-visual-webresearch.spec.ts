@@ -17,8 +17,10 @@ test('web research pill states and settings features captures', async ({
 }) => {
   test.setTimeout(420_000);
   const env = await startTeamChatStates(page, playwright);
-  const queryShown = page.getByText('uu pdp pasal 26 sanksi');
-  const answerShown = page.getByText(/Pasal 26 UU PDP mengatur sanksi/);
+  const queryShown = page.getByText(/PP 71\/2019 personal data protection/);
+  const answerShown = page.getByText(
+    /I checked the public regulation databases first/,
+  );
   // The search captures open the fixture thread in each state. The expanded
   // variant clicks the pill open after the done state settles — the detail
   // region carries the sources as outbound links.
@@ -61,19 +63,21 @@ test('web research pill states and settings features captures', async ({
   await captureBrandViews(page, 'chat-web-search-error', {
     open: openWebState(
       'web-search-error',
-      page.getByText(/Pencarian web tidak tersedia/),
+      page.getByText(/Web research is unavailable right now/),
     ),
   });
   await captureBrandViews(page, 'chat-web-page-reading', {
     open: openWebState(
       'web-page-reading',
-      page.getByText(/Reading peraturan\.go\.id/),
+      page.getByText(/Reading peraturan\.bpk\.go\.id/),
     ),
   });
   await captureBrandViews(page, 'chat-web-page-read', {
     open: openWebState(
       'web-page-read',
-      page.getByText(/Teks lengkapnya sudah saya baca/),
+      page.getByText(
+        /The search points at the official text on the BPK database/,
+      ),
     ),
   });
   // Settings → Features captures: the section renders against the real
