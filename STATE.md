@@ -11,6 +11,8 @@
 - Watchdog monitors both `lexon` and `lexon2` (`~/.config/devin/hooks/lexon-watchdog.sh`) — rewritten 2026-12-12: pure screen-state detection (no gh), idle 4min -> nudge every 6min.
 - OPERATIONAL LESSON (2026-12-12): after pasting any verdict/message into an implementer tmux, ALWAYS verify delivery by grepping the pane for distinctive text before treating it as delivered — long pastes can silently fail when racing the implementer's turn end. Also keep verdict resends short.
 
+OPERATIONAL LESSON (2026-12-14): lexon2 exhibits progress-summary-stops — ends its turn after each chunk report even with work explicitly remaining. Corrective instruction delivered: a progress summary is never a stopping point; turns may only end at task completion rolling into the next unblocked task, or at genuine reviewer gates. Watchdogs remain the backstop.
+
 ## CRITICAL — F11 adjudication queue (reviewer's next active work)
 
 F11 implementer front-ran the gate cadence (kept implementing through the wave instead of idling — evidence now exists for gates never formally adjudicated). Its session hit context exhaustion 2026-12-12 ~19:25Z and will compact; checkpoint `/tmp/lexon-f11/checkpoint-f11.md` is durable. Reviewer acknowledgement pasted + verified.
