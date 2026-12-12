@@ -76,6 +76,14 @@ sudo sh infra/backup/provision-secrets.sh "$LEXON_SECRETS_DIR"   # re-applies 04
 
 ## 4. Image pins
 
+After leaving the root provisioning shell, make the secret path visible to
+the deploy operator as well; every subsequent compose command in this
+runbook runs as that operator, not as root:
+
+```sh
+export LEXON_SECRETS_DIR=/etc/lexon/secrets
+```
+
 All runtime images are digest-pinned in `config/container-images.env`.
 Source it (compose files reference the variables) before every compose
 invocation:

@@ -97,6 +97,14 @@ test('runbooks cover their mandatory operational topics', () => {
         `${runbook} covers ${JSON.stringify(topic)}`,
       );
   }
+  const deploy = read('docs/operations/deploy-and-secrets.md');
+  const secretDirExports =
+    deploy.split('export LEXON_SECRETS_DIR=/etc/lexon/secrets').length - 1;
+  assert.ok(
+    secretDirExports >= 2,
+    'deploy-and-secrets.md re-exports LEXON_SECRETS_DIR for the deploy operator after the root provisioning shell',
+  );
+
   const hardening = read(FIREWALL_RUNBOOK);
   assert.ok(
     hardening.includes('nftables') || hardening.includes('ufw'),
