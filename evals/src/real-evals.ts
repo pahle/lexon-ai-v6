@@ -19,6 +19,12 @@ export interface RealEvaluationOptions {
   readonly maxRequests: number;
   readonly maxOutputTokens: number;
   readonly maxEstimatedInputTokens: number;
+  // Owner-ruled per-family envelope (2026-12-14): the webresearch lens family
+  // measures against this scenario-scoped ceiling — the web surface is the
+  // behavior under test, so no composition can shrink it; memory/base/chat
+  // families stay at exactly 16,384 forever. Sized at the measured floor
+  // 17,431 + minimal margin; never round higher.
+  readonly webresearchMaxEstimatedInputTokens?: number;
   readonly priceCeiling: {
     readonly inputPerMillion: string;
     readonly outputPerMillion: string;
@@ -54,6 +60,7 @@ const DEFAULT_OPTIONS: Omit<
   maxRequests: 16,
   maxOutputTokens: 512,
   maxEstimatedInputTokens: 16384,
+  webresearchMaxEstimatedInputTokens: 17500,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,
 };
@@ -168,6 +175,7 @@ export async function runRealEvaluations(
     configured.maxRequests > 16 ||
     configured.maxOutputTokens > 512 ||
     configured.maxEstimatedInputTokens > 16384 ||
+    (configured.webresearchMaxEstimatedInputTokens ?? 17500) > 17500 ||
     configured.timeoutMs > 300000 ||
     parseUsd(configured.priceCeiling.inputPerMillion) > parseUsd('0.25') ||
     parseUsd(configured.priceCeiling.outputPerMillion) > parseUsd('1.00')
@@ -213,7 +221,7 @@ export async function runRealEvaluations(
       : timeoutController.signal;
     return baseFetch(input, { ...init, signal: combined });
   };
-  const policy = {
+  const makePolicy = (inputTokenCeiling: number) => ({
     async reserve(input: {
       estimatedInputTokens: number;
       maxOutputTokens: number;
@@ -228,7 +236,7 @@ export async function runRealEvaluations(
       if (
         timedOut ||
         budget.stopped ||
-        input.estimatedInputTokens > configured.maxEstimatedInputTokens ||
+        input.estimatedInputTokens > inputTokenCeiling ||
         !outputWithinProfileLimit
       ) {
         budget.stop();
@@ -264,7 +272,15 @@ export async function runRealEvaluations(
       );
       return { budgetExceeded };
     },
-  };
+  });
+  const policy = makePolicy(configured.maxEstimatedInputTokens);
+  // Owner-ruled per-family envelope: webresearch lens scenarios measure
+  // against their scenario-scoped ceiling; every other family keeps the
+  // invariant 16,384 base. Cases execute strictly sequentially, so the
+  // per-context policy selection is race-free.
+  const webresearchPolicy = makePolicy(
+    configured.webresearchMaxEstimatedInputTokens ?? 17500,
+  );
 
   try {
     const services =
@@ -284,7 +300,7 @@ export async function runRealEvaluations(
           prompt: Number(configured.priceCeiling.inputPerMillion),
           completion: Number(configured.priceCeiling.outputPerMillion),
         },
-        requestPolicy: policy,
+        requestPolicy: webresearchScenario ? webresearchPolicy : policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
         ...(webresearchScenario
           ? { webresearchScenarios: [webresearchScenario] }
