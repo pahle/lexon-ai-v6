@@ -140,7 +140,7 @@ all six chat-web states captured in both viewports — the stream-frame capture-
 ## Capture content alignment — the fixture-fidelity lesson
 
 The first successful capture round produced prototype comparisons failing at 3-13% across
-all 24 chat variants — and the comparison sheets proved the divergence was fixture *content*,
+all 24 chat variants — and the comparison sheets proved the divergence was fixture _content_,
 not rendering: the invented scenario copy diverged from the approved r25 canon in every text
 element while the pill components rendered faithfully. The 1.5% gate is only meaningful when
 captures replicate prototype content exactly. Fixtures and stream frames were re-aligned to
