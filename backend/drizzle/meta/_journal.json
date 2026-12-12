@@ -750,6 +750,13 @@
       "when": 1793808000116,
       "tag": "0116_organization_deletion_execution",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1793808000117,
+      "tag": "0117_organization_deletion_finish",
+      "breakpoints": true
     }
   ]
 }

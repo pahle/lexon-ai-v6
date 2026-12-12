@@ -69,13 +69,31 @@ export class OrganizationDeletionService {
       },
     );
     if (!claimed) return false;
-    await this.database.withTenant({ orgId: claimed.org_id }, async (tx) => {
-      const { client } = requireSession(tx);
-      await client.query(
-        'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
-        [claimed.org_id, claimed.requested_by_user_id, now, this.queuePrefix],
-      );
-    });
+    const cleanupReady = await this.database.withTenant(
+      { orgId: claimed.org_id },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
+          [claimed.org_id, claimed.requested_by_user_id, now, this.queuePrefix],
+        );
+        const ready = await client.query<{ ready: boolean }>(
+          'SELECT ops.organization_deletion_cleanup($1) AS ready',
+          [claimed.org_id],
+        );
+        return ready.rows[0]?.ready === true;
+      },
+    );
+    if (cleanupReady) {
+      await this.destroyAndVerifyDek(claimed.org_id);
+      await this.database.withTenant({ orgId: claimed.org_id }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'SELECT ops.organization_deletion_complete($1,$2,$3)',
+          [claimed.org_id, claimed.id, now],
+        );
+      });
+    }
     return true;
   }
 
