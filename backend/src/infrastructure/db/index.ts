@@ -13,7 +13,10 @@ export type { TenantSession } from './tenant-session.js';
 export { assertTenantSession, requireSession } from './tenant-session.js';
 export { CLAIM_LANE_LOCK_TIMEOUT_MS } from './tenant-session.js';
 export { AuditRepository } from './audit.repository.js';
-export { AuditReadRepository } from './audit-read.repository.js';
+export {
+  AuditReadRepository,
+  InvalidAuditCursorError,
+} from './audit-read.repository.js';
 export type { AuditWriteRecord } from './audit-write-record.js';
 export type { AuthCommandSession } from './auth/auth-types.js';
 export type { AuthIntegration } from './auth/auth-types.js';

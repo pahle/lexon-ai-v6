@@ -11,6 +11,8 @@ import {
   OrgQuotaExceededError,
 } from '../../src/modules/usage/index.js';
 import { AuditExportService } from '../../src/modules/audit/audit-export.service.js';
+import { AuditReadService } from '../../src/modules/audit/audit-read.service.js';
+import type { VerifiedIdentity } from '../../src/modules/identity-access/index.js';
 import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 
 function signInEvent(actorUserId: string, orgId?: string) {
@@ -432,6 +434,251 @@ test('F17 reconciliation and export service lanes execute through trusted define
     expect(claimed.rows.map((row) => row.export_id)).toContain(exportId);
   } finally {
     await app.end().catch(() => undefined);
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 organization actor search rejects ordinary members instead of silently succeeding', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    const orgId = randomUUID();
+    const ownerId = randomUUID();
+    const memberId = randomUUID();
+    await orgRoleSeed(migrator, orgId, ownerId, 'owner');
+    await orgRoleSeed(migrator, orgId, memberId, 'member');
+    const member = {
+      userId: memberId,
+      sessionId: randomUUID(),
+      activeOrganizationId: orgId,
+      channel: 'cookie',
+      platformAdmin: false,
+      mfaVerifiedAt: new Date(),
+      reauthenticatedAt: null,
+    } as unknown as VerifiedIdentity;
+    const service = new AuditReadService(database);
+    await expect(service.actors(member, orgId, '', 20)).rejects.toMatchObject({
+      code: 'ORG_FORBIDDEN',
+      status: 403,
+    });
+  } finally {
+    await database.close();
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 malformed audit cursors are typed validation errors', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const actor = {
+      userId,
+      sessionId: randomUUID(),
+      activeOrganizationId: orgId,
+      channel: 'cookie',
+      platformAdmin: false,
+      mfaVerifiedAt: new Date(),
+      reauthenticatedAt: null,
+    } as unknown as VerifiedIdentity;
+    const service = new AuditReadService(database);
+    await expect(
+      service.personal(actor, { cursor: 'not-a-valid-cursor' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+  } finally {
+    await database.close();
+  }
+});
+
+test('F17 audit export expiry is fifteen minutes after completion, not after claiming', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const exportId = randomUUID();
+    await orgRoleSeed(migrator, orgId, randomUUID(), 'owner');
+    await orgRoleSeed(migrator, orgId, userId, 'member');
+    await migrator.query(
+      `INSERT INTO app.audit_export_jobs(
+        export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot)
+       VALUES($1,'personal',NULL,$2,$3,'queued','{}'::jsonb)`,
+      [exportId, userId, orgId],
+    );
+    const service = new AuditExportService(
+      database,
+      {
+        writeActive: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+        },
+      } as never,
+      {
+        getOrCreateDek: async () => ({
+          dekId: 'test-dek',
+          dek: new Uint8Array(32),
+        }),
+      } as never,
+      {} as never,
+    );
+    const claimedAt = new Date('2026-12-12T08:00:00.000Z');
+    await expect(service.processNext(claimedAt)).resolves.toBe(true);
+    const row = await migrator.query<{
+      status: string;
+      completed_at: Date;
+      expires_at: Date;
+    }>(
+      `SELECT status,completed_at,expires_at FROM app.audit_export_jobs WHERE export_id=$1`,
+      [exportId],
+    );
+    expect(row.rows[0]?.status).toBe('completed');
+    expect(
+      row.rows[0]!.expires_at.getTime() - row.rows[0]!.completed_at.getTime(),
+    ).toBe(15 * 60 * 1000);
+  } finally {
+    await database.close();
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 audit export paginates beyond one bounded batch', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const exportId = randomUUID();
+    await orgRoleSeed(migrator, orgId, randomUUID(), 'owner');
+    await orgRoleSeed(migrator, orgId, userId, 'member');
+    await migrator.query(
+      `INSERT INTO ops.audit_events(event_id,version,type,occurred_at,outcome,actor_user_id,metadata)
+       SELECT gen_random_uuid(),1,'identity.sign_in_failed.v1',
+              now() - (g::text || ' seconds')::interval,'failure',$1,
+              jsonb_build_object('subjectHmac',repeat('a',64),'keyId','test-v1','reason','invalid_credentials')
+       FROM generate_series(1,105) g`,
+      [userId],
+    );
+    await migrator.query(
+      `INSERT INTO app.audit_export_jobs(
+        export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot)
+       VALUES($1,'personal',NULL,$2,$3,'queued','{}'::jsonb)`,
+      [exportId, userId, orgId],
+    );
+    let written: Uint8Array | null = null;
+    const service = new AuditExportService(
+      database,
+      {
+        writeActive: async (input: { plaintext: Uint8Array }) => {
+          written = input.plaintext;
+        },
+      } as never,
+      {
+        getOrCreateDek: async () => ({
+          dekId: 'test-dek',
+          dek: new Uint8Array(32),
+        }),
+      } as never,
+      {} as never,
+    );
+    await expect(service.processNext()).resolves.toBe(true);
+    const row = await migrator.query<{ status: string; row_count: number }>(
+      `SELECT status,row_count FROM app.audit_export_jobs WHERE export_id=$1`,
+      [exportId],
+    );
+    expect(row.rows[0]).toEqual({ status: 'completed', row_count: 105 });
+    expect(written).not.toBeNull();
+    const lines = new TextDecoder().decode(written!).trimEnd().split('\r\n');
+    expect(lines).toHaveLength(106);
+    expect(lines[0]).toBe(
+      'event_id,version,type,occurred_at,outcome,actor_user_id,subject_user_id,session_id,org_id,invitation_id,member_id,request_id,metadata_json',
+    );
+  } finally {
+    await database.close();
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 export execution recomputes membership and refuses revoked requesters', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  const migrator = await openBackendClient(services.migratorUrl);
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const exportId = randomUUID();
+    await orgRoleSeed(migrator, orgId, randomUUID(), 'owner');
+    await orgRoleSeed(migrator, orgId, userId, 'member');
+    await migrator.query(
+      `INSERT INTO app.audit_export_jobs(
+        export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot)
+       VALUES($1,'personal',NULL,$2,$3,'queued','{}'::jsonb)`,
+      [exportId, userId, orgId],
+    );
+    await migrator.query(
+      'DELETE FROM auth.member WHERE organization_id=$1 AND user_id=$2',
+      [orgId, userId],
+    );
+    let wroteObject = false;
+    const service = new AuditExportService(
+      database,
+      {
+        writeActive: async () => {
+          wroteObject = true;
+        },
+      } as never,
+      {
+        getOrCreateDek: async () => ({
+          dekId: 'test-dek',
+          dek: new Uint8Array(32),
+        }),
+      } as never,
+      {} as never,
+    );
+    await expect(service.processNext()).resolves.toBe(true);
+    expect(wroteObject).toBe(false);
+    const row = await migrator.query<{
+      status: string;
+      error_code: string | null;
+      object_key: string | null;
+    }>(
+      `SELECT status,error_code,object_key FROM app.audit_export_jobs WHERE export_id=$1`,
+      [exportId],
+    );
+    expect(row.rows[0]).toEqual({
+      status: 'failed',
+      error_code: 'authorization_revoked',
+      object_key: null,
+    });
+  } finally {
+    await database.close();
     await migrator.end().catch(() => undefined);
   }
 });

@@ -53,6 +53,13 @@ function map(row: Row): AuditEventRow {
   };
 }
 
+export class InvalidAuditCursorError extends Error {
+  constructor() {
+    super('Invalid audit cursor');
+    this.name = 'InvalidAuditCursorError';
+  }
+}
+
 export class AuditReadRepository {
   async list(
     tx: TenantSession,
@@ -82,7 +89,7 @@ export class AuditReadRepository {
     if (scope === 'organization' && query.actorUserId)
       add('actor_user_id=$?', query.actorUserId);
     const cursor = decodeCursor(query.cursor);
-    if (query.cursor && !cursor) throw new Error('Invalid audit cursor');
+    if (query.cursor && !cursor) throw new InvalidAuditCursorError();
     if (cursor) {
       values.push(new Date(cursor[0]), cursor[1]);
       where.push(

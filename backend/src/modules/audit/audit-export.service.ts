@@ -272,6 +272,8 @@ export class AuditExportService {
           userId: claimed.requester_user_id,
         },
         async (tx) => {
+          if (!(await this.roles.isMember(tx)))
+            throw new Error('authorization_revoked');
           if (
             claimed.scope === 'organization' &&
             !(await this.roles.isOwnerAdmin(tx))
@@ -328,13 +330,15 @@ export class AuditExportService {
             dekId: key.dekId,
             dek: key.dek,
           });
-          const expires = new Date(now.getTime() + 15 * 60 * 1000);
           const { client } = requireSession(tx);
           await client.query(
-            `UPDATE app.audit_export_jobs
-             SET status='completed',object_key=$2,row_count=$3,byte_count=$4,completed_at=clock_timestamp(),expires_at=$5
+            `WITH finished AS (SELECT clock_timestamp() AS at)
+             UPDATE app.audit_export_jobs
+             SET status='completed',object_key=$2,row_count=$3,byte_count=$4,
+                 completed_at=finished.at,expires_at=finished.at + interval '15 minutes'
+             FROM finished
              WHERE export_id=$1`,
-            [claimed.export_id, objectKey, rows, bytes.length, expires],
+            [claimed.export_id, objectKey, rows, bytes.length],
           );
           await this.finishAudit(tx, claimed, 'completed', rows, bytes.length);
         },
