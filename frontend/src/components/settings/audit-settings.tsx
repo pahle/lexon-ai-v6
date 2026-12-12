@@ -538,7 +538,11 @@ function useFilteredAudit(
     events: useAuditEvents(load, queryFor),
   };
 }
-export function ActivitySettings() {
+export function ActivitySettings({
+  currentUser,
+}: {
+  currentUser?: { id: string; name: string } | undefined;
+}) {
   const load = useCallback(
     (query: string) => usageAuditApi.personalAudit(query),
     [],
@@ -559,6 +563,9 @@ export function ActivitySettings() {
         empty="No activity matches these filters."
         onLoadMore={() => void events.loadMore()}
         onRetry={events.retry}
+        actorLabel={(id) =>
+          id && currentUser?.id === id ? currentUser.name : shortId(id)
+        }
       />
       <ExportPanel scope="personal" filters={exportValues} />
     </div>
@@ -661,7 +668,7 @@ export function OrganizationAuditSettings({
       <div ref={actorPickerRef} className="relative w-fit">
         <button
           type="button"
-          aria-label="Actor filter"
+          aria-label={`Actor filter: ${selectedActor?.name ?? 'All actors'}`}
           aria-haspopup="listbox"
           aria-expanded={actorMenuOpen}
           className="flex h-9 min-w-44 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"

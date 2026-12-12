@@ -193,10 +193,14 @@ describe('F17 settings audit surfaces', () => {
       ),
     );
     api.exports.mockResolvedValue(page([], null));
-    const view = await render(<ActivitySettings />);
+    const view = await render(
+      <ActivitySettings currentUser={{ id: actorId, name: 'Ayu Wardani' }} />,
+    );
     await settleUntil(() =>
       Boolean(view.container.textContent?.includes('AI run started')),
     );
+    expect(view.container.textContent).toContain('Ayu Wardani');
+    expect(view.container.textContent).not.toContain('0000…01');
     expect(view.container.textContent).toContain('run 1234…bc');
     expect(view.container.textContent).toContain('model openai/gpt-5.2');
     expect(view.container.textContent).toContain('Quota budget changed');
@@ -346,7 +350,7 @@ describe('F17 settings audit surfaces', () => {
       Boolean(view.container.textContent?.includes('Document viewed')),
     );
     const trigger = view.container.querySelector(
-      'button[aria-label="Actor filter"][aria-haspopup="listbox"]',
+      'button[aria-haspopup="listbox"]',
     ) as HTMLButtonElement | null;
     expect(trigger).toBeTruthy();
     await click(trigger!);
@@ -401,7 +405,7 @@ describe('F17 settings audit surfaces', () => {
       Boolean(view.container.textContent?.includes('Document viewed')),
     );
     await click(
-      view.container.querySelector('button[aria-label="Actor filter"]')!,
+      view.container.querySelector('button[aria-haspopup="listbox"]')!,
     );
     await inputValue(
       view.container.querySelector('input[aria-label="Search actors"]')!,

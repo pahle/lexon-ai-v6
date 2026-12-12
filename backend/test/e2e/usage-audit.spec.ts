@@ -218,7 +218,9 @@ test('F17 browser organization audit resolves actors and applies the actor filte
   await expect(dialog.getByText('Quota budget changed').first()).toBeVisible();
   await expect(dialog.getByText('F17 Audit Owner').first()).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Actor filter' }).click();
+  await dialog
+    .getByRole('button', { name: 'Actor filter: All actors' })
+    .click();
   await dialog.getByLabel('Search actors').fill('F17 Audit');
   const option = dialog.getByRole('option', { name: /F17 Audit Owner/ });
   await expect(option).toBeVisible();

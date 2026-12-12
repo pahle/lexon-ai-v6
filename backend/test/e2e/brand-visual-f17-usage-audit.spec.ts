@@ -63,6 +63,7 @@ function auditRow(
   suffix: number,
   type: string,
   metadata: Record<string, unknown>,
+  actorUserId: string,
 ) {
   const id = String(suffix).padStart(12, '0');
   return {
@@ -71,7 +72,7 @@ function auditRow(
     type,
     occurredAt: '2026-11-14T03:42:00.000Z',
     outcome: 'success',
-    actorUserId: actorId,
+    actorUserId,
     subjectUserId: null,
     sessionId: null,
     orgId,
@@ -81,33 +82,56 @@ function auditRow(
     metadata,
   };
 }
-const auditRows = [
-  auditRow(201, 'organization.quota_changed.v1', {
-    previousLimit: '8.000000',
-    newLimit: '10.000000',
-  }),
-  auditRow(202, 'document.viewed.v1', {
-    documentId: '00000000-0000-4000-8000-000000000501',
-    version: 3,
-  }),
-  auditRow(203, 'chat.run_started.v1', {
-    runId: '00000000-0000-4000-8000-000000000502',
-    modelId: 'openai/gpt-5.2-codex',
-  }),
-  auditRow(204, 'audit.export_requested.v1', {
-    exportId: '00000000-0000-4000-8000-000000000503',
-    scope: 'organization',
-  }),
-  auditRow(205, 'memory.item_updated.v1', {
-    memoryId: '00000000-0000-4000-8000-000000000504',
-    scope: 'user',
-  }),
-];
+function auditRows(actorUserId: string) {
+  return [
+    auditRow(
+      201,
+      'organization.quota_changed.v1',
+      {
+        previousLimit: '8.000000',
+        newLimit: '10.000000',
+      },
+      actorUserId,
+    ),
+    auditRow(
+      202,
+      'document.viewed.v1',
+      {
+        documentId: '00000000-0000-4000-8000-000000000501',
+        version: 3,
+      },
+      actorUserId,
+    ),
+    auditRow(
+      203,
+      'chat.run_started.v1',
+      {
+        runId: '00000000-0000-4000-8000-000000000502',
+        modelId: 'openai/gpt-5.2-codex',
+      },
+      actorUserId,
+    ),
+    auditRow(
+      204,
+      'audit.export_requested.v1',
+      {
+        exportId: '00000000-0000-4000-8000-000000000503',
+        scope: 'organization',
+      },
+      actorUserId,
+    ),
+    auditRow(
+      205,
+      'memory.item_updated.v1',
+      {
+        memoryId: '00000000-0000-4000-8000-000000000504',
+        scope: 'user',
+      },
+      actorUserId,
+    ),
+  ];
+}
 const emptyPage = { items: [], pageInfo: { nextCursor: null } };
-const auditPage = {
-  items: auditRows,
-  pageInfo: { nextCursor: null },
-};
 function exportJob(
   suffix: number,
   scope: 'personal' | 'organization',
@@ -132,6 +156,7 @@ async function installF17Fixtures(page: Page) {
   let usageMode: UsageMode = 'admin';
   let auditMode: AuditMode = 'populated';
   let jobs: ReturnType<typeof exportJob>[] = [];
+  let visibleActor = actor;
   const delayed = async () => {
     if (usageMode === 'loading' || auditMode === 'loading')
       await new Promise((done) => setTimeout(done, 20_000));
@@ -161,7 +186,18 @@ async function installF17Fixtures(page: Page) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(auditMode === 'empty' ? emptyPage : auditPage),
+        body: JSON.stringify(
+          auditMode === 'empty'
+            ? emptyPage
+            : {
+                items: auditRows(
+                  new URL(route.request().url()).pathname === '/api/audit/me'
+                    ? visibleActor.userId
+                    : actorId,
+                ),
+                pageInfo: { nextCursor: null },
+              },
+        ),
       });
     },
   );
@@ -198,6 +234,9 @@ async function installF17Fixtures(page: Page) {
     },
     setJobs(next: ReturnType<typeof exportJob>[]) {
       jobs = next;
+    },
+    setActorIdentity(next: typeof actor) {
+      visibleActor = next;
     },
   };
 }
@@ -264,6 +303,18 @@ test('F17 Settings activity and organization audit states', async ({
   test.setTimeout(430_000);
   const env = await startTeamChatStates(page, playwright);
   const fixtures = await installF17Fixtures(page);
+  const identityResponse = await page.request.get(
+    `${env.stack.frontendUrl}/api/identity`,
+  );
+  expect(identityResponse.status()).toBe(200);
+  const identity = (await identityResponse.json()) as {
+    user: { id: string; name: string; email: string };
+  };
+  fixtures.setActorIdentity({
+    userId: identity.user.id,
+    name: identity.user.name,
+    email: identity.user.email,
+  });
   fixtures.setUsage('admin');
   const openAudit = (
     section: 'activity' | 'audit',
@@ -283,7 +334,9 @@ test('F17 Settings activity and organization audit states', async ({
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText(ready)).toBeVisible();
       if (actorMenu) {
-        await dialog.getByRole('button', { name: 'Actor filter' }).click();
+        await dialog
+          .getByRole('button', { name: 'Actor filter: All actors' })
+          .click();
         await dialog.getByLabel('Search actors').fill('Dewi');
         await expect(
           dialog.getByRole('option', { name: /Dewi Lestari/ }),
