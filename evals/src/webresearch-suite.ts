@@ -171,6 +171,12 @@ export function parseWebresearchDataset(
       forbiddenMarkers: stringArrayAt(item, 'forbiddenMarkers', path),
     };
   });
+  const seen = new Set<string>();
+  for (const testCase of cases) {
+    if (seen.has(testCase.caseId))
+      fail(`duplicate webresearch evaluation case id ${testCase.caseId}`);
+    seen.add(testCase.caseId);
+  }
   return { schemaVersion: 1, id, scopeNote, cases };
 }
 
