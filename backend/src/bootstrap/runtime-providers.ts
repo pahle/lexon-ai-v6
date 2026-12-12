@@ -50,6 +50,8 @@ import { PersonalExportService } from '../modules/lifecycle/personal-export.serv
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
 import { OrganizationDeletionService } from '../modules/lifecycle/organization-deletion.service.js';
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
+import { AccountDeletionService } from '../modules/lifecycle/account-deletion.service.js';
+import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -347,6 +349,21 @@ export function runtimeProviders(
         new OrganizationDeletionWorker(service, logger),
     });
     providers.push({
+      provide: AccountDeletionService,
+      inject: [TenantDatabase],
+      useFactory: (db: TenantDatabase) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new AccountDeletionService(db, config.queuePrefix);
+      },
+    });
+    providers.push({
+      provide: AccountDeletionWorker,
+      inject: [AccountDeletionService, PinoLogger],
+      useFactory: (service: AccountDeletionService, logger: PinoLogger) =>
+        new AccountDeletionWorker(service, logger),
+    });
+    providers.push({
       provide: DocumentOcrBackfillService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
@@ -388,6 +405,8 @@ export function runtimeProviders(
             DocumentOcrBackfillService,
             AuditExportWorker,
             PersonalExportWorker,
+            OrganizationDeletionWorker,
+            AccountDeletionWorker,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -429,6 +448,8 @@ export function runtimeProviders(
         | DocumentOcrBackfillService
         | AuditExportWorker
         | PersonalExportWorker
+        | OrganizationDeletionWorker
+        | AccountDeletionWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -487,6 +508,13 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is PersonalExportWorker => x instanceof PersonalExportWorker,
+        ),
+        dependencies.find(
+          (x): x is OrganizationDeletionWorker =>
+            x instanceof OrganizationDeletionWorker,
+        ),
+        dependencies.find(
+          (x): x is AccountDeletionWorker => x instanceof AccountDeletionWorker,
         ),
       ),
   });

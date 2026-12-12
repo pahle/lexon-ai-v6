@@ -764,6 +764,13 @@
       "when": 1793808000118,
       "tag": "0118_account_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1793808000119,
+      "tag": "0119_account_deletion_jobs",
+      "breakpoints": true
     }
   ]
 }
