@@ -15,3 +15,5 @@ export { RetentionPolicyController } from './retention-policy.controller.js';
 export { RetentionSweepService } from './retention-sweep.service.js';
 export { RetentionSweepWorker } from './retention-sweep.worker.js';
 export { PersonalExportService } from './personal-export.service.js';
+export { PersonalExportController } from './personal-export.controller.js';
+export { PersonalExportWorker } from './personal-export.worker.js';

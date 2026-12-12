@@ -49,3 +49,26 @@ export const RetentionWarningsResponseSchema = z.strictObject({
 export type RetentionWarningsResponse = z.infer<
   typeof RetentionWarningsResponseSchema
 >;
+
+export const PersonalExportJobStatusSchema = z.enum([
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'expired',
+]);
+export const PersonalExportJobSchema = z.strictObject({
+  exportId: UuidSchema,
+  status: PersonalExportJobStatusSchema,
+  fileCount: z.number().int().min(0).nullable(),
+  byteCount: z.number().int().min(0).nullable(),
+  errorCode: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+});
+export type PersonalExportJob = z.infer<typeof PersonalExportJobSchema>;
+export const PersonalExportJobPageSchema = z.strictObject({
+  items: z.array(PersonalExportJobSchema),
+});
+export type PersonalExportJobPage = z.infer<typeof PersonalExportJobPageSchema>;

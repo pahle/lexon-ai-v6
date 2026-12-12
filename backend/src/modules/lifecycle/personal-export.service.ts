@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type {
+  PersonalExportJob,
+  PersonalExportJobPage,
+} from '@lexon/contracts';
 import { strToU8 } from 'fflate';
 import {
   requireSession,
@@ -150,6 +154,11 @@ export class PersonalExportService {
         row.expires_at <= new Date()
       )
         throw new IdentityError('NOT_FOUND', 404);
+      await this.assertActiveMember(tx, row.storage_org_id, ctx.userId).catch(
+        () => {
+          throw new IdentityError('NOT_FOUND', 404);
+        },
+      );
       const key = await this.keys.getOrCreateDek(tx, row.storage_org_id);
       const bytes = await this.encrypted.readActive({
         key: row.object_key,
@@ -169,6 +178,38 @@ export class PersonalExportService {
         metadata: { exportId: row.id, byteCount: bytes.length },
       });
       return { filename: `personal-export-${row.id}.zip`, bytes };
+    });
+  }
+
+  async list(ctx: Ctx): Promise<PersonalExportJobPage> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{
+        id: string;
+        status: PersonalExportJob['status'];
+        file_count: number | null;
+        byte_count: number | null;
+        error_code: string | null;
+        created_at: Date;
+        completed_at: Date | null;
+        expires_at: Date | null;
+      }>(
+        `SELECT * FROM app.personal_export_jobs
+         WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 20`,
+        [ctx.userId],
+      );
+      return {
+        items: result.rows.map((row) => ({
+          exportId: row.id,
+          status: row.status,
+          fileCount: row.file_count,
+          byteCount: row.byte_count,
+          errorCode: row.error_code,
+          createdAt: row.created_at.toISOString(),
+          completedAt: row.completed_at?.toISOString() ?? null,
+          expiresAt: row.expires_at?.toISOString() ?? null,
+        })),
+      };
     });
   }
 
@@ -252,6 +293,11 @@ export class PersonalExportService {
       await this.database.withTenant(
         { orgId: claimed.storage_org_id, userId: claimed.user_id },
         async (tx) => {
+          await this.assertActiveMember(
+            tx,
+            claimed.storage_org_id,
+            claimed.user_id,
+          );
           const key = await this.keys.getOrCreateDek(
             tx,
             claimed.storage_org_id,
@@ -296,15 +342,21 @@ export class PersonalExportService {
           async (tx) => {
             const { client } = requireSession(tx);
             await client.query(
-              `UPDATE app.personal_export_jobs SET status='failed',error_code='export_failed'
+              `UPDATE app.personal_export_jobs SET status='failed',error_code=$2
              WHERE id=$1 AND status='running'`,
-              [claimed.id],
+              [
+                claimed.id,
+                error instanceof Error &&
+                error.message === 'authorization_revoked'
+                  ? 'authorization_revoked'
+                  : 'export_failed',
+              ],
             );
           },
         )
         .catch(() => undefined);
-      throw error;
     }
+    return true;
   }
 
   private async planArchive(
@@ -446,6 +498,19 @@ export class PersonalExportService {
       afterId = last.id;
     }
     return rows;
+  }
+
+  private async assertActiveMember(
+    tx: TenantSession,
+    orgId: string,
+    userId: string,
+  ): Promise<void> {
+    const { client } = requireSession(tx);
+    const result = await client.query<{ ok: boolean }>(
+      'SELECT ops.lexon_org_member($1,$2) AS ok',
+      [orgId, userId],
+    );
+    if (result.rows[0]?.ok !== true) throw new Error('authorization_revoked');
   }
 
   private documentEntry(row: ResourceRow, userId: string): ZipStreamEntry {

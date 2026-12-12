@@ -90,6 +90,13 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
     expect(manifest.version).toBe(1);
     expect(manifest.fileCount).toBeGreaterThanOrEqual(3);
     expect(manifest.excludes.join(' ')).toContain('key material');
+    const listed = await service.list(actor);
+    expect(listed.items[0]).toMatchObject({
+      exportId: requested.id,
+      status: 'completed',
+      fileCount: expect.any(Number),
+      byteCount: expect.any(Number),
+    });
     const downloaded = await service.download(actor, requested.id);
     expect(new Uint8Array(downloaded.bytes)).toEqual(writes[0]);
     await expect(

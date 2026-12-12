@@ -55,7 +55,7 @@ function assertZip32(entries: readonly ZipStreamEntry[]): void {
       throw new Error('Invalid archive entry size');
     if (nameLength > 0xffff || entry.size > 0xffffffff)
       throw new Error('ZIP64 export unsupported');
-    offset += 76 + nameLength * 2 + entry.size;
+    offset += 92 + nameLength * 2 + entry.size;
   }
   if (offset > 0xffffffff) throw new Error('ZIP64 export unsupported');
 }
@@ -68,7 +68,7 @@ export function zipStreamLength(entries: readonly ZipStreamEntry[]): number {
   let length = 22;
   for (const entry of entries) {
     const nameLength = encoder.encode(entry.name).length;
-    length += 76 + nameLength * 2 + entry.size;
+    length += 92 + nameLength * 2 + entry.size;
   }
   return length;
 }
