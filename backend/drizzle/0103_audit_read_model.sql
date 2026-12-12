@@ -16,6 +16,8 @@ CREATE POLICY audit_actor_subject_select ON ops.audit_events FOR SELECT TO lexon
       AND ops.lexon_org_owner_admin(org_id,NULLIF(current_setting('app.user_id', true), '')::uuid)
     )
   );
+CREATE POLICY audit_migration_service_select ON ops.audit_events FOR SELECT TO lexon_migrator
+  USING (true);
 GRANT SELECT ON ops.audit_events TO lexon_app;
 --> statement-breakpoint
 CREATE FUNCTION auth.lexon_deny_audit_mutation() RETURNS trigger
