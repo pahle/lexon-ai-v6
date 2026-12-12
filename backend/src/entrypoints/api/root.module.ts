@@ -143,6 +143,7 @@ export class ApiRootModule {
                       activeKekKid: config.documentObjectKeys.kekKid,
                       resolveKek: () => config.documentObjectKeys.kek,
                     }),
+                    storage,
                   ),
               },
               {

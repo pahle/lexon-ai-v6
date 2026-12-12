@@ -5,7 +5,7 @@ CREATE INDEX audit_events_org_type_time ON ops.audit_events(org_id,type,occurred
 --> statement-breakpoint
 ALTER TABLE ops.audit_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ops.audit_events FORCE ROW LEVEL SECURITY;
-CREATE POLICY audit_insert_trusted_writer ON ops.audit_events FOR INSERT TO lexon_app
+CREATE POLICY audit_insert_trusted_writer ON ops.audit_events FOR INSERT TO lexon_app, lexon_migrator
   WITH CHECK (true);
 CREATE POLICY audit_actor_subject_select ON ops.audit_events FOR SELECT TO lexon_app
   USING (

@@ -336,7 +336,9 @@ export class ChatService {
             userMessageId: input.userMessageId,
             assistantMessageId: runId,
             runId,
-            ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
+            ...(started.quotaAdmission
+              ? { quotaAdmission: started.quotaAdmission }
+              : {}),
           };
         } catch (error) {
           if (
@@ -464,7 +466,9 @@ export class ChatService {
                   userMessageId: input.userMessageId,
                   assistantMessageId: runId,
                   runId,
-                  ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
+                  ...(started.quotaAdmission
+                    ? { quotaAdmission: started.quotaAdmission }
+                    : {}),
                 },
                 superseded,
               };

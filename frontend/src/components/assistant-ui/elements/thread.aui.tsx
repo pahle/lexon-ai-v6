@@ -83,6 +83,7 @@ import {
   type ComposerWorkflowSelection,
 } from '@/components/chat/composer-workflow';
 import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
+import { QuotaNotice, useQuotaUxState } from '@/lib/quota-events';
 import {
   createContext,
   useCallback,
@@ -1204,6 +1205,7 @@ const Composer: FC<
   onSelectedWorkflowChange,
 }) => {
   const aui = useAui();
+  const quotaUx = useQuotaUxState();
   const serverActive = useChatActiveRun();
   const awaiting = useChatAwaiting();
   const paused = awaiting?.paused ?? false;
@@ -1300,7 +1302,7 @@ const Composer: FC<
   };
   const validatePrompt = (event: FormEvent<HTMLFormElement>) => {
     // A paused run stays send-capable — the server supersedes it (D7).
-    if ((serverActive && !paused) || loading) {
+    if (quotaUx?.kind === 'blocked' || (serverActive && !paused) || loading) {
       event.preventDefault();
       return;
     }
@@ -1346,6 +1348,7 @@ const Composer: FC<
     >
       <ScrollToLatest />
       <ChatOperationPanel />
+      <QuotaNotice state={quotaUx} />
       <div
         data-slot="aui_composer-shell"
         className={cn(composerClasses.shell, 'relative')}
@@ -1365,11 +1368,13 @@ const Composer: FC<
         ) : null}
         <ComposerPrimitive.Input
           placeholder={
-            ownWordsHint
-              ? 'Or reply in your own words…'
-              : running
-                ? 'Lexon is answering…'
-                : 'Ask Lexon about a contract, a regulation, or a case...'
+            quotaUx?.kind === 'blocked'
+              ? 'Organization credit budget exhausted'
+              : ownWordsHint
+                ? 'Or reply in your own words…'
+                : running
+                  ? 'Lexon is answering…'
+                  : 'Ask Lexon about a contract, a regulation, or a case...'
           }
           className={cn(
             'aui-composer-input caret-primary',
@@ -1380,7 +1385,7 @@ const Composer: FC<
           submitMode="enter"
           enterKeyHint="send"
           aria-label="Message input"
-          disabled={loading}
+          disabled={loading || quotaUx?.kind === 'blocked'}
           onKeyDown={(event) => {
             if (!slashKeyDown(event)) attemptWhileBusy(event);
           }}
@@ -1470,7 +1475,12 @@ const Composer: FC<
               tooltip={sendLabel(loading ? 'loading' : null)}
               side="bottom"
               type="submit"
-              disabled={loading || tooLong || !composerText.trim()}
+              disabled={
+                loading ||
+                tooLong ||
+                !composerText.trim() ||
+                quotaUx?.kind === 'blocked'
+              }
               variant="default"
               size="icon"
               className={cn('aui-composer-send', composerClasses.send)}

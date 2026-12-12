@@ -16,6 +16,7 @@ import {
 import {
   EncryptedObjectStorage,
   type OrganizationKeyProvider,
+  type StoragePort,
 } from '../../infrastructure/storage/index.js';
 import {
   IdentityError,
@@ -68,6 +69,7 @@ export class AuditExportService {
     private readonly database: TenantDatabase,
     private readonly encrypted: EncryptedObjectStorage,
     private readonly keys: OrganizationKeyProvider,
+    private readonly storage: StoragePort,
     private readonly audit = new AuditService(),
     private readonly reads = new AuditReadRepository(),
     private readonly roles = new UsageQuotaRepository(),
@@ -200,6 +202,47 @@ export class AuditExportService {
         return { filename: `audit-export-${row.export_id}.csv`, bytes };
       },
     );
+  }
+
+  /** Expires completed downloads after their authenticated 15-minute window.
+   * The ciphertext object is deleted first; only then is the job row marked
+   * expired and its object key cleared, preserving append-only job metadata. */
+  async expireDue(now = new Date()): Promise<number> {
+    const expired = await this.database.withTenant(
+      { orgId: SERVICE_ORG },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const rows = await client.query<{
+          export_id: string;
+          requester_org_id: string;
+          requester_user_id: string;
+          object_key: string;
+        }>('SELECT * FROM ops.audit_expired_exports($1)', [now]);
+        return rows.rows;
+      },
+    );
+    let count = 0;
+    for (const row of expired) {
+      try {
+        await this.storage.delete(row.object_key);
+      } catch {
+        // Missing ciphertext is already converged; the row still expires.
+      }
+      await this.database.withTenant(
+        { orgId: row.requester_org_id, userId: row.requester_user_id },
+        async (tx) => {
+          const { client } = requireSession(tx);
+          await client.query(
+            `UPDATE app.audit_export_jobs
+             SET status='expired',object_key=NULL
+             WHERE export_id=$1 AND status='completed' AND expires_at<=now()`,
+            [row.export_id],
+          );
+        },
+      );
+      count += 1;
+    }
+    return count;
   }
 
   /** Processes at most one queued export. The claim itself is service-lane;

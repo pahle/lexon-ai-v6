@@ -77,3 +77,14 @@ BEGIN
   RETURN NEXT;
 END $$;
 GRANT EXECUTE ON FUNCTION ops.audit_export_claim_next(timestamptz) TO lexon_app;
+--> statement-breakpoint
+CREATE FUNCTION ops.audit_expired_exports(p_now timestamptz)
+RETURNS TABLE(export_id uuid,requester_org_id uuid,requester_user_id uuid,object_key text)
+LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
+  SELECT j.export_id,j.requester_org_id,j.requester_user_id,j.object_key
+  FROM app.audit_export_jobs j
+  WHERE j.status='completed' AND j.expires_at IS NOT NULL AND j.expires_at<=p_now
+  ORDER BY j.expires_at,j.export_id
+  LIMIT 100;
+$$;
+GRANT EXECUTE ON FUNCTION ops.audit_expired_exports(timestamptz) TO lexon_app;

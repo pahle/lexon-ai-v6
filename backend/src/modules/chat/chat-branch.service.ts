@@ -124,7 +124,9 @@ export class ChatBranchService {
             userMessageId: input.newMessageId,
             assistantMessageId: runId,
             runId,
-            ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
+            ...(started.quotaAdmission
+              ? { quotaAdmission: started.quotaAdmission }
+              : {}),
           };
         } catch (error) {
           if (
@@ -230,7 +232,9 @@ export class ChatBranchService {
             userMessageId: source.parentMessageId,
             assistantMessageId: runId,
             runId,
-            ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
+            ...(started.quotaAdmission
+              ? { quotaAdmission: started.quotaAdmission }
+              : {}),
           };
         } catch (error) {
           if (
