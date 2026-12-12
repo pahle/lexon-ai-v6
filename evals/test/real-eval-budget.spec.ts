@@ -32,6 +32,36 @@ describe('invocation-wide real evaluation budget', () => {
       }),
     ).toBe(false);
   });
+  it('refuses a webresearch input ceiling above the adjudicated 17,500 scenario envelope', async () => {
+    await expect(
+      runRealEvaluations({
+        budgetUsd: '0.10',
+        maxRequests: 16,
+        maxOutputTokens: 512,
+        maxEstimatedInputTokens: 16384,
+        webresearchMaxEstimatedInputTokens: 17501,
+        priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
+        timeoutMs: 300000,
+        env: {},
+      }),
+    ).rejects.toThrow(/invocation envelope/i);
+  });
+
+  it('keeps the owner-approved 16,384 base ceiling invariant — raising it is refused even with the lens envelope present', async () => {
+    await expect(
+      runRealEvaluations({
+        budgetUsd: '0.10',
+        maxRequests: 16,
+        maxOutputTokens: 512,
+        maxEstimatedInputTokens: 16385,
+        webresearchMaxEstimatedInputTokens: 17500,
+        priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
+        timeoutMs: 300000,
+        env: {},
+      }),
+    ).rejects.toThrow(/invocation envelope/i);
+  });
+
   it('refuses a two-cent reservation after nine cents are consumed without fetching', async () => {
     const budget = new InvocationBudget({ budgetUsd: '0.10', maxRequests: 16 });
     budget.recordKnownCost('0.09');
