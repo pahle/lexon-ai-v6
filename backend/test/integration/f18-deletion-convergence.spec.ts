@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
@@ -8,6 +8,35 @@ import {
   TenantDatabase,
 } from '../../src/infrastructure/db/index.js';
 import { WorkflowsService } from '../../src/modules/workflows/workflows.service.js';
+import { DocumentsService } from '../../src/modules/documents/documents.service.js';
+import { DocumentRepository } from '../../src/modules/documents/document.repository.js';
+import { FolderDeleteService } from '../../src/modules/documents/folder-delete.service.js';
+
+async function seedDocument(
+  pools: ReturnType<typeof createPlatformPools>,
+  scenario: Awaited<ReturnType<typeof createProjectScenario>>,
+) {
+  const documentId = randomUUID();
+  const versionId = randomUUID();
+  await pools.migrator.query(
+    `INSERT INTO app.documents (org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+     VALUES ($1,$2,$3,$4,'held.pdf',1)`,
+    [scenario.orgId, documentId, scenario.projectId, scenario.users.owner],
+  );
+  await pools.migrator.query(
+    `INSERT INTO app.document_versions
+       (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,object_key,status,created_by_user_id)
+     VALUES ($1,$2,$3,1,'held.pdf','application/pdf',128,decode($4,'hex'),'org/held/v1.pdf','ready',$5)`,
+    [
+      scenario.orgId,
+      versionId,
+      documentId,
+      createHash('sha256').update('x').digest('hex'),
+      scenario.users.owner,
+    ],
+  );
+  return { documentId, versionId };
+}
 
 test('chat deletion admission writes exactly one schemaVersion-2 ledger row while preserving grace work', async ({
   services,
@@ -96,6 +125,80 @@ test('workflow deletion writes a schemaVersion-2 ledger row and lifecycle work a
       cause: 'workflow_delete',
       work_count: 1,
       ledger_count: 1,
+    });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('single document delete uses lifecycle admission while preserving the existing response path', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    const service = new DocumentsService(
+      database,
+      new DocumentRepository(),
+      undefined as never,
+      undefined as never,
+    );
+    await service.delete(
+      { orgId: scenario.orgId, userId: scenario.users.owner, role: 'owner' },
+      scenario.projectId,
+      documentId,
+    );
+    const rows = await pools.migrator.query(
+      `SELECT status,basis,
+        (SELECT count(*)::int FROM ops.deletion_ledger WHERE resource_id=$1) AS ledger_count
+       FROM app.lifecycle_deletion_work WHERE resource_id=$1`,
+      [documentId],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]).toMatchObject({
+      status: 'running',
+      basis: 'document_delete',
+      ledger_count: 1,
+    });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('bulk document delete uses the same lifecycle admission lane per item', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    const result = await new FolderDeleteService(database).deleteDocuments(
+      { orgId: scenario.orgId, userId: scenario.users.owner, role: 'owner' },
+      { kind: 'project', projectId: scenario.projectId },
+      [documentId],
+    );
+    expect(result.succeeded).toEqual([documentId]);
+    const rows = await pools.migrator.query(
+      `SELECT basis,status FROM app.lifecycle_deletion_work WHERE resource_id=$1`,
+      [documentId],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]).toMatchObject({
+      basis: 'document_delete',
+      status: 'running',
     });
   } finally {
     await database.close().catch(() => undefined);

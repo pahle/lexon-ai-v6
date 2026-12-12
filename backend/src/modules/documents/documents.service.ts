@@ -17,6 +17,7 @@ import {
 } from './document.repository.js';
 import { AuditService } from '../audit/index.js';
 import {
+  admitLifecycleDeletion,
   OutboxRepository,
   documentCleanupJobId,
   documentOcrRetryJobId,
@@ -981,6 +982,12 @@ export class DocumentsService {
           access.access === 'owner' ||
           (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
         if (!mayDelete) throw forbidden();
+        await admitLifecycleDeletion(tx, {
+          resourceType: 'document',
+          resourceId: documentId,
+          basis: 'document_delete',
+          idempotencyKey: `document_delete:document:${documentId}`,
+        });
         let composed: 'deleted' | 'not_found' | 'forbidden';
         try {
           composed = await this.documents.composeDelete(tx, { documentId });
