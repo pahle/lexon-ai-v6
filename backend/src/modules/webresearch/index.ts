@@ -5,6 +5,9 @@ export { createWebResearchTools } from './web-tools.js';
 export { configureWebresearch, webresearchDeps } from './module-wiring.js';
 export { TavilySearchProvider } from './tavily-provider.js';
 export { createWebresearchAvailability } from './feature-availability.js';
+export { FeatureSettingsRepository } from './feature-settings.repository.js';
+export { FeatureSettingsService } from './feature-settings.service.js';
+export { FeatureSettingsController } from './feature-settings.controller.js';
 export type {
   SearchProvider,
   SearchProviderOutcome,

@@ -645,6 +645,13 @@
       "when": 1793808000091,
       "tag": "0091_message_web_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1793808000092,
+      "tag": "0092_user_feature_settings",
+      "breakpoints": true
     }
   ]
 }

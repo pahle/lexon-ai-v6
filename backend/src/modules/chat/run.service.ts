@@ -185,10 +185,14 @@ export class RunService {
       }
       const available =
         this.featureAvailability !== null &&
-        (await this.featureAvailability.isAvailableForUser(capability, {
-          userId: actor.userId,
-          orgId: actor.orgId,
-        }));
+        (await this.featureAvailability.isAvailableForUser(
+          capability,
+          {
+            userId: actor.userId,
+            orgId: actor.orgId,
+          },
+          tx,
+        ));
       if (available) effectiveCapabilities.push(capability);
     }
     // F11 envelope ruling (owner, option b): compose the chat instructions

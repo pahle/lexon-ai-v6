@@ -951,12 +951,48 @@ export async function revertWorkflowsAudit0090ForUpgradeTest(
   }
 }
 
+export async function revertUserFeatureSettings0092ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0092 is the chain head — nothing newer exists to rewind first. The
+  // table carries no foreign keys; its RLS policies drop with the table.
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const migration = journal.entries.find(
+      (entry) => entry.tag === '0092_user_feature_settings',
+    );
+    if (!migration) throw new Error('Migration 0092 journal entry missing');
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.user_feature_settings');
+    const removed = await client.query(
+      'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+      [migration.when],
+    );
+    if ((removed.rowCount ?? 0) !== 1)
+      throw new Error('Expected to remove the 0092 migration journal row');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
 export async function revertMessageWebActivity0091ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0091 is the chain head — nothing newer exists to rewind first. The
+  // 0092 is newer — rewind the feature settings first so replay re-applies
+  // the web-activity receipts before the per-user settings table. The
   // receipts table references app.chat_messages(org_id,id), so this rewind
   // must complete before the 0084 revert can drop that unique constraint.
+  await revertUserFeatureSettings0092ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

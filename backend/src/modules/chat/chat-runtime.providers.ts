@@ -30,6 +30,7 @@ import {
   configureWebresearch,
   TavilySearchProvider,
   createWebresearchAvailability,
+  FeatureSettingsRepository,
 } from '../webresearch/index.js';
 import { ChatService } from './chat.service.js';
 import { ChatSearchService } from './chat-search.service.js';
@@ -163,8 +164,13 @@ export function chatRunServiceProvider(
             ? null
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
       });
+      const featureSettings = new FeatureSettingsRepository();
       service.featureAvailability = createWebresearchAvailability({
         deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
+        userFeatureEnabled: async (_userId, feature, tx) => {
+          if (tx === undefined) return false;
+          return (await featureSettings.enabled(tx, feature)) === true;
+        },
       });
       return service;
     },
