@@ -216,6 +216,136 @@ export function chatTree(state: string): ChatDetail {
       updatedAt: timestamp,
     });
   }
+  // F11 r25 web research states: the canonical tree carries webActivity rows
+  // in the exact wire shape (spec S8), and the hydration mapping renders the
+  // pills — the same path a reload takes, so the capture is truthful.
+  const webSearchBase = {
+    operationId: '00000000-0000-4000-8000-000000000106',
+    v: 1 as const,
+    query: 'uu pdp pasal 26 sanksi',
+  };
+  const webResults = [
+    {
+      url: 'https://peraturan.go.id/uu-27-2022',
+      title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
+    },
+    {
+      url: 'https://peraturan.bpk.go.id/uu-27-2022',
+      title: 'UU 27/2022 — teks sebagaimana diundangkan',
+    },
+  ];
+  const webReadBase = {
+    operationId: '00000000-0000-4000-8000-000000000107',
+    v: 1 as const,
+    url: 'https://peraturan.go.id/uu-27-2022',
+  };
+  const webAnswer =
+    'Pasal 26 UU PDP mengatur sanksi administratif bertingkat — teguran tertulis, penghentian sementara pemrosesan data pribadi, penghapusan data, dan denda administratif.';
+  const webUser =
+    'Apa sanksi yang diatur Pasal 26 UU PDP? Jawab dengan sumber resmi.';
+  const webStates: Record<
+    string,
+    {
+      status: string;
+      activity: ReadonlyArray<Record<string, unknown>>;
+      text: string;
+    }
+  > = {
+    'web-search-running': {
+      status: 'running',
+      activity: [
+        { ...webSearchBase, state: 'started', results: [], errorKind: null },
+      ],
+      text: '',
+    },
+    'web-search-activity': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+      ],
+      text: webAnswer,
+    },
+    'web-search-expanded': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+      ],
+      text: webAnswer,
+    },
+    'web-search-error': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'error',
+          results: [],
+          errorKind: 'provider_down',
+        },
+      ],
+      text: 'Pencarian web tidak tersedia saat ini, jadi saya menjawab dari pengetahuan yang ada — tanpa verifikasi sumber terkini.',
+    },
+    'web-page-reading': {
+      status: 'running',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+        { ...webReadBase, state: 'started', finalUrl: null, errorKind: null },
+      ],
+      text: '',
+    },
+    'web-page-read': {
+      status: 'completed',
+      activity: [
+        {
+          ...webSearchBase,
+          state: 'done',
+          results: webResults,
+          errorKind: null,
+        },
+        {
+          ...webReadBase,
+          state: 'done',
+          finalUrl: 'https://peraturan.go.id/uu-27-2022/idhh-pdp.html',
+          errorKind: null,
+        },
+      ],
+      text: `${webAnswer} Teks lengkapnya sudah saya baca dari sumber resminya.`,
+    },
+  };
+  const webSpec = webStates[state];
+  if (webSpec) {
+    return ChatDetailSchema.parse({
+      id: chatId,
+      title: 'Sanksi UU PDP Pasal 26',
+      messages: [
+        { ...userMessage(), text: webUser },
+        {
+          ...assistantMessage('answer-complete'),
+          text: webSpec.text,
+          status: webSpec.status,
+          webActivity: [...webSpec.activity],
+        },
+      ],
+      viewedLeafId: assistantMessageId,
+      access: 'owner',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
   return ChatDetailSchema.parse({
     id: chatId,
     title: fileNames.newChat,
