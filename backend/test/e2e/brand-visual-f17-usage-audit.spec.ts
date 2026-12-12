@@ -474,6 +474,9 @@ test('F17 quota warning and blocked chat states', async ({
       await usageProbe;
       const composer = page.getByLabel('Message input');
       await expect(composer).toBeVisible();
+      await page.waitForSelector(
+        'html[data-lexon-quota-listener-ready="true"]',
+      );
       if (state === 'warning') {
         await page.evaluate(() => {
           window.dispatchEvent(
