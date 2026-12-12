@@ -174,7 +174,7 @@ export function UsageSettings({
               placeholder="1000"
               aria-label="Monthly credit limit"
               aria-invalid={Boolean(formError)}
-              className="w-28 shrink-0 text-right sm:w-36"
+              className="w-36 shrink-0 text-right"
             />
           </div>
           <div className="mt-4 flex items-start justify-between gap-3 border-t pt-4">
