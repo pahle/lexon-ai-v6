@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import {
   bindPool,
   beginSession,
@@ -35,8 +35,10 @@ function isTransactionTimeoutError(error: unknown): boolean {
 
 export class TenantDatabase {
   readonly #pool: Pool;
+  readonly #options: DatabaseOptions;
 
   constructor(options: DatabaseOptions) {
+    this.#options = options;
     this.#pool = new Pool({
       connectionString: options.appUrl,
       max: options.poolMax,
@@ -46,6 +48,63 @@ export class TenantDatabase {
     // An idle-connection failure is reflected by the next bounded health query.
     this.#pool.on('error', () => undefined);
     bindPool(this, this.#pool);
+  }
+
+  /** Runs callback while holding a PostgreSQL session advisory lock on a
+   * dedicated connection. `null` means another database session holds the
+   * lock. The dedicated connection avoids consuming the tenant pool while
+   * callback transactions use it. */
+  async withAdvisoryLock<T>(
+    key: string,
+    fn: () => Promise<T>,
+  ): Promise<T | null> {
+    if (!/^[a-z][a-z0-9._:-]{0,127}$/.test(key))
+      throw new Error('Invalid advisory lock key');
+    const client = new Client({
+      connectionString: this.#options.appUrl,
+      statement_timeout: this.#options.statementTimeoutMs,
+      connectionTimeoutMillis: 5000,
+    });
+    let locked = false;
+    let value: T | null = null;
+    let operationError: unknown;
+    let unlockError: unknown;
+    let endError: unknown;
+    try {
+      await client.connect();
+      const lockResult = await client.query<{ locked: boolean }>(
+        'SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked',
+        [key],
+      );
+      locked = lockResult.rows[0]?.locked === true;
+      if (locked) {
+        try {
+          value = await fn();
+        } catch (error) {
+          operationError = error;
+        }
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1,0))',
+            [key],
+          );
+        } catch (error) {
+          unlockError = error;
+        }
+      }
+    } catch (error) {
+      operationError ??= error;
+    } finally {
+      try {
+        await client.end();
+      } catch (error) {
+        endError = error;
+      }
+    }
+    if (unlockError) throw unlockError;
+    if (endError) throw endError;
+    if (operationError) throw operationError;
+    return locked ? value : null;
   }
 
   async withTenant<T>(

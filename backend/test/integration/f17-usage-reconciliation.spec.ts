@@ -89,7 +89,7 @@ test('F17 concurrent reconciliation sweeps claim each generation once and backfi
       scanned: 0,
       backfilled: 0,
       failed: 0,
-      skipped: 0,
+      skipped: 1,
     });
     releaseFirst();
     await expect(firstPromise).resolves.toEqual({
@@ -176,6 +176,70 @@ test('F17 reconciliation failure is bounded, audited to the system lane, and ret
       [orgId],
     );
     expect(audit.rows[0]).toEqual({ actor_user_id: null, outcome: 'failure' });
+  } finally {
+    await db.close();
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 reconciliation audit counts are tenant-correct when one sweep spans organizations', async ({
+  services,
+}) => {
+  const migrator = await openBackendClient(services.migratorUrl);
+  const db = database(services);
+  try {
+    const firstOrg = randomUUID();
+    const secondOrg = randomUUID();
+    await seedUsage(migrator, {
+      orgId: firstOrg,
+      userId: randomUUID(),
+      attemptId: randomUUID(),
+      generationId: 'gen-org-one',
+    });
+    await seedUsage(migrator, {
+      orgId: secondOrg,
+      userId: randomUUID(),
+      attemptId: randomUUID(),
+      generationId: 'gen-org-two',
+    });
+    const fetchMetadata = vi.fn(async () => metadata('0.0100'));
+    const service = new UsageReconciliationService(db, {
+      fetchMetadata,
+    } as unknown as OpenRouterGenerationClient);
+    await expect(service.sweep()).resolves.toEqual({
+      scanned: 2,
+      backfilled: 2,
+      failed: 0,
+      skipped: 0,
+    });
+    const audit = await migrator.query<{
+      org_id: string;
+      metadata: {
+        sweepId: string;
+        scanned: number;
+        backfilled: number;
+        failed: number;
+        skipped: number;
+      };
+    }>(
+      `SELECT org_id,metadata FROM ops.audit_events
+       WHERE type='usage.reconciliation_completed.v1' AND org_id = ANY($1::uuid[])
+       ORDER BY org_id`,
+      [[firstOrg, secondOrg].sort()],
+    );
+    expect(audit.rows).toHaveLength(2);
+    expect(audit.rows.map((row) => row.org_id).sort()).toEqual(
+      [firstOrg, secondOrg].sort(),
+    );
+    for (const row of audit.rows) {
+      expect(row.metadata).toMatchObject({
+        scanned: 1,
+        backfilled: 1,
+        failed: 0,
+        skipped: 0,
+      });
+    }
+    expect(new Set(audit.rows.map((row) => row.metadata.sweepId)).size).toBe(1);
   } finally {
     await db.close();
     await migrator.end().catch(() => undefined);
