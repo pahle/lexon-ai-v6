@@ -132,7 +132,7 @@ test('migration 0106 enforces warning, deletion-work, and personal-export invari
          VALUES ($1,$2,$3,'document',$4,'secret title')`,
         [orgId, randomUUID(), batchId, randomUUID()],
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '42703' });
     const workId = randomUUID();
     await pools.migrator.query(
       `INSERT INTO app.lifecycle_deletion_work
