@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type * as contracts from '@lexon/contracts';
+import { DecimalCreditsSchema } from '@lexon/contracts';
 import { usageAuditApi } from '@/lib/usage-audit-api';
 import { emitQuotaBlocked, emitQuotaCleared } from '@/lib/quota-events';
 import { Button } from '../ui/button';
@@ -11,6 +12,7 @@ export function UsageSettings() {
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const load = () => {
     setError(null);
     usageAuditApi.usage().then(
@@ -28,6 +30,21 @@ export function UsageSettings() {
     return <State title="Loading usage" body="Reading exact monthly usage…" />;
   const unlimited = summary.monthlyCreditLimit === null;
   const ratio = summary.ratioBasisPoints ?? 0;
+  const saveLimit = async (value: string | null) => {
+    setBusy(true);
+    setFormError(null);
+    try {
+      const next = await usageAuditApi.setLimit(value);
+      setSummary(next);
+      setLimit(next.monthlyCreditLimit ?? '');
+      if ((next.ratioBasisPoints ?? 0) >= 10000) emitQuotaBlocked();
+      else emitQuotaCleared();
+    } catch {
+      setFormError('The usage limit could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header>
@@ -90,19 +107,15 @@ export function UsageSettings() {
           className="rounded-lg border p-5"
           onSubmit={async (event) => {
             event.preventDefault();
-            setBusy(true);
-            try {
-              const next = await usageAuditApi.setLimit(
-                limit.trim() === '' ? null : limit.trim(),
-              );
-              setSummary(next);
-              if ((next.ratioBasisPoints ?? 0) >= 10000) emitQuotaBlocked();
-              else emitQuotaCleared();
-            } catch {
-              setError('The usage limit could not be saved.');
-            } finally {
-              setBusy(false);
+            const value = limit.trim();
+            if (
+              value !== '' &&
+              !DecimalCreditsSchema.safeParse(value).success
+            ) {
+              setFormError('Enter a non-negative decimal credit limit.');
+              return;
             }
+            await saveLimit(value === '' ? null : value);
           }}
         >
           <h3 className="font-medium">Monthly credit budget</h3>
@@ -110,16 +123,45 @@ export function UsageSettings() {
             Changes apply to new run admissions immediately and are audited.
             Runs already in progress always finish.
           </p>
-          <div className="mt-4 flex gap-2">
+          {formError ? (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {formError}
+            </p>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Input
               inputMode="decimal"
               value={limit}
-              onChange={(event) => setLimit(event.target.value)}
+              onChange={(event) => {
+                setLimit(event.target.value);
+                setFormError(null);
+              }}
               placeholder="Leave empty for unlimited"
               aria-label="Monthly credit limit"
+              aria-invalid={Boolean(formError)}
             />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || unlimited}
+              onClick={() => void saveLimit(null)}
+            >
+              Clear limit
+            </Button>
+            <span className="flex-1" />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setLimit(summary.monthlyCreditLimit ?? '');
+                setFormError(null);
+              }}
+            >
+              Cancel
+            </Button>
             <Button disabled={busy} type="submit">
-              Save
+              Save budget
             </Button>
           </div>
         </form>

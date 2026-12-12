@@ -140,16 +140,29 @@ function SkeletonRows() {
     </div>
   );
 }
+function actorInitials(label: string) {
+  return label
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+}
+function shortId(id: string | null) {
+  return id ? `${id.slice(0, 4)}…${id.slice(-2)}` : 'System';
+}
 function Rows({
   state,
   empty,
   onLoadMore,
   onRetry,
+  actorLabel = shortId,
 }: {
   state: RowsState;
   empty: string;
   onLoadMore: () => void;
   onRetry: () => void;
+  actorLabel?: (actorUserId: string | null) => string;
 }) {
   if (state.loading) return <SkeletonRows />;
   if (state.error && !state.items.length)
@@ -180,6 +193,7 @@ function Rows({
               <th className="px-3 py-2">Event</th>
               <th className="px-3 py-2">Outcome</th>
               <th className="px-3 py-2">Metadata</th>
+              <th className="px-3 py-2">Actor</th>
             </tr>
           </thead>
           <tbody>
@@ -192,6 +206,14 @@ function Rows({
                 <td className="px-3 py-2">{row.outcome}</td>
                 <td className="px-3 py-2">
                   <Metadata value={row.metadata} />
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-medium">
+                      {actorInitials(actorLabel(row.actorUserId)) || 'SY'}
+                    </span>
+                    <span>{actorLabel(row.actorUserId)}</span>
+                  </span>
                 </td>
               </tr>
             ))}
@@ -450,6 +472,24 @@ export function OrganizationAuditSettings({
   const [actorText, setActorText] = useState('');
   const [actorUserId, setActorUserId] = useState<string | null>(null);
   const [actorOptions, setActorOptions] = useState<contracts.AuditActor[]>([]);
+  const [actorDirectory, setActorDirectory] = useState<
+    ReadonlyMap<string, string>
+  >(new Map());
+  useEffect(() => {
+    let active = true;
+    usageAuditApi.actors(organizationId, '').then(
+      (page) => {
+        if (active)
+          setActorDirectory(
+            new Map(page.items.map((actor) => [actor.userId, actor.name])),
+          );
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
   useEffect(() => {
     const q = actorText.trim();
     if (!q || actorUserId) {
@@ -547,6 +587,9 @@ export function OrganizationAuditSettings({
         empty="No organization audit events match these filters."
         onLoadMore={() => void events.loadMore()}
         onRetry={events.retry}
+        actorLabel={(id) =>
+          id ? (actorDirectory.get(id) ?? shortId(id)) : 'System'
+        }
       />
       <ExportPanel scope="organization" filters={exportValues} />
     </div>

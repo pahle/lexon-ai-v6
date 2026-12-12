@@ -202,6 +202,45 @@ describe('F17 settings audit surfaces', () => {
     await view.unmount();
   });
 
+  it('shows organization actor names on audit rows', async () => {
+    api.organizationAudit.mockResolvedValue(
+      page(
+        [
+          row(
+            '00000000-0000-4000-8000-000000000301',
+            'document.viewed.v1',
+            secondActorId,
+          ),
+        ],
+        null,
+      ),
+    );
+    api.actors.mockResolvedValue(
+      page(
+        [
+          {
+            userId: secondActorId,
+            name: 'Dewi Lestari',
+            email: 'dewi@example.test',
+          },
+        ],
+        null,
+      ),
+    );
+    api.exports.mockResolvedValue(page([], null));
+    const view = await render(
+      <OrganizationAuditSettings organizationId={orgId} />,
+    );
+    await settleUntil(() =>
+      Boolean(view.container.textContent?.includes('document.viewed.v1')),
+    );
+    await settleUntil(() =>
+      Boolean(view.container.textContent?.includes('Dewi Lestari')),
+    );
+    expect(api.actors).toHaveBeenCalledWith(orgId, '');
+    await view.unmount();
+  });
+
   it('searches organization actors, selects one, and applies the actor filter', async () => {
     api.organizationAudit.mockResolvedValue(
       page(
@@ -280,6 +319,53 @@ describe('F17 usage settings surface', () => {
     });
     await settle();
     expect(api.setLimit).toHaveBeenCalledWith('20');
+    await view.unmount();
+  });
+
+  it('validates the decimal budget client-side before calling the API', async () => {
+    api.usage.mockResolvedValue(usageSummary());
+    const view = await render(<UsageSettings />);
+    await settleUntil(() =>
+      Boolean(view.container.textContent?.includes('8.000000')),
+    );
+    await inputValue(
+      view.container.querySelector('input[aria-label="Monthly credit limit"]')!,
+      'abc',
+    );
+    await act(async () => {
+      view.container
+        .querySelector('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    await settle();
+    expect(api.setLimit).not.toHaveBeenCalled();
+    expect(view.container.textContent).toContain(
+      'Enter a non-negative decimal credit limit.',
+    );
+    await view.unmount();
+  });
+
+  it('offers the approved explicit clear-limit action', async () => {
+    api.usage.mockResolvedValue(usageSummary());
+    api.setLimit.mockResolvedValue(
+      usageSummary({
+        monthlyCreditLimit: null,
+        ratioBasisPoints: null,
+        thresholdState: 'unlimited',
+      }),
+    );
+    const view = await render(<UsageSettings />);
+    await settleUntil(() =>
+      Boolean(view.container.textContent?.includes('8.000000')),
+    );
+    const clear = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Clear limit',
+    );
+    expect(clear).toBeTruthy();
+    await click(clear!);
+    expect(api.setLimit).toHaveBeenCalledWith(null);
     await view.unmount();
   });
 
