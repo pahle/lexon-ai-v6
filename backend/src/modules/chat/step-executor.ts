@@ -1026,6 +1026,12 @@ export class StepExecutor {
               prompt: run.inputText,
               documentVersionIds: documentVersionInputs(run.resolvedConfig),
               workflowId: workflowInput(run.resolvedConfig),
+              // The snapshot profile's instructions are already composed for
+              // this run's effective capabilities (owner envelope ruling) —
+              // context providers that size history against the instruction
+              // cost must measure with the same text the assembly will use,
+              // or capability-less runs lose history budget they actually have.
+              instructions: profile.instructions,
             }),
             budget,
           });
