@@ -326,7 +326,7 @@ describe('F17 settings audit surfaces', () => {
         null,
       ),
     );
-    api.actors.mockResolvedValue(
+    api.actors.mockResolvedValueOnce(page([], null)).mockResolvedValue(
       page(
         [
           {

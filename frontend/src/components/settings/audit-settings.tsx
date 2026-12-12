@@ -614,7 +614,13 @@ export function OrganizationAuditSettings({
     const timer = setTimeout(() => {
       usageAuditApi.actors(organizationId, q).then(
         (page) => {
-          if (active) setActorOptions(page.items);
+          if (!active) return;
+          setActorOptions(page.items);
+          setActorDirectory((current) => {
+            const next = new Map(current);
+            for (const actor of page.items) next.set(actor.userId, actor);
+            return next;
+          });
         },
         () => {
           if (active) setActorOptions([]);
