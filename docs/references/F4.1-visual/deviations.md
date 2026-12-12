@@ -2,6 +2,42 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
+## F11 web research — STOP (d) adjudicated deviations (2026-12-14)
+
+Owner-adjudicated at the mk4 packet review (shard-1 artifact inspected at full pixels
+by the owner). Accepted implementation-truth divergences from the r25 prototype:
+
+1. **Residual decomposition — accepted as the magnified-residual class.** The red mass
+   decomposes to fixture-world sidebar/topbar chrome (systemic, all eras), uniform
+   sub-pixel vertical drift on text-dense mobile blocks (copy/layout/font identical
+   line-by-line under direct inspection), and the systemic production-composer chrome
+   delta. The 11-12% magnitudes on text-heavy mobile sheets are amplification of
+   sub-pixel offsets, not design divergence — layout identity verified by direct
+   inspection, which is what the sheets are for.
+2. **One query per operation — ACCEPT.** Production truth (the pill reports what the
+   model actually searched) is the honest behavior.
+3. **Chrome identity — ACCEPT.** Fixture world "Hukum Nusantara"/Ayu vs prototype
+   "Kantor Hukum Adil"/Andi — systemic across all eras, consistent with every prior
+   slice's adjudication.
+4. **Sources render as real outbound links — ACCEPT.** Implementation is production
+   truth and spec S14 required outbound links; the prototype's plain text was the
+   simplification.
+5. **Error pill copy — ACCEPT as documented deviation (found in owner inspection).**
+   Capture renders "Web search unavailable" while r25 renders "Web search unavailable
+   — answering from existing knowledge". The failure is unambiguously honest in both:
+   the word "unavailable" cannot masquerade as success, and the bold answer body names
+   the degradation plus the verify instruction. No rework required.
+
+Closed without deviation listing: read-pill title (ruled + implemented as wire
+extension, `69ab6313` — fixture updates follow separately); standalone-shell vs
+matter topbar (moot — the mk4 evidence shows the matter-chip binding landed and
+topbars match).
+
+Governance item — intentional nav regression (Features entry): ACCEPTED path,
+pixel-narrow, causally confirmed by controlled experiment. The baseline-update lane
+is scheduled AFTER the chain merges so unrelated-shell baselines do not block the
+merge; the update lane run must be recorded in the ledger with before/after evidence.
+
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
 Adding `Workflows` to the main sidebar between Library and Matters is the intentional

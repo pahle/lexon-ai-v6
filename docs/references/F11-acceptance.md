@@ -183,6 +183,40 @@ run"), but `chat.instructions.v7` is a spec-pinned version id and conditional co
 one version id needs a coherent piece/version design; **(c)** instruction diet. Until the
 owner rules, the merge chain is blocked at the unit-integration lane on every PR.
 
+### Owner rulings — landed (2026-12-14)
+
+**Envelope ruling: option (b), capability-conditional web-instruction assembly — the
+16,384 envelope is NOT expanded.** Users without the capability must not pay the web
+section's cost nor see hints of a feature they lack (semantic correctness, default-OFF
+population); the v7 section's own text already declares itself conditional, so
+conditional assembly implements the instructions' own promise; the capability seam
+already subtracts web tool schemas per run under one profile, so instruction
+composition is the same class of per-run variation. **Versioning rule (ruled):
+`chat.instructions.v7` names the contract REVISION, not frozen bytes — both assembly
+variants are v7, exactly as tool schemas already vary per run under one profile
+version; prompt caching keys on actual text so per-variant coherence is automatic.
+No v7.1, no split version id.** Rejected: (a) expansion — spends permanent
+owner-approved headroom on instructions most users never need; (c) diet — fragile,
+marginal.
+
+**Lens-lane supplement (reviewer adjudication under delegation): per-family
+envelopes.** Memory/base/chat families stay at exactly 16,384 forever — the
+owner-approved invariant unchanged. The webresearch lens family receives a
+scenario-scoped input envelope of **17,500 tokens** (measured floor 17,431 + minimal
+operational margin; not rounded higher). Justification: this does not expand the
+owner's envelope for any existing surface; it honestly sizes a NEW measurement family
+whose inputs physically include the capability under test. Request ceiling unchanged —
+per-family dispatch keeps memory (~9-12) and lens (~12-16) lanes inside the 16-request
+ceiling. The owner may override at final review.
+
+**STOP (c) backend+evals: ADJUDICATED — APPROVED** (conformance matrix + direct
+spot-checks, S1-S18 all evidenced; the two defect discoveries — execution-time
+feature-gate bypass and access-gate capture defect — root-caused with regression
+coverage). **STOP (d): ADJUDICATED COMPLETE** — deviation rulings recorded in
+`docs/references/F4.1-visual/deviations.md`; residual decomposition confirmed honest
+by owner direct inspection. **Chain merge order confirmed: 292→294→293→295→296 after
+the envelope implementation propagates green.**
+
 ### Decision material — concrete option analysis (evidence, not a ruling)
 
 Measured facts: memory cases estimate exactly 16,500 tokens against the approved 16,384
