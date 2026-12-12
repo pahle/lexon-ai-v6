@@ -167,7 +167,7 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
     await writeFile(
       join(scratch, '.relay', 'credentials.json'),
       generated.stdout.trim(),
-      { mode: 0o600 },
+      { mode: 0o644 },
     );
     const upstreamUrl = `http://host.docker.internal:${upstreamPort}`;
     await copyFile(
@@ -184,7 +184,7 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
       '--add-host',
       'host.docker.internal:host-gateway',
       '-p',
-      '127.0.0.1::3000',
+      '127.0.0.1:0:3000',
       '-e',
       `SENTRY_UPSTREAM_URL=${upstreamUrl}`,
       '-v',
