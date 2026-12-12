@@ -791,15 +791,124 @@ export const deletionLedger = ops.table(
   {
     orgId: uuid('org_id').notNull(),
     id: uuid().notNull(),
-    documentId: uuid('document_id').notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    resourceType: text('resource_type').notNull().default('document'),
+    resourceId: uuid('resource_id').notNull(),
+    documentId: uuid('document_id'),
     documentVersionIds: jsonb('document_version_ids').notNull(),
     objectKeys: jsonb('object_keys').notNull(),
+    streamKeys: jsonb('stream_keys').notNull(),
+    cacheKeys: jsonb('cache_keys').notNull(),
     actorUserId: uuid('actor_user_id').notNull(),
     cause: text().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.orgId, table.id] })],
 );
+
+export const organizationRetentionPolicies = app.table(
+  'organization_retention_policies',
+  {
+    orgId: uuid('org_id').primaryKey(),
+    conversationsRetentionDays: integer('conversations_retention_days'),
+    documentsRetentionDays: integer('documents_retention_days'),
+    aiResultsRetentionDays: integer('ai_results_retention_days'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    updatedByUserId: uuid('updated_by_user_id'),
+  },
+);
+
+export const legalHolds = app.table(
+  'legal_holds',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    resourceType: text('resource_type').notNull(),
+    resourceId: uuid('resource_id').notNull(),
+    setByUserId: uuid('set_by_user_id').notNull(),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull(),
+    liftedByUserId: uuid('lifted_by_user_id'),
+    liftedAt: timestamp('lifted_at', { withTimezone: true }),
+    basisNote: text('basis_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.id] })],
+);
+
+export const retentionWarningBatches = app.table(
+  'retention_warning_batches',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    status: text().notNull(),
+    warnedAt: timestamp('warned_at', { withTimezone: true }).notNull(),
+    deleteAfter: timestamp('delete_after', { withTimezone: true }).notNull(),
+    executedAt: timestamp('executed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    itemCount: integer('item_count').notNull(),
+    heldCount: integer('held_count').notNull(),
+    failedCount: integer('failed_count').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.id] })],
+);
+
+export const retentionWarningItems = app.table(
+  'retention_warning_items',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    batchId: uuid('batch_id').notNull(),
+    resourceType: text('resource_type').notNull(),
+    resourceId: uuid('resource_id').notNull(),
+    status: text().notNull(),
+    deleteAfter: timestamp('delete_after', { withTimezone: true }).notNull(),
+    heldLegalHoldId: uuid('held_legal_hold_id'),
+    failureCode: text('failure_code'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.id] })],
+);
+
+export const lifecycleDeletionWork = app.table(
+  'lifecycle_deletion_work',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    resourceType: text('resource_type').notNull(),
+    resourceId: uuid('resource_id').notNull(),
+    basis: text().notNull(),
+    actorUserId: uuid('actor_user_id'),
+    idempotencyKey: text('idempotency_key').notNull(),
+    status: text().notNull(),
+    objectKeys: jsonb('object_keys').notNull(),
+    streamKeys: jsonb('stream_keys').notNull(),
+    cacheKeys: jsonb('cache_keys').notNull(),
+    errorCode: text('error_code'),
+    attempts: integer().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.id] })],
+);
+
+export const personalExportJobs = app.table('personal_export_jobs', {
+  id: uuid().primaryKey(),
+  userId: uuid('user_id').notNull(),
+  storageOrgId: uuid('storage_org_id').notNull(),
+  status: text().notNull(),
+  objectKey: text('object_key'),
+  fileCount: integer('file_count'),
+  byteCount: integer('byte_count'),
+  errorCode: text('error_code'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+});
 
 export const folders = app.table(
   'folders',

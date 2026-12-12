@@ -673,6 +673,13 @@
       "when": 1793808000105,
       "tag": "0105_f17_audit_taxonomy",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1793808000106,
+      "tag": "0106_lifecycle_deletion",
+      "breakpoints": true
     }
   ]
 }
