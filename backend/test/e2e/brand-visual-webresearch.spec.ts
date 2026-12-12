@@ -22,9 +22,21 @@ test('web research pill states and settings features captures', async ({
   // The search captures open the fixture thread in each state. The expanded
   // variant clicks the pill open after the done state settles — the detail
   // region carries the sources as outbound links.
+  // In-flight states drive the real live-run render path: capture_state
+  // selects the scripted snapshot stream (started/done data frames — the
+  // same frames production publishes), so the pill shimmer is production
+  // truth. Settled states hydrate webActivity from the canonical tree.
   const openWebState =
     (state: string, ready: ReturnType<Page['getByText']>) => async () => {
-      await openThread(page, env, state, ready);
+      const streaming =
+        state === 'web-search-running' || state === 'web-page-reading';
+      await openThread(
+        page,
+        env,
+        state,
+        ready,
+        streaming ? `?capture_state=${state}` : '',
+      );
       await calm(page);
     };
   await captureBrandViews(page, 'chat-web-search-running', {

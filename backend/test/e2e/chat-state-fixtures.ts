@@ -253,9 +253,7 @@ export function chatTree(state: string): ChatDetail {
   > = {
     'web-search-running': {
       status: 'running',
-      activity: [
-        { ...webSearchBase, state: 'started', results: [], errorKind: null },
-      ],
+      activity: [],
       text: '',
     },
     'web-search-activity': {
@@ -296,15 +294,7 @@ export function chatTree(state: string): ChatDetail {
     },
     'web-page-reading': {
       status: 'running',
-      activity: [
-        {
-          ...webSearchBase,
-          state: 'done',
-          results: webResults,
-          errorKind: null,
-        },
-        { ...webReadBase, state: 'started', finalUrl: null, errorKind: null },
-      ],
+      activity: [],
       text: '',
     },
     'web-page-read': {
@@ -1050,6 +1040,101 @@ export function activeRunFrames(state: string) {
   return frames;
 }
 
+// F11: the in-flight web research captures drive the real live-run render
+// path — the snapshot stream replays the same started/done data frames the
+// production emission publishes (S14), so the pill shimmer in the capture is
+// production truth, not a mock. The tree carries no webActivity for these
+// states because the started frame is transient in production too.
+export function webRunFrames(state: string) {
+  const searchStarted = {
+    operationId: '00000000-0000-4000-8000-000000000106',
+    v: 1 as const,
+    query: 'uu pdp pasal 26 sanksi',
+    results: [],
+    errorKind: null,
+    state: 'started' as const,
+  };
+  const searchDone = {
+    ...searchStarted,
+    state: 'done' as const,
+    results: [
+      {
+        url: 'https://peraturan.go.id/uu-27-2022',
+        title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
+      },
+      {
+        url: 'https://peraturan.bpk.go.id/uu-27-2022',
+        title: 'UU 27/2022 — teks sebagaimana diundangkan',
+      },
+    ],
+  };
+  const readStarted = {
+    operationId: '00000000-0000-4000-8000-000000000107',
+    v: 1 as const,
+    url: 'https://peraturan.go.id/uu-27-2022',
+    finalUrl: null,
+    errorKind: null,
+    state: 'started' as const,
+  };
+  const dataPart = (
+    partIndex: number,
+    partType: string,
+    id: string,
+    data: unknown,
+  ) => ({
+    type: 'snapshot-part',
+    version: 1,
+    partIndex,
+    chunkIndex: 0,
+    partType,
+    id,
+    data,
+    final: true,
+  });
+  const parts =
+    state === 'web-search-running'
+      ? [
+          dataPart(
+            0,
+            'data-web-search',
+            'chat-visual-web-search',
+            searchStarted,
+          ),
+        ]
+      : [
+          dataPart(0, 'data-web-search', 'chat-visual-web-search', searchDone),
+          dataPart(1, 'data-web-read', 'chat-visual-web-read', readStarted),
+        ];
+  const frames = [
+    {
+      type: 'snapshot-start',
+      version: 1,
+      reset: true,
+      snapshot: {
+        runId,
+        messageId: assistantMessageId,
+        attemptId: null,
+        generation: null,
+        revision: 0,
+        eventId: null,
+        status: 'running',
+        errorCode: null,
+        reasoningDurationMs: null,
+      },
+      partCount: parts.length,
+      operationCount: 0,
+    },
+    ...parts,
+    {
+      type: 'snapshot-end',
+      version: 1,
+      partCount: parts.length,
+      operationCount: 0,
+    },
+  ].map((frame) => ChatSnapshotFrameSchema.parse(frame));
+  return frames;
+}
+
 export function validateFixtures() {
   for (const state of [
     'thinking',
@@ -1079,6 +1164,8 @@ export function validateFixtures() {
   });
   activeRunFrames('thinking');
   activeRunFrames('streaming-answer');
+  for (const state of ['web-search-running', 'web-page-reading'])
+    webRunFrames(state);
   for (const state of [
     'tool-running',
     'question-single',
@@ -1160,6 +1247,8 @@ export async function installRunStreamFixture(page: Page) {
     'approval-pending': f5RunFrames('approval-pending'),
     'memory-approval-add': f5RunFrames('memory-approval-add'),
     'memory-approval-update': f5RunFrames('memory-approval-update'),
+    'web-search-running': webRunFrames('web-search-running'),
+    'web-page-reading': webRunFrames('web-page-reading'),
   };
   await page.addInitScript(
     ({
