@@ -246,6 +246,7 @@ async function setup(
     resourceIds?: readonly string[];
     captured?: ModelInput[];
     availability?: import('../../src/modules/chat/index.js').FeatureAvailability;
+    streamCapture?: import('@lexon/contracts').RunStreamEvent[];
   } = {},
 ) {
   const authorization = new RunAuthorizationService();
@@ -308,6 +309,23 @@ async function setup(
     attempts: new AttemptService(),
     registry,
     gateway,
+    // Minimal structural RunStreams double: captures transient publications so
+    // web started/completion frames are assertable without the full hub.
+    ...(options.streamCapture
+      ? {
+          streams: {
+            publishWithCursor: async (
+              _claim: unknown,
+              event: import('@lexon/contracts').RunStreamEvent,
+            ) => {
+              options.streamCapture!.push(event);
+              return { status: 'written' as const, generation: 1 };
+            },
+            publishCommitted: async () => 'written' as const,
+            recover: async () => 'written' as const,
+          } as never,
+        }
+      : {}),
   });
   if (options.availability)
     runService.featureAvailability = options.availability;
@@ -2044,6 +2062,7 @@ test('a completed web_search op persists web activity matching the wire schema',
     const webTools = createWebResearchTools({
       provider: provider as never,
     });
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
     const h = await setup(
       ai,
       [
@@ -2058,6 +2077,7 @@ test('a completed web_search op persists web activity matching the wire schema',
       {
         tools: webTools,
         availability: { isAvailableForUser: async () => true },
+        streamCapture: streamEvents,
         profile: {
           ...f5Profile,
           id: 'f5-tools-web-test-profile',
@@ -2122,6 +2142,19 @@ test('a completed web_search op persists web activity matching the wire schema',
       expect(wire.data.results.length).toBeGreaterThan(0);
       expect(wire.data.results[0]!.url).toContain('peraturan.go.id');
     }
+    // S14: the started frame streamed before execution — same operation id,
+    // state 'started', empty results — so the pill shimmers in flight and
+    // the completion frame updates it in place.
+    const startedFrame = streamEvents.find(
+      (event) =>
+        event.type === 'data-web-search' &&
+        (event as { data?: { state?: string } }).data?.state === 'started',
+    ) as
+      | { data?: { query?: string; results?: unknown[]; state?: string } }
+      | undefined;
+    expect(startedFrame).toBeDefined();
+    expect(startedFrame?.data?.query).toBe('uu pdp pasal 26 sanksi');
+    expect(startedFrame?.data?.results).toEqual([]);
   } finally {
     await ai.close();
   }
