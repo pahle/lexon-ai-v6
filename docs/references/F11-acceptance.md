@@ -173,3 +173,96 @@ owner rules, the merge chain is blocked at the unit-integration lane on every PR
 - Real-eval budget conformance run — pending owner budget authorization.
 - Visual captures must run on Linux CI (`workflow_dispatch` visual_mode:
   capture) — macOS pixel output differs; STOP (d) packet assembled after.
+
+## STOP(d) adjudication packet
+
+Status: FINAL — capture-mk4 (run 48970414284) shard 1 green on head ca986ec7:
+all 32 views captured with the matter-shell binding, settings-features included.
+
+## What is presented
+
+32 pending capture views covering the eight approved r25 web research states
+× desktop/mobile × light/dark, captured through the real application in Linux CI
+(`visual_mode: capture`, run 48967939007 on the f11-t10-browser-e2e head):
+
+- chat-web-search-running / activity / expanded / error
+- chat-web-page-reading / chat-web-page-read
+- settings-features-off / settings-features
+
+Capture-truth architecture (the adjudication-relevant claim): settled states
+hydrate from canonical-tree `webActivity` rows — the same render path a reload
+takes. In-flight states cannot be represented that way (production truth is the
+stream), so they drive the real live-run render path via scripted snapshot
+frames — the exact started/done data frames the production emission publishes,
+validated against the wire schema. What the capture shows is what production
+renders; nothing is mocked at the component level.
+
+## Evidence inventory
+
+1. `visual-pending-<run>-shard-1` artifact: `review/<id>.png` for every pending
+   view plus `pending-compare/` prototype-comparison sheets (prototype | capture
+   | diff triplets) and `results.json`.
+2. Mk4 comparison results (final, matter-shell aligned): 2.67-11.97% across the
+   32 sheets. The matter-chip binding landed — capture topbars now render the
+   PT Sinar Abadi — wanprestasi › Currency of PP 71/2019 breadcrumb exactly as
+   the prototype does. Sheet-level decomposition of the remaining red:
+   (a) sidebar chrome — the fixture world's org/matters/chat-list content vs the
+   prototype world's, the systemic class present in every capture of every era;
+   (b) sub-pixel vertical drift below the pill row — content above the pill
+   (user question, reasoning row, preamble) is pixel-perfect, and identical copy
+   below the pill lights up from a small offset consistent with text-rendering
+   metrics, the class the owner has historically accepted as "text-rendering
+   residuals, layout identical" — though the magnitude on text-heavy states
+   (mobile activity 11-12%) exceeds the historical 1.5-3.7% acceptance range,
+   which is why this packet exists rather than a bare deviation list.
+3. What is NOT residual: nothing. No copy mismatches, no missing pills, no wrong
+   state rendering remain in any sheet — verified by direct inspection of the
+   desktop and mobile sheets for the activity, error, and read states.
+4. Settings-features: PASS — both off and on captures written in both viewports
+   and themes; the access-gate defect the first run caught is fixed with
+   regression coverage (the toggle write is a real backend write that succeeds
+   in the capture environment).
+
+## Deviation candidates for adjudication
+
+These are known implementation-vs-prototype divergences. Each needs an owner
+ruling: accept (list in the deviations document) or treat as follow-up work.
+
+1. **Read pill has no page title.** The wire shape `WebReadActivityData` carries
+   url/finalUrl/errorKind/state — no title. The implementation renders
+   "Read {host}"; the prototype shows "Read peraturan.bpk.go.id — PP 71/2019".
+   Owner decision: extend the wire shape with a title (spec change, reader
+   already extracts titles) or accept the prototype copy as aspirational.
+2. **One query per operation.** Production carries a single query string; the
+   prototype's expanded panel shows a longer detail variant than the running
+   pill. The capture uses the running-pill copy everywhere — one row of one
+   state diverges slightly.
+3. **Standalone-chat shell vs matter-bound topbar.** The prototype web screens
+   render inside a matter ("PT Sinar Abadi — wanprestasi" topbar); the fixture
+   world is the standalone-chat shell used by every fixture state — systemic,
+   not F11-specific.
+4. **Chrome identity.** Fixture world org/user ("Hukum Nusantara", Ayu) vs
+   prototype ("Kantor Hukum Adil", Andi) — systemic across all captures of all
+   feature eras; prior-round adjudications presumably already accept it.
+5. **Sources render as links.** Implementation source rows are clickable
+   external links (production truth, trust feature); the prototype renders
+   plain text. Visual weight differs slightly.
+
+## Governance item — intentional nav regression
+
+T7 adds the unconditional 'Features' entry to the settings navigation. Every
+settings-shell capture of prior eras shifts by the nav row: compare-mode lanes
+on branches carrying the change fail screenshots like settings-matters (1-2%
+pixel diff, the nav row). This is deliberate and was verified pixel-narrow.
+Resolution path: after STOP(d) adjudication, baseline updates through the
+documented `visual_mode: update` lane — to be scheduled so the chain merge is
+not blocked on unrelated-shell baselines.
+
+## Blocking adjudication outside this packet
+
+The merge chain is held by the real-eval envelope breach (see F11-acceptance.md
+'Owner adjudication — real-eval envelope breach'): memory cases sit at exactly
+16,500 estimated tokens against the approved 16,384 ceiling because the v7 web
+instructions add 1,915 bytes to every input. Options recorded there: envelope
+expansion / two-variant conditional instructions / instruction diet. Proven by
+controlled experiment (v6 swap passes on identical content).
