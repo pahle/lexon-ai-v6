@@ -333,8 +333,11 @@ produce valid evidence as built — independent of credentials and the envelope 
    loops (search → read → answer), bringing the full set to roughly 24-28 model requests.
    Expanding only the input-token ceiling still truncates lens measurement; and because
    memory cases execute before webresearch cases, any mid-run guard trip ends the run
-   before the lenses. The envelope ruling must cover both dimensions — or the gate runs
-   lens-only selections within the existing envelope (3 base + 4 lens cases fit).
+   before the lenses. ~~The envelope ruling must cover both dimensions — or the gate runs
+   lens-only selections within the existing envelope (3 base + 4 lens cases fit).~~
+   (Correction after the repair-phase measurement in item 5 below: a lens-only selection
+   does NOT fit the existing input ceiling either — every lens case estimates ~17,431
+   tokens against 16,384. Selection solves only the request-count dimension.)
 
 None of this weakens the STOP(e) design — the lenses' real-model measurement remains the
 correct gate. The findings define the implementation work owed before the gate can run.
@@ -367,3 +370,29 @@ five during the repair — each defect was invisible until the path actually exe
    and tool schemas are irreducibly present. The adjudication is now sharpened: only
    envelope expansion (a) or a deep instruction diet (c) can ever unlock STOP(e), and
    the input-token expansion needed is roughly +1,100 (to ~17,500) for the lens lane.
+
+6. **Byte-level decomposition of the estimate** (measured from `chat-instructions.ts` and
+   the token estimator, which counts serialized bytes ~1:1 as tokens, conservatively):
+   the v7 instruction text totals 5,630 bytes, of which the web-research section is
+   1,838 bytes (32.6%) and the memory section 1,203 bytes. Instructions and tool schemas
+   are COMMON to memory and lens cases — both use the surface profile, which since T6
+   carries `webresearch.read`; the memory-case 16,500 vs lens-case 17,431 delta (~931) is
+   case content (prompts and planted memory), not surface. Consequences per option:
+   - **(b) capability-conditional composition fully cures memory/base/chat cases.**
+     Without the web surface they lose the 1,838-byte web instruction section plus both
+     web tool schemas plus per-tool overhead — even counting the instruction bytes alone,
+     memory cases drop from ~16,500 to ~14,662, inside the existing ceiling with margin.
+     Notably the instruction text is ALREADY written for this composition ("Web research
+     (only when the web_search and read_webpage tools are available in this run)") — the
+     static inclusion of that section for capability-less profiles is noise that also
+     costs production tokens for the default-disabled feature population.
+   - **No composition change cures the lens cases.** Trimming non-web tools would be
+     measurement fraud (the production surface genuinely carries them during web
+     research), and the web surface itself is the behavior under test. The lens floor of
+     ~17,431 stands regardless of (b); only (a) expansion or (c) instruction diet can
+     unlock STOP(e).
+   - **(c) diet candidates, if the owner prefers shrinking to expanding:** the web
+     section carries some redundancy with base rules (honesty/uncertainty repetition);
+     a focused rewrite could plausibly recover several hundred bytes but 1,047+ without
+     losing measurement-critical content is unlikely — diet alone probably does not close
+     the lens gap and would need (a) regardless.
