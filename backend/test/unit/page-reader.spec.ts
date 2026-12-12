@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { RequestOptions } from 'node:https';
 import type { ValidatedHttpDeps } from '../../src/infrastructure/http/index.js';
 import {
   decodeBytes,
@@ -17,7 +16,7 @@ function transportWith(
   status = 200,
   headers: Record<string, string> = {},
 ): NonNullable<ValidatedHttpDeps['transport']> {
-  return async (_options: RequestOptions) => ({
+  return async () => ({
     status,
     headers,
     stream: (async function* () {
