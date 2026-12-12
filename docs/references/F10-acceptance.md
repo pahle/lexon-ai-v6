@@ -135,12 +135,14 @@ ids promoted, 12 non-pixel ids (svg-snapshot + engine-test states) cleared
 without baselines per design, pending emptied, 4 planned ids retained.
 
 ### CI maintenance folded into the fix round
+
 compose-e2e job timeout 25 → 30 minutes: successful shard runs measure
 19–24 minutes wall time (serial browser files are single-worker by design
 plus compose boot), and the 25-minute wall repeatedly cancelled green work,
 including this slice's own final-matrix shard 2 on its first execution.
 
 ### Production defects surfaced by the executing specs (all fixed with pins)
+
 1. Scope tab behaved as a hard filter; empty-state copy unreachable (T5).
 2. Built-in workflow detail reads 404 — read path never synthesized them (T5).
 3. Quick-action copy-on-write materialization missing — first customization
