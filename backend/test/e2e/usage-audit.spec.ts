@@ -114,8 +114,13 @@ test('F17 browser quota budget blocks new-run admission and clearing the block r
   const limit = dialog.getByLabel('Monthly credit limit');
   await expect(limit).toBeVisible();
   await limit.fill('1');
+  const firstSave = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/organizations/active/usage/limit') &&
+      response.request().method() === 'PATCH',
+  );
   await dialog.getByRole('button', { name: 'Save budget' }).click();
-  await expect(dialog.getByText(/credit limit/)).toBeVisible();
+  expect((await firstSave).status()).toBe(200);
 
   await seedUsageCost(orgId, userId, '1.01');
   await page.goto(`${stack().frontendUrl}/workspace`);
@@ -134,7 +139,13 @@ test('F17 browser quota budget blocks new-run admission and clearing the block r
   await expect(dialog).toBeVisible();
   await expect(limit).toBeVisible();
   await limit.fill('2');
+  const secondSave = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/organizations/active/usage/limit') &&
+      response.request().method() === 'PATCH',
+  );
   await dialog.getByRole('button', { name: 'Save budget' }).click();
+  expect((await secondSave).status()).toBe(200);
   await expect
     .poll(async () => composer.isEnabled(), { timeout: 10_000 })
     .toBe(true);
