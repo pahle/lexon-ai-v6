@@ -25,7 +25,7 @@ export interface UsageReconciliationResult {
 export class UsageReconciliationService {
   constructor(
     private readonly database: TenantDatabase,
-    private readonly client: OpenRouterGenerationClient,
+    private readonly client: OpenRouterGenerationClient | null,
     private readonly audit = new AuditService(),
   ) {}
 
@@ -50,7 +50,8 @@ export class UsageReconciliationService {
         return rows.rows;
       },
     );
-    if (candidates === null) return { ...result, skipped: 1 };
+    if (candidates === null || !this.client)
+      return { ...result, skipped: candidates?.length ? candidates.length : 1 };
     for (const row of candidates) {
       result.scanned += 1;
       try {

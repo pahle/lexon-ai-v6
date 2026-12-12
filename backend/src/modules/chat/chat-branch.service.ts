@@ -84,13 +84,14 @@ export class ChatBranchService {
             text: input.text,
             effort: input.effort,
           });
-          const { runId } = await this.runs.startWithin(tx, actor, {
+          const started = await this.runs.startWithin(tx, actor, {
             // F6 §9: project-bound chats run the project-chat profile.
             profileId: chat.projectId ? 'project-chat' : 'chat',
             prompt: input.text,
             effort: input.effort,
             resourceIds: [chatId],
           });
+          const runId = started.runId;
           await this.chats.associateAnswer(tx, chatId, runId);
           await this.messages.insertAssistant(tx, {
             chatId,
@@ -123,6 +124,7 @@ export class ChatBranchService {
             userMessageId: input.newMessageId,
             assistantMessageId: runId,
             runId,
+            ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
           };
         } catch (error) {
           if (
@@ -188,13 +190,14 @@ export class ChatBranchService {
         if (chat.activeAnswerRunId) throw new ChatApiError('CHAT_CONFLICT');
 
         try {
-          const { runId } = await this.runs.startWithin(tx, actor, {
+          const started = await this.runs.startWithin(tx, actor, {
             // F6 §9: project-bound chats run the project-chat profile.
             profileId: chat.projectId ? 'project-chat' : 'chat',
             prompt: userTurn.userText,
             effort: userTurn.effort,
             resourceIds: [chatId],
           });
+          const runId = started.runId;
           await this.chats.associateAnswer(tx, chatId, runId);
           await this.messages.insertAssistant(tx, {
             chatId,
@@ -227,6 +230,7 @@ export class ChatBranchService {
             userMessageId: source.parentMessageId,
             assistantMessageId: runId,
             runId,
+            ...(started.quotaAdmission ? { quotaAdmission: started.quotaAdmission } : {}),
           };
         } catch (error) {
           if (

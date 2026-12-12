@@ -15,7 +15,9 @@ async function call<T>(
     try {
       const body = (await response.json()) as { error?: { code?: string } };
       code = body.error?.code ?? code;
-    } catch {}
+    } catch {
+      // Keep the transport error code when the envelope is unavailable.
+    }
     throw Object.assign(new Error(code), { code, status: response.status });
   }
   const body = await response.json();

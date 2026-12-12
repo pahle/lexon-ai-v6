@@ -26,7 +26,8 @@ import {
 } from './run-contracts.js';
 import { stepJobId } from './step-job-id.js';
 import { AuditService } from '../audit/index.js';
-import { assertRunAdmission } from '../usage/quota-admission.js';
+import { assertRunAdmission } from '../usage/index.js';
+import type { QuotaAdmission } from '@lexon/contracts';
 
 type Allowlist = typeof ModelAllowlistSchema extends {
   parse(value: unknown): infer T;
@@ -102,7 +103,7 @@ export class RunService {
   async start(
     actor: RunActor,
     input: StartRunInput,
-  ): Promise<{ runId: string; quotaWarning?: unknown }> {
+  ): Promise<{ runId: string; quotaAdmission?: QuotaAdmission }> {
     this.authorization.assertLiveActor(actor);
     await this.capacity.configure(this.capacityConfig);
     const ctx = { orgId: actor.orgId, userId: actor.userId };
@@ -115,7 +116,7 @@ export class RunService {
     tx: TenantSession,
     actor: RunActor,
     input: StartRunInput,
-  ): Promise<{ runId: string; quotaWarning?: unknown }> {
+  ): Promise<{ runId: string; quotaAdmission?: QuotaAdmission }> {
     this.authorization.assertLiveActor(actor);
     assertTenantSession(this.database, tx, {
       orgId: actor.orgId,
@@ -251,7 +252,7 @@ export class RunService {
     return {
       runId,
       ...(quotaAdmission?.state === 'warning'
-        ? { quotaWarning: quotaAdmission }
+        ? { quotaAdmission: quotaAdmission }
         : {}),
     };
   }

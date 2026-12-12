@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { OpenRouterGenerationClient } from '../../src/infrastructure/ai/openrouter-generation-client.js';
+import { OpenRouterGenerationClient } from '../../src/infrastructure/ai/index.js';
 
 describe('OpenRouter generation metadata client', () => {
   it('uses only the metadata generation endpoint and maps exact decimal cost', async () => {
@@ -29,6 +30,8 @@ describe('OpenRouter generation metadata client', () => {
           status: 200,
         })) as typeof fetch,
     );
-    await expect(client.fetchMetadata('gen-1')).rejects.toThrow();
+    await expect(client.fetchMetadata('gen-1')).rejects.toBeInstanceOf(
+      z.ZodError,
+    );
   });
 });

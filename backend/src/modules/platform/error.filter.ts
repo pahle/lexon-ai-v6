@@ -1,5 +1,5 @@
 import { IdentityError } from '../identity-access/index.js';
-import { OrgQuotaExceededError } from '../usage/quota-admission.js';
+import { OrgQuotaExceededError } from '../usage/index.js';
 import { z } from 'zod';
 import {
   Catch,

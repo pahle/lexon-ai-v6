@@ -44,7 +44,7 @@ import {
   createOrganizationKeyProvider,
 } from '../infrastructure/storage/index.js';
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
-import { OpenRouterGenerationClient } from '../infrastructure/ai/openrouter-generation-client.js';
+import { OpenRouterGenerationClient } from '../infrastructure/ai/index.js';
 import {
   UsageReconciliationService,
   UsageOpsWorker,
@@ -322,11 +322,11 @@ export function runtimeProviders(
       provide: UsageReconciliationService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
-        if (!config.ai.openRouterApiKey)
-          throw new Error('OpenRouter API key unavailable');
         return new UsageReconciliationService(
           db,
-          new OpenRouterGenerationClient(config.ai.openRouterApiKey),
+          config.ai.openRouterApiKey
+            ? new OpenRouterGenerationClient(config.ai.openRouterApiKey)
+            : null,
         );
       },
     });
