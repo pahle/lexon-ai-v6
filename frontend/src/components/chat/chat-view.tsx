@@ -590,6 +590,7 @@ function ChatViewSession({
               }
             }}
             rows={1}
+            disabled={quotaUx?.kind === 'blocked'}
             className={cn(
               composerClasses.input,
               'border-0 shadow-none focus-visible:ring-0',

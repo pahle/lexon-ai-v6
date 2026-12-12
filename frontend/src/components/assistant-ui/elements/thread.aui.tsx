@@ -1495,7 +1495,12 @@ const Composer: FC<
                   tooltip={sendLabel(loading ? 'loading' : null)}
                   side="bottom"
                   type="button"
-                  disabled={loading || tooLong || !composerText.trim()}
+                  disabled={
+                    loading ||
+                    tooLong ||
+                    !composerText.trim() ||
+                    quotaUx?.kind === 'blocked'
+                  }
                   variant="default"
                   size="icon"
                   className={cn('aui-composer-send', composerClasses.send)}
