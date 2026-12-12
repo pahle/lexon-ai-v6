@@ -4,6 +4,8 @@ Last updated: 2026-12-12 by the brief generator.
 
 ## Next action
 
+**2026-12-12 — F20 (Production Operations) MERGED to main (`3de8a1b8`, PR #269 squash) + final acceptance entries (`7f7e3a3c`, PR #280). Track B wave-0 COMPLETE; all f20 branches/worktrees/containers cleaned; lexon2 implementer standing by, lexon2 watchdog PAUSED (restart on F17 kickoff).** F11 brief merged to main (`74cb58b0`, PR #279) and **F11 kicked off on Track A** (`tmux lexon`, kickoff `/tmp/lexon-f11-start.md`, 5-STOP cadence, prefix `[TRACK-A F11]`). NEXT brief-generator task: **F17 (Usage, quotas & audit) clean-room research + brief** for Track B — lexon2 idle until then.
+
 **2026-12-12 — OWNER RULINGS (4/4) on F11 scope & F21 placement/scope.**
 - **F11 provider: direct Brave/Tavily key at deployment level** (NOT OpenRouter server tool, NOT per-org keys). BYOK per-user remains spec-out-of-scope.
 - **F11 default: OFF per user** (like the reference product; user enables in Settings).
