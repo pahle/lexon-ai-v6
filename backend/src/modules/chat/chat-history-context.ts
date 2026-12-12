@@ -58,7 +58,7 @@ export class ChatHistoryContextProvider implements ContextProvider {
       );
       if (
         serializedBytes <= args.budget &&
-        this.fitsInput(eligible, args.input.prompt)
+        this.fitsInput(eligible, args.input.prompt, args.input.instructions)
       )
         return eligible;
       eligible.shift();
@@ -66,11 +66,26 @@ export class ChatHistoryContextProvider implements ContextProvider {
     return [];
   }
 
-  private fitsInput(history: readonly ContextPiece[], prompt: string): boolean {
+  private fitsInput(
+    history: readonly ContextPiece[],
+    prompt: string,
+    instructions?: unknown,
+  ): boolean {
     const contexts = renderContexts(history);
+    const profile =
+      instructions !== null &&
+      typeof instructions === 'object' &&
+      'text' in instructions &&
+      typeof (instructions as { text?: unknown }).text === 'string'
+        ? {
+            ...CHAT_PROFILES.chat,
+            instructions:
+              instructions as (typeof CHAT_PROFILES.chat)['instructions'],
+          }
+        : CHAT_PROFILES.chat;
     try {
       assembleModelInput(
-        CHAT_PROFILES.chat,
+        profile,
         [{ role: 'system', content: contexts }],
         prompt,
         CHAT_PROFILES.chat.reasoning.default,

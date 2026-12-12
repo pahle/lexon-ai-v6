@@ -2,7 +2,10 @@ import { expect, inject, it, vi } from 'vitest';
 import * as ai from '../../src/infrastructure/ai/index.js';
 import { AiRunRepository } from '../../src/infrastructure/db/index.js';
 import { createEvaluationContext } from '../../src/evaluation/index.js';
-import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
+import {
+  CHAT_INSTRUCTIONS,
+  composeChatInstructionsText,
+} from '../../src/modules/chat/chat-instructions.js';
 
 it('sends and persists the versioned chat instructions in a deterministic evaluation', async () => {
   const observedSystemInstructions: string[] = [];
@@ -68,7 +71,13 @@ it('sends and persists the versioned chat instructions in a deterministic evalua
     const report = await context.read(actor, run.runId);
 
     expect.soft(report.counts.modelRequests).toBe(1);
-    expect.soft(observedSystemInstructions).toContain(CHAT_INSTRUCTIONS.text);
+    // The evaluation context wires no feature availability, so the run's
+    // effective capabilities exclude the gated webresearch.read — the truthful
+    // instruction text is the capability-composed variant (owner envelope
+    // ruling: both variants are v7; the version assertion below is invariant).
+    expect
+      .soft(observedSystemInstructions)
+      .toContain(composeChatInstructionsText({ webResearch: false }));
     expect
       .soft(persistedInstructionVersions)
       .toContain(CHAT_INSTRUCTIONS.version);
