@@ -6464,6 +6464,9 @@
     "settings-features-off-desktop-dark",
     "settings-features-off-desktop-light",
     "settings-features-off-mobile-dark",
-    "settings-features-off-mobile-light"
+    "settings-features-off-mobile-light",
+    "settings-matters-desktop-light",
+    "settings-profile-desktop-light",
+    "toast-success-desktop-light"
   ]
 }
