@@ -17,7 +17,7 @@ CREATE INDEX usage_events_reconciliation_candidates
   ON app.usage_events(org_id,coalesce(reconciliation_next_attempt_at,settled_at,created_at),attempt_id)
   WHERE generation_id IS NOT NULL
     AND outcome IN ('succeeded','failed','unknown')
-    AND cost_usd IS NULL;
+    AND (cost_usd IS NULL OR reported_input_tokens IS NULL OR reported_output_tokens IS NULL);
 --> statement-breakpoint
 CREATE FUNCTION ops.usage_reconciliation_candidates(p_now timestamptz,p_limit integer)
 RETURNS TABLE(org_id uuid,actor_user_id uuid,attempt_id uuid,generation_id text)
@@ -26,7 +26,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
   FROM app.usage_events u
   WHERE u.generation_id IS NOT NULL
     AND u.outcome IN ('succeeded','failed','unknown')
-    AND u.cost_usd IS NULL
+    AND (u.cost_usd IS NULL OR u.reported_input_tokens IS NULL OR u.reported_output_tokens IS NULL)
     AND coalesce(u.reconciliation_next_attempt_at,u.settled_at,u.created_at) <= p_now
   ORDER BY coalesce(u.reconciliation_next_attempt_at,u.settled_at,u.created_at),u.attempt_id
   LIMIT greatest(1,least(p_limit,500));
@@ -40,7 +40,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE updated integer;
 BEGIN
   UPDATE app.usage_events u SET
-    cost_usd=p_cost::numeric,
+    cost_usd=coalesce(u.cost_usd,p_cost::numeric),
     reported_input_tokens=coalesce(u.reported_input_tokens,p_input),
     reported_output_tokens=coalesce(u.reported_output_tokens,p_output),
     cached_input_tokens=coalesce(u.cached_input_tokens,p_cached),
@@ -50,7 +50,7 @@ BEGIN
     reconciliation_error_code=NULL,
     reconciliation_next_attempt_at=NULL
   WHERE u.org_id=p_org AND u.actor_user_id=p_actor AND u.attempt_id=p_attempt
-    AND u.cost_usd IS NULL;
+    AND (u.cost_usd IS NULL OR u.reported_input_tokens IS NULL OR u.reported_output_tokens IS NULL);
   GET DIAGNOSTICS updated = ROW_COUNT;
   RETURN updated=1;
 END $$;
@@ -66,7 +66,7 @@ BEGIN
     reconciliation_error_code=left(p_error,64),
     reconciliation_next_attempt_at=p_next
   WHERE u.org_id=p_org AND u.actor_user_id=p_actor AND u.attempt_id=p_attempt
-    AND u.cost_usd IS NULL;
+    AND (u.cost_usd IS NULL OR u.reported_input_tokens IS NULL OR u.reported_output_tokens IS NULL);
   GET DIAGNOSTICS updated = ROW_COUNT;
   RETURN updated=1;
 END $$;

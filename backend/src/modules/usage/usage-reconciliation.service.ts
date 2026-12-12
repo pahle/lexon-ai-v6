@@ -118,8 +118,7 @@ export class UsageReconciliationService {
               },
             });
           },
-        )
-        .catch(() => undefined);
+        );
     }
     return result;
   }
@@ -136,7 +135,6 @@ export class UsageReconciliationService {
             [row.org_id, row.actor_user_id, row.attempt_id, code, next],
           );
         },
-      )
-      .catch(() => undefined);
+      );
   }
 }

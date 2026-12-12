@@ -1,12 +1,12 @@
 # F17 — Usage, quotas & audit acceptance ledger
 
-| Gate                    | State   | Evidence |
-| ----------------------- | ------- | -------- |
-| STOP (a) spec+plan      | pending | —        |
-| STOP (b) prototype r26  | pending | —        |
-| STOP (c) backend+tests  | pending | —        |
-| STOP (d) Linux captures | pending | —        |
-| STOP (e) final matrix   | pending | —        |
+| Gate                    | State    | Evidence                                                                                   |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| STOP (a) spec+plan      | approved | PR #288 merged as `4774a6561431be22283ebd8f4e6a1a87118cfa9a`                               |
+| STOP (b) prototype r26  | approved | PR #290 exact head `93e0bdf9e23a9d490399f1bb42a9c049e3947a13`; owner adjudication approved |
+| STOP (c) backend+tests  | pending  | —                                                                                          |
+| STOP (d) Linux captures | pending  | —                                                                                          |
+| STOP (e) final matrix   | pending  | —                                                                                          |
 
 ## Evidence log
 
@@ -22,6 +22,6 @@ Current task branch: `f17-backend-usage-audit`; PR #291 targets `f17-usage-quota
 - Focused F17 unit evidence passes: 3 files / 11 tests covering exact quota boundaries 79/80/100/101, CSV formula and CRLF escaping, audit taxonomy application validation, and malformed OpenRouter metadata rejection.
 - Real migrated PostgreSQL proof passes for trusted audit insertion, actor-only personal audit visibility, application-role audit immutability, quota tenant write/read access, and audit-export service-lane claiming.
 - Real migrated PostgreSQL taxonomy proof accepts all six metadata-only F17 event types and rejects a forbidden content-like metadata key (`prompt`) with SQLSTATE `23514`.
-- Integration coverage added in `backend/test/integration/f17-audit-quota-security.spec.ts` for actor cross-org personal visibility, owner/admin-only organization visibility, audit immutability, quota tenant isolation, F17 taxonomy acceptance/rejection, reconciliation candidates, and export claiming.
-- Corrective findings incorporated before STOP (c): trusted audit security-definer insertion requires a forced-RLS migration-owner insert policy; reconciliation/export security-definer lanes require non-runtime owner service-lane policies; OpenRouter generation metadata is `data`-wrapped; UTC quota accounting uses a true UTC month boundary; blocked quota audit persistence is awaited fail-closed.
+- Integration coverage in `backend/test/integration/f17-audit-quota-security.spec.ts` passes **9/9 locally** for actor cross-org personal visibility, owner/admin-only organization visibility, audit immutability, quota tenant isolation, F17 taxonomy acceptance/rejection, exact real-database quota admission at 79/80/100/101 percent, unlimited admission, immediate quota-raise effectiveness, reconciliation candidates, export claiming, and completed-export expiry convergence.
+- Corrective findings incorporated before STOP (c): trusted audit security-definer insertion requires a forced-RLS migration-owner insert policy; reconciliation/export security-definer lanes require non-runtime owner service-lane policies; OpenRouter generation metadata is `data`-wrapped; UTC quota accounting uses a true UTC month boundary; blocked quota audit persistence is awaited fail-closed; audit cursors use an opaque bounded schema rather than the UUID-only generic pagination shape; canonical API routes are `/api/audit/me` and `/api/audit/exports`; reconciliation backfills missing token columns as well as missing cost and failure/audit persistence errors propagate loudly instead of being swallowed.
 - STOP (c) remains pending until PR #291 is fully green on its exact head and merged into the integration branch.

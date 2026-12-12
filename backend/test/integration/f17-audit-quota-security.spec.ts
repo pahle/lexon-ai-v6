@@ -10,6 +10,7 @@ import {
   assertRunAdmission,
   OrgQuotaExceededError,
 } from '../../src/modules/usage/index.js';
+import { AuditExportService } from '../../src/modules/audit/index.js';
 import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 
 function signInEvent(actorUserId: string, orgId?: string) {
@@ -431,6 +432,54 @@ test('F17 reconciliation and export service lanes execute through trusted define
     expect(claimed.rows.map((row) => row.export_id)).toContain(exportId);
   } finally {
     await app.end().catch(() => undefined);
+    await migrator.end().catch(() => undefined);
+  }
+});
+
+test('F17 completed audit exports expire ciphertext and job access after fifteen minutes', async ({
+  services,
+}) => {
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  const migrator = await openBackendClient(services.migratorUrl);
+  const deleted: string[] = [];
+  try {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const exportId = randomUUID();
+    const objectKey = `audit-exports/${orgId}/${exportId}.csv`;
+    await migrator.query(
+      `INSERT INTO app.audit_export_jobs(
+        export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot,
+        object_key,row_count,byte_count,completed_at,expires_at)
+       VALUES($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,now() - interval '20 minutes',now() - interval '5 minutes')`,
+      [exportId, userId, orgId, objectKey],
+    );
+    const service = new AuditExportService(
+      database,
+      {} as never,
+      {} as never,
+      {
+        delete: async (key: string) => {
+          deleted.push(key);
+        },
+      } as never,
+    );
+    await expect(service.expireDue()).resolves.toBe(1);
+    expect(deleted).toEqual([objectKey]);
+    const row = await migrator.query<{
+      status: string;
+      object_key: string | null;
+    }>(
+      'SELECT status,object_key FROM app.audit_export_jobs WHERE export_id=$1',
+      [exportId],
+    );
+    expect(row.rows[0]).toEqual({ status: 'expired', object_key: null });
+  } finally {
+    await database.close();
     await migrator.end().catch(() => undefined);
   }
 });
