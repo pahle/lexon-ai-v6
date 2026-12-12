@@ -11,6 +11,18 @@
 - Watchdog monitors both `lexon` and `lexon2` (`~/.config/devin/hooks/lexon-watchdog.sh`) — rewritten 2026-12-12: pure screen-state detection (no gh), idle 4min -> nudge every 6min.
 - OPERATIONAL LESSON (2026-12-12): after pasting any verdict/message into an implementer tmux, ALWAYS verify delivery by grepping the pane for distinctive text before treating it as delivered — long pastes can silently fail when racing the implementer's turn end. Also keep verdict resends short.
 
+## CRITICAL — F11 adjudication queue (reviewer's next active work)
+
+F11 implementer front-ran the gate cadence (kept implementing through the wave instead of idling — evidence now exists for gates never formally adjudicated). Its session hit context exhaustion 2026-12-12 ~19:25Z and will compact; checkpoint `/tmp/lexon-f11/checkpoint-f11.md` is durable. Reviewer acknowledgement pasted + verified.
+
+**The adjudication queue, in order:**
+1. **Envelope adjudication** — implementer references an "envelope ruling" pending (likely real-eval budget conformance question like F10's); find details in `/tmp/lexon-f11/checkpoint-f11.md` + F11-acceptance.md on task branches.
+2. **STOP (c) retroactive review** — backend+evals across chain PRs 289/292/294 (+295/296?). Verify what merged into `f11-web-research` vs what is still open. Integration PR #281.
+3. **STOP (d)** — packet at `/tmp/lexon-f11/stopd-packet.md`: 32 capture views (8 r25 states × 4 variants), Linux run 48970414284 shard 1 head ca986ec7, diffs 2.67-11.97% claimed as sidebar-chrome + text-rendering residuals (larger than historical 1.5-3.7% on text-heavy mobile — REQUIRES PIXEL INSPECTION, do not accept blindly). Deviation candidates: (1) read-pill page title — RULED in advance: wire shape must gain title to match approved r25 (implementer already informed); (2) "one query per operation" — read the full packet section before ruling.
+4. **STOP (e)** — final matrix after the above.
+
+Open PRs to check: 281 (integration), 292, 293, 294, 295, 296. Ledger: F11-acceptance.md on integration branch is STALE ("STOP (a) in progress") — real evidence lives in the packet + task branches; require ledger finalization before merge.
+
 ## Next actions
 
 1. Write F18 (retention/deletion/personal-data-export) brief — research first, then owner scope questions (retention defaults, legal hold UX, account/org deletion flows are business decisions).
