@@ -23,6 +23,7 @@ import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
 import { AuditService } from '../../src/modules/audit/audit.service.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
+import { CHAT_INSTRUCTIONS } from '../../src/modules/chat/chat-instructions.js';
 import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 
 const model = 'openai/gpt-6-luna';
@@ -345,6 +346,56 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       resolved_effort: 'max',
       instruction_version: 'chat.instructions.v7',
     });
+  } finally {
+    await ai.close();
+  }
+});
+
+test('chat instructions compose per run: web section absent when the capability is unavailable, full text when granted', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const tenant = ai.tenants[0]!;
+    const { authorization, service } = runService(ai, new OutboxRepository(), [
+      CHAT_PROFILES.chat,
+    ]);
+    // default fail-closed: no availability provider — the webresearch.read
+    // capability never grants, so the run must not pay the web section
+    const denied = (await identityScope(tenant, authorization, (actor) =>
+      service.start(actor, { profileId: 'chat', prompt: 'No web here.' }),
+    )) as { runId: string };
+    service.featureAvailability = {
+      isAvailableForUser: async (capability: string) =>
+        capability === 'webresearch.read',
+    };
+    const granted = (await identityScope(tenant, authorization, (actor) =>
+      service.start(actor, { profileId: 'chat', prompt: 'Web please.' }),
+    )) as { runId: string };
+    const runs = new AiRunRepository();
+    const deniedRun = await ai.withTenant(0, (tx) =>
+      runs.find(tx, denied.runId),
+    );
+    const grantedRun = await ai.withTenant(0, (tx) =>
+      runs.find(tx, granted.runId),
+    );
+    const snapshotInstructions = (run: unknown) => {
+      const config = (run as { resolvedConfig: Record<string, unknown> })
+        .resolvedConfig;
+      const snapshot = config.profileSnapshot as {
+        instructions?: { text: string; version: string };
+      };
+      return snapshot.instructions;
+    };
+    const deniedInstructions = snapshotInstructions(deniedRun);
+    expect(deniedInstructions?.version).toBe('chat.instructions.v7');
+    expect(deniedInstructions?.text).not.toContain('web_search');
+    expect(deniedInstructions?.text).not.toContain('Web research');
+    expect(deniedInstructions?.text).toContain('Memory:');
+    expect(deniedInstructions?.text).toContain('Use ask_user');
+    const grantedInstructions = snapshotInstructions(grantedRun);
+    expect(grantedInstructions?.version).toBe('chat.instructions.v7');
+    expect(grantedInstructions?.text).toBe(CHAT_INSTRUCTIONS.text);
   } finally {
     await ai.close();
   }
