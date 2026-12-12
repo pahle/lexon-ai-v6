@@ -125,6 +125,23 @@ errorKind, state}` — the read pill carries `finalUrl`, not `title`;
 | S17 typed error taxonomy            | `not_configured/rejected/rate_limited/failed` end-to-end; provider `id` contract; honesty lens admits unavailability                                                                                                                                                                                                                                                                                                                                 |
 | S18 LEX-TS-001 revision             | row 1.18: defuddle 0.19.13 + linkedom 0.18.15 exact pins recorded                                                                                                                                                                                                                                                                                                                                                                                    |
 
+## Owner adjudication — real-eval envelope breach (BLOCKING the chain)
+
+The unit-integration lane fails on every chain branch: `memory-real-eval.spec.ts` loses all
+nine memory cases from the report. Diagnosis proven by controlled experiment — swapping the
+v6 instructions back in makes the test pass on identical content: the v7 web-research
+section adds ~1,915 bytes to every chat model input, and the token estimator is a byte
+heuristic (`bytes + messages×64 + tools×256 + 1024`), so the heaviest memory cases cross the
+owner-approved 16,384 estimated-input-token ceiling; `reserve` refuses, the attempts die
+with AI_BUDGET_EXCEEDED, and the case loop's budget guard skips the remainder. The ceiling
+is hard-coded in `runRealEvaluations` as the approved invocation envelope — raising it is
+owner adjudication, not engineering. Options for the owner: **(a)** approve a larger
+envelope; **(b)** approve a two-variant instruction design — the v7 web section's own text
+is conditional ("only when the web_search and read_webpage tools are available in this
+run"), but `chat.instructions.v7` is a spec-pinned version id and conditional content under
+one version id needs a coherent piece/version design; **(c)** instruction diet. Until the
+owner rules, the merge chain is blocked at the unit-integration lane on every PR.
+
 ## Deferred / post-F11
 
 - Brave as second search backend (abstraction-ready).
