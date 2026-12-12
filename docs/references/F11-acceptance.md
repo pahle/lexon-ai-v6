@@ -183,6 +183,28 @@ run"), but `chat.instructions.v7` is a spec-pinned version id and conditional co
 one version id needs a coherent piece/version design; **(c)** instruction diet. Until the
 owner rules, the merge chain is blocked at the unit-integration lane on every PR.
 
+### Decision material — concrete option analysis (evidence, not a ruling)
+
+Measured facts: memory cases estimate exactly 16,500 tokens against the approved 16,384
+ceiling — over by 116. The v7 web section measures ~2,400 bytes of static instruction text
+across nine behavioral bullets, all of which map to spec-pinned behavior (S11); the
+estimator is byte-driven, so conformance requires trimming roughly 450-500 bytes if the
+section stays unconditional.
+
+- **Option (a), envelope expansion**: zero engineering cost, but weakens the guardrail the
+  owner set deliberately; the breach is small, so the expansion can be small (16,640).
+- **Option (b), capability-conditional assembly**: architecturally honest — the section
+  itself declares it applies only when the tools are available, yet it ships in every
+  input, including the majority of runs with web research disabled. activeCapabilities are
+  known at generation time, so per-generation conditional assembly is mechanically feasible;
+  the costs are cache consistency across capability flips and threaded assembly through the
+  estimator. This is the only option that resolves the inflation rather than accommodating
+  it — and it benefits every future gated capability, not just this one.
+- **Option (c), instruction diet**: every bullet carries spec-pinned behavior, so trimming
+  means compression, not deletion. Terser phrasing recovers the needed ~500 bytes (roughly
+  20-25% of the section) with margin, at the price of density in exactly the instructions
+  that govern privacy-critical behavior.
+
 ## Deferred / post-F11
 
 - Brave as second search backend (abstraction-ready).
