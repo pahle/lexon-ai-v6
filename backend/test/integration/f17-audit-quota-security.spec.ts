@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/audit-fixture.js';
 
 function signInEvent(actorUserId: string, orgId?: string) {
@@ -32,7 +32,8 @@ function chatEvent(actorUserId: string, orgId: string) {
     metadata: { chatId: randomUUID() },
   };
 }
-async function setTenant(client: Client, orgId: string, userId: string) {
+type BackendClient = Awaited<ReturnType<typeof openBackendClient>>;
+async function setTenant(client: BackendClient, orgId: string, userId: string) {
   await client.query('SELECT set_config($1,$2,false),set_config($3,$4,false)', [
     'app.org_id',
     orgId,
@@ -41,7 +42,7 @@ async function setTenant(client: Client, orgId: string, userId: string) {
   ]);
 }
 async function orgRoleSeed(
-  migrator: Client,
+  migrator: BackendClient,
   orgId: string,
   userId: string,
   role: string,
@@ -62,9 +63,8 @@ test('F17 audit RLS gives actor/subject cross-org personal visibility only', asy
   services,
 }) => {
   const inspector = createAppendGrantInspector(services);
-  const app = new Client({ connectionString: services.appUrl });
+  const app = await openBackendClient(services.appUrl);
   try {
-    await app.connect();
     const actor = randomUUID();
     const other = randomUUID();
     const orgA = randomUUID();
@@ -93,10 +93,9 @@ test('F17 audit RLS limits organization visibility to owner/admin in the active 
   services,
 }) => {
   const inspector = createAppendGrantInspector(services);
-  const app = new Client({ connectionString: services.appUrl });
-  const migrator = new Client({ connectionString: services.migratorUrl });
+  const app = await openBackendClient(services.appUrl);
+  const migrator = await openBackendClient(services.migratorUrl);
   try {
-    await Promise.all([app.connect(), migrator.connect()]);
     const org = randomUUID();
     const admin = randomUUID();
     const member = randomUUID();
@@ -133,9 +132,8 @@ test('F17 audit RLS limits organization visibility to owner/admin in the active 
 test('F17 audit events remain immutable to the application role', async ({
   services,
 }) => {
-  const app = new Client({ connectionString: services.appUrl });
+  const app = await openBackendClient(services.appUrl);
   try {
-    await app.connect();
     await expect(
       app.query("UPDATE ops.audit_events SET outcome='failure'"),
     ).rejects.toMatchObject({ code: '42501' });
@@ -150,9 +148,8 @@ test('F17 audit events remain immutable to the application role', async ({
 test('F17 organization quotas are tenant-bound and immutable to delete', async ({
   services,
 }) => {
-  const app = new Client({ connectionString: services.appUrl });
+  const app = await openBackendClient(services.appUrl);
   try {
-    await app.connect();
     const org = randomUUID();
     const user = randomUUID();
     await setTenant(app, org, user);
@@ -284,10 +281,9 @@ test('F17 audit taxonomy accepts exact metadata-only event shapes and rejects co
 test('F17 reconciliation and export service lanes execute through trusted definers', async ({
   services,
 }) => {
-  const app = new Client({ connectionString: services.appUrl });
-  const migrator = new Client({ connectionString: services.migratorUrl });
+  const app = await openBackendClient(services.appUrl);
+  const migrator = await openBackendClient(services.migratorUrl);
   try {
-    await Promise.all([app.connect(), migrator.connect()]);
     const org = randomUUID();
     const actor = randomUUID();
     const attemptId = randomUUID();
