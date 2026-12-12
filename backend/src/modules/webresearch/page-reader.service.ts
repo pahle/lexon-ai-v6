@@ -10,7 +10,7 @@ import {
   validatedFetch,
   type ValidatedHttpDeps,
 } from '../../infrastructure/http/index.js';
-import { extractPdfContent } from '../documents/pipeline/extract-stage.js';
+import { extractPdfContent } from '../documents/index.js';
 
 export const PAGE_CHUNK_CHARS = 20_000;
 export const MIN_READABLE_CHARS = 200;

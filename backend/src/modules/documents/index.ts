@@ -6,6 +6,10 @@ export {
   type DocumentLimiterOptions,
 } from './document-limiter.js';
 export { DocumentJobRegistry } from './document-job-registry.js';
+// F11: the PDF extraction capability is module-public for the web research
+// page reader — reuse, never duplication of the pdfjs integration.
+export { extractPdfContent } from './pipeline/extract-stage.js';
+export type { PdfExtraction } from './pipeline/extract-stage.js';
 export { DocumentCleanupWorker } from './document-cleanup.worker.js';
 export { DocumentsService } from './documents.service.js';
 export { DocumentsController } from './documents.controller.js';
