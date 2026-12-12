@@ -217,6 +217,45 @@ coverage). **STOP (d): ADJUDICATED COMPLETE** — deviation rulings recorded in
 by owner direct inspection. **Chain merge order confirmed: 292→294→293→295→296 after
 the envelope implementation propagates green.**
 
+### STOP (e) evidence assembly — merged integration head `c50d62e7` (2026-12-14)
+
+**Chain merge complete** in the owner-confirmed order: #292 T6 `d27bce5e`, #294 T7,
+#293 T1 `b2ae643f`, #295 T8+T9 `61f05960`, #296 T10 — all squash-merged into
+integration after the envelope implementation propagated green (all four validation
+lanes green: T6 `49025507840`, T7 `49025510445`, T8 `49025514174`, T10 `49025516946`).
+
+**Merged-head validation matrix** (lane `49030601540` on `c50d62e7`):
+
+| Layer                  | Verdict                | Evidence                                                                                                                                                                                                                                                                |
+| ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unit-integration       | **GREEN**              | full suite incl. memory-envelope test inside 16,384 — zero cross-feature interaction failures in the union (settings × pills × captures × composition)                                                                                                                  |
+| merge-e2e              | **GREEN**              | incl. the pending gate — every pending id capture-covered                                                                                                                                                                                                               |
+| compose-e2e shard 1    | **GREEN on re-run**    | first-run sole non-visual failure was the F2 organizations header-capture race — confirmed non-reproducing flake, zero F11 surface contact                                                                                                                              |
+| compose-e2e shards 2+3 | red — fully classified | exactly 3 captures total: `settings-matters-desktop-light`, `settings-profile-desktop-light`, `toast-success-desktop-light`, all ratio 0.01 — the owner-accepted nav-regression family only; zero non-visual errors; all web captures report visual-pending as designed |
+
+**Real-eval gate per-family execution status**:
+
+- memory/base/chat families at exactly 16,384: **GREEN** — the memory-envelope spec
+  passes in the merged tree (composition ships the web section only when
+  `webresearch.read` survives the feature gate; memory contexts measure ~14,585 with
+  ~1,800 slack)
+- webresearch lens family at the ruled 17,500: **INFEASIBLE AS RULED — adjudication
+  evidence follows**. Direct per-iteration measurement in the merged tree: iteration-1
+  inputs are uniform at ~17,4xx (quality 17,431, injection 17,437, provider-down
+  17,406, budget 17,643) — matching the pre-ruling floor exactly — but iteration-2+
+  inputs legitimately include tool results and measure 18,1xx–19,0xx. Family
+  max-request measurement: **19,089** (quality iteration-3: 19,018; budget iteration-3:
+  19,089). The case dies at iteration-2 reserve denial (18,154 > 17,500) with
+  AI_BUDGET_EXCEEDED after exactly one model request. With enforcement locally bypassed
+  (measurement-only, reverted), the full lens spec passes end-to-end in the merged tree
+  — quality/injection/honesty scoring all correct — so the only defect is the envelope
+  size, never the implementation. Re-sizing candidates: 19,089 + minimal margin per the
+  original margin philosophy; iteration growth is honest tool-result content, not
+  fraud.
+- the ruled unskip of `webresearch-real-eval.spec.ts` is prepared (ruling-accurate
+  comment rewrite) and deliberately uncommitted pending the envelope re-adjudication —
+  committing it red would break integration CI.
+
 ### Decision material — concrete option analysis (evidence, not a ruling)
 
 Measured facts: memory cases estimate exactly 16,500 tokens against the approved 16,384
