@@ -94,47 +94,43 @@ export class UsageReconciliationService {
     // org boundary; empty sweeps deliberately skip the org-scoped audit row.
     const first = candidates[0];
     if (first) {
-      await this.database
-        .withTenant(
-          { orgId: first.org_id, userId: first.actor_user_id },
-          async (tx) => {
-            await this.audit.append(tx, {
-              version: 1,
-              eventId: randomUUID(),
-              type: 'usage.reconciliation_completed.v1',
-              occurredAt: new Date().toISOString(),
-              outcome: result.failed ? 'failure' : 'success',
-              orgId: first.org_id,
-              actorUserId: first.actor_user_id,
-              metadata: {
-                sweepId,
-                scanned: result.scanned,
-                backfilled: result.backfilled,
-                failed: result.failed,
-                skipped: result.skipped,
-                ...(result.failed
-                  ? { errorCode: 'reconciliation_partial' }
-                  : {}),
-              },
-            });
-          },
-        );
+      await this.database.withTenant(
+        { orgId: first.org_id, userId: first.actor_user_id },
+        async (tx) => {
+          await this.audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            type: 'usage.reconciliation_completed.v1',
+            occurredAt: new Date().toISOString(),
+            outcome: result.failed ? 'failure' : 'success',
+            orgId: first.org_id,
+            actorUserId: first.actor_user_id,
+            metadata: {
+              sweepId,
+              scanned: result.scanned,
+              backfilled: result.backfilled,
+              failed: result.failed,
+              skipped: result.skipped,
+              ...(result.failed ? { errorCode: 'reconciliation_partial' } : {}),
+            },
+          });
+        },
+      );
     }
     return result;
   }
 
   private async markFailure(row: Candidate, now: Date, code: string) {
     const next = new Date(now.getTime() + 60 * 60 * 1000);
-    await this.database
-      .withTenant(
-        { orgId: row.org_id, userId: row.actor_user_id },
-        async (tx) => {
-          const { client } = requireSession(tx);
-          await client.query(
-            'SELECT ops.usage_reconciliation_mark_failure($1,$2,$3,$4,$5)',
-            [row.org_id, row.actor_user_id, row.attempt_id, code, next],
-          );
-        },
-      );
+    await this.database.withTenant(
+      { orgId: row.org_id, userId: row.actor_user_id },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'SELECT ops.usage_reconciliation_mark_failure($1,$2,$3,$4,$5)',
+          [row.org_id, row.actor_user_id, row.attempt_id, code, next],
+        );
+      },
+    );
   }
 }
