@@ -36,12 +36,12 @@ test('web research pill states and settings features captures', async ({
   await captureBrandViews(page, 'chat-web-search-expanded', {
     open: async () => {
       await openWebState('web-search-expanded', answerShown)();
+      // The pill row IS the disclosure button — click it directly; the
+      // done pill rests collapsed.
       const pill = page.locator('[data-web-search-activity]');
       await expect(pill).toBeVisible();
-      // Expand only when collapsed — the done pill rests collapsed.
-      const trigger = pill.getByRole('button').first();
-      if ((await trigger.getAttribute('aria-expanded')) !== 'true')
-        await trigger.click();
+      if ((await pill.getAttribute('aria-expanded')) !== 'true')
+        await pill.click();
       await expect(page.locator('[data-web-search-detail]')).toBeVisible();
       await calm(page);
     },
@@ -53,7 +53,10 @@ test('web research pill states and settings features captures', async ({
     ),
   });
   await captureBrandViews(page, 'chat-web-page-reading', {
-    open: openWebState('web-page-reading', queryShown),
+    open: openWebState(
+      'web-page-reading',
+      page.getByText(/Reading peraturan\.go\.id/),
+    ),
   });
   await captureBrandViews(page, 'chat-web-page-read', {
     open: openWebState(
