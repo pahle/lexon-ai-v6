@@ -59,30 +59,29 @@ export async function assertRunAdmission(
     };
     // The blocking error deliberately rolls back the admission transaction. The
     // blocked-admission audit fact is therefore written on an independent
-    // tenant transaction; it remains ids/counts/decimals only.
-    await database
-      .withTenant(
-        { orgId: actor.orgId, userId: actor.userId },
-        async (auditTx) => {
-          await audit.append(auditTx, {
-            version: 1,
-            eventId: randomUUID(),
-            type: 'organization.quota_admission.v1',
-            occurredAt: new Date().toISOString(),
-            outcome: 'refused',
-            orgId: actor.orgId,
-            actorUserId: actor.userId,
-            metadata: {
-              outcome: 'blocked',
-              usageCredits: base.usageCredits,
-              monthlyCreditLimit: limit,
-              ratioBasisPoints: ratio,
-              thresholdBasisPoints: 8000,
-            },
-          });
-        },
-      )
-      .catch(() => undefined);
+    // tenant transaction and awaited fail-closed; it remains ids/counts/
+    // decimals only.
+    await database.withTenant(
+      { orgId: actor.orgId, userId: actor.userId },
+      async (auditTx) => {
+        await audit.append(auditTx, {
+          version: 1,
+          eventId: randomUUID(),
+          type: 'organization.quota_admission.v1',
+          occurredAt: new Date().toISOString(),
+          outcome: 'refused',
+          orgId: actor.orgId,
+          actorUserId: actor.userId,
+          metadata: {
+            outcome: 'blocked',
+            usageCredits: base.usageCredits,
+            monthlyCreditLimit: limit,
+            ratioBasisPoints: ratio,
+            thresholdBasisPoints: 8000,
+          },
+        });
+      },
+    );
     throw new OrgQuotaExceededError(blocked);
   }
   if (ratio >= 8_000) {
