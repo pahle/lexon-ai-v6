@@ -125,6 +125,18 @@ errorKind, state}` — the read pill carries `finalUrl`, not `title`;
 | S17 typed error taxonomy            | `not_configured/rejected/rate_limited/failed` end-to-end; provider `id` contract; honesty lens admits unavailability                                                                                                                                                                                                                                                                                                                                 |
 | S18 LEX-TS-001 revision             | row 1.18: defuddle 0.19.13 + linkedom 0.18.15 exact pins recorded                                                                                                                                                                                                                                                                                                                                                                                    |
 
+## Capture discipline vindication — the access-gate defect
+
+The first capture run's settings-features failure initially looked like availability wiring;
+the error-context yaml told the truth: the section region rendered the no-access state. T7's
+nav wiring added the Features entry to the settings navigation but never added `features` to
+the dialog's allowed-section logic — every user in every role was gated out. Nav-enumeration
+unit tests cannot see this class of defect; browser captures can, and did. Fixed with the
+regression test pinning that `settings=features` renders for the personal-owner fixture
+(RED-GREEN verified, 33/33 settings-dialog tests green), propagated T8→T10. In the same run,
+all six chat-web states captured in both viewports — the stream-frame capture-truth approach
+(in-flight states driven through the real live-run render path) is validated end-to-end.
+
 ## Owner adjudication — real-eval envelope breach (BLOCKING the chain)
 
 The unit-integration lane fails on every chain branch: `memory-real-eval.spec.ts` loses all
