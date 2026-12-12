@@ -29,6 +29,7 @@ export function emitQuotaCleared() {
     window.dispatchEvent(new CustomEvent(EVENT, { detail: null }));
 }
 let usageProbe: ReturnType<typeof usageAuditApi.usage> | null = null;
+let quotaListenerCount = 0;
 function probeUsage() {
   usageProbe ??= usageAuditApi.usage().finally(() => {
     usageProbe = null;
@@ -41,6 +42,8 @@ export function useQuotaUxState(): QuotaUxState {
     const listener = (event: Event) =>
       setState((event as CustomEvent<QuotaUxState>).detail);
     let active = true;
+    quotaListenerCount += 1;
+    document.documentElement.dataset.lexonQuotaListenerReady = 'true';
     probeUsage().then(
       (summary) => {
         if (active && (summary.ratioBasisPoints ?? 0) >= 10000)
@@ -52,6 +55,9 @@ export function useQuotaUxState(): QuotaUxState {
     return () => {
       active = false;
       window.removeEventListener(EVENT, listener);
+      quotaListenerCount = Math.max(0, quotaListenerCount - 1);
+      if (quotaListenerCount === 0)
+        delete document.documentElement.dataset.lexonQuotaListenerReady;
     };
   }, []);
   return state;
