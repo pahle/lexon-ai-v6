@@ -736,6 +736,13 @@
       "when": 1793808000114,
       "tag": "0114_personal_export_content",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1793808000115,
+      "tag": "0115_organization_deletion",
+      "breakpoints": true
     }
   ]
 }
