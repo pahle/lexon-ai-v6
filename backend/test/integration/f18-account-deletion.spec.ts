@@ -44,6 +44,11 @@ test('account deletion revokes sessions, removes personal organization, and comp
     );
     expect(immediate.rows[0]).toEqual({ users: 1, sessions: 0 });
     await expect(
+      service.status({ orgId: randomUUID(), userId, role: 'member' }),
+    ).resolves.toEqual({
+      job: expect.objectContaining({ id: requested.id, status: 'queued' }),
+    });
+    await expect(
       service.processNext(new Date('2026-12-20T12:00:00.000Z')),
     ).resolves.toBe(true);
     const state = await pools.migrator.query<{

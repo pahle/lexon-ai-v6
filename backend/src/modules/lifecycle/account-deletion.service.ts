@@ -52,6 +52,42 @@ export class AccountDeletionService {
     return { id: deletionId, status: 'queued' };
   }
 
+  async status(ctx: {
+    orgId: string;
+    userId: string;
+    role: string;
+  }): Promise<import('@lexon/contracts').AccountDeletionStatusResponse> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{
+        id: string;
+        status: 'queued' | 'running' | 'completed' | 'failed';
+        error_code: string | null;
+        created_at: Date;
+        started_at: Date | null;
+        completed_at: Date | null;
+      }>(
+        `SELECT id,status,error_code,created_at,started_at,completed_at
+         FROM app.account_deletion_jobs WHERE user_id=$1
+         ORDER BY created_at DESC,id DESC LIMIT 1`,
+        [ctx.userId],
+      );
+      const row = result.rows[0];
+      return {
+        job: row
+          ? {
+              id: row.id,
+              status: row.status,
+              errorCode: row.error_code,
+              createdAt: row.created_at.toISOString(),
+              startedAt: row.started_at?.toISOString() ?? null,
+              completedAt: row.completed_at?.toISOString() ?? null,
+            }
+          : null,
+      };
+    });
+  }
+
   async processNext(now = new Date()): Promise<boolean> {
     const claimed = await this.database.withTenant(
       { orgId: '00000000-0000-4000-8000-000000000000' },

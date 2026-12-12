@@ -105,3 +105,10 @@ export const AccountDeletionRequestSchema = z.strictObject({
 export type AccountDeletionRequest = z.infer<
   typeof AccountDeletionRequestSchema
 >;
+
+export const AccountDeletionStatusResponseSchema = z.strictObject({
+  job: OrganizationDeletionJobSchema.nullable(),
+});
+export type AccountDeletionStatusResponse = z.infer<
+  typeof AccountDeletionStatusResponseSchema
+>;

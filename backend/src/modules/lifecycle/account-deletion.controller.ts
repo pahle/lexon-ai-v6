@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { AccountDeletionRequestSchema } from '@lexon/contracts';
 import {
   AccountRoute,
@@ -22,5 +22,16 @@ export class AccountDeletionController {
       },
       AccountDeletionRequestSchema.parse(input),
     );
+  }
+
+  @Get()
+  @AccountRoute()
+  status() {
+    const actor = currentVerifiedIdentity();
+    return this.deletion.status({
+      orgId: actor.activeOrganizationId,
+      userId: actor.userId,
+      role: 'member',
+    });
   }
 }
