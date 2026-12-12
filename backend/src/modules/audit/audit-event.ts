@@ -1132,7 +1132,6 @@ const usageReconciliationCompleted = z.strictObject({
   type: z.literal('usage.reconciliation_completed.v1'),
   outcome: z.enum(['success', 'failure']),
   orgId: UuidSchema,
-  actorUserId: UuidSchema,
   metadata: z.strictObject({
     sweepId: UuidSchema,
     scanned: z.number().int().min(0).max(1_000_000),

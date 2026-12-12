@@ -69,7 +69,7 @@ BEGIN
         AND (NOT (metadata ? 'runId') OR (jsonb_typeof(metadata->'runId')='string' AND metadata->>'runId' ~* uuid_re));
     WHEN 'usage.reconciliation_completed.v1' THEN
       allowed_metadata := ARRAY['sweepId','scanned','backfilled','failed','skipped','errorCode'];
-      valid := event ?& ARRAY['orgId','actorUserId']
+      valid := event ? 'orgId'
         AND event->>'outcome' IN ('success','failure')
         AND jsonb_typeof(metadata->'sweepId')='string' AND metadata->>'sweepId' ~* uuid_re
         AND jsonb_typeof(metadata->'scanned')='number' AND (metadata->>'scanned')::numeric BETWEEN 0 AND 1000000

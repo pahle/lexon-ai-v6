@@ -31,12 +31,17 @@ export interface GenerationMetadata {
   readonly provider?: string;
 }
 
-function decimalString(value: number): string {
-  if (!Number.isFinite(value) || value < 0)
+function exactCost(raw: string | undefined, parsed: number): string {
+  // JSON.parse exposes the original numeric lexeme through the ES2025 reviver
+  // context. Preserve that decimal exactly; never round or re-serialize the
+  // float. Exponents are rejected rather than silently approximated.
+  if (
+    raw === undefined ||
+    !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw) ||
+    Number(raw) !== parsed
+  )
     throw new Error('Invalid generation cost');
-  // OpenRouter serializes decimal JSON numbers. This preserves up to 12
-  // significant decimal digits without ever using the float for arithmetic.
-  return value.toFixed(12).replace(/0+$/, '').replace(/\.$/, '') || '0';
+  return raw;
 }
 
 export class OpenRouterGenerationClient {
@@ -62,10 +67,22 @@ export class OpenRouterGenerationClient {
       );
       if (response.status === 404) return null;
       if (!response.ok) throw new Error('generation_metadata_unavailable');
-      const body = MetadataSchema.parse(await response.json()).data;
+      const text = await response.text();
+      let rawCost: string | undefined;
+      const parsedJson = JSON.parse(
+        text,
+        (key: string, value: unknown, ...rest: unknown[]) => {
+          const context = rest[0] as { source?: string } | undefined;
+          if (key === 'total_cost' && typeof value === 'number')
+            rawCost = context?.source;
+          return value;
+        },
+      );
+      const body = MetadataSchema.parse(parsedJson).data;
+      if (body.id !== generationId) throw new Error('generation id mismatch');
       return {
         id: body.id,
-        totalCost: decimalString(body.total_cost),
+        totalCost: exactCost(rawCost, body.total_cost),
         ...(body.tokens_prompt !== undefined
           ? { inputTokens: body.tokens_prompt }
           : {}),

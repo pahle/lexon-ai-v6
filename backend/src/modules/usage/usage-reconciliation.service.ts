@@ -35,23 +35,22 @@ export class UsageReconciliationService {
   ): Promise<UsageReconciliationResult> {
     const result = { scanned: 0, backfilled: 0, failed: 0, skipped: 0 };
     const sweepId = randomUUID();
+    if (!this.client) return { ...result, skipped: 1 };
+    // Claims are atomic UPDATEs with SKIP LOCKED plus a bounded lease. A
+    // concurrent worker cannot scan the same rows, while a crashed worker's
+    // rows become visible again when the lease expires.
+    const claimUntil = new Date(now.getTime() + 15 * 60 * 1000);
     const candidates = await this.database.withTenant(
       { orgId: SERVICE_ORG },
       async (tx) => {
         const { client } = requireSession(tx);
-        const locked = await client.query<{ locked: boolean }>(
-          `SELECT pg_try_advisory_xact_lock(hashtextextended('lexon.usage_reconciliation',0)) AS locked`,
-        );
-        if (!locked.rows[0]?.locked) return null;
         const rows = await client.query<Candidate>(
-          'SELECT * FROM ops.usage_reconciliation_candidates($1,$2)',
-          [now, limit],
+          'SELECT * FROM ops.usage_reconciliation_claim($1,$2,$3)',
+          [now, limit, claimUntil],
         );
         return rows.rows;
       },
     );
-    if (candidates === null || !this.client)
-      return { ...result, skipped: candidates?.length ? candidates.length : 1 };
     for (const row of candidates) {
       result.scanned += 1;
       try {
@@ -104,7 +103,6 @@ export class UsageReconciliationService {
             occurredAt: new Date().toISOString(),
             outcome: result.failed ? 'failure' : 'success',
             orgId: first.org_id,
-            actorUserId: first.actor_user_id,
             metadata: {
               sweepId,
               scanned: result.scanned,

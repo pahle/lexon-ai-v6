@@ -944,6 +944,7 @@ export async function revertUsageReconciliation0101ForUpgradeTest(
     await client.query('BEGIN');
     await client.query(`
       DROP FUNCTION IF EXISTS ops.usage_reconciliation_candidates(timestamptz,integer);
+      DROP FUNCTION IF EXISTS ops.usage_reconciliation_claim(timestamptz,integer,timestamptz);
       DROP FUNCTION IF EXISTS ops.usage_reconciliation_apply(uuid,uuid,uuid,text,integer,integer,integer,integer,text);
       DROP FUNCTION IF EXISTS ops.usage_reconciliation_mark_failure(uuid,uuid,uuid,text,timestamptz);
       DROP POLICY IF EXISTS usage_reconciliation_service_lane ON app.usage_events;
