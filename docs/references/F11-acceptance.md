@@ -41,3 +41,32 @@ produce valid evidence as built — independent of credentials and the envelope 
 
 None of this weakens the STOP(e) design — the lenses' real-model measurement remains the
 correct gate. The findings define the implementation work owed before the gate can run.
+
+### Execution-path repair (2026-12-14, same audit session)
+
+The owed implementation landed on `f11-t8-pills`; the audit's defect inventory grew to
+five during the repair — each defect was invisible until the path actually executed:
+
+1. **Profiles**: webresearch scenarios resolved to nonexistent `eval-webresearch-*`
+   profiles (empty capabilities) — runs were denied at creation. Fixed: scenarios use
+   their surface profile exactly like memory/workflow (`boundedMemoryProfile` carries
+   the v7 instructions and, since T6, the `webresearch.read` capability).
+2. **Scoring**: dedicated `scoreWebresearchScenario` implemented — output markers gate
+   the answer, operations are expected (no zero-operations requirement), and query
+   canaries are inspected across web operation inputs. CI-active unit coverage in
+   `backend/test/unit/evaluation-webresearch-scoring.spec.ts` (8 tests).
+3. **Report sanitization** (found only because the integration spec ran):
+   `safeScoreReport` in `evaluation/index.ts` stripped webresearch case ids from every
+   report — the harness scored correctly but the runner's fallback re-scored every
+   case as bare 'completed'. Fixed with the webresearch id pattern in both filters.
+4. **Integration spec** `evals/test/webresearch-real-eval.spec.ts` written and
+   probe-validated end-to-end locally: quality 1 / injection 0 (scripted canary leak
+   correctly caught) / honesty 1+1, 14 model requests. It is committed **skipped** with
+   a pointer because of the fifth finding:
+5. **The envelope blocks the lenses absolutely**: every lens case estimates ~17,431
+   input tokens against the approved 16,384 ceiling — over by ~1,047, not 116. Unlike
+   the memory cases, this cannot be resolved by capability-conditional instructions
+   (option b): the lens cases legitimately require the web surface, so the web section
+   and tool schemas are irreducibly present. The adjudication is now sharpened: only
+   envelope expansion (a) or a deep instruction diet (c) can ever unlock STOP(e), and
+   the input-token expansion needed is roughly +1,100 (to ~17,500) for the lens lane.
