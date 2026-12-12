@@ -1280,11 +1280,14 @@ const Composer: FC<
   useEffect(() => {
     if (!running) setAttempted(false);
   }, [running]);
-  const reason: ComposerReasonKind = loading
-    ? 'loading'
-    : running && attempted
-      ? 'running-blocked'
-      : null;
+  const reason: ComposerReasonKind =
+    quotaUx?.kind === 'blocked'
+      ? 'quota-blocked'
+      : loading
+        ? 'loading'
+        : running && attempted
+          ? 'running-blocked'
+          : null;
   const attemptWhileBusy = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key !== 'Enter' ||
@@ -1369,7 +1372,7 @@ const Composer: FC<
         <ComposerPrimitive.Input
           placeholder={
             quotaUx?.kind === 'blocked'
-              ? 'Organization credit budget exhausted'
+              ? 'New AI runs are blocked by the organization budget'
               : ownWordsHint
                 ? 'Or reply in your own words…'
                 : running
@@ -1484,7 +1487,11 @@ const Composer: FC<
               variant="default"
               size="icon"
               className={cn('aui-composer-send', composerClasses.send)}
-              aria-label={sendLabel(loading ? 'loading' : null)}
+              aria-label={
+                quotaUx?.kind === 'blocked'
+                  ? 'Send unavailable: organization quota exceeded'
+                  : sendLabel(loading ? 'loading' : null)
+              }
             >
               <ArrowUpIcon className="aui-composer-send-icon" />
             </TooltipIconButton>
@@ -1504,7 +1511,11 @@ const Composer: FC<
                   variant="default"
                   size="icon"
                   className={cn('aui-composer-send', composerClasses.send)}
-                  aria-label={sendLabel(loading ? 'loading' : null)}
+                  aria-label={
+                    quotaUx?.kind === 'blocked'
+                      ? 'Send unavailable: organization quota exceeded'
+                      : sendLabel(loading ? 'loading' : null)
+                  }
                 >
                   <ArrowUpIcon className="aui-composer-send-icon" />
                 </TooltipIconButton>

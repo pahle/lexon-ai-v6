@@ -321,7 +321,7 @@ test('F17 Settings activity and organization audit states', async ({
     page,
     'settings-my-activity-export',
     openAudit('activity', 'my-activity-export', 'populated', populated, [
-      exportJob(301, 'personal', 'running'),
+      exportJob(301, 'personal', 'completed'),
     ]),
   );
   await captureBrandViews(
