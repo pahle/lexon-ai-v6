@@ -102,6 +102,29 @@ errorKind, state}` — the read pill carries `finalUrl`, not `title`;
     Discovery lesson: the full frontend suite, not just new test files, is
     the completion gate for frontend tasks.
 
+## Spec conformance matrix (S1–S18) — assembled 2026-12-13, pre-STOP(c)
+
+| Section                             | Conformance evidence                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| S1 Tavily behind a port             | `tavily-provider.ts` adapter behind `SearchProvider` iface; Brave-ready abstraction; STOP(a) ruling                          |
+| S2 validated HTTP client standalone | `infrastructure/http/validated-http-client.ts`; 67 unit tests (T2, merged #285)                                              |
+| S3 blocked-address matrix           | ip-blocklist in the client; cross-host/redirect fail-closed integration tests (T5)                                           |
+| S4 two read tools                   | `web-tools.ts` web_search/read_webpage, 15s/20s caps, capability-gated                                                       |
+| S5 availability at authorization    | frozen registry in shared; `FeatureAvailability` iface consulted at run auth; fail-closed (emission-test harness proof)      |
+| S6 WebRunState lazy per-run         | `web-run-state.ts`; TTL 2h cap 1000; per-run cache makes repeat reads free                                                   |
+| S7 allowlist semantics              | initiating-message scan 64KiB/20 URLs; same-host cap 200/page; canary-URL never fetched (zero-outbound assertion)            |
+| S8 SSE activity data-parts          | `data-web-search`/`data-web-read` in shared/ai-run.ts + chat.ts; started/done/error states; hydration mapping on reload      |
+| S9 migration 0091                   | `user_feature_settings` scope-keyed RLS table; RLS integration 3/3 with exact 42501 pinning                                  |
+| S10 settings REST + frontend        | feature-settings controller/service/repository; Features section with real client; 5/5 api tests; navigation integration     |
+| S11 instructions v7                 | `chat.instructions.v7` confirmed in chat-instructions.ts                                                                     |
+| S12 page reader pipeline            | defuddle extraction + charset sniff + pdfjs reuse; 15 tests incl. real extraction (T4)                                       |
+| S13 budgets 8+12                    | `SEARCH_BUDGET = 8`, `READ_BUDGET = 12` in web-run-state.ts; limit_reached typed success-results; loop-termination test      |
+| S14 activity pills                  | r25 language; sources titles+hostnames outbound links; started-frame emission before execution; axe wcag22aa 2/2 both themes |
+| S15 three eval lenses               | quality/injection/honesty corpus; harness composition conditional (F10 lesson); real-evals path; parser guards               |
+| S16 scrubbing proofs                | all three extended — otel/sentry-relay batteries + sentry-tunnel; real payload injection (vacuity caught and fixed)          |
+| S17 typed error taxonomy            | `not_configured/rejected/rate_limited/failed` end-to-end; provider `id` contract; honesty lens admits unavailability         |
+| S18 LEX-TS-001 revision             | row 1.18: defuddle 0.19.13 + linkedom 0.18.15 exact pins recorded                                                            |
+
 ## Deferred / post-F11
 
 - Brave as second search backend (abstraction-ready).
