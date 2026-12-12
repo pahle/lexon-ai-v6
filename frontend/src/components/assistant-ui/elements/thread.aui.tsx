@@ -23,6 +23,8 @@ import { ChatGreeting } from '@/components/chat/chat-greeting';
 import { ChatOperationPanel } from '@/components/chat/chat-operation-panel';
 import { ChatToolRow } from '@/components/chat/chat-tool-row';
 import { ChatSearchActivityRow } from '@/components/chat/search-activity';
+import { WebSearchActivityRow } from '@/components/chat/web-search-activity';
+import { WebReadActivityRow } from '@/components/chat/web-read-activity';
 import {
   ChatComposerCancel,
   useChatAccess,
@@ -142,6 +144,14 @@ const SearchActivityPart: FC<
   DataMessagePartProps<import('@lexon/contracts').ChatSearchActivityData>
 > = ({ data }) => <ChatSearchActivityRow activity={data} />;
 
+const WebSearchPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').WebSearchActivityData>
+> = ({ data }) => <WebSearchActivityRow activity={data} />;
+
+const WebReadPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').WebReadActivityData>
+> = ({ data }) => <WebReadActivityRow activity={data} />;
+
 /**
  * S9 compact applied-workflow indicator: one row per assistant turn reading
  * "Workflow applied: <first title>" with a "+n" suffix when several
@@ -212,6 +222,8 @@ const messagePartComponents = {
     by_name: {
       citation: CitationPart,
       'search-activity': SearchActivityPart,
+      'web-search': WebSearchPart,
+      'web-read': WebReadPart,
       'workflow-applied': WorkflowAppliedPart,
     },
   },

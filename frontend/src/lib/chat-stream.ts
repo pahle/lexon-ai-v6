@@ -6,6 +6,8 @@ import type {
   ChatCitationData,
   ChatSearchActivityData,
   ChatWorkflowAppliedData,
+  WebSearchActivityData,
+  WebReadActivityData,
   OperationStatus,
 } from '@lexon/contracts';
 import type { UIMessageChunk } from 'ai';
@@ -17,6 +19,8 @@ export type ChatDataParts = {
   readonly citation: ChatCitationData;
   readonly 'search-activity': ChatSearchActivityData;
   readonly 'workflow-applied': ChatWorkflowAppliedData;
+  readonly 'web-search': WebSearchActivityData;
+  readonly 'web-read': WebReadActivityData;
 };
 import { safeChatError } from './chat-errors';
 

@@ -1267,6 +1267,17 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
               data: activity,
             }) as ChatUIMessage['parts'][number],
         ),
+        // F11: web research pills hydrate from the same rows the stream
+        // persisted — the union discriminates on shape (query+results for
+        // searches, url for reads), mirroring the wire frames exactly.
+        ...(message.webActivity ?? []).map(
+          (activity) =>
+            ({
+              type: 'query' in activity ? 'data-web-search' : 'data-web-read',
+              id: activity.operationId,
+              data: activity,
+            }) as ChatUIMessage['parts'][number],
+        ),
         ...message.operations.map(operationToToolPart),
       ]),
     ],
