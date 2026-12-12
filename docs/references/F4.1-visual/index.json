@@ -6844,13 +6844,7 @@
     "settings-security-desktop-dark",
     "settings-security-desktop-light",
     "toast-success-desktop-dark",
-    "toast-success-desktop-light"
-  ],
-  "planned": [
-    "library-upload-collision-desktop-dark",
-    "library-upload-collision-desktop-light",
-    "library-upload-collision-mobile-dark",
-    "library-upload-collision-mobile-light",
+    "toast-success-desktop-light",
     "chat-quota-warning-desktop-light",
     "chat-quota-warning-desktop-dark",
     "chat-quota-warning-mobile-light",
@@ -6931,5 +6925,11 @@
     "settings-audit-export-ready-desktop-dark",
     "settings-audit-export-ready-mobile-light",
     "settings-audit-export-ready-mobile-dark"
+  ],
+  "planned": [
+    "library-upload-collision-desktop-dark",
+    "library-upload-collision-desktop-light",
+    "library-upload-collision-mobile-dark",
+    "library-upload-collision-mobile-light"
   ]
 }
