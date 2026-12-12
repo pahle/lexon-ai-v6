@@ -6,13 +6,13 @@ criteria this ledger evidences.
 
 ## Gate record
 
-| Gate                           | State                       | Evidence                              |
-| ------------------------------ | --------------------------- | ------------------------------------- |
-| STOP (a) spec+plan             | APPROVED 2026-12-12 round 1 | PR #283; rulings below                |
-| STOP (b) prototype r25         | APPROVED 2026-12-12 round 1 | PR #293; notes A–E verified in pixels |
-| STOP (c) backend+evals         | pending                     | —                                     |
-| STOP (d) visual capture sheets | pending                     | —                                     |
-| STOP (e) final matrix          | pending                     | —                                     |
+| Gate                           | State                           | Evidence                                                             |
+| ------------------------------ | ------------------------------- | -------------------------------------------------------------------- |
+| STOP (a) spec+plan             | APPROVED 2026-12-12 round 1     | PR #283; rulings below                                               |
+| STOP (b) prototype r25         | APPROVED 2026-12-12 round 1     | PR #293; notes A–E verified in pixels                                |
+| STOP (c) backend+evals         | APPROVED 2026-12-14             | conformance matrix verified; rulings section below                   |
+| STOP (d) visual capture sheets | ADJUDICATED COMPLETE 2026-12-14 | owner direct mk4 inspection; deviations in F4.1-visual/deviations.md |
+| STOP (e) final matrix          | pending                         | —                                                                    |
 
 ## Binding owner rulings
 
