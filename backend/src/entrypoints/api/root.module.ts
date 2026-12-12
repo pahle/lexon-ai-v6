@@ -4,6 +4,10 @@ import { RuntimeConfigModule } from '../../config/config.module.js';
 import { DbModule, TenantDatabase } from '../../infrastructure/db/index.js';
 import { TelemetryModule } from '../../infrastructure/telemetry/index.js';
 import { PlatformModule } from '../../modules/platform/index.js';
+import {
+  FeatureSettingsController,
+  FeatureSettingsService,
+} from '../../modules/webresearch/index.js';
 import { runtimeProviders } from '../../bootstrap/runtime-providers.js';
 import {
   StorageModule,
@@ -108,6 +112,17 @@ export class ApiRootModule {
               { provide: OrganizationAuthPort, useValue: auth.port },
               ...projectsApiProviders(config),
               ...memoryApiProviders(),
+              {
+                provide: FeatureSettingsService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new FeatureSettingsService(
+                    database,
+                    config.runtime === 'api' || config.runtime === 'ai-worker'
+                      ? config.webresearch.tavilyApiKey !== undefined
+                      : false,
+                  ),
+              },
               ...workflowsApiProviders(),
               {
                 provide: ChatSharesService,
@@ -201,6 +216,7 @@ export class ApiRootModule {
               OrgMembersController,
               OrgProjectsController,
               PersonalMemoryController,
+              FeatureSettingsController,
               MatterMemoryController,
               WorkflowsController,
               WorkflowSharesController,

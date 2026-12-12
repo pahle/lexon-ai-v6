@@ -184,10 +184,14 @@ export class RunService {
       }
       const available =
         this.featureAvailability !== null &&
-        (await this.featureAvailability.isAvailableForUser(capability, {
-          userId: actor.userId,
-          orgId: actor.orgId,
-        }));
+        (await this.featureAvailability.isAvailableForUser(
+          capability,
+          {
+            userId: actor.userId,
+            orgId: actor.orgId,
+          },
+          tx,
+        ));
       if (available) effectiveCapabilities.push(capability);
     }
     const decision = await this.authorization.authorize(

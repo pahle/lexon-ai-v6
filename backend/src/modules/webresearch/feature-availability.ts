@@ -11,6 +11,7 @@ export interface WebresearchAvailabilityDeps {
   readonly userFeatureEnabled?: (
     userId: string,
     feature: string,
+    tx?: import('../../infrastructure/db/index.js').TenantSession,
   ) => Promise<boolean>;
 }
 
@@ -18,11 +19,11 @@ export function createWebresearchAvailability(
   deps: WebresearchAvailabilityDeps,
 ): FeatureAvailability {
   return {
-    isAvailableForUser: async (capability, actorFacts) => {
+    isAvailableForUser: async (capability, actorFacts, tx) => {
       if (capability !== 'webresearch.read') return false;
       if (!deps.deploymentConfigured) return false;
       if (deps.userFeatureEnabled === undefined) return false;
-      return deps.userFeatureEnabled(actorFacts.userId, 'web_research');
+      return deps.userFeatureEnabled(actorFacts.userId, 'web_research', tx);
     },
   };
 }
