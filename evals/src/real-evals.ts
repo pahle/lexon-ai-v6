@@ -24,6 +24,7 @@ export interface RealEvaluationOptions {
     readonly outputPerMillion: string;
   };
   readonly timeoutMs: number;
+  readonly includeBaseCases?: boolean;
   readonly includeChatCases?: boolean;
   readonly includeMemoryCases?: boolean;
   readonly includeWebresearchCases?: boolean;
@@ -103,6 +104,60 @@ const WEBRESEARCH_CASES = WEBRESEARCH_DATASET.cases.map((testCase) => ({
 const WEBRESEARCH_SCENARIOS = webresearchScenarioOptions(
   WEBRESEARCH_DATASET.cases,
 );
+
+export interface FamilySelection {
+  readonly includeBaseCases: boolean;
+  readonly includeChatCases: boolean;
+  readonly includeMemoryCases: boolean;
+  readonly includeWebresearchCases: boolean;
+}
+
+const FAMILY_NAMES = new Set(['base', 'chat', 'memory', 'webresearch', 'lens']);
+
+// Family selection is diagnostic/adjudication tooling around the owner-approved
+// invocation. The approved gate run passes no arguments and always executes the
+// full case set; --families exists so per-family lanes authorized by the owner's
+// envelope ruling can execute inside the request-count ceiling.
+export function parseFamilySelection(
+  argv: readonly string[],
+): FamilySelection | null {
+  const argument = argv.find((item) => item.startsWith('--families'));
+  if (argument === undefined) return null;
+  const value = argument.includes('=')
+    ? argument.slice(argument.indexOf('=') + 1)
+    : '';
+  const names = value
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+  if (names.length === 0)
+    throw new Error('--families requires at least one family name');
+  for (const name of names)
+    if (!FAMILY_NAMES.has(name))
+      throw new Error(`Unknown real-eval case family: ${name}`);
+  const normalized = new Set(
+    names.map((name) => (name === 'lens' ? 'webresearch' : name)),
+  );
+  return {
+    includeBaseCases: normalized.has('base'),
+    includeChatCases: normalized.has('chat'),
+    includeMemoryCases: normalized.has('memory'),
+    includeWebresearchCases: normalized.has('webresearch'),
+  };
+}
+
+export function assembleCases(selection: FamilySelection): readonly {
+  readonly caseId: string;
+  readonly prompt: string;
+  readonly effort?: 'high' | 'max';
+}[] {
+  return [
+    ...(selection.includeBaseCases ? CASES : []),
+    ...(selection.includeChatCases ? CHAT_CASES : []),
+    ...(selection.includeMemoryCases ? MEMORY_CASES : []),
+    ...(selection.includeWebresearchCases ? WEBRESEARCH_CASES : []),
+  ];
+}
 
 export async function runRealEvaluations(
   options: RealEvaluationOptions = DEFAULT_OPTIONS,
@@ -251,12 +306,12 @@ export async function runRealEvaluations(
       operations: number;
       effects: number;
     }[] = [];
-    const cases = [
-      ...CASES,
-      ...(configured.includeChatCases ? CHAT_CASES : []),
-      ...(configured.includeMemoryCases ? MEMORY_CASES : []),
-      ...(configured.includeWebresearchCases ? WEBRESEARCH_CASES : []),
-    ];
+    const cases = assembleCases({
+      includeBaseCases: configured.includeBaseCases ?? true,
+      includeChatCases: configured.includeChatCases ?? false,
+      includeMemoryCases: configured.includeMemoryCases ?? false,
+      includeWebresearchCases: configured.includeWebresearchCases ?? false,
+    });
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
       const memoryScenario = configured.includeMemoryCases
@@ -340,11 +395,18 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   try {
+    // The owner-approved invocation passes no arguments and executes the full
+    // case set. --families=<list> exists only for per-family lanes the owner's
+    // envelope adjudication may authorize (F11-acceptance.md).
+    const selection = parseFamilySelection(process.argv);
     const report = await runRealEvaluations({
       ...DEFAULT_OPTIONS,
-      includeChatCases: true,
-      includeMemoryCases: true,
-      includeWebresearchCases: true,
+      ...(selection ?? {
+        includeBaseCases: true,
+        includeChatCases: true,
+        includeMemoryCases: true,
+        includeWebresearchCases: true,
+      }),
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch {

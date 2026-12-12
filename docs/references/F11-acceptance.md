@@ -424,3 +424,9 @@ five during the repair — each defect was invisible until the path actually exe
      a focused rewrite could plausibly recover several hundred bytes but 1,047+ without
      losing measurement-critical content is unlikely — diet alone probably does not close
      the lens gap and would need (a) regardless.
+
+7. **Family selection in the gate CLI** (`real-eval-cli.spec.ts` 9/9): the request-count
+   dimension of the adjudication is now actionable — `--families=memory|webresearch|base|chat`
+   runs exactly the listed families so per-family lanes can fit inside the 16-request
+   ceiling once the owner rules. The no-argument invocation is unchanged: exactly the
+   approved full set. Unknown or empty family lists fail loudly.
