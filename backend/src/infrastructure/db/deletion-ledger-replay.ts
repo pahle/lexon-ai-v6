@@ -150,6 +150,10 @@ export async function replayDeletionLedger(options: {
     deleteObject(key: string): Promise<void>;
     objectExists(key: string): Promise<boolean>;
   };
+  keyspace?: {
+    deleteKey(key: string): Promise<void>;
+    keyExists(key: string): Promise<boolean>;
+  };
   jsonl: string;
   clientFactory?: ClientFactory;
 }): Promise<{
@@ -183,11 +187,17 @@ export async function replayDeletionLedger(options: {
           throw new Error(
             'Deletion ledger replay handler unavailable for resource type',
           );
+        const keys = [...entry.streamKeys, ...entry.cacheKeys];
+        if (keys.length > 0 && !options.keyspace)
+          throw new Error('Deletion ledger replay requires a keyspace lane');
         for (const key of entry.objectKeys)
           if (await options.storage.objectExists(key)) {
             await options.storage.deleteObject(key);
             objectsDeleted += 1;
           }
+        for (const key of keys)
+          if (await options.keyspace!.keyExists(key))
+            await options.keyspace!.deleteKey(key);
         await transactionally(client, async () => {
           await client.query(
             `DELETE FROM ${table} WHERE org_id = $1 AND id = $2`,
@@ -216,8 +226,14 @@ export async function replayDeletionLedger(options: {
         });
         continue;
       }
-      if (entry.schemaVersion !== 1)
-        throw new Error('Unsupported deletion ledger entry');
+      if (entry.schemaVersion === 2) {
+        const keys = [...entry.streamKeys, ...entry.cacheKeys];
+        if (keys.length > 0 && !options.keyspace)
+          throw new Error('Deletion ledger replay requires a keyspace lane');
+        for (const key of keys)
+          if (await options.keyspace!.keyExists(key))
+            await options.keyspace!.deleteKey(key);
+      }
       const derived = await client.query(
         'SELECT ops.document_deletion_object_keys($1::uuid, $2::uuid) AS keys',
         [entry.orgId, entry.resourceId],
@@ -250,18 +266,23 @@ export async function replayDeletionLedger(options: {
              (org_id, id, schema_version, resource_type, resource_id, document_id,
               document_version_ids, object_keys, stream_keys, cache_keys,
               actor_user_id, cause, created_at)
-           VALUES ($1, $2, 1, 'document', $3, $3, $4::jsonb, $5::jsonb,
-             '[]'::jsonb, '[]'::jsonb, $6, $7, $8::timestamptz)
+           VALUES ($1, $2, $9, 'document', $3, $3, $4::jsonb, $5::jsonb,
+             $10::jsonb, $11::jsonb, $6, $7, $8::timestamptz)
            ON CONFLICT (org_id, id) DO NOTHING`,
           [
             entry.orgId,
             entry.id,
             entry.resourceId,
-            JSON.stringify(entry.documentVersionIds),
+            JSON.stringify(
+              entry.schemaVersion === 1 ? entry.documentVersionIds : [],
+            ),
             JSON.stringify(entry.objectKeys),
             entry.actorUserId ?? NIL_USER,
             entry.basis,
             entry.deletedAt,
+            entry.schemaVersion,
+            entry.schemaVersion === 2 ? JSON.stringify(entry.streamKeys) : '[]',
+            entry.schemaVersion === 2 ? JSON.stringify(entry.cacheKeys) : '[]',
           ],
         );
         ledgerRowsRestored += restored.rowCount ?? 0;
@@ -289,10 +310,11 @@ export async function replayDeletionLedger(options: {
         for (const key of entry.objectKeys)
           if (await options.storage.objectExists(key))
             throw new Error('Deletion ledger replay verification failed');
+        for (const key of [...entry.streamKeys, ...entry.cacheKeys])
+          if (!options.keyspace || (await options.keyspace.keyExists(key)))
+            throw new Error('Deletion ledger replay verification failed');
         continue;
       }
-      if (entry.schemaVersion !== 1)
-        throw new Error('Deletion ledger replay verification failed');
       const documents = await client.query(
         'SELECT count(*)::int AS n FROM app.documents WHERE org_id = $1 AND id = $2',
         [entry.orgId, entry.resourceId],
@@ -305,11 +327,13 @@ export async function replayDeletionLedger(options: {
       );
       if ((versions.rows[0]?.n as number) !== 0)
         throw new Error('Deletion ledger replay verification failed');
-      if (entry.documentVersionIds.length > 0) {
+      const documentVersionIds =
+        entry.schemaVersion === 1 ? entry.documentVersionIds : [];
+      if (documentVersionIds.length > 0) {
         const chunks = await client.query(
           `SELECT count(*)::int AS n FROM app.document_chunks c
            WHERE c.org_id = $1 AND c.document_version_id = ANY($2::uuid[])`,
-          [entry.orgId, entry.documentVersionIds],
+          [entry.orgId, documentVersionIds],
         );
         if ((chunks.rows[0]?.n as number) !== 0)
           throw new Error('Deletion ledger replay verification failed');
@@ -317,6 +341,10 @@ export async function replayDeletionLedger(options: {
       for (const key of verifiedKeys.get(entry) ?? [])
         if (await options.storage.objectExists(key))
           throw new Error('Deletion ledger replay verification failed');
+      if (entry.schemaVersion === 2)
+        for (const key of [...entry.streamKeys, ...entry.cacheKeys])
+          if (!options.keyspace || (await options.keyspace.keyExists(key)))
+            throw new Error('Deletion ledger replay verification failed');
     }
 
     return {

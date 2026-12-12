@@ -9,6 +9,7 @@ import {
   HeadObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Redis } from 'ioredis';
 import pino from 'pino';
 import { resolveSecretEnv } from '../../config/secret-env.js';
 import {
@@ -92,11 +93,30 @@ export async function runDeletionLedgerCommand(
       }
     },
   };
+  const valkey = new Redis(required(env, 'VALKEY_STREAMS_URL'), {
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+  });
+  await valkey.connect();
+  const keyspace = {
+    async deleteKey(key: string): Promise<void> {
+      await valkey.del(key);
+    },
+    async keyExists(key: string): Promise<boolean> {
+      return (await valkey.exists(key)) === 1;
+    },
+  };
   const jsonl = await readFile(path, 'utf8');
   try {
-    const result = await replayDeletionLedger({ migratorUrl, storage, jsonl });
+    const result = await replayDeletionLedger({
+      migratorUrl,
+      storage,
+      keyspace,
+      jsonl,
+    });
     return { event: 'deletion_ledger_replayed', ...result };
   } finally {
+    valkey.disconnect();
     client.destroy();
   }
 }
