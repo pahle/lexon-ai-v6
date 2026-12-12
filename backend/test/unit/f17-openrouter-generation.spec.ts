@@ -9,10 +9,15 @@ describe('OpenRouter generation metadata client', () => {
       urls.push(String(url));
       return new Response(
         JSON.stringify({
-          id: 'gen-1',
-          total_cost: 0.000001,
-          usage: { prompt_tokens: 10, completion_tokens: 2 },
-          provider_name: 'anthropic',
+          data: {
+            id: 'gen-1',
+            total_cost: 0.000001,
+            tokens_prompt: 10,
+            tokens_completion: 2,
+            native_tokens_cached: 3,
+            native_tokens_reasoning: 1,
+            provider_name: 'anthropic',
+          },
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
@@ -26,9 +31,12 @@ describe('OpenRouter generation metadata client', () => {
     const client = new OpenRouterGenerationClient(
       'secret',
       (async () =>
-        new Response(JSON.stringify({ id: 'gen-1', total_cost: -1 }), {
-          status: 200,
-        })) as typeof fetch,
+        new Response(
+          JSON.stringify({ data: { id: 'gen-1', total_cost: -1 } }),
+          {
+            status: 200,
+          },
+        )) as typeof fetch,
     );
     await expect(client.fetchMetadata('gen-1')).rejects.toBeInstanceOf(
       z.ZodError,

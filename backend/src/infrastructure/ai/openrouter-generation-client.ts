@@ -1,21 +1,24 @@
 import { z } from 'zod';
 
-const MetadataSchema = z
+const GenerationDataSchema = z
   .strictObject({
     id: z.string().min(1).max(256),
     total_cost: z.number().finite().nonnegative(),
-    usage: z
-      .strictObject({
-        prompt_tokens: z.number().int().nonnegative().optional(),
-        completion_tokens: z.number().int().nonnegative().optional(),
-        cached_tokens: z.number().int().nonnegative().optional(),
-        reasoning_tokens: z.number().int().nonnegative().optional(),
-      })
-      .partial()
+    tokens_prompt: z.number().int().nonnegative().optional(),
+    tokens_completion: z.number().int().nonnegative().optional(),
+    native_tokens_cached: z.number().int().nonnegative().nullable().optional(),
+    native_tokens_reasoning: z
+      .number()
+      .int()
+      .nonnegative()
+      .nullable()
       .optional(),
     model: z.string().max(256).optional(),
     provider_name: z.string().max(128).optional(),
   })
+  .passthrough();
+const MetadataSchema = z
+  .strictObject({ data: GenerationDataSchema })
   .passthrough();
 
 export interface GenerationMetadata {
@@ -59,22 +62,21 @@ export class OpenRouterGenerationClient {
       );
       if (response.status === 404) return null;
       if (!response.ok) throw new Error('generation_metadata_unavailable');
-      const body = MetadataSchema.parse(await response.json());
-      const usage = body.usage;
+      const body = MetadataSchema.parse(await response.json()).data;
       return {
         id: body.id,
         totalCost: decimalString(body.total_cost),
-        ...(usage?.prompt_tokens !== undefined
-          ? { inputTokens: usage.prompt_tokens }
+        ...(body.tokens_prompt !== undefined
+          ? { inputTokens: body.tokens_prompt }
           : {}),
-        ...(usage?.completion_tokens !== undefined
-          ? { outputTokens: usage.completion_tokens }
+        ...(body.tokens_completion !== undefined
+          ? { outputTokens: body.tokens_completion }
           : {}),
-        ...(usage?.cached_tokens !== undefined
-          ? { cachedInputTokens: usage.cached_tokens }
+        ...(body.native_tokens_cached != null
+          ? { cachedInputTokens: body.native_tokens_cached }
           : {}),
-        ...(usage?.reasoning_tokens !== undefined
-          ? { reasoningOutputTokens: usage.reasoning_tokens }
+        ...(body.native_tokens_reasoning != null
+          ? { reasoningOutputTokens: body.native_tokens_reasoning }
           : {}),
         ...(body.provider_name ? { provider: body.provider_name } : {}),
       };
