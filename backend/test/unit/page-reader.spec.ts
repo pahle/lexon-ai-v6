@@ -182,3 +182,58 @@ describe('real defuddle extraction (no injected extractor)', () => {
     }
   });
 });
+
+describe('page title extraction', () => {
+  it('yields the document title trimmed with whitespace collapsed', async () => {
+    const html =
+      '<html><head><title>  Peraturan Pemerintah\n  No. 71 Tahun 2019  </title></head><body>x</body></html>';
+    const outcome = await readPage('https://a.example/', htmlHarness(html));
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok)
+      expect(outcome.page.title).toBe('Peraturan Pemerintah No. 71 Tahun 2019');
+  });
+
+  it('decodes entities in the title', async () => {
+    const html =
+      '<html><head><title>Tom &amp; Jerry &lt;Guide&gt;</title></head><body>x</body></html>';
+    const outcome = await readPage('https://a.example/', htmlHarness(html));
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) expect(outcome.page.title).toBe('Tom & Jerry <Guide>');
+  });
+
+  it('returns a null title when the document has none', async () => {
+    const outcome = await readPage(
+      'https://a.example/',
+      htmlHarness('<html><body>x</body></html>'),
+    );
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) expect(outcome.page.title).toBe(null);
+  });
+
+  it('caps the title at the 500-character wire boundary', async () => {
+    const html = `<html><head><title>${'y'.repeat(600)}</title></head><body>x</body></html>`;
+    const outcome = await readPage('https://a.example/', htmlHarness(html));
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.page.title).not.toBe(null);
+      expect(outcome.page.title!.length).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it('carries a null title for pdf pages', async () => {
+    const pdf = new Uint8Array([
+      0x25,
+      0x50,
+      0x44,
+      0x46,
+      0x2d,
+      ...enc.encode('fake'),
+    ]);
+    const outcome = await readPage('https://a.example/doc.pdf', {
+      ...deps(transportWith(pdf, 200, { 'content-type': 'application/pdf' })),
+      extractPdf: async () => LONG_TEXT,
+    });
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) expect(outcome.page.title).toBe(null);
+  });
+});

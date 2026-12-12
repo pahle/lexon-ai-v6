@@ -568,6 +568,7 @@ export class StepExecutor {
                   v: 1 as const,
                   url: typeof webArgs.url === 'string' ? webArgs.url : '',
                   finalUrl: null,
+                  title: null,
                   errorKind: null,
                   state: 'started' as const,
                 };

@@ -46,6 +46,7 @@ function readData(
     v: 1,
     url: 'https://peraturan.go.id/fixture-uu-27-2022',
     finalUrl: 'https://peraturan.go.id/fixture-uu-27-2022/idhh-pdp.html',
+    title: 'UU No. 27 Tahun 2022 — Perlindungan Data Pribadi',
     state: 'done',
     errorKind: null,
     ...overrides,
