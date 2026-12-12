@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import type { QuotaAdmission } from '@lexon/contracts';
+import type { QuotaAdmission, UsageSummary } from '@lexon/contracts';
 import { usageAuditApi } from './usage-audit-api';
+import { settingsHref } from '@/components/settings/settings-url';
 
 export type QuotaUxState =
-  { kind: 'warning'; admission: QuotaAdmission } | { kind: 'blocked' } | null;
+  | { kind: 'warning'; admission: QuotaAdmission }
+  | { kind: 'blocked'; summary?: UsageSummary }
+  | null;
 const EVENT = 'lexon:quota-admission';
 
 export function emitQuotaWarning(admission: QuotaAdmission) {
@@ -13,10 +16,12 @@ export function emitQuotaWarning(admission: QuotaAdmission) {
       new CustomEvent(EVENT, { detail: { kind: 'warning', admission } }),
     );
 }
-export function emitQuotaBlocked() {
+export function emitQuotaBlocked(summary?: UsageSummary) {
   if (typeof window !== 'undefined')
     window.dispatchEvent(
-      new CustomEvent(EVENT, { detail: { kind: 'blocked' } }),
+      new CustomEvent(EVENT, {
+        detail: { kind: 'blocked', ...(summary ? { summary } : {}) },
+      }),
     );
 }
 export function emitQuotaCleared() {
@@ -39,7 +44,7 @@ export function useQuotaUxState(): QuotaUxState {
     probeUsage().then(
       (summary) => {
         if (active && (summary.ratioBasisPoints ?? 0) >= 10000)
-          setState({ kind: 'blocked' });
+          setState({ kind: 'blocked', summary });
       },
       () => undefined,
     );
@@ -51,17 +56,53 @@ export function useQuotaUxState(): QuotaUxState {
   }, []);
   return state;
 }
-export function QuotaNotice({ state }: { state: QuotaUxState }) {
+export function QuotaNotice({
+  state,
+  organizationName = 'The organization',
+}: {
+  state: QuotaUxState;
+  organizationName?: string | undefined;
+}) {
   if (!state) return null;
+  const usageHref =
+    typeof window === 'undefined'
+      ? '/workspace?settings=usage'
+      : settingsHref(window.location.href, 'usage');
+  const membersHref =
+    typeof window === 'undefined'
+      ? '/workspace?settings=members'
+      : settingsHref(window.location.href, 'members');
+  const action = (
+    <a
+      className="inline-flex h-8 items-center rounded-md border border-current/25 px-3 text-sm font-medium"
+      href={usageHref}
+    >
+      Open Usage settings
+    </a>
+  );
   if (state.kind === 'blocked')
     return (
       <div
         role="alert"
         className="border-destructive/30 bg-destructive/10 text-destructive mb-3 rounded-lg border p-3 text-sm"
       >
-        The organization monthly credit budget is exhausted. Raise the budget in
-        Settings → Usage or contact an organization admin. Runs already in
-        progress will finish.
+        <div className="font-medium">Monthly credit limit reached</div>
+        <p className="mt-1">
+          {state.summary?.ratioBasisPoints != null
+            ? `${organizationName} has used ${Math.round(state.summary.ratioBasisPoints / 100)}% of its monthly credit budget. `
+            : `${organizationName} has reached its monthly credit budget. `}
+          New AI runs are blocked until an owner or admin raises the budget, or
+          the next UTC month starts. Runs already in progress will finish.
+        </p>
+        <span className="mt-2 flex flex-wrap gap-2">
+          {action}
+          <a
+            className="inline-flex h-8 items-center rounded-md border border-current/25 px-3 text-sm font-medium"
+            href={membersHref}
+          >
+            Ask an admin to raise the budget
+          </a>
+        </span>
       </div>
     );
   return (
@@ -69,9 +110,14 @@ export function QuotaNotice({ state }: { state: QuotaUxState }) {
       role="status"
       className="border-amber-500/30 bg-amber-500/10 mb-3 rounded-lg border p-3 text-sm text-amber-800 dark:text-amber-300"
     >
-      Organization usage is at{' '}
-      {(state.admission.ratioBasisPoints / 100).toFixed(0)}% of the monthly
-      credit budget. This run was admitted; new runs may be blocked at 100%.
+      <div className="font-medium">Usage warning</div>
+      <p className="mt-1">
+        {organizationName} has used{' '}
+        {(state.admission.ratioBasisPoints / 100).toFixed(0)}% of its monthly
+        credit budget. This run can start; owners and admins may want to review
+        the budget in Settings → Usage.
+      </p>
+      {action}
     </div>
   );
 }

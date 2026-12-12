@@ -1,16 +1,22 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type * as contracts from '@lexon/contracts';
+import { DecimalCreditsSchema } from '@lexon/contracts';
 import { usageAuditApi } from '@/lib/usage-audit-api';
 import { emitQuotaBlocked, emitQuotaCleared } from '@/lib/quota-events';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
-export function UsageSettings() {
+export function UsageSettings({
+  organizationName = 'this organization',
+}: {
+  organizationName?: string | undefined;
+}) {
   const [summary, setSummary] = useState<contracts.UsageSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const load = () => {
     setError(null);
     usageAuditApi.usage().then(
@@ -28,12 +34,46 @@ export function UsageSettings() {
     return <State title="Loading usage" body="Reading exact monthly usage…" />;
   const unlimited = summary.monthlyCreditLimit === null;
   const ratio = summary.ratioBasisPoints ?? 0;
+  const percent = unlimited ? 0 : Math.round(ratio / 100);
+  const stateLabel = unlimited
+    ? 'Unlimited budget'
+    : ratio >= 10000
+      ? 'Limit reached'
+      : ratio >= 8000
+        ? 'Warning threshold reached'
+        : 'Within budget';
+  const stateNote =
+    ratio >= 10000
+      ? 'New AI runs are blocked until the budget is raised or the next UTC month starts. Runs already in progress finish.'
+      : ratio >= 8000
+        ? 'New runs still start. Organization owners and admins are warned before admission once usage reaches 80%.'
+        : 'Usage resets at the start of each UTC month. Exact OpenRouter credits are recorded after each AI step.';
+  const monthLabel = new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(summary.periodStart));
+  const saveLimit = async (value: string | null) => {
+    setBusy(true);
+    setFormError(null);
+    try {
+      const next = await usageAuditApi.setLimit(value);
+      setSummary(next);
+      setLimit(next.monthlyCreditLimit ?? '');
+      if ((next.ratioBasisPoints ?? 0) >= 10000) emitQuotaBlocked(next);
+      else emitQuotaCleared();
+    } catch {
+      setFormError('The usage limit could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header>
         <h2 className="font-serif text-xl">Usage</h2>
         <p className="text-sm text-muted-foreground">
-          Exact credits for the current UTC calendar month. No prompts,
+          Exact monthly AI credit usage for {organizationName}. No prompts,
           documents, or message content are stored in the usage ledger.
         </p>
       </header>
@@ -44,19 +84,18 @@ export function UsageSettings() {
               {summary.usedCredits}
             </div>
             <div className="text-sm text-muted-foreground">
-              credits used since{' '}
-              {new Date(summary.periodStart).toLocaleDateString('en-US', {
-                month: 'long',
-                day: 'numeric',
-                timeZone: 'UTC',
-              })}{' '}
-              UTC
+              credits used{' '}
+              {unlimited
+                ? 'with no monthly limit'
+                : `of ${summary.monthlyCreditLimit}`}{' '}
+              in {monthLabel} (UTC)
             </div>
           </div>
-          <div className="text-right text-sm">
-            {unlimited
-              ? 'Unlimited monthly budget'
-              : `${summary.monthlyCreditLimit} credit limit`}
+          <div className="rounded-lg border px-3 py-2 text-right text-sm font-medium">
+            {stateLabel}
+            <div className="text-xs font-normal text-muted-foreground">
+              {unlimited ? 'no monthly limit' : `${percent}% used`}
+            </div>
           </div>
         </div>
         {!unlimited ? (
@@ -68,58 +107,86 @@ export function UsageSettings() {
               />
             </div>
             <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-              <span>0%</span>
+              <span>0</span>
               <span>80% warning</span>
-              <span>100%</span>
+              <span>100% block</span>
             </div>
           </>
         ) : null}
-        {ratio >= 10000 ? (
-          <p className="mt-4 text-sm text-destructive">
-            The monthly budget is exhausted. New runs are blocked; runs already
-            in progress finish.
-          </p>
-        ) : ratio >= 8000 ? (
-          <p className="mt-4 text-sm text-amber-700 dark:text-amber-400">
-            Usage is at or above the 80% warning threshold.
-          </p>
-        ) : null}
+        {ratio >= 8000 ? (
+          <div
+            className={`mt-4 rounded-lg border p-3 text-sm ${ratio >= 10000 ? 'border-destructive/30 text-destructive' : 'border-amber-500/30 text-amber-700 dark:text-amber-400'}`}
+          >
+            <div className="font-medium">
+              {ratio >= 10000
+                ? 'New runs are currently blocked.'
+                : 'Usage is above the 80% warning threshold.'}
+            </div>
+            <p className="mt-1">{stateNote}</p>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">{stateNote}</p>
+        )}
       </section>
       {summary.canManage ? (
         <form
           className="rounded-lg border p-5"
           onSubmit={async (event) => {
             event.preventDefault();
-            setBusy(true);
-            try {
-              const next = await usageAuditApi.setLimit(
-                limit.trim() === '' ? null : limit.trim(),
-              );
-              setSummary(next);
-              if ((next.ratioBasisPoints ?? 0) >= 10000) emitQuotaBlocked();
-              else emitQuotaCleared();
-            } catch {
-              setError('The usage limit could not be saved.');
-            } finally {
-              setBusy(false);
+            const value = limit.trim();
+            if (
+              value !== '' &&
+              !DecimalCreditsSchema.safeParse(value).success
+            ) {
+              setFormError('Enter a non-negative decimal credit limit.');
+              return;
             }
+            await saveLimit(value === '' ? null : value);
           }}
         >
-          <h3 className="font-medium">Monthly credit budget</h3>
+          <h3 className="font-medium">Monthly budget</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Changes apply to new run admissions immediately and are audited.
-            Runs already in progress always finish.
+            Changes apply immediately to new runs. In-flight runs always finish.
           </p>
-          <div className="mt-4 flex gap-2">
+          {formError ? (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {formError}
+            </p>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Input
               inputMode="decimal"
               value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-              placeholder="Leave empty for unlimited"
+              onChange={(event) => {
+                setLimit(event.target.value);
+                setFormError(null);
+              }}
+              placeholder="1000"
               aria-label="Monthly credit limit"
+              aria-invalid={Boolean(formError)}
             />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || unlimited}
+              onClick={() => void saveLimit(null)}
+            >
+              Clear limit
+            </Button>
+            <span className="flex-1" />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setLimit(summary.monthlyCreditLimit ?? '');
+                setFormError(null);
+              }}
+            >
+              Cancel
+            </Button>
             <Button disabled={busy} type="submit">
-              Save
+              Save budget
             </Button>
           </div>
         </form>
@@ -128,10 +195,21 @@ export function UsageSettings() {
           Only organization owners and admins can change the monthly budget.
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Usage is reconciled hourly from OpenRouter generation metadata when
-        provider terminal metadata is incomplete.
-      </p>
+      <section className="rounded-lg border p-4">
+        <h3 className="font-medium">Metering</h3>
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Exact provider cost</div>
+            <p className="text-sm text-muted-foreground">
+              Credits come from OpenRouter usage accounting after each AI step.
+              Missing rows are reconciled hourly from generation metadata.
+            </p>
+          </div>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+            Exact
+          </span>
+        </div>
+      </section>
     </div>
   );
 }

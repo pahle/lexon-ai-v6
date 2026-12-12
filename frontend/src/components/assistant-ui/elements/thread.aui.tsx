@@ -137,6 +137,7 @@ export type ThreadProps = {
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
   reconnecting?: boolean | undefined;
+  quotaOrganizationName?: string | undefined;
 };
 
 const SearchActivityPart: FC<
@@ -253,6 +254,7 @@ export const Thread: FC<ThreadProps> = ({
   onEffortChange,
   onFeedback,
   reconnecting = false,
+  quotaOrganizationName,
 }) => {
   const isEmpty = useAuiState(isNewChatView);
   const access = useChatAccess();
@@ -359,6 +361,7 @@ export const Thread: FC<ThreadProps> = ({
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
                   onSelectedWorkflowChange={onSelectedWorkflowChange}
+                  quotaOrganizationName={quotaOrganizationName}
                 />
               </ThreadPrimitive.ViewportFooter>
             ) : null}
@@ -1195,6 +1198,7 @@ const Composer: FC<
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
     | 'onSelectedWorkflowChange'
+    | 'quotaOrganizationName'
   >
 > = ({
   effort = 'high',
@@ -1203,6 +1207,7 @@ const Composer: FC<
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  quotaOrganizationName,
 }) => {
   const aui = useAui();
   const quotaUx = useQuotaUxState();
@@ -1280,11 +1285,14 @@ const Composer: FC<
   useEffect(() => {
     if (!running) setAttempted(false);
   }, [running]);
-  const reason: ComposerReasonKind = loading
-    ? 'loading'
-    : running && attempted
-      ? 'running-blocked'
-      : null;
+  const reason: ComposerReasonKind =
+    quotaUx?.kind === 'blocked'
+      ? 'quota-blocked'
+      : loading
+        ? 'loading'
+        : running && attempted
+          ? 'running-blocked'
+          : null;
   const attemptWhileBusy = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key !== 'Enter' ||
@@ -1348,7 +1356,7 @@ const Composer: FC<
     >
       <ScrollToLatest />
       <ChatOperationPanel />
-      <QuotaNotice state={quotaUx} />
+      <QuotaNotice state={quotaUx} organizationName={quotaOrganizationName} />
       <div
         data-slot="aui_composer-shell"
         className={cn(composerClasses.shell, 'relative')}
@@ -1369,7 +1377,7 @@ const Composer: FC<
         <ComposerPrimitive.Input
           placeholder={
             quotaUx?.kind === 'blocked'
-              ? 'Organization credit budget exhausted'
+              ? 'New AI runs are blocked by the organization budget'
               : ownWordsHint
                 ? 'Or reply in your own words…'
                 : running
@@ -1484,7 +1492,11 @@ const Composer: FC<
               variant="default"
               size="icon"
               className={cn('aui-composer-send', composerClasses.send)}
-              aria-label={sendLabel(loading ? 'loading' : null)}
+              aria-label={
+                quotaUx?.kind === 'blocked'
+                  ? 'Send unavailable: organization quota exceeded'
+                  : sendLabel(loading ? 'loading' : null)
+              }
             >
               <ArrowUpIcon className="aui-composer-send-icon" />
             </TooltipIconButton>
@@ -1504,7 +1516,11 @@ const Composer: FC<
                   variant="default"
                   size="icon"
                   className={cn('aui-composer-send', composerClasses.send)}
-                  aria-label={sendLabel(loading ? 'loading' : null)}
+                  aria-label={
+                    quotaUx?.kind === 'blocked'
+                      ? 'Send unavailable: organization quota exceeded'
+                      : sendLabel(loading ? 'loading' : null)
+                  }
                 >
                   <ArrowUpIcon className="aui-composer-send-icon" />
                 </TooltipIconButton>

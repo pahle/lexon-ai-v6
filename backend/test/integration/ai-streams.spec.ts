@@ -988,11 +988,13 @@ test('a separate terminal writer closes a text part left open by a dead publishe
   const oldPublisher = new RunStreams({
     url: services.valkey.streamsUrl,
     prefix: services.queuePrefix,
+    publicationDeadlineMs: 2000,
     authority,
   });
   const terminalWriter = new RunStreams({
     url: services.valkey.streamsUrl,
     prefix: services.queuePrefix,
+    publicationDeadlineMs: 2000,
     authority,
   });
   const redis = new Redis(services.valkey.streamsUrl);
@@ -1532,7 +1534,7 @@ test('an expired proof cannot mutate after a replacement fence is claimed', asyn
   try {
     const run = await ai.start(0);
     await ai.seedPendingStep(0, run.id);
-    const oldClaim = await ai.claim(0, run.id, 1, 1, 100);
+    const oldClaim = await ai.claim(0, run.id, 1, 1, 2000);
     if (!oldClaim) throw new Error('Lease race claim unavailable');
     const originalEval = ORIGINAL_REDIS_EVAL;
     const evalSpy = vi

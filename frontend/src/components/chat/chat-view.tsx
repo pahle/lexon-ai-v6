@@ -136,7 +136,7 @@ function ChatViewSession({
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { setChatTitle, chatTitleRefreshVersion } = useWorkspace();
+  const { setChatTitle, chatTitleRefreshVersion, identity } = useWorkspace();
   const titleRequestVersion = useRef(0);
   const observedTitleRefreshVersion = useRef(chatTitleRefreshVersion);
   const [tree, setTree] = useState<ChatTree | null>(null);
@@ -490,6 +490,7 @@ function ChatViewSession({
           onSelectedWorkflowChange={setSelectedWorkflow}
           effort={effort}
           reconnecting={reconnecting}
+          quotaOrganizationName={identity?.organization.name}
           onEffortChange={setEffort}
           onFeedback={async (messageId, rating) => {
             try {
@@ -508,7 +509,10 @@ function ChatViewSession({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[22px] pb-20 max-md:pb-[79px]">
       <ChatGreeting displayName={displayName} />
       <form onSubmit={submit} className={composerClasses.wrapper}>
-        <QuotaNotice state={quotaUx} />
+        <QuotaNotice
+          state={quotaUx}
+          organizationName={identity?.organization.name}
+        />
         <div
           data-slot="aui_composer-shell"
           className={cn(composerClasses.shell, 'relative')}
@@ -531,7 +535,7 @@ function ChatViewSession({
             aria-label="Message input"
             placeholder={
               quotaUx?.kind === 'blocked'
-                ? 'Organization credit budget exhausted'
+                ? 'New AI runs are blocked by the organization budget'
                 : 'Ask Lexon about a contract, a regulation, or a case...'
             }
             value={text}
@@ -651,7 +655,11 @@ function ChatViewSession({
               variant="default"
               size="icon"
               className={composerClasses.send}
-              aria-label="Send message"
+              aria-label={
+                quotaUx?.kind === 'blocked'
+                  ? 'Send unavailable: organization quota exceeded'
+                  : 'Send message'
+              }
             >
               <ArrowUpIcon />
             </TooltipIconButton>
@@ -673,7 +681,9 @@ function ChatViewSession({
           ) : null}
         </div>
         <p className={cn(composerClasses.disclaimer, 'leading-4')}>
-          Lexon can make mistakes. Verify important legal information.
+          {quotaUx?.kind === 'blocked'
+            ? 'In-flight runs always finish; only new run admission is blocked.'
+            : 'Lexon can make mistakes. Verify important legal information.'}
         </p>
         {bytes > MAX_PROMPT_BYTES ? (
           <p role="alert" className="text-destructive mt-2 text-sm">

@@ -259,10 +259,18 @@ export function SettingsDialog(): React.ReactElement | null {
                 organizationName={identity.organization.name}
                 chatClient={chatClient}
               />
-            ) : section === 'activity' ? (
-              <ActivitySettings />
+            ) : section === 'activity' && identity ? (
+              <ActivitySettings
+                currentUser={{
+                  id: identity.user.id,
+                  name: identity.user.name,
+                }}
+              />
             ) : section === 'usage' && identity ? (
-              <UsageSettings key={identity.organization.id} />
+              <UsageSettings
+                key={identity.organization.id}
+                organizationName={identity.organization.name}
+              />
             ) : section === 'audit' && identity ? (
               <OrganizationAuditSettings
                 key={identity.organization.id}
