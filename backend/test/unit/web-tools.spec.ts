@@ -99,7 +99,7 @@ describe('web_search tool', () => {
   it('rejects over-length queries at the schema boundary', async () => {
     await expect(
       tool().execute({ query: 'x'.repeat(401) }, ctx),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Too big: expected string to have <=400 characters');
   });
 });
 
@@ -155,7 +155,7 @@ describe('read_webpage tool', () => {
     let calls = 0;
     const countingReader = {
       ...readerDeps(),
-      transport: async (...args: unknown[]) => {
+      transport: async () => {
         calls += 1;
         return {
           status: 200,

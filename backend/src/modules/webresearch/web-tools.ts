@@ -11,7 +11,7 @@ import {
 import type {
   ReadToolDefinition,
   ToolExecutionContext,
-} from '../chat/run-contracts.js';
+} from '../chat/index.js';
 import type { SearchProvider } from './search-provider.js';
 import {
   readPage,
@@ -33,12 +33,6 @@ export interface WebToolsDeps {
   readonly store?: WebRunStateStore;
   // Supplies the run's initiating user-message text for the seed scan.
   readonly initiatingMessage?: (runId: string) => Promise<string>;
-}
-
-function cap(text: string, capBytes: number): string {
-  const bytes = new TextEncoder().encode(text);
-  if (bytes.byteLength <= capBytes) return text;
-  return new TextDecoder().decode(bytes.slice(0, capBytes));
 }
 
 async function ensureSeeded(
