@@ -1,12 +1,12 @@
 # F17 — Usage, quotas & audit acceptance ledger
 
-| Gate                    | State    | Evidence                                                                  |
-| ----------------------- | -------- | ------------------------------------------------------------------------- |
-| STOP (a) spec+plan      | approved | PR #288 merged as `4774a656`; spec/plan adjudicated without changes       |
-| STOP (b) prototype r26  | approved | PR #290 merged as `ac58baca`; owner adjudication approved without changes |
-| STOP (c) backend+tests  | complete | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green           |
+| Gate                    | State     | Evidence                                                                                                                                           |
+| ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STOP (a) spec+plan      | approved  | PR #288 merged as `4774a656`; spec/plan adjudicated without changes                                                                                |
+| STOP (b) prototype r26  | approved  | PR #290 merged as `ac58baca`; owner adjudication approved without changes                                                                          |
+| STOP (c) backend+tests  | complete  | PR #291 merged as `dc340a94`; exact head `db8531a8` fully green                                                                                    |
 | STOP (d) Linux captures | delivered | PR #297 merged as `81e6964e5f3b256f504e11a15685e7f21da15cbe`; exact head `eed185db` fully green; package `/private/tmp/lexon-f17/capture-assembly` |
-| STOP (e) final matrix   | pending  | —                                                                         |
+| STOP (e) final matrix   | pending   | —                                                                                                                                                  |
 
 ## Evidence log
 
@@ -37,6 +37,7 @@ Current task branch: `f17-backend-usage-audit`; PR #291 targets `f17-usage-quota
 - Corrective findings incorporated before STOP (c): trusted audit security-definer insertion requires a forced-RLS migration-owner insert policy; reconciliation/export security-definer lanes require non-runtime owner service-lane policies; OpenRouter generation metadata is `data`-wrapped; UTC quota accounting uses a true UTC month boundary; blocked quota audit persistence is awaited fail-closed; audit cursors use an opaque bounded schema rather than the UUID-only generic pagination shape; canonical API routes are `/api/audit/me` and `/api/audit/exports`; reconciliation backfills missing token columns as well as missing cost and failure/audit persistence errors propagate loudly instead of being swallowed; the audit read/export implementations are composed directly so the audit public barrel no longer creates an identity module initialization cycle; exact decimal metering cannot round-trip through JavaScript floats (`0.0000000000000100` must remain lexically exact and exponent notation is rejected); and transaction-level advisory locking alone does not prevent two workers from selecting the same reconciliation candidate before either applies it.
 - Additional corrective findings incorporated before STOP (c): organization actor search fails closed with typed `ORG_FORBIDDEN` rather than silently returning an empty page to ordinary members; export expiry is anchored to actual completion time; asynchronous export execution recomputes active-org membership for both personal and organization exports; malformed audit cursors map to typed `VALIDATION_ERROR` 400 responses; and export pagination is proven across the bounded 100-row cursor batch boundary. Product audit surfaces were re-audited for functional parity with r26: category/exact-type/outcome/date filters, owner/admin actor search and clearing, cursor load-more pagination, loading/error/empty states, queued-to-completed export refresh, 15-minute expiry disclosure, and authenticated download links are present. Pixel-level visual adjudication remains the STOP (d) Linux-capture gate.
 - STOP (c) exact-head evidence: PR #291 head `db8531a81a8fe310820919d911c94afc5e8c8d86` was fully green in Lexon run `48958551993` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e` success; visual assembly skipped because no baseline approval was ready) and Supply chain run `48958552000` (`osv-scanner`, `sbom` success). PR #291 merged into `f17-usage-quotas-audit` as `dc340a9463bc3acedb2ef10e9c7adff72fbf3b65`.
+
 ### STOP (d) Linux captures delivered — 2026-12-12
 
 PR #297 implemented the approved r26 product surfaces and browser/visual proof. Exact head `eed185db77590e119e834797e143a2ffcd39af86` was fully green in Lexon run `48975461400` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e` success) and Supply chain run `48975461342` (`osv-scanner`, `sbom` success). PR #297 merged into `f17-usage-quotas-audit` as `81e6964e5f3b256f504e11a15685e7f21da15cbe`.
