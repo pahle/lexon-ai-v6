@@ -668,6 +668,17 @@ export async function createEvaluationHarness(
       registry,
       gateway,
       cancelSignals: signals,
+      // Mirror the run-service availability above: the executor re-derives
+      // capabilities per step and treats an absent provider as unavailable,
+      // so webresearch scenarios must opt in here exactly as at run start.
+      ...(webresearchScenarios.length > 0
+        ? {
+            featureAvailability: {
+              isAvailableForUser: async (capability: string) =>
+                capability === 'webresearch.read',
+            },
+          }
+        : {}),
     });
     consumer = new QueueConsumer(producerOptions, new JobExecutor(database), {
       interactiveConcurrency: 2,

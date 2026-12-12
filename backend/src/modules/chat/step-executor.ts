@@ -5,6 +5,7 @@ import {
   WebSearchActivityDataSchema,
   WebReadActivityDataSchema,
   RunErrorCodeSchema,
+  FEATURE_GATED_CAPABILITIES,
   type OperationStatus,
   type RunStreamEvent,
 } from '@lexon/contracts';
@@ -50,7 +51,11 @@ import {
 } from '../../infrastructure/telemetry/index.js';
 import type { RunAuthorizationService } from '../identity-access/index.js';
 import type { RunRegistry } from './run-registry.js';
-import type { ContextPiece, RunProfile } from './run-contracts.js';
+import type {
+  ContextPiece,
+  FeatureAvailability,
+  RunProfile,
+} from './run-contracts.js';
 import {
   DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION,
   MAX_TOOL_PROPOSALS_PER_GENERATION,
@@ -100,6 +105,7 @@ export interface StepExecutorOptions {
   readonly cancelSignals?: CancelSignals;
   readonly modelCallTimeoutMs?: number;
   readonly chatTitles?: ChatTitleService;
+  readonly featureAvailability?: FeatureAvailability | null;
 }
 
 /** The commit object the coordinator reads after `transactionWork`; these
@@ -2303,12 +2309,35 @@ export class StepExecutor {
         const currentProfileCapabilities = profile.capabilities.filter(
           (capability) => currentProfile.capabilities.includes(capability),
         );
+        // F11 S5: the execution path re-derives capabilities on every step,
+        // so the feature gate must hold here exactly as it does at run start —
+        // otherwise a capability stripped for the initiating user at creation
+        // is silently regained the moment the first step executes.
+        const effectiveCapabilities: string[] = [];
+        for (const capability of currentProfileCapabilities) {
+          if (!(capability in FEATURE_GATED_CAPABILITIES)) {
+            effectiveCapabilities.push(capability);
+            continue;
+          }
+          const availability = this.options.featureAvailability;
+          const available =
+            availability != null &&
+            (await availability.isAvailableForUser(
+              capability,
+              {
+                userId: facts.initiatingUserId,
+                orgId: facts.orgId,
+              },
+              tx,
+            ));
+          if (available) effectiveCapabilities.push(capability);
+        }
         const decision = await this.options.authorization.authorize(
           tx,
           facts,
           {
             profileId: run.profileId,
-            capabilities: currentProfileCapabilities,
+            capabilities: effectiveCapabilities,
           },
           'resume',
         );
