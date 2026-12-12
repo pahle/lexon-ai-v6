@@ -26,11 +26,22 @@ function decodeCursor(cursor: string | undefined): [string, string] | null {
   if (!cursor) return null;
   try {
     const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString());
-    return Array.isArray(parsed) &&
-      typeof parsed[0] === 'string' &&
-      typeof parsed[1] === 'string'
-      ? [parsed[0], parsed[1]]
-      : null;
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== 2 ||
+      typeof parsed[0] !== 'string' ||
+      typeof parsed[1] !== 'string'
+    )
+      return null;
+    const occurredAt = new Date(parsed[0]);
+    const validDate =
+      !Number.isNaN(occurredAt.getTime()) &&
+      occurredAt.toISOString() === parsed[0];
+    const validEventId =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        parsed[1],
+      );
+    return validDate && validEventId ? [parsed[0], parsed[1]] : null;
   } catch {
     return null;
   }

@@ -494,9 +494,19 @@ test('F17 malformed audit cursors are typed validation errors', async ({
       reauthenticatedAt: null,
     } as unknown as VerifiedIdentity;
     const service = new AuditReadService(database);
-    await expect(
-      service.personal(actor, { cursor: 'not-a-valid-cursor' }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+    for (const cursor of [
+      'not-a-valid-cursor',
+      Buffer.from(JSON.stringify(['not-a-date', randomUUID()])).toString(
+        'base64url',
+      ),
+      Buffer.from(
+        JSON.stringify([new Date().toISOString(), 'not-a-uuid']),
+      ).toString('base64url'),
+    ])
+      await expect(service.personal(actor, { cursor })).rejects.toMatchObject({
+        code: 'VALIDATION_ERROR',
+        status: 400,
+      });
   } finally {
     await database.close();
   }
