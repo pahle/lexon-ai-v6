@@ -120,6 +120,39 @@ eval therefore measures compliance on a marginally smaller surface than producti
 accepted because memory cases never exercise workflow tools and the workflow suite
 validates workflow behavior with the tools present.
 
+## STOP (d) adjudication record and fix round
+
+Owner adjudicated the 486-capture pending population 2026-12-11: approved all
+states and all three governance items (chat-starter-pill product-real retention,
+historical titles accepted as-is, T5/T6/T7/T10 deviation narratives) except two
+mobile visual defects fixed in #276 before promotion: composer chip containment
+(row + chip `max-w-full` — the `self-start` shrink-to-fit row makes a chip-only
+cap circular, title truncate, pin set `shrink-0`) and slash-menu mobile
+readability (`/slug` hint `hidden sm:inline`). Re-check sheets rendered from
+Linux CI captures; fast re-check passed 2026-12-12. The adjudicated population
+was promoted to baselines in the same commit as this entry: 474 pixel-locked
+ids promoted, 12 non-pixel ids (svg-snapshot + engine-test states) cleared
+without baselines per design, pending emptied, 4 planned ids retained.
+
+### CI maintenance folded into the fix round
+compose-e2e job timeout 25 → 30 minutes: successful shard runs measure
+19–24 minutes wall time (serial browser files are single-worker by design
+plus compose boot), and the 25-minute wall repeatedly cancelled green work,
+including this slice's own final-matrix shard 2 on its first execution.
+
+### Production defects surfaced by the executing specs (all fixed with pins)
+1. Scope tab behaved as a hard filter; empty-state copy unreachable (T5).
+2. Built-in workflow detail reads 404 — read path never synthesized them (T5).
+3. Quick-action copy-on-write materialization missing — first customization
+   collapsed the pill row to the custom entries alone (T7, spec S12).
+4. WorkflowAppliedPart infinite render loop — fresh-object useAuiState
+   selector; plus wire-format/runtime-format filter mismatch meant the
+   indicator had never rendered anywhere; plus the terminal reconcile path
+   omitted workflow-applied parts entirely (T6).
+5. Slash listbox contained non-option children — axe aria-required-children
+   (T6/T7 boundary).
+6. Mobile chip overflow + slash title crush — owner-adjudicated at STOP (d).
+
 ## Deviations
 
 (none yet)
@@ -130,3 +163,11 @@ validates workflow behavior with the tools present.
 `library-upload-collision` planned captures, `chat-sse-load` admission-startup
 lease hardening, `document-upload-races` flake family, generic access-loss
 decision-record copy — all owned by post-F9 hardening, not F10)
+
+merge-e2e coverage-gate blindness: `if: !cancelled()` lets merge-e2e report
+success when a shard job is cancelled at the timeout wall — the gate sees only
+artifacts, not shard conclusions. Matrix adjudication must verify shard jobs
+themselves; automating that is a post-F10 hardening item.
+
+Manual real-evals dispatch on main after merge (workflow_dispatch + main-only
+by design); evaluation-smoke coverage ran green in compose shard 3 pre-merge.
