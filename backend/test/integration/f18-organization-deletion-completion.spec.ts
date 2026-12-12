@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { createHash } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
