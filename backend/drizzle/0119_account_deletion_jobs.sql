@@ -263,6 +263,9 @@ BEGIN
   INSERT INTO ops.audit_events(event_id,version,type,occurred_at,outcome,metadata)
     VALUES(gen_random_uuid(),1,'account.deletion_completed.v1',p_now,'success',
       jsonb_build_object('deletionJobId',p_job));
+  INSERT INTO ops.audit_events(event_id,version,type,occurred_at,outcome,metadata)
+    VALUES(gen_random_uuid(),1,'deletion.completed.v1',p_now,'success',
+      jsonb_build_object('deletionJobId',p_job));
   UPDATE app.account_deletion_jobs
     SET status='completed',completed_at=p_now,error_code=NULL
    WHERE id=p_job AND user_id=p_user AND status='running';

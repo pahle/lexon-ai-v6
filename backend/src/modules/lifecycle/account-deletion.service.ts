@@ -136,6 +136,10 @@ export class AccountDeletionService {
             claimed.id,
             errorCode,
           ]);
+          await client.query(
+            'SELECT ops.lifecycle_deletion_failed_audit($1,NULL,$2,$3)',
+            [claimed.id, errorCode, new Date()],
+          );
         },
       );
     }

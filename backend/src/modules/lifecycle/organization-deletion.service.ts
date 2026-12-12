@@ -151,6 +151,10 @@ export class OrganizationDeletionService {
           'SELECT ops.organization_deletion_set_error($1,$2)',
           [claimed.id, errorCode],
         );
+        await client.query(
+          'SELECT ops.lifecycle_deletion_failed_audit($1,$2,$3,$4)',
+          [claimed.id, claimed.org_id, errorCode, new Date()],
+        );
       });
     }
     return true;

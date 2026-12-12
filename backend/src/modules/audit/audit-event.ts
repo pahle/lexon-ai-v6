@@ -1267,6 +1267,8 @@ const lifecycleDeletionAudit = z
   .strictObject({
     ...base,
     type: z.enum([
+      'deletion.completed.v1',
+      'deletion.failed.v1',
       'organization.deletion_completed.v1',
       'account.deletion_completed.v1',
     ]),
@@ -1279,10 +1281,12 @@ const lifecycleDeletionAudit = z
   })
   .refine(
     (event) =>
-      (event.type.endsWith('deletion_completed.v1') &&
+      ((event.type === 'deletion.completed.v1' ||
+        event.type === 'organization.deletion_completed.v1' ||
+        event.type === 'account.deletion_completed.v1') &&
         event.outcome === 'success' &&
         event.metadata.errorCode === undefined) ||
-      (event.type.endsWith('deletion_failed.v1') &&
+      (event.type === 'deletion.failed.v1' &&
         event.outcome === 'failure' &&
         event.metadata.errorCode !== undefined),
     { message: 'Deletion audit outcome does not match event type' },

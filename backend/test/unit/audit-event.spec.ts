@@ -369,3 +369,39 @@ test('F18 retention policy audits carry category action and days only', () => {
       false,
     );
 });
+
+test('generic deletion completion and failure audits are metadata-only and outcome-consistent', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    metadata: { deletionJobId: randomUUID() },
+  };
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      type: 'deletion.completed.v1',
+      outcome: 'success',
+      orgId: randomUUID(),
+    }).success,
+  ).toBe(true);
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      type: 'deletion.failed.v1',
+      outcome: 'failure',
+      metadata: { ...baseEvent.metadata, errorCode: 'object_delete_failed' },
+    }).success,
+  ).toBe(true);
+  for (const invalid of [
+    { ...baseEvent, type: 'deletion.completed.v1', outcome: 'failure' },
+    { ...baseEvent, type: 'deletion.failed.v1', outcome: 'failure' },
+    {
+      ...baseEvent,
+      type: 'deletion.failed.v1',
+      outcome: 'failure',
+      metadata: { ...baseEvent.metadata, errorCode: 'x', title: 'secret' },
+    },
+  ])
+    expect(AuditEventSchema.safeParse(invalid).success).toBe(false);
+});

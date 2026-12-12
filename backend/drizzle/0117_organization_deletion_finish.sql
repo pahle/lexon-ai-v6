@@ -110,6 +110,9 @@ BEGIN
   INSERT INTO ops.audit_events(event_id,version,type,occurred_at,outcome,org_id,metadata)
     VALUES(gen_random_uuid(),1,'organization.deletion_completed.v1',p_now,'success',p_org,
       jsonb_build_object('deletionJobId',p_job));
+  INSERT INTO ops.audit_events(event_id,version,type,occurred_at,outcome,org_id,metadata)
+    VALUES(gen_random_uuid(),1,'deletion.completed.v1',p_now,'success',p_org,
+      jsonb_build_object('deletionJobId',p_job));
 END $$;
 REVOKE ALL ON FUNCTION ops.organization_deletion_complete(uuid,uuid,timestamptz) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.organization_deletion_complete(uuid,uuid,timestamptz) TO lexon_app;
