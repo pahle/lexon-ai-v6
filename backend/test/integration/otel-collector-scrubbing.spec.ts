@@ -27,6 +27,12 @@ const CANARIES = [
   'Bearer sk-live-secret-999',
   'counsel@lawfirm.id',
   'SELECT * FROM secret',
+  // F11 S16: web research traffic — queries and result/page URLs are
+  // conversation content but never cross into telemetry. Shaped exactly
+  // like real webresearch tool traffic so the negative scan is meaningful.
+  'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
+  'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
+  'peraturan.bpk.go.id/WEBHOST_CANARY',
 ];
 const FORBIDDEN_KEYS = [
   'prompt',
