@@ -64,3 +64,45 @@ test('account deletion revokes sessions, removes personal organization, and comp
     await pools.close();
   }
 });
+
+test('sole team owner account deletion refuses before touching identity or organization work', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const { createProjectScenario } =
+      await import('../../src/infrastructure/db/testing/project-fixture.js');
+    const scenario = await createProjectScenario(pools);
+    const service = new AccountDeletionService(database, services.queuePrefix);
+    await expect(
+      service.delete(
+        {
+          orgId: scenario.orgId,
+          userId: scenario.users.owner,
+          role: 'owner',
+        },
+        { confirmIrreversible: true },
+      ),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_SOLE_TEAM_OWNER', status: 409 });
+    const state = await pools.migrator.query<{
+      users: number;
+      chats: number;
+      members: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM auth."user" WHERE id=$1) AS users,
+        (SELECT count(*)::int FROM app.chats WHERE org_id=$2) AS chats,
+        (SELECT count(*)::int FROM auth.member WHERE organization_id=$2 AND user_id=$1) AS members`,
+      [scenario.users.owner, scenario.orgId],
+    );
+    expect(state.rows[0]).toEqual({ users: 1, chats: 4, members: 1 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
