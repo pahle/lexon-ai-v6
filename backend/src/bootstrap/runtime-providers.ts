@@ -366,6 +366,7 @@ export function runtimeProviders(
             OcrProcessor,
             PreviewProcessor,
             DocumentOcrBackfillService,
+            AuditExportWorker,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -405,6 +406,7 @@ export function runtimeProviders(
         | OcrProcessor
         | PreviewProcessor
         | DocumentOcrBackfillService
+        | AuditExportWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -457,6 +459,9 @@ export function runtimeProviders(
         dependencies.find(
           (x): x is DocumentOcrBackfillService =>
             x instanceof DocumentOcrBackfillService,
+        ),
+        dependencies.find(
+          (x): x is AuditExportWorker => x instanceof AuditExportWorker,
         ),
       ),
   });
