@@ -680,6 +680,13 @@
       "when": 1793808000106,
       "tag": "0106_lifecycle_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1793808000107,
+      "tag": "0107_lifecycle_hold_enforcement",
+      "breakpoints": true
     }
   ]
 }
