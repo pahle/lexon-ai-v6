@@ -91,6 +91,17 @@ export class ChatDeletionRepository {
         graceMs,
       ],
     );
+    await client.query(
+      `INSERT INTO app.lifecycle_deletion_work
+        (org_id,resource_type,resource_id,basis,actor_user_id,idempotency_key,status,started_at)
+       VALUES($1,'chat',$2,'chat_delete',$3,$4,'running',clock_timestamp())
+       ON CONFLICT (org_id,idempotency_key) DO NOTHING`,
+      [ctx.orgId, chatId, ctx.userId, `chat_delete:chat:${chatId}`],
+    );
+    await client.query(
+      'SELECT ops.lifecycle_ledger_append_v2($1,$2,$3,$4,$5,$6,$7,$8)',
+      [ctx.orgId, ctx.userId, 'chat', chatId, 'chat_delete', '[]', '[]', '[]'],
+    );
     await client.query('SELECT ops.ai_chat_begin_delete_cancel($1,$2,$3)', [
       ctx.orgId,
       ctx.userId,

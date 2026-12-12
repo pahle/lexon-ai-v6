@@ -694,6 +694,13 @@
       "when": 1793808000108,
       "tag": "0108_lifecycle_legal_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1793808000109,
+      "tag": "0109_lifecycle_ledger_append",
+      "breakpoints": true
     }
   ]
 }
