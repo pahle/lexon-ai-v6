@@ -6808,12 +6808,768 @@
       "state": "Settings organization audit export ready",
       "prototypeReference": "r14/settings-audit-export-ready-m-dark.png",
       "replaces": []
+    },
+    "document-legal-hold-desktop-light": {
+      "path": "review/document-legal-hold-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document legal hold dialog",
+      "prototypeReference": "r14/document-legal-hold-d.png",
+      "replaces": []
+    },
+    "document-legal-hold-desktop-dark": {
+      "path": "review/document-legal-hold-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document legal hold dialog",
+      "prototypeReference": "r14/document-legal-hold-d-dark.png",
+      "replaces": []
+    },
+    "document-legal-hold-mobile-light": {
+      "path": "review/document-legal-hold-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document legal hold dialog",
+      "prototypeReference": "r14/document-legal-hold-m.png",
+      "replaces": []
+    },
+    "document-legal-hold-mobile-dark": {
+      "path": "review/document-legal-hold-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document legal hold dialog",
+      "prototypeReference": "r14/document-legal-hold-m-dark.png",
+      "replaces": []
+    },
+    "document-legal-hold-blocked-desktop-light": {
+      "path": "review/document-legal-hold-blocked-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document deletion blocked by legal hold",
+      "prototypeReference": "r14/document-legal-hold-blocked-d.png",
+      "replaces": []
+    },
+    "document-legal-hold-blocked-desktop-dark": {
+      "path": "review/document-legal-hold-blocked-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document deletion blocked by legal hold",
+      "prototypeReference": "r14/document-legal-hold-blocked-d-dark.png",
+      "replaces": []
+    },
+    "document-legal-hold-blocked-mobile-light": {
+      "path": "review/document-legal-hold-blocked-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document deletion blocked by legal hold",
+      "prototypeReference": "r14/document-legal-hold-blocked-m.png",
+      "replaces": []
+    },
+    "document-legal-hold-blocked-mobile-dark": {
+      "path": "review/document-legal-hold-blocked-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document deletion blocked by legal hold",
+      "prototypeReference": "r14/document-legal-hold-blocked-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-admin-desktop-light": {
+      "path": "review/settings-retention-admin-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization retention settings",
+      "prototypeReference": "r14/settings-retention-admin-d.png",
+      "replaces": []
+    },
+    "settings-retention-admin-desktop-dark": {
+      "path": "review/settings-retention-admin-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization retention settings",
+      "prototypeReference": "r14/settings-retention-admin-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-admin-mobile-light": {
+      "path": "review/settings-retention-admin-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization retention settings",
+      "prototypeReference": "r14/settings-retention-admin-m.png",
+      "replaces": []
+    },
+    "settings-retention-admin-mobile-dark": {
+      "path": "review/settings-retention-admin-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization retention settings",
+      "prototypeReference": "r14/settings-retention-admin-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-unlimited-desktop-light": {
+      "path": "review/settings-retention-unlimited-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization retention unlimited",
+      "prototypeReference": "r14/settings-retention-unlimited-d.png",
+      "replaces": []
+    },
+    "settings-retention-unlimited-desktop-dark": {
+      "path": "review/settings-retention-unlimited-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization retention unlimited",
+      "prototypeReference": "r14/settings-retention-unlimited-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-unlimited-mobile-light": {
+      "path": "review/settings-retention-unlimited-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization retention unlimited",
+      "prototypeReference": "r14/settings-retention-unlimited-m.png",
+      "replaces": []
+    },
+    "settings-retention-unlimited-mobile-dark": {
+      "path": "review/settings-retention-unlimited-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization retention unlimited",
+      "prototypeReference": "r14/settings-retention-unlimited-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-warning-desktop-light": {
+      "path": "review/settings-retention-warning-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Retention deletion warning",
+      "prototypeReference": "r14/settings-retention-warning-d.png",
+      "replaces": []
+    },
+    "settings-retention-warning-desktop-dark": {
+      "path": "review/settings-retention-warning-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Retention deletion warning",
+      "prototypeReference": "r14/settings-retention-warning-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-warning-mobile-light": {
+      "path": "review/settings-retention-warning-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Retention deletion warning",
+      "prototypeReference": "r14/settings-retention-warning-m.png",
+      "replaces": []
+    },
+    "settings-retention-warning-mobile-dark": {
+      "path": "review/settings-retention-warning-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Retention deletion warning",
+      "prototypeReference": "r14/settings-retention-warning-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-held-desktop-light": {
+      "path": "review/settings-retention-held-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Retention warning with legal hold",
+      "prototypeReference": "r14/settings-retention-held-d.png",
+      "replaces": []
+    },
+    "settings-retention-held-desktop-dark": {
+      "path": "review/settings-retention-held-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Retention warning with legal hold",
+      "prototypeReference": "r14/settings-retention-held-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-held-mobile-light": {
+      "path": "review/settings-retention-held-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Retention warning with legal hold",
+      "prototypeReference": "r14/settings-retention-held-m.png",
+      "replaces": []
+    },
+    "settings-retention-held-mobile-dark": {
+      "path": "review/settings-retention-held-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Retention warning with legal hold",
+      "prototypeReference": "r14/settings-retention-held-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-member-desktop-light": {
+      "path": "review/settings-retention-member-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization retention member read-only",
+      "prototypeReference": "r14/settings-retention-member-d.png",
+      "replaces": []
+    },
+    "settings-retention-member-desktop-dark": {
+      "path": "review/settings-retention-member-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization retention member read-only",
+      "prototypeReference": "r14/settings-retention-member-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-member-mobile-light": {
+      "path": "review/settings-retention-member-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization retention member read-only",
+      "prototypeReference": "r14/settings-retention-member-m.png",
+      "replaces": []
+    },
+    "settings-retention-member-mobile-dark": {
+      "path": "review/settings-retention-member-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization retention member read-only",
+      "prototypeReference": "r14/settings-retention-member-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-loading-desktop-light": {
+      "path": "review/settings-retention-loading-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization retention loading",
+      "prototypeReference": "r14/settings-retention-loading-d.png",
+      "replaces": []
+    },
+    "settings-retention-loading-desktop-dark": {
+      "path": "review/settings-retention-loading-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization retention loading",
+      "prototypeReference": "r14/settings-retention-loading-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-loading-mobile-light": {
+      "path": "review/settings-retention-loading-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization retention loading",
+      "prototypeReference": "r14/settings-retention-loading-m.png",
+      "replaces": []
+    },
+    "settings-retention-loading-mobile-dark": {
+      "path": "review/settings-retention-loading-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization retention loading",
+      "prototypeReference": "r14/settings-retention-loading-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-error-desktop-light": {
+      "path": "review/settings-retention-error-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization retention error",
+      "prototypeReference": "r14/settings-retention-error-d.png",
+      "replaces": []
+    },
+    "settings-retention-error-desktop-dark": {
+      "path": "review/settings-retention-error-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization retention error",
+      "prototypeReference": "r14/settings-retention-error-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-error-mobile-light": {
+      "path": "review/settings-retention-error-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization retention error",
+      "prototypeReference": "r14/settings-retention-error-m.png",
+      "replaces": []
+    },
+    "settings-retention-error-mobile-dark": {
+      "path": "review/settings-retention-error-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization retention error",
+      "prototypeReference": "r14/settings-retention-error-m-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-desktop-light": {
+      "path": "review/settings-personal-export-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Personal data export",
+      "prototypeReference": "r14/settings-personal-export-d.png",
+      "replaces": []
+    },
+    "settings-personal-export-desktop-dark": {
+      "path": "review/settings-personal-export-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Personal data export",
+      "prototypeReference": "r14/settings-personal-export-d-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-mobile-light": {
+      "path": "review/settings-personal-export-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Personal data export",
+      "prototypeReference": "r14/settings-personal-export-m.png",
+      "replaces": []
+    },
+    "settings-personal-export-mobile-dark": {
+      "path": "review/settings-personal-export-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Personal data export",
+      "prototypeReference": "r14/settings-personal-export-m-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-ready-desktop-light": {
+      "path": "review/settings-personal-export-ready-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Personal data export ready",
+      "prototypeReference": "r14/settings-personal-export-ready-d.png",
+      "replaces": []
+    },
+    "settings-personal-export-ready-desktop-dark": {
+      "path": "review/settings-personal-export-ready-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Personal data export ready",
+      "prototypeReference": "r14/settings-personal-export-ready-d-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-ready-mobile-light": {
+      "path": "review/settings-personal-export-ready-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Personal data export ready",
+      "prototypeReference": "r14/settings-personal-export-ready-m.png",
+      "replaces": []
+    },
+    "settings-personal-export-ready-mobile-dark": {
+      "path": "review/settings-personal-export-ready-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Personal data export ready",
+      "prototypeReference": "r14/settings-personal-export-ready-m-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-loading-desktop-light": {
+      "path": "review/settings-personal-export-loading-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Personal data export building",
+      "prototypeReference": "r14/settings-personal-export-loading-d.png",
+      "replaces": []
+    },
+    "settings-personal-export-loading-desktop-dark": {
+      "path": "review/settings-personal-export-loading-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Personal data export building",
+      "prototypeReference": "r14/settings-personal-export-loading-d-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-loading-mobile-light": {
+      "path": "review/settings-personal-export-loading-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Personal data export building",
+      "prototypeReference": "r14/settings-personal-export-loading-m.png",
+      "replaces": []
+    },
+    "settings-personal-export-loading-mobile-dark": {
+      "path": "review/settings-personal-export-loading-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Personal data export building",
+      "prototypeReference": "r14/settings-personal-export-loading-m-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-error-desktop-light": {
+      "path": "review/settings-personal-export-error-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Personal data export error",
+      "prototypeReference": "r14/settings-personal-export-error-d.png",
+      "replaces": []
+    },
+    "settings-personal-export-error-desktop-dark": {
+      "path": "review/settings-personal-export-error-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Personal data export error",
+      "prototypeReference": "r14/settings-personal-export-error-d-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-error-mobile-light": {
+      "path": "review/settings-personal-export-error-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Personal data export error",
+      "prototypeReference": "r14/settings-personal-export-error-m.png",
+      "replaces": []
+    },
+    "settings-personal-export-error-mobile-dark": {
+      "path": "review/settings-personal-export-error-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Personal data export error",
+      "prototypeReference": "r14/settings-personal-export-error-m-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-expired-desktop-light": {
+      "path": "review/settings-personal-export-expired-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Personal data export expired",
+      "prototypeReference": "r14/settings-personal-export-expired-d.png",
+      "replaces": []
+    },
+    "settings-personal-export-expired-desktop-dark": {
+      "path": "review/settings-personal-export-expired-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Personal data export expired",
+      "prototypeReference": "r14/settings-personal-export-expired-d-dark.png",
+      "replaces": []
+    },
+    "settings-personal-export-expired-mobile-light": {
+      "path": "review/settings-personal-export-expired-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Personal data export expired",
+      "prototypeReference": "r14/settings-personal-export-expired-m.png",
+      "replaces": []
+    },
+    "settings-personal-export-expired-mobile-dark": {
+      "path": "review/settings-personal-export-expired-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Personal data export expired",
+      "prototypeReference": "r14/settings-personal-export-expired-m-dark.png",
+      "replaces": []
+    },
+    "settings-account-delete-desktop-light": {
+      "path": "review/settings-account-delete-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Account deletion confirmation",
+      "prototypeReference": "r14/settings-account-delete-d.png",
+      "replaces": []
+    },
+    "settings-account-delete-desktop-dark": {
+      "path": "review/settings-account-delete-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Account deletion confirmation",
+      "prototypeReference": "r14/settings-account-delete-d-dark.png",
+      "replaces": []
+    },
+    "settings-account-delete-mobile-light": {
+      "path": "review/settings-account-delete-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Account deletion confirmation",
+      "prototypeReference": "r14/settings-account-delete-m.png",
+      "replaces": []
+    },
+    "settings-account-delete-mobile-dark": {
+      "path": "review/settings-account-delete-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Account deletion confirmation",
+      "prototypeReference": "r14/settings-account-delete-m-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-desktop-light": {
+      "path": "review/settings-org-delete-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization deletion confirmation",
+      "prototypeReference": "r14/settings-org-delete-d.png",
+      "replaces": []
+    },
+    "settings-org-delete-desktop-dark": {
+      "path": "review/settings-org-delete-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization deletion confirmation",
+      "prototypeReference": "r14/settings-org-delete-d-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-mobile-light": {
+      "path": "review/settings-org-delete-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization deletion confirmation",
+      "prototypeReference": "r14/settings-org-delete-m.png",
+      "replaces": []
+    },
+    "settings-org-delete-mobile-dark": {
+      "path": "review/settings-org-delete-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization deletion confirmation",
+      "prototypeReference": "r14/settings-org-delete-m-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-running-desktop-light": {
+      "path": "review/settings-org-delete-running-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization deletion running",
+      "prototypeReference": "r14/settings-org-delete-running-d.png",
+      "replaces": []
+    },
+    "settings-org-delete-running-desktop-dark": {
+      "path": "review/settings-org-delete-running-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization deletion running",
+      "prototypeReference": "r14/settings-org-delete-running-d-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-running-mobile-light": {
+      "path": "review/settings-org-delete-running-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization deletion running",
+      "prototypeReference": "r14/settings-org-delete-running-m.png",
+      "replaces": []
+    },
+    "settings-org-delete-running-mobile-dark": {
+      "path": "review/settings-org-delete-running-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization deletion running",
+      "prototypeReference": "r14/settings-org-delete-running-m-dark.png",
+      "replaces": []
+    },
+    "settings-retention-execution-error-desktop-light": {
+      "path": "review/settings-retention-execution-error-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Retention execution error",
+      "prototypeReference": "r14/settings-retention-execution-error-d.png",
+      "replaces": []
+    },
+    "settings-retention-execution-error-desktop-dark": {
+      "path": "review/settings-retention-execution-error-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Retention execution error",
+      "prototypeReference": "r14/settings-retention-execution-error-d-dark.png",
+      "replaces": []
+    },
+    "settings-retention-execution-error-mobile-light": {
+      "path": "review/settings-retention-execution-error-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Retention execution error",
+      "prototypeReference": "r14/settings-retention-execution-error-m.png",
+      "replaces": []
+    },
+    "settings-retention-execution-error-mobile-dark": {
+      "path": "review/settings-retention-execution-error-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Retention execution error",
+      "prototypeReference": "r14/settings-retention-execution-error-m-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-error-desktop-light": {
+      "path": "review/settings-org-delete-error-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Organization deletion failed verification",
+      "prototypeReference": "r14/settings-org-delete-error-d.png",
+      "replaces": []
+    },
+    "settings-org-delete-error-desktop-dark": {
+      "path": "review/settings-org-delete-error-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Organization deletion failed verification",
+      "prototypeReference": "r14/settings-org-delete-error-d-dark.png",
+      "replaces": []
+    },
+    "settings-org-delete-error-mobile-light": {
+      "path": "review/settings-org-delete-error-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Organization deletion failed verification",
+      "prototypeReference": "r14/settings-org-delete-error-m.png",
+      "replaces": []
+    },
+    "settings-org-delete-error-mobile-dark": {
+      "path": "review/settings-org-delete-error-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Organization deletion failed verification",
+      "prototypeReference": "r14/settings-org-delete-error-m-dark.png",
+      "replaces": []
+    },
+    "matter-legal-hold-desktop-light": {
+      "path": "review/matter-legal-hold-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter legal hold dialog",
+      "prototypeReference": "r14/matter-legal-hold-d.png",
+      "replaces": []
+    },
+    "matter-legal-hold-desktop-dark": {
+      "path": "review/matter-legal-hold-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter legal hold dialog",
+      "prototypeReference": "r14/matter-legal-hold-d-dark.png",
+      "replaces": []
+    },
+    "matter-legal-hold-mobile-light": {
+      "path": "review/matter-legal-hold-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter legal hold dialog",
+      "prototypeReference": "r14/matter-legal-hold-m.png",
+      "replaces": []
+    },
+    "matter-legal-hold-mobile-dark": {
+      "path": "review/matter-legal-hold-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter legal hold dialog",
+      "prototypeReference": "r14/matter-legal-hold-m-dark.png",
+      "replaces": []
+    },
+    "matter-legal-hold-override-desktop-light": {
+      "path": "review/matter-legal-hold-override-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter legal hold override",
+      "prototypeReference": "r14/matter-legal-hold-override-d.png",
+      "replaces": []
+    },
+    "matter-legal-hold-override-desktop-dark": {
+      "path": "review/matter-legal-hold-override-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter legal hold override",
+      "prototypeReference": "r14/matter-legal-hold-override-d-dark.png",
+      "replaces": []
+    },
+    "matter-legal-hold-override-mobile-light": {
+      "path": "review/matter-legal-hold-override-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter legal hold override",
+      "prototypeReference": "r14/matter-legal-hold-override-m.png",
+      "replaces": []
+    },
+    "matter-legal-hold-override-mobile-dark": {
+      "path": "review/matter-legal-hold-override-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter legal hold override",
+      "prototypeReference": "r14/matter-legal-hold-override-m-dark.png",
+      "replaces": []
     }
   },
   "planned": [
     "library-upload-collision-desktop-dark",
     "library-upload-collision-desktop-light",
     "library-upload-collision-mobile-dark",
-    "library-upload-collision-mobile-light"
+    "library-upload-collision-mobile-light",
+    "document-legal-hold-desktop-light",
+    "document-legal-hold-desktop-dark",
+    "document-legal-hold-mobile-light",
+    "document-legal-hold-mobile-dark",
+    "document-legal-hold-blocked-desktop-light",
+    "document-legal-hold-blocked-desktop-dark",
+    "document-legal-hold-blocked-mobile-light",
+    "document-legal-hold-blocked-mobile-dark",
+    "settings-retention-admin-desktop-light",
+    "settings-retention-admin-desktop-dark",
+    "settings-retention-admin-mobile-light",
+    "settings-retention-admin-mobile-dark",
+    "settings-retention-unlimited-desktop-light",
+    "settings-retention-unlimited-desktop-dark",
+    "settings-retention-unlimited-mobile-light",
+    "settings-retention-unlimited-mobile-dark",
+    "settings-retention-warning-desktop-light",
+    "settings-retention-warning-desktop-dark",
+    "settings-retention-warning-mobile-light",
+    "settings-retention-warning-mobile-dark",
+    "settings-retention-held-desktop-light",
+    "settings-retention-held-desktop-dark",
+    "settings-retention-held-mobile-light",
+    "settings-retention-held-mobile-dark",
+    "settings-retention-member-desktop-light",
+    "settings-retention-member-desktop-dark",
+    "settings-retention-member-mobile-light",
+    "settings-retention-member-mobile-dark",
+    "settings-retention-loading-desktop-light",
+    "settings-retention-loading-desktop-dark",
+    "settings-retention-loading-mobile-light",
+    "settings-retention-loading-mobile-dark",
+    "settings-retention-error-desktop-light",
+    "settings-retention-error-desktop-dark",
+    "settings-retention-error-mobile-light",
+    "settings-retention-error-mobile-dark",
+    "settings-personal-export-desktop-light",
+    "settings-personal-export-desktop-dark",
+    "settings-personal-export-mobile-light",
+    "settings-personal-export-mobile-dark",
+    "settings-personal-export-ready-desktop-light",
+    "settings-personal-export-ready-desktop-dark",
+    "settings-personal-export-ready-mobile-light",
+    "settings-personal-export-ready-mobile-dark",
+    "settings-personal-export-loading-desktop-light",
+    "settings-personal-export-loading-desktop-dark",
+    "settings-personal-export-loading-mobile-light",
+    "settings-personal-export-loading-mobile-dark",
+    "settings-personal-export-error-desktop-light",
+    "settings-personal-export-error-desktop-dark",
+    "settings-personal-export-error-mobile-light",
+    "settings-personal-export-error-mobile-dark",
+    "settings-personal-export-expired-desktop-light",
+    "settings-personal-export-expired-desktop-dark",
+    "settings-personal-export-expired-mobile-light",
+    "settings-personal-export-expired-mobile-dark",
+    "settings-account-delete-desktop-light",
+    "settings-account-delete-desktop-dark",
+    "settings-account-delete-mobile-light",
+    "settings-account-delete-mobile-dark",
+    "settings-org-delete-desktop-light",
+    "settings-org-delete-desktop-dark",
+    "settings-org-delete-mobile-light",
+    "settings-org-delete-mobile-dark",
+    "settings-org-delete-running-desktop-light",
+    "settings-org-delete-running-desktop-dark",
+    "settings-org-delete-running-mobile-light",
+    "settings-org-delete-running-mobile-dark",
+    "settings-retention-execution-error-desktop-light",
+    "settings-retention-execution-error-desktop-dark",
+    "settings-retention-execution-error-mobile-light",
+    "settings-retention-execution-error-mobile-dark",
+    "settings-org-delete-error-desktop-light",
+    "settings-org-delete-error-desktop-dark",
+    "settings-org-delete-error-mobile-light",
+    "settings-org-delete-error-mobile-dark",
+    "matter-legal-hold-desktop-light",
+    "matter-legal-hold-desktop-dark",
+    "matter-legal-hold-mobile-light",
+    "matter-legal-hold-mobile-dark",
+    "matter-legal-hold-override-desktop-light",
+    "matter-legal-hold-override-desktop-dark",
+    "matter-legal-hold-override-mobile-light",
+    "matter-legal-hold-override-mobile-dark"
   ]
 }
