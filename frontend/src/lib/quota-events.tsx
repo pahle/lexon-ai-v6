@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { QuotaAdmission } from '@lexon/contracts';
+import { usageAuditApi } from './usage-audit-api';
 
 export type QuotaUxState =
   { kind: 'warning'; admission: QuotaAdmission } | { kind: 'blocked' } | null;
@@ -18,13 +19,35 @@ export function emitQuotaBlocked() {
       new CustomEvent(EVENT, { detail: { kind: 'blocked' } }),
     );
 }
+export function emitQuotaCleared() {
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(EVENT, { detail: null }));
+}
+let usageProbe: ReturnType<typeof usageAuditApi.usage> | null = null;
+function probeUsage() {
+  usageProbe ??= usageAuditApi.usage().finally(() => {
+    usageProbe = null;
+  });
+  return usageProbe;
+}
 export function useQuotaUxState(): QuotaUxState {
   const [state, setState] = useState<QuotaUxState>(null);
   useEffect(() => {
     const listener = (event: Event) =>
-      setState((event as CustomEvent<NonNullable<QuotaUxState>>).detail);
+      setState((event as CustomEvent<QuotaUxState>).detail);
+    let active = true;
+    probeUsage().then(
+      (summary) => {
+        if (active && (summary.ratioBasisPoints ?? 0) >= 10000)
+          setState({ kind: 'blocked' });
+      },
+      () => undefined,
+    );
     window.addEventListener(EVENT, listener);
-    return () => window.removeEventListener(EVENT, listener);
+    return () => {
+      active = false;
+      window.removeEventListener(EVENT, listener);
+    };
   }, []);
   return state;
 }

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type * as contracts from '@lexon/contracts';
 import { usageAuditApi } from '@/lib/usage-audit-api';
+import { emitQuotaBlocked, emitQuotaCleared } from '@/lib/quota-events';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
@@ -95,6 +96,8 @@ export function UsageSettings() {
                 limit.trim() === '' ? null : limit.trim(),
               );
               setSummary(next);
+              if ((next.ratioBasisPoints ?? 0) >= 10000) emitQuotaBlocked();
+              else emitQuotaCleared();
             } catch {
               setError('The usage limit could not be saved.');
             } finally {
