@@ -210,8 +210,8 @@ request-count dimension compounds this: the full 18-case set needs roughly 24-28
 requests against the 16-request ceiling, and memory cases execute first, so any mid-run
 guard trip ends the run before the lenses — the request ceiling must either expand in step
 or the gate runs per-family selections (memory-family ~9-12 requests and lens-family
-~12-16 requests each fit a 16-request ceiling; the CLI does not yet support family
-selection — additive tooling, unimplemented).
+~12-16 requests each fit a 16-request ceiling; family selection is implemented in the
+gate CLI since `1459b811` — per-family dispatch needs no new tooling).
 
 - **Option (a), envelope expansion**: zero engineering cost, but weakens the guardrail the
   owner set deliberately. Sized by lane: memory-only needs little (16,640); the lens lane
@@ -225,6 +225,21 @@ selection — additive tooling, unimplemented).
   the costs are cache consistency across capability flips and threaded assembly through the
   estimator. This is the only option that resolves the inflation rather than accommodating
   it — and it benefits every future gated capability, not just this one.
+
+  **Plumbing verification (2026-12-14, code-read, supersedes the feasibility guess above):**
+  the composition point does NOT exist today — `CHAT_INSTRUCTIONS` is one static frozen
+  string bound into frozen profiles at module load (`chat-profiles.ts`), and
+  `model-input.ts` reads `profile.instructions.text` directly for both the system message
+  and the token estimator. What exists: the capability-availability derivation per run
+  (shipped with T7) and section text already written for composition (the web section
+  self-gates: "only when the web_search and read_webpage tools are available in this run").
+  What (b) requires building: section the constant into base/web/memory blocks with a
+  builder, thread the run's effective capabilities into one resolution point in
+  model-input/profile selection, settle variant identity for observability. Ripple surface
+  is four files plus tests (chat-instructions, chat-profiles, model-input, the evaluation
+  harness's estimator path); no architectural change. Honest cost: LOW-MODERATE — a
+  mechanical refactor, not mere wiring, and not the "mechanically feasible" phrasing above.
+
 - **Option (c), instruction diet**: every bullet carries spec-pinned behavior, so trimming
   means compression, not deletion. Terser phrasing recovers the needed ~500 bytes for the
   memory cases (roughly 20-25% of the section) with margin, at the price of density in
