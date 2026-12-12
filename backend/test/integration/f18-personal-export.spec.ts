@@ -23,8 +23,23 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
     const service = new PersonalExportService(
       database,
       {
-        writeActive: async (input: { plaintext: Uint8Array }) => {
-          writes.push(input.plaintext);
+        writeActive: async (input: {
+          plaintext: AsyncIterable<Uint8Array> | Uint8Array;
+        }) => {
+          const chunks: Uint8Array[] = [];
+          if (input.plaintext instanceof Uint8Array) {
+            chunks.push(input.plaintext);
+          } else {
+            for await (const chunk of input.plaintext) chunks.push(chunk);
+          }
+          const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+          const bytes = new Uint8Array(length);
+          let offset = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.length;
+          }
+          writes.push(bytes);
         },
         readActive: async () => writes[0],
       } as never,
@@ -89,8 +104,8 @@ test('personal export is single-active, completion-anchored, encrypted, and cont
        WHERE type LIKE 'personal_export.%' ORDER BY occurred_at`,
     );
     expect(audit.rows.map((row) => row.type).sort()).toEqual([
-      'personal_export.completed.v1',
       'personal_export.downloaded.v1',
+      'personal_export.finished.v1',
       'personal_export.requested.v1',
     ]);
     expect(JSON.stringify(audit.rows.map((row) => row.metadata))).not.toContain(

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { strToU8, zipSync } from 'fflate';
+import { strToU8 } from 'fflate';
 import {
   requireSession,
   TenantDatabase,
+  type TenantSession,
 } from '../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,
@@ -12,9 +13,80 @@ import type {
 } from '../../infrastructure/storage/index.js';
 import { AuditService } from '../audit/index.js';
 import { IdentityError } from '../identity-access/index.js';
+import {
+  streamZip,
+  zipStreamLength,
+  type ZipStreamEntry,
+} from './zip-stream.js';
 
 type Ctx = { orgId: string; userId: string; role: string };
 const SERVICE_ORG = '00000000-0000-4000-8000-000000000000';
+
+type ResourceKind = 'chat' | 'document' | 'memory' | 'workflow' | 'quickAction';
+interface ResourceRow {
+  org_id: string;
+  id: string;
+  version_id: string | null;
+  payload: Record<string, unknown>;
+}
+interface MessageRow {
+  id: string;
+  parent_message_id: string | null;
+  role: 'user' | 'assistant';
+  user_text: string | null;
+  effort: string | null;
+  run_id: string | null;
+  assistant_text: string | null;
+  run_status: string | null;
+  created_at: Date;
+}
+
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+const DOCUMENT_READ_CHUNK = 1024 * 1024;
+
+function requiredString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.length === 0)
+    throw new Error(`Invalid personal export ${field}`);
+  return value;
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function byteEntry(name: string, bytes: Uint8Array): ZipStreamEntry {
+  return {
+    name,
+    size: bytes.length,
+    open: async function* () {
+      yield bytes;
+    },
+  };
+}
+
+function jsonEntry(name: string, value: unknown): ZipStreamEntry {
+  return byteEntry(name, strToU8(JSON.stringify(value, null, 2)));
+}
+
+function safeArchiveFileName(name: string): string {
+  const withoutControls = Array.from(name)
+    .filter((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return code >= 32 && code !== 127;
+    })
+    .join('');
+  const cleaned = withoutControls.replace(/[\\/]/g, '_').trim();
+  return cleaned || 'file';
+}
+
+function payloadWithIds(row: ResourceRow): Record<string, unknown> {
+  return {
+    orgId: row.org_id,
+    id: row.id,
+    ...(row.version_id ? { versionId: row.version_id } : {}),
+    ...row.payload,
+  };
+}
 
 @Injectable()
 export class PersonalExportService {
@@ -138,9 +210,9 @@ export class PersonalExportService {
     return count;
   }
 
-  /** Processes at most one export. Data collection is service-lane, while the
-   * storage tenant boundary and completion write are recomputed in the
-   * requester's active organization context. */
+  /** Processes at most one export. Resource metadata is claimed in bounded
+   * service-lane batches; JSON metadata entries are small bounded files and
+   * original document bytes stream through the ZIP/object-encryption lanes. */
   async processNext(now = new Date()): Promise<boolean> {
     const claimed = await this.database.withTenant(
       { orgId: SERVICE_ORG },
@@ -156,26 +228,13 @@ export class PersonalExportService {
     );
     if (!claimed) return false;
     try {
-      const profile = await this.database.withTenant(
+      const planned = await this.database.withTenant(
         { orgId: SERVICE_ORG },
-        async (tx) => {
-          const { client } = requireSession(tx);
-          const result = await client.query<{ profile: unknown }>(
-            'SELECT ops.personal_export_profile($1) AS profile',
-            [claimed.user_id],
-          );
-          return result.rows[0]?.profile ?? null;
-        },
+        async (tx) => this.planArchive(tx, claimed.user_id, now),
       );
-      const files: Record<string, Uint8Array> = {
-        'README.txt': strToU8(
-          'This archive contains personal data owned by the requesting user. Downloads expire 15 minutes after completion.\n',
-        ),
-        'profile.json': strToU8(JSON.stringify(profile, null, 2)),
-      };
       const manifest = {
         version: 1,
-        fileCount: Object.keys(files).length + 1,
+        fileCount: planned.entries.length + 1,
         generatedAt: now.toISOString(),
         excludes: [
           'key material',
@@ -184,8 +243,11 @@ export class PersonalExportService {
           'foreign organization content',
         ],
       };
-      files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2));
-      const archive = zipSync(files, { level: 0 });
+      const entries = [
+        ...planned.entries,
+        jsonEntry('manifest.json', manifest),
+      ];
+      const plaintextLength = zipStreamLength(entries);
       const objectKey = `personal-exports/${claimed.user_id}/${claimed.id}.zip`;
       await this.database.withTenant(
         { orgId: claimed.storage_org_id, userId: claimed.user_id },
@@ -198,8 +260,8 @@ export class PersonalExportService {
             key: objectKey,
             orgId: claimed.storage_org_id,
             objectId: claimed.id,
-            plaintextLength: archive.length,
-            plaintext: archive,
+            plaintextLength,
+            plaintext: streamZip(entries),
             dekId: key.dekId,
             dek: key.dek,
           });
@@ -209,25 +271,19 @@ export class PersonalExportService {
              SET status='completed',object_key=$2,file_count=$3,byte_count=$4,
                completed_at=$5::timestamptz,expires_at=$5::timestamptz+interval '15 minutes'
              WHERE id=$1 AND status='running'`,
-            [
-              claimed.id,
-              objectKey,
-              Object.keys(files).length,
-              archive.length,
-              now,
-            ],
+            [claimed.id, objectKey, entries.length, plaintextLength, now],
           );
           await this.audit.append(tx, {
             version: 1,
             eventId: randomUUID(),
             occurredAt: now.toISOString(),
-            type: 'personal_export.completed.v1',
+            type: 'personal_export.finished.v1',
             outcome: 'success',
             orgId: claimed.storage_org_id,
             metadata: {
               exportId: claimed.id,
-              fileCount: Object.keys(files).length,
-              byteCount: archive.length,
+              fileCount: entries.length,
+              byteCount: plaintextLength,
             },
           });
         },
@@ -248,6 +304,206 @@ export class PersonalExportService {
         )
         .catch(() => undefined);
       throw error;
+    }
+  }
+
+  private async planArchive(
+    tx: TenantSession,
+    userId: string,
+    now: Date,
+  ): Promise<{ entries: ZipStreamEntry[] }> {
+    const { client } = requireSession(tx);
+    const profileResult = await client.query<{ profile: unknown }>(
+      'SELECT ops.personal_export_profile($1) AS profile',
+      [userId],
+    );
+    const resources = {
+      chat: await this.collectResources(tx, userId, 'chat'),
+      document: await this.collectResources(tx, userId, 'document'),
+      memory: await this.collectResources(tx, userId, 'memory'),
+      workflow: await this.collectResources(tx, userId, 'workflow'),
+      quickAction: await this.collectResources(tx, userId, 'quickAction'),
+    };
+    const entries: ZipStreamEntry[] = [
+      byteEntry(
+        'README.txt',
+        strToU8(
+          'This archive contains personal data owned by the requesting user. Downloads expire 15 minutes after completion.\n',
+        ),
+      ),
+      jsonEntry('profile.json', profileResult.rows[0]?.profile ?? null),
+      jsonEntry('conversations/index.json', {
+        version: 1,
+        chats: resources.chat.map((chat) => ({
+          orgId: chat.org_id,
+          chatId: chat.id,
+          title: optionalString(chat.payload.title),
+          lastActivityAt: chat.payload.lastActivityAt,
+        })),
+      }),
+    ];
+
+    for (const chat of resources.chat) {
+      const messages = await this.collectMessages(
+        tx,
+        userId,
+        chat.org_id,
+        chat.id,
+        now,
+      );
+      entries.push(
+        jsonEntry(`conversations/${chat.org_id}/${chat.id}.json`, {
+          chat: payloadWithIds(chat),
+          messages: messages.map((message) => ({
+            id: message.id,
+            parentMessageId: message.parent_message_id,
+            role: message.role,
+            text:
+              message.role === 'user'
+                ? message.user_text
+                : message.assistant_text,
+            effort: message.effort,
+            runId: message.run_id,
+            runStatus: message.run_status,
+            createdAt: message.created_at.toISOString(),
+          })),
+        }),
+      );
+    }
+
+    for (const document of resources.document)
+      entries.push(this.documentEntry(document, userId));
+
+    const memory = resources.memory.map(payloadWithIds);
+    entries.push(
+      jsonEntry('memory/personal.json', {
+        version: 1,
+        items: memory.filter((item) => item.scope === 'user'),
+      }),
+      jsonEntry('memory/matter-created-by-user.json', {
+        version: 1,
+        items: memory.filter((item) => item.scope === 'project'),
+      }),
+      jsonEntry('workflows/personal.json', {
+        version: 1,
+        workflows: resources.workflow.map(payloadWithIds),
+      }),
+      jsonEntry('quick-actions/personal.json', {
+        version: 1,
+        quickActions: resources.quickAction.map(payloadWithIds),
+      }),
+    );
+    return { entries };
+  }
+
+  private async collectResources(
+    tx: TenantSession,
+    userId: string,
+    kind: ResourceKind,
+    batchSize = 100,
+  ): Promise<ResourceRow[]> {
+    const { client } = requireSession(tx);
+    const rows: ResourceRow[] = [];
+    let afterOrg = ZERO_UUID;
+    let afterId = ZERO_UUID;
+    let afterVersion = ZERO_UUID;
+    for (;;) {
+      const result = await client.query<ResourceRow>(
+        'SELECT * FROM ops.personal_export_resource_batch($1,$2,$3,$4,$5,$6)',
+        [userId, kind, afterOrg, afterId, afterVersion, batchSize],
+      );
+      rows.push(...result.rows);
+      if (result.rows.length < batchSize) break;
+      const last = result.rows[result.rows.length - 1]!;
+      afterOrg = last.org_id;
+      afterId = last.id;
+      afterVersion = last.version_id ?? ZERO_UUID;
+    }
+    return rows;
+  }
+
+  private async collectMessages(
+    tx: TenantSession,
+    userId: string,
+    orgId: string,
+    chatId: string,
+    before: Date,
+    batchSize = 100,
+  ): Promise<MessageRow[]> {
+    const { client } = requireSession(tx);
+    const rows: MessageRow[] = [];
+    let afterCreated: Date | null = null;
+    let afterId = ZERO_UUID;
+    for (;;) {
+      const result: { rows: MessageRow[] } = await client.query<MessageRow>(
+        'SELECT * FROM ops.personal_export_message_batch($1,$2,$3,$4,$5,$6,$7)',
+        [userId, orgId, chatId, before, afterCreated, afterId, batchSize],
+      );
+      rows.push(...result.rows);
+      if (result.rows.length < batchSize) break;
+      const last: MessageRow = result.rows[result.rows.length - 1]!;
+      afterCreated = last.created_at;
+      afterId = last.id;
+    }
+    return rows;
+  }
+
+  private documentEntry(row: ResourceRow, userId: string): ZipStreamEntry {
+    const versionId = requiredString(row.version_id, 'document version');
+    const objectKey = requiredString(row.payload.objectKey, 'object key');
+    const fileName = safeArchiveFileName(
+      requiredString(row.payload.originalFileName, 'document file name'),
+    );
+    const size = Number(row.payload.sizeBytes);
+    if (!Number.isSafeInteger(size) || size < 0)
+      throw new Error('Invalid personal export document size');
+    return {
+      name: `documents/${row.org_id}/${row.id}/${versionId}-${fileName}`,
+      size,
+      open: () =>
+        this.streamDocument({
+          orgId: row.org_id,
+          userId,
+          versionId,
+          objectKey,
+          size,
+        }),
+    };
+  }
+
+  private async *streamDocument(input: {
+    orgId: string;
+    userId: string;
+    versionId: string;
+    objectKey: string;
+    size: number;
+  }): AsyncIterable<Uint8Array> {
+    const key = await this.database.withTenant(
+      { orgId: input.orgId, userId: input.userId },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const member = await client.query<{ ok: boolean }>(
+          'SELECT ops.lexon_org_member($1,$2) AS ok',
+          [input.orgId, input.userId],
+        );
+        if (member.rows[0]?.ok !== true)
+          throw new Error('authorization_revoked');
+        return this.keys.getOrCreateDek(tx, input.orgId);
+      },
+    );
+    for (let start = 0; start < input.size; start += DOCUMENT_READ_CHUNK) {
+      const endInclusive = Math.min(
+        start + DOCUMENT_READ_CHUNK - 1,
+        input.size - 1,
+      );
+      yield await this.encrypted.readActive({
+        key: input.objectKey,
+        orgId: input.orgId,
+        objectId: input.versionId,
+        dekId: key.dekId,
+        dek: key.dek,
+        range: { start, endInclusive },
+      });
     }
   }
 }

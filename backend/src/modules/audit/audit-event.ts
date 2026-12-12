@@ -1244,7 +1244,7 @@ const personalExportAudit = z
     ...base,
     type: z.enum([
       'personal_export.requested.v1',
-      'personal_export.completed.v1',
+      'personal_export.finished.v1',
       'personal_export.downloaded.v1',
     ]),
     outcome: z.literal('success'),

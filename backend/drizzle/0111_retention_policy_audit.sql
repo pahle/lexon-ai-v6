@@ -10,7 +10,7 @@ DECLARE
   valid boolean := false;
   uuid_re CONSTANT text := '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
 BEGIN
-  IF event->>'type' NOT IN ('retention.policy_changed.v1','retention.warning_created.v1','retention.sweep_completed.v1','personal_export.requested.v1','personal_export.completed.v1','personal_export.downloaded.v1') THEN
+  IF event->>'type' NOT IN ('retention.policy_changed.v1','retention.warning_created.v1','retention.sweep_completed.v1','personal_export.requested.v1','personal_export.finished.v1','personal_export.downloaded.v1') THEN
     PERFORM auth.lexon_validate_audit_pre_0111(event);
     RETURN;
   END IF;
@@ -62,7 +62,7 @@ BEGIN
         AND (metadata->>'fileCount')::numeric BETWEEN 0 AND 100000))
       AND (NOT (metadata ? 'byteCount') OR (jsonb_typeof(metadata->'byteCount')='number'
         AND (metadata->>'byteCount')::numeric BETWEEN 0 AND 2147483647))
-      AND (event->>'type'='personal_export.completed.v1' OR event ? 'actorUserId'))
+      AND (event->>'type'='personal_export.finished.v1' OR event ? 'actorUserId'))
   );
   IF valid IS DISTINCT FROM true THEN RAISE EXCEPTION 'Invalid audit event' USING ERRCODE = '23514'; END IF;
   FOR field IN SELECT jsonb_object_keys(metadata) LOOP
