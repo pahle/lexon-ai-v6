@@ -105,6 +105,13 @@ export const OrganizationDeletionRequestSchema = z.strictObject({
 export type OrganizationDeletionRequest = z.infer<
   typeof OrganizationDeletionRequestSchema
 >;
+export const OrganizationDeletionRequestResponseSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.literal('queued'),
+});
+export type OrganizationDeletionRequestResponse = z.infer<
+  typeof OrganizationDeletionRequestResponseSchema
+>;
 
 export const AccountDeletionRequestSchema = z.strictObject({
   confirmIrreversible: z.literal(true),

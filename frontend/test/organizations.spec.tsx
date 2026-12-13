@@ -4,8 +4,15 @@ import { render } from './render';
 import type { OrganizationSummary } from '@lexon/contracts';
 import { OrganizationSettings } from '../src/components/organizations/organization-settings';
 import { OrganizationPage } from '../src/components/organizations/organization-page';
+const deletionApi = vi.hoisted(() => ({
+  requestOrganizationDeletion: vi.fn(async () => ({
+    id: '00000000-0000-4000-8000-000000000701',
+    status: 'queued' as const,
+  })),
+}));
 const workspaceState = vi.hoisted(() => ({ identity: null as unknown }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: deletionApi }));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({ identity: workspaceState.identity }),
 }));
@@ -177,4 +184,51 @@ test('Personal active organization never loads team membership data', async () =
   expect(fetcher).not.toHaveBeenCalled();
   await view.unmount();
   vi.unstubAllGlobals();
+});
+
+test('organization deletion requires exact name and irreversible confirmation', async () => {
+  const owner = { ...team, role: 'owner' as const, name: 'Protected team' };
+  const view = await render(<OrganizationSettings organization={owner} />);
+  const open = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Delete organization',
+  )!;
+  open.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('Delete Protected team?'),
+  );
+  const dialog = document.body.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain('encryption key');
+  expect(dialog.textContent).toContain('documented backup window');
+  const input = dialog.querySelector('input:not([type="checkbox"])')!;
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!.call(input, 'Protected team');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const checkbox = dialog.querySelector('input[type="checkbox"]')!;
+  checkbox.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(
+      (
+        dialog.querySelector(
+          '[data-slot="alert-dialog-action"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  (
+    dialog.querySelector(
+      '[data-slot="alert-dialog-action"]',
+    ) as HTMLButtonElement
+  ).click();
+  await vi.waitFor(() =>
+    expect(deletionApi.requestOrganizationDeletion).toHaveBeenCalledWith(
+      owner.id,
+      {
+        organizationName: 'Protected team',
+        confirmIrreversible: true,
+      },
+    ),
+  );
+  await view.unmount();
 });

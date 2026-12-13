@@ -22,6 +22,19 @@ import { Switch } from '../ui/switch';
 import { FormAlert } from '../forms/form-alert';
 import { PendingButton } from '../forms/pending-button';
 import { useSubmissionLock } from '../forms/use-submission-lock';
+import { lifecycleApi } from '@/lib/lifecycle-api';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../ui/alert-dialog';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { Button } from '../ui/button';
 import {
   IdentityClientError,
   SLUG_TAKEN_MESSAGE,
@@ -42,6 +55,12 @@ export function OrganizationSettings({
 }) {
   const [current, setCurrent] = useState(organization);
   const [failure, setFailure] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteName, setDeleteName] = useState('');
+  const [deleteIrreversible, setDeleteIrreversible] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteStarted, setDeleteStarted] = useState(false);
   const submission = useSubmissionLock();
   const form = useForm<OrganizationSettingsInput>({
     resolver: zodResolver(OrganizationSettingsInputSchema),
@@ -209,6 +228,120 @@ export function OrganizationSettings({
           </div>
         </FieldGroup>
       </form>
+      <div className="pt-5 pb-2 font-semibold text-destructive">
+        Danger zone
+      </div>
+      <SettingsField inline>
+        <FieldContent className="gap-0">
+          <FieldTitle className="text-sm font-medium text-destructive">
+            Delete organization
+          </FieldTitle>
+          <FieldDescription className={settingsDescriptionClass}>
+            Deletes organization data and destroys its encryption key. Owners
+            can request an export first.
+          </FieldDescription>
+        </FieldContent>
+        <FieldContent className="flex-none">
+          <Button
+            variant="outline"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete organization
+          </Button>
+        </FieldContent>
+      </SettingsField>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {current.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes organization rows, documents, chats,
+              objects, streams, and cache, then destroys the organization
+              encryption key. Backup residue becomes unreadable; complete backup
+              expiry follows the documented backup window.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteStarted ? (
+            <Alert role="status">
+              <AlertTitle>Organization deletion started</AlertTitle>
+              <AlertDescription>
+                Encryption-key destruction is verified before completion.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="grid gap-3">
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<a href="/workspace?settings=audit" />}
+              >
+                Request export first
+              </Button>
+              <label className="grid gap-2 text-sm font-medium">
+                Type {current.name} to confirm
+                <Input
+                  value={deleteName}
+                  onChange={(event) => setDeleteName(event.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={deleteIrreversible}
+                  onChange={(event) =>
+                    setDeleteIrreversible(event.target.checked)
+                  }
+                />
+                I understand this cannot be undone.
+              </label>
+            </div>
+          )}
+          {deleteError ? (
+            <Alert role="alert" variant="destructive">
+              <AlertTitle>Unable to delete organization</AlertTitle>
+              <AlertDescription>{deleteError}</AlertDescription>
+            </Alert>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteBusy}>
+              {deleteStarted ? 'Close' : 'Cancel'}
+            </AlertDialogCancel>
+            {!deleteStarted ? (
+              <AlertDialogAction
+                variant="destructive"
+                disabled={
+                  deleteName !== current.name ||
+                  !deleteIrreversible ||
+                  deleteBusy
+                }
+                onClick={async (event) => {
+                  event.preventDefault();
+                  setDeleteBusy(true);
+                  setDeleteError('');
+                  try {
+                    await lifecycleApi.requestOrganizationDeletion(
+                      organization.id,
+                      {
+                        organizationName: current.name,
+                        confirmIrreversible: true,
+                      },
+                    );
+                    setDeleteStarted(true);
+                  } catch {
+                    setDeleteError('Please try again.');
+                  } finally {
+                    setDeleteBusy(false);
+                  }
+                }}
+              >
+                {deleteBusy ? 'Deleting organization…' : 'Delete organization'}
+              </AlertDialogAction>
+            ) : null}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

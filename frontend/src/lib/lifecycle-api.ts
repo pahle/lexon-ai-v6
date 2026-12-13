@@ -38,4 +38,18 @@ export const lifecycleApi = {
     }),
   personalExportDownloadUrl: (exportId: string) =>
     `/api/personal-exports/${enc(exportId)}/download`,
+  requestOrganizationDeletion: (
+    organizationId: string,
+    input: contracts.OrganizationDeletionRequest,
+  ) =>
+    call(
+      `/organizations/${enc(organizationId)}/deletion`,
+      contracts.OrganizationDeletionRequestResponseSchema,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+  organizationDeletionStatus: (organizationId: string) =>
+    call(
+      `/organizations/${enc(organizationId)}/deletion`,
+      contracts.OrganizationDeletionStatusResponseSchema,
+    ),
 };
