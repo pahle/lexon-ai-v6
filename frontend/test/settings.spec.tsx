@@ -61,6 +61,7 @@ test('settings navigation uses actionable section links and marks the current se
     'Security',
     'Memory',
     'Features',
+    'My activity',
   ]);
   expect(links[2]?.getAttribute('aria-current')).toBe('page');
   expect(view.container.querySelector('select')).toBeNull();

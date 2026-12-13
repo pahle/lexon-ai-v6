@@ -284,10 +284,45 @@ export const usageEvents = app.table('usage_events', {
   cachedInputTokens: integer('cached_input_tokens'),
   reasoningOutputTokens: integer('reasoning_output_tokens'),
   costUsd: numeric('cost_usd'),
+  reconciledAt: timestamp('reconciled_at', { withTimezone: true }),
+  reconciliationAttempts: integer('reconciliation_attempts').notNull(),
+  reconciliationErrorCode: text('reconciliation_error_code'),
+  reconciliationNextAttemptAt: timestamp('reconciliation_next_attempt_at', {
+    withTimezone: true,
+  }),
   generationId: text('generation_id'),
   outcome: text().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   settledAt: timestamp('settled_at', { withTimezone: true }),
+});
+
+export const organizationUsageQuotas = app.table('organization_usage_quotas', {
+  orgId: uuid('org_id').primaryKey(),
+  monthlyCreditLimit: numeric('monthly_credit_limit'),
+  warningThresholdBasisPoints: integer(
+    'warning_threshold_basis_points',
+  ).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  updatedByUserId: uuid('updated_by_user_id').notNull(),
+});
+
+export const auditExportJobs = app.table('audit_export_jobs', {
+  exportId: uuid('export_id').primaryKey(),
+  scope: text().notNull(),
+  orgId: uuid('org_id'),
+  requesterUserId: uuid('requester_user_id').notNull(),
+  requesterOrgId: uuid('requester_org_id').notNull(),
+  status: text().notNull(),
+  filterSnapshot: jsonb('filter_snapshot').notNull(),
+  objectKey: text('object_key'),
+  rowCount: integer('row_count'),
+  byteCount: integer('byte_count'),
+  errorCode: text('error_code'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
 });
 
 export const aiCheckpoints = app.table(

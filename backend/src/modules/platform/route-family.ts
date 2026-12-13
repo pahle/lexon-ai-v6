@@ -8,6 +8,7 @@ export const IDENTITY_PREFIXES = [
   '/api/invitations',
   '/api/platform',
   '/api/auth',
+  '/api/audit',
 ] as const;
 
 export type RouteFamily = 'identity' | 'service';

@@ -34,6 +34,8 @@ import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
 import { FeaturesSettings } from './features-settings';
 import { createFeaturesClient } from '@/lib/features-api';
+import { UsageSettings } from './usage-settings';
+import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -45,6 +47,9 @@ const sectionNames: Record<string, string> = {
   security: 'Security',
   memory: 'Memory',
   features: 'Features',
+  activity: 'My activity',
+  usage: 'Usage',
+  audit: 'Audit',
   members: 'Members',
   invitations: 'Invitations',
   matters: 'Matters',
@@ -119,8 +124,11 @@ export function SettingsDialog(): React.ReactElement | null {
             section === 'appearance' ||
             section === 'memory' ||
             section === 'features' ||
+            section === 'activity' ||
             (team &&
-              (section === 'members' ||
+              (section === 'usage' ||
+                section === 'audit' ||
+                section === 'members' ||
                 ((identity.organization.role === 'owner' ||
                   identity.organization.role === 'admin') &&
                   (section === 'invitations' || section === 'matters')) ||
@@ -142,6 +150,8 @@ export function SettingsDialog(): React.ReactElement | null {
       section === 'members' ||
       section === 'invitations' ||
       section === 'matters' ||
+      section === 'audit' ||
+      section === 'usage' ||
       section === 'general';
     if (!isOrganizationSection || allowed || !identity?.organization) return;
     const queryKey = ['tenant', identity.organization.id];
@@ -259,6 +269,23 @@ export function SettingsDialog(): React.ReactElement | null {
               />
             ) : section === 'features' ? (
               <FeaturesSettings client={featuresClient} />
+            ) : section === 'activity' && identity ? (
+              <ActivitySettings
+                currentUser={{
+                  id: identity.user.id,
+                  name: identity.user.name,
+                }}
+              />
+            ) : section === 'usage' && identity ? (
+              <UsageSettings
+                key={identity.organization.id}
+                organizationName={identity.organization.name}
+              />
+            ) : section === 'audit' && identity ? (
+              <OrganizationAuditSettings
+                key={identity.organization.id}
+                organizationId={identity.organization.id}
+              />
             ) : section === 'members' && identity ? (
               <Members
                 key={identity.organization.id}

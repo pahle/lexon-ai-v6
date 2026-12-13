@@ -554,7 +554,6 @@ test('F2 organization 2FA standby and active-page member removal preserve safe P
   const chatsResponseFinished = new Promise<void>((resolve) => {
     chatsFinished = resolve;
   });
-  const organizationsFallbackHeaders: Array<string | undefined> = [];
   const identityFallbackBodies: Array<string | undefined> = [];
   const chatsFallbackHeaders: Array<string | undefined> = [];
   await page.route(
@@ -582,9 +581,6 @@ test('F2 organization 2FA standby and active-page member removal preserve safe P
       await organizationsGate;
       try {
         const response = await route.fetch();
-        organizationsFallbackHeaders.push(
-          response.headers()['x-lexon-fallback-reason'],
-        );
         releaseChats();
         await chatsResponseFinished;
         await fulfillSafely(route, { response });
@@ -619,6 +615,13 @@ test('F2 organization 2FA standby and active-page member removal preserve safe P
       }
     },
   );
+  const workspaceFallbackReasons: string[] = [];
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (!path.startsWith('/api/')) return;
+    const reason = response.headers()['x-lexon-fallback-reason'];
+    if (reason) workspaceFallbackReasons.push(reason);
+  });
   try {
     await page.goto(stack.frontendUrl + '/workspace');
     await organizationsRequestStarted;
@@ -653,7 +656,7 @@ test('F2 organization 2FA standby and active-page member removal preserve safe P
     await identityRequestStarted;
     releaseIdentity();
     await identityResponseFinished;
-    expect(organizationsFallbackHeaders).toContain('membership_removed');
+    expect(workspaceFallbackReasons).toContain('membership_removed');
     expect(identityFallbackBodies).toContain(undefined);
     await expect(
       page.getByRole('button', { name: 'Organization: Personal' }),

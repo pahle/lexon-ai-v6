@@ -42,6 +42,16 @@ import {
   WorkflowsController,
   workflowsApiProviders,
 } from '../../modules/workflows/index.js';
+import { AuditExportService } from '../../modules/audit/audit-export.service.js';
+import { AuditReadService } from '../../modules/audit/audit-read.service.js';
+import {
+  AuditController,
+  OrganizationAuditController,
+} from '../../modules/audit/audit.controller.js';
+import {
+  UsageQuotaController,
+  UsageQuotaService,
+} from '../../modules/usage/index.js';
 import {
   UploadSessionsController,
   LibraryUploadSessionsController,
@@ -133,6 +143,32 @@ export class ApiRootModule {
                 ) => new ChatSharesService(database, port),
               },
               {
+                provide: AuditReadService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AuditReadService(database),
+              },
+              {
+                provide: AuditExportService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new AuditExportService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                  ),
+              },
+              {
+                provide: UsageQuotaService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new UsageQuotaService(database),
+              },
+              {
                 provide: DocumentLimiter,
                 useFactory: () =>
                   DocumentLimiter.create({ url: config.valkey.limiterUrl }),
@@ -212,6 +248,9 @@ export class ApiRootModule {
         RunEventsController,
         ...(auth?.port
           ? [
+              AuditController,
+              OrganizationAuditController,
+              UsageQuotaController,
               ProjectsController,
               OrgMembersController,
               OrgProjectsController,

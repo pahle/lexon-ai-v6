@@ -1096,6 +1096,106 @@ const quickActionDeleted = z.strictObject({
   metadata: z.strictObject({ quickActionId: UuidSchema }),
 });
 
+const decimalCredits = z
+  .string()
+  .regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/)
+  .max(64);
+const quotaChanged = z.strictObject({
+  ...base,
+  type: z.literal('organization.quota_changed.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    action: z.enum(['set', 'raised', 'lowered', 'cleared']),
+    previousMonthlyCreditLimit: decimalCredits.nullable(),
+    monthlyCreditLimit: decimalCredits.nullable(),
+  }),
+});
+const quotaAdmission = z.strictObject({
+  ...base,
+  type: z.literal('organization.quota_admission.v1'),
+  outcome: z.enum(['success', 'refused']),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    outcome: z.enum(['warning', 'blocked']),
+    usageCredits: decimalCredits,
+    monthlyCreditLimit: decimalCredits,
+    ratioBasisPoints: z.number().int().min(0).max(1_000_000),
+    thresholdBasisPoints: z.literal(8000),
+    runId: UuidSchema.optional(),
+  }),
+});
+const usageReconciliationCompleted = z.strictObject({
+  ...base,
+  type: z.literal('usage.reconciliation_completed.v1'),
+  outcome: z.enum(['success', 'failure']),
+  orgId: UuidSchema,
+  metadata: z.strictObject({
+    sweepId: UuidSchema,
+    scanned: z.number().int().min(0).max(1_000_000),
+    backfilled: z.number().int().min(0).max(1_000_000),
+    failed: z.number().int().min(0).max(1_000_000),
+    skipped: z.number().int().min(0).max(1_000_000),
+    errorCode: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .optional(),
+  }),
+});
+const auditExportBase = {
+  ...base,
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+};
+const exportFilterKind = z.enum([
+  'type',
+  'category',
+  'outcome',
+  'from',
+  'to',
+  'actor',
+]);
+const auditExportRequested = z.strictObject({
+  ...auditExportBase,
+  type: z.literal('audit.export_requested.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({
+    exportId: UuidSchema,
+    scope: z.enum(['personal', 'organization']),
+    filterKinds: z.array(exportFilterKind).max(5),
+    actorFilter: z.boolean(),
+    rowLimitVersion: z.literal(1),
+  }),
+});
+const auditExportFinished = z.strictObject({
+  ...auditExportBase,
+  type: z.literal('audit.export_finished.v1'),
+  outcome: z.enum(['success', 'failure']),
+  metadata: z.strictObject({
+    exportId: UuidSchema,
+    scope: z.enum(['personal', 'organization']),
+    status: z.enum(['completed', 'failed']),
+    rowCount: z.number().int().min(0).max(100_000_000).optional(),
+    byteCount: z.number().int().min(0).max(2_147_483_647).optional(),
+    errorCode: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .optional(),
+  }),
+});
+const auditExportDownloaded = z.strictObject({
+  ...auditExportBase,
+  type: z.literal('audit.export_downloaded.v1'),
+  outcome: z.literal('success'),
+  metadata: z.strictObject({
+    exportId: UuidSchema,
+    scope: z.enum(['personal', 'organization']),
+    byteCount: z.number().int().min(0).max(2_147_483_647),
+  }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1179,6 +1279,12 @@ export const AuditEventSchema = z.union([
   quickActionCreated,
   quickActionUpdated,
   quickActionDeleted,
+  quotaChanged,
+  quotaAdmission,
+  usageReconciliationCompleted,
+  auditExportRequested,
+  auditExportFinished,
+  auditExportDownloaded,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };
