@@ -1082,6 +1082,8 @@ export async function revertLifecycleDeletion0106ForUpgradeTest(
       DROP TABLE IF EXISTS app.retention_warning_batches;
       DROP TABLE IF EXISTS app.legal_holds;
       DROP TABLE IF EXISTS app.organization_retention_policies;
+      DROP TRIGGER IF EXISTS deletion_ledger_no_update_delete ON ops.deletion_ledger;
+      DROP TRIGGER IF EXISTS deletion_ledger_no_truncate ON ops.deletion_ledger;
       UPDATE ops.deletion_ledger
         SET document_id=resource_id
         WHERE document_id IS NULL AND resource_type='document';
@@ -1100,6 +1102,12 @@ export async function revertLifecycleDeletion0106ForUpgradeTest(
       ALTER TABLE ops.deletion_ledger ALTER COLUMN document_id SET NOT NULL;
       ALTER TABLE ops.deletion_ledger
         ADD CONSTRAINT deletion_ledger_cause_check CHECK (cause IN ('document_delete','project_cascade'));
+      CREATE TRIGGER deletion_ledger_no_update_delete
+        BEFORE UPDATE OR DELETE ON ops.deletion_ledger
+        FOR EACH ROW EXECUTE FUNCTION ops.deletion_ledger_append_only();
+      CREATE TRIGGER deletion_ledger_no_truncate
+        BEFORE TRUNCATE ON ops.deletion_ledger
+        FOR EACH STATEMENT EXECUTE FUNCTION ops.deletion_ledger_append_only();
     `);
     await removeMigrationRow(client, '0106_lifecycle_deletion');
     await client.query('COMMIT');
