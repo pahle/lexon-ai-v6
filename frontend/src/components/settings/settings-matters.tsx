@@ -14,9 +14,10 @@ import type {
 } from '@lexon/contracts';
 import type { MattersApi } from '@/lib/matters-api';
 import type { ChatQueryScope } from '@/lib/chat-queries';
+import { lifecycleApi } from '@/lib/lifecycle-api';
 import { formatDayMonthYear } from '@/lib/date-time';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
-import { BriefcaseIcon, LockIcon } from 'lucide-react';
+import { BriefcaseIcon, LockIcon, ScaleIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -62,6 +63,7 @@ export function SettingsMatters({
     }>(['identity'])?.organization?.name ?? 'your organization';
   const [restrictTarget, setRestrictTarget] =
     useState<OrgProjectSummary | null>(null);
+  const [holdTarget, setHoldTarget] = useState<OrgProjectSummary | null>(null);
   const [search, setSearch] = useState('');
   const query = useInfiniteQuery({
     queryKey: ['org-matters', scope.orgId],
@@ -138,6 +140,11 @@ export function SettingsMatters({
         <RowMenu
           items={[
             {
+              label: 'Set legal hold',
+              icon: ScaleIcon,
+              onSelect: () => setHoldTarget(item),
+            },
+            {
               label: 'Restrict access',
               icon: LockIcon,
               onSelect: () => setRestrictTarget(item),
@@ -194,6 +201,11 @@ export function SettingsMatters({
               <RowMenu
                 items={[
                   {
+                    label: 'Set legal hold',
+                    icon: ScaleIcon,
+                    onSelect: () => setHoldTarget(item),
+                  },
+                  {
                     label: 'Restrict access',
                     icon: LockIcon,
                     onSelect: () => setRestrictTarget(item),
@@ -221,6 +233,13 @@ export function SettingsMatters({
           )}
         </Button>
       ) : null}
+      {holdTarget ? (
+        <LegalHoldDialog
+          organizationId={scope.orgId}
+          project={holdTarget}
+          onClose={() => setHoldTarget(null)}
+        />
+      ) : null}
       {restrictTarget ? (
         <RestrictAccessDialog
           client={client}
@@ -230,6 +249,72 @@ export function SettingsMatters({
         />
       ) : null}
     </section>
+  );
+}
+
+function LegalHoldDialog({
+  organizationId,
+  project,
+  onClose,
+}: {
+  organizationId: string;
+  project: OrgProjectSummary;
+  onClose: () => void;
+}) {
+  const [basisNote, setBasisNote] = useState('');
+  const [error, setError] = useState(false);
+  const mutation = useMutation({
+    mutationFn: () =>
+      lifecycleApi.setLegalHold(organizationId, {
+        resourceType: 'project',
+        resourceId: project.id,
+        ...(basisNote ? { basisNote } : {}),
+      }),
+    onSuccess: onClose,
+    onError: () => setError(true),
+  });
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Set legal hold on {project.name}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <p className="text-[13px] leading-[1.6] text-muted-foreground">
+            This blocks automatic and manual deletion for the matter and every
+            document in it. The matter owner or an organization owner/admin can
+            lift the hold; overrides are audited.
+          </p>
+          <Field>
+            <FieldLabel htmlFor="legal-hold-basis">
+              Basis note (optional, visible in product)
+            </FieldLabel>
+            <Input
+              id="legal-hold-basis"
+              value={basisNote}
+              maxLength={500}
+              onChange={(event) => setBasisNote(event.target.value)}
+            />
+          </Field>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              Unable to set legal hold. Check your access and try again.
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? 'Setting hold…' : 'Set legal hold'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

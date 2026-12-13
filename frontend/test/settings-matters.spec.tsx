@@ -10,6 +10,10 @@ import { render, settle, settleUntil } from './render';
 // name metadata only, a Restricted count column, and a restrict dialog that
 // lists and lifts deny rows and adds org members through /org/members/search.
 
+const lifecycle = vi.hoisted(() => ({
+  setLegalHold: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: lifecycle }));
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: nav.replace, push: nav.push }),
@@ -164,5 +168,61 @@ it('a load failure shows the retry surface, not the table', async () => {
   );
   await settle();
   expect(view.container.textContent).toContain('could not');
+  await view.unmount();
+});
+
+it('sets a project legal hold with an optional product-visible basis note', async () => {
+  lifecycle.setLegalHold.mockClear();
+  const matter = summary({});
+  const view = await render(
+    tree(
+      <SettingsMatters
+        client={api({
+          orgList: vi.fn(async () => ({ items: [matter], nextCursor: null })),
+        })}
+        scope={scope}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('Prasetyo'));
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Row actions"]')!
+      .click(),
+  );
+  await settle();
+  [...document.body.querySelectorAll('[role="menuitem"]')]
+    .find((el) => el.textContent?.includes('Set legal hold'))!
+    .dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+  await settleUntil(() =>
+    document.body.textContent!.includes(
+      'Set legal hold on Prasetyo acquisition',
+    ),
+  );
+  expect(document.body.textContent).toContain(
+    'blocks automatic and manual deletion',
+  );
+  expect(document.body.textContent).toContain('overrides are audited');
+  const note = document.body.querySelector('#legal-hold-basis')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(note, 'Litigation readiness');
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () =>
+    [...document.body.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Set legal hold')!
+      .click(),
+  );
+  await settleUntil(() => lifecycle.setLegalHold.mock.calls.length > 0);
+  expect(lifecycle.setLegalHold).toHaveBeenCalledWith(scope.orgId, {
+    resourceType: 'project',
+    resourceId: matter.id,
+    basisNote: 'Litigation readiness',
+  });
   await view.unmount();
 });

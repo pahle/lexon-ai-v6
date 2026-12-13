@@ -71,4 +71,15 @@ export const lifecycleApi = {
       `/organizations/${enc(organizationId)}/retention/warnings`,
       contracts.RetentionWarningsResponseSchema,
     ),
+  setLegalHold: (organizationId: string, input: contracts.LegalHoldSetInput) =>
+    call(`/organizations/${enc(organizationId)}/legal-holds`, null, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  liftLegalHold: (organizationId: string, legalHoldId: string) =>
+    call(
+      `/organizations/${enc(organizationId)}/legal-holds/${enc(legalHoldId)}`,
+      null,
+      { method: 'DELETE' },
+    ),
 };
