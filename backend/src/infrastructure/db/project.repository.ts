@@ -490,6 +490,7 @@ export class ProjectRepository {
     tx: TenantSession,
     projectId: string,
     graceMs: number,
+    queuePrefix: string,
   ): Promise<{
     chatCount: number;
     chats: { chatId: string; ownerUserId: string; runIds: string[] }[];
@@ -497,8 +498,8 @@ export class ProjectRepository {
     const { client, ctx } = requireSession(tx);
     await applyClaimLaneLockTimeout(client);
     const result = await client.query<{ deleted: unknown }>(
-      `SELECT ops.project_delete($1,$2,$3,$4) AS deleted`,
-      [ctx.orgId, ctx.userId, projectId, graceMs],
+      `SELECT ops.project_delete($1,$2,$3,$4,$5) AS deleted`,
+      [ctx.orgId, ctx.userId, projectId, graceMs, queuePrefix],
     );
     const deleted = result.rows[0]?.deleted;
     if (typeof deleted !== 'object' || deleted === null) return null;

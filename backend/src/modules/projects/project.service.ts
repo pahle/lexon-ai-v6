@@ -137,6 +137,7 @@ export class ProjectService {
     private readonly config: {
       pagination: { defaultLimit: number; maxLimit: number };
       deleteGraceMs?: number;
+      queuePrefix: string;
     },
     private readonly deletionSignals?: DeletionSignalPublisher,
     private readonly deletionEvents?: {
@@ -803,6 +804,7 @@ export class ProjectService {
           tx,
           projectId,
           graceMs,
+          this.config.queuePrefix,
         );
         if (!deleted) throw forbidden();
         for (const chat of deleted.chats)

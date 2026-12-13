@@ -226,15 +226,21 @@ test('project cascade writes v2 ledger rows for contained chats as well as docum
         ['app.org_id', scenario.orgId, 'app.user_id', scenario.users.owner],
       );
       const result = await client.query<{ project_delete: unknown }>(
-        'SELECT ops.project_delete($1,$2,$3,$4) AS project_delete',
-        [scenario.orgId, scenario.users.owner, scenario.projectId, 1000],
+        'SELECT ops.project_delete($1,$2,$3,$4,$5) AS project_delete',
+        [
+          scenario.orgId,
+          scenario.users.owner,
+          scenario.projectId,
+          1000,
+          'test',
+        ],
       );
       expect(result.rows[0]?.project_delete).toBeTruthy();
     } finally {
       await client.end().catch(() => undefined);
     }
     const rows = await pools.migrator.query(
-      `SELECT resource_type,resource_id,cause,schema_version FROM ops.deletion_ledger
+      `SELECT resource_type,resource_id,cause,schema_version,stream_keys,cache_keys FROM ops.deletion_ledger
        WHERE org_id=$1 AND resource_id IN ($2,$3) ORDER BY resource_type`,
       [scenario.orgId, documentId, scenario.projectChatId],
     );
@@ -250,6 +256,11 @@ test('project cascade writes v2 ledger rows for contained chats as well as docum
           resource_id: scenario.projectChatId,
           cause: 'project_cascade',
           schema_version: 2,
+          stream_keys: [`test:{run-streams}:${scenario.runId}:events`],
+          cache_keys: [
+            `test:{run-streams}:${scenario.runId}:guard`,
+            `test:{run-streams}:${scenario.runId}:generation`,
+          ],
         }),
       ]),
     );

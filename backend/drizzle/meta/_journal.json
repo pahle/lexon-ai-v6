@@ -785,6 +785,13 @@
       "when": 1793808000121,
       "tag": "0121_platform_organization_deletion_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1793808000122,
+      "tag": "0122_project_cascade_queue_keys",
+      "breakpoints": true
     }
   ]
 }

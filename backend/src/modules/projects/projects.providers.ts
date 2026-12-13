@@ -34,6 +34,7 @@ export function projectsApiProviders(
           {
             pagination: config.auth.organizationPagination,
             deleteGraceMs: config.chat.deleteGraceMs,
+            queuePrefix: config.queuePrefix,
           },
           signals,
           events,

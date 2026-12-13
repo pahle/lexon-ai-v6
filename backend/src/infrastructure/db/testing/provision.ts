@@ -1413,9 +1413,68 @@ export async function revertAccountDeletionJobs0119ForUpgradeTest(
   }
 }
 
+export async function revertPlatformOrganizationDeletionVisibility0121ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertProjectCascadeQueueKeys0122ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_platform_organization(uuid)',
+    );
+    await replayMigrationFunctions(client, '0040_platform_console.sql', [
+      'auth.lexon_platform_organization',
+    ]);
+    await client.query(`
+      REVOKE ALL ON FUNCTION auth.lexon_platform_organization(uuid) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION auth.lexon_platform_organization(uuid) TO lexon_auth;
+    `);
+    await removeMigrationRow(
+      client,
+      '0121_platform_organization_deletion_visibility',
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertProjectCascadeQueueKeys0122ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer,text)',
+    );
+    await replayMigrationFunctions(
+      client,
+      '0110_project_cascade_lifecycle.sql',
+      ['ops.project_delete'],
+    );
+    await removeMigrationRow(client, '0122_project_cascade_queue_keys');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLifecycleDeletionAudit0120ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertPlatformOrganizationDeletionVisibility0121ForUpgradeTest(
+    migratorUrl,
+  );
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
