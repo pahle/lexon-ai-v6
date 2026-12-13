@@ -1,7 +1,10 @@
 import { test, expect, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from './render';
-import type { OrganizationSummary } from '@lexon/contracts';
+import type {
+  OrganizationDeletionStatusResponse,
+  OrganizationSummary,
+} from '@lexon/contracts';
 import { OrganizationSettings } from '../src/components/organizations/organization-settings';
 import { OrganizationPage } from '../src/components/organizations/organization-page';
 const deletionApi = vi.hoisted(() => ({
@@ -9,6 +12,9 @@ const deletionApi = vi.hoisted(() => ({
     id: '00000000-0000-4000-8000-000000000701',
     status: 'queued' as const,
   })),
+  organizationDeletionStatus: vi.fn(
+    async (): Promise<OrganizationDeletionStatusResponse> => ({ job: null }),
+  ),
 }));
 const workspaceState = vi.hoisted(() => ({ identity: null as unknown }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -16,6 +22,18 @@ vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: deletionApi }));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({ identity: workspaceState.identity }),
 }));
+function organizationSettings(organization: OrganizationSummary) {
+  return (
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <OrganizationSettings organization={organization} />
+    </QueryClientProvider>
+  );
+}
+
 const personal: OrganizationSummary = {
   version: 1,
   id: '00000000-0000-4000-8000-000000000001',
@@ -38,9 +56,7 @@ const team: OrganizationSummary = {
 };
 test('Personal and nonowners have no organization edit or invitation controls', async () => {
   for (const organization of [personal, team]) {
-    const view = await render(
-      <OrganizationSettings organization={organization} />,
-    );
+    const view = await render(organizationSettings(organization));
     expect(view.container.querySelector('form')).toBeNull();
     await view.unmount();
   }
@@ -48,7 +64,7 @@ test('Personal and nonowners have no organization edit or invitation controls', 
 
 test('General presents right-aligned organization controls and a distinct 2FA switch', async () => {
   const owner = { ...team, role: 'owner' as const };
-  const view = await render(<OrganizationSettings organization={owner} />);
+  const view = await render(organizationSettings(owner));
   expect(view.container.querySelector('input[name="name"]')).not.toBeNull();
   expect(view.container.querySelector('input[name="slug"]')).not.toBeNull();
   expect(
@@ -188,7 +204,7 @@ test('Personal active organization never loads team membership data', async () =
 
 test('organization deletion requires exact name and irreversible confirmation', async () => {
   const owner = { ...team, role: 'owner' as const, name: 'Protected team' };
-  const view = await render(<OrganizationSettings organization={owner} />);
+  const view = await render(organizationSettings(owner));
   const open = [...view.container.querySelectorAll('button')].find(
     (button) => button.textContent === 'Delete organization',
   )!;
@@ -231,4 +247,43 @@ test('organization deletion requires exact name and irreversible confirmation', 
     ),
   );
   await view.unmount();
+});
+
+test('organization deletion shows live queued and failed job states honestly', async () => {
+  deletionApi.organizationDeletionStatus.mockResolvedValueOnce({
+    job: {
+      id: '00000000-0000-4000-8000-000000000702',
+      status: 'queued',
+      errorCode: null,
+      createdAt: '2026-12-13T08:00:00.000Z',
+      startedAt: null,
+      completedAt: null,
+    },
+  });
+  const owner = { ...team, role: 'owner' as const };
+  const view = await render(organizationSettings(owner));
+  await vi.waitFor(() =>
+    expect(view.container.textContent).toContain('Deletion queued'),
+  );
+  expect(view.container.textContent).toContain(
+    'The workspace becomes unavailable when deletion completes.',
+  );
+  await view.unmount();
+
+  deletionApi.organizationDeletionStatus.mockResolvedValueOnce({
+    job: {
+      id: '00000000-0000-4000-8000-000000000703',
+      status: 'failed',
+      errorCode: 'DEK_DESTROY_FAILED',
+      createdAt: '2026-12-13T08:00:00.000Z',
+      startedAt: '2026-12-13T08:01:00.000Z',
+      completedAt: '2026-12-13T08:02:00.000Z',
+    },
+  });
+  const failedView = await render(organizationSettings(owner));
+  await vi.waitFor(() =>
+    expect(failedView.container.textContent).toContain('Deletion failed'),
+  );
+  expect(failedView.container.textContent).toContain('DEK_DESTROY_FAILED');
+  await failedView.unmount();
 });

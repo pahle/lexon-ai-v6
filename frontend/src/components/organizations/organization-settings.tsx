@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -61,6 +62,20 @@ export function OrganizationSettings({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [deleteStarted, setDeleteStarted] = useState(false);
+  const queryClient = useQueryClient();
+  const deletionVisible =
+    organization.kind === 'team' && organization.role === 'owner';
+  const deletionStatus = useQuery({
+    queryKey: ['lifecycle', 'organization-deletion', organization.id],
+    queryFn: () => lifecycleApi.organizationDeletionStatus(organization.id),
+    enabled: deletionVisible,
+    retry: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.job?.status;
+      return status === 'queued' || status === 'running' ? 2000 : false;
+    },
+  });
+  const deletionJob = deletionStatus.data?.job ?? null;
   const submission = useSubmissionLock();
   const form = useForm<OrganizationSettingsInput>({
     resolver: zodResolver(OrganizationSettingsInputSchema),
@@ -231,6 +246,28 @@ export function OrganizationSettings({
       <div className="pt-5 pb-2 font-semibold text-destructive">
         Danger zone
       </div>
+      {deletionJob?.status === 'queued' || deletionJob?.status === 'running' ? (
+        <Alert role="status">
+          <AlertTitle>
+            {deletionJob.status === 'queued'
+              ? 'Deletion queued'
+              : 'Deletion running'}
+          </AlertTitle>
+          <AlertDescription>
+            The workspace becomes unavailable when deletion completes.
+            Encryption-key destruction is verified before completion.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {deletionJob?.status === 'failed' ? (
+        <Alert role="alert" variant="destructive">
+          <AlertTitle>Deletion failed</AlertTitle>
+          <AlertDescription>
+            The deletion job stopped with error code {deletionJob.errorCode}.
+            Contact support before retrying.
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <SettingsField inline>
         <FieldContent className="gap-0">
           <FieldTitle className="text-sm font-medium text-destructive">
@@ -245,6 +282,10 @@ export function OrganizationSettings({
           <Button
             variant="outline"
             className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={
+              deletionJob?.status === 'queued' ||
+              deletionJob?.status === 'running'
+            }
             onClick={() => setDeleteOpen(true)}
           >
             Delete organization
@@ -329,6 +370,13 @@ export function OrganizationSettings({
                       },
                     );
                     setDeleteStarted(true);
+                    await queryClient.invalidateQueries({
+                      queryKey: [
+                        'lifecycle',
+                        'organization-deletion',
+                        organization.id,
+                      ],
+                    });
                   } catch {
                     setDeleteError('Please try again.');
                   } finally {
