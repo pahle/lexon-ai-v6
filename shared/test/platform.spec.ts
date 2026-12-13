@@ -58,7 +58,7 @@ const orgSummary = {
   ownerEmail: 'o@example.test',
   createdAt: at,
 };
-const orgActive = { ...orgSummary, requireTwoFactor: true };
+const orgActive = { ...orgSummary, requireTwoFactor: true, deletion: null };
 const orgProvisioning = {
   version: 1,
   id,
