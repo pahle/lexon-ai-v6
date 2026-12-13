@@ -1,36 +1,72 @@
 import { z } from 'zod';
 
-// F20 task 4 (spec S5): the deletion-ledger export/replay contract. Strictly
-// K3 metadata — ids, object keys, and timestamps only. The .strict() shape
-// rejects any unknown (potentially K1) field on both export and replay.
+// F20 schemaVersion 1 is preserved byte-semantically for legacy document
+// deletion entries. F18 adds an explicit strict v2 union for new bases and
+// non-document resources; neither shape accepts unknown fields.
 export const DeletionLedgerBasisSchema = z.enum([
   'document_delete',
   'project_cascade',
+  'chat_delete',
+  'workflow_delete',
+  'project_delete',
+  'account_delete',
+  'organization_delete',
+  'retention_sweep',
+  'ai_results_retention',
 ]);
 export type DeletionLedgerBasis = z.infer<typeof DeletionLedgerBasisSchema>;
 
-export const DeletionLedgerExportEntrySchema = z
+const common = {
+  id: z.uuid(),
+  orgId: z.uuid(),
+  resourceId: z.uuid(),
+  objectKeys: z.array(z.string().min(1)).default([]),
+  actorUserId: z.uuid().optional(),
+  deletedAt: z.iso.datetime({ offset: true }),
+};
+
+export const DeletionLedgerV1EntrySchema = z
   .object({
+    ...common,
     schemaVersion: z.literal(1),
-    id: z.uuid(),
-    orgId: z.uuid(),
     resourceType: z.literal('document'),
-    resourceId: z.uuid(),
     documentVersionIds: z.array(z.uuid()).default([]),
-    objectKeys: z.array(z.string().min(1)).default([]),
-    actorUserId: z.uuid().optional(),
-    deletedAt: z.iso.datetime({ offset: true }),
+    basis: z.enum(['document_delete', 'project_cascade']),
+  })
+  .strict();
+
+export const DeletionLedgerV2EntrySchema = z
+  .object({
+    ...common,
+    schemaVersion: z.literal(2),
+    resourceType: z.enum([
+      'document',
+      'chat',
+      'workflow',
+      'project',
+      'account',
+      'organization',
+      'ai_run_artifacts',
+    ]),
+    streamKeys: z.array(z.string().min(1)).default([]),
+    cacheKeys: z.array(z.string().min(1)).default([]),
     basis: DeletionLedgerBasisSchema,
   })
   .strict();
+
+export const DeletionLedgerExportEntrySchema = z.discriminatedUnion(
+  'schemaVersion',
+  [DeletionLedgerV1EntrySchema, DeletionLedgerV2EntrySchema],
+);
+export type DeletionLedgerV1Entry = z.infer<typeof DeletionLedgerV1EntrySchema>;
+export type DeletionLedgerV2Entry = z.infer<typeof DeletionLedgerV2EntrySchema>;
 export type DeletionLedgerExportEntry = z.infer<
   typeof DeletionLedgerExportEntrySchema
 >;
 
 // Validates every non-empty line BEFORE returning anything: a malformed
-// export must fail the whole replay before a single mutation happens
-// (Review Focus #4). Error messages carry the line number and the validation
-// path, never line content — the JSONL is K3 but the discipline is uniform.
+// export must fail the whole replay before a single mutation happens. Error
+// messages carry the line number only, never line content.
 export function parseDeletionLedgerJsonl(
   jsonl: string,
 ): DeletionLedgerExportEntry[] {

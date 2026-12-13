@@ -51,6 +51,8 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-workflows'),
       // F11 web research captures (T10); fixture-driven, order-free.
       e2e('brand-visual-webresearch'),
+      // F18 lifecycle settings captures; pending-capture cost.
+      e2e('brand-visual-f18-lifecycle'),
       e2e('organizations'),
       e2e('shell-accessibility'),
     ],
@@ -81,6 +83,7 @@ export const E2E_SHARD_PLAN = [
       e2e('retrieval-citations'),
       e2e('memory'),
       e2e('usage-audit'),
+      e2e('lifecycle-deletion'),
       // F17 usage/activity/audit captures; temporary pending-capture cost.
       e2e('brand-visual-f17-usage-audit'),
       // F10 workflow browser flows; provisioned users keep it order-free.

@@ -50,6 +50,12 @@ const refreshIdentity = vi.hoisted(() => vi.fn(async () => undefined));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('@/lib/lifecycle-api', () => ({
+  lifecycleApi: {
+    organizationDeletionStatus: vi.fn(async () => ({ job: null })),
+    requestOrganizationDeletion: vi.fn(),
+  },
+}));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({

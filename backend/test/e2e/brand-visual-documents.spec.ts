@@ -908,6 +908,65 @@ test('F7 document capture states — card, upload, viewer', async ({
     },
   });
 
+  await captureBrandViews(page, 'document-legal-hold', {
+    open: async () => {
+      env.state = 'ready';
+      await openMatter();
+      const row = page.locator('tr, [data-slot="data-mobile-row"]', {
+        hasText: 'Perjanjian kerja sama.pdf',
+      });
+      await row.getByRole('button', { name: /actions for/i }).click();
+      await page.getByRole('menuitem', { name: 'Set legal hold' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Set legal hold' });
+      await expect(dialog).toBeVisible();
+      await dialog
+        .getByLabel('Basis note (optional, visible in product)')
+        .fill('Court preservation request');
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+    },
+    keepFocus: true,
+  });
+
+  await captureBrandViews(page, 'document-legal-hold-blocked', {
+    open: async () => {
+      env.state = 'ready';
+      await page.route(
+        (url) =>
+          /\/api\/projects\/[0-9a-f-]+\/documents\/delete$/.test(url.pathname),
+        (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              succeeded: [],
+              refused: [{ id: DOC1, reason: 'legal_hold' }],
+            }),
+          }),
+      );
+      await openMatter();
+      const row = page.locator('tr, [data-slot="data-mobile-row"]', {
+        hasText: 'Perjanjian kerja sama.pdf',
+      });
+      await row.getByRole('button', { name: /actions for/i }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Delete document' }).click();
+      await expect(dialog).toContainText('Legal hold prevents deletion');
+      await expect(dialog).toContainText(
+        'A matter owner or organization owner/admin can lift the hold before deletion.',
+      );
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await page.unroute((url) =>
+        /\/api\/projects\/[0-9a-f-]+\/documents\/delete$/.test(url.pathname),
+      );
+    },
+  });
+
   await captureBrandViews(page, 'matter-documents-viewer', {
     open: async () => {
       env.state = 'matter-documents-viewer';

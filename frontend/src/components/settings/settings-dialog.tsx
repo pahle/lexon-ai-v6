@@ -36,6 +36,8 @@ import { FeaturesSettings } from './features-settings';
 import { createFeaturesClient } from '@/lib/features-api';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
+import { PersonalExportSettings } from './personal-export-settings';
+import { RetentionSettings } from './retention-settings';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -48,7 +50,9 @@ const sectionNames: Record<string, string> = {
   memory: 'Memory',
   features: 'Features',
   activity: 'My activity',
+  export: 'Personal export',
   usage: 'Usage',
+  retention: 'Retention',
   audit: 'Audit',
   members: 'Members',
   invitations: 'Invitations',
@@ -125,9 +129,11 @@ export function SettingsDialog(): React.ReactElement | null {
             section === 'memory' ||
             section === 'features' ||
             section === 'activity' ||
+            section === 'export' ||
             (team &&
               (section === 'usage' ||
                 section === 'audit' ||
+                section === 'retention' ||
                 section === 'members' ||
                 ((identity.organization.role === 'owner' ||
                   identity.organization.role === 'admin') &&
@@ -152,6 +158,7 @@ export function SettingsDialog(): React.ReactElement | null {
       section === 'matters' ||
       section === 'audit' ||
       section === 'usage' ||
+      section === 'retention' ||
       section === 'general';
     if (!isOrganizationSection || allowed || !identity?.organization) return;
     const queryKey = ['tenant', identity.organization.id];
@@ -275,6 +282,17 @@ export function SettingsDialog(): React.ReactElement | null {
                   id: identity.user.id,
                   name: identity.user.name,
                 }}
+              />
+            ) : section === 'export' && identity ? (
+              <PersonalExportSettings />
+            ) : section === 'retention' && identity ? (
+              <RetentionSettings
+                key={identity.organization.id}
+                organizationId={identity.organization.id}
+                canManage={
+                  identity.organization.role === 'owner' ||
+                  identity.organization.role === 'admin'
+                }
               />
             ) : section === 'usage' && identity ? (
               <UsageSettings

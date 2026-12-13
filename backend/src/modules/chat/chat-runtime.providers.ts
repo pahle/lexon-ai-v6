@@ -300,6 +300,7 @@ export function chatApiProviders(
           authorization,
           signals,
           config.chat.deleteGraceMs,
+          config.queuePrefix,
           events,
         ),
     },

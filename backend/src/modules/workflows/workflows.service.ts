@@ -13,7 +13,11 @@ import {
   type WorkflowDetail,
   type WorkflowScope,
 } from '@lexon/contracts';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  admitLifecycleDeletion,
+  appendLifecycleLedgerV2,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -360,7 +364,19 @@ export class WorkflowsService {
   async remove(ctx: TenantRequestContext, id: string): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       const row = await this.requireRole(tx, id, ['owner']);
+      const admitted = await admitLifecycleDeletion(tx, {
+        resourceType: 'workflow',
+        resourceId: id,
+        basis: 'workflow_delete',
+        idempotencyKey: `workflow_delete:workflow:${id}`,
+      });
+      if (!admitted) return;
       await this.repository.remove(tx, id);
+      await appendLifecycleLedgerV2(tx, {
+        resourceType: 'workflow',
+        resourceId: id,
+        basis: 'workflow_delete',
+      });
       await this.append(tx, ctx, 'workflow.deleted.v1', {
         workflowId: id,
         scope: row.scope,

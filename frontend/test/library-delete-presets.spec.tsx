@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FolderTreeLevel, ProjectPage } from '@lexon/contracts';
+import { DocumentsDeleteDialog } from '../src/components/folders/delete-dialogs';
 import { LibraryPage } from '../src/components/library/library-page';
 import { LibraryClientError, type LibraryApi } from '../src/lib/library-api';
 import type { DocumentsApi } from '../src/lib/documents-api';
@@ -267,6 +268,77 @@ it('document delete confirms the exact selected count and keeps per-item stale r
     () => document.body.textContent?.includes('no longer available') === true,
   );
   expect(document.body.textContent).toContain('0 deleted · 1 refused');
+  await view.unmount();
+});
+
+it('document delete explains a legal-hold refusal honestly', async () => {
+  const deleteDocuments = vi.fn(async () => ({
+    succeeded: [],
+    refused: [{ id: docA, reason: 'legal_hold' as const }],
+  }));
+  const api = client({ deleteDocuments });
+  const view = await show(api);
+  await click(
+    view.container.querySelector(
+      'button[aria-label="Actions for Template Perjanjian Sewa.docx"]',
+    ),
+  );
+  await clickMenuItem('Delete document');
+  await click(buttonText(document.body, 'Delete document'));
+  await settleUntil(
+    () =>
+      document.body.textContent?.includes('Legal hold prevents deletion') ===
+      true,
+  );
+  expect(document.body.textContent).toContain(
+    '“Template Perjanjian Sewa.docx” is on legal hold.',
+  );
+  expect(document.body.textContent).toContain(
+    'A matter owner or organization owner/admin can lift the hold before deletion.',
+  );
+  expect(buttonText(document.body, 'Close')).toBeDefined();
+  expect(buttonText(document.body, 'View hold')).toBeDefined();
+  expect(document.body.textContent).not.toContain('Retry refused');
+  expect(document.body.textContent).not.toContain('0 deleted · 1 refused');
+  await view.unmount();
+});
+
+it('legal-hold view action shows the recorded hold basis without deleting again', async () => {
+  const deleteDocuments = vi.fn(async () => ({
+    succeeded: [],
+    refused: [{ id: docA, reason: 'legal_hold' as const }],
+  }));
+  const view = await render(
+    <DocumentsDeleteDialog
+      open
+      onOpenChange={() => undefined}
+      documents={[
+        {
+          id: docA,
+          name: 'Template Perjanjian Sewa.docx',
+          legalHold: {
+            basisNote: 'Court preservation request',
+            setAt: now,
+            inheritedFromMatter: false,
+          },
+        },
+      ]}
+      deleteDocuments={deleteDocuments}
+    />,
+  );
+  await click(buttonText(document.body, 'Delete document'));
+  await settleUntil(
+    () => document.body.textContent?.includes('View hold') === true,
+  );
+  await click(buttonText(document.body, 'View hold'));
+  await settleUntil(
+    () => document.body.textContent?.includes('Basis note') === true,
+  );
+  expect(document.body.textContent).toContain('Court preservation request');
+  expect(document.body.textContent).toContain(
+    'cannot be deleted manually or by retention while this hold is active',
+  );
+  expect(deleteDocuments).toHaveBeenCalledTimes(1);
   await view.unmount();
 });
 

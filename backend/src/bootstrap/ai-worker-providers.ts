@@ -28,6 +28,10 @@ import {
   UsageReconciliationService,
 } from '../modules/usage/index.js';
 import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
+import {
+  RetentionSweepService,
+  RetentionSweepWorker,
+} from '../modules/lifecycle/index.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
@@ -61,6 +65,18 @@ export function aiWorkerProviders(
         reconciliation: UsageReconciliationService,
         logger: PinoLogger,
       ) => new UsageOpsWorker(reconciliation, logger),
+    },
+    {
+      provide: RetentionSweepService,
+      inject: [TenantDatabase, RunStreams],
+      useFactory: (db: TenantDatabase, streams: RunStreams) =>
+        new RetentionSweepService(db, config.queuePrefix, streams),
+    },
+    {
+      provide: RetentionSweepWorker,
+      inject: [RetentionSweepService, PinoLogger],
+      useFactory: (sweep: RetentionSweepService, logger: PinoLogger) =>
+        new RetentionSweepWorker(sweep, logger),
     },
     chatRunServiceProvider(config),
     {

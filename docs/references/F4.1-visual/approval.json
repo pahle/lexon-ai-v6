@@ -631,85 +631,85 @@
       "id": "chat-approval",
       "variant": "d",
       "percent": 1.55,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "d-dark",
       "percent": 1.59,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m",
       "percent": 4.96,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m-dark",
       "percent": 5.22,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m",
       "percent": 6.61,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m-dark",
       "percent": 6.86,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m",
       "percent": 5.93,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m-dark",
       "percent": 6.21,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d-dark",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m-dark",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m",
       "percent": 3,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m-dark",
       "percent": 3.14,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval-approved",
@@ -7152,7 +7152,7 @@
       ]
     },
     {
-      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only — no pixel baselines, locks unchanged",
+      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only \u2014 no pixel baselines, locks unchanged",
       "date": "2026-11-26",
       "sourceSha": "0accec6cbf12566f25ca37f26a26d3382b9fdc74",
       "viewIds": [
@@ -7406,7 +7406,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
+      "reference": "F6 task 12 round 7 \u2014 owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
       "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
@@ -7697,7 +7697,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged \u2014 no desktop goldens written",
       "date": "2026-12-01",
       "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
       "viewIds": [
@@ -7708,7 +7708,7 @@
       ]
     },
     {
-      "reference": "F7 documents visual packet — reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
+      "reference": "F7 documents visual packet \u2014 reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
       "date": "2026-12-05",
       "sourceSha": "d9231cdfdef7a436ef98efb9b14497a83344bdf5",
       "viewIds": [
@@ -7771,7 +7771,7 @@
       ]
     },
     {
-      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z — all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
+      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z \u2014 all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
       "date": "2026-12-07",
       "sourceSha": "d2759d6cfcfc55288e50bafc70ab9b2424da4482",
       "viewIds": [
@@ -7854,7 +7854,7 @@
       ]
     },
     {
-      "reference": "F7.2 stop (d) adjudication — owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
+      "reference": "F7.2 stop (d) adjudication \u2014 owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
       "date": "2026-12-09",
       "sourceSha": "6d82eeab59989f0bcdebb4358e92fb065dfcc84e",
       "viewIds": [
@@ -8185,7 +8185,7 @@
       ]
     },
     {
-      "reference": "F8 stop (d) adjudication — owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
+      "reference": "F8 stop (d) adjudication \u2014 owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
       "date": "2026-12-10",
       "sourceSha": "c1fdfa29f34cfb8e4c54db9257a78a691dd38882",
       "viewIds": [
@@ -8452,7 +8452,7 @@
       ]
     },
     {
-      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) — deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
+      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) \u2014 deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
       "date": "2026-12-10",
       "sourceSha": "c19aabd9b6030db712b06f024b8aa5f36e664031",
       "viewIds": [
@@ -8489,7 +8489,7 @@
       ]
     },
     {
-      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 — all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
+      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 \u2014 all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
       "date": "2026-12-10",
       "sourceSha": "e6dd3b0b59d9b5e888a90caecab3d8e88a25dcc0",
       "viewIds": [
@@ -8566,7 +8566,7 @@
       ]
     },
     {
-      "reference": "F10 STOP (d) owner adjudication 2026-12-11 — 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
+      "reference": "F10 STOP (d) owner adjudication 2026-12-11 \u2014 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
       "date": "2026-12-11",
       "sourceSha": "0a931d21dcfb867055d22213986e39e0e6e13220",
       "viewIds": [
@@ -9168,7 +9168,7 @@
       ]
     },
     {
-      "reference": "F11 STOP (d) owner adjudication 2026-12-11 — intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
+      "reference": "F11 STOP (d) owner adjudication 2026-12-11 \u2014 intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
       "date": "2026-12-12",
       "sourceSha": "914a2b3ae30f09fb5667e2f1df40f00883ed7a7d",
       "viewIds": [
@@ -9240,7 +9240,7 @@
       ]
     },
     {
-      "reference": "F11 owner adjudication batch 2026-12-14 rulings 4+5: merged-chrome governed re-capture — nav ordering final",
+      "reference": "F11 owner adjudication batch 2026-12-14 rulings 4+5: merged-chrome governed re-capture \u2014 nav ordering final",
       "date": "2026-12-14",
       "sourceSha": "3934075d959f5b033d5374a444190c184f7502b7",
       "viewIds": [
@@ -9392,6 +9392,177 @@
         "toast-success-desktop-light",
         "toast-success-mobile-dark",
         "toast-success-mobile-light"
+      ]
+    },
+    {
+      "reference": "F18 STOP (d) owner adjudication with mandatory nested-dialog fix round; exact recapture run 49079371751 approved for promotion",
+      "date": "2026-12-13",
+      "sourceSha": "da8985846e61a8a486ed61893afb6c6e6cb3a829",
+      "viewIds": [
+        "settings-appearance-desktop-dark",
+        "settings-appearance-desktop-light",
+        "settings-audit-export-ready-desktop-dark",
+        "settings-audit-export-ready-desktop-light",
+        "settings-general-desktop-dark",
+        "settings-general-desktop-light",
+        "settings-invitations-desktop-dark",
+        "settings-invitations-desktop-light",
+        "settings-matters-desktop-dark",
+        "settings-matters-desktop-light",
+        "settings-matters-restrict-desktop-dark",
+        "settings-matters-restrict-desktop-light",
+        "settings-members-desktop-dark",
+        "settings-members-desktop-light",
+        "settings-members-load-failed-desktop-dark",
+        "settings-members-load-failed-desktop-light",
+        "settings-memory-add-desktop-dark",
+        "settings-memory-add-desktop-light",
+        "settings-memory-clear-confirm-desktop-dark",
+        "settings-memory-clear-confirm-desktop-light",
+        "settings-memory-disabled-desktop-dark",
+        "settings-memory-disabled-desktop-light",
+        "settings-memory-edit-desktop-dark",
+        "settings-memory-edit-desktop-light",
+        "settings-memory-empty-desktop-dark",
+        "settings-memory-empty-desktop-light",
+        "settings-memory-populated-desktop-dark",
+        "settings-memory-populated-desktop-light",
+        "settings-my-activity-desktop-dark",
+        "settings-my-activity-desktop-light",
+        "settings-my-activity-empty-desktop-dark",
+        "settings-my-activity-empty-desktop-light",
+        "settings-my-activity-error-desktop-dark",
+        "settings-my-activity-error-desktop-light",
+        "settings-my-activity-export-desktop-dark",
+        "settings-my-activity-export-desktop-light",
+        "settings-my-activity-loading-desktop-dark",
+        "settings-my-activity-loading-desktop-light",
+        "settings-org-audit-desktop-dark",
+        "settings-org-audit-desktop-light",
+        "settings-org-audit-actor-desktop-dark",
+        "settings-org-audit-actor-desktop-light",
+        "settings-org-audit-empty-desktop-dark",
+        "settings-org-audit-empty-desktop-light",
+        "settings-org-audit-error-desktop-dark",
+        "settings-org-audit-error-desktop-light",
+        "settings-org-audit-loading-desktop-dark",
+        "settings-org-audit-loading-desktop-light",
+        "settings-profile-desktop-dark",
+        "settings-profile-desktop-light",
+        "settings-profile-save-failed-desktop-dark",
+        "settings-profile-save-failed-desktop-light",
+        "settings-security-desktop-dark",
+        "settings-security-desktop-light",
+        "settings-usage-admin-desktop-dark",
+        "settings-usage-admin-desktop-light",
+        "settings-usage-error-desktop-dark",
+        "settings-usage-error-desktop-light",
+        "settings-usage-exceeded-desktop-dark",
+        "settings-usage-exceeded-desktop-light",
+        "settings-usage-loading-desktop-dark",
+        "settings-usage-loading-desktop-light",
+        "settings-usage-member-desktop-dark",
+        "settings-usage-member-desktop-light",
+        "settings-usage-unlimited-desktop-dark",
+        "settings-usage-unlimited-desktop-light",
+        "settings-usage-warning-desktop-dark",
+        "settings-usage-warning-desktop-light",
+        "toast-success-desktop-dark",
+        "toast-success-desktop-light",
+        "settings-general-mobile-light",
+        "settings-general-mobile-dark",
+        "settings-matters-mobile-light",
+        "settings-matters-mobile-dark",
+        "settings-security-mobile-light",
+        "settings-security-mobile-dark",
+        "platform-organization-active-desktop-light",
+        "platform-organization-active-desktop-dark",
+        "platform-organization-active-mobile-light",
+        "platform-organization-active-mobile-dark",
+        "document-legal-hold-desktop-light",
+        "document-legal-hold-desktop-dark",
+        "document-legal-hold-mobile-light",
+        "document-legal-hold-mobile-dark",
+        "document-legal-hold-blocked-desktop-light",
+        "document-legal-hold-blocked-desktop-dark",
+        "document-legal-hold-blocked-mobile-light",
+        "document-legal-hold-blocked-mobile-dark",
+        "settings-retention-admin-desktop-light",
+        "settings-retention-admin-desktop-dark",
+        "settings-retention-admin-mobile-light",
+        "settings-retention-admin-mobile-dark",
+        "settings-retention-unlimited-desktop-light",
+        "settings-retention-unlimited-desktop-dark",
+        "settings-retention-unlimited-mobile-light",
+        "settings-retention-unlimited-mobile-dark",
+        "settings-retention-warning-desktop-light",
+        "settings-retention-warning-desktop-dark",
+        "settings-retention-warning-mobile-light",
+        "settings-retention-warning-mobile-dark",
+        "settings-retention-held-desktop-light",
+        "settings-retention-held-desktop-dark",
+        "settings-retention-held-mobile-light",
+        "settings-retention-held-mobile-dark",
+        "settings-retention-member-desktop-light",
+        "settings-retention-member-desktop-dark",
+        "settings-retention-member-mobile-light",
+        "settings-retention-member-mobile-dark",
+        "settings-retention-loading-desktop-light",
+        "settings-retention-loading-desktop-dark",
+        "settings-retention-loading-mobile-light",
+        "settings-retention-loading-mobile-dark",
+        "settings-retention-error-desktop-light",
+        "settings-retention-error-desktop-dark",
+        "settings-retention-error-mobile-light",
+        "settings-retention-error-mobile-dark",
+        "settings-personal-export-desktop-light",
+        "settings-personal-export-desktop-dark",
+        "settings-personal-export-mobile-light",
+        "settings-personal-export-mobile-dark",
+        "settings-personal-export-ready-desktop-light",
+        "settings-personal-export-ready-desktop-dark",
+        "settings-personal-export-ready-mobile-light",
+        "settings-personal-export-ready-mobile-dark",
+        "settings-personal-export-loading-desktop-light",
+        "settings-personal-export-loading-desktop-dark",
+        "settings-personal-export-loading-mobile-light",
+        "settings-personal-export-loading-mobile-dark",
+        "settings-personal-export-error-desktop-light",
+        "settings-personal-export-error-desktop-dark",
+        "settings-personal-export-error-mobile-light",
+        "settings-personal-export-error-mobile-dark",
+        "settings-personal-export-expired-desktop-light",
+        "settings-personal-export-expired-desktop-dark",
+        "settings-personal-export-expired-mobile-light",
+        "settings-personal-export-expired-mobile-dark",
+        "settings-account-delete-desktop-light",
+        "settings-account-delete-desktop-dark",
+        "settings-account-delete-mobile-light",
+        "settings-account-delete-mobile-dark",
+        "settings-org-delete-desktop-light",
+        "settings-org-delete-desktop-dark",
+        "settings-org-delete-mobile-light",
+        "settings-org-delete-mobile-dark",
+        "settings-org-delete-running-desktop-light",
+        "settings-org-delete-running-desktop-dark",
+        "settings-org-delete-running-mobile-light",
+        "settings-org-delete-running-mobile-dark",
+        "settings-retention-execution-error-desktop-light",
+        "settings-retention-execution-error-desktop-dark",
+        "settings-retention-execution-error-mobile-light",
+        "settings-retention-execution-error-mobile-dark",
+        "settings-org-delete-error-desktop-light",
+        "settings-org-delete-error-desktop-dark",
+        "settings-org-delete-error-mobile-light",
+        "settings-org-delete-error-mobile-dark",
+        "matter-legal-hold-desktop-light",
+        "matter-legal-hold-desktop-dark",
+        "matter-legal-hold-mobile-light",
+        "matter-legal-hold-mobile-dark",
+        "matter-legal-hold-override-desktop-light",
+        "matter-legal-hold-override-desktop-dark",
+        "matter-legal-hold-override-mobile-light",
+        "matter-legal-hold-override-mobile-dark"
       ]
     }
   ]

@@ -68,6 +68,16 @@ test('F6 Matters list and page states for the matter owner', async ({
   await installMatterFixtures(page, () => env.state, {
     userIds: () => ({ [andi.userId]: andiId }),
   });
+  await page.route(
+    (url) =>
+      /\/api\/organizations\/[0-9a-f-]+\/legal-holds$/.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      }),
+  );
   await gotoWorkspace(page, 'Andi');
 
   const openMatters = async () => {
@@ -174,6 +184,26 @@ test('F6 Matters list and page states for the matter owner', async ({
       await page.keyboard.press('Escape');
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
     },
+  });
+
+  await captureBrandViews(page, 'matter-legal-hold', {
+    open: async () => {
+      env.state = 'matter-owner';
+      await openMatter();
+      await page.getByRole('button', { name: 'Matter actions' }).click();
+      await page.getByRole('menuitem', { name: 'Set legal hold' }).click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Set legal hold on this matter?',
+      });
+      await expect(dialog).toBeVisible();
+      await dialog
+        .getByLabel('Basis note (optional, visible in product)')
+        .fill('Court preservation request');
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+    },
+    keepFocus: true,
   });
 
   // Last in the test: the capture switches the active organization to
@@ -414,8 +444,35 @@ test('F6 organization settings Matters for the admin', async ({
   const env = { stack: stack(), state: 'answer-complete' };
   // r18: Dewi's sidebar lists only the matter she belongs to.
   await installMatterFixtures(page, () => env.state, {
-    items: () => matterList().filter((row) => row.id === dueId),
+    items: () =>
+      matterList()
+        .filter((row) => row.id === dueId)
+        .map((row) => ({ ...row, myRole: 'owner' as const })),
   });
+  const holdEnv = { held: false };
+  await page.route(
+    (url) =>
+      /\/api\/organizations\/[0-9a-f-]+\/legal-holds$/.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: holdEnv.held
+            ? [
+                {
+                  id: '00000000-0000-4000-8000-000000000501',
+                  resourceType: 'project',
+                  resourceId: dueId,
+                  setByUserId: andi.userId,
+                  basisNote: 'Court preservation request',
+                  setAt: '2026-11-14T03:30:00.000Z',
+                },
+              ]
+            : [],
+        }),
+      }),
+  );
   await installChatFixtures(
     page,
     () => env.state,
@@ -490,6 +547,31 @@ test('F6 organization settings Matters for the admin', async ({
       await settings.getByRole('button', { name: 'Close settings' }).click();
       await expect(settings).toBeHidden();
       await expectResting(page, viewport);
+    },
+    keepFocus: true,
+  });
+
+  await captureBrandViews(page, 'matter-legal-hold-override', {
+    open: async () => {
+      holdEnv.held = true;
+      const response = await page.goto(matterUrl(dueId));
+      expect(response?.status()).toBe(200);
+      await expect(
+        page.getByRole('heading', {
+          name: 'Due diligence Bank Rakyat Mandiri',
+        }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Matter actions' }).click();
+      await page.getByRole('menuitem', { name: 'Lift legal hold' }).click();
+      await expect(
+        page.getByRole('alertdialog', {
+          name: "Lift the matter owner's hold?",
+        }),
+      ).toBeVisible();
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
+      holdEnv.held = false;
     },
     keepFocus: true,
   });

@@ -78,6 +78,18 @@ import {
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import {
+  LegalHoldController,
+  LegalHoldService,
+  RetentionPolicyController,
+  RetentionPolicyService,
+  PersonalExportController,
+  PersonalExportService,
+  OrganizationDeletionController,
+  OrganizationDeletionService,
+  AccountDeletionController,
+  AccountDeletionService,
+} from '../../modules/lifecycle/index.js';
+import {
   EncryptedObjectStorage,
   createOrganizationKeyProvider,
 } from '../../infrastructure/storage/index.js';
@@ -163,6 +175,43 @@ export class ApiRootModule {
                   ),
               },
               {
+                provide: PersonalExportService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new PersonalExportService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                  ),
+              },
+              {
+                provide: AccountDeletionService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new AccountDeletionService(
+                    database,
+                    config.queuePrefix,
+                    storage,
+                  ),
+              },
+              {
+                provide: OrganizationDeletionService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new OrganizationDeletionService(
+                    database,
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    config.queuePrefix,
+                  ),
+              },
+              {
                 provide: UsageQuotaService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -232,6 +281,18 @@ export class ApiRootModule {
                   ),
               },
               {
+                provide: RetentionPolicyService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new RetentionPolicyService(database, config.queuePrefix),
+              },
+              {
+                provide: LegalHoldService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new LegalHoldService(database),
+              },
+              {
                 provide: FolderDeleteService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
@@ -249,6 +310,11 @@ export class ApiRootModule {
         ...(auth?.port
           ? [
               AuditController,
+              LegalHoldController,
+              RetentionPolicyController,
+              PersonalExportController,
+              OrganizationDeletionController,
+              AccountDeletionController,
               OrganizationAuditController,
               UsageQuotaController,
               ProjectsController,

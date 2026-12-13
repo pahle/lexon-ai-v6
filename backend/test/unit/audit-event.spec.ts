@@ -278,3 +278,130 @@ test('document audit metadata never carries names, object keys, checksums, or pa
     }).success,
   ).toBe(false);
 });
+
+test('F18 legal-hold audits admit note presence/length but never note text', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    outcome: 'success',
+    orgId: randomUUID(),
+    actorUserId: randomUUID(),
+  };
+  for (const [type, action] of [
+    ['legal_hold.set.v1', 'set'],
+    ['legal_hold.lifted.v1', 'lifted'],
+    ['legal_hold.override_lifted.v1', 'override'],
+  ] as const) {
+    expect(
+      AuditEventSchema.safeParse({
+        ...baseEvent,
+        type,
+        metadata: {
+          legalHoldId: randomUUID(),
+          resourceType: 'document',
+          resourceId: randomUUID(),
+          action,
+          basisNotePresent: true,
+          basisNoteLength: 42,
+        },
+      }).success,
+    ).toBe(true);
+    for (const metadata of [
+      {
+        legalHoldId: randomUUID(),
+        resourceType: 'document',
+        resourceId: randomUUID(),
+        action,
+        basisNotePresent: true,
+        basisNoteLength: 42,
+        basisNote: 'secret note',
+      },
+      {
+        legalHoldId: randomUUID(),
+        resourceType: 'document',
+        resourceId: randomUUID(),
+        action,
+        note: 'secret note',
+      },
+    ])
+      expect(
+        AuditEventSchema.safeParse({ ...baseEvent, type, metadata }).success,
+      ).toBe(false);
+  }
+});
+
+test('F18 retention policy audits carry category action and days only', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    outcome: 'success',
+    orgId: randomUUID(),
+    actorUserId: randomUUID(),
+    type: 'retention.policy_changed.v1',
+  };
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      metadata: {
+        category: 'documents',
+        action: 'set',
+        retentionDays: 365,
+      },
+    }).success,
+  ).toBe(true);
+  for (const metadata of [
+    {
+      category: 'documents',
+      action: 'set',
+      retentionDays: 365,
+      title: 'secret',
+    },
+    {
+      category: 'documents',
+      action: 'set',
+      retentionDays: 365,
+      documentId: randomUUID(),
+    },
+  ])
+    expect(AuditEventSchema.safeParse({ ...baseEvent, metadata }).success).toBe(
+      false,
+    );
+});
+
+test('generic deletion completion and failure audits are metadata-only and outcome-consistent', () => {
+  const baseEvent = {
+    version: 1,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    metadata: { deletionJobId: randomUUID() },
+  };
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      type: 'deletion.completed.v1',
+      outcome: 'success',
+      orgId: randomUUID(),
+    }).success,
+  ).toBe(true);
+  expect(
+    AuditEventSchema.safeParse({
+      ...baseEvent,
+      type: 'deletion.failed.v1',
+      outcome: 'failure',
+      metadata: { ...baseEvent.metadata, errorCode: 'object_delete_failed' },
+    }).success,
+  ).toBe(true);
+  for (const invalid of [
+    { ...baseEvent, type: 'deletion.completed.v1', outcome: 'failure' },
+    { ...baseEvent, type: 'deletion.failed.v1', outcome: 'failure' },
+    {
+      ...baseEvent,
+      type: 'deletion.failed.v1',
+      outcome: 'failure',
+      metadata: { ...baseEvent.metadata, errorCode: 'x', title: 'secret' },
+    },
+  ])
+    expect(AuditEventSchema.safeParse(invalid).success).toBe(false);
+});

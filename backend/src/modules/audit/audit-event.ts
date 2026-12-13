@@ -1196,6 +1196,126 @@ const auditExportDownloaded = z.strictObject({
   }),
 });
 
+const legalHoldAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'legal_hold.set.v1',
+      'legal_hold.lifted.v1',
+      'legal_hold.override_lifted.v1',
+    ]),
+    outcome: z.literal('success'),
+    orgId: UuidSchema,
+    actorUserId: UuidSchema,
+    metadata: z.strictObject({
+      legalHoldId: UuidSchema,
+      resourceType: z.enum(['project', 'document']),
+      resourceId: UuidSchema,
+      action: z.enum(['set', 'lifted', 'override']),
+      basisNotePresent: z.boolean(),
+      basisNoteLength: z.number().int().min(0).max(500),
+    }),
+  })
+  .refine(
+    (event) =>
+      (event.type === 'legal_hold.set.v1' && event.metadata.action === 'set') ||
+      (event.type === 'legal_hold.lifted.v1' &&
+        event.metadata.action === 'lifted') ||
+      (event.type === 'legal_hold.override_lifted.v1' &&
+        event.metadata.action === 'override'),
+    { message: 'Legal hold audit action does not match event type' },
+  );
+
+const retentionPolicyChanged = z.strictObject({
+  ...base,
+  type: z.literal('retention.policy_changed.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    category: z.enum(['conversations', 'documents', 'aiResults']),
+    action: z.enum(['set', 'cleared']),
+    retentionDays: z.number().int().min(30).max(3650).nullable(),
+  }),
+});
+
+const personalExportAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'personal_export.requested.v1',
+      'personal_export.finished.v1',
+      'personal_export.downloaded.v1',
+    ]),
+    outcome: z.literal('success'),
+    orgId: UuidSchema,
+    metadata: z.strictObject({
+      exportId: UuidSchema,
+      fileCount: z.number().int().min(0).max(100000).optional(),
+      byteCount: z.number().int().min(0).max(2_147_483_647).optional(),
+    }),
+  })
+  .refine(
+    (event) =>
+      (event.type !== 'personal_export.requested.v1' &&
+        event.type !== 'personal_export.downloaded.v1') ||
+      Boolean(event.actorUserId),
+    { message: 'Personal export request/download requires an actor' },
+  );
+
+const lifecycleDeletionAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'deletion.completed.v1',
+      'deletion.failed.v1',
+      'organization.deletion_completed.v1',
+      'account.deletion_completed.v1',
+    ]),
+    outcome: z.enum(['success', 'failure']),
+    orgId: UuidSchema.optional(),
+    metadata: z.strictObject({
+      deletionJobId: UuidSchema,
+      errorCode: z.string().min(1).max(120).optional(),
+    }),
+  })
+  .refine(
+    (event) =>
+      ((event.type === 'deletion.completed.v1' ||
+        event.type === 'organization.deletion_completed.v1' ||
+        event.type === 'account.deletion_completed.v1') &&
+        event.outcome === 'success' &&
+        event.metadata.errorCode === undefined) ||
+      (event.type === 'deletion.failed.v1' &&
+        event.outcome === 'failure' &&
+        event.metadata.errorCode !== undefined),
+    { message: 'Deletion audit outcome does not match event type' },
+  );
+
+const retentionWarningCreated = z.strictObject({
+  ...base,
+  type: z.literal('retention.warning_created.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  metadata: z.strictObject({
+    batchId: UuidSchema,
+    itemCount: z.number().int().min(1).max(100000),
+  }),
+});
+
+const retentionSweepCompleted = z.strictObject({
+  ...base,
+  type: z.literal('retention.sweep_completed.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  metadata: z.strictObject({
+    executedCount: z.number().int().min(0).max(100000),
+    heldCount: z.number().int().min(0).max(100000),
+    cancelledCount: z.number().int().min(0).max(100000),
+    failedCount: z.number().int().min(0).max(100000),
+  }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1285,6 +1405,12 @@ export const AuditEventSchema = z.union([
   auditExportRequested,
   auditExportFinished,
   auditExportDownloaded,
+  legalHoldAudit,
+  retentionPolicyChanged,
+  personalExportAudit,
+  retentionWarningCreated,
+  retentionSweepCompleted,
+  lifecycleDeletionAudit,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };
