@@ -209,7 +209,7 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
   await dialog.getByRole('button', { name: 'Delete document' }).click();
   await expect(
     dialog.getByText(
-      'is on legal hold. A matter owner or organization owner/admin can lift the hold before deletion.',
+      /on legal hold; a matter owner or organization owner\/admin can lift the hold/,
     ),
   ).toBeVisible();
   await page.keyboard.press('Escape');
