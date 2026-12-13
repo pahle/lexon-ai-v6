@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { OrgProjectSummary, DenySummary } from '@lexon/contracts';
+import type {
+  OrgProjectSummary,
+  DenySummary,
+  LegalHoldListResponse,
+} from '@lexon/contracts';
 import type { MattersApi } from '../src/lib/matters-api';
 import { SettingsMatters } from '../src/components/settings/settings-matters';
 import { render, settle, settleUntil } from './render';
@@ -11,7 +15,9 @@ import { render, settle, settleUntil } from './render';
 // lists and lifts deny rows and adds org members through /org/members/search.
 
 const lifecycle = vi.hoisted(() => ({
-  legalHolds: vi.fn(async () => ({ items: [] })),
+  legalHolds: vi.fn(async (): Promise<LegalHoldListResponse> => ({
+    items: [],
+  })),
   setLegalHold: vi.fn(async () => undefined),
   liftLegalHold: vi.fn(async () => undefined),
 }));
