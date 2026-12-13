@@ -74,6 +74,8 @@ test('owners and admins read itemized warnings with entitled titles; members can
       resourceId: documentId,
       status: 'pending',
       title: 'retention-warning.pdf',
+      documentProjectId: scenario.projectId,
+      documentVersionCount: 1,
     });
     await expect(
       service.warnings({

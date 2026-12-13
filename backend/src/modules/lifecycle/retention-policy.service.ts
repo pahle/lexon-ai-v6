@@ -78,6 +78,8 @@ export class RetentionPolicyService {
         title: string | null;
         held_legal_hold_id: string | null;
         failure_code: string | null;
+        document_project_id: string | null;
+        document_version_count: number | null;
       }>(
         `SELECT i.id,i.batch_id,i.resource_type,i.resource_id,i.status,i.delete_after,
           CASE
@@ -92,6 +94,22 @@ export class RetentionPolicyService {
               LIMIT 1)
             ELSE NULL
           END AS title,
+          CASE
+            WHEN i.resource_type='document' THEN (
+              SELECT d.project_id FROM app.documents d
+              WHERE d.org_id=i.org_id AND d.id=i.resource_id
+                AND (d.uploaded_by_user_id=$2 OR ops.lexon_project_access(i.org_id,d.project_id,$2)<>'none')
+              LIMIT 1)
+            ELSE NULL
+          END AS document_project_id,
+          CASE
+            WHEN i.resource_type='document' THEN (
+              SELECT d.version_count FROM app.documents d
+              WHERE d.org_id=i.org_id AND d.id=i.resource_id
+                AND (d.uploaded_by_user_id=$2 OR ops.lexon_project_access(i.org_id,d.project_id,$2)<>'none')
+              LIMIT 1)
+            ELSE NULL
+          END AS document_version_count,
           i.held_legal_hold_id,i.failure_code
          FROM app.retention_warning_items i
          JOIN app.retention_warning_batches b ON b.org_id=i.org_id AND b.id=i.batch_id
@@ -120,6 +138,8 @@ export class RetentionPolicyService {
               title: item.title,
               heldLegalHoldId: item.held_legal_hold_id,
               failureCode: item.failure_code,
+              documentProjectId: item.document_project_id,
+              documentVersionCount: item.document_version_count,
             })),
         })),
       });

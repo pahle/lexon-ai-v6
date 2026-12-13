@@ -206,6 +206,8 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
     },
     expected: 201,
   });
+  await page.reload();
+  await expect(row.getByText(/ready/i)).toBeVisible({ timeout: 30_000 });
   await row.getByRole('button', { name: /actions for/i }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const dialog = page.getByRole('alertdialog');
@@ -217,7 +219,7 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
     ),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'View hold' }).click();
-  await expect(dialog.getByText('Basis note')).toBeVisible();
+  await expect(dialog.getByText('Basis note', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Court preservation request')).toBeVisible();
   await expect(
     dialog.getByText(/cannot be deleted manually or by retention/),

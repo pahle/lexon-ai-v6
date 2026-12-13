@@ -68,6 +68,8 @@ function warningItem(
     title,
     heldLegalHoldId: status === 'held' ? holdId : null,
     failureCode: status === 'failed' ? 'execution_failed' : null,
+    documentProjectId: resourceType === 'document' ? uuid(900) : null,
+    documentVersionCount: resourceType === 'document' ? 3 : null,
   };
 }
 

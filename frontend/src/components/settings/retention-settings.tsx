@@ -50,6 +50,18 @@ const date = (value: string) =>
     month: 'short',
     year: 'numeric',
   }).format(new Date(value));
+const shortId = (value: string) => `${value.slice(0, 4)}…${value.slice(-2)}`;
+const resourceDescription = (item: {
+  resourceType: 'chat' | 'document' | 'ai_run_artifacts';
+  resourceId: string;
+  documentVersionCount: number | null;
+}) => {
+  const id = shortId(item.resourceId);
+  if (item.resourceType === 'document')
+    return `Document ${id}${item.documentVersionCount === null ? '' : ` · ${item.documentVersionCount} ${item.documentVersionCount === 1 ? 'version' : 'versions'}`}`;
+  if (item.resourceType === 'chat') return `Chat ${id}`;
+  return `AI run artifacts ${id}`;
+};
 
 export function RetentionSettings({
   organizationId,
@@ -250,12 +262,32 @@ export function RetentionSettings({
                 </div>
                 <div className={settingsDescriptionClass}>
                   {item.status === 'held'
-                    ? `Skipped while held · ${item.resourceType} ${item.resourceId.slice(0, 4)}…${item.resourceId.slice(-2)}`
+                    ? `Skipped while held · ${item.resourceType} ${shortId(item.resourceId)}`
                     : item.status === 'failed'
-                      ? `${item.failureCode ?? 'execution_failed'} · ${item.resourceType}`
-                      : item.resourceType}
+                      ? `${item.failureCode ?? 'execution_failed'} · ${resourceDescription(item)}`
+                      : resourceDescription(item)}
                 </div>
               </div>
+              {item.resourceType === 'document' &&
+              item.documentProjectId &&
+              item.title ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={
+                        item.status === 'held'
+                          ? `/matters/${item.documentProjectId}`
+                          : `/matters/${item.documentProjectId}/documents/${item.resourceId}`
+                      }
+                    />
+                  }
+                >
+                  {item.status === 'held' ? 'View hold' : 'Open'}
+                </Button>
+              ) : null}
             </SettingsField>
           ))}
         </>

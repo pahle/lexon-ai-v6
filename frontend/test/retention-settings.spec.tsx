@@ -54,6 +54,21 @@ test('retention settings save opt-in periods and render itemized warnings', asyn
             title: 'PKS distribution template',
             heldLegalHoldId: '00000000-0000-4000-8000-000000000304',
             failureCode: null,
+            documentProjectId: '00000000-0000-4000-8000-000000000305',
+            documentVersionCount: 3,
+          },
+          {
+            id: '00000000-0000-4000-8000-000000000306',
+            batchId: '00000000-0000-4000-8000-000000000301',
+            resourceType: 'document',
+            resourceId: '00000000-0000-4000-8000-000000000307',
+            status: 'pending',
+            deleteAfter: '2026-12-19T00:00:00.000Z',
+            title: 'Vendor onboarding notes',
+            heldLegalHoldId: null,
+            failureCode: null,
+            documentProjectId: '00000000-0000-4000-8000-000000000305',
+            documentVersionCount: 3,
           },
         ],
       },
@@ -69,6 +84,16 @@ test('retention settings save opt-in periods and render itemized warnings', asyn
   expect(view.container.textContent).toContain('Legal hold always wins');
   expect(view.container.textContent).toContain('PKS distribution template');
   expect(view.container.textContent).toContain('Skipped while held');
+  expect(view.container.textContent).toContain('Document 0000…07');
+  expect(view.container.textContent).toContain('3 versions');
+  const open = view.container.querySelector(
+    'a[href="/matters/00000000-0000-4000-8000-000000000305/documents/00000000-0000-4000-8000-000000000307"]',
+  );
+  expect(open?.textContent).toBe('Open');
+  const viewHold = view.container.querySelector(
+    'a[href="/matters/00000000-0000-4000-8000-000000000305"]',
+  );
+  expect(viewHold?.textContent).toBe('View hold');
   const conversations = view.container.querySelector(
     'input[aria-label="Conversations retention days"]',
   ) as HTMLInputElement;
@@ -118,6 +143,8 @@ test('retention execution failures are honestly visible and retryable', async ()
             title: 'Vendor onboarding notes',
             heldLegalHoldId: null,
             failureCode: 'execution_failed',
+            documentProjectId: null,
+            documentVersionCount: null,
           },
         ],
       },
