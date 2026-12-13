@@ -265,50 +265,56 @@ test('F18 retention settings capture states', async ({ page, playwright }) => {
   const fixtures = await installLifecycleFixtures(page);
   await gotoWorkspace(page, 'Dewi');
 
-  const capture = (
-    state: string,
+  const retentionHooks = (
     mode: RetentionMode,
     ready: RegExp,
     member = false,
-  ) =>
-    captureBrandViews(page, state, {
-      open: async () => {
-        fixtures.setRetention(mode);
-        fixtures.setMember(member);
-        await openSettings(page, 'retention', ready);
-      },
-    });
-  await capture(
+  ) => ({
+    open: async () => {
+      fixtures.setRetention(mode);
+      fixtures.setMember(member);
+      await openSettings(page, 'retention', ready);
+    },
+  });
+  await captureBrandViews(
+    page,
     'settings-retention-admin',
-    'admin',
-    /No deletion is scheduled/,
+    retentionHooks('admin', /No deletion is scheduled/),
   );
-  await capture(
+  await captureBrandViews(
+    page,
     'settings-retention-unlimited',
-    'unlimited',
-    /Everything is currently retained forever/,
+    retentionHooks('unlimited', /Everything is currently retained forever/),
   );
-  await capture(
+  await captureBrandViews(
+    page,
     'settings-retention-warning',
-    'warning',
-    /Deletion warning sent/,
+    retentionHooks('warning', /Deletion warning sent/),
   );
-  await capture('settings-retention-held', 'held', /Skipped while held/);
-  await capture('settings-retention-member', 'admin', /Read only/, true);
-  await capture(
+  await captureBrandViews(
+    page,
+    'settings-retention-held',
+    retentionHooks('held', /Skipped while held/),
+  );
+  await captureBrandViews(
+    page,
+    'settings-retention-member',
+    retentionHooks('admin', /Read only/, true),
+  );
+  await captureBrandViews(
+    page,
     'settings-retention-loading',
-    'loading',
-    /Loading retention settings/,
+    retentionHooks('loading', /Loading retention settings/),
   );
-  await capture(
+  await captureBrandViews(
+    page,
     'settings-retention-error',
-    'error',
-    /We could not load retention settings/,
+    retentionHooks('error', /We could not load retention settings/),
   );
-  await capture(
+  await captureBrandViews(
+    page,
     'settings-retention-execution-error',
-    'execution-error',
-    /could not be deleted/,
+    retentionHooks('execution-error', /could not be deleted/),
   );
 });
 
@@ -331,37 +337,36 @@ test('F18 personal export and destructive deletion capture states', async ({
   const fixtures = await installLifecycleFixtures(page);
   await gotoWorkspace(page, 'Dewi');
 
-  const exportCapture = (state: string, mode: ExportMode, ready: RegExp) =>
-    captureBrandViews(page, state, {
-      open: async () => {
-        fixtures.setExport(mode);
-        await openSettings(page, 'export', ready);
-      },
-    });
-  await exportCapture(
+  const exportHooks = (mode: ExportMode, ready: RegExp) => ({
+    open: async () => {
+      fixtures.setExport(mode);
+      await openSettings(page, 'export', ready);
+    },
+  });
+  await captureBrandViews(
+    page,
     'settings-personal-export',
-    'empty',
-    /No export is ready/,
+    exportHooks('empty', /No export is ready/),
   );
-  await exportCapture(
+  await captureBrandViews(
+    page,
     'settings-personal-export-ready',
-    'ready',
-    /Your export is ready/,
+    exportHooks('ready', /Your export is ready/),
   );
-  await exportCapture(
+  await captureBrandViews(
+    page,
     'settings-personal-export-loading',
-    'running',
-    /Building your archive/,
+    exportHooks('running', /Building your archive/),
   );
-  await exportCapture(
+  await captureBrandViews(
+    page,
     'settings-personal-export-error',
-    'error',
-    /We could not load your export/,
+    exportHooks('error', /We could not load your export/),
   );
-  await exportCapture(
+  await captureBrandViews(
+    page,
     'settings-personal-export-expired',
-    'expired',
-    /Your export expired/,
+    exportHooks('expired', /Your export expired/),
   );
 
   await captureBrandViews(page, 'settings-account-delete', {
@@ -381,40 +386,42 @@ test('F18 personal export and destructive deletion capture states', async ({
     keepFocus: true,
   });
 
-  const orgCapture = (
-    state: string,
-    mode: DeletionMode,
-    ready: RegExp,
-    openDialog = false,
-  ) =>
-    captureBrandViews(page, state, {
-      open: async () => {
-        fixtures.setDeletion(mode);
-        const dialog = await openSettings(page, 'general', ready);
-        if (openDialog) {
-          await dialog
-            .getByRole('button', { name: 'Delete organization' })
-            .click();
-          const confirm = page.getByRole('alertdialog');
-          await expect(confirm).toBeVisible();
-          await confirm.locator('input').first().fill('Kantor Hukum Adil');
-          await confirm.locator('input[type="checkbox"]').check();
-          await expect(
-            confirm.getByRole('button', { name: 'Delete organization' }),
-          ).toBeEnabled();
-        }
-      },
-      close: async () => {
-        if (openDialog) await page.keyboard.press('Escape');
-      },
-      keepFocus: openDialog,
-    });
-  await orgCapture('settings-org-delete', 'none', /Delete organization/, true);
-  await orgCapture(
-    'settings-org-delete-running',
-    'running',
-    /Deletion running/,
+  const orgHooks = (mode: DeletionMode, ready: RegExp, openDialog = false) => ({
+    open: async () => {
+      fixtures.setDeletion(mode);
+      const dialog = await openSettings(page, 'general', ready);
+      if (openDialog) {
+        await dialog
+          .getByRole('button', { name: 'Delete organization' })
+          .click();
+        const confirm = page.getByRole('alertdialog');
+        await expect(confirm).toBeVisible();
+        await confirm.locator('input').first().fill('Kantor Hukum Adil');
+        await confirm.locator('input[type="checkbox"]').check();
+        await expect(
+          confirm.getByRole('button', { name: 'Delete organization' }),
+        ).toBeEnabled();
+      }
+    },
+    close: async () => {
+      if (openDialog) await page.keyboard.press('Escape');
+    },
+    keepFocus: openDialog,
+  });
+  await captureBrandViews(
+    page,
+    'settings-org-delete',
+    orgHooks('none', /Delete organization/, true),
   );
-  await orgCapture('settings-org-delete-error', 'failed', /Deletion failed/);
+  await captureBrandViews(
+    page,
+    'settings-org-delete-running',
+    orgHooks('running', /Deletion running/),
+  );
+  await captureBrandViews(
+    page,
+    'settings-org-delete-error',
+    orgHooks('failed', /Deletion failed/),
+  );
   await page.clock.setFixedTime(prototypeNow);
 });
