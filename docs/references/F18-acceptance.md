@@ -6,7 +6,7 @@
 | STOP (b) prototype r27  | approved | PR #304 merged as `773b9ad0`; owner approved without changes                                                                                                                                                                    |
 | STOP (c) backend+tests  | approved | PR #311 merged as `8712eabd72adb74bcc4653a823fe4a40f953c04a`; exact head `44091ea505f7bd8cea611bdbb2b99483d28453cc` fully green in Lexon run `49061472030` and Supply chain run `49061472023`; architectural deviation accepted |
 | STOP (d) Linux captures | approved | owner adjudication plus fix-round recapture passed; 164/164 baselines promoted in `1a802cbd`                                                                                                                                    |
-| STOP (e) final matrix   | pending  | integration PR remains open/draft                                                                                                                                                                                               |
+| STOP (e) final matrix   | complete | exact head `f220ed42` fully green; merged to main as `70e5a92b`                                                                                                                                                                 |
 
 ## Evidence log
 
@@ -67,3 +67,15 @@ Fix commit `da8985846e61a8a486ed61893afb6c6e6cb3a829`. Exact-head CI: Lexon run 
 The owner approved every other capture in the original adjudication and explicitly authorized baseline promotion after the fix-round recapture landed green. All 164 pending variants — 84 F18 r27 captures plus 80 intentional Settings-navigation transition captures — were promoted through `scripts/visual-promote-pending.mjs` from the fully green exact-head Linux run `49079371751` (source head `da8985846e61a8a486ed61893afb6c6e6cb3a829`). The four `library-upload-collision` variants remain pre-existing F7.2 planned scope and were not promoted or claimed as F18 work.
 
 Promotion evidence: exactly 164/164 pending captures verified before promotion; governed visual tests 93/93 passed after promotion; `index.pending` is empty; the approval amendment records the owner adjudication, fix-round recapture, and exact source SHA; and promotion commit `1a802cbda42c23024e87e16e7b9e64a967c55c17` contains the visual governance delta. No capture scratch artifacts were committed. Independent approval hash verification found 916/916 approved image entries present with zero SHA-256 mismatches.
+
+### Endgame closure — 2026-12-13
+
+The owner authorized merge after independently verifying PR #302 exact head `f220ed4267a2bb8da8b071e2631adbcb497ebb7b`, zero failing checks, the governed 164/164 baseline promotion, and collision-free migration ownership. The final pre-merge exact-head matrix was fully green in Lexon run `49081765964` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e`; `visual-assemble` skipped by pull-request workflow design) and Supply chain run `49081766016` (`osv-scanner`, `sbom`).
+
+PR #302 was marked ready and squash-merged to `main` as `70e5a92b7b2b32ee96600762e6b1a24b8e65fd28`. The squash merge tree was verified byte-identical to exact pre-merge head `f220ed4267a2bb8da8b071e2631adbcb497ebb7b` with `git diff --quiet`.
+
+Post-merge matrix on the merge SHA is green: Lexon run `49084442035` (`changes`, `unit-integration`, all three `compose-e2e` shards, and `merge-e2e` success), Supply chain run `49084441920`, Chat SSE load run `49084442051`, F6 list gate run `49084441955`, and F4 search benchmark run `49084441997` all succeeded.
+
+Cleanup evidence: stale superseded task PRs #306-#308 were closed; all local and remote `f18*` implementation branches and all F18 worktrees were removed; F18 scratch artifacts were removed; no F18 compose containers, networks, or volumes remained. The unrelated pre-existing `lexon-e2e-f8-t4-recon` container was not touched.
+
+F18 is closed on main at merge SHA `70e5a92b7b2b32ee96600762e6b1a24b8e65fd28`, with the accepted facts preserved: unlimited-by-default strictly opt-in retention, itemized pre-sweep warning, fail-closed legal holds, transactional versioned deletion ledger/replay, converged manual deletion admission, physical object/stream/cache/export cleanup, fail-closed crypto-shredding, scoped personal export without key material or foreign organization content, immediate account deletion without organization-work cascade, and fully promoted r27 visual baselines.
