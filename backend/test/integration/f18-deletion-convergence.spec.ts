@@ -108,6 +108,17 @@ test('workflow deletion writes a schemaVersion-2 ledger row and lifecycle work a
        VALUES($1,$2,'organization','organization',$3,'f18-convergence','F18 convergence','Return a short answer.')`,
       [scenario.orgId, workflowId, scenario.users.owner],
     );
+    await pools.migrator.query(
+      `INSERT INTO app.message_workflow_applications
+        (org_id,message_id,workflow_id,workflow_title,workflow_scope,source,operation_id)
+       VALUES($1,$2,$3,'F18 convergence','organization','tool',$4)`,
+      [
+        scenario.orgId,
+        scenario.assistantMessageId,
+        workflowId,
+        scenario.operationId,
+      ],
+    );
     const service = new WorkflowsService(database);
     await service.remove(
       {
@@ -132,6 +143,18 @@ test('workflow deletion writes a schemaVersion-2 ledger row and lifecycle work a
       work_count: 1,
       ledger_count: 1,
     });
+    const applications = await pools.migrator.query(
+      `SELECT workflow_title,workflow_scope,operation_id FROM app.message_workflow_applications
+       WHERE org_id=$1 AND workflow_id=$2`,
+      [scenario.orgId, workflowId],
+    );
+    expect(applications.rows).toEqual([
+      {
+        workflow_title: 'F18 convergence',
+        workflow_scope: 'organization',
+        operation_id: scenario.operationId,
+      },
+    ]);
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();
