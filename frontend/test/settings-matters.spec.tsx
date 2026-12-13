@@ -273,6 +273,15 @@ it('shows an active project legal hold and lifts it through the audited action',
     .dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true }),
     );
+  await settle();
+  expect(lifecycle.liftLegalHold).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain("Lift the matter owner's hold?");
+  expect(document.body.textContent).toContain('never the note text');
+  [...document.body.querySelectorAll('button')]
+    .find((el) => el.textContent === 'Lift hold')!
+    .dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
   await settleUntil(() => lifecycle.liftLegalHold.mock.calls.length > 0);
   expect(lifecycle.liftLegalHold).toHaveBeenCalledWith(
     scope.orgId,

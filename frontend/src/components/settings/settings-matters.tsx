@@ -65,6 +65,7 @@ export function SettingsMatters({
   const [restrictTarget, setRestrictTarget] =
     useState<OrgProjectSummary | null>(null);
   const [holdTarget, setHoldTarget] = useState<OrgProjectSummary | null>(null);
+  const [liftTarget, setLiftTarget] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const query = useInfiniteQuery({
     queryKey: ['org-matters', scope.orgId],
@@ -102,7 +103,7 @@ export function SettingsMatters({
         ? {
             label: 'Lift legal hold',
             icon: ScaleIcon,
-            onSelect: () => liftHold.mutate(hold.id),
+            onSelect: () => setLiftTarget(hold.id),
           }
         : {
             label: 'Set legal hold',
@@ -253,6 +254,47 @@ export function SettingsMatters({
           project={holdTarget}
           onClose={() => setHoldTarget(null)}
         />
+      ) : null}
+      {liftTarget ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !liftHold.isPending) setLiftTarget(null);
+          }}
+        >
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>Lift the matter owner's hold?</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                As an organization owner/admin you may override this hold. The
+                override is recorded in the audit log with actor, time, and
+                whether a basis note exists — never the note text.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  disabled={liftHold.isPending}
+                  onClick={() => setLiftTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={liftHold.isPending}
+                  onClick={() =>
+                    liftHold.mutate(liftTarget, {
+                      onSuccess: () => setLiftTarget(null),
+                    })
+                  }
+                >
+                  {liftHold.isPending ? 'Lifting…' : 'Lift hold'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {restrictTarget ? (
         <RestrictAccessDialog
