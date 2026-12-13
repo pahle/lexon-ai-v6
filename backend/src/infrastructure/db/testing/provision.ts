@@ -1070,9 +1070,9 @@ export async function revertWorkflowsAudit0090ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   // The merged chain carries F11's 0091-0092 and F17's 0101-0105 blocks after
-  // 0090 — rewind newest-first (the F17 block, then the F11 tables) so replay
-  // re-applies the whole migration chain in order.
-  await revertUsageReconciliation0101ForUpgradeTest(migratorUrl);
+  // 0090. Rewind follows the linear chain linkage — each revert cascades only
+  // to the immediately-newer migration — so every migration rewinds exactly
+  // once in newest-first order and replay re-applies the whole chain.
   await revertMessageWebActivity0091ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
@@ -1113,8 +1113,8 @@ export async function revertWorkflowsAudit0090ForUpgradeTest(
 export async function revertUserFeatureSettings0092ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // F17's 0101-0105 block is newer — rewind it first so replay re-applies
-  // the whole chain in order. The
+  // 0101 is the immediately-newer migration in the merged chain — cascade
+  // to it so replay re-applies the whole chain in order. The
   // table carries no foreign keys; its RLS policies drop with the table.
   await revertUsageReconciliation0101ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
@@ -1149,12 +1149,10 @@ export async function revertUserFeatureSettings0092ForUpgradeTest(
 export async function revertMessageWebActivity0091ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0092 and F17's 0101-0105 block are newer — rewind them first so replay
-  // re-applies the web-activity receipts before the per-user settings table
-  // and the newer chain. The receipts table references
+  // 0092 is the immediately-newer migration — the linear cascade through it
+  // reaches F17's 0101-0105 block exactly once. The receipts table references
   // app.chat_messages(org_id,id), so this rewind must complete before the
   // 0084 revert can drop that unique constraint.
-  await revertUsageReconciliation0101ForUpgradeTest(migratorUrl);
   await revertUserFeatureSettings0092ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
