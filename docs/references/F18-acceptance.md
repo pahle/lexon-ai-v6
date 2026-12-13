@@ -1,12 +1,12 @@
 # F18 — Retention, deletion & personal data export acceptance ledger
 
-| Gate | State | Evidence |
-| --- | --- | --- |
-| STOP (a) spec+plan | approved | PR #303 merged as `ad846222`; owner approved without changes |
-| STOP (b) prototype r27 | approved | PR #304 merged as `773b9ad0`; owner approved without changes |
-| STOP (c) backend+tests | delivered | PR #311 merged as `8712eabd72adb74bcc4653a823fe4a40f953c04a`; exact head `44091ea505f7bd8cea611bdbb2b99483d28453cc` fully green in Lexon run `49061472030` and Supply chain run `49061472023` |
-| STOP (d) Linux captures | pending | browser implementation and capture matrix not yet delivered |
-| STOP (e) final matrix | pending | integration PR remains open/draft |
+| Gate                    | State     | Evidence                                                                                                                                                                                      |
+| ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STOP (a) spec+plan      | approved  | PR #303 merged as `ad846222`; owner approved without changes                                                                                                                                  |
+| STOP (b) prototype r27  | approved  | PR #304 merged as `773b9ad0`; owner approved without changes                                                                                                                                  |
+| STOP (c) backend+tests  | delivered | PR #311 merged as `8712eabd72adb74bcc4653a823fe4a40f953c04a`; exact head `44091ea505f7bd8cea611bdbb2b99483d28453cc` fully green in Lexon run `49061472030` and Supply chain run `49061472023` |
+| STOP (d) Linux captures | pending   | browser implementation and capture matrix not yet delivered                                                                                                                                   |
+| STOP (e) final matrix   | pending   | integration PR remains open/draft                                                                                                                                                             |
 
 ## Evidence log
 

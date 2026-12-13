@@ -8,7 +8,6 @@ Adding `Personal export` under Account and `Retention` under the organization gr
 
 Three existing Settings states also gain F18 deletion controls independent of viewport: `settings-security` (account deletion), `settings-matters` (the row menu's legal-hold action), and `settings-general` (organization deletion). Their mobile light/dark variants are therefore pending as well; their desktop variants are already included in the navigation cascade. `platform-organization-active` gains the operator-visible deletion-job row in every viewport/theme, so all four variants are pending. The total pending transition is 80 captures. Existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F18 STOP (d) visual gate, after which approved captures are re-baselined through the governed pending-promotion mechanism.
 
-
 ## F18 deletion-executor architecture — accepted implementation deviation (2026-12-13)
 
 The owner approved the STOP (c) disclosure that production lifecycle deletion converges through the shared transactional `admitLifecycleDeletion`/`appendLifecycleLedgerV2` lane plus resource-specific asynchronous cleanup workers, rather than a fully generalized TypeScript handler-registry executor. `LifecycleDeletionService` remains a narrow document-focused seam. This is an accepted implementation-shape deviation because the invariant end state is preserved: one transactional admission+ledger lane, idempotent resumable cleanup, fail-closed legal holds, and physical object/stream/cache/export cleanup without silent drops.
