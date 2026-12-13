@@ -166,6 +166,22 @@ divergences are documented as deviation candidates in the STOP(d) packet rather 
 the read pill's missing title field is the largest (a wire-shape question only the owner can
 rule on).
 
+## Merged-chrome governed re-capture — executed 2026-12-14 (owner rulings 4+5)
+
+Nav ordering adjudicated final in the owner batch; the merged-chrome mismatch
+class re-captured through the governed mechanism. Execution evidence: piecemeal
+surfacing across lanes 49077649004/49080178516 (desktop-light 5 ids → desktop-dark
+same states → derived states matters-restrict/my-activity-empty/profile-save-failed/
+usage-warning) demonstrated the class is structural, not bounded — every
+settings-shell capture carrying pre-union nav bytes mismatches the final chrome
+at borderline ratios. Complete-class transition: all 148 settings/toast capture
+ids transitioned to pending; lane 49083088783 fully green exact-head and captured
+the complete class; all 148 promoted from the lane artifacts (amendment sourceSha
+3934075d = capture-source head). Before/after: index.pending 32 → 0 across the
+sequence; unchanged states re-baseline byte-identical (promotion writes the fresh
+capture), so the effective visual delta is exactly the nav-chrome difference the
+owner adjudicated. Invariant specs 44/44 green post-promotion.
+
 ## mk4 pendings promotion — executed 2026-12-14 (owner adjudication batch)
 
 Authorized in the owner adjudication batch 2026-12-14 ("MK4 PENDINGS — PROMOTION
