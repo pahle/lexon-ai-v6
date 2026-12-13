@@ -58,6 +58,11 @@ export function AccountSecurity() {
   const [confirmSignOutOthers, setConfirmSignOutOthers] = useState(false);
   const [signOutOthersBusy, setSignOutOthersBusy] = useState(false);
   const [signOutOthersFailure, setSignOutOthersFailure] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deleteAccountBusy, setDeleteAccountBusy] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
+  const [deleteAccountStarted, setDeleteAccountStarted] = useState(false);
   const { identity } = useWorkspace();
   const security = useQuery({
     queryKey: ['account', 'security'],
@@ -204,6 +209,28 @@ export function AccountSecurity() {
             )}
           </div>
         </div>
+        <div className="px-0 pt-5 pb-2 font-semibold">Danger zone</div>
+        <div
+          data-slot="security-row"
+          className="flex items-center justify-between gap-6 border-b border-border py-4"
+        >
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm leading-[normal] font-medium text-destructive">
+              Delete account
+            </h3>
+            <p className="mt-0.5 text-[13px] leading-[normal] text-muted-foreground">
+              Immediate and irreversible. Organization work stays with the
+              organization.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setConfirmDeleteAccount(true)}
+          >
+            Delete account
+          </Button>
+        </div>
       </section>
       {sessionsEnabled ? (
         <SessionList
@@ -273,6 +300,92 @@ export function AccountSecurity() {
             >
               Sign out other sessions
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={confirmDeleteAccount}
+        onOpenChange={(open) => {
+          setConfirmDeleteAccount(open);
+          if (!open && !deleteAccountBusy) {
+            setDeleteConfirmation('');
+            setDeleteAccountError('');
+            setDeleteAccountStarted(false);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This is immediate and cannot be undone. Your profile, personal
+              chats, personal documents, memory, personal workflows, settings,
+              and sessions are deleted now. Organization work stays with the
+              organization.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteAccountStarted ? (
+            <Alert role="status">
+              <AlertTitle>Deletion started</AlertTitle>
+              <AlertDescription>
+                Your sessions have been revoked. You can close this window.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <label className="grid gap-2 text-sm font-medium">
+              Type DELETE to confirm
+              <input
+                className="h-8 rounded-[8px] border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+          )}
+          {deleteAccountError ? (
+            <Alert role="alert" variant="destructive">
+              <AlertTitle>Unable to delete account</AlertTitle>
+              <AlertDescription>{deleteAccountError}</AlertDescription>
+            </Alert>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteAccountBusy}>
+              {deleteAccountStarted ? 'Close' : 'Cancel'}
+            </AlertDialogCancel>
+            {!deleteAccountStarted ? (
+              <AlertDialogAction
+                render={
+                  <PendingButton
+                    variant="destructive"
+                    pending={deleteAccountBusy}
+                    pendingLabel="Deleting account…"
+                  >
+                    Delete account
+                  </PendingButton>
+                }
+                disabled={deleteConfirmation !== 'DELETE' || deleteAccountBusy}
+                onClick={async (event) => {
+                  event.preventDefault();
+                  setDeleteAccountBusy(true);
+                  setDeleteAccountError('');
+                  try {
+                    await api.deleteAccount();
+                    setDeleteAccountStarted(true);
+                  } catch (error) {
+                    setDeleteAccountError(
+                      error instanceof IdentityClientError &&
+                        error.code === 'ACCOUNT_SOLE_TEAM_OWNER'
+                        ? 'Transfer ownership of every team you solely own before deleting your account.'
+                        : 'Please try again.',
+                    );
+                  } finally {
+                    setDeleteAccountBusy(false);
+                  }
+                }}
+              >
+                Delete account
+              </AlertDialogAction>
+            ) : null}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -321,6 +321,7 @@ export type DocumentsBulkDeleteInput = z.infer<
 export const DocumentBulkDeleteRefusalReasonSchema = z.enum([
   'not_found',
   'forbidden',
+  'legal_hold',
 ]);
 export type DocumentBulkDeleteRefusalReason = z.infer<
   typeof DocumentBulkDeleteRefusalReasonSchema

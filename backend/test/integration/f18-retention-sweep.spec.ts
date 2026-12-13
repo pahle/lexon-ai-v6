@@ -5,6 +5,8 @@ import { createProjectScenario } from '../../src/infrastructure/db/testing/proje
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { createHash } from 'node:crypto';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import { RetentionPolicyService } from '../../src/modules/lifecycle/retention-policy.service.js';
 
 async function seedDocument(
   pools: ReturnType<typeof createPlatformPools>,
@@ -265,6 +267,88 @@ test('disabling or extending retention cancels unaffected pending warning items'
     );
     expect(item.rows[0]).toEqual({ status: 'cancelled', live: true });
   } finally {
+    await pools.close();
+  }
+});
+
+test('owner retry requeues a failed due item and the retry executes idempotently', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    await pools.migrator.query(
+      `INSERT INTO app.organization_retention_policies(org_id,conversations_retention_days) VALUES($1,30)`,
+      [scenario.orgId],
+    );
+    await pools.migrator.query(
+      `UPDATE app.chats SET last_activity_at=$3,created_at=$3 WHERE org_id=$1 AND id=$2`,
+      [
+        scenario.orgId,
+        scenario.projectChatId,
+        new Date('2026-11-01T00:00:00Z'),
+      ],
+    );
+    const batchId = randomUUID();
+    const itemId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.retention_warning_batches(org_id,id,delete_after,item_count,failed_count)
+       VALUES($1,$2,$3,1,1)`,
+      [scenario.orgId, batchId, new Date('2026-12-01T00:00:00.000Z')],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.retention_warning_items
+        (org_id,id,batch_id,resource_type,resource_id,status,delete_after,failure_code)
+       VALUES($1,$2,$3,'chat',$4,'failed',$5,'execution_failed')`,
+      [
+        scenario.orgId,
+        itemId,
+        batchId,
+        scenario.projectChatId,
+        new Date('2026-12-01T00:00:00.000Z'),
+      ],
+    );
+    const service = new RetentionPolicyService(database);
+    const first = await service.retryFailed({
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      role: 'owner',
+    });
+    expect(first).toEqual({ retriedCount: 1 });
+    const state = await pools.migrator.query<{
+      item: string;
+      deleted: boolean;
+      ledger: number;
+    }>(
+      `SELECT
+        (SELECT status FROM app.retention_warning_items WHERE org_id=$1 AND id=$2) AS item,
+        (SELECT deleted_at IS NOT NULL FROM app.chats WHERE org_id=$1 AND id=$3) AS deleted,
+        (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_type='chat' AND resource_id=$3) AS ledger`,
+      [scenario.orgId, itemId, scenario.projectChatId],
+    );
+    expect(state.rows[0]).toEqual({
+      item: 'executed',
+      deleted: true,
+      ledger: 1,
+    });
+    const second = await service.retryFailed({
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      role: 'owner',
+    });
+    expect(second).toEqual({ retriedCount: 0 });
+    const ledger = await pools.migrator.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM ops.deletion_ledger WHERE org_id=$1 AND resource_type='chat' AND resource_id=$2`,
+      [scenario.orgId, scenario.projectChatId],
+    );
+    expect(ledger.rows[0]?.n).toBe(1);
+  } finally {
+    await database.close().catch(() => undefined);
     await pools.close();
   }
 });

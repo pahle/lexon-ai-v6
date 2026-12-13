@@ -23,7 +23,10 @@ const categories = [
 @Injectable()
 export class RetentionPolicyService {
   private readonly audit = new AuditService();
-  constructor(private readonly database: TenantDatabase) {}
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly queuePrefix = 'lexon',
+  ) {}
 
   async read(ctx: Ctx): Promise<RetentionPolicyInput> {
     return this.database.withTenant(ctx, async (tx) => {
@@ -121,6 +124,37 @@ export class RetentionPolicyService {
         })),
       });
     });
+  }
+
+  async retryFailed(ctx: Ctx): Promise<{ retriedCount: number }> {
+    if (ctx.role !== 'owner' && ctx.role !== 'admin')
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    const now = new Date();
+    const retriedCount = await this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{ id: string }>(
+        `UPDATE app.retention_warning_items i
+         SET status='pending',held_legal_hold_id=NULL,failure_code=NULL,updated_at=clock_timestamp()
+         FROM app.retention_warning_batches b
+         WHERE b.org_id=i.org_id AND b.id=i.batch_id
+           AND i.org_id=$1 AND i.status='failed' AND i.delete_after<=$2
+           AND b.status='open'
+         RETURNING i.id`,
+        [ctx.orgId, now],
+      );
+      return result.rowCount ?? 0;
+    });
+    if (retriedCount > 0)
+      await this.database.withTenant({ orgId: ctx.orgId }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query('SELECT ops.retention_sweep_org($1,$2,$3,$4)', [
+          ctx.orgId,
+          now,
+          this.queuePrefix,
+          100,
+        ]);
+      });
+    return { retriedCount };
   }
 
   async update(

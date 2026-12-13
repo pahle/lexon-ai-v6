@@ -19,6 +19,12 @@ vi.mock('../src/components/shell/workspace-provider', () => ({
     refreshIdentity,
   }),
 }));
+vi.mock('@/lib/lifecycle-api', () => ({
+  lifecycleApi: {
+    organizationDeletionStatus: vi.fn(async () => ({ job: null })),
+    requestOrganizationDeletion: vi.fn(),
+  },
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const profileFailure =

@@ -492,6 +492,25 @@ export class RunStreams {
     );
   }
 
+  async removeKeys(keys: readonly string[]): Promise<void> {
+    if (keys.length === 0) return;
+    if (keys.length > 1000) throw new Error('Invalid run stream key deletion');
+    const expectedPrefix = `${this.#prefix}:`;
+    if (
+      keys.some(
+        (key) =>
+          key.length < expectedPrefix.length + 37 ||
+          key.length > expectedPrefix.length + 48 ||
+          !key.startsWith(expectedPrefix),
+      )
+    )
+      throw new Error('Invalid run stream key deletion');
+    if (!(await this.#connect()))
+      throw new Error('Run stream store unavailable');
+    for (let index = 0; index < keys.length; index += 100)
+      await this.#client.del(...keys.slice(index, index + 100));
+  }
+
   async close(): Promise<void> {
     this.#client.disconnect();
   }

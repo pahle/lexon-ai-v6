@@ -364,12 +364,13 @@ export class WorkflowsService {
   async remove(ctx: TenantRequestContext, id: string): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       const row = await this.requireRole(tx, id, ['owner']);
-      await admitLifecycleDeletion(tx, {
+      const admitted = await admitLifecycleDeletion(tx, {
         resourceType: 'workflow',
         resourceId: id,
         basis: 'workflow_delete',
         idempotencyKey: `workflow_delete:workflow:${id}`,
       });
+      if (!admitted) return;
       await this.repository.remove(tx, id);
       await appendLifecycleLedgerV2(tx, {
         resourceType: 'workflow',

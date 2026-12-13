@@ -8,6 +8,7 @@ import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/
 import { LifecycleDeletionService } from '../../src/modules/lifecycle/index.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { LegalHoldService } from '../../src/modules/lifecycle/legal-hold.service.js';
+import { FolderDeleteService } from '../../src/modules/documents/folder-delete.service.js';
 
 async function seedDocument(
   pools: ReturnType<typeof createPlatformPools>,
@@ -425,6 +426,222 @@ test('a concurrently committed legal hold wins over document deletion admission'
       await deleter.end().catch(() => undefined);
     }
   } finally {
+    await pools.close();
+  }
+});
+
+test('active legal holds list is owner/admin visible and member forbidden', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    const service = new LegalHoldService(database);
+    const created = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      {
+        resourceType: 'document',
+        resourceId: documentId,
+        basisNote: 'visible in product',
+      },
+    );
+    const listed = await service.list({
+      orgId: scenario.orgId,
+      userId: scenario.users.admin,
+      role: 'admin',
+    });
+    expect(listed.items).toEqual([
+      expect.objectContaining({
+        id: created.id,
+        resourceType: 'document',
+        resourceId: documentId,
+        basisNote: 'visible in product',
+      }),
+    ]);
+    await expect(
+      service.list({
+        orgId: scenario.orgId,
+        userId: scenario.users.member,
+        role: 'member',
+      }),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('manual bulk document deletion refuses held items without deleting them', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    await pools.migrator.query(
+      `INSERT INTO app.legal_holds (org_id,id,resource_type,resource_id,set_by_user_id)
+       VALUES ($1,$2,'document',$3,$4)`,
+      [scenario.orgId, randomUUID(), documentId, scenario.users.owner],
+    );
+    const service = new FolderDeleteService(database);
+    const result = await service.deleteDocuments(
+      { orgId: scenario.orgId, userId: scenario.users.owner, role: 'owner' },
+      { kind: 'project', projectId: scenario.projectId },
+      [documentId],
+    );
+    expect(result).toEqual({
+      succeeded: [],
+      refused: [{ id: documentId, reason: 'legal_hold' }],
+    });
+    const state = await pools.migrator.query<{
+      deleted: boolean;
+      work: number;
+      ledger: number;
+    }>(
+      `SELECT
+        (SELECT deleted_at IS NOT NULL FROM app.documents WHERE org_id=$1 AND id=$2) AS deleted,
+        (SELECT count(*)::int FROM app.lifecycle_deletion_work WHERE org_id=$1 AND resource_id=$2) AS work,
+        (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_id=$2) AS ledger`,
+      [scenario.orgId, documentId],
+    );
+    expect(state.rows[0]).toEqual({ deleted: false, work: 0, ledger: 0 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('resource-scoped legal holds list allows the owning matter owner and refuses other members', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const editorProjectId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Editor matter','F6-002','litigation')`,
+      [editorProjectId, scenario.orgId, scenario.users.editor],
+    );
+    const { documentId } = await seedDocument(pools, {
+      ...scenario,
+      projectId: editorProjectId,
+    });
+    const service = new LegalHoldService(database);
+    const created = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    const scoped = service;
+    const listed = await scoped.list(
+      {
+        orgId: scenario.orgId,
+        userId: scenario.users.editor,
+        role: 'member',
+      },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    expect(listed.items).toEqual([
+      expect.objectContaining({ id: created.id, resourceId: documentId }),
+    ]);
+    await expect(
+      scoped.list(
+        {
+          orgId: scenario.orgId,
+          userId: scenario.users.member,
+          role: 'member',
+        },
+        { resourceType: 'document', resourceId: documentId },
+      ),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('project-scoped legal holds list returns project and document holds to the matter owner', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const editorProjectId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Editor matter','F6-003','litigation')`,
+      [editorProjectId, scenario.orgId, scenario.users.editor],
+    );
+    const { documentId } = await seedDocument(pools, {
+      ...scenario,
+      projectId: editorProjectId,
+    });
+    const service = new LegalHoldService(database);
+    const projectHold = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'project', resourceId: editorProjectId },
+    );
+    const documentHold = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    const scoped = service;
+    const listed = await scoped.list(
+      {
+        orgId: scenario.orgId,
+        userId: scenario.users.editor,
+        role: 'member',
+      },
+      { projectId: editorProjectId },
+    );
+    expect(listed.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: projectHold.id,
+          resourceType: 'project',
+          resourceId: editorProjectId,
+        }),
+        expect.objectContaining({
+          id: documentHold.id,
+          resourceType: 'document',
+          resourceId: documentId,
+        }),
+      ]),
+    );
+    expect(listed.items).toHaveLength(2);
+    await expect(
+      scoped.list(
+        {
+          orgId: scenario.orgId,
+          userId: scenario.users.member,
+          role: 'member',
+        },
+        { projectId: editorProjectId },
+      ),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
     await pools.close();
   }
 });

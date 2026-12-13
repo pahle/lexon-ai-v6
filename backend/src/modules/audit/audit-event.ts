@@ -1263,6 +1263,35 @@ const personalExportAudit = z
     { message: 'Personal export request/download requires an actor' },
   );
 
+const lifecycleDeletionAudit = z
+  .strictObject({
+    ...base,
+    type: z.enum([
+      'deletion.completed.v1',
+      'deletion.failed.v1',
+      'organization.deletion_completed.v1',
+      'account.deletion_completed.v1',
+    ]),
+    outcome: z.enum(['success', 'failure']),
+    orgId: UuidSchema.optional(),
+    metadata: z.strictObject({
+      deletionJobId: UuidSchema,
+      errorCode: z.string().min(1).max(120).optional(),
+    }),
+  })
+  .refine(
+    (event) =>
+      ((event.type === 'deletion.completed.v1' ||
+        event.type === 'organization.deletion_completed.v1' ||
+        event.type === 'account.deletion_completed.v1') &&
+        event.outcome === 'success' &&
+        event.metadata.errorCode === undefined) ||
+      (event.type === 'deletion.failed.v1' &&
+        event.outcome === 'failure' &&
+        event.metadata.errorCode !== undefined),
+    { message: 'Deletion audit outcome does not match event type' },
+  );
+
 const retentionWarningCreated = z.strictObject({
   ...base,
   type: z.literal('retention.warning_created.v1'),
@@ -1381,6 +1410,7 @@ export const AuditEventSchema = z.union([
   personalExportAudit,
   retentionWarningCreated,
   retentionSweepCompleted,
+  lifecycleDeletionAudit,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

@@ -179,6 +179,8 @@ export function FolderDeleteDialog({
 }
 
 function refusalText(reason: string) {
+  if (reason === 'legal_hold')
+    return 'it is on legal hold; a matter owner or organization owner/admin can lift the hold before deletion';
   if (reason === 'forbidden') return 'you do not have permission to delete it';
   return 'it is no longer available';
 }

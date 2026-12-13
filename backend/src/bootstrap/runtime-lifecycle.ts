@@ -33,6 +33,8 @@ import { ChatCleanupWorker } from '../modules/chat/chat-cleanup.worker.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
+import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
+import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
@@ -66,6 +68,8 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly ocrBackfill?: DocumentOcrBackfillService,
     private readonly auditExportWorker?: AuditExportWorker,
     private readonly personalExportWorker?: PersonalExportWorker,
+    private readonly organizationDeletionWorker?: OrganizationDeletionWorker,
+    private readonly accountDeletionWorker?: AccountDeletionWorker,
   ) {}
   async onModuleInit(): Promise<void> {
     try {

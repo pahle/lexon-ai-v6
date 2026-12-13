@@ -30,6 +30,13 @@ storage, **RTO <= 8 h** for full disaster recovery, retention window
   automatically.
 - Legal-hold or longer retention requires exporting the deletion ledger
   separately (see below), never weakening these expirations.
+- Organization deletion ends with confirmed destruction of the organization
+  DEK. Backup copies of rows and wrapped key material can physically persist
+  until the 35-day window expires, but that residue is practically
+  unrecoverable immediately after shredding because the DEK needed to unwrap
+  it no longer exists. Complete eradication is therefore bounded by backup
+  window W; do not claim immediate physical erasure from backups in customer
+  or DPA wording.
 
 ## 3. Config & secrets backup (separate!)
 

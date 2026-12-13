@@ -94,10 +94,19 @@ export const PlatformOrganizationSummarySchema = z.strictObject({
 export const PlatformOrganizationsPageSchema = numberedPageSchema(
   PlatformOrganizationSummarySchema,
 );
+export const PlatformOrganizationDeletionSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.enum(['queued', 'running', 'completed', 'failed']),
+  errorCode: z.string().nullable(),
+  requestedAt: z.iso.datetime(),
+  startedAt: z.iso.datetime().nullable(),
+  completedAt: z.iso.datetime().nullable(),
+});
 export const PlatformOrganizationDetailSchema = z.discriminatedUnion('state', [
   PlatformOrganizationSummarySchema.extend({
     state: z.literal('active'),
     requireTwoFactor: z.boolean(),
+    deletion: PlatformOrganizationDeletionSchema.nullable(),
   }),
   ProvisioningSummarySchema.extend({
     memberCount: z.number().int().nonnegative(),

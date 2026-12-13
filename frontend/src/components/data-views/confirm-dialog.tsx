@@ -23,6 +23,7 @@ export const ConfirmDialog: FC<{
   icon?: ComponentType<{ className?: string }>;
   destructive?: boolean;
   pending?: boolean;
+  error?: string | undefined;
   onConfirm: () => void;
 }> = ({
   open,
@@ -33,6 +34,7 @@ export const ConfirmDialog: FC<{
   icon: Icon = CheckIcon,
   destructive,
   pending,
+  error,
   onConfirm,
 }) => (
   <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -45,6 +47,11 @@ export const ConfirmDialog: FC<{
           {description}
         </AlertDialogDescription>
       </AlertDialogHeader>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       <AlertDialogFooter className="mt-2 flex-row justify-end">
         <AlertDialogCancel>Cancel</AlertDialogCancel>
         <AlertDialogAction

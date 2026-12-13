@@ -736,6 +736,76 @@
       "when": 1793808000114,
       "tag": "0114_personal_export_content",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1793808000115,
+      "tag": "0115_organization_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1793808000116,
+      "tag": "0116_organization_deletion_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1793808000117,
+      "tag": "0117_organization_deletion_finish",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1793808000118,
+      "tag": "0118_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1793808000119,
+      "tag": "0119_account_deletion_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1793808000120,
+      "tag": "0120_lifecycle_deletion_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1793808000121,
+      "tag": "0121_platform_organization_deletion_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1793808000122,
+      "tag": "0122_project_cascade_queue_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1793808000123,
+      "tag": "0123_retention_ai_artifact_key_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1793808000124,
+      "tag": "0124_lifecycle_export_object_cleanup",
+      "breakpoints": true
     }
   ]
 }

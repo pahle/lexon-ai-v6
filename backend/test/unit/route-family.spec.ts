@@ -46,6 +46,8 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   'organizations/active/usage': 'identity',
   'organizations/:organizationId/legal-holds': 'identity',
   'organizations/:organizationId/retention': 'identity',
+  'organizations/:organizationId/deletion': 'identity',
+  'identity/security/deletion': 'identity',
   'personal-exports': 'service',
 };
 

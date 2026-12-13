@@ -209,6 +209,12 @@ function ActiveBody({ organization }: { organization: Active }) {
           { label: 'Slug', value: organization.slug },
           { label: 'Owner email', value: organization.ownerEmail },
           { label: 'Created', value: created },
+          {
+            label: 'Deletion job',
+            value: organization.deletion
+              ? `${organization.deletion.status}${organization.deletion.errorCode ? ` · ${organization.deletion.errorCode}` : ''} · ${organization.deletion.id}`
+              : 'None',
+          },
           { label: 'Organization ID', value: organization.id, copy: true },
         ]}
       />

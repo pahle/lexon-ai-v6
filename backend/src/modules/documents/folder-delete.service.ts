@@ -295,14 +295,20 @@ export class FolderDeleteService {
     ids: readonly string[],
   ): Promise<{
     succeeded: string[];
-    refused: { id: string; reason: 'not_found' | 'forbidden' }[];
+    refused: {
+      id: string;
+      reason: 'not_found' | 'forbidden' | 'legal_hold';
+    }[];
   }> {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         const { client } = requireSession(tx);
         const succeeded: string[] = [];
-        const refused: { id: string; reason: 'not_found' | 'forbidden' }[] = [];
+        const refused: {
+          id: string;
+          reason: 'not_found' | 'forbidden' | 'legal_hold';
+        }[] = [];
         for (const documentId of ids) {
           const probe = await client.query<{
             project_id: string | null;
@@ -339,17 +345,26 @@ export class FolderDeleteService {
             refused.push({ id: documentId, reason: 'not_found' });
             continue;
           }
-          await admitLifecycleDeletion(tx, {
-            resourceType: 'document',
-            resourceId: documentId,
-            basis: 'document_delete',
-            idempotencyKey: `document_delete:document:${documentId}`,
-          });
-          const tombstoned = await client.query<{ deleted: string }>(
-            'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
-            [ctx.orgId, ctx.userId, documentId],
-          );
-          const outcome = tombstoned.rows[0]?.deleted;
+          let outcome: string | undefined;
+          try {
+            await admitLifecycleDeletion(tx, {
+              resourceType: 'document',
+              resourceId: documentId,
+              basis: 'document_delete',
+              idempotencyKey: `document_delete:document:${documentId}`,
+            });
+            const tombstoned = await client.query<{ deleted: string }>(
+              'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
+              [ctx.orgId, ctx.userId, documentId],
+            );
+            outcome = tombstoned.rows[0]?.deleted;
+          } catch (error) {
+            if ((error as { code?: unknown }).code === 'LGLH1') {
+              refused.push({ id: documentId, reason: 'legal_hold' });
+              continue;
+            }
+            throw error;
+          }
           if (outcome === 'forbidden') {
             refused.push({ id: documentId, reason: 'forbidden' });
             continue;

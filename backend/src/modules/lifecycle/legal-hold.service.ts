@@ -131,6 +131,93 @@ export class LegalHoldService {
     });
   }
 
+  async list(
+    ctx: {
+      orgId: string;
+      userId: string;
+      role: string;
+    },
+    filter?:
+      | {
+          resourceType: LegalHoldResourceType;
+          resourceId: string;
+        }
+      | { projectId: string },
+  ): Promise<{ items: LegalHoldRecord[] }> {
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const projectId =
+        filter && 'projectId' in filter ? filter.projectId : null;
+      const direct =
+        filter && 'resourceType' in filter
+          ? filter
+          : { resourceType: null, resourceId: null };
+      if (filter) {
+        const allowed = await client.query<{ allowed: boolean }>(
+          'SELECT ops.lexon_legal_hold_manage($1,$2,$3,$4) AS allowed',
+          [
+            ctx.orgId,
+            ctx.userId,
+            projectId ? 'project' : direct.resourceType,
+            projectId ?? direct.resourceId,
+          ],
+        );
+        if (allowed.rows[0]?.allowed !== true)
+          throw new IdentityError('ORG_FORBIDDEN', 403);
+      } else if (ctx.role !== 'owner' && ctx.role !== 'admin') {
+        throw new IdentityError('ORG_FORBIDDEN', 403);
+      }
+      const result = projectId
+        ? await client.query<{
+            id: string;
+            resource_type: LegalHoldResourceType;
+            resource_id: string;
+            set_by_user_id: string;
+            basis_note: string | null;
+            set_at: Date;
+          }>(
+            `SELECT h.id,h.resource_type,h.resource_id,h.set_by_user_id,h.basis_note,h.set_at
+             FROM app.legal_holds h
+             WHERE h.org_id=$1 AND h.lifted_at IS NULL
+               AND (
+                 (h.resource_type='project' AND h.resource_id=$2)
+                 OR (h.resource_type='document' AND h.resource_id IN (
+                   SELECT d.id FROM app.documents d
+                   WHERE d.org_id=$1 AND d.project_id=$2
+                 ))
+               )
+             ORDER BY h.set_at,h.id`,
+            [ctx.orgId, projectId],
+          )
+        : await client.query<{
+            id: string;
+            resource_type: LegalHoldResourceType;
+            resource_id: string;
+            set_by_user_id: string;
+            basis_note: string | null;
+            set_at: Date;
+          }>(
+            `SELECT id,resource_type,resource_id,set_by_user_id,basis_note,set_at
+             FROM app.legal_holds
+             WHERE org_id=$1 AND lifted_at IS NULL
+               AND ($2::text IS NULL OR resource_type=$2)
+               AND ($3::uuid IS NULL OR resource_id=$3)
+             ORDER BY set_at,id`,
+            [ctx.orgId, direct.resourceType, direct.resourceId],
+          );
+      return {
+        items: result.rows.map((row) => ({
+          id: row.id,
+          resourceType: row.resource_type,
+          resourceId: row.resource_id,
+          setByUserId: row.set_by_user_id,
+          basisNote: row.basis_note,
+          setAt: row.set_at.toISOString(),
+        })),
+      };
+    });
+  }
+
   async lift(
     ctx: { orgId: string; userId: string },
     legalHoldId: string,
