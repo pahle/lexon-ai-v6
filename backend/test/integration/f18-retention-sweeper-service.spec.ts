@@ -106,3 +106,57 @@ test('AI-results retention physically removes terminal run stream and cache keys
     await pools.close();
   }
 });
+
+test('malformed AI artifact ledger keys fail closed and remain retryable', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl);
+  const streams = new RunStreams({
+    url: services.valkey.streamsUrl,
+    prefix: 'test-prefix',
+    authority: {
+      authorizeActive: async () => undefined,
+      authorizeTerminal: async () => undefined,
+      reconcile: async () => [],
+    },
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const artifactId = randomUUID();
+    const workId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.lifecycle_deletion_work
+        (org_id,id,resource_type,resource_id,basis,idempotency_key,status,started_at)
+       VALUES($1,$2,'ai_run_artifacts',$3,'ai_results_retention',$4,'running',clock_timestamp())`,
+      [scenario.orgId, workId, artifactId, `test:${workId}`],
+    );
+    await pools.migrator.query(
+      `INSERT INTO ops.deletion_ledger
+        (org_id,id,schema_version,resource_type,resource_id,document_version_ids,object_keys,stream_keys,cache_keys,actor_user_id,cause,created_at)
+       VALUES($1,$2,2,'ai_run_artifacts',$3::uuid,'[]'::jsonb,'[]'::jsonb,
+         jsonb_build_array('test-prefix:{run-streams}:'||$3::text||':events',7),
+         jsonb_build_array('test-prefix:{run-streams}:'||$3::text||':guard'),NULL,'ai_results_retention',clock_timestamp())`,
+      [scenario.orgId, randomUUID(), artifactId],
+    );
+    const service = new RetentionSweepService(database, 'test-prefix', streams);
+    await expect(service.sweep(new Date(), 100)).rejects.toMatchObject({
+      name: 'ZodError',
+    });
+    const state = await pools.migrator.query(
+      `SELECT status FROM app.lifecycle_deletion_work WHERE org_id=$1 AND id=$2`,
+      [scenario.orgId, workId],
+    );
+    expect(state.rows[0]?.status).toBe('running');
+  } finally {
+    await streams.close().catch(() => undefined);
+    redis.disconnect();
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});

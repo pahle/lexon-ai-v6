@@ -15,6 +15,7 @@ const resultSchema = z.strictObject({
   failed: z.number().int().min(0),
   failedOrganizations: z.number().int().min(0),
 });
+const keyListSchema = z.array(z.string().min(1).max(512)).max(1000);
 export type RetentionSweepResult = z.infer<typeof resultSchema>;
 const serviceLaneOrg = '00000000-0000-4000-8000-000000000000';
 
@@ -63,11 +64,10 @@ export class RetentionSweepService {
       );
       if (rows.length === 0) return;
       for (const row of rows) {
-        const keys = [row.stream_keys, row.cache_keys].flatMap((value) =>
-          Array.isArray(value)
-            ? value.filter((key) => typeof key === 'string')
-            : [],
-        );
+        const keys = [
+          ...keyListSchema.parse(row.stream_keys),
+          ...keyListSchema.parse(row.cache_keys),
+        ];
         await this.streams.removeKeys(keys);
         await this.database.withTenant(
           { orgId: serviceLaneOrg },
