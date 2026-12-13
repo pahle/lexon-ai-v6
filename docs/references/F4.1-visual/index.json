@@ -7562,13 +7562,7 @@
     "platform-organization-active-desktop-light",
     "platform-organization-active-desktop-dark",
     "platform-organization-active-mobile-light",
-    "platform-organization-active-mobile-dark"
-  ],
-  "planned": [
-    "library-upload-collision-desktop-dark",
-    "library-upload-collision-desktop-light",
-    "library-upload-collision-mobile-dark",
-    "library-upload-collision-mobile-light",
+    "platform-organization-active-mobile-dark",
     "document-legal-hold-desktop-light",
     "document-legal-hold-desktop-dark",
     "document-legal-hold-mobile-light",
@@ -7653,5 +7647,11 @@
     "matter-legal-hold-override-desktop-dark",
     "matter-legal-hold-override-mobile-light",
     "matter-legal-hold-override-mobile-dark"
+  ],
+  "planned": [
+    "library-upload-collision-desktop-dark",
+    "library-upload-collision-desktop-light",
+    "library-upload-collision-mobile-dark",
+    "library-upload-collision-mobile-light"
   ]
 }

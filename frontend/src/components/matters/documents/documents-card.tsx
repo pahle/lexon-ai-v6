@@ -533,6 +533,10 @@ export const DocumentsCard: FC<{
   ];
 
   const empty = !loading && rows.length === 0;
+  const deletingDirectHold = deleting
+    ? documentHolds.get(deleting.id)
+    : undefined;
+  const deletingHold = deletingDirectHold ?? projectHold;
 
   return (
     <DataTableCard
@@ -965,7 +969,21 @@ export const DocumentsCard: FC<{
           onOpenChange={(open) => {
             if (!open) setDeleting(null);
           }}
-          documents={[{ id: deleting.id, name: deleting.displayName }]}
+          documents={[
+            {
+              id: deleting.id,
+              name: deleting.displayName,
+              ...(deletingHold
+                ? {
+                    legalHold: {
+                      basisNote: deletingHold.basisNote,
+                      setAt: deletingHold.setAt,
+                      inheritedFromMatter: deletingDirectHold === undefined,
+                    },
+                  }
+                : {}),
+            },
+          ]}
           deleteDocuments={async (ids, signal) => {
             if (typeof client.deleteDocuments === 'function')
               return client.deleteDocuments(projectId, { ids }, signal);

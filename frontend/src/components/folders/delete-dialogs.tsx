@@ -15,8 +15,17 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDayMonthYear } from '@/lib/date-time';
 
-export type DeleteDocumentItem = { id: string; name: string };
+export type DeleteDocumentItem = {
+  id: string;
+  name: string;
+  legalHold?: {
+    basisNote: string | null;
+    setAt: string;
+    inheritedFromMatter: boolean;
+  };
+};
 
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -206,12 +215,14 @@ export function DocumentsDeleteDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BulkDeleteResult | null>(null);
+  const [viewingHold, setViewingHold] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setResult(null);
       setError(null);
       setPending(false);
+      setViewingHold(false);
     }
   }, [open]);
 
@@ -237,32 +248,78 @@ export function DocumentsDeleteDialog({
 
   const count = documents.length;
   const single = count === 1;
+  const legalHoldBlocked =
+    single &&
+    result?.succeeded.length === 0 &&
+    result.refused.length === 1 &&
+    result.refused[0]?.reason === 'legal_hold';
+  const hold = documents[0]?.legalHold;
+  const viewingHoldDetails = legalHoldBlocked && viewingHold;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogMedia className="bg-destructive/10 text-destructive">
-            <TrashIcon aria-hidden="true" />
-          </AlertDialogMedia>
+          {legalHoldBlocked ? null : (
+            <AlertDialogMedia className="bg-destructive/10 text-destructive">
+              <TrashIcon aria-hidden="true" />
+            </AlertDialogMedia>
+          )}
           <AlertDialogTitle>
-            {single ? 'Delete this document?' : `Delete ${count} documents?`}
+            {viewingHoldDetails
+              ? 'Legal hold'
+              : legalHoldBlocked
+                ? 'Legal hold prevents deletion'
+                : single
+                  ? 'Delete this document?'
+                  : `Delete ${count} documents?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {single
-              ? `“${documents[0]?.name ?? 'Selected document'}” and all its versions will be permanently deleted. There is no trash.`
-              : `${plural(count, 'document')} and all their versions will be permanently deleted. There is no trash.`}
+            {viewingHoldDetails
+              ? `“${documents[0]?.name ?? 'Selected document'}” cannot be deleted manually or by retention while this hold is active.`
+              : legalHoldBlocked
+                ? `“${documents[0]?.name ?? 'Selected document'}” is on legal hold. A matter owner or organization owner/admin can lift the hold before deletion.`
+                : single
+                  ? `“${documents[0]?.name ?? 'Selected document'}” and all its versions will be permanently deleted. There is no trash.`
+                  : `${plural(count, 'document')} and all their versions will be permanently deleted. There is no trash.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="border-border rounded-[10px] border px-3 py-2.5 text-sm">
-          <b>{plural(count, 'document')}</b>
-          <span className="text-muted-foreground"> selected for deletion.</span>
-        </div>
+        {viewingHoldDetails ? (
+          <div className="border-border rounded-[10px] border px-3 py-2.5 text-sm">
+            <div>
+              <b>Basis note</b>
+              <p className="text-muted-foreground mt-1">
+                {hold?.basisNote?.trim() || 'No basis note recorded.'}
+              </p>
+            </div>
+            <div className="mt-3">
+              <b>Set</b>
+              <p className="text-muted-foreground mt-1">
+                {hold
+                  ? formatDayMonthYear(hold.setAt)
+                  : 'The hold date is unavailable.'}
+              </p>
+            </div>
+            {hold?.inheritedFromMatter ? (
+              <p className="text-muted-foreground mt-3">
+                This hold is inherited from the matter.
+              </p>
+            ) : null}
+          </div>
+        ) : legalHoldBlocked ? null : (
+          <div className="border-border rounded-[10px] border px-3 py-2.5 text-sm">
+            <b>{plural(count, 'document')}</b>
+            <span className="text-muted-foreground">
+              {' '}
+              selected for deletion.
+            </span>
+          </div>
+        )}
         {error ? (
           <div role="alert" className="text-destructive text-sm">
             {error}
           </div>
         ) : null}
-        {result ? (
+        {result && !legalHoldBlocked ? (
           <div
             role="status"
             className="border-border rounded-[10px] border px-3 py-2 text-sm"
@@ -285,30 +342,49 @@ export function DocumentsDeleteDialog({
           </div>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          {result?.refused.length ? (
-            <AlertDialogAction
-              variant="outline"
-              disabled={pending}
-              onClick={(event) => {
-                event.preventDefault();
-                void execute(result.refused.map((entry) => entry.id));
-              }}
-            >
-              Retry refused
-            </AlertDialogAction>
-          ) : null}
-          <AlertDialogAction
-            variant="destructive"
-            disabled={!count || pending}
-            onClick={(event) => {
-              event.preventDefault();
-              void execute(documents.map((item) => item.id));
-            }}
-          >
-            {pending ? <Spinner aria-hidden="true" /> : null}
-            {single ? 'Delete document' : 'Delete documents'}
-          </AlertDialogAction>
+          {legalHoldBlocked ? (
+            <>
+              <AlertDialogCancel disabled={pending}>Close</AlertDialogCancel>
+              {viewingHoldDetails ? null : (
+                <AlertDialogAction
+                  disabled={pending}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setViewingHold(true);
+                  }}
+                >
+                  View hold
+                </AlertDialogAction>
+              )}
+            </>
+          ) : (
+            <>
+              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+              {result?.refused.length ? (
+                <AlertDialogAction
+                  variant="outline"
+                  disabled={pending}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void execute(result.refused.map((entry) => entry.id));
+                  }}
+                >
+                  Retry refused
+                </AlertDialogAction>
+              ) : null}
+              <AlertDialogAction
+                variant="destructive"
+                disabled={!count || pending}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void execute(documents.map((item) => item.id));
+                }}
+              >
+                {pending ? <Spinner aria-hidden="true" /> : null}
+                {single ? 'Delete document' : 'Delete documents'}
+              </AlertDialogAction>
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

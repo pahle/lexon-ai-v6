@@ -83,6 +83,7 @@ export default defineConfig({
         'backend/test/e2e/retrieval-citations.spec.ts',
         'backend/test/e2e/memory.spec.ts',
         'backend/test/e2e/usage-audit.spec.ts',
+        'backend/test/e2e/lifecycle-deletion.spec.ts',
         'backend/test/e2e/workflows.spec.ts',
       ],
       use: {
@@ -118,6 +119,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-workflows.spec.ts',
         'backend/test/e2e/brand-visual-quickactions.spec.ts',
         'backend/test/e2e/brand-visual-f17-usage-audit.spec.ts',
+        'backend/test/e2e/brand-visual-f18-lifecycle.spec.ts',
       ],
       snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
       use: {

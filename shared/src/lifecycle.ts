@@ -54,6 +54,8 @@ export const RetentionWarningItemSchema = z.strictObject({
   title: z.string().nullable(),
   heldLegalHoldId: UuidSchema.nullable(),
   failureCode: z.string().nullable(),
+  documentProjectId: UuidSchema.nullable(),
+  documentVersionCount: z.number().int().min(0).nullable(),
 });
 export const RetentionWarningBatchSchema = z.strictObject({
   id: UuidSchema,
