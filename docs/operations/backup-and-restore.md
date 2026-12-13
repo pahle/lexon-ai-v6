@@ -97,6 +97,14 @@ restore onto a fresh host.
      `app.documents` / `app.document_versions` / `app.document_chunks` and
      object absence before exiting zero. The `ops.deletion_ledger` table
      retains every row (idempotent `ON CONFLICT DO NOTHING`).
+   - Ledger JSONL is explicitly versioned. `schemaVersion: 1` is the original
+     strict document-entry shape and is still used for legacy document bases;
+     `schemaVersion: 2` carries `resourceType`/`resourceId` plus object,
+     stream, and cache key arrays for newer deletion bases. Replay validates
+     every line before mutation and dispatches by version/resource type. For
+     v2 rows it also uses the Valkey lane (`VALKEY_STREAMS_URL`) to delete and
+     verify stream/cache keys; a missing keyspace lane or surviving key fails
+     the replay.
    - Do **not** start Caddy or reopen traffic before the second replay
      completes cleanly.
 5. Run staged startup (`docs/operations/deploy-and-secrets.md`), verify

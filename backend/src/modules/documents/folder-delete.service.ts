@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+  admitLifecycleDeletion,
   requireSession,
   TenantDatabase,
 } from '../../infrastructure/db/index.js';
@@ -338,6 +339,12 @@ export class FolderDeleteService {
             refused.push({ id: documentId, reason: 'not_found' });
             continue;
           }
+          await admitLifecycleDeletion(tx, {
+            resourceType: 'document',
+            resourceId: documentId,
+            basis: 'document_delete',
+            idempotencyKey: `document_delete:document:${documentId}`,
+          });
           const tombstoned = await client.query<{ deleted: string }>(
             'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
             [ctx.orgId, ctx.userId, documentId],

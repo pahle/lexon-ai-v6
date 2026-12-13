@@ -172,3 +172,7 @@ export {
   replayDeletionLedger,
 } from './deletion-ledger-replay.js';
 export { runDeletionLedgerCommand } from './deletion-ledger-command.js';
+export {
+  admitLifecycleDeletion,
+  appendLifecycleLedgerV2,
+} from './lifecycle-deletion.js';

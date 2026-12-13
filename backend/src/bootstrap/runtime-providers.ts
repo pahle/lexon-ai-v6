@@ -46,6 +46,8 @@ import {
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
 import { AuditExportService } from '../modules/audit/audit-export.service.js';
 import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
+import { PersonalExportService } from '../modules/lifecycle/personal-export.service.js';
+import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -298,6 +300,29 @@ export function runtimeProviders(
         new AuditExportWorker(service, logger),
     });
     providers.push({
+      provide: PersonalExportService,
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new PersonalExportService(
+          db,
+          new EncryptedObjectStorage(storage),
+          createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+          storage,
+        );
+      },
+    });
+    providers.push({
+      provide: PersonalExportWorker,
+      inject: [PersonalExportService, PinoLogger],
+      useFactory: (service: PersonalExportService, logger: PinoLogger) =>
+        new PersonalExportWorker(service, logger),
+    });
+    providers.push({
       provide: DocumentOcrBackfillService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
@@ -338,6 +363,7 @@ export function runtimeProviders(
             PreviewProcessor,
             DocumentOcrBackfillService,
             AuditExportWorker,
+            PersonalExportWorker,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -378,6 +404,7 @@ export function runtimeProviders(
         | PreviewProcessor
         | DocumentOcrBackfillService
         | AuditExportWorker
+        | PersonalExportWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -433,6 +460,9 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is AuditExportWorker => x instanceof AuditExportWorker,
+        ),
+        dependencies.find(
+          (x): x is PersonalExportWorker => x instanceof PersonalExportWorker,
         ),
       ),
   });
