@@ -256,6 +256,7 @@ export function chatTree(state: string): ChatDetail {
     operationId: '00000000-0000-4000-8000-000000000107',
     v: 1 as const,
     url: 'https://peraturan.bpk.go.id/pp-71-2019',
+    title: 'PP 71/2019 — text as promulgated',
   };
   const webFinalAnswer =
     'Yes — PP 71/2019 remains in force as the general framework for electronic system operators, and it now operates alongside UU No. 27 Tahun 2022 on personal data protection as the sectoral baseline ([peraturan.go.id](https://peraturan.go.id/pp-71-2019)). No implementing regulation replacing it has been promulgated this year.\n\nThe OJK circular on electronic personal-data processing still references the PP 71/2019 registration regime for private electronic system operators ([ojk.go.id](https://ojk.go.id/se-pdp-2023)), so compliance analysis should treat the 2019 framework as current.';
