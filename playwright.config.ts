@@ -118,6 +118,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-workflows.spec.ts',
         'backend/test/e2e/brand-visual-quickactions.spec.ts',
         'backend/test/e2e/brand-visual-f17-usage-audit.spec.ts',
+        'backend/test/e2e/brand-visual-f18-lifecycle.spec.ts',
       ],
       snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
       use: {

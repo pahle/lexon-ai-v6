@@ -68,6 +68,30 @@ test('F6 Matters list and page states for the matter owner', async ({
   await installMatterFixtures(page, () => env.state, {
     userIds: () => ({ [andi.userId]: andiId }),
   });
+  const holdEnv = { held: false };
+  await page.route(
+    (url) =>
+      /\/api\/organizations\/[0-9a-f-]+\/legal-holds$/.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: holdEnv.held
+            ? [
+                {
+                  id: '00000000-0000-4000-8000-000000000501',
+                  resourceType: 'project',
+                  resourceId: sinarId,
+                  setByUserId: andi.userId,
+                  basisNote: 'Court preservation request',
+                  setAt: '2026-11-14T03:30:00.000Z',
+                },
+              ]
+            : [],
+        }),
+      }),
+  );
   await gotoWorkspace(page, 'Andi');
 
   const openMatters = async () => {
@@ -416,6 +440,30 @@ test('F6 organization settings Matters for the admin', async ({
   await installMatterFixtures(page, () => env.state, {
     items: () => matterList().filter((row) => row.id === dueId),
   });
+  const holdEnv = { held: false };
+  await page.route(
+    (url) =>
+      /\/api\/organizations\/[0-9a-f-]+\/legal-holds$/.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: holdEnv.held
+            ? [
+                {
+                  id: '00000000-0000-4000-8000-000000000501',
+                  resourceType: 'project',
+                  resourceId: dueId,
+                  setByUserId: andi.userId,
+                  basisNote: 'Court preservation request',
+                  setAt: '2026-11-14T03:30:00.000Z',
+                },
+              ]
+            : [],
+        }),
+      }),
+  );
   await installChatFixtures(
     page,
     () => env.state,
@@ -490,6 +538,49 @@ test('F6 organization settings Matters for the admin', async ({
       await settings.getByRole('button', { name: 'Close settings' }).click();
       await expect(settings).toBeHidden();
       await expectResting(page, viewport);
+    },
+    keepFocus: true,
+  });
+
+  await captureBrandViews(page, 'matter-legal-hold', {
+    open: async (viewport) => {
+      holdEnv.held = false;
+      await openMattersSettings(viewport);
+      await page.getByRole('button', { name: 'Row actions' }).first().click();
+      await page.getByRole('menuitem', { name: 'Set legal hold' }).click();
+      const dialog = page.getByRole('dialog', {
+        name: `Set legal hold on ${matterName}`,
+      });
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel(/Basis note/).fill('Court preservation request');
+    },
+    close: async (viewport) => {
+      await page.keyboard.press('Escape');
+      const settings = page.getByRole('dialog', { name: 'Settings' });
+      await settings.getByRole('button', { name: 'Close settings' }).click();
+      await expect(settings).toBeHidden();
+      await expectResting(page, viewport);
+    },
+    keepFocus: true,
+  });
+
+  await captureBrandViews(page, 'matter-legal-hold-override', {
+    open: async (viewport) => {
+      holdEnv.held = true;
+      await openMattersSettings(viewport);
+      await page.getByRole('button', { name: 'Row actions' }).first().click();
+      await page.getByRole('menuitem', { name: 'Lift legal hold' }).click();
+      await expect(
+        page.getByRole('dialog', { name: "Lift the matter owner's hold?" }),
+      ).toBeVisible();
+    },
+    close: async (viewport) => {
+      await page.keyboard.press('Escape');
+      const settings = page.getByRole('dialog', { name: 'Settings' });
+      await settings.getByRole('button', { name: 'Close settings' }).click();
+      await expect(settings).toBeHidden();
+      await expectResting(page, viewport);
+      holdEnv.held = false;
     },
     keepFocus: true,
   });
