@@ -101,7 +101,7 @@ export function RetentionSettings({
       });
     },
   });
-  if (policy.isPending || !values)
+  if (policy.isPending)
     return <LoadingState message="Loading retention settings" />;
   if (policy.error)
     return (
@@ -118,6 +118,7 @@ export function RetentionSettings({
         </AlertDescription>
       </Alert>
     );
+  if (!values) return <LoadingState message="Loading retention settings" />;
   const unlimited =
     !values.conversationsRetentionDays &&
     !values.documentsRetentionDays &&

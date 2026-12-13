@@ -140,3 +140,21 @@ test('retention execution failures are honestly visible and retryable', async ()
   await settleUntil(() => api.retryRetentionFailures.mock.calls.length === 1);
   expect(api.retryRetentionFailures).toHaveBeenCalledWith(orgId);
 });
+
+test('retention load failure is visible on the first load', async () => {
+  api.retentionPolicy.mockRejectedValue(new Error('failed'));
+  api.retentionWarnings.mockResolvedValue({ batches: [] });
+  const view = await render(
+    wrap(<RetentionSettings organizationId={orgId} canManage />),
+  );
+  await settleUntil(() =>
+    Boolean(
+      view.container.textContent?.includes(
+        'We could not load retention settings',
+      ),
+    ),
+  );
+  expect(view.container.textContent).not.toContain(
+    'Loading retention settings',
+  );
+});
