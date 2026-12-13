@@ -954,8 +954,10 @@ test('F7 document capture states — card, upload, viewer', async ({
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Delete document' }).click();
-      await expect(dialog).toContainText('it is on legal hold');
-      await expect(dialog).toContainText('0 deleted · 1 refused');
+      await expect(dialog).toContainText('Legal hold prevents deletion');
+      await expect(dialog).toContainText(
+        'A matter owner or organization owner/admin can lift the hold before deletion.',
+      );
     },
     close: async () => {
       await page.keyboard.press('Escape');

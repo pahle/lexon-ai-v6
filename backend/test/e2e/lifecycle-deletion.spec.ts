@@ -199,7 +199,11 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
   ).trim();
   expect(documentId).toMatch(/^[0-9a-f-]{36}$/);
   await api(page, `/api/organizations/${orgId}/legal-holds`, {
-    data: { resourceType: 'document', resourceId: documentId },
+    data: {
+      resourceType: 'document',
+      resourceId: documentId,
+      basisNote: 'Court preservation request',
+    },
     expected: 201,
   });
   await row.getByRole('button', { name: /actions for/i }).click();
@@ -209,8 +213,14 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
   await dialog.getByRole('button', { name: 'Delete document' }).click();
   await expect(
     dialog.getByText(
-      /on legal hold; a matter owner or organization owner\/admin can lift the hold/,
+      /is on legal hold\. A matter owner or organization owner\/admin can lift the hold/,
     ),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'View hold' }).click();
+  await expect(dialog.getByText('Basis note')).toBeVisible();
+  await expect(dialog.getByText('Court preservation request')).toBeVisible();
+  await expect(
+    dialog.getByText(/cannot be deleted manually or by retention/),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(row).toBeVisible();
