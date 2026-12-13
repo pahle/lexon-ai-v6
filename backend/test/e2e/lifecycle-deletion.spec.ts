@@ -141,7 +141,7 @@ test('F18 personal export completes asynchronously and downloads an authenticate
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('No export is ready')).toBeVisible();
   await dialog.getByRole('button', { name: 'Request export' }).click();
-  const download = dialog.getByRole('link', { name: 'Download ZIP' });
+  const download = dialog.getByRole('button', { name: 'Download ZIP' });
   await expect(download).toBeVisible({ timeout: 90_000 });
   await expect(
     dialog.getByText(/expires 15 minutes after completion/),
@@ -194,7 +194,7 @@ test('F18 legal hold blocks document deletion in the browser with the typed prod
   await expect(row.getByText(/ready/i)).toBeVisible({ timeout: 120_000 });
   const documentId = (
     await psql(
-      `SELECT id FROM app.documents WHERE org_id='${orgId}' AND display_name='held-delete.pdf' ORDER BY created_at DESC LIMIT 1`,
+      `SELECT id FROM app.documents WHERE project_id='${matter.id}' ORDER BY created_at DESC LIMIT 1`,
     )
   ).trim();
   expect(documentId).toMatch(/^[0-9a-f-]{36}$/);
