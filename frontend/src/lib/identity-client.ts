@@ -138,6 +138,20 @@ export function buildIdentityClient(
     completeOnboarding: () =>
       call('/identity/onboarding/complete', null, 'POST'),
     security: () => call('/identity/security', contracts.SecurityStateSchema),
+    deleteAccount: () =>
+      call(
+        '/identity/security/deletion',
+        contracts.AccountDeletionRequestResponseSchema,
+        'POST',
+        contracts.AccountDeletionRequestSchema.parse({
+          confirmIrreversible: true,
+        }),
+      ),
+    accountDeletionStatus: () =>
+      call(
+        '/identity/security/deletion',
+        contracts.AccountDeletionStatusResponseSchema,
+      ),
     reauthenticate: (input) =>
       call(
         '/identity/security/reauthenticate',

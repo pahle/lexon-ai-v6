@@ -112,6 +112,13 @@ export const AccountDeletionRequestSchema = z.strictObject({
 export type AccountDeletionRequest = z.infer<
   typeof AccountDeletionRequestSchema
 >;
+export const AccountDeletionRequestResponseSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.literal('queued'),
+});
+export type AccountDeletionRequestResponse = z.infer<
+  typeof AccountDeletionRequestResponseSchema
+>;
 
 export const AccountDeletionStatusResponseSchema = z.strictObject({
   job: OrganizationDeletionJobSchema.nullable(),

@@ -8,6 +8,10 @@ import {
 } from './identity.js';
 import { ErrorResponseSchema } from './error.js';
 import type { Page, Pagination } from './pagination.js';
+import type {
+  AccountDeletionRequestResponse,
+  AccountDeletionStatusResponse,
+} from './lifecycle.js';
 import {
   OrganizationSummarySchema,
   type CreateOrganizationInput,
@@ -136,6 +140,8 @@ export interface IdentityApi {
   updateProfile(input: ProfileInput): Promise<SafeProfile>;
   completeOnboarding(): Promise<void>;
   security(): Promise<SecurityState>;
+  deleteAccount(): Promise<AccountDeletionRequestResponse>;
+  accountDeletionStatus(): Promise<AccountDeletionStatusResponse>;
   reauthenticate(input: ReauthenticateInput): Promise<void>;
   listSessions(): Promise<OwnSessionSummary[]>;
   revokeSession(sessionId: Uuid): Promise<void>;
