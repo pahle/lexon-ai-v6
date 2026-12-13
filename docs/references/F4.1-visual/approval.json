@@ -631,85 +631,85 @@
       "id": "chat-approval",
       "variant": "d",
       "percent": 1.55,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "d-dark",
       "percent": 1.59,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m",
       "percent": 4.96,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m-dark",
       "percent": 5.22,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m",
       "percent": 6.61,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m-dark",
       "percent": 6.86,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m",
       "percent": 5.93,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m-dark",
       "percent": 6.21,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d-dark",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m-dark",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m",
       "percent": 3,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m-dark",
       "percent": 3.14,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
     },
     {
       "id": "chat-approval-approved",
@@ -5491,21 +5491,21 @@
     },
     "settings-account-delete-desktop-dark": {
       "path": "review/settings-account-delete-desktop-dark.png",
-      "sha256": "fb7491555520492d7b49578839d415be728ec4a3d3300847263bff5cba42c4f1",
+      "sha256": "699611fc7330e2c534ca4c304938d78305a1ec1897a6da196106d3c5a3b9027d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-account-delete-desktop-light": {
       "path": "review/settings-account-delete-desktop-light.png",
-      "sha256": "770c20c6c8abfc4a39a699ce1419311cd7f2a9707b3a3e74205531a1ae9e25fc",
+      "sha256": "b16250e4ff8188b0bf5ea4fd3851232c6cbc94574b05c4b74ef369fba2f0c2b4",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-account-delete-mobile-dark": {
       "path": "review/settings-account-delete-mobile-dark.png",
-      "sha256": "a95bd5bcda141a482e7f005232d85b0c051ec648c92e9165156d4f7e267f3d09",
+      "sha256": "eae5de01037f6202c0a2968c09250be73c1b709cd3dc71decde1c2439342ab7a",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -5519,14 +5519,14 @@
     },
     "settings-appearance-desktop-dark": {
       "path": "review/settings-appearance-desktop-dark.png",
-      "sha256": "203f60d327cb250a1601f0ec369b52e06c923ce1efdedb40d3d64da9758ce2d2",
+      "sha256": "5b1fdf75c7c5030bfc6800157f86deff6a9fa06ca1e4f948403d50ef68bc18e2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-appearance-desktop-light": {
       "path": "review/settings-appearance-desktop-light.png",
-      "sha256": "8422347081ee4e2aee36e6e150a20a5808d705153bdd8c4b0d5546db570e692c",
+      "sha256": "07a6d23baa9d309e6f80aa6a76dc9534288df51047a32f1ecd6797397735352d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5547,14 +5547,14 @@
     },
     "settings-audit-export-ready-desktop-dark": {
       "path": "review/settings-audit-export-ready-desktop-dark.png",
-      "sha256": "24e36bb1216968db06c73b347c36c64d5cf15f1d2ec9316c21eadcc71d8bc05b",
+      "sha256": "7acbc911fe435ebd8dd89a379768ffc7483eabe241c9286d6e50cbc6e0aaef9f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-audit-export-ready-desktop-light": {
       "path": "review/settings-audit-export-ready-desktop-light.png",
-      "sha256": "5c15261ef749c38261cf23faee68cae27b36c10c82ad3bce0acd57b337f12cee",
+      "sha256": "241d89ac56dea04ab946d3a1a57bbf0bb20be956ae481d5019fd78c84147ca84",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5575,14 +5575,14 @@
     },
     "settings-features-desktop-dark": {
       "path": "review/settings-features-desktop-dark.png",
-      "sha256": "a71aca097b626d7ccceb9133dccd351e99e0577b90966ba4d48ec354f79a71e1",
+      "sha256": "a3f9548c3d5ca36181ded6db3446a5b6fe5accff74ed0ea9bb814518ab98e7fc",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-features-desktop-light": {
       "path": "review/settings-features-desktop-light.png",
-      "sha256": "598084dd3ac747310e464ed8e0fc542d53aa118acd005b11fd588b56074b1b66",
+      "sha256": "97adf8e46ca581aedd11418fd9e0f7572bfc1e72c15e9eb702164e81a2bd802f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5603,14 +5603,14 @@
     },
     "settings-features-off-desktop-dark": {
       "path": "review/settings-features-off-desktop-dark.png",
-      "sha256": "19ffe233fc6dcaa4f54f86b4e3ac61946ed3d9067fdf625778c3e8b5b39bbdc0",
+      "sha256": "173482d6faa6321f62777c0984a5ec92616ee50e2bae944f96be22304d3f8e4f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-features-off-desktop-light": {
       "path": "review/settings-features-off-desktop-light.png",
-      "sha256": "51267c7ea8333030166dba5d079907ae5dd29da574e7f3191d8bf03dd76fc6a9",
+      "sha256": "c5dd3e3bdf3e4562f47921bbb5415062d50f27ed84d05ee7361b26cf0d97af60",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5631,14 +5631,14 @@
     },
     "settings-general-desktop-dark": {
       "path": "review/settings-general-desktop-dark.png",
-      "sha256": "dcfa28840c488e253d66076c0324397f45a7ab0330c2cac754f60340a03dd039",
+      "sha256": "255f99a428fc9874c754d3f2abcd7d303d3c9b9f4daf1db79be07fb0a81f663f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-general-desktop-light": {
       "path": "review/settings-general-desktop-light.png",
-      "sha256": "5b342e00dfeacc3e6ffe725523e8e7f2fa8cbfe2ce1e25e29ddbaf9d3910c020",
+      "sha256": "e99ca1e0915e7879298e140696ad23f4be7af21f4f542569d0cf2f84c6c7dda3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5659,14 +5659,14 @@
     },
     "settings-invitations-desktop-dark": {
       "path": "review/settings-invitations-desktop-dark.png",
-      "sha256": "bb4bf0c5c4554f02ba0bd2c21e9e142c6016ad8f3376c2191200acf8d8544045",
+      "sha256": "d2b225d194276be2370d1dd0fb8eb7a25fe8502439c000f9bd439d4a951b2ab3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-invitations-desktop-light": {
       "path": "review/settings-invitations-desktop-light.png",
-      "sha256": "3173b96335e29399840feb19da968fecf1166903235198aca6870cb7912b9672",
+      "sha256": "5b5e212caa0e8cd63808f3e5cb12049ab9f5f53206adb81189ae1791e8fc57c1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5687,14 +5687,14 @@
     },
     "settings-matters-desktop-dark": {
       "path": "review/settings-matters-desktop-dark.png",
-      "sha256": "fc4410390adcca57e72f866dfcdccf00de17f727a36e3fccd8c47dea125dc40f",
+      "sha256": "b68c2adde13f81896fae1615eeedccb58270ab7f901418e194dbc145a2d5d740",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-matters-desktop-light": {
       "path": "review/settings-matters-desktop-light.png",
-      "sha256": "66ae4206a95503b1b556eb5155748196b1ed21791dae99040496fc04e4245417",
+      "sha256": "8ae451097aa23dae1036ffd420fdf0bb6ccac1384515d010fb07b00ef4a00d9f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5708,21 +5708,21 @@
     },
     "settings-matters-mobile-light": {
       "path": "review/settings-matters-mobile-light.png",
-      "sha256": "90ffd87b81b7d116a8d643640771d421ecc33a69a2c421fc168508841aebe718",
+      "sha256": "49d1e440c8a3f67f6272a2ac926776df99e59570b246542fab77ef924598edd5",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-matters-restrict-desktop-dark": {
       "path": "review/settings-matters-restrict-desktop-dark.png",
-      "sha256": "01358ee80fd7f46660710dea657b9947a400d81fe7ed1f8c0b8f131e7bbc6701",
+      "sha256": "212fd5e5ce249f3041fd8c7713b32e9419865ac11b84912b5229a0ed597425a1",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-matters-restrict-desktop-light": {
       "path": "review/settings-matters-restrict-desktop-light.png",
-      "sha256": "002fe7054b6c52ae05a71f197216038445557a33d9aeb0984fc454a00d588a71",
+      "sha256": "af17bd6e2eb15960494f9cd90a28886b361206bcd401bf09edb51bff3dd5ba0a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5743,35 +5743,35 @@
     },
     "settings-members-desktop-dark": {
       "path": "review/settings-members-desktop-dark.png",
-      "sha256": "34495e6d4f952f59b619d1b27d475f332675c6feda8a182efef69f7a3976d8d4",
+      "sha256": "6ed9add716ee2b86a495a61491e76790b6263e6fc02d8bab4fcc5fe73f998186",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-desktop-light": {
       "path": "review/settings-members-desktop-light.png",
-      "sha256": "d985c3dcb6f42fce5d31cf66e1afbc00f16cc0ccb42a2b62f0135773e1bf3b71",
+      "sha256": "f84913c0b4c0db0bd52bc5a8d3000f947754f16507a0c5998a4a2edadfc74377",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-load-failed-desktop-dark": {
       "path": "review/settings-members-load-failed-desktop-dark.png",
-      "sha256": "d3192476b53dd893bde1bd3397de173abdaeefea5fb1a3aa14f3877191fe0116",
+      "sha256": "52157a975fd3a7c9ac663eb160e9b487910ad1a271c5173ece0472dda49ba114",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-load-failed-desktop-light": {
       "path": "review/settings-members-load-failed-desktop-light.png",
-      "sha256": "3179bb871b3af0276b9a5c2f0425ae1b87f2c8f48d53e8f7c51a4bd3be2585c3",
+      "sha256": "3b66fac2cc72700e821c69f00b3294ef413e8dc839dbd0a707694cffcc2ce380",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-members-load-failed-mobile-dark": {
       "path": "review/settings-members-load-failed-mobile-dark.png",
-      "sha256": "6b97d162bf6612fce32305a23f199529ef811c87d1001fc35f8b75339372ff9f",
+      "sha256": "6d0beb01e0f1972bfa9926c401937c8e1f11c2f8632fc08d0afd0b12d1ac49a1",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -5799,14 +5799,14 @@
     },
     "settings-memory-add-desktop-dark": {
       "path": "review/settings-memory-add-desktop-dark.png",
-      "sha256": "bd415990b902d656cbb157e4fb32e8e9b0f8c139ee1edda90614cc3eb1f5d655",
+      "sha256": "6c14e5dfdda83fce9354d457fc1cec5ef33e87192a690732e4ea0b4f1fdf9cdb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-add-desktop-light": {
       "path": "review/settings-memory-add-desktop-light.png",
-      "sha256": "3b01a31032a02c1f2d3eaed7837bbf491824e770b5ffd4a249dfd720803ee62a",
+      "sha256": "3546ae80857b2fe67c4ecee0516fb4865345f733b198482befc91286eb93a0ec",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5827,42 +5827,42 @@
     },
     "settings-memory-clear-confirm-desktop-dark": {
       "path": "review/settings-memory-clear-confirm-desktop-dark.png",
-      "sha256": "c95d09ffd3115a244893f38c29a94cc94c23d46aa749752f1ef199163867b841",
+      "sha256": "84bad4d2d27b0046d822e8ce08f52a9b4c0216ca3b31f6d1fd3b5ba87216751d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-clear-confirm-desktop-light": {
       "path": "review/settings-memory-clear-confirm-desktop-light.png",
-      "sha256": "5c7d03dcaaa8baf498989314c8e512d13a9d899bfb3deee08353b0c673db782e",
+      "sha256": "b4afdf414efcb728f949281fd3875eb470ada85c4188e8041b38491a405944fa",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-clear-confirm-mobile-dark": {
       "path": "review/settings-memory-clear-confirm-mobile-dark.png",
-      "sha256": "474852ca32d664915d90bef6461083c9ae715b83a38a84543a820d9f84d8b9d4",
+      "sha256": "d85070ec622d08ee622f0c7c6b00d3c287266282378e52308eaab0cdb8fbd2c1",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-memory-clear-confirm-mobile-light": {
       "path": "review/settings-memory-clear-confirm-mobile-light.png",
-      "sha256": "858fa5728fb318a91eec509642ad9ba7d16fb1b77238674e66b8fd974c8a591d",
+      "sha256": "b2ba30500b8dfd6a46d19582bb9d4761175c4710f8a4dc8ba75facd4cf470bc5",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-memory-disabled-desktop-dark": {
       "path": "review/settings-memory-disabled-desktop-dark.png",
-      "sha256": "e941f6cb8f11780f77a4cc1b1f01633feeca87d5a2f2483d23d69eae7bb7c997",
+      "sha256": "b7958683e2ab1d0d4a5f95e93b0f95b8124d032fb3246c654c849c374727011b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-disabled-desktop-light": {
       "path": "review/settings-memory-disabled-desktop-light.png",
-      "sha256": "e34be07016229143348af487730a8c024677dbb1a2df8f7f97a28f652976e660",
+      "sha256": "724da8d22803faca66b07d868362937e336727d8991c1e026efbaf6a7be18694",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5883,14 +5883,14 @@
     },
     "settings-memory-edit-desktop-dark": {
       "path": "review/settings-memory-edit-desktop-dark.png",
-      "sha256": "bc25f57cc50041aff70de985d14d17f4ce1a556db22849bd90d0ef01a5e4bc33",
+      "sha256": "7832236ce4a5981d10afa3cf2a08261a21f297c46a4f941e09ea94ccc9dbeaef",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-edit-desktop-light": {
       "path": "review/settings-memory-edit-desktop-light.png",
-      "sha256": "64f19ab79f39cc6d662fc390ed04a020d6338e19849cafa9bdc110830afad9cc",
+      "sha256": "e0dcf2b14b175144ed5f1dce212f7a5220e07434ec2ffd0c4fa748d8b68b32e2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5911,14 +5911,14 @@
     },
     "settings-memory-empty-desktop-dark": {
       "path": "review/settings-memory-empty-desktop-dark.png",
-      "sha256": "568ad022d557bf865f65b48e9d4d436adf02ffa66b07922f2f7116e25798f13d",
+      "sha256": "925b30dcfe42777398c8b95697dd6244c4beca30f3465c9b5d10497098d74b60",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-empty-desktop-light": {
       "path": "review/settings-memory-empty-desktop-light.png",
-      "sha256": "b385bc6889c924896d86120862060c5c9b131d5c963c2787dbde1a6cb14bf468",
+      "sha256": "42e4aa63088780094f09b1936a38e90780fb77b55f4dd2f68928148cc90edb9b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5932,21 +5932,21 @@
     },
     "settings-memory-empty-mobile-light": {
       "path": "review/settings-memory-empty-mobile-light.png",
-      "sha256": "610349d3541b4a4182cdd331f27ce4d7629957a6e458da3f757b8bbaed63478b",
+      "sha256": "e05781b5013b4eea54d2c6ae57d389d2f9f2186be494d697e34f94ebb458ee95",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-memory-populated-desktop-dark": {
       "path": "review/settings-memory-populated-desktop-dark.png",
-      "sha256": "dc2422022ccdf483acef68779ea9d1a592c7b9c97457dde74942ef6f48ca0912",
+      "sha256": "247b9c173f33097a362f5e78f2393c27d61fc4343b2e8e826be20b82447bb56d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-memory-populated-desktop-light": {
       "path": "review/settings-memory-populated-desktop-light.png",
-      "sha256": "6a14811df0c3835ca292bcf3dce79ebf7753a08a440a084be79221367994ec3e",
+      "sha256": "c3a425bc695e812b4c1cd9d905bc066b1b9dbf46859c6a81e302f535e3923f5c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -5967,28 +5967,28 @@
     },
     "settings-my-activity-desktop-dark": {
       "path": "review/settings-my-activity-desktop-dark.png",
-      "sha256": "dc3d944b5d8d987bc02fe57b233b747e4d26ee807742c91d86db28ce76d73ff0",
+      "sha256": "1313c0a3f219766328f9b8afec75cb43339f7f1ee64df7e66884d455ef6dd8d4",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-desktop-light": {
       "path": "review/settings-my-activity-desktop-light.png",
-      "sha256": "366c88450fa80ab1b08f0824c576895de9396de78b7837bd6579b5ea5a79132c",
+      "sha256": "6ed42ddc508d7226af4eefac6c1fde280dab77ad9330dcd449bdddfd0e5839db",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-empty-desktop-dark": {
       "path": "review/settings-my-activity-empty-desktop-dark.png",
-      "sha256": "48ed2a8300604405c3f079f85aad6c036f8f05c2dbeb57591c399603d453007c",
+      "sha256": "de747ec3ba4248d229240e4b6c3a9b9158e50206696694cfd8a4af8e36616d81",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-empty-desktop-light": {
       "path": "review/settings-my-activity-empty-desktop-light.png",
-      "sha256": "7f33148441824ecca20c8769784b2ed6c9ed7dcdd8ed2a422a315f6dea54a928",
+      "sha256": "fa8f5b8f4b31b8d4680ece98d0fa7701a6ae276a610bb73544952104768f9c40",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6009,21 +6009,21 @@
     },
     "settings-my-activity-error-desktop-dark": {
       "path": "review/settings-my-activity-error-desktop-dark.png",
-      "sha256": "0d27dc4b280bdae0be28abb3306808fbc1035e0607659cf0ed82bbc86b491836",
+      "sha256": "622b2379f6eb520d780b9cca8f22377af2f2f54229153734b4ff595413dc517d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-error-desktop-light": {
       "path": "review/settings-my-activity-error-desktop-light.png",
-      "sha256": "1a1ca73645863cb76c5ec63a761bb3aaffca38a144d45ccbfd614d61ad818c13",
+      "sha256": "80f9fa5ddb9f391ba99f165205eee1a5cd86613d2edb246f0f034afd256a9859",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-error-mobile-dark": {
       "path": "review/settings-my-activity-error-mobile-dark.png",
-      "sha256": "052ad6a7e38b2a74dec0e481bf8160ca01558c3a152ad83e7b61ee45b1015b8b",
+      "sha256": "3a1b911dbd9db883c10b76296486825cab5bc81817113b8633679bce2439af6b",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -6037,14 +6037,14 @@
     },
     "settings-my-activity-export-desktop-dark": {
       "path": "review/settings-my-activity-export-desktop-dark.png",
-      "sha256": "ff55f2dcbe5ca91ae30991fe580c44ea227ed3e8b5773ffd1d19c10644e7422e",
+      "sha256": "161e155fea682866a474307ce212bbbee7e8985654493bdb8181e738a9699946",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-export-desktop-light": {
       "path": "review/settings-my-activity-export-desktop-light.png",
-      "sha256": "60ab61c15b954bc6724dd6be82df456fa5e74ec33b115208593971aa25e7ec11",
+      "sha256": "3c3389cc41630cc63dee7b4c8f0e8179de79256746b6a98391757a01a9b77c61",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6065,14 +6065,14 @@
     },
     "settings-my-activity-loading-desktop-dark": {
       "path": "review/settings-my-activity-loading-desktop-dark.png",
-      "sha256": "abf66b8b9e9a2d25a06eb9f81fdcb40bfa674b0399da84303605e54eab4bfe06",
+      "sha256": "4fb0e0a7c2434e4897d26266da1f56bb6443588311c7ee6965b6cf03b7166db9",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-my-activity-loading-desktop-light": {
       "path": "review/settings-my-activity-loading-desktop-light.png",
-      "sha256": "73edd3f87948c316eb1aaa592ee280a9309ca6065e5b94d3e84c7952193f2437",
+      "sha256": "7ffeaa3c8e8627d5239d412e43d533bd99f362c8efacd962ee27499240786e16",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6107,56 +6107,56 @@
     },
     "settings-org-audit-actor-desktop-dark": {
       "path": "review/settings-org-audit-actor-desktop-dark.png",
-      "sha256": "3a53ee975ffb078a8cae4b141d8d4e4d59d2348d1eef02c7634cb58513ac5fc6",
+      "sha256": "49180e4e29ec650a85159605c8a4aeeb72f4734f06fc29958541702659920794",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-actor-desktop-light": {
       "path": "review/settings-org-audit-actor-desktop-light.png",
-      "sha256": "8974d658affcf6d18a75dff104677809936e708221387bcda9ae9baabc353834",
+      "sha256": "13184f7b0144eb817eb391ea60bec8717e778481c4c8d301df11d2ed13ed8b15",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-actor-mobile-dark": {
       "path": "review/settings-org-audit-actor-mobile-dark.png",
-      "sha256": "cba53ced86ba5ab42769a40753a58f69f5fd8b68056e27308a91d9afc430bcf3",
+      "sha256": "415f5591988383bf209101c79a6764eb1017d099eb37e93664fac21599bb4c37",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-actor-mobile-light": {
       "path": "review/settings-org-audit-actor-mobile-light.png",
-      "sha256": "488d4b0ea705c6127d3045f3ea44b4c3e3ae9cdc21ded733a1150f591de3062a",
+      "sha256": "3032e962bb8c2df05a48cbdc9caae6764d0ed9c38acada78b7af46594f3cf60f",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-desktop-dark": {
       "path": "review/settings-org-audit-desktop-dark.png",
-      "sha256": "c7bca4737f3937c69fb38bed0d38ccab13c5b1422d4317046f5b953b0202c51c",
+      "sha256": "7acbc911fe435ebd8dd89a379768ffc7483eabe241c9286d6e50cbc6e0aaef9f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-desktop-light": {
       "path": "review/settings-org-audit-desktop-light.png",
-      "sha256": "5c15261ef749c38261cf23faee68cae27b36c10c82ad3bce0acd57b337f12cee",
+      "sha256": "241d89ac56dea04ab946d3a1a57bbf0bb20be956ae481d5019fd78c84147ca84",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-empty-desktop-dark": {
       "path": "review/settings-org-audit-empty-desktop-dark.png",
-      "sha256": "00210ef91b341d7b8f3b172802c13ae5946cc508184c2ec7ec267989f86eeb65",
+      "sha256": "f2917c3667e8000de198d5ad2d6c5631326fad3f26c7d1bc8f8ef2e04cfb2792",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-empty-desktop-light": {
       "path": "review/settings-org-audit-empty-desktop-light.png",
-      "sha256": "02767c4c42cd35791f3342721f8be64494eabc42f80b0751adb7e671f111f0cc",
+      "sha256": "fa6b27773e049eac6886da54a414b9fc6d62f972bfc9281ed35436cea28ab57c",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6177,14 +6177,14 @@
     },
     "settings-org-audit-error-desktop-dark": {
       "path": "review/settings-org-audit-error-desktop-dark.png",
-      "sha256": "81dfa3037a596815d6e88d62aaad1dbae59dbc35ac64d4e54b09b9c5aa9fea64",
+      "sha256": "ae7a958fb92d54a4e22267de238e74867b923d64344b8acd6a6b9ee402641fa8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-error-desktop-light": {
       "path": "review/settings-org-audit-error-desktop-light.png",
-      "sha256": "70440e6687a0170ddc8791aa8e2051a531b0d8c83f284363d9db0bd626be172e",
+      "sha256": "5d45aa42bd910a319291a0b2056d477f2048b2cf172c858593aec9a7be0dcad8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6205,14 +6205,14 @@
     },
     "settings-org-audit-loading-desktop-dark": {
       "path": "review/settings-org-audit-loading-desktop-dark.png",
-      "sha256": "54c0de0987848d5bbda370e974613c7f740e80adbdf8d25e01a6aa7706905841",
+      "sha256": "03c1a6eb63ed4424c9928604e3f6eab13f232fd521c00e1fcd5ca175219c7295",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-audit-loading-desktop-light": {
       "path": "review/settings-org-audit-loading-desktop-light.png",
-      "sha256": "a2c63c2fb614cca8930b9ebb15449ae08f560395a81eef1548aff769e3b507a6",
+      "sha256": "dcba5e4c41c6d6599d2af788615288142acab21ecf730d379d824b14fc8f4a42",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6247,28 +6247,28 @@
     },
     "settings-org-delete-desktop-dark": {
       "path": "review/settings-org-delete-desktop-dark.png",
-      "sha256": "488f3ff39cb45854a593ab575e1a626ecd832bd0ef43c65d9c15db1c11f7c49e",
+      "sha256": "c953dd1071d24f9cfdd35f1798dca6f2944a6f30f6111de9a7bc96c895a65e7b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-delete-desktop-light": {
       "path": "review/settings-org-delete-desktop-light.png",
-      "sha256": "68071c53afa8c848c0291ccb9d12d96a81e724010060d20142d62033d74dcd7b",
+      "sha256": "9b12463f6d5cd755843d2bbe0ba542db40ff1f13990bd9e9be583d48eb2fb248",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-delete-error-desktop-dark": {
       "path": "review/settings-org-delete-error-desktop-dark.png",
-      "sha256": "aa3094a4692af7b41f2bc4577bc27790e9d6449cced7089ff9fff70fad8a7b1a",
+      "sha256": "a25372552a2752c0baf36a262eec9a37c5aca839108a40c49f93b53733f90d39",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-delete-error-desktop-light": {
       "path": "review/settings-org-delete-error-desktop-light.png",
-      "sha256": "7d43d420ffa34652f56378f27db3d813a95c6827072fef255d3c6eb79a9a41aa",
+      "sha256": "ac11435fe6dba785ed5aa2aed08fb4058178b6b6c08a29e425fabf2697727e79",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6303,14 +6303,14 @@
     },
     "settings-org-delete-running-desktop-dark": {
       "path": "review/settings-org-delete-running-desktop-dark.png",
-      "sha256": "3ad2ffc97f01e1d838660d839ea2a59541610eabd89b0664a033efef9b2bce4f",
+      "sha256": "cf390fb662b24311a70d77d67bd0000bb7b6c8da6fa4bd2daeb33a76316e3e1a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-org-delete-running-desktop-light": {
       "path": "review/settings-org-delete-running-desktop-light.png",
-      "sha256": "5cc0175ad5b108d7b6045d8363cc4b75d230fcfe6e45df867ba0556f962a5365",
+      "sha256": "117adbbb04ab114cd288474c4de08c840b36dcff1c055c28b55628e702705caa",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6331,28 +6331,28 @@
     },
     "settings-personal-export-desktop-dark": {
       "path": "review/settings-personal-export-desktop-dark.png",
-      "sha256": "87e88bcf27f62d16901926d4af991f679bef02a0ad02a7bd889a4c8f9a96f734",
+      "sha256": "5c229cbb94fb8f5d412641b23573b10226c73fc4b9e76dd49a93b5922cecd817",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-desktop-light": {
       "path": "review/settings-personal-export-desktop-light.png",
-      "sha256": "6e94dda4dacf8f192864180ffcb23d99132f02135763d4574a24dcb8f223e47c",
+      "sha256": "f9a3abc51971f1bb652ab88859758b1514f3697914f7b892aea0a7824136a1d3",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-error-desktop-dark": {
       "path": "review/settings-personal-export-error-desktop-dark.png",
-      "sha256": "38bd6acc35467877508d6ca8547d8cf5b390be7700f220fb898c6cd3600af821",
+      "sha256": "b980baf429187ab9708f99f0dfbb865a26ab939458fc6eb10d3ec7175d20e719",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-error-desktop-light": {
       "path": "review/settings-personal-export-error-desktop-light.png",
-      "sha256": "0e545193419d5ee94c9298a46d8d1a4b9ff9ca4ced3c1b9afb9fe27bc2af86ac",
+      "sha256": "e5cfc8400dbb780661792a03aa9df326d0f3690093f5e51ed931493270269963",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6373,14 +6373,14 @@
     },
     "settings-personal-export-expired-desktop-dark": {
       "path": "review/settings-personal-export-expired-desktop-dark.png",
-      "sha256": "872f0e420ef0dee3fcd48ec1b6b25e4b854677aa094e17ad78c30ba841f67566",
+      "sha256": "e14d6e13e9b8fff9b566666266e7724432fbb67cf8f843a7cee2731a63b7c153",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-expired-desktop-light": {
       "path": "review/settings-personal-export-expired-desktop-light.png",
-      "sha256": "27cfac9a9b915d88cdc4382be758ae036cc4c7ea33cc8d25ef5b43fd91d556b5",
+      "sha256": "3bb640536a5a7941305f66e865dd5df3c4bd38dc10223b225885847451fdd4e6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6401,14 +6401,14 @@
     },
     "settings-personal-export-loading-desktop-dark": {
       "path": "review/settings-personal-export-loading-desktop-dark.png",
-      "sha256": "323263d617c6367d6ac8195a902eb0d58612dcbfc82fc37c4c521ab9b115025a",
+      "sha256": "f49d528c2b2da6d88e70530b9f1a3265aa08ffc69aa415eb20ef22bbd5939f19",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-loading-desktop-light": {
       "path": "review/settings-personal-export-loading-desktop-light.png",
-      "sha256": "729fc22c958fb28157be42e4e14d27a4319200241d8132322a01ed6fff601f1a",
+      "sha256": "5cd7e70da398ba3ef13733ce06abcbbb559a39c6b8d2eafab843babf0ce4679d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6443,14 +6443,14 @@
     },
     "settings-personal-export-ready-desktop-dark": {
       "path": "review/settings-personal-export-ready-desktop-dark.png",
-      "sha256": "32866b7088bec1331ef3f32d4a21188fd209e00d304cd36962fcd1133916ac36",
+      "sha256": "891437e93c27139e704f558b50511687dfdb81626e5622f42bc756dcb75f55e7",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-personal-export-ready-desktop-light": {
       "path": "review/settings-personal-export-ready-desktop-light.png",
-      "sha256": "4c35f109ab888576fbc2b1a792584ab781d92da458b5a53b45a663328967948a",
+      "sha256": "0a1500c31c30aaa575d9c7403af10e3cc9ca19f420a3060ca7297ae54b92ae0d",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6471,14 +6471,14 @@
     },
     "settings-profile-desktop-dark": {
       "path": "review/settings-profile-desktop-dark.png",
-      "sha256": "121e907636facc9c45c3ad18f60d84939c0c012853c7d42251867de1e2c00d89",
+      "sha256": "e55769a52459777e678485b38e2f1c9ec6ab41011a9024db873596595695c438",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-profile-desktop-light": {
       "path": "review/settings-profile-desktop-light.png",
-      "sha256": "66fef8aed2a6dd9e966c40256625c3fa83ccffc55866d3554da0951123aa28f5",
+      "sha256": "75ab833a66f100698cbcd8617dcb1e128911bf9f21875c262006f223a84bac35",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6499,14 +6499,14 @@
     },
     "settings-profile-save-failed-desktop-dark": {
       "path": "review/settings-profile-save-failed-desktop-dark.png",
-      "sha256": "6db929ae5e5411a3f999c0aa19ba576171825edaafa735f3dd49991a06d44a31",
+      "sha256": "a04b93ccc948a18df246933f693865194cfc0efced31cb35632f00ee85ad1c92",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-profile-save-failed-desktop-light": {
       "path": "review/settings-profile-save-failed-desktop-light.png",
-      "sha256": "e38e2e18fc33e0f84d5b9c3dd30884ba3c87111e258f12311839f039066bde1b",
+      "sha256": "66f24bbc0a5b729b8a9b6de1a428044b7857fac549b0e8c0d49e6cd7e13807a8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6527,14 +6527,14 @@
     },
     "settings-retention-admin-desktop-dark": {
       "path": "review/settings-retention-admin-desktop-dark.png",
-      "sha256": "ab7b75663d51668d1a5dfccb02c4a3ef4dace6c5f80d600d0c96060bb4c3e118",
+      "sha256": "877d16e2764943c5484b76840c2a8dadaade78a68fcdb2d50004282a3b5cbf76",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-admin-desktop-light": {
       "path": "review/settings-retention-admin-desktop-light.png",
-      "sha256": "4c7b4c6acb9f37d057e721593fac097912755fdfe997d8b0b857c38be6408cf4",
+      "sha256": "e05ed27e78740f615e6ebded1010cfa315c00ef6a9814edfc0c99cdc454c3203",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6548,21 +6548,21 @@
     },
     "settings-retention-admin-mobile-light": {
       "path": "review/settings-retention-admin-mobile-light.png",
-      "sha256": "0d4af7bf2ad9ac6960da67a2445fe992c414ef9101f55fd5b9206933dc1e1e4e",
+      "sha256": "380414bd1306abef685c78447fb5e846117219c6be938336852d06c234a1fb4f",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-retention-error-desktop-dark": {
       "path": "review/settings-retention-error-desktop-dark.png",
-      "sha256": "1feee4a6514b3b955051e580429a9d60f74ce7358de362c93ba7b34df1b71880",
+      "sha256": "5844345c0bc67101b5d6defc6d6d671c4a9c8489a14a9ee1126dd40caa55be51",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-error-desktop-light": {
       "path": "review/settings-retention-error-desktop-light.png",
-      "sha256": "fa50b29975fd3a27d2f7f8f18a3d7b3bc808e0a3e11679764358764a7672ec50",
+      "sha256": "d675c8db7d7a4b67cd573060b5ff836c4e337160d5464049b57bab213261a793",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6583,49 +6583,49 @@
     },
     "settings-retention-execution-error-desktop-dark": {
       "path": "review/settings-retention-execution-error-desktop-dark.png",
-      "sha256": "90d72d663ccdfec282c745ac28eb2960f54d37d143ef8ffc4b39f2c1485d94f7",
+      "sha256": "4669500648f37570532366f9e116456615e78e8bd4ac22f2428b5d5be24f505f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-execution-error-desktop-light": {
       "path": "review/settings-retention-execution-error-desktop-light.png",
-      "sha256": "94c0d587e5deffca722a9b9238c66cc561a8d4c5f091128fa37b859f4f39bc6b",
+      "sha256": "f65a90ee25388369b0b518348b39dd107aa66313306013fc32dbbb43f3e6af37",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-execution-error-mobile-dark": {
       "path": "review/settings-retention-execution-error-mobile-dark.png",
-      "sha256": "6f093288bd831a4f657343f0999e1349272b7253727c68ccf4f9bc231779dd63",
+      "sha256": "2ec9de308310584805d7439c23f2e89f1c948f803f96411b4a28417e5303f1f5",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-retention-execution-error-mobile-light": {
       "path": "review/settings-retention-execution-error-mobile-light.png",
-      "sha256": "be16cda96ad2cc94503c8db2ec864f2b9f87e90163d6e9bf86423410c954b23c",
+      "sha256": "ed3ae4f80e3b518736144d8605eee2e63ca21980936b10587a2ad59bd6923a11",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "settings-retention-held-desktop-dark": {
       "path": "review/settings-retention-held-desktop-dark.png",
-      "sha256": "8b451c63417ab917d7d25a863b1a038dc7168adcdc33892504abc1d09d32a41f",
+      "sha256": "69eba9c5142c5d0f8733e74436ad8983934e2c4c3bd594ed7ed7f136a481b136",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-held-desktop-light": {
       "path": "review/settings-retention-held-desktop-light.png",
-      "sha256": "208152fd7f135d9588b5fb892fba4735288f57abeb6ff9acfc2249c82ce7973a",
+      "sha256": "58cd2a15d88f70ad56751012dda06600e3f061d2ac4ef6a5d3ff8763f8181ac0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-held-mobile-dark": {
       "path": "review/settings-retention-held-mobile-dark.png",
-      "sha256": "f441c9405fb0bfd48b95d55efd052f14bbe2f42839246694493439a2d56347d4",
+      "sha256": "94127cb5951a4fb82cba7f27c1b8cc5e0ffd48e5e392146b636c16f6fc6bae09",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -6639,14 +6639,14 @@
     },
     "settings-retention-loading-desktop-dark": {
       "path": "review/settings-retention-loading-desktop-dark.png",
-      "sha256": "425428e04898028a8543d9dc16757f001708b7147776804b001c5334b3234a16",
+      "sha256": "8f511dd46c9e3767ec6d1cd20958f7be958ca4e86e564680f675a7e7ef8f1fd2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-loading-desktop-light": {
       "path": "review/settings-retention-loading-desktop-light.png",
-      "sha256": "16137ee95bf123c01856167a76a21180af5c7979479bada828fc424a828eefc3",
+      "sha256": "a3babfc02613e9cb327715f35b8262e7e86173e5c756611ea09374619ad94d2b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6667,14 +6667,14 @@
     },
     "settings-retention-member-desktop-dark": {
       "path": "review/settings-retention-member-desktop-dark.png",
-      "sha256": "771f25409a2265d3428018b135f299ad95efe7d98ee7302e49fb6076d2ba1c20",
+      "sha256": "aa9615446011aea69aa374727d14ad44d4b4c4315dab41ce7f7be0119030db6b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-member-desktop-light": {
       "path": "review/settings-retention-member-desktop-light.png",
-      "sha256": "6f919a70c8dd609c555099de53820c4602a5f9dfdfcff46bd92881e57b734fea",
+      "sha256": "cd26ec97d3ba19498a64d89f0bfa8eaef7c6093b12da3ea3a892c5db0fc1cec8",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6695,14 +6695,14 @@
     },
     "settings-retention-unlimited-desktop-dark": {
       "path": "review/settings-retention-unlimited-desktop-dark.png",
-      "sha256": "e59bd0d779838bd5a785595e06b217e2010eee58727f147cc545c0c864e363c2",
+      "sha256": "f883dca4af8f58607ea5cc4b9edb8cb537e4fcfe7c0b5138fabb0a318706b5e6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-unlimited-desktop-light": {
       "path": "review/settings-retention-unlimited-desktop-light.png",
-      "sha256": "5646527f6d5c4842000de03646979b6d22e64a073b420e9e9cdfa1f8c5c53978",
+      "sha256": "d77a6ec9e68d4c41f70b20e82c597cb3ff1490d1c0aec016ed23772bc3750431",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6723,21 +6723,21 @@
     },
     "settings-retention-warning-desktop-dark": {
       "path": "review/settings-retention-warning-desktop-dark.png",
-      "sha256": "b0ca269999c9ccff6f7e4853f6ce9cc14dd53dee60c15034f8e8a497a239bac1",
+      "sha256": "be143b2cb1dc7c6e8138d8b2c9d86cafbffe00dccd5c23d89c95a81b880f0f98",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-warning-desktop-light": {
       "path": "review/settings-retention-warning-desktop-light.png",
-      "sha256": "e10d07532d513b9804840f9b6af692ffbc7246040025b474f066b0b4d7573fd4",
+      "sha256": "b24e89b3bec59a4b630372abfb35b91c445501d969c2c8bf5c457784f99d1fd6",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-retention-warning-mobile-dark": {
       "path": "review/settings-retention-warning-mobile-dark.png",
-      "sha256": "9e8ca954b93dc8004b2bc1193a8feafebc0b823aa90a68573d2f38c45778d907",
+      "sha256": "a30bceb525d3c03acfcc86e55133efd34b591678e01632a61975b7b561ec9289",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -6751,14 +6751,14 @@
     },
     "settings-security-desktop-dark": {
       "path": "review/settings-security-desktop-dark.png",
-      "sha256": "452a5620317ae2e45480c429f09167d2546eb2c7c75eae42bda71813a71da78e",
+      "sha256": "3ff5e3f9c71db4d76164ffb6f1213ed588d57a4ba5f70201458f9697fba3590f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-security-desktop-light": {
       "path": "review/settings-security-desktop-light.png",
-      "sha256": "9c1f02e34649bf06f3da396274874d6a665e16d3805498b816cd85ac66adfd5f",
+      "sha256": "87553efc92ea59ff1bece68c5e0e343a23ca92629c43ab27ed9993826bceebcc",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6779,14 +6779,14 @@
     },
     "settings-usage-admin-desktop-dark": {
       "path": "review/settings-usage-admin-desktop-dark.png",
-      "sha256": "013f40651cf0c14b68ff064adacaf919c5d12216de70edee634c36042687a2ee",
+      "sha256": "5950f8323947ef3ce3c527c6e8671b7fab193e5d860dbf50c5685635f84ee868",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-admin-desktop-light": {
       "path": "review/settings-usage-admin-desktop-light.png",
-      "sha256": "3f6ea7f267346ebeaf2cedbf84a1cc73b6eb8e31f87caea64869d142f4f22cf2",
+      "sha256": "93231ee12917954c1e954a2c3d38bef6159bfa426cbc4bd80fd0dc9ee9e99701",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6807,14 +6807,14 @@
     },
     "settings-usage-error-desktop-dark": {
       "path": "review/settings-usage-error-desktop-dark.png",
-      "sha256": "bacd7f34fdcd9b95e269e39f06eb3bb490e8c91cef8a1003862ebd6132622ec1",
+      "sha256": "c8bc19d6ebfbeb8b96af9dead49d86c59ee9e710f5d3b50a27b4ce6ae750e151",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-error-desktop-light": {
       "path": "review/settings-usage-error-desktop-light.png",
-      "sha256": "0cb8ff25d4222f7c89f6164cdea36fc07c081864d19f6f6e5dd2356a45fae5b3",
+      "sha256": "d117301ec9d45921ab2233e2d39a8ce83c1138f33e153484ad572141fc307f35",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6835,14 +6835,14 @@
     },
     "settings-usage-exceeded-desktop-dark": {
       "path": "review/settings-usage-exceeded-desktop-dark.png",
-      "sha256": "03993d71362fdfe41886fc0878952b0235242c392d34d655ede168cb429c5e56",
+      "sha256": "9601f1306ea53bb554ec9752e687e19346723a04d99af3c00e695c66b40076ad",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-exceeded-desktop-light": {
       "path": "review/settings-usage-exceeded-desktop-light.png",
-      "sha256": "6b45a51cc2f5528bc79746a494a28ae5720b67d061600ca8b6f6600a557e71d3",
+      "sha256": "a8a1386d7674d7377c43617c64836b94f674639bcad60865034168b55cc87f1f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6863,14 +6863,14 @@
     },
     "settings-usage-loading-desktop-dark": {
       "path": "review/settings-usage-loading-desktop-dark.png",
-      "sha256": "9411667dc529239444d320feda9d5da62abcb931e061c05d81f523b96f82e343",
+      "sha256": "8012990282bf4dfb2c9c314cad3fd8bf710d3236b30d84b52c22745d85c043ba",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-loading-desktop-light": {
       "path": "review/settings-usage-loading-desktop-light.png",
-      "sha256": "ee29ebac5ea733830e18ef2755fb67da60432863bbc0b1a4c9731b56634af72c",
+      "sha256": "07fd8efbfafa53fda37ef1d78e119a7aaaf35a1d81c039224449cd2c3ca71e51",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6891,14 +6891,14 @@
     },
     "settings-usage-member-desktop-dark": {
       "path": "review/settings-usage-member-desktop-dark.png",
-      "sha256": "681567d5c45ad067e844adad6dd063c6b313df17a4d89aa040a8f0eee78f3f4e",
+      "sha256": "50e73c9811a4595e6756f9373f15bc327f4da5fe030e0f18454336d8224a4b9a",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-member-desktop-light": {
       "path": "review/settings-usage-member-desktop-light.png",
-      "sha256": "34690fd4d578f8acb8ad97bb570eea7779d3ff4cc9b17ffbeb4bfa5e7e5fb9a4",
+      "sha256": "c3404b079ebe9c1c2cea1e63a4f1d568e5c1bb52e67cd3a206ad0e3924583ce0",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6919,14 +6919,14 @@
     },
     "settings-usage-unlimited-desktop-dark": {
       "path": "review/settings-usage-unlimited-desktop-dark.png",
-      "sha256": "d5e709d8a9767210963478e5922f1738f6849f9fc9fa3447f1482486d10bd96a",
+      "sha256": "dac049fe628dae5ca7f935f105829d83d03989e6a2a3553125a89cdce3a3c617",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-unlimited-desktop-light": {
       "path": "review/settings-usage-unlimited-desktop-light.png",
-      "sha256": "02f63a8f88b19f2bced8163d2fe2a2d29978ee93a385371de1b7609049a88223",
+      "sha256": "707bae628e2a06cc57c935567857385344ff451ba90740ebf7028843d0845cee",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -6947,14 +6947,14 @@
     },
     "settings-usage-warning-desktop-dark": {
       "path": "review/settings-usage-warning-desktop-dark.png",
-      "sha256": "a67ce064a711ba21621206265ad1654dabe40f1e7608217e48f334e8f752b916",
+      "sha256": "221924664ff34f274ad58d85debded3ec13f78a53b62077fbc05b6981802f34f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "settings-usage-warning-desktop-light": {
       "path": "review/settings-usage-warning-desktop-light.png",
-      "sha256": "0abd0f5d4308305eea68a0f4caf369152efa6dc7de74d86afdcabd43bf498ca8",
+      "sha256": "053bf5e24fac5172714f5b97bf6fe23f352a75ffa736e0f67e2bb78b5c77cbbb",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -7199,14 +7199,14 @@
     },
     "toast-success-desktop-dark": {
       "path": "review/toast-success-desktop-dark.png",
-      "sha256": "e5e93f4f79743a033704cbea53a39154fa4df4d55e3eec6bc0fa22bd592f5cde",
+      "sha256": "493f8b62a21eee6b0b037cac1430a9e72bbb6c1bad5dfd04ead017b33c6489af",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "toast-success-desktop-light": {
       "path": "review/toast-success-desktop-light.png",
-      "sha256": "f0c8a37d7c9d4c5ca764845281d920ef132e29c215efb4901d483f11a1b0be72",
+      "sha256": "646d19adb3538d72d51b64911343e91b58dc92b43adcd095442812365a70f29f",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
@@ -7740,7 +7740,7 @@
       ]
     },
     {
-      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only \u2014 no pixel baselines, locks unchanged",
+      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only — no pixel baselines, locks unchanged",
       "date": "2026-11-26",
       "sourceSha": "0accec6cbf12566f25ca37f26a26d3382b9fdc74",
       "viewIds": [
@@ -7994,7 +7994,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 7 \u2014 owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
+      "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
       "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
@@ -8285,7 +8285,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged \u2014 no desktop goldens written",
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
       "date": "2026-12-01",
       "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
       "viewIds": [
@@ -8296,7 +8296,7 @@
       ]
     },
     {
-      "reference": "F7 documents visual packet \u2014 reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
+      "reference": "F7 documents visual packet — reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
       "date": "2026-12-05",
       "sourceSha": "d9231cdfdef7a436ef98efb9b14497a83344bdf5",
       "viewIds": [
@@ -8359,7 +8359,7 @@
       ]
     },
     {
-      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z \u2014 all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
+      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z — all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
       "date": "2026-12-07",
       "sourceSha": "d2759d6cfcfc55288e50bafc70ab9b2424da4482",
       "viewIds": [
@@ -8442,7 +8442,7 @@
       ]
     },
     {
-      "reference": "F7.2 stop (d) adjudication \u2014 owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
+      "reference": "F7.2 stop (d) adjudication — owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
       "date": "2026-12-09",
       "sourceSha": "6d82eeab59989f0bcdebb4358e92fb065dfcc84e",
       "viewIds": [
@@ -8773,7 +8773,7 @@
       ]
     },
     {
-      "reference": "F8 stop (d) adjudication \u2014 owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
+      "reference": "F8 stop (d) adjudication — owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
       "date": "2026-12-10",
       "sourceSha": "c1fdfa29f34cfb8e4c54db9257a78a691dd38882",
       "viewIds": [
@@ -9040,7 +9040,7 @@
       ]
     },
     {
-      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) \u2014 deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
+      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) — deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
       "date": "2026-12-10",
       "sourceSha": "c19aabd9b6030db712b06f024b8aa5f36e664031",
       "viewIds": [
@@ -9077,7 +9077,7 @@
       ]
     },
     {
-      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 \u2014 all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
+      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 — all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
       "date": "2026-12-10",
       "sourceSha": "e6dd3b0b59d9b5e888a90caecab3d8e88a25dcc0",
       "viewIds": [
@@ -9154,7 +9154,7 @@
       ]
     },
     {
-      "reference": "F10 STOP (d) owner adjudication 2026-12-11 \u2014 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
+      "reference": "F10 STOP (d) owner adjudication 2026-12-11 — 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
       "date": "2026-12-11",
       "sourceSha": "0a931d21dcfb867055d22213986e39e0e6e13220",
       "viewIds": [
@@ -9756,7 +9756,7 @@
       ]
     },
     {
-      "reference": "F11 STOP (d) owner adjudication 2026-12-11 \u2014 intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
+      "reference": "F11 STOP (d) owner adjudication 2026-12-11 — intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
       "date": "2026-12-12",
       "sourceSha": "914a2b3ae30f09fb5667e2f1df40f00883ed7a7d",
       "viewIds": [
@@ -9828,7 +9828,7 @@
       ]
     },
     {
-      "reference": "F11 owner adjudication batch 2026-12-14 rulings 4+5: merged-chrome governed re-capture \u2014 nav ordering final",
+      "reference": "F11 owner adjudication batch 2026-12-14 rulings 4+5: merged-chrome governed re-capture — nav ordering final",
       "date": "2026-12-14",
       "sourceSha": "3934075d959f5b033d5374a444190c184f7502b7",
       "viewIds": [
@@ -10151,6 +10151,229 @@
         "matter-legal-hold-override-desktop-dark",
         "matter-legal-hold-override-mobile-light",
         "matter-legal-hold-override-mobile-dark"
+      ]
+    },
+    {
+      "reference": "F11+F18 union chrome governed re-capture — owner adjudication batch 2026-12-14 rulings 4+5",
+      "date": "2026-12-14",
+      "sourceSha": "5e0b2fb54cb52fa24666306c21a14cac6ff4563d",
+      "viewIds": [
+        "settings-account-delete-desktop-dark",
+        "settings-account-delete-desktop-light",
+        "settings-account-delete-mobile-dark",
+        "settings-account-delete-mobile-light",
+        "settings-appearance-desktop-dark",
+        "settings-appearance-desktop-light",
+        "settings-appearance-mobile-dark",
+        "settings-appearance-mobile-light",
+        "settings-audit-export-ready-desktop-dark",
+        "settings-audit-export-ready-desktop-light",
+        "settings-audit-export-ready-mobile-dark",
+        "settings-audit-export-ready-mobile-light",
+        "settings-features-desktop-dark",
+        "settings-features-desktop-light",
+        "settings-features-mobile-dark",
+        "settings-features-mobile-light",
+        "settings-features-off-desktop-dark",
+        "settings-features-off-desktop-light",
+        "settings-features-off-mobile-dark",
+        "settings-features-off-mobile-light",
+        "settings-general-desktop-dark",
+        "settings-general-desktop-light",
+        "settings-general-mobile-dark",
+        "settings-general-mobile-light",
+        "settings-invitations-desktop-dark",
+        "settings-invitations-desktop-light",
+        "settings-invitations-mobile-dark",
+        "settings-invitations-mobile-light",
+        "settings-matters-desktop-dark",
+        "settings-matters-desktop-light",
+        "settings-matters-mobile-dark",
+        "settings-matters-mobile-light",
+        "settings-matters-restrict-desktop-dark",
+        "settings-matters-restrict-desktop-light",
+        "settings-matters-restrict-mobile-dark",
+        "settings-matters-restrict-mobile-light",
+        "settings-members-desktop-dark",
+        "settings-members-desktop-light",
+        "settings-members-load-failed-desktop-dark",
+        "settings-members-load-failed-desktop-light",
+        "settings-members-load-failed-mobile-dark",
+        "settings-members-load-failed-mobile-light",
+        "settings-members-mobile-dark",
+        "settings-members-mobile-light",
+        "settings-memory-add-desktop-dark",
+        "settings-memory-add-desktop-light",
+        "settings-memory-add-mobile-dark",
+        "settings-memory-add-mobile-light",
+        "settings-memory-clear-confirm-desktop-dark",
+        "settings-memory-clear-confirm-desktop-light",
+        "settings-memory-clear-confirm-mobile-dark",
+        "settings-memory-clear-confirm-mobile-light",
+        "settings-memory-disabled-desktop-dark",
+        "settings-memory-disabled-desktop-light",
+        "settings-memory-disabled-mobile-dark",
+        "settings-memory-disabled-mobile-light",
+        "settings-memory-edit-desktop-dark",
+        "settings-memory-edit-desktop-light",
+        "settings-memory-edit-mobile-dark",
+        "settings-memory-edit-mobile-light",
+        "settings-memory-empty-desktop-dark",
+        "settings-memory-empty-desktop-light",
+        "settings-memory-empty-mobile-dark",
+        "settings-memory-empty-mobile-light",
+        "settings-memory-populated-desktop-dark",
+        "settings-memory-populated-desktop-light",
+        "settings-memory-populated-mobile-dark",
+        "settings-memory-populated-mobile-light",
+        "settings-my-activity-desktop-dark",
+        "settings-my-activity-desktop-light",
+        "settings-my-activity-empty-desktop-dark",
+        "settings-my-activity-empty-desktop-light",
+        "settings-my-activity-empty-mobile-dark",
+        "settings-my-activity-empty-mobile-light",
+        "settings-my-activity-error-desktop-dark",
+        "settings-my-activity-error-desktop-light",
+        "settings-my-activity-error-mobile-dark",
+        "settings-my-activity-error-mobile-light",
+        "settings-my-activity-export-desktop-dark",
+        "settings-my-activity-export-desktop-light",
+        "settings-my-activity-export-mobile-dark",
+        "settings-my-activity-export-mobile-light",
+        "settings-my-activity-loading-desktop-dark",
+        "settings-my-activity-loading-desktop-light",
+        "settings-my-activity-loading-mobile-dark",
+        "settings-my-activity-loading-mobile-light",
+        "settings-my-activity-mobile-dark",
+        "settings-my-activity-mobile-light",
+        "settings-org-audit-actor-desktop-dark",
+        "settings-org-audit-actor-desktop-light",
+        "settings-org-audit-actor-mobile-dark",
+        "settings-org-audit-actor-mobile-light",
+        "settings-org-audit-desktop-dark",
+        "settings-org-audit-desktop-light",
+        "settings-org-audit-empty-desktop-dark",
+        "settings-org-audit-empty-desktop-light",
+        "settings-org-audit-empty-mobile-dark",
+        "settings-org-audit-empty-mobile-light",
+        "settings-org-audit-error-desktop-dark",
+        "settings-org-audit-error-desktop-light",
+        "settings-org-audit-error-mobile-dark",
+        "settings-org-audit-error-mobile-light",
+        "settings-org-audit-loading-desktop-dark",
+        "settings-org-audit-loading-desktop-light",
+        "settings-org-audit-loading-mobile-dark",
+        "settings-org-audit-loading-mobile-light",
+        "settings-org-audit-mobile-dark",
+        "settings-org-audit-mobile-light",
+        "settings-org-delete-desktop-dark",
+        "settings-org-delete-desktop-light",
+        "settings-org-delete-error-desktop-dark",
+        "settings-org-delete-error-desktop-light",
+        "settings-org-delete-error-mobile-dark",
+        "settings-org-delete-error-mobile-light",
+        "settings-org-delete-mobile-dark",
+        "settings-org-delete-mobile-light",
+        "settings-org-delete-running-desktop-dark",
+        "settings-org-delete-running-desktop-light",
+        "settings-org-delete-running-mobile-dark",
+        "settings-org-delete-running-mobile-light",
+        "settings-personal-export-desktop-dark",
+        "settings-personal-export-desktop-light",
+        "settings-personal-export-error-desktop-dark",
+        "settings-personal-export-error-desktop-light",
+        "settings-personal-export-error-mobile-dark",
+        "settings-personal-export-error-mobile-light",
+        "settings-personal-export-expired-desktop-dark",
+        "settings-personal-export-expired-desktop-light",
+        "settings-personal-export-expired-mobile-dark",
+        "settings-personal-export-expired-mobile-light",
+        "settings-personal-export-loading-desktop-dark",
+        "settings-personal-export-loading-desktop-light",
+        "settings-personal-export-loading-mobile-dark",
+        "settings-personal-export-loading-mobile-light",
+        "settings-personal-export-mobile-dark",
+        "settings-personal-export-mobile-light",
+        "settings-personal-export-ready-desktop-dark",
+        "settings-personal-export-ready-desktop-light",
+        "settings-personal-export-ready-mobile-dark",
+        "settings-personal-export-ready-mobile-light",
+        "settings-profile-desktop-dark",
+        "settings-profile-desktop-light",
+        "settings-profile-mobile-dark",
+        "settings-profile-mobile-light",
+        "settings-profile-save-failed-desktop-dark",
+        "settings-profile-save-failed-desktop-light",
+        "settings-profile-save-failed-mobile-dark",
+        "settings-profile-save-failed-mobile-light",
+        "settings-retention-admin-desktop-dark",
+        "settings-retention-admin-desktop-light",
+        "settings-retention-admin-mobile-dark",
+        "settings-retention-admin-mobile-light",
+        "settings-retention-error-desktop-dark",
+        "settings-retention-error-desktop-light",
+        "settings-retention-error-mobile-dark",
+        "settings-retention-error-mobile-light",
+        "settings-retention-execution-error-desktop-dark",
+        "settings-retention-execution-error-desktop-light",
+        "settings-retention-execution-error-mobile-dark",
+        "settings-retention-execution-error-mobile-light",
+        "settings-retention-held-desktop-dark",
+        "settings-retention-held-desktop-light",
+        "settings-retention-held-mobile-dark",
+        "settings-retention-held-mobile-light",
+        "settings-retention-loading-desktop-dark",
+        "settings-retention-loading-desktop-light",
+        "settings-retention-loading-mobile-dark",
+        "settings-retention-loading-mobile-light",
+        "settings-retention-member-desktop-dark",
+        "settings-retention-member-desktop-light",
+        "settings-retention-member-mobile-dark",
+        "settings-retention-member-mobile-light",
+        "settings-retention-unlimited-desktop-dark",
+        "settings-retention-unlimited-desktop-light",
+        "settings-retention-unlimited-mobile-dark",
+        "settings-retention-unlimited-mobile-light",
+        "settings-retention-warning-desktop-dark",
+        "settings-retention-warning-desktop-light",
+        "settings-retention-warning-mobile-dark",
+        "settings-retention-warning-mobile-light",
+        "settings-security-desktop-dark",
+        "settings-security-desktop-light",
+        "settings-security-mobile-dark",
+        "settings-security-mobile-light",
+        "settings-usage-admin-desktop-dark",
+        "settings-usage-admin-desktop-light",
+        "settings-usage-admin-mobile-dark",
+        "settings-usage-admin-mobile-light",
+        "settings-usage-error-desktop-dark",
+        "settings-usage-error-desktop-light",
+        "settings-usage-error-mobile-dark",
+        "settings-usage-error-mobile-light",
+        "settings-usage-exceeded-desktop-dark",
+        "settings-usage-exceeded-desktop-light",
+        "settings-usage-exceeded-mobile-dark",
+        "settings-usage-exceeded-mobile-light",
+        "settings-usage-loading-desktop-dark",
+        "settings-usage-loading-desktop-light",
+        "settings-usage-loading-mobile-dark",
+        "settings-usage-loading-mobile-light",
+        "settings-usage-member-desktop-dark",
+        "settings-usage-member-desktop-light",
+        "settings-usage-member-mobile-dark",
+        "settings-usage-member-mobile-light",
+        "settings-usage-unlimited-desktop-dark",
+        "settings-usage-unlimited-desktop-light",
+        "settings-usage-unlimited-mobile-dark",
+        "settings-usage-unlimited-mobile-light",
+        "settings-usage-warning-desktop-dark",
+        "settings-usage-warning-desktop-light",
+        "settings-usage-warning-mobile-dark",
+        "settings-usage-warning-mobile-light",
+        "toast-success-desktop-dark",
+        "toast-success-desktop-light",
+        "toast-success-mobile-dark",
+        "toast-success-mobile-light"
       ]
     }
   ]
