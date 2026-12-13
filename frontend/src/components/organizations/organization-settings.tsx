@@ -328,7 +328,7 @@ export function OrganizationSettings({
         </FieldContent>
       </SettingsField>
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent elevated>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {deleteStarted
