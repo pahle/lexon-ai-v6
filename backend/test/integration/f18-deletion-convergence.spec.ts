@@ -291,3 +291,63 @@ test('project cascade writes v2 ledger rows for contained chats as well as docum
     await pools.close();
   }
 });
+
+test('workflow deletion honors an existing lifecycle admission without a second handler or ledger row', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const workflowId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.workflows(org_id,id,scope,visibility,created_by,slug,title,instructions)
+       VALUES($1,$2,'organization','organization',$3,$4,'Concurrent workflow','Return a short answer.')`,
+      [
+        scenario.orgId,
+        workflowId,
+        scenario.users.owner,
+        `f18-concurrent-${workflowId}`,
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.lifecycle_deletion_work
+        (org_id,resource_type,resource_id,basis,actor_user_id,idempotency_key,status,started_at)
+       VALUES($1,'workflow',$2,'workflow_delete',$3,$4,'running',clock_timestamp())`,
+      [
+        scenario.orgId,
+        workflowId,
+        scenario.users.owner,
+        `workflow_delete:workflow:${workflowId}`,
+      ],
+    );
+    const service = new WorkflowsService(database);
+    await service.remove(
+      {
+        orgId: scenario.orgId,
+        userId: scenario.users.owner,
+        role: 'owner',
+      },
+      workflowId,
+    );
+    const state = await pools.migrator.query<{
+      workflows: number;
+      work: number;
+      ledger: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM app.workflows WHERE org_id=$1 AND id=$2) AS workflows,
+        (SELECT count(*)::int FROM app.lifecycle_deletion_work WHERE org_id=$1 AND resource_id=$2) AS work,
+        (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_id=$2) AS ledger`,
+      [scenario.orgId, workflowId],
+    );
+    expect(state.rows[0]).toEqual({ workflows: 1, work: 1, ledger: 0 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
