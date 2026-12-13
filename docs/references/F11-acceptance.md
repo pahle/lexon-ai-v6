@@ -595,7 +595,6 @@ five during the repair — each defect was invisible until the path actually exe
    ceiling once the owner rules. The no-argument invocation is unchanged: exactly the
    approved full set. Unknown or empty family lists fail loudly.
 
-
 ## Union-chrome re-capture — executed (F18 catch-up iteration)
 
 Main drifted to F18 mid-confirmation; second catch-up unioned all three chrome
@@ -603,4 +602,3 @@ generations. The complete settings/toast class (216 ids incl. F18 retention/
 export/deletion captures) re-captured and promoted through the governed
 mechanism. Root-caused defect en route: approval.json union requires images
 dict merge — documented as trap.
-
