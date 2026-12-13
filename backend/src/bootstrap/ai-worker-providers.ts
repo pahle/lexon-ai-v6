@@ -64,9 +64,9 @@ export function aiWorkerProviders(
     },
     {
       provide: RetentionSweepService,
-      inject: [TenantDatabase],
-      useFactory: (db: TenantDatabase) =>
-        new RetentionSweepService(db, config.queuePrefix),
+      inject: [TenantDatabase, RunStreams],
+      useFactory: (db: TenantDatabase, streams: RunStreams) =>
+        new RetentionSweepService(db, config.queuePrefix, streams),
     },
     {
       provide: RetentionSweepWorker,

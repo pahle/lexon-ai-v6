@@ -792,6 +792,13 @@
       "when": 1793808000122,
       "tag": "0122_project_cascade_queue_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1793808000123,
+      "tag": "0123_retention_ai_artifact_key_cleanup",
+      "breakpoints": true
     }
   ]
 }

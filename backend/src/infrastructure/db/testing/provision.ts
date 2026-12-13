@@ -1444,9 +1444,31 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertRetentionAiArtifactKeyCleanup0123ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.retention_ai_artifact_key_cleanup_batch(integer);
+      DROP FUNCTION IF EXISTS ops.retention_ai_artifact_key_cleanup_complete(uuid,uuid);
+    `);
+    await removeMigrationRow(client, '0123_retention_ai_artifact_key_cleanup');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertProjectCascadeQueueKeys0122ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertRetentionAiArtifactKeyCleanup0123ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
