@@ -8,6 +8,7 @@ import { createAppendGrantInspector } from '../../src/infrastructure/db/testing/
 import { LifecycleDeletionService } from '../../src/modules/lifecycle/index.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { LegalHoldService } from '../../src/modules/lifecycle/legal-hold.service.js';
+import { FolderDeleteService } from '../../src/modules/documents/folder-delete.service.js';
 
 async function seedDocument(
   pools: ReturnType<typeof createPlatformPools>,
@@ -470,6 +471,51 @@ test('active legal holds list is owner/admin visible and member forbidden', asyn
         role: 'member',
       }),
     ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('manual bulk document deletion refuses held items without deleting them', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    await pools.migrator.query(
+      `INSERT INTO app.legal_holds (org_id,id,resource_type,resource_id,set_by_user_id)
+       VALUES ($1,$2,'document',$3,$4)`,
+      [scenario.orgId, randomUUID(), documentId, scenario.users.owner],
+    );
+    const service = new FolderDeleteService(database);
+    const result = await service.deleteDocuments(
+      { orgId: scenario.orgId, userId: scenario.users.owner, role: 'owner' },
+      { kind: 'project', projectId: scenario.projectId },
+      [documentId],
+    );
+    expect(result).toEqual({
+      succeeded: [],
+      refused: [{ id: documentId, reason: 'legal_hold' }],
+    });
+    const state = await pools.migrator.query<{
+      deleted: boolean;
+      work: number;
+      ledger: number;
+    }>(
+      `SELECT
+        (SELECT deleted_at IS NOT NULL FROM app.documents WHERE org_id=$1 AND id=$2) AS deleted,
+        (SELECT count(*)::int FROM app.lifecycle_deletion_work WHERE org_id=$1 AND resource_id=$2) AS work,
+        (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_id=$2) AS ledger`,
+      [scenario.orgId, documentId],
+    );
+    expect(state.rows[0]).toEqual({ deleted: false, work: 0, ledger: 0 });
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();

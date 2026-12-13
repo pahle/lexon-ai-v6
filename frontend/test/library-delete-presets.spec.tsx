@@ -270,6 +270,29 @@ it('document delete confirms the exact selected count and keeps per-item stale r
   await view.unmount();
 });
 
+it('document delete explains a legal-hold refusal honestly', async () => {
+  const deleteDocuments = vi.fn(async () => ({
+    succeeded: [],
+    refused: [{ id: docA, reason: 'legal_hold' as const }],
+  }));
+  const api = client({ deleteDocuments });
+  const view = await show(api);
+  await click(
+    view.container.querySelector(
+      'button[aria-label="Actions for Template Perjanjian Sewa.docx"]',
+    ),
+  );
+  await clickMenuItem('Delete document');
+  await click(buttonText(document.body, 'Delete document'));
+  await settleUntil(
+    () => document.body.textContent?.includes('on legal hold') === true,
+  );
+  expect(document.body.textContent).toContain(
+    'a matter owner or organization owner/admin can lift the hold before deletion',
+  );
+  await view.unmount();
+});
+
 it('preset catalog browses presets, previews metadata, imports to personal templates, and copies into a matter', async () => {
   const api = client();
   const view = await show(api);
