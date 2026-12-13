@@ -169,6 +169,12 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
         slug: "'seed-slug'",
       },
       workflow_shares: { role: "'viewer'" },
+      legal_holds: { resource_type: "'document'" },
+      lifecycle_deletion_work: {
+        resource_type: "'document'",
+        basis: "'document_delete'",
+      },
+      retention_warning_items: { resource_type: "'chat'" },
       message_workflow_applications: {
         workflow_scope: "'organization'",
         source: "'attached'",

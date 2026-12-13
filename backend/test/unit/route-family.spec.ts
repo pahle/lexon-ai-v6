@@ -44,6 +44,9 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   audit: 'identity',
   'organizations/:organizationId/audit': 'identity',
   'organizations/active/usage': 'identity',
+  'organizations/:organizationId/legal-holds': 'identity',
+  'organizations/:organizationId/retention': 'identity',
+  'personal-exports': 'service',
 };
 
 // The backend tsconfig does not include vite/client types; vitest still
