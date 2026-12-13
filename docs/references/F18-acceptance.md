@@ -5,7 +5,7 @@
 | STOP (a) spec+plan      | approved  | PR #303 merged as `ad846222`; owner approved without changes                                                                                                                                  |
 | STOP (b) prototype r27  | approved  | PR #304 merged as `773b9ad0`; owner approved without changes                                                                                                                                  |
 | STOP (c) backend+tests  | delivered | PR #311 merged as `8712eabd72adb74bcc4653a823fe4a40f953c04a`; exact head `44091ea505f7bd8cea611bdbb2b99483d28453cc` fully green in Lexon run `49061472030` and Supply chain run `49061472023` |
-| STOP (d) Linux captures | pending   | browser implementation and capture matrix not yet delivered                                                                                                                                   |
+| STOP (d) Linux captures | delivered | exact head `3d9f7ee3e3500098105371d6307830eef64a9e60`; Lexon run `49075279264` and Supply chain run `49075279238` green; 164/164 Linux pending variants assembled without baseline promotion  |
 | STOP (e) final matrix   | pending   | integration PR remains open/draft                                                                                                                                                             |
 
 ## Evidence log
@@ -39,3 +39,15 @@ Corrective findings incorporated before STOP (c):
 Architectural convergence note: production deletion convergence uses the shared transactional `admitLifecycleDeletion`/`appendLifecycleLedgerV2` lane plus resource-specific asynchronous cleanup workers. `LifecycleDeletionService` remains a narrow document-focused seam rather than a fully generalized TypeScript production registry. Behavior evidence pins manual document/chat/workflow admission and ledger convergence, legal-hold fail-closed refusal, physical document/chat/AI-artifact/export cleanup, and retention/project/account/organization fanout. This implementation shape is disclosed explicitly rather than claimed as a fully generalized registry executor.
 
 STOP (c) is delivered for owner adjudication. Browser E2E, implementation of the 88 planned r27 captures, and recapture/adjudication of the 80 transition captures remain STOP (d) work.
+
+### STOP (d) browser/capture evidence — 2026-12-13
+
+Exact tested head `3d9f7ee3e3500098105371d6307830eef64a9e60`.
+
+- Real-compose destructive browser proof: 3/3 passed in 51.3s, covering typed organization-name confirmation, asynchronous authenticated personal export download, and legal-hold-blocked document deletion.
+- Lifecycle visual capture proof: 2/2 passed; 68/68 lifecycle settings variants generated. Together with 8 document legal-hold variants and 8 matter legal-hold/override variants, F18 contributes exactly 84 r27 capture variants. The four `library-upload-collision` planned variants remain pre-existing F7.2 scope and are not claimed here.
+- The 80 intentional Settings-navigation transition captures were recaptured through the real matrix. The exact-head Linux artifact package at `/tmp/lexon-f18/capture-assembly` contains 164/164 raw variants, 164/164 comparison sheets, 164/164 filtered comparison rows, zero missing files, inventory CSV/JSON, adjudication README, and SHA-256 manifest.
+- Prototype-fidelity corrections before packaging restored retention-warning resource ids/version counts/Open/View hold actions and the approved organization-deletion running/error modal states.
+- Exact-head CI: Lexon run `49075279264` success (`unit-integration`, all compose shards, `merge-e2e`); Supply chain run `49075279238` success.
+
+No visual baseline has been promoted. STOP (d) is delivered for owner pixel adjudication.
