@@ -430,7 +430,7 @@ test('F6 organization settings Matters for the admin', async ({
                 {
                   id: '00000000-0000-4000-8000-000000000501',
                   resourceType: 'project',
-                  resourceId: dueId,
+                  resourceId: sinarId,
                   setByUserId: andi.userId,
                   basisNote: 'Court preservation request',
                   setAt: '2026-11-14T03:30:00.000Z',
