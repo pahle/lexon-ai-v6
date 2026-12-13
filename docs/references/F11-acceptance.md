@@ -217,7 +217,7 @@ coverage). **STOP (d): ADJUDICATED COMPLETE** — deviation rulings recorded in
 by owner direct inspection. **Chain merge order confirmed: 292→294→293→295→296 after
 the envelope implementation propagates green.**
 
-### STOP (e) evidence assembly — merged integration head `c50d62e7` (2026-12-14)
+### STOP (e) evidence assembly — merged integration head `c50d62e7` (2026-12-12)
 
 **Chain merge complete** in the owner-confirmed order: #292 T6 `d27bce5e`, #294 T7,
 #293 T1 `b2ae643f`, #295 T8+T9 `61f05960`, #296 T10 — all squash-merged into
@@ -255,6 +255,25 @@ lanes green: T6 `49025507840`, T7 `49025510445`, T8 `49025514174`, T10 `49025516
 - the ruled unskip of `webresearch-real-eval.spec.ts` is prepared (ruling-accurate
   comment rewrite) and deliberately uncommitted pending the envelope re-adjudication —
   committing it red would break integration CI.
+
+**Post-merge baseline-update lane — EXECUTED 2026-12-12** (owner-directed, STOP (d)
+governance item). Lane `49040712008` on `914a2b3a` was the first fully-green lane on
+the integration branch (unit-integration + all three compose shards + merge-e2e)
+after transitioning the complete nav-affected family to pending. Scope determination
+evidence: the initial 3-id scope (desktop-light only) was falsified when failures
+moved to the dark variants (lane `49036261567`), and the 6-id scope was falsified
+when a fourth family tipped over (settings-profile-save-failed, lane `49038428035`) —
+the uniform chrome shift leaves every settings desktop capture at the comparison
+margin, so the honest scope is the full family: all settings-* desktop variants both
+themes (except settings-features/-off, which are mk4-new pendings awaiting owner
+visual adjudication) plus toast-success desktop, 34 ids total. Promotion executed
+with `visual-promote-pending.mjs` from the lane's shard-authoritative captures;
+amendment recorded in approval.json (source `914a2b3ae30f09fb5667e2f1df40f00883ed7a7d`).
+Before/after evidence: all 34 approval images entries changed sha256 — e.g.
+settings-profile-desktop-light b2a5e388d63cda26 → new capture, settings-matters-desktop-light
+fee0b4a894638bf8 → new capture, toast-success-desktop-light 55478ff23098526f → new
+capture (full before-table in /tmp/nav-before-sha.txt, after-state in approval.json).
+Visual invariant specs 61/61 pass post-promotion.
 
 ### Decision material — concrete option analysis (evidence, not a ruling)
 
