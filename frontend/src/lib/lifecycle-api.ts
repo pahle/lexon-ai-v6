@@ -52,4 +52,23 @@ export const lifecycleApi = {
       `/organizations/${enc(organizationId)}/deletion`,
       contracts.OrganizationDeletionStatusResponseSchema,
     ),
+  retentionPolicy: (organizationId: string) =>
+    call(
+      `/organizations/${enc(organizationId)}/retention`,
+      contracts.RetentionPolicyInputSchema,
+    ),
+  updateRetentionPolicy: (
+    organizationId: string,
+    input: contracts.RetentionPolicyInput,
+  ) =>
+    call(
+      `/organizations/${enc(organizationId)}/retention`,
+      contracts.RetentionPolicyInputSchema,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+  retentionWarnings: (organizationId: string) =>
+    call(
+      `/organizations/${enc(organizationId)}/retention/warnings`,
+      contracts.RetentionWarningsResponseSchema,
+    ),
 };

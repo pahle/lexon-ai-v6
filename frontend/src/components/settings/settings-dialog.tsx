@@ -35,6 +35,7 @@ import { MemorySettings } from './memory-settings';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
 import { PersonalExportSettings } from './personal-export-settings';
+import { RetentionSettings } from './retention-settings';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -274,6 +275,15 @@ export function SettingsDialog(): React.ReactElement | null {
               />
             ) : section === 'export' && identity ? (
               <PersonalExportSettings />
+            ) : section === 'retention' && identity ? (
+              <RetentionSettings
+                key={identity.organization.id}
+                organizationId={identity.organization.id}
+                canManage={
+                  identity.organization.role === 'owner' ||
+                  identity.organization.role === 'admin'
+                }
+              />
             ) : section === 'usage' && identity ? (
               <UsageSettings
                 key={identity.organization.id}
