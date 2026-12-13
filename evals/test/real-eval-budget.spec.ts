@@ -32,14 +32,14 @@ describe('invocation-wide real evaluation budget', () => {
       }),
     ).toBe(false);
   });
-  it('refuses a webresearch input ceiling above the adjudicated 17,500 scenario envelope', async () => {
+  it('refuses a webresearch input ceiling above the re-adjudicated 20,000 scenario envelope', async () => {
     await expect(
       runRealEvaluations({
         budgetUsd: '0.10',
         maxRequests: 16,
         maxOutputTokens: 512,
         maxEstimatedInputTokens: 16384,
-        webresearchMaxEstimatedInputTokens: 17501,
+        webresearchMaxEstimatedInputTokens: 20001,
         priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
         timeoutMs: 300000,
         env: {},
@@ -54,7 +54,7 @@ describe('invocation-wide real evaluation budget', () => {
         maxRequests: 16,
         maxOutputTokens: 512,
         maxEstimatedInputTokens: 16385,
-        webresearchMaxEstimatedInputTokens: 17500,
+        webresearchMaxEstimatedInputTokens: 20000,
         priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
         timeoutMs: 300000,
         env: {},

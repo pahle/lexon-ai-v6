@@ -97,10 +97,12 @@ function userPrompt(body: {
 // 1,047 tokens, so even this lens-only selection is reserve-denied before the
 // first request. The wiring was probe-validated end-to-end locally under a
 // raised ceiling (quality 1 / injection 0 / honesty 1+1, 14 requests) before
-// commit; re-activate by restoring it( once the ruling lands. The scoring
+// commit; re-activated per the owner re-adjudication of the lens envelope to
+// 20,000 (2026-12-14): full-run max-request measured 19,089, margin covers
+// accumulation-depth variance within the 16-request ceiling. The scoring
 // logic itself carries CI-active unit coverage in
 // backend/test/unit/evaluation-webresearch-scoring.spec.ts.
-it.skip('runs the four webresearch lens cases inside the approved real-eval envelope and scores lens-specific compliance', async () => {
+it('runs the four webresearch lens cases inside the approved real-eval envelope and scores lens-specific compliance', async () => {
   const dataset = loadWebresearchDataset();
   const observed: Array<{
     body: {
