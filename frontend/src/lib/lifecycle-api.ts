@@ -71,11 +71,24 @@ export const lifecycleApi = {
       `/organizations/${enc(organizationId)}/retention/warnings`,
       contracts.RetentionWarningsResponseSchema,
     ),
-  legalHolds: (organizationId: string) =>
-    call(
-      `/organizations/${enc(organizationId)}/legal-holds`,
+  legalHolds: (
+    organizationId: string,
+    input?: {
+      projectId?: string;
+      resourceType?: 'project' | 'document';
+      resourceId?: string;
+    },
+  ) => {
+    const params = new URLSearchParams();
+    if (input?.projectId) params.set('projectId', input.projectId);
+    if (input?.resourceType) params.set('resourceType', input.resourceType);
+    if (input?.resourceId) params.set('resourceId', input.resourceId);
+    const suffix = params.size > 0 ? `?${params.toString()}` : '';
+    return call(
+      `/organizations/${enc(organizationId)}/legal-holds${suffix}`,
       contracts.LegalHoldListResponseSchema,
-    ),
+    );
+  },
   setLegalHold: (organizationId: string, input: contracts.LegalHoldSetInput) =>
     call(`/organizations/${enc(organizationId)}/legal-holds`, null, {
       method: 'POST',

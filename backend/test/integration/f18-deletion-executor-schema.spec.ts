@@ -521,3 +521,127 @@ test('manual bulk document deletion refuses held items without deleting them', a
     await pools.close();
   }
 });
+
+test('resource-scoped legal holds list allows the owning matter owner and refuses other members', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const editorProjectId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Editor matter','F6-002','litigation')`,
+      [editorProjectId, scenario.orgId, scenario.users.editor],
+    );
+    const { documentId } = await seedDocument(pools, {
+      ...scenario,
+      projectId: editorProjectId,
+    });
+    const service = new LegalHoldService(database);
+    const created = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    const scoped = service;
+    const listed = await scoped.list(
+      {
+        orgId: scenario.orgId,
+        userId: scenario.users.editor,
+        role: 'member',
+      },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    expect(listed.items).toEqual([
+      expect.objectContaining({ id: created.id, resourceId: documentId }),
+    ]);
+    await expect(
+      scoped.list(
+        {
+          orgId: scenario.orgId,
+          userId: scenario.users.member,
+          role: 'member',
+        },
+        { resourceType: 'document', resourceId: documentId },
+      ),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('project-scoped legal holds list returns project and document holds to the matter owner', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const editorProjectId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Editor matter','F6-003','litigation')`,
+      [editorProjectId, scenario.orgId, scenario.users.editor],
+    );
+    const { documentId } = await seedDocument(pools, {
+      ...scenario,
+      projectId: editorProjectId,
+    });
+    const service = new LegalHoldService(database);
+    const projectHold = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'project', resourceId: editorProjectId },
+    );
+    const documentHold = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.editor },
+      { resourceType: 'document', resourceId: documentId },
+    );
+    const scoped = service;
+    const listed = await scoped.list(
+      {
+        orgId: scenario.orgId,
+        userId: scenario.users.editor,
+        role: 'member',
+      },
+      { projectId: editorProjectId },
+    );
+    expect(listed.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: projectHold.id,
+          resourceType: 'project',
+          resourceId: editorProjectId,
+        }),
+        expect.objectContaining({
+          id: documentHold.id,
+          resourceType: 'document',
+          resourceId: documentId,
+        }),
+      ]),
+    );
+    expect(listed.items).toHaveLength(2);
+    await expect(
+      scoped.list(
+        {
+          orgId: scenario.orgId,
+          userId: scenario.users.member,
+          role: 'member',
+        },
+        { projectId: editorProjectId },
+      ),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});

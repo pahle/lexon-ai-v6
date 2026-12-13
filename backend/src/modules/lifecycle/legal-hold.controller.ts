@@ -1,5 +1,17 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
-import { LegalHoldSetInputSchema, UuidSchema } from '@lexon/contracts';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  LegalHoldListQuerySchema,
+  LegalHoldSetInputSchema,
+  UuidSchema,
+} from '@lexon/contracts';
 import {
   AccountRoute,
   currentTenantContext,
@@ -13,11 +25,21 @@ export class LegalHoldController {
 
   @Get()
   @AccountRoute()
-  list(@Param('organizationId') organizationId: string) {
+  list(
+    @Param('organizationId') organizationId: string,
+    @Query() rawQuery: unknown,
+  ) {
     const ctx = currentTenantContext();
     if (UuidSchema.parse(organizationId) !== ctx.orgId)
       throw new IdentityError('ORG_FORBIDDEN', 403);
-    return this.holds.list(ctx);
+    const query = LegalHoldListQuerySchema.parse(rawQuery);
+    const filter =
+      'projectId' in query
+        ? { projectId: query.projectId }
+        : 'resourceType' in query
+          ? { resourceType: query.resourceType, resourceId: query.resourceId }
+          : undefined;
+    return this.holds.list(ctx, filter);
   }
 
   @Post()

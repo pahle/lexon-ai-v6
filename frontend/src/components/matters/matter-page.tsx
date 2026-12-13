@@ -305,6 +305,7 @@ export function MatterPage({
       <DocumentsCard
         client={documentsClient}
         projectId={projectId}
+        orgId={scope.orgId}
         access={detail.myRole}
         userId={scope.userId}
         initialFolderId={initialFolderId}

@@ -22,6 +22,15 @@ export const LegalHoldListResponseSchema = z.strictObject({
   items: z.array(LegalHoldRecordSchema),
 });
 export type LegalHoldListResponse = z.infer<typeof LegalHoldListResponseSchema>;
+export const LegalHoldListQuerySchema = z.union([
+  z.strictObject({}),
+  z.strictObject({ projectId: UuidSchema }),
+  z.strictObject({
+    resourceType: LegalHoldResourceTypeSchema,
+    resourceId: UuidSchema,
+  }),
+]);
+export type LegalHoldListQuery = z.infer<typeof LegalHoldListQuerySchema>;
 const retentionDays = z.number().int().min(30).max(3650).nullable();
 export const RetentionPolicyInputSchema = z.strictObject({
   conversationsRetentionDays: retentionDays,
