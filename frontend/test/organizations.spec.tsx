@@ -246,6 +246,14 @@ test('organization deletion requires exact name and irreversible confirmation', 
       },
     ),
   );
+  await vi.waitFor(() =>
+    expect(dialog.textContent).toContain('Verifying crypto-shredding…'),
+  );
+  expect(dialog.textContent).toContain('Deleting organization');
+  expect(dialog.textContent).toContain(
+    'a failure leaves the job visible and retryable',
+  );
+  expect(dialog.textContent).not.toContain('Organization deletion started');
   await view.unmount();
 });
 
@@ -285,5 +293,29 @@ test('organization deletion shows live queued and failed job states honestly', a
     expect(failedView.container.textContent).toContain('Deletion failed'),
   );
   expect(failedView.container.textContent).toContain('DEK_DESTROY_FAILED');
+  deletionApi.requestOrganizationDeletion.mockClear();
+  const openFailed = [...failedView.container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Delete organization',
+  )!;
+  openFailed.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      'Organization deletion is not complete',
+    ),
+  );
+  const failedDialog = document.body.querySelector('[role="alertdialog"]')!;
+  expect(failedDialog.textContent).toContain(
+    'Completion is impossible until crypto-shredding is confirmed.',
+  );
+  const retry = [...failedDialog.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Retry verification',
+  )! as HTMLButtonElement;
+  retry.click();
+  await vi.waitFor(() =>
+    expect(deletionApi.requestOrganizationDeletion).toHaveBeenCalledWith(
+      owner.id,
+      { organizationName: owner.name, confirmIrreversible: true },
+    ),
+  );
   await failedView.unmount();
 });

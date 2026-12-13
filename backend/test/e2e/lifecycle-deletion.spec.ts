@@ -126,9 +126,7 @@ test('F18 organization deletion requires exact typed confirmation and starts asy
   );
   await action.click();
   expect((await requested).status()).toBe(201);
-  await expect(
-    confirm.getByText('Organization deletion started'),
-  ).toBeVisible();
+  await expect(confirm.getByText('Verifying crypto-shredding…')).toBeVisible();
 });
 
 test('F18 personal export completes asynchronously and downloads an authenticated ZIP', async ({

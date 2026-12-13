@@ -446,7 +446,7 @@ test('F18 personal export and destructive deletion capture states', async ({
     openDialog = false,
   ) => ({
     open: async () => {
-      fixtures.setDeletion(mode);
+      fixtures.setDeletion(mode === 'running' ? 'none' : mode);
       const dialog = await openSettings(page, 'general', ready, state);
       if (openDialog) {
         await dialog
@@ -454,11 +454,24 @@ test('F18 personal export and destructive deletion capture states', async ({
           .click();
         const confirm = page.getByRole('alertdialog');
         await expect(confirm).toBeVisible();
+        if (mode === 'failed') {
+          await expect(
+            confirm.getByText('Organization deletion is not complete'),
+          ).toBeVisible();
+          return;
+        }
         await confirm.locator('input').first().fill('Kantor Hukum Adil');
         await confirm.locator('input[type="checkbox"]').check();
-        await expect(
-          confirm.getByRole('button', { name: 'Delete organization' }),
-        ).toBeEnabled();
+        const action = confirm.getByRole('button', {
+          name: 'Delete organization',
+        });
+        await expect(action).toBeEnabled();
+        if (mode === 'running') {
+          await action.click();
+          await expect(
+            confirm.getByText('Verifying crypto-shredding…'),
+          ).toBeVisible();
+        }
       }
     },
     close: async () => {
@@ -474,12 +487,17 @@ test('F18 personal export and destructive deletion capture states', async ({
   await captureBrandViews(
     page,
     'settings-org-delete-running',
-    orgHooks('running', /Deletion running/, 'settings-org-delete-running'),
+    orgHooks(
+      'running',
+      /Delete organization/,
+      'settings-org-delete-running',
+      true,
+    ),
   );
   await captureBrandViews(
     page,
     'settings-org-delete-error',
-    orgHooks('failed', /Deletion failed/, 'settings-org-delete-error'),
+    orgHooks('failed', /Deletion failed/, 'settings-org-delete-error', true),
   );
   await page.clock.setFixedTime(prototypeNow);
 });

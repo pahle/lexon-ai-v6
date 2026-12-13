@@ -36,6 +36,7 @@ import {
 } from '../ui/alert-dialog';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Button } from '../ui/button';
+import { Spinner } from '../ui/spinner';
 import {
   IdentityClientError,
   SLUG_TAKEN_MESSAGE,
@@ -105,6 +106,22 @@ export function OrganizationSettings({
       if (timer) clearTimeout(timer);
     };
   }, [deleteStarted, deletionVisible, organization.id]);
+
+  async function requestDeletion() {
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      await lifecycleApi.requestOrganizationDeletion(organization.id, {
+        organizationName: current.name,
+        confirmIrreversible: true,
+      });
+      setDeleteStarted(true);
+    } catch {
+      setDeleteError('Please try again.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   if (organization.kind === 'personal' || organization.role !== 'owner') {
     return (
@@ -282,7 +299,7 @@ export function OrganizationSettings({
           <AlertTitle>Deletion failed</AlertTitle>
           <AlertDescription>
             The deletion job stopped with error code {deletionJob.errorCode}.
-            Contact support before retrying.
+            Retry verification or contact support if it fails again.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -313,22 +330,27 @@ export function OrganizationSettings({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {current.name}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {deleteStarted
+                ? 'Deleting organization'
+                : deletionJob?.status === 'failed'
+                  ? 'Organization deletion is not complete'
+                  : `Delete ${current.name}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes organization rows, documents, chats,
-              objects, streams, and cache, then destroys the organization
-              encryption key. Backup residue becomes unreadable; complete backup
-              expiry follows the documented backup window.
+              {deleteStarted
+                ? 'Deleting objects and database rows. Encryption key destruction is verified before completion; a failure leaves the job visible and retryable.'
+                : deletionJob?.status === 'failed'
+                  ? 'Object and row deletion finished, but encryption-key destruction could not be verified. The organization remains unavailable and the deletion job stays operator-visible. Completion is impossible until crypto-shredding is confirmed.'
+                  : 'This permanently deletes organization rows, documents, chats, objects, streams, and cache, then destroys the organization encryption key. Backup residue becomes unreadable; complete backup expiry follows the documented backup window.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteStarted ? (
-            <Alert role="status">
-              <AlertTitle>Organization deletion started</AlertTitle>
-              <AlertDescription>
-                Encryption-key destruction is verified before completion.
-              </AlertDescription>
-            </Alert>
-          ) : (
+            <div className="flex items-center gap-2.5 text-sm">
+              <Spinner aria-hidden="true" />
+              <span>Verifying crypto-shredding…</span>
+            </div>
+          ) : deletionJob?.status === 'failed' ? null : (
             <div className="grid gap-3">
               <Button
                 variant="outline"
@@ -363,11 +385,21 @@ export function OrganizationSettings({
               <AlertDescription>{deleteError}</AlertDescription>
             </Alert>
           ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteBusy}>
-              {deleteStarted ? 'Close' : 'Cancel'}
-            </AlertDialogCancel>
-            {!deleteStarted ? (
+          {deleteStarted ? null : deletionJob?.status === 'failed' ? (
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteBusy}>Close</AlertDialogCancel>
+              <Button
+                disabled={deleteBusy}
+                onClick={() => void requestDeletion()}
+              >
+                {deleteBusy ? 'Retrying…' : 'Retry verification'}
+              </Button>
+            </AlertDialogFooter>
+          ) : (
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteBusy}>
+                Cancel
+              </AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={
@@ -375,30 +407,15 @@ export function OrganizationSettings({
                   !deleteIrreversible ||
                   deleteBusy
                 }
-                onClick={async (event) => {
+                onClick={(event) => {
                   event.preventDefault();
-                  setDeleteBusy(true);
-                  setDeleteError('');
-                  try {
-                    await lifecycleApi.requestOrganizationDeletion(
-                      organization.id,
-                      {
-                        organizationName: current.name,
-                        confirmIrreversible: true,
-                      },
-                    );
-                    setDeleteStarted(true);
-                  } catch {
-                    setDeleteError('Please try again.');
-                  } finally {
-                    setDeleteBusy(false);
-                  }
+                  void requestDeletion();
                 }}
               >
                 {deleteBusy ? 'Deleting organization…' : 'Delete organization'}
               </AlertDialogAction>
-            ) : null}
-          </AlertDialogFooter>
+            </AlertDialogFooter>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </section>
