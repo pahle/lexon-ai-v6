@@ -138,6 +138,7 @@ async function installLifecycleFixtures(page: Page) {
   let exportMode: ExportMode = 'empty';
   let deletionMode: DeletionMode = 'none';
   let member = false;
+  const releaseRetention: Array<() => void> = [];
   await page.route(
     (url) => url.pathname === '/api/identity',
     async (route) => {
@@ -159,8 +160,10 @@ async function installLifecycleFixtures(page: Page) {
       if (route.request().method() !== 'GET') return route.fallback();
       if (retentionMode === 'error')
         return route.fulfill({ status: 500, body: '{}' });
-      if (retentionMode === 'loading')
-        return new Promise(() => undefined) as never;
+      if (retentionMode === 'loading') {
+        await new Promise<void>((resolve) => releaseRetention.push(resolve));
+        return route.fulfill({ status: 500, body: '{}' });
+      }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -224,6 +227,8 @@ async function installLifecycleFixtures(page: Page) {
   return {
     setRetention(mode: RetentionMode) {
       retentionMode = mode;
+      if (mode !== 'loading')
+        while (releaseRetention.length) releaseRetention.pop()!();
     },
     setExport(mode: ExportMode) {
       exportMode = mode;
