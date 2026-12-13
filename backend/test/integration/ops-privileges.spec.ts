@@ -113,9 +113,12 @@ const OPS_INVENTORY: ReadonlyArray<{
     relname: 'deletion_ledger',
     relkind: 'r',
     columns: [
+      { name: 'cache_keys', type: 'jsonb' },
       { name: 'cause', type: 'text' },
       { name: 'document_version_ids', type: 'jsonb' },
       { name: 'object_keys', type: 'jsonb' },
+      { name: 'resource_type', type: 'text' },
+      { name: 'stream_keys', type: 'jsonb' },
     ],
     privileges: [],
   },

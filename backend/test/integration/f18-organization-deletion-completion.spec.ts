@@ -30,7 +30,6 @@ test('organization deletion completes only after cleanup convergence and crypto-
     const service = new OrganizationDeletionService(
       database,
       keys,
-      { query: (text, values) => pools.migrator.query(text, values) },
       services.queuePrefix,
     );
     const requested = await service.request(
