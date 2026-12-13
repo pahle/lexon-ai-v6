@@ -175,9 +175,13 @@ export class ApiRootModule {
               },
               {
                 provide: AccountDeletionService,
-                inject: [TenantDatabase],
-                useFactory: (database: TenantDatabase) =>
-                  new AccountDeletionService(database, config.queuePrefix),
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new AccountDeletionService(
+                    database,
+                    config.queuePrefix,
+                    storage,
+                  ),
               },
               {
                 provide: OrganizationDeletionService,

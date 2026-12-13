@@ -259,3 +259,185 @@ test('account deletion converges personal standalone chats and preserves project
     await pools.close();
   }
 });
+
+test('account deletion physically deletes personal export ciphertext and rows before identity removal', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const deleted: string[] = [];
+  const storage = {
+    delete: async (key: string) => {
+      deleted.push(key);
+    },
+  };
+  try {
+    const userId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO auth."user"(id,name,email,email_verified,created_at,updated_at,onboarding_complete,pending_admin_activation)
+       VALUES($1,'Delete Exports',$2,true,clock_timestamp(),clock_timestamp(),true,false)`,
+      [userId, `account-export-${userId}@example.test`],
+    );
+    const org = await pools.migrator.query<{ id: string }>(
+      'SELECT id FROM auth.organization WHERE personal_owner_id=$1',
+      [userId],
+    );
+    const personalOrg = org.rows[0]?.id;
+    expect(personalOrg).toMatch(/^[0-9a-f-]{36}$/i);
+    const personalExportId = randomUUID();
+    const auditExportId = randomUUID();
+    const orgAuditExportId = randomUUID();
+    const personalKey = `personal-exports/${userId}/${personalExportId}.zip`;
+    const auditKey = `audit-exports/${personalOrg}/${auditExportId}.csv`;
+    const orgAuditKey = `audit-exports/${personalOrg}/${orgAuditExportId}.csv`;
+    await pools.migrator.query(
+      `INSERT INTO app.personal_export_jobs
+        (id,user_id,storage_org_id,status,object_key,file_count,byte_count,completed_at,expires_at)
+       VALUES($1,$2,$3,'completed',$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
+      [personalExportId, userId, personalOrg, personalKey],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.audit_export_jobs
+        (export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot,object_key,row_count,byte_count,completed_at,expires_at)
+       VALUES
+        ($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes'),
+        ($5,'organization',$3,$2,$3,'completed','{}'::jsonb,$6,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
+      [
+        auditExportId,
+        userId,
+        personalOrg,
+        auditKey,
+        orgAuditExportId,
+        orgAuditKey,
+      ],
+    );
+    const service = new AccountDeletionService(
+      database,
+      services.queuePrefix,
+      storage,
+    );
+    await service.delete(
+      { orgId: personalOrg!, userId, role: 'member' },
+      { confirmIrreversible: true },
+    );
+    await expect(
+      service.processNext(new Date('2026-12-20T12:00:00.000Z')),
+    ).resolves.toBe(true);
+    expect(deleted).toEqual(
+      expect.arrayContaining([personalKey, auditKey, orgAuditKey]),
+    );
+    const state = await pools.migrator.query<{
+      personal_exports: number;
+      audit_exports: number;
+      users: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM app.personal_export_jobs WHERE user_id=$1) AS personal_exports,
+        (SELECT count(*)::int FROM app.audit_export_jobs WHERE export_id IN ($2,$3)) AS audit_exports,
+        (SELECT count(*)::int FROM auth."user" WHERE id=$1) AS users`,
+      [userId, auditExportId, orgAuditExportId],
+    );
+    expect(state.rows[0]).toEqual({
+      personal_exports: 0,
+      audit_exports: 0,
+      users: 0,
+    });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('account deletion waits for active personal exports before deleting their ciphertext', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const deleted: string[] = [];
+  const storage = {
+    delete: async (key: string) => {
+      deleted.push(key);
+    },
+  };
+  try {
+    const userId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO auth."user"(id,name,email,email_verified,created_at,updated_at,onboarding_complete,pending_admin_activation)
+       VALUES($1,'Delete Active Export',$2,true,clock_timestamp(),clock_timestamp(),true,false)`,
+      [userId, `account-active-export-${userId}@example.test`],
+    );
+    const org = await pools.migrator.query<{ id: string }>(
+      'SELECT id FROM auth.organization WHERE personal_owner_id=$1',
+      [userId],
+    );
+    const personalOrg = org.rows[0]?.id;
+    const exportId = randomUUID();
+    const objectKey = `personal-exports/${userId}/${exportId}.zip`;
+    await pools.migrator.query(
+      `INSERT INTO app.personal_export_jobs(id,user_id,storage_org_id,status)
+       VALUES($1,$2,$3,'running')`,
+      [exportId, userId, personalOrg],
+    );
+    const service = new AccountDeletionService(
+      database,
+      services.queuePrefix,
+      storage,
+    );
+    const requested = await service.delete(
+      { orgId: personalOrg!, userId, role: 'member' },
+      { confirmIrreversible: true },
+    );
+    const at = new Date('2026-12-20T12:00:00.000Z');
+    await expect(service.processNext(at)).resolves.toBe(true);
+    const waiting = await pools.migrator.query<{
+      users: number;
+      export_status: string;
+      job_status: string;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM auth."user" WHERE id=$1) AS users,
+        (SELECT status FROM app.personal_export_jobs WHERE id=$2) AS export_status,
+        (SELECT status FROM app.account_deletion_jobs WHERE id=$3) AS job_status`,
+      [userId, exportId, requested.id],
+    );
+    expect(waiting.rows[0]).toEqual({
+      users: 1,
+      export_status: 'running',
+      job_status: 'running',
+    });
+    expect(deleted).toEqual([]);
+
+    await pools.migrator.query(
+      `UPDATE app.personal_export_jobs
+       SET status='completed',object_key=$2,file_count=1,byte_count=10,
+         completed_at=clock_timestamp(),expires_at=clock_timestamp()+interval '15 minutes'
+       WHERE id=$1`,
+      [exportId, objectKey],
+    );
+    await expect(
+      service.processNext(new Date('2026-12-20T12:01:00.000Z')),
+    ).resolves.toBe(true);
+    expect(deleted).toEqual([objectKey]);
+    const final = await pools.migrator.query<{
+      users: number;
+      exports: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM auth."user" WHERE id=$1) AS users,
+        (SELECT count(*)::int FROM app.personal_export_jobs WHERE id=$2) AS exports`,
+      [userId, exportId],
+    );
+    expect(final.rows[0]).toEqual({ users: 0, exports: 0 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});

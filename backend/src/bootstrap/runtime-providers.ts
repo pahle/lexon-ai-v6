@@ -328,8 +328,8 @@ export function runtimeProviders(
     });
     providers.push({
       provide: OrganizationDeletionService,
-      inject: [TenantDatabase],
-      useFactory: (db: TenantDatabase) => {
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
         if (config.runtime !== 'document-worker')
           throw new Error('Invalid runtime');
         return new OrganizationDeletionService(
@@ -339,6 +339,7 @@ export function runtimeProviders(
             resolveKek: () => config.documentObjectKeys.kek,
           }),
           config.queuePrefix,
+          storage,
         );
       },
     });
@@ -350,11 +351,11 @@ export function runtimeProviders(
     });
     providers.push({
       provide: AccountDeletionService,
-      inject: [TenantDatabase],
-      useFactory: (db: TenantDatabase) => {
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
         if (config.runtime !== 'document-worker')
           throw new Error('Invalid runtime');
-        return new AccountDeletionService(db, config.queuePrefix);
+        return new AccountDeletionService(db, config.queuePrefix, storage);
       },
     });
     providers.push({

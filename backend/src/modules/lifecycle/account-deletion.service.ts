@@ -4,11 +4,13 @@ import {
   TenantDatabase,
 } from '../../infrastructure/db/index.js';
 import { IdentityError } from '../identity-access/index.js';
+import type { StoragePort } from '../../infrastructure/storage/index.js';
 
 export class AccountDeletionService {
   constructor(
     private readonly database: TenantDatabase,
     private readonly queuePrefix = 'lexon',
+    private readonly storage?: Pick<StoragePort, 'delete'>,
   ) {}
 
   async delete(
@@ -102,25 +104,59 @@ export class AccountDeletionService {
     );
     if (!claimed) return false;
     try {
-      await this.database.withTenant(
-        { orgId: '00000000-0000-4000-8000-000000000000' },
+      const serviceOrg = '00000000-0000-4000-8000-000000000000';
+      await this.database.withTenant({ orgId: serviceOrg }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query('SELECT ops.account_deletion_begin($1,$2,$3)', [
+          claimed.user_id,
+          now,
+          this.queuePrefix,
+        ]);
+        await client.query('SELECT ops.account_deletion_set_error($1,NULL)', [
+          claimed.id,
+        ]);
+      });
+      const preparation = await this.database.withTenant(
+        { orgId: serviceOrg },
         async (tx) => {
           const { client } = requireSession(tx);
-          await client.query('SELECT ops.account_deletion_begin($1,$2,$3)', [
-            claimed.user_id,
-            now,
-            this.queuePrefix,
-          ]);
-          await client.query('SELECT ops.account_deletion_set_error($1,NULL)', [
-            claimed.id,
-          ]);
-          const finished = await client.query<{ finished: boolean }>(
-            'SELECT ops.account_deletion_finalize($1,$2,$3) AS finished',
-            [claimed.id, claimed.user_id, now],
+          const ready = await client.query<{ ready: boolean }>(
+            'SELECT ops.account_deletion_ready($1) AS ready',
+            [claimed.user_id],
           );
-          return finished.rows[0]?.finished === true;
+          if (ready.rows[0]?.ready !== true)
+            return { ready: false, keys: [] as string[] };
+          const keys = await client.query<{ object_key: string }>(
+            'SELECT * FROM ops.account_export_object_keys($1)',
+            [claimed.user_id],
+          );
+          return {
+            ready: true,
+            keys: keys.rows.map((row) => row.object_key),
+          };
         },
       );
+      if (!preparation.ready) return true;
+      if (preparation.keys.length > 0) {
+        if (!this.storage)
+          throw new Error('account export object cleanup unavailable');
+        for (const key of preparation.keys) await this.storage.delete(key);
+        await this.database.withTenant({ orgId: serviceOrg }, async (tx) => {
+          const { client } = requireSession(tx);
+          await client.query(
+            'SELECT ops.account_deletion_delete_export_rows($1)',
+            [claimed.user_id],
+          );
+        });
+      }
+      await this.database.withTenant({ orgId: serviceOrg }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query('SELECT ops.account_deletion_finalize($1,$2,$3)', [
+          claimed.id,
+          claimed.user_id,
+          now,
+        ]);
+      });
     } catch (error) {
       const errorCode =
         (error as { code?: string }).code === 'LGLH1'

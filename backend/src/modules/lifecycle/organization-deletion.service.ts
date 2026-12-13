@@ -3,7 +3,10 @@ import {
   requireSession,
   TenantDatabase,
 } from '../../infrastructure/db/index.js';
-import type { OrganizationKeyProvider } from '../../infrastructure/storage/index.js';
+import type {
+  OrganizationKeyProvider,
+  StoragePort,
+} from '../../infrastructure/storage/index.js';
 import type { OrganizationDeletionStatusResponse } from '@lexon/contracts';
 import { IdentityError } from '../identity-access/index.js';
 
@@ -14,6 +17,7 @@ export class OrganizationDeletionService {
     private readonly database: TenantDatabase,
     private readonly keys: OrganizationKeyProvider,
     private readonly queuePrefix = 'lexon',
+    private readonly storage?: Pick<StoragePort, 'delete'>,
   ) {}
 
   async request(
@@ -103,23 +107,47 @@ export class OrganizationDeletionService {
     );
     if (!claimed) return false;
     try {
+      await this.database.withTenant({ orgId: claimed.org_id }, async (tx) => {
+        const { client } = requireSession(tx);
+        await client.query(
+          'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
+          [claimed.org_id, claimed.requested_by_user_id, now, this.queuePrefix],
+        );
+        await client.query(
+          'SELECT ops.organization_deletion_set_error($1,NULL)',
+          [claimed.id],
+        );
+      });
+      const preparation = await this.database.withTenant(
+        { orgId: claimed.org_id },
+        async (tx) => {
+          const { client } = requireSession(tx);
+          const ready = await client.query<{ ready: boolean }>(
+            'SELECT ops.organization_deletion_cleanup_ready($1) AS ready',
+            [claimed.org_id],
+          );
+          if (ready.rows[0]?.ready !== true)
+            return { ready: false, keys: [] as string[] };
+          const keys = await client.query<{ object_key: string }>(
+            'SELECT * FROM ops.organization_export_object_keys($1)',
+            [claimed.org_id],
+          );
+          return {
+            ready: true,
+            keys: keys.rows.map((row) => row.object_key),
+          };
+        },
+      );
+      if (!preparation.ready) return true;
+      if (preparation.keys.length > 0) {
+        if (!this.storage)
+          throw new Error('organization export object cleanup unavailable');
+        for (const key of preparation.keys) await this.storage.delete(key);
+      }
       const cleanupReady = await this.database.withTenant(
         { orgId: claimed.org_id },
         async (tx) => {
           const { client } = requireSession(tx);
-          await client.query(
-            'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
-            [
-              claimed.org_id,
-              claimed.requested_by_user_id,
-              now,
-              this.queuePrefix,
-            ],
-          );
-          await client.query(
-            'SELECT ops.organization_deletion_set_error($1,NULL)',
-            [claimed.id],
-          );
           const ready = await client.query<{ ready: boolean }>(
             'SELECT ops.organization_deletion_cleanup($1) AS ready',
             [claimed.org_id],

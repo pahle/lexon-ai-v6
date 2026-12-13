@@ -799,6 +799,13 @@
       "when": 1793808000123,
       "tag": "0123_retention_ai_artifact_key_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1793808000124,
+      "tag": "0124_lifecycle_export_object_cleanup",
+      "breakpoints": true
     }
   ]
 }

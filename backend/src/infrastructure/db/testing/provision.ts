@@ -1444,9 +1444,34 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.organization_deletion_cleanup_ready(uuid);
+      DROP FUNCTION IF EXISTS ops.organization_export_object_keys(uuid);
+      DROP FUNCTION IF EXISTS ops.account_deletion_ready(uuid);
+      DROP FUNCTION IF EXISTS ops.account_export_object_keys(uuid);
+      DROP FUNCTION IF EXISTS ops.account_deletion_delete_export_rows(uuid);
+    `);
+    await removeMigrationRow(client, '0124_lifecycle_export_object_cleanup');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertRetentionAiArtifactKeyCleanup0123ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertLifecycleExportObjectCleanup0124ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
