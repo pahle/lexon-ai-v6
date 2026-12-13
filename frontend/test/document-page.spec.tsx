@@ -344,3 +344,43 @@ it('the overflow menu carries a Versions entry and no inline versions table rend
   await view.unmount();
   await head.unmount();
 });
+
+it('single document delete surfaces a legal-hold refusal honestly', async () => {
+  const v1 = version({});
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  vi.mocked(client.delete).mockRejectedValue(
+    Object.assign(new Error('legal hold'), { code: 'LEGAL_HOLD_ACTIVE' }),
+  );
+  const { view, header } = await renderWithHeader(client, {
+    matter: { name: 'PT Sinar Abadi', access: 'owner' },
+    userId: uploaderId,
+  });
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
+  const head = await header();
+  await settle();
+  const menu = [...head.container.querySelectorAll('button')].find((el) =>
+    el.getAttribute('aria-label')?.includes('Actions for'),
+  ) as HTMLElement;
+  act(() => menu.click());
+  await settle();
+  const deleteItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (el) => el.textContent?.includes('Delete'),
+  ) as HTMLElement;
+  act(() => deleteItem.click());
+  await settle();
+  const confirm = [...document.querySelectorAll('button')].find(
+    (el) => el.textContent?.trim() === 'Delete document',
+  ) as HTMLElement;
+  act(() => confirm.click());
+  await settleUntil(
+    () => document.body.textContent?.includes('on legal hold') === true,
+  );
+  expect(document.body.textContent).toContain(
+    'A matter owner or organization owner/admin can lift the hold before deletion',
+  );
+  await view.unmount();
+  await head.unmount();
+});
