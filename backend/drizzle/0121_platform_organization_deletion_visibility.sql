@@ -6,7 +6,7 @@ WITH p AS (
   SELECT o.id, o.name, o.slug, o.state, o.created_at, o.require2fa FROM auth.organization o
   WHERE o.id = org_id AND o.kind = 'team'
 ), latest_deletion AS (
-  SELECT DISTINCT ON (j.org_id) j.id,j.status,j.error_code,j.created_at,j.started_at,j.completed_at
+  SELECT DISTINCT ON (j.org_id) j.org_id,j.id,j.status,j.error_code,j.created_at,j.started_at,j.completed_at
   FROM app.organization_deletion_jobs j ORDER BY j.org_id,j.created_at DESC,j.id DESC
 )
 SELECT p.id, p.name, p.slug, p.state, (SELECT count(*)::int FROM auth.member m WHERE m.organization_id = p.id), CASE WHEN p.state = 'active' THEN
@@ -22,7 +22,7 @@ SELECT p.id, p.name, p.slug, p.state, (SELECT count(*)::int FROM auth.member m W
 FROM p
 LEFT JOIN auth.invitation i ON p.state = 'provisioning' AND i.organization_id = p.id
   AND i.purpose = 'first_owner' AND i.replaced_by_invitation_id IS NULL
-LEFT JOIN latest_deletion d ON true
+LEFT JOIN latest_deletion d ON d.org_id=p.id
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION auth.lexon_platform_organization(uuid) FROM PUBLIC;

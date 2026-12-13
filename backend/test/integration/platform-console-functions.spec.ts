@@ -377,6 +377,11 @@ test('organizations: personal hidden, owner email rules, members, detail', async
        VALUES($1,$2,$3,'failed','DEK_DESTROY_FAILED')`,
       [deletionJob, orgId, first],
     );
+    await p.migrator.query(
+      `INSERT INTO app.organization_deletion_jobs(id,org_id,requested_by_user_id)
+       VALUES($1,$2,$3)`,
+      [randomUUID(), provisioning, first],
+    );
     const activeDetail = (
       await p.auth.query(`SELECT * FROM auth.lexon_platform_organization($1)`, [
         orgId,
