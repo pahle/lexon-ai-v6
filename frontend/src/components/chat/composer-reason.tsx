@@ -4,7 +4,8 @@ import { composerClasses } from '@/components/chat/composer-styles';
 import { cn } from '@/lib/utils';
 import type { FC } from 'react';
 
-export type ComposerReasonKind = 'loading' | 'running-blocked' | null;
+export type ComposerReasonKind =
+  'loading' | 'running-blocked' | 'quota-blocked' | null;
 
 /** The accessible name of Send, with the reason when it cannot send. */
 export function sendLabel(unavailable: 'loading' | 'running' | null): string {
@@ -34,6 +35,8 @@ export const ComposerReason: FC<{ reason: ComposerReasonKind }> = ({
       ? 'Loading this chat…'
       : reason === 'running-blocked'
         ? 'Wait for the answer to finish, or stop it.'
-        : 'Lexon can make mistakes. Verify important legal information.'}
+        : reason === 'quota-blocked'
+          ? 'In-flight runs always finish; only new run admission is blocked.'
+          : 'Lexon can make mistakes. Verify important legal information.'}
   </p>
 );

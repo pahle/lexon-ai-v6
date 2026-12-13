@@ -15,12 +15,31 @@ const workspace = vi.hoisted(() => ({
   setChatTitle: vi.fn(),
   chatTitleRefreshVersion: 0,
 }));
+const usageSummary = vi.hoisted<{
+  value: import('@lexon/contracts').UsageSummary;
+}>(() => ({
+  value: {
+    version: 1,
+    orgId: '00000000-0000-4000-8000-000000000002',
+    periodStart: '2026-12-01T00:00:00.000Z',
+    usedCredits: '0',
+    monthlyCreditLimit: null,
+    ratioBasisPoints: null,
+    thresholdState: 'unlimited',
+    canManage: false,
+  },
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => '/workspace',
 }));
 vi.mock('../src/lib/chat-title-invalidation.js', () => ({
   subscribeToChatInvalidations: vi.fn(() => vi.fn()),
+}));
+vi.mock('../src/lib/usage-audit-api', () => ({
+  usageAuditApi: {
+    usage: vi.fn(async () => usageSummary.value),
+  },
 }));
 vi.mock('../src/components/shell/workspace-provider.js', () => ({
   useWorkspace: () => workspace,
@@ -29,6 +48,16 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const originalFetch = globalThis.fetch;
 beforeEach(() => {
+  usageSummary.value = {
+    version: 1,
+    orgId: '00000000-0000-4000-8000-000000000002',
+    periodStart: '2026-12-01T00:00:00.000Z',
+    usedCredits: '0',
+    monthlyCreditLimit: null,
+    ratioBasisPoints: null,
+    thresholdState: 'unlimited',
+    canManage: false,
+  };
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -206,6 +235,74 @@ it('ComposerReason renders the loading line, the blocked line, and the disclaime
   expect(lines[0]!.className).toContain('text-muted-foreground');
   expect(lines[1]!.className).toContain('text-foreground');
   await view.unmount();
+});
+
+it('quota-blocked new-chat composer uses the approved placeholder, send name, and invariant', async () => {
+  usageSummary.value = {
+    ...usageSummary.value,
+    usedCredits: '10.100000',
+    monthlyCreditLimit: '10.000000',
+    ratioBasisPoints: 10100,
+    thresholdState: 'exceeded',
+  };
+  const client = { get: vi.fn() };
+  const view = await render(
+    wrapped(
+      <ChatView
+        client={client as never}
+        actorScope="tenant-1:user-1"
+        displayName="Ada"
+        orgId="tenant-1"
+        userId="user-1"
+      />,
+    ),
+  );
+  await settle();
+  try {
+    const composer = input(view.container);
+    expect(composer.placeholder).toBe(
+      'New AI runs are blocked by the organization budget',
+    );
+    expect(composer.disabled).toBe(true);
+    expect(
+      view.container
+        .querySelector('button[type="submit"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Send unavailable: organization quota exceeded');
+    expect(view.container.textContent).toContain(
+      'In-flight runs always finish; only new run admission is blocked.',
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('quota-blocked thread composer uses the approved placeholder, send name, and invariant', async () => {
+  usageSummary.value = {
+    ...usageSummary.value,
+    usedCredits: '10.100000',
+    monthlyCreditLimit: '10.000000',
+    ratioBasisPoints: 10100,
+    thresholdState: 'exceeded',
+  };
+  const view = await mountRunning(false);
+  try {
+    const composer = input(view.container);
+    expect(composer.placeholder).toBe(
+      'New AI runs are blocked by the organization budget',
+    );
+    expect(composer.disabled).toBe(true);
+    expect(
+      view.container
+        .querySelector('.aui-composer-send')
+        ?.getAttribute('aria-label'),
+    ).toBe('Send unavailable: organization quota exceeded');
+    expect(view.container.textContent).toContain(
+      'In-flight runs always finish; only new run admission is blocked.',
+    );
+  } finally {
+    await view.unmount();
+  }
 });
 
 it('loading: the reason line is a status and Send names the reason', async () => {

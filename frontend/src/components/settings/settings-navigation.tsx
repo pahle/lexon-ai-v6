@@ -11,6 +11,7 @@ const accountSections: { id: SettingsSection; label: string }[] = [
   { id: 'security', label: 'Security' },
   { id: 'memory', label: 'Memory' },
   { id: 'features', label: 'Features' },
+  { id: 'activity', label: 'My activity' },
 ];
 
 export function SettingsNavigation({
@@ -32,6 +33,8 @@ export function SettingsNavigation({
   const organizationSections: { id: SettingsSection; label: string }[] = team
     ? [
         { id: 'members', label: 'Members' },
+        { id: 'usage', label: 'Usage' },
+        { id: 'audit', label: 'Audit' },
         ...(identity.organization.role === 'owner' ||
         identity.organization.role === 'admin'
           ? [

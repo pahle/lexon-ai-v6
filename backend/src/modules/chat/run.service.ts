@@ -28,6 +28,8 @@ import {
 import { stepJobId } from './step-job-id.js';
 import { FEATURE_GATED_CAPABILITIES } from '@lexon/contracts';
 import { AuditService } from '../audit/index.js';
+import { assertRunAdmission } from '../usage/index.js';
+import type { QuotaAdmission } from '@lexon/contracts';
 
 type Allowlist = typeof ModelAllowlistSchema extends {
   parse(value: unknown): infer T;
@@ -107,7 +109,7 @@ export class RunService {
   async start(
     actor: RunActor,
     input: StartRunInput,
-  ): Promise<{ runId: string }> {
+  ): Promise<{ runId: string; quotaAdmission?: QuotaAdmission }> {
     this.authorization.assertLiveActor(actor);
     await this.capacity.configure(this.capacityConfig);
     const ctx = { orgId: actor.orgId, userId: actor.userId };
@@ -120,7 +122,7 @@ export class RunService {
     tx: TenantSession,
     actor: RunActor,
     input: StartRunInput,
-  ): Promise<{ runId: string }> {
+  ): Promise<{ runId: string; quotaAdmission?: QuotaAdmission }> {
     this.authorization.assertLiveActor(actor);
     assertTenantSession(this.database, tx, {
       orgId: actor.orgId,
@@ -222,6 +224,7 @@ export class RunService {
     // F10 S2: an explicitly attached workflow hard-fails the run start with
     // uniform existence-hiding when inaccessible — never silent omission.
     const workflowId = await this.verifiedWorkflowId(tx, input.workflowId);
+    const quotaAdmission = await assertRunAdmission(tx, this.database, actor);
     await this.runs.insert(tx, {
       id: runId,
       orgId: actor.orgId,
@@ -286,7 +289,12 @@ export class RunService {
         status: 'started',
       },
     });
-    return { runId };
+    return {
+      runId,
+      ...(quotaAdmission?.state === 'warning'
+        ? { quotaAdmission: quotaAdmission }
+        : {}),
+    };
   }
   /** Direct document_versions SELECTs are allowed for lexon_app; chunks are
    * not. RLS makes this query the fail-closed visibility filter for selected

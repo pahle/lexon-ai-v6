@@ -44,6 +44,8 @@ import {
   createOrganizationKeyProvider,
 } from '../infrastructure/storage/index.js';
 import { StreamHub } from '../infrastructure/queue/stream-hub.js';
+import { AuditExportService } from '../modules/audit/audit-export.service.js';
+import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -273,6 +275,29 @@ export function runtimeProviders(
       },
     });
     providers.push({
+      provide: AuditExportService,
+      inject: [TenantDatabase, StoragePort],
+      useFactory: (db: TenantDatabase, storage: StoragePort) => {
+        if (config.runtime !== 'document-worker')
+          throw new Error('Invalid runtime');
+        return new AuditExportService(
+          db,
+          new EncryptedObjectStorage(storage),
+          createOrganizationKeyProvider({
+            activeKekKid: config.documentObjectKeys.kekKid,
+            resolveKek: () => config.documentObjectKeys.kek,
+          }),
+          storage,
+        );
+      },
+    });
+    providers.push({
+      provide: AuditExportWorker,
+      inject: [AuditExportService, PinoLogger],
+      useFactory: (service: AuditExportService, logger: PinoLogger) =>
+        new AuditExportWorker(service, logger),
+    });
+    providers.push({
       provide: DocumentOcrBackfillService,
       inject: [TenantDatabase],
       useFactory: (db: TenantDatabase) => {
@@ -312,6 +337,7 @@ export function runtimeProviders(
             OcrProcessor,
             PreviewProcessor,
             DocumentOcrBackfillService,
+            AuditExportWorker,
           ]
         : config.runtime === 'ai-worker'
           ? [
@@ -351,6 +377,7 @@ export function runtimeProviders(
         | OcrProcessor
         | PreviewProcessor
         | DocumentOcrBackfillService
+        | AuditExportWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -403,6 +430,9 @@ export function runtimeProviders(
         dependencies.find(
           (x): x is DocumentOcrBackfillService =>
             x instanceof DocumentOcrBackfillService,
+        ),
+        dependencies.find(
+          (x): x is AuditExportWorker => x instanceof AuditExportWorker,
         ),
       ),
   });

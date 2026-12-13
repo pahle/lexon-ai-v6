@@ -74,6 +74,20 @@ vi.mock('../src/lib/chat-title-invalidation.js', () => ({
 // The quick-action row is an intentional data dependency of the approved
 // new-chat surface (F10 spec §11); mocking the client module keeps the
 // scaffold guard's no-invented-fetch assertion meaningful for everything else.
+vi.mock('../src/lib/usage-audit-api', () => ({
+  usageAuditApi: {
+    usage: vi.fn(async () => ({
+      version: 1,
+      orgId: '00000000-0000-4000-8000-000000000002',
+      periodStart: '2026-12-01T00:00:00.000Z',
+      usedCredits: '0',
+      monthlyCreditLimit: null,
+      ratioBasisPoints: null,
+      thresholdState: 'unlimited',
+      canManage: false,
+    })),
+  },
+}));
 vi.mock('../src/lib/quick-actions-api', () => ({
   createQuickActionsClient: () => ({
     list: vi.fn(async () => ({ items: [], customized: false })),

@@ -27,7 +27,13 @@ import { toast } from 'sonner';
 import { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
 import { ArrowUpIcon, Brain as BrainIcon } from 'lucide-react';
 import { consumeChatSearchHighlight } from '@/lib/chat-search-highlight';
-import { ChatClientError } from '@/lib/chat-errors';
+import { ChatClientError, QuotaExceededClientError } from '@/lib/chat-errors';
+import {
+  emitQuotaBlocked,
+  emitQuotaWarning,
+  QuotaNotice,
+  useQuotaUxState,
+} from '@/lib/quota-events';
 import { WorkspaceNotFound } from '@/components/states/workspace-not-found';
 import { useWorkspace } from '@/components/shell/workspace-provider';
 import { chatListQueryKey } from '@/lib/chat-queries';
@@ -130,7 +136,7 @@ function ChatViewSession({
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { setChatTitle, chatTitleRefreshVersion } = useWorkspace();
+  const { setChatTitle, chatTitleRefreshVersion, identity } = useWorkspace();
   const titleRequestVersion = useRef(0);
   const observedTitleRefreshVersion = useRef(chatTitleRefreshVersion);
   const [tree, setTree] = useState<ChatTree | null>(null);
@@ -151,6 +157,7 @@ function ChatViewSession({
   const [managingQuickActions, setManagingQuickActions] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
+  const quotaUx = useQuotaUxState();
   const [reconnecting, setReconnecting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingCreateIdentity = useRef<PendingCreateIdentity | null>(null);
@@ -331,7 +338,13 @@ function ChatViewSession({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = text.trim();
-    if (!value || bytes > MAX_PROMPT_BYTES || sending) return;
+    if (
+      !value ||
+      bytes > MAX_PROMPT_BYTES ||
+      sending ||
+      quotaUx?.kind === 'blocked'
+    )
+      return;
     setSending(true);
     setSendError(false);
     try {
@@ -368,6 +381,7 @@ function ChatViewSession({
             : {}),
           ...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {}),
         });
+        if (result.quotaAdmission) emitQuotaWarning(result.quotaAdmission);
         if (pendingCreateIdentity.current === identity)
           pendingCreateIdentity.current = null;
         void queryClient.invalidateQueries({
@@ -381,7 +395,8 @@ function ChatViewSession({
         if (onNavigate) onNavigate(path);
         else router.push(path);
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof QuotaExceededClientError) emitQuotaBlocked();
       setSendError(true);
     } finally {
       setSending(false);
@@ -475,6 +490,7 @@ function ChatViewSession({
           onSelectedWorkflowChange={setSelectedWorkflow}
           effort={effort}
           reconnecting={reconnecting}
+          quotaOrganizationName={identity?.organization.name}
           onEffortChange={setEffort}
           onFeedback={async (messageId, rating) => {
             try {
@@ -493,6 +509,10 @@ function ChatViewSession({
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[22px] pb-20 max-md:pb-[79px]">
       <ChatGreeting displayName={displayName} />
       <form onSubmit={submit} className={composerClasses.wrapper}>
+        <QuotaNotice
+          state={quotaUx}
+          organizationName={identity?.organization.name}
+        />
         <div
           data-slot="aui_composer-shell"
           className={cn(composerClasses.shell, 'relative')}
@@ -513,7 +533,11 @@ function ChatViewSession({
           <PlaceholderHighlightTextarea
             ref={textareaRef}
             aria-label="Message input"
-            placeholder="Ask Lexon about a contract, a regulation, or a case..."
+            placeholder={
+              quotaUx?.kind === 'blocked'
+                ? 'New AI runs are blocked by the organization budget'
+                : 'Ask Lexon about a contract, a regulation, or a case...'
+            }
             value={text}
             onChange={(event) => setText(event.target.value)}
             {...(slashOpen
@@ -570,6 +594,7 @@ function ChatViewSession({
               }
             }}
             rows={1}
+            disabled={quotaUx?.kind === 'blocked'}
             className={cn(
               composerClasses.input,
               'border-0 shadow-none focus-visible:ring-0',
@@ -621,11 +646,20 @@ function ChatViewSession({
             <TooltipIconButton
               tooltip="Send message"
               type="submit"
-              disabled={!text.trim() || bytes > MAX_PROMPT_BYTES || sending}
+              disabled={
+                !text.trim() ||
+                bytes > MAX_PROMPT_BYTES ||
+                sending ||
+                quotaUx?.kind === 'blocked'
+              }
               variant="default"
               size="icon"
               className={composerClasses.send}
-              aria-label="Send message"
+              aria-label={
+                quotaUx?.kind === 'blocked'
+                  ? 'Send unavailable: organization quota exceeded'
+                  : 'Send message'
+              }
             >
               <ArrowUpIcon />
             </TooltipIconButton>
@@ -647,7 +681,9 @@ function ChatViewSession({
           ) : null}
         </div>
         <p className={cn(composerClasses.disclaimer, 'leading-4')}>
-          Lexon can make mistakes. Verify important legal information.
+          {quotaUx?.kind === 'blocked'
+            ? 'In-flight runs always finish; only new run admission is blocked.'
+            : 'Lexon can make mistakes. Verify important legal information.'}
         </p>
         {bytes > MAX_PROMPT_BYTES ? (
           <p role="alert" className="text-destructive mt-2 text-sm">

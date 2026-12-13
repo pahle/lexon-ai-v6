@@ -15,6 +15,8 @@ import {
 } from '@/lib/chat-stream';
 import type { StreamOperationUpdate } from '@/lib/chat-stream';
 import { notifyIdentityFallbackHint } from '@/lib/identity-client';
+import { emitQuotaBlocked, emitQuotaWarning } from '@/lib/quota-events';
+import { QuotaExceededClientError } from '@/lib/chat-errors';
 
 const CURSOR_PATTERN = /^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/;
 const STORAGE_PREFIX = 'lexon-chat-recovery:';
@@ -243,8 +245,10 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           // same answer, so the user message id cannot key it.
           if (request.abortSignal?.aborted)
             this.options.onSubmissionOrphaned?.(regenerateRequestId);
+          if (error instanceof QuotaExceededClientError) emitQuotaBlocked();
           throw error;
         }
+        if (mutation.quotaAdmission) emitQuotaWarning(mutation.quotaAdmission);
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       } else {
@@ -305,8 +309,10 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
           // so the tree reconcile can match and cancel the orphaned run.
           if (request.abortSignal?.aborted)
             this.options.onSubmissionOrphaned?.(user.id);
+          if (error instanceof QuotaExceededClientError) emitQuotaBlocked();
           throw error;
         }
+        if (mutation.quotaAdmission) emitQuotaWarning(mutation.quotaAdmission);
         result = { runId: mutation.runId };
         this.options.setSelectedLeafId?.(mutation.assistantMessageId);
       }

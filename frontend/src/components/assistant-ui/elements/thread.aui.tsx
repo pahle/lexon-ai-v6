@@ -85,6 +85,7 @@ import {
   type ComposerWorkflowSelection,
 } from '@/components/chat/composer-workflow';
 import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
+import { QuotaNotice, useQuotaUxState } from '@/lib/quota-events';
 import {
   createContext,
   useCallback,
@@ -138,6 +139,7 @@ export type ThreadProps = {
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
   reconnecting?: boolean | undefined;
+  quotaOrganizationName?: string | undefined;
 };
 
 const SearchActivityPart: FC<
@@ -264,6 +266,7 @@ export const Thread: FC<ThreadProps> = ({
   onEffortChange,
   onFeedback,
   reconnecting = false,
+  quotaOrganizationName,
 }) => {
   const isEmpty = useAuiState(isNewChatView);
   const access = useChatAccess();
@@ -370,6 +373,7 @@ export const Thread: FC<ThreadProps> = ({
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
                   onSelectedWorkflowChange={onSelectedWorkflowChange}
+                  quotaOrganizationName={quotaOrganizationName}
                 />
               </ThreadPrimitive.ViewportFooter>
             ) : null}
@@ -1206,6 +1210,7 @@ const Composer: FC<
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
     | 'onSelectedWorkflowChange'
+    | 'quotaOrganizationName'
   >
 > = ({
   effort = 'high',
@@ -1214,8 +1219,10 @@ const Composer: FC<
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  quotaOrganizationName,
 }) => {
   const aui = useAui();
+  const quotaUx = useQuotaUxState();
   const serverActive = useChatActiveRun();
   const awaiting = useChatAwaiting();
   const paused = awaiting?.paused ?? false;
@@ -1290,11 +1297,14 @@ const Composer: FC<
   useEffect(() => {
     if (!running) setAttempted(false);
   }, [running]);
-  const reason: ComposerReasonKind = loading
-    ? 'loading'
-    : running && attempted
-      ? 'running-blocked'
-      : null;
+  const reason: ComposerReasonKind =
+    quotaUx?.kind === 'blocked'
+      ? 'quota-blocked'
+      : loading
+        ? 'loading'
+        : running && attempted
+          ? 'running-blocked'
+          : null;
   const attemptWhileBusy = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key !== 'Enter' ||
@@ -1312,7 +1322,7 @@ const Composer: FC<
   };
   const validatePrompt = (event: FormEvent<HTMLFormElement>) => {
     // A paused run stays send-capable — the server supersedes it (D7).
-    if ((serverActive && !paused) || loading) {
+    if (quotaUx?.kind === 'blocked' || (serverActive && !paused) || loading) {
       event.preventDefault();
       return;
     }
@@ -1358,6 +1368,7 @@ const Composer: FC<
     >
       <ScrollToLatest />
       <ChatOperationPanel />
+      <QuotaNotice state={quotaUx} organizationName={quotaOrganizationName} />
       <div
         data-slot="aui_composer-shell"
         className={cn(composerClasses.shell, 'relative')}
@@ -1377,11 +1388,13 @@ const Composer: FC<
         ) : null}
         <ComposerPrimitive.Input
           placeholder={
-            ownWordsHint
-              ? 'Or reply in your own words…'
-              : running
-                ? 'Lexon is answering…'
-                : 'Ask Lexon about a contract, a regulation, or a case...'
+            quotaUx?.kind === 'blocked'
+              ? 'New AI runs are blocked by the organization budget'
+              : ownWordsHint
+                ? 'Or reply in your own words…'
+                : running
+                  ? 'Lexon is answering…'
+                  : 'Ask Lexon about a contract, a regulation, or a case...'
           }
           className={cn(
             'aui-composer-input caret-primary',
@@ -1392,7 +1405,7 @@ const Composer: FC<
           submitMode="enter"
           enterKeyHint="send"
           aria-label="Message input"
-          disabled={loading}
+          disabled={loading || quotaUx?.kind === 'blocked'}
           onKeyDown={(event) => {
             if (!slashKeyDown(event)) attemptWhileBusy(event);
           }}
@@ -1482,11 +1495,20 @@ const Composer: FC<
               tooltip={sendLabel(loading ? 'loading' : null)}
               side="bottom"
               type="submit"
-              disabled={loading || tooLong || !composerText.trim()}
+              disabled={
+                loading ||
+                tooLong ||
+                !composerText.trim() ||
+                quotaUx?.kind === 'blocked'
+              }
               variant="default"
               size="icon"
               className={cn('aui-composer-send', composerClasses.send)}
-              aria-label={sendLabel(loading ? 'loading' : null)}
+              aria-label={
+                quotaUx?.kind === 'blocked'
+                  ? 'Send unavailable: organization quota exceeded'
+                  : sendLabel(loading ? 'loading' : null)
+              }
             >
               <ArrowUpIcon className="aui-composer-send-icon" />
             </TooltipIconButton>
@@ -1497,11 +1519,20 @@ const Composer: FC<
                   tooltip={sendLabel(loading ? 'loading' : null)}
                   side="bottom"
                   type="button"
-                  disabled={loading || tooLong || !composerText.trim()}
+                  disabled={
+                    loading ||
+                    tooLong ||
+                    !composerText.trim() ||
+                    quotaUx?.kind === 'blocked'
+                  }
                   variant="default"
                   size="icon"
                   className={cn('aui-composer-send', composerClasses.send)}
-                  aria-label={sendLabel(loading ? 'loading' : null)}
+                  aria-label={
+                    quotaUx?.kind === 'blocked'
+                      ? 'Send unavailable: organization quota exceeded'
+                      : sendLabel(loading ? 'loading' : null)
+                  }
                 >
                   <ArrowUpIcon className="aui-composer-send-icon" />
                 </TooltipIconButton>
