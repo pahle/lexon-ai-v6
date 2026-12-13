@@ -1082,6 +1082,10 @@ export async function revertLifecycleDeletion0106ForUpgradeTest(
       DROP TABLE IF EXISTS app.retention_warning_batches;
       DROP TABLE IF EXISTS app.legal_holds;
       DROP TABLE IF EXISTS app.organization_retention_policies;
+      UPDATE ops.deletion_ledger
+        SET document_id=resource_id
+        WHERE document_id IS NULL AND resource_type='document';
+      DELETE FROM ops.deletion_ledger WHERE document_id IS NULL;
       ALTER TABLE ops.deletion_ledger
         DROP CONSTRAINT IF EXISTS deletion_ledger_schema_version_check,
         DROP CONSTRAINT IF EXISTS deletion_ledger_resource_type_check,
