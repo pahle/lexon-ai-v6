@@ -23,7 +23,7 @@ BEGIN
    SET status='completed',completed_at=clock_timestamp(),updated_at=clock_timestamp()
    WHERE org_id=p_org AND id=p_work AND resource_type='ai_run_artifacts' AND status='running';
   GET DIAGNOSTICS updated = ROW_COUNT;
-  RETURN updated;
+  RETURN updated > 0;
 END $$;
 REVOKE ALL ON FUNCTION ops.retention_ai_artifact_key_cleanup_complete(uuid,uuid) FROM PUBLIC,lexon_auth;
 GRANT EXECUTE ON FUNCTION ops.retention_ai_artifact_key_cleanup_complete(uuid,uuid) TO lexon_app;
