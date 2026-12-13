@@ -224,6 +224,9 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
       'sk-live-secret-1234',
       'supersecretcookie',
       'counsel@lawfirm.id',
+      // F11 S16: web research queries/URLs never reach error reports.
+      'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
+      'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
     ];
     const event = {
       event_id: 'a'.repeat(32),
@@ -234,6 +237,9 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
         authorization: 'Bearer sk-live-secret-1234',
         cookie: 'session=supersecretcookie',
         email: 'counsel@lawfirm.id',
+        // F11 S16: web research traffic must never reach error reports.
+        webSearchQuery: 'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
+        webPageUrl: 'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
       },
       request: {
         headers: {

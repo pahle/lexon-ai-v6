@@ -199,3 +199,42 @@ export const ReadChunkToolInputSchema = z.strictObject({
     .describe('When true, include at most one adjacent chunk on each side.'),
 });
 export type ReadChunkToolInput = z.infer<typeof ReadChunkToolInputSchema>;
+
+// F11 web research tool inputs (spec S4). The query cap is a hard input
+// contract — anything longer is schema-invalid before reaching the provider.
+export const WebSearchToolInputSchema = z.strictObject({
+  query: z
+    .string()
+    .min(1)
+    .max(400)
+    .describe(
+      'The web search query — public information only, never client, matter, or personal data (max 400 characters).',
+    ),
+});
+export type WebSearchToolInput = z.infer<typeof WebSearchToolInputSchema>;
+
+export const ReadWebpageToolInputSchema = z.strictObject({
+  url: z
+    .string()
+    .min(1)
+    .max(2048)
+    .describe(
+      'The http(s) URL to read — must come from search results in this conversation, a same-host link on a page already read, or the user.',
+    ),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      'Character offset for pagination, exactly as returned in next_offset by a previous read.',
+    ),
+});
+export type ReadWebpageToolInput = z.infer<typeof ReadWebpageToolInputSchema>;
+
+// Feature-gated capability registry (spec S5): capabilities listed here are
+// granted only when the FeatureAvailability provider says the feature is
+// available for the acting user. Frozen — extending requires a contract
+// change, not engine branching.
+export const FEATURE_GATED_CAPABILITIES: Readonly<Record<string, true>> =
+  Object.freeze({ 'webresearch.read': true });

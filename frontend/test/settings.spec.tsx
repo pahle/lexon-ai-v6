@@ -60,6 +60,7 @@ test('settings navigation uses actionable section links and marks the current se
     'Appearance',
     'Security',
     'Memory',
+    'Features',
     'My activity',
     'Personal export',
   ]);

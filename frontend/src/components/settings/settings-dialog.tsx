@@ -32,6 +32,8 @@ import { createMattersClient } from '@/lib/matters-api';
 import { createMemoryClient } from '@/lib/memory-api';
 import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
+import { FeaturesSettings } from './features-settings';
+import { createFeaturesClient } from '@/lib/features-api';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
 import { PersonalExportSettings } from './personal-export-settings';
@@ -46,6 +48,7 @@ const sectionNames: Record<string, string> = {
   appearance: 'Appearance',
   security: 'Security',
   memory: 'Memory',
+  features: 'Features',
   activity: 'My activity',
   export: 'Personal export',
   usage: 'Usage',
@@ -106,6 +109,10 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createMattersClient({ baseUrl: '/api' }),
     [],
   );
+  const featuresClient = useMemo(
+    () => createFeaturesClient({ baseUrl: '/api' }),
+    [],
+  );
   const memoryClient = useMemo(
     () => createMemoryClient({ baseUrl: '/api' }),
     [],
@@ -120,6 +127,7 @@ export function SettingsDialog(): React.ReactElement | null {
           (section === 'profile' ||
             section === 'appearance' ||
             section === 'memory' ||
+            section === 'features' ||
             section === 'activity' ||
             section === 'export' ||
             (team &&
@@ -266,6 +274,8 @@ export function SettingsDialog(): React.ReactElement | null {
                 organizationName={identity.organization.name}
                 chatClient={chatClient}
               />
+            ) : section === 'features' ? (
+              <FeaturesSettings client={featuresClient} />
             ) : section === 'activity' && identity ? (
               <ActivitySettings
                 currentUser={{

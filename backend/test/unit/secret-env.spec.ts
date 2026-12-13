@@ -45,6 +45,7 @@ it('covers exactly the documented sensitive keys', () => {
       'S3_SECRET_KEY',
       'OPENROUTER_API_KEY',
       'SMTP_URL',
+      'TAVILY_API_KEY',
       'SENTRY_DSN',
     ].sort(),
   );

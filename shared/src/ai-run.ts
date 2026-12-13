@@ -145,6 +145,36 @@ export type ChatSearchActivityData = z.infer<
   typeof ChatSearchActivityDataSchema
 >;
 
+// F11 S8: web research activity wire shapes. Query and URL are conversation
+// content — they may flow on the owning client's stream and into run-history
+// persistence, but NEVER into logs/traces/metrics/error reports (the owner's
+// STOP (a) adjudicated boundary).
+export const WebSearchActivityDataSchema = z.strictObject({
+  operationId: z.uuid(),
+  v: z.literal(1),
+  query: z.string().min(1).max(400),
+  results: z.array(
+    z.strictObject({ url: z.string().max(2048), title: z.string().max(500) }),
+  ),
+  errorKind: z.string().max(80).nullable(),
+  state: z.enum(['started', 'done', 'error']),
+});
+export type WebSearchActivityData = z.infer<typeof WebSearchActivityDataSchema>;
+
+export const WebReadActivityDataSchema = z.strictObject({
+  operationId: z.uuid(),
+  v: z.literal(1),
+  url: z.string().max(2048),
+  finalUrl: z.string().max(2048).nullable(),
+  // Extracted page title (owner-ruled wire extension for the r25 read-pill
+  // fidelity) — additive within v1: defaulted so pre-title persisted payloads
+  // still validate, null on started/error and untitled pages.
+  title: z.string().max(500).nullable().default(null),
+  errorKind: z.string().max(80).nullable(),
+  state: z.enum(['started', 'done', 'error']),
+});
+export type WebReadActivityData = z.infer<typeof WebReadActivityDataSchema>;
+
 const sequence = z.number().int().positive();
 const version = z.number().int().positive();
 const tenantContext = z.strictObject({ orgId: z.uuid(), userId: z.uuid() });
@@ -307,6 +337,18 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-search-activity'),
     id: sdkPartId,
     data: ChatSearchActivityDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-web-search'),
+    id: sdkPartId,
+    data: WebSearchActivityDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-web-read'),
+    id: sdkPartId,
+    data: WebReadActivityDataSchema,
   }),
   z.strictObject({
     ...eventBase,

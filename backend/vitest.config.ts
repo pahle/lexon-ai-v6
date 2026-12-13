@@ -5,6 +5,7 @@ export default defineProject({
     include: [
       'test/unit/**/*.spec.ts',
       'src/infrastructure/ai/**/*.spec.ts',
+      'src/infrastructure/http/**/*.spec.ts',
       'src/infrastructure/db/ai-chat-resource.repository.spec.ts',
     ],
   },

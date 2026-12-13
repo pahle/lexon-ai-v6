@@ -38,6 +38,8 @@ import {
   type ToolDefinition,
 } from '../../src/modules/chat/index.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
+import { createWebResearchTools } from '../../src/modules/webresearch/index.js';
+import { WebSearchActivityDataSchema } from '@lexon/contracts';
 import { ApprovalService } from '../../src/modules/chat/approval.service.js';
 import { OperationExpirySweep } from '../../src/modules/chat/expiry-sweep.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -243,6 +245,8 @@ async function setup(
     gateway?: ModelGateway;
     resourceIds?: readonly string[];
     captured?: ModelInput[];
+    availability?: import('../../src/modules/chat/index.js').FeatureAvailability;
+    streamCapture?: import('@lexon/contracts').RunStreamEvent[];
   } = {},
 ) {
   const authorization = new RunAuthorizationService();
@@ -301,11 +305,36 @@ async function setup(
     operations,
     facts: new RunActorFactsRepository(),
     authorization,
+    // The executor re-derives capabilities per step, so the test harness
+    // mirrors production: the availability opt-in must reach both services.
+    ...(options.availability
+      ? { featureAvailability: options.availability }
+      : {}),
     coordinator,
     attempts: new AttemptService(),
     registry,
     gateway,
+    // Minimal structural RunStreams double: captures transient publications so
+    // web started/completion frames are assertable without the full hub.
+    ...(options.streamCapture
+      ? {
+          streams: {
+            publishWithCursor: async (
+              _claim: unknown,
+              event: import('@lexon/contracts').RunStreamEvent,
+            ) => {
+              options.streamCapture!.push(event);
+              return { status: 'written' as const, generation: 1 };
+            },
+            publishCommitted: async () => 'written' as const,
+            recover: async () => 'written' as const,
+            finish: async () => 'written' as const,
+          } as never,
+        }
+      : {}),
   });
+  if (options.availability)
+    runService.featureAvailability = options.availability;
   const tenant = ai.tenants[0]!;
   // Production topology: every run is bound to a chat through chat_runs
   // with resolvedConfig.resourceIds naming that chat — the write-fence
@@ -2008,6 +2037,220 @@ test('propose_memory validation still refuses a disabled personal scope when pro
       result: { refused: 'memory_disabled' },
     });
     expect(await memoryRows(ai, 'user')).toHaveLength(0);
+  } finally {
+    await ai.close();
+  }
+});
+// ---------------------------------------------------------------------------
+// F11 T6: web activity emission — a completed web_search op persists the
+// message_web_activity row in the same commit and the payload matches the
+// data-web-search wire schema exactly (the reload-hydration contract).
+// ---------------------------------------------------------------------------
+test('a completed web_search op persists web activity matching the wire schema', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const provider = {
+      async search() {
+        return {
+          ok: true as const,
+          results: [
+            {
+              url: 'https://peraturan.go.id/uu-27-2022',
+              title: 'UU No. 27 Tahun 2022',
+              snippet: 'Perlindungan data pribadi',
+            },
+          ],
+        };
+      },
+    };
+    const webTools = createWebResearchTools({
+      provider: provider as never,
+    });
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'web_search',
+            input: { query: 'uu pdp pasal 26 sanksi' },
+          },
+        ]),
+        doneScript,
+      ],
+      {
+        tools: webTools,
+        availability: { isAvailableForUser: async () => true },
+        streamCapture: streamEvents,
+        profile: {
+          ...f5Profile,
+          id: 'f5-tools-web-test-profile',
+          capabilities: [...f5Profile.capabilities, 'webresearch.read'],
+        },
+      },
+    );
+    // The assistant message must exist before execution — the emission path
+    // resolves message_id through it, exactly as production runs always have.
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Web fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 2, 2, 'run.advance.v1'),
+      abort(),
+    );
+    const pools = createPlatformPools(services);
+    let rows: { operation_id: string; kind: string; payload: unknown }[];
+    try {
+      const result = await pools.migrator.query<{
+        operation_id: string;
+        kind: string;
+        payload: unknown;
+      }>(
+        `SELECT operation_id, kind, payload
+         FROM app.message_web_activity
+         WHERE org_id = $1`,
+        [h.tenant.orgId],
+      );
+      rows = result.rows;
+    } finally {
+      await pools.close();
+    }
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.kind).toBe('web_search');
+    const wire = WebSearchActivityDataSchema.safeParse({
+      operationId: rows[0]!.operation_id,
+      ...(rows[0]!.payload as Record<string, unknown>),
+    });
+    expect(wire.success).toBe(true);
+    if (wire.success) {
+      expect(wire.data.state).toBe('done');
+      expect(wire.data.results.length).toBeGreaterThan(0);
+      expect(wire.data.results[0]!.url).toContain('peraturan.go.id');
+    }
+    // S14: the started frame streamed before execution — same operation id,
+    // state 'started', empty results — so the pill shimmers in flight and
+    // the completion frame updates it in place.
+    const startedFrame = streamEvents.find(
+      (event) =>
+        event.type === 'data-web-search' &&
+        (event as { data?: { state?: string } }).data?.state === 'started',
+    ) as
+      | { data?: { query?: string; results?: unknown[]; state?: string } }
+      | undefined;
+    expect(startedFrame).toBeDefined();
+    expect(startedFrame?.data?.query).toBe('uu pdp pasal 26 sanksi');
+    expect(startedFrame?.data?.results).toEqual([]);
+  } finally {
+    await ai.close();
+  }
+});
+
+// F11 S5 regression: when the availability provider does not approve the
+// capability for the initiating user — the never-enabled default — a scripted
+// web_search proposal must die before execution: the provider is never
+// invoked and no web frame ever streams, because the execution path
+// re-derives capabilities through the same feature gate as run start.
+test('a capability-stripped web_search proposal never executes and never streams a frame', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  let providerCalls = 0;
+  try {
+    const provider = {
+      async search() {
+        providerCalls += 1;
+        return {
+          ok: true as const,
+          results: [
+            {
+              title: 'UU No. 27 Tahun 2022',
+              url: 'https://peraturan.go.id/uu-27-2022',
+              snippet: 'Perlindungan data pribadi',
+            },
+          ],
+        };
+      },
+    };
+    const webTools = createWebResearchTools({
+      provider: provider as never,
+    });
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'web_search',
+            input: { query: 'uu pdp pasal 26 sanksi' },
+          },
+        ]),
+        doneScript,
+      ],
+      {
+        tools: webTools,
+        // No availability wiring — the never-enabled production default.
+        streamCapture: streamEvents,
+        profile: {
+          ...f5Profile,
+          id: 'f5-tools-web-stripped-test-profile',
+          capabilities: [...f5Profile.capabilities, 'webresearch.read'],
+        },
+      },
+    );
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Web fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 2, 2, 'run.advance.v1'),
+      abort(),
+    );
+    expect(providerCalls).toBe(0);
+    expect(
+      streamEvents.filter(
+        (event) =>
+          event.type === 'data-web-search' || event.type === 'data-web-read',
+      ),
+    ).toHaveLength(0);
   } finally {
     await ai.close();
   }

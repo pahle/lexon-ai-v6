@@ -9,6 +9,10 @@ import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
 import { WORKFLOW_TOOLS } from './workflow-tools.js';
 import {
+  createWebResearchTools,
+  webresearchDeps,
+} from '../webresearch/index.js';
+import {
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION,
   MAX_TOOL_PROPOSALS_PER_GENERATION,
@@ -19,7 +23,11 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
   Object.freeze({
     profiles: PRODUCTION_CHAT_PROFILES,
     contexts: Object.freeze([]),
-    tools: [...CHAT_TOOLS, ...WORKFLOW_TOOLS],
+    tools: [
+      ...CHAT_TOOLS,
+      ...WORKFLOW_TOOLS,
+      ...createWebResearchTools(webresearchDeps()),
+    ],
   });
 
 export function createProductionRunRegistry(

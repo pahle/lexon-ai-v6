@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { composeInstructionsForCapabilities } from './chat-instructions.js';
 import { BUILTIN_WORKFLOWS } from '@lexon/contracts';
 import type { AiConfig } from '../../config/ai-config.js';
 import type { ModelAllowlistSchema } from '../../infrastructure/ai/index.js';
@@ -17,7 +18,7 @@ import {
 import type { RunActor } from '../identity-access/index.js';
 import { RunAuthorizationService } from '../identity-access/index.js';
 import type { RunRegistry } from './run-registry.js';
-import type { RunProfile } from './run-contracts.js';
+import type { RunProfile, FeatureAvailability } from './run-contracts.js';
 import {
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION,
@@ -25,6 +26,7 @@ import {
   MAX_RUN_RESOURCE_REFERENCES,
 } from './run-contracts.js';
 import { stepJobId } from './step-job-id.js';
+import { FEATURE_GATED_CAPABILITIES } from '@lexon/contracts';
 import { AuditService } from '../audit/index.js';
 import { assertRunAdmission } from '../usage/index.js';
 import type { QuotaAdmission } from '@lexon/contracts';
@@ -87,6 +89,10 @@ export class WorkflowAccessDeniedError extends Error {
 
 export class RunService {
   private readonly audit = new AuditService();
+  // F11 S5: consulted at authorization for feature-gated capabilities.
+  // Null means no feature-gated capability is ever granted (safe default);
+  // composition wiring assigns the provider.
+  featureAvailability: FeatureAvailability | null = null;
   constructor(
     private readonly database: TenantDatabase,
     private readonly runs: AiRunRepository,
@@ -170,10 +176,44 @@ export class RunService {
       ...(resourceIds[0] !== undefined ? { chatId: resourceIds[0] } : {}),
     });
     if (!actorFacts) throw new Error('AI run request denied');
+    // F11 S5: feature-gated capabilities survive only when the availability
+    // provider approves them for this actor — the registry stays static and
+    // the engine branches nowhere.
+    const effectiveCapabilities: string[] = [];
+    for (const capability of profile.capabilities) {
+      if (!(capability in FEATURE_GATED_CAPABILITIES)) {
+        effectiveCapabilities.push(capability);
+        continue;
+      }
+      const available =
+        this.featureAvailability !== null &&
+        (await this.featureAvailability.isAvailableForUser(
+          capability,
+          {
+            userId: actor.userId,
+            orgId: actor.orgId,
+          },
+          tx,
+        ));
+      if (available) effectiveCapabilities.push(capability);
+    }
+    // F11 envelope ruling (owner, option b): compose the chat instructions
+    // for the run's EFFECTIVE capabilities before snapshotting — the web
+    // section ships only when webresearch.read survived the feature gate, so
+    // capability-less runs never pay its cost. Both variants share the v7
+    // contract revision; the snapshot keeps the run self-consistent even if
+    // availability flips mid-run.
+    const composedInstructions = composeInstructionsForCapabilities(
+      profile.instructions,
+      effectiveCapabilities,
+    );
+    const profileForRun = composedInstructions
+      ? { ...profile, instructions: composedInstructions }
+      : profile;
     const decision = await this.authorization.authorize(
       tx,
       actorFacts,
-      { profileId: profile.id, capabilities: profile.capabilities },
+      { profileId: profile.id, capabilities: effectiveCapabilities },
       'start',
     );
     if (!decision.allowed) throw new Error('AI run request denied');
@@ -194,7 +234,7 @@ export class RunService {
       profileId: profile.id,
       profileVersion: profile.version,
       resolvedConfig: {
-        profileSnapshot: snapshotProfile(profile),
+        profileSnapshot: snapshotProfile(profileForRun),
         provider: route.provider,
         region: route.region,
         zeroDataRetention: route.zeroDataRetention,
@@ -204,10 +244,10 @@ export class RunService {
         maxOutputTokens: outputBudgetTokens,
         tokenBudget,
         ...(effort ? { resolvedEffort: effort } : {}),
-        ...(profile.instructions
+        ...(composedInstructions
           ? {
-              instructionVersion: profile.instructions.version,
-              instructions: profile.instructions,
+              instructionVersion: composedInstructions.version,
+              instructions: composedInstructions,
             }
           : {}),
         maxEstimatedInputTokens: profile.maxEstimatedInputTokens ?? null,

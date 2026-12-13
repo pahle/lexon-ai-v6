@@ -18,7 +18,9 @@
       "apiKey",
       "kek",
       "dek",
-      "email"
+      "email",
+      "webSearchQuery",
+      "webPageUrl"
     ]
   },
   "piiConfig": {

@@ -85,6 +85,7 @@ export default defineConfig({
         'backend/test/e2e/usage-audit.spec.ts',
         'backend/test/e2e/lifecycle-deletion.spec.ts',
         'backend/test/e2e/workflows.spec.ts',
+        'backend/test/e2e/webresearch.spec.ts',
       ],
       use: {
         trace: 'off',
@@ -118,6 +119,7 @@ export default defineConfig({
         'backend/test/e2e/visual-comparison-regression.spec.ts',
         'backend/test/e2e/brand-visual-workflows.spec.ts',
         'backend/test/e2e/brand-visual-quickactions.spec.ts',
+        'backend/test/e2e/brand-visual-webresearch.spec.ts',
         'backend/test/e2e/brand-visual-f17-usage-audit.spec.ts',
         'backend/test/e2e/brand-visual-f18-lifecycle.spec.ts',
       ],

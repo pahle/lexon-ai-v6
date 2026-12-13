@@ -26,6 +26,12 @@ import {
   MemoryPersonalContextProvider,
 } from '../memory/index.js';
 import { RunService } from './run.service.js';
+import {
+  configureWebresearch,
+  TavilySearchProvider,
+  createWebresearchAvailability,
+  FeatureSettingsRepository,
+} from '../webresearch/index.js';
 import { ChatService } from './chat.service.js';
 import { ChatSearchService } from './chat-search.service.js';
 import { ChatFeedbackService } from './chat-feedback.service.js';
@@ -129,8 +135,8 @@ export function chatRunServiceProvider(
       authorization: RunAuthorizationService,
       registry: RunRegistry,
       capacity: AiCapacityRepository,
-    ) =>
-      new RunService(
+    ) => {
+      const service = new RunService(
         database,
         runs,
         steps,
@@ -148,7 +154,26 @@ export function chatRunServiceProvider(
             ),
           ),
         ),
-      ),
+      );
+      // F11: wire the webresearch feature-availability provider and the
+      // tool-runtime dependencies once per process. The user-setting reader
+      // arrives with T7's repository; absent it the feature stays off.
+      configureWebresearch({
+        provider:
+          config.webresearch.tavilyApiKey === undefined
+            ? null
+            : new TavilySearchProvider(config.webresearch.tavilyApiKey),
+      });
+      const featureSettings = new FeatureSettingsRepository();
+      service.featureAvailability = createWebresearchAvailability({
+        deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
+        userFeatureEnabled: async (_userId, feature, tx) => {
+          if (tx === undefined) return false;
+          return (await featureSettings.enabled(tx, feature)) === true;
+        },
+      });
+      return service;
+    },
   };
 }
 

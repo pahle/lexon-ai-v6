@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  WebReadActivityDataSchema,
   OperationKindSchema,
   OperationStatusSchema,
   RunErrorCodeSchema,
@@ -468,5 +469,53 @@ describe('run contracts', () => {
         ctx,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('web read activity wire shape', () => {
+  const base = {
+    operationId: '00000000-0000-4000-8000-000000000014',
+    v: 1 as const,
+    url: 'https://peraturan.bpk.go.id/pp-71-2019',
+    finalUrl: 'https://peraturan.bpk.go.id/pp-71-2019/full',
+    errorKind: null,
+    state: 'done' as const,
+  };
+
+  it('carries the extracted page title when present', async () => {
+    const parsed = WebReadActivityDataSchema.safeParse({
+      ...base,
+      title: 'Peraturan Pemerintah No. 71 Tahun 2019',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success)
+      expect(parsed.data.title).toBe('Peraturan Pemerintah No. 71 Tahun 2019');
+  });
+
+  it('accepts an explicit null title for started and error states', async () => {
+    for (const state of ['started', 'error'] as const) {
+      const parsed = WebReadActivityDataSchema.safeParse({
+        ...base,
+        state,
+        finalUrl: null,
+        errorKind: state === 'error' ? 'upstream' : null,
+        title: null,
+      });
+      expect(parsed.success).toBe(true);
+    }
+  });
+
+  it('defaults a missing title to null so pre-title persisted payloads still validate', async () => {
+    const parsed = WebReadActivityDataSchema.safeParse({ ...base });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.title).toBe(null);
+  });
+
+  it('rejects titles beyond the 500-character wire cap', async () => {
+    const parsed = WebReadActivityDataSchema.safeParse({
+      ...base,
+      title: 'x'.repeat(501),
+    });
+    expect(parsed.success).toBe(false);
   });
 });

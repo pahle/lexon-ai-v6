@@ -199,6 +199,31 @@ test('settings links preserve modified clicks for the browser', async () => {
   vi.unstubAllGlobals();
 });
 
+test('the features section is accessible to every user — personal feature control is not role-gated', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  locationState.search = '?settings=features';
+  const view = await renderWithQuery(
+    <>
+      <main aria-label="Workspace">Workspace page</main>
+      <SettingsDialog />
+    </>,
+  );
+  expect(document.body.textContent).not.toContain(
+    'You do not have access to this section.',
+  );
+  await vi.waitFor(() =>
+    expect(
+      document.body.querySelector('[data-feature-settings]'),
+    ).not.toBeNull(),
+  );
+  await view.unmount();
+  vi.unstubAllGlobals();
+});
+
 test('renders the URL-selected account section in one settings dialog', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,

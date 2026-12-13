@@ -183,7 +183,15 @@ test('sentry tunnel: full negative + positive matrix', async ({ services }) => {
     // one accepted forward so far.
     expect(capture.requests.length).toBe(1);
     // Review Focus #2 — cookies/authorization never forwarded.
-    const accepted = await post(envelopeBody(VALID_DSN), {
+    // F11 S16: the payload also carries web research canaries — query strings
+    // and page URLs are conversation content. The envelope bytes forward
+    // verbatim (asserted below), but the tunnel's log output must never
+    // serialize them.
+    const webCanaryBody = envelopeBody(VALID_DSN).replace(
+      '{"k3":"safe"}',
+      '{"k3":"safe","webSearchQuery":"WEBQUERY_CANARY uu pdp pasal 26","webPageUrl":"https://peraturan.go.id/WEBURL_CANARY/uu-27-2022"}',
+    );
+    const accepted = await post(webCanaryBody, {
       cookie: 'session=supersecretcookie',
       authorization: 'Bearer sk-live-secret-1234',
     });
@@ -193,7 +201,7 @@ test('sentry tunnel: full negative + positive matrix', async ({ services }) => {
     expect(forwarded.path).toBe(`/api/${PROJECT_ID}/envelope/`);
     expect(forwarded.headers.cookie).toBeUndefined();
     expect(forwarded.headers.authorization).toBeUndefined();
-    expect(forwarded.body.toString('utf8')).toBe(envelopeBody(VALID_DSN));
+    expect(forwarded.body.toString('utf8')).toBe(webCanaryBody);
     expect(forwarded.headers['content-type']).toBe(
       'application/x-sentry-envelope',
     );
@@ -225,6 +233,9 @@ test('sentry tunnel: full negative + positive matrix', async ({ services }) => {
     expect(output).not.toContain('supersecretcookie');
     expect(output).not.toContain('sk-live-secret-1234');
     expect(output).not.toContain(VALID_DSN);
+    // F11 S16: zero web research canary bytes in tunnel logs.
+    expect(output).not.toContain('WEBQUERY_CANARY');
+    expect(output).not.toContain('WEBURL_CANARY');
   } finally {
     spy.mockRestore();
     await api.close();

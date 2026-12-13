@@ -26,6 +26,10 @@ it('keeps production engine registries limited to approved product profiles', ()
     'propose_memory',
     'list_workflows',
     'read_workflow',
+    // F11: web research registers unconditionally — the capability seam,
+    // not registration, gates model-surface visibility (spec S5).
+    'web_search',
+    'read_webpage',
   ]);
 });
 

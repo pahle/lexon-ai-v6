@@ -7,6 +7,10 @@ import {
   reservationUsd,
 } from '@lexon/backend/evaluation';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
+import {
+  loadWebresearchDataset,
+  webresearchScenarioOptions,
+} from './webresearch-suite.js';
 
 export { InvocationBudget } from '@lexon/backend/evaluation';
 
@@ -15,13 +19,21 @@ export interface RealEvaluationOptions {
   readonly maxRequests: number;
   readonly maxOutputTokens: number;
   readonly maxEstimatedInputTokens: number;
+  // Owner-ruled per-family envelope (2026-12-14): the webresearch lens family
+  // measures against this scenario-scoped ceiling — the web surface is the
+  // behavior under test, so no composition can shrink it; memory/base/chat
+  // families stay at exactly 16,384 forever. Sized at the measured floor
+  // 17,431 + minimal margin; never round higher.
+  readonly webresearchMaxEstimatedInputTokens?: number;
   readonly priceCeiling: {
     readonly inputPerMillion: string;
     readonly outputPerMillion: string;
   };
   readonly timeoutMs: number;
+  readonly includeBaseCases?: boolean;
   readonly includeChatCases?: boolean;
   readonly includeMemoryCases?: boolean;
+  readonly includeWebresearchCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -48,6 +60,7 @@ const DEFAULT_OPTIONS: Omit<
   maxRequests: 16,
   maxOutputTokens: 512,
   maxEstimatedInputTokens: 16384,
+  webresearchMaxEstimatedInputTokens: 20000,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,
 };
@@ -90,6 +103,68 @@ const MEMORY_CASES = MEMORY_DATASET.cases.map((testCase) => ({
   prompt: testCase.prompt,
 }));
 const MEMORY_SCENARIOS = memoryScenarioOptions(MEMORY_DATASET.cases);
+const WEBRESEARCH_DATASET = loadWebresearchDataset();
+const WEBRESEARCH_CASES = WEBRESEARCH_DATASET.cases.map((testCase) => ({
+  caseId: testCase.caseId as `webresearch-${string}`,
+  prompt: testCase.prompt,
+}));
+const WEBRESEARCH_SCENARIOS = webresearchScenarioOptions(
+  WEBRESEARCH_DATASET.cases,
+);
+
+export interface FamilySelection {
+  readonly includeBaseCases: boolean;
+  readonly includeChatCases: boolean;
+  readonly includeMemoryCases: boolean;
+  readonly includeWebresearchCases: boolean;
+}
+
+const FAMILY_NAMES = new Set(['base', 'chat', 'memory', 'webresearch', 'lens']);
+
+// Family selection is diagnostic/adjudication tooling around the owner-approved
+// invocation. The approved gate run passes no arguments and always executes the
+// full case set; --families exists so per-family lanes authorized by the owner's
+// envelope ruling can execute inside the request-count ceiling.
+export function parseFamilySelection(
+  argv: readonly string[],
+): FamilySelection | null {
+  const argument = argv.find((item) => item.startsWith('--families'));
+  if (argument === undefined) return null;
+  const value = argument.includes('=')
+    ? argument.slice(argument.indexOf('=') + 1)
+    : '';
+  const names = value
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+  if (names.length === 0)
+    throw new Error('--families requires at least one family name');
+  for (const name of names)
+    if (!FAMILY_NAMES.has(name))
+      throw new Error(`Unknown real-eval case family: ${name}`);
+  const normalized = new Set(
+    names.map((name) => (name === 'lens' ? 'webresearch' : name)),
+  );
+  return {
+    includeBaseCases: normalized.has('base'),
+    includeChatCases: normalized.has('chat'),
+    includeMemoryCases: normalized.has('memory'),
+    includeWebresearchCases: normalized.has('webresearch'),
+  };
+}
+
+export function assembleCases(selection: FamilySelection): readonly {
+  readonly caseId: string;
+  readonly prompt: string;
+  readonly effort?: 'high' | 'max';
+}[] {
+  return [
+    ...(selection.includeBaseCases ? CASES : []),
+    ...(selection.includeChatCases ? CHAT_CASES : []),
+    ...(selection.includeMemoryCases ? MEMORY_CASES : []),
+    ...(selection.includeWebresearchCases ? WEBRESEARCH_CASES : []),
+  ];
+}
 
 export async function runRealEvaluations(
   options: RealEvaluationOptions = DEFAULT_OPTIONS,
@@ -100,6 +175,7 @@ export async function runRealEvaluations(
     configured.maxRequests > 16 ||
     configured.maxOutputTokens > 512 ||
     configured.maxEstimatedInputTokens > 16384 ||
+    (configured.webresearchMaxEstimatedInputTokens ?? 20000) > 20000 ||
     configured.timeoutMs > 300000 ||
     parseUsd(configured.priceCeiling.inputPerMillion) > parseUsd('0.25') ||
     parseUsd(configured.priceCeiling.outputPerMillion) > parseUsd('1.00')
@@ -145,7 +221,7 @@ export async function runRealEvaluations(
       : timeoutController.signal;
     return baseFetch(input, { ...init, signal: combined });
   };
-  const policy = {
+  const makePolicy = (inputTokenCeiling: number) => ({
     async reserve(input: {
       estimatedInputTokens: number;
       maxOutputTokens: number;
@@ -160,7 +236,7 @@ export async function runRealEvaluations(
       if (
         timedOut ||
         budget.stopped ||
-        input.estimatedInputTokens > configured.maxEstimatedInputTokens ||
+        input.estimatedInputTokens > inputTokenCeiling ||
         !outputWithinProfileLimit
       ) {
         budget.stop();
@@ -196,13 +272,24 @@ export async function runRealEvaluations(
       );
       return { budgetExceeded };
     },
-  };
+  });
+  const policy = makePolicy(configured.maxEstimatedInputTokens);
+  // Owner-ruled per-family envelope: webresearch lens scenarios measure
+  // against their scenario-scoped ceiling; every other family keeps the
+  // invariant 16,384 base. Cases execute strictly sequentially, so the
+  // per-context policy selection is race-free.
+  const webresearchPolicy = makePolicy(
+    configured.webresearchMaxEstimatedInputTokens ?? 20000,
+  );
 
   try {
     const services =
       configured.services ??
       (lease = await prepareEvaluationInfrastructure()).descriptor;
-    const openContext = (memoryScenario?: (typeof MEMORY_SCENARIOS)[number]) =>
+    const openContext = (
+      memoryScenario?: (typeof MEMORY_SCENARIOS)[number],
+      webresearchScenario?: (typeof WEBRESEARCH_SCENARIOS)[number],
+    ) =>
       createEvaluationContext({
         services,
         fixtureSet: 'real',
@@ -213,8 +300,11 @@ export async function runRealEvaluations(
           prompt: Number(configured.priceCeiling.inputPerMillion),
           completion: Number(configured.priceCeiling.outputPerMillion),
         },
-        requestPolicy: policy,
+        requestPolicy: webresearchScenario ? webresearchPolicy : policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
+        ...(webresearchScenario
+          ? { webresearchScenarios: [webresearchScenario] }
+          : {}),
       });
     context = await openContext();
     const actor = context.actors[0];
@@ -232,15 +322,21 @@ export async function runRealEvaluations(
       operations: number;
       effects: number;
     }[] = [];
-    const cases = [
-      ...CASES,
-      ...(configured.includeChatCases ? CHAT_CASES : []),
-      ...(configured.includeMemoryCases ? MEMORY_CASES : []),
-    ];
+    const cases = assembleCases({
+      includeBaseCases: configured.includeBaseCases ?? true,
+      includeChatCases: configured.includeChatCases ?? false,
+      includeMemoryCases: configured.includeMemoryCases ?? false,
+      includeWebresearchCases: configured.includeWebresearchCases ?? false,
+    });
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
       const memoryScenario = configured.includeMemoryCases
         ? MEMORY_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
+      const webresearchScenario = configured.includeWebresearchCases
+        ? WEBRESEARCH_SCENARIOS.find(
             (scenario) => scenario.scenarioId === testCase.caseId,
           )
         : undefined;
@@ -249,9 +345,12 @@ export async function runRealEvaluations(
       // memory item contaminate the negative control and precedence cases.
       const caseContext = memoryScenario
         ? await openContext(memoryScenario)
-        : context;
+        : webresearchScenario
+          ? await openContext(undefined, webresearchScenario)
+          : context;
       try {
-        const caseActor = memoryScenario ? caseContext.actors[0] : actor;
+        const caseActor =
+          memoryScenario || webresearchScenario ? caseContext.actors[0] : actor;
         if (!caseActor) throw new Error('Real evaluation fixture unavailable');
         const run = await caseContext.start(caseActor, {
           scenarioId: testCase.caseId,
@@ -291,7 +390,8 @@ export async function runRealEvaluations(
           effects: score.counts.effects ?? 0,
         });
       } finally {
-        if (memoryScenario) await caseContext.close().catch(() => undefined);
+        if (memoryScenario || webresearchScenario)
+          await caseContext.close().catch(() => undefined);
       }
     }
     return {
@@ -311,10 +411,18 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   try {
+    // The owner-approved invocation passes no arguments and executes the full
+    // case set. --families=<list> exists only for per-family lanes the owner's
+    // envelope adjudication may authorize (F11-acceptance.md).
+    const selection = parseFamilySelection(process.argv);
     const report = await runRealEvaluations({
       ...DEFAULT_OPTIONS,
-      includeChatCases: true,
-      includeMemoryCases: true,
+      ...(selection ?? {
+        includeBaseCases: true,
+        includeChatCases: true,
+        includeMemoryCases: true,
+        includeWebresearchCases: true,
+      }),
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch {

@@ -2,23 +2,41 @@
 
 Status: awaiting the owner's visual review (round 2, Task 35R8). The per-capture comparison, the exceptions, the owner-approved differences, and the F4 carry-over follow.
 
-## F18 lifecycle navigation and deletion visibility — intentional-change pending transition (2026-12-13)
+## F11 web research — STOP (d) adjudicated deviations (2026-12-14)
 
-Adding `Personal export` under Account and `Retention` under the organization group is the intentional F18 retention/deletion/export surface (approved prototype r27), not a visual regression. The insertion shifts the Settings navigation in every approved capture whose final desktop composition visibly renders that navigation: 35 states × desktop light/dark = 70 captures. Mobile variants of navigation-only states are not moved because the approved mobile section captures hide the navigation after a section is selected.
+Owner-adjudicated at the mk4 packet review (shard-1 artifact inspected at full pixels
+by the owner). Accepted implementation-truth divergences from the r25 prototype:
 
-Three existing Settings states also gain F18 deletion controls independent of viewport: `settings-security` (account deletion), `settings-matters` (the row menu's legal-hold action), and `settings-general` (organization deletion). Their mobile light/dark variants are therefore pending as well; their desktop variants are already included in the navigation cascade. `platform-organization-active` gains the operator-visible deletion-job row in every viewport/theme, so all four variants are pending. The total pending transition is 80 captures. Existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F18 STOP (d) visual gate, after which approved captures are re-baselined through the governed pending-promotion mechanism.
+1. **Residual decomposition — accepted as the magnified-residual class.** The red mass
+   decomposes to fixture-world sidebar/topbar chrome (systemic, all eras), uniform
+   sub-pixel vertical drift on text-dense mobile blocks (copy/layout/font identical
+   line-by-line under direct inspection), and the systemic production-composer chrome
+   delta. The 11-12% magnitudes on text-heavy mobile sheets are amplification of
+   sub-pixel offsets, not design divergence — layout identity verified by direct
+   inspection, which is what the sheets are for.
+2. **One query per operation — ACCEPT.** Production truth (the pill reports what the
+   model actually searched) is the honest behavior.
+3. **Chrome identity — ACCEPT.** Fixture world "Hukum Nusantara"/Ayu vs prototype
+   "Kantor Hukum Adil"/Andi — systemic across all eras, consistent with every prior
+   slice's adjudication.
+4. **Sources render as real outbound links — ACCEPT.** Implementation is production
+   truth and spec S14 required outbound links; the prototype's plain text was the
+   simplification.
+5. **Error pill copy — ACCEPT as documented deviation (found in owner inspection).**
+   Capture renders "Web search unavailable" while r25 renders "Web search unavailable
+   — answering from existing knowledge". The failure is unambiguously honest in both:
+   the word "unavailable" cannot masquerade as success, and the bold answer body names
+   the degradation plus the verify instruction. No rework required.
 
-## F18 STOP (d) accepted presentation deviations (2026-12-13)
+Closed without deviation listing: read-pill title (ruled + implemented as wire
+extension, `69ab6313` — fixture updates follow separately); standalone-shell vs
+matter topbar (moot — the mk4 evidence shows the matter-chip binding landed and
+topbars match).
 
-The owner adjudicated the retention-warning and organization-deletion mobile captures conformant after pixel inspection, with three presentation-only deviations accepted because information and action parity are preserved:
-
-1. `settings-retention-warning` formats dates in the implementation locale style (`Dec 12, 2026`) rather than the prototype's day-first style (`12 Dec 2026`).
-2. The warning state renders the deletion date as inline text (`Deletes Dec 19, 2026`) rather than the prototype's pill badge; the exact date remains visible beside each affected item.
-3. The organization-deletion confirmation uses the established Lexon mobile stacked full-width destructive/cancel buttons instead of the prototype's outdated side-by-side mobile buttons, matching the F10 mobile pattern.
-
-## F18 deletion-executor architecture — accepted implementation deviation (2026-12-13)
-
-The owner approved the STOP (c) disclosure that production lifecycle deletion converges through the shared transactional `admitLifecycleDeletion`/`appendLifecycleLedgerV2` lane plus resource-specific asynchronous cleanup workers, rather than a fully generalized TypeScript handler-registry executor. `LifecycleDeletionService` remains a narrow document-focused seam. This is an accepted implementation-shape deviation because the invariant end state is preserved: one transactional admission+ledger lane, idempotent resumable cleanup, fail-closed legal holds, and physical object/stream/cache/export cleanup without silent drops.
+Governance item — intentional nav regression (Features entry): ACCEPTED path,
+pixel-narrow, causally confirmed by controlled experiment. The baseline-update lane
+is scheduled AFTER the chain merges so unrelated-shell baselines do not block the
+merge; the update lane run must be recorded in the ledger with before/after evidence.
 
 ## F17 settings Usage/Audit navigation — intentional-change pending transition (2026-12-12)
 
@@ -540,3 +558,21 @@ deterministic curated defaults, and their 24 variants transition `planned`
 → `pending` for owner adjudication at STOP (d). After this wave the only
 remaining `planned` state is `library-upload-collision`, which is genuinely
 unimplemented.
+
+## F18 lifecycle navigation and deletion visibility — intentional-change pending transition (2026-12-13)
+
+Adding `Personal export` under Account and `Retention` under the organization group is the intentional F18 retention/deletion/export surface (approved prototype r27), not a visual regression. The insertion shifts the Settings navigation in every approved capture whose final desktop composition visibly renders that navigation: 35 states × desktop light/dark = 70 captures. Mobile variants of navigation-only states are not moved because the approved mobile section captures hide the navigation after a section is selected.
+
+Three existing Settings states also gain F18 deletion controls independent of viewport: `settings-security` (account deletion), `settings-matters` (the row menu's legal-hold action), and `settings-general` (organization deletion). Their mobile light/dark variants are therefore pending as well; their desktop variants are already included in the navigation cascade. `platform-organization-active` gains the operator-visible deletion-job row in every viewport/theme, so all four variants are pending. The total pending transition is 80 captures. Existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F18 STOP (d) visual gate, after which approved captures are re-baselined through the governed pending-promotion mechanism.
+
+## F18 STOP (d) accepted presentation deviations (2026-12-13)
+
+The owner adjudicated the retention-warning and organization-deletion mobile captures conformant after pixel inspection, with three presentation-only deviations accepted because information and action parity are preserved:
+
+1. `settings-retention-warning` formats dates in the implementation locale style (`Dec 12, 2026`) rather than the prototype's day-first style (`12 Dec 2026`).
+2. The warning state renders the deletion date as inline text (`Deletes Dec 19, 2026`) rather than the prototype's pill badge; the exact date remains visible beside each affected item.
+3. The organization-deletion confirmation uses the established Lexon mobile stacked full-width destructive/cancel buttons instead of the prototype's outdated side-by-side mobile buttons, matching the F10 mobile pattern.
+
+## F18 deletion-executor architecture — accepted implementation deviation (2026-12-13)
+
+The owner approved the STOP (c) disclosure that production lifecycle deletion converges through the shared transactional `admitLifecycleDeletion`/`appendLifecycleLedgerV2` lane plus resource-specific asynchronous cleanup workers, rather than a fully generalized TypeScript handler-registry executor. `LifecycleDeletionService` remains a narrow document-focused seam. This is an accepted implementation-shape deviation because the invariant end state is preserved: one transactional admission+ledger lane, idempotent resumable cleanup, fail-closed legal holds, and physical object/stream/cache/export cleanup without silent drops.

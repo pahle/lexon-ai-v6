@@ -38,6 +38,7 @@ describe('production chat profiles', () => {
       'documents.retrieve',
       'memory.propose',
       'workflows.read',
+      'webresearch.read',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and
