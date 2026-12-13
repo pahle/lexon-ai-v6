@@ -68,30 +68,6 @@ test('F6 Matters list and page states for the matter owner', async ({
   await installMatterFixtures(page, () => env.state, {
     userIds: () => ({ [andi.userId]: andiId }),
   });
-  const holdEnv = { held: false };
-  await page.route(
-    (url) =>
-      /\/api\/organizations\/[0-9a-f-]+\/legal-holds$/.test(url.pathname),
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: holdEnv.held
-            ? [
-                {
-                  id: '00000000-0000-4000-8000-000000000501',
-                  resourceType: 'project',
-                  resourceId: sinarId,
-                  setByUserId: andi.userId,
-                  basisNote: 'Court preservation request',
-                  setAt: '2026-11-14T03:30:00.000Z',
-                },
-              ]
-            : [],
-        }),
-      }),
-  );
   await gotoWorkspace(page, 'Andi');
 
   const openMatters = async () => {

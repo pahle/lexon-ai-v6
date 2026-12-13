@@ -298,7 +298,7 @@ test('F18 retention settings capture states', async ({ page, playwright }) => {
   await capture(
     'settings-retention-loading',
     'loading',
-    /Upcoming deletion warning/,
+    /Loading retention settings/,
   );
   await capture(
     'settings-retention-error',
