@@ -7075,10 +7075,15 @@
     "settings-features-off-desktop-light",
     "settings-features-off-mobile-dark",
     "settings-features-off-mobile-light",
+    "settings-matters-desktop-dark",
     "settings-matters-desktop-light",
+    "settings-my-activity-desktop-dark",
     "settings-my-activity-desktop-light",
+    "settings-profile-desktop-dark",
     "settings-profile-desktop-light",
+    "settings-usage-admin-desktop-dark",
     "settings-usage-admin-desktop-light",
+    "toast-success-desktop-dark",
     "toast-success-desktop-light"
   ],
   "planned": [
