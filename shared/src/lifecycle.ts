@@ -72,6 +72,13 @@ export const PersonalExportJobPageSchema = z.strictObject({
   items: z.array(PersonalExportJobSchema),
 });
 export type PersonalExportJobPage = z.infer<typeof PersonalExportJobPageSchema>;
+export const PersonalExportRequestResponseSchema = z.strictObject({
+  id: UuidSchema,
+  status: z.literal('queued'),
+});
+export type PersonalExportRequestResponse = z.infer<
+  typeof PersonalExportRequestResponseSchema
+>;
 
 export const OrganizationDeletionJobSchema = z.strictObject({
   id: UuidSchema,

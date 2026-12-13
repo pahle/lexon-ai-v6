@@ -4,7 +4,9 @@ export type SettingsSection =
   | 'security'
   | 'memory'
   | 'activity'
+  | 'export'
   | 'usage'
+  | 'retention'
   | 'audit'
   | 'members'
   | 'invitations'
@@ -17,7 +19,9 @@ const sections = new Set<SettingsSection>([
   'security',
   'memory',
   'activity',
+  'export',
   'usage',
+  'retention',
   'audit',
   'members',
   'invitations',

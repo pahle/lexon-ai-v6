@@ -34,6 +34,7 @@ import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
+import { PersonalExportSettings } from './personal-export-settings';
 
 /** The dialog has one fixed size whatever the section (LEX-DS-001 §5.5). */
 export const settingsDialogClass =
@@ -45,7 +46,9 @@ const sectionNames: Record<string, string> = {
   security: 'Security',
   memory: 'Memory',
   activity: 'My activity',
+  export: 'Personal export',
   usage: 'Usage',
+  retention: 'Retention',
   audit: 'Audit',
   members: 'Members',
   invitations: 'Invitations',
@@ -117,9 +120,11 @@ export function SettingsDialog(): React.ReactElement | null {
             section === 'appearance' ||
             section === 'memory' ||
             section === 'activity' ||
+            section === 'export' ||
             (team &&
               (section === 'usage' ||
                 section === 'audit' ||
+                section === 'retention' ||
                 section === 'members' ||
                 ((identity.organization.role === 'owner' ||
                   identity.organization.role === 'admin') &&
@@ -144,6 +149,7 @@ export function SettingsDialog(): React.ReactElement | null {
       section === 'matters' ||
       section === 'audit' ||
       section === 'usage' ||
+      section === 'retention' ||
       section === 'general';
     if (!isOrganizationSection || allowed || !identity?.organization) return;
     const queryKey = ['tenant', identity.organization.id];
@@ -266,6 +272,8 @@ export function SettingsDialog(): React.ReactElement | null {
                   name: identity.user.name,
                 }}
               />
+            ) : section === 'export' && identity ? (
+              <PersonalExportSettings />
             ) : section === 'usage' && identity ? (
               <UsageSettings
                 key={identity.organization.id}

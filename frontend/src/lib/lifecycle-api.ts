@@ -1,0 +1,41 @@
+import * as contracts from '@lexon/contracts';
+import { ChatClientError } from './chat-errors';
+import { notifyIdentityFallbackHint } from './identity-client';
+
+async function call<T>(
+  path: string,
+  schema: { parse(value: unknown): T } | null,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    credentials: 'include',
+    ...(init?.body ? { headers: { 'content-type': 'application/json' } } : {}),
+  });
+  if (notifyIdentityFallbackHint(response))
+    throw new ChatClientError('AI_ACCESS_REVOKED', response.status);
+  if (!response.ok) {
+    let code = 'request_failed';
+    try {
+      const body = (await response.json()) as { error?: { code?: string } };
+      code = body.error?.code ?? code;
+    } catch {
+      // Keep the transport error when the envelope is unavailable.
+    }
+    throw Object.assign(new Error(code), { code, status: response.status });
+  }
+  const body = await response.json();
+  return schema ? schema.parse(body) : (body as T);
+}
+const enc = encodeURIComponent;
+
+export const lifecycleApi = {
+  personalExports: () =>
+    call('/personal-exports', contracts.PersonalExportJobPageSchema),
+  requestPersonalExport: () =>
+    call('/personal-exports', contracts.PersonalExportRequestResponseSchema, {
+      method: 'POST',
+    }),
+  personalExportDownloadUrl: (exportId: string) =>
+    `/api/personal-exports/${enc(exportId)}/download`,
+};
