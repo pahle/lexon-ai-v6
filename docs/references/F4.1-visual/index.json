@@ -7074,7 +7074,12 @@
     "settings-features-off-desktop-dark",
     "settings-features-off-desktop-light",
     "settings-features-off-mobile-dark",
-    "settings-features-off-mobile-light"
+    "settings-features-off-mobile-light",
+    "settings-matters-desktop-light",
+    "settings-my-activity-desktop-light",
+    "settings-profile-desktop-light",
+    "settings-usage-admin-desktop-light",
+    "toast-success-desktop-light"
   ],
   "planned": [
     "library-upload-collision-desktop-dark",
