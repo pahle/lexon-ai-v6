@@ -160,7 +160,7 @@ async function installLifecycleFixtures(page: Page) {
       if (retentionMode === 'error')
         return route.fulfill({ status: 500, body: '{}' });
       if (retentionMode === 'loading')
-        await new Promise((done) => setTimeout(done, 20_000));
+        await new Promise((done) => setTimeout(done, 5_000));
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
