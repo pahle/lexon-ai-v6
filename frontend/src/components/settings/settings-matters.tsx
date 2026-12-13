@@ -14,9 +14,10 @@ import type {
 } from '@lexon/contracts';
 import type { MattersApi } from '@/lib/matters-api';
 import type { ChatQueryScope } from '@/lib/chat-queries';
+import { lifecycleApi } from '@/lib/lifecycle-api';
 import { formatDayMonthYear } from '@/lib/date-time';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
-import { BriefcaseIcon, LockIcon } from 'lucide-react';
+import { BriefcaseIcon, LockIcon, ScaleIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListFailure } from '@/components/states/list-failure';
 import { Spinner } from '@/components/ui/spinner';
+import { Badge } from '@/components/ui/badge';
 import { SettingsHeading } from './settings-section';
 import {
   DataTable,
@@ -62,6 +64,8 @@ export function SettingsMatters({
     }>(['identity'])?.organization?.name ?? 'your organization';
   const [restrictTarget, setRestrictTarget] =
     useState<OrgProjectSummary | null>(null);
+  const [holdTarget, setHoldTarget] = useState<OrgProjectSummary | null>(null);
+  const [liftTarget, setLiftTarget] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const query = useInfiniteQuery({
     queryKey: ['org-matters', scope.orgId],
@@ -73,6 +77,46 @@ export function SettingsMatters({
       }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
+  const holdsQuery = useQuery({
+    queryKey: ['org-matters', scope.orgId, 'legal-holds'],
+    queryFn: () => lifecycleApi.legalHolds(scope.orgId),
+    retry: false,
+  });
+  const liftHold = useMutation({
+    mutationFn: (legalHoldId: string) =>
+      lifecycleApi.liftLegalHold(scope.orgId, legalHoldId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['org-matters', scope.orgId, 'legal-holds'],
+      });
+    },
+  });
+  const projectHolds = new Map(
+    (holdsQuery.data?.items ?? [])
+      .filter((hold) => hold.resourceType === 'project')
+      .map((hold) => [hold.resourceId, hold]),
+  );
+  const menuItems = (item: OrgProjectSummary) => {
+    const hold = projectHolds.get(item.id);
+    return [
+      hold
+        ? {
+            label: 'Lift legal hold',
+            icon: ScaleIcon,
+            onSelect: () => setLiftTarget(hold.id),
+          }
+        : {
+            label: 'Set legal hold',
+            icon: ScaleIcon,
+            onSelect: () => setHoldTarget(item),
+          },
+      {
+        label: 'Restrict access',
+        icon: LockIcon,
+        onSelect: () => setRestrictTarget(item),
+      },
+    ];
+  };
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const needle = search.trim().toLowerCase();
   const visible = needle
@@ -88,12 +132,15 @@ export function SettingsMatters({
       header: 'Name',
       wrap: true,
       cell: (item) => (
-        <IdentityCell
-          name={item.name}
-          clamp
-          {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
-          icon={<BriefcaseIcon className="size-3.5" />}
-        />
+        <span className="flex min-w-0 items-center gap-2">
+          <IdentityCell
+            name={item.name}
+            clamp
+            {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
+            icon={<BriefcaseIcon className="size-3.5" />}
+          />
+          {projectHolds.has(item.id) ? <Badge>Legal hold</Badge> : null}
+        </span>
       ),
     },
     {
@@ -134,17 +181,7 @@ export function SettingsMatters({
       header: 'Actions',
       hideHeader: true,
       width: '48px',
-      cell: (item) => (
-        <RowMenu
-          items={[
-            {
-              label: 'Restrict access',
-              icon: LockIcon,
-              onSelect: () => setRestrictTarget(item),
-            },
-          ]}
-        />
-      ),
+      cell: (item) => <RowMenu items={menuItems(item)} />,
     },
   ];
   if (query.isPending)
@@ -190,17 +227,7 @@ export function SettingsMatters({
             title: item.name,
             ...(item.matterNumber ? { sub: item.matterNumber } : {}),
             meta: `${item.practiceArea ?? '—'} · ${item.memberCount} members`,
-            trailing: (
-              <RowMenu
-                items={[
-                  {
-                    label: 'Restrict access',
-                    icon: LockIcon,
-                    onSelect: () => setRestrictTarget(item),
-                  },
-                ]}
-              />
-            ),
+            trailing: <RowMenu items={menuItems(item)} />,
           })}
         />
       </DataTableCard>
@@ -221,6 +248,54 @@ export function SettingsMatters({
           )}
         </Button>
       ) : null}
+      {holdTarget ? (
+        <LegalHoldDialog
+          organizationId={scope.orgId}
+          project={holdTarget}
+          onClose={() => setHoldTarget(null)}
+        />
+      ) : null}
+      {liftTarget ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !liftHold.isPending) setLiftTarget(null);
+          }}
+        >
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>Lift the matter owner's hold?</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                As an organization owner/admin you may override this hold. The
+                override is recorded in the audit log with actor, time, and
+                whether a basis note exists — never the note text.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  disabled={liftHold.isPending}
+                  onClick={() => setLiftTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={liftHold.isPending}
+                  onClick={() =>
+                    liftHold.mutate(liftTarget, {
+                      onSuccess: () => setLiftTarget(null),
+                    })
+                  }
+                >
+                  {liftHold.isPending ? 'Lifting…' : 'Lift hold'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {restrictTarget ? (
         <RestrictAccessDialog
           client={client}
@@ -230,6 +305,78 @@ export function SettingsMatters({
         />
       ) : null}
     </section>
+  );
+}
+
+function LegalHoldDialog({
+  organizationId,
+  project,
+  onClose,
+}: {
+  organizationId: string;
+  project: OrgProjectSummary;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [basisNote, setBasisNote] = useState('');
+  const [error, setError] = useState(false);
+  const mutation = useMutation({
+    mutationFn: () =>
+      lifecycleApi.setLegalHold(organizationId, {
+        resourceType: 'project',
+        resourceId: project.id,
+        ...(basisNote ? { basisNote } : {}),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['org-matters', organizationId, 'legal-holds'],
+      });
+      onClose();
+    },
+    onError: () => setError(true),
+  });
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Set legal hold on {project.name}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <p className="text-[13px] leading-[1.6] text-muted-foreground">
+            This blocks automatic and manual deletion for the matter and every
+            document in it. The matter owner or an organization owner/admin can
+            lift the hold; overrides are audited.
+          </p>
+          <Field>
+            <FieldLabel htmlFor="legal-hold-basis">
+              Basis note (optional, visible in product)
+            </FieldLabel>
+            <Input
+              id="legal-hold-basis"
+              value={basisNote}
+              maxLength={500}
+              onChange={(event) => setBasisNote(event.target.value)}
+            />
+          </Field>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              Unable to set legal hold. Check your access and try again.
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? 'Setting hold…' : 'Set legal hold'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

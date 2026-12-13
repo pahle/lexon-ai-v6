@@ -781,7 +781,7 @@ test('security title is a serif h2 and its rows separate label from action', asy
   const rows = [
     ...view.container.querySelectorAll('[data-slot="security-row"]'),
   ];
-  expect(rows.length).toBe(3);
+  expect(rows.length).toBe(4);
   rows
     .slice(0, -1)
     .forEach((row) => expect(row.className).toContain('border-b'));
@@ -816,8 +816,9 @@ test('the password and two-step rows read as the prototype does', async () => {
     ...view.container.querySelectorAll('[data-slot="security-row"]'),
   ].map((row) => row.textContent);
   expect(rows[0]).toBe('PasswordLast changed 2 months ago.Change password');
-  expect(rows.at(-1)).toContain('Two-step verificationOn');
-  expect(rows.at(-1)).toContain('Authenticator app. 8 recovery codes left.');
+  expect(rows.at(-2)).toContain('Two-step verificationOn');
+  expect(rows.at(-2)).toContain('Authenticator app. 8 recovery codes left.');
+  expect(rows.at(-1)).toContain('Delete account');
   await view.unmount();
   vi.unstubAllGlobals();
   vi.useRealTimers();

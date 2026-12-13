@@ -155,6 +155,12 @@ test('read functions return exactly the contract columns', async ({
         'invitation_id',
         'invitation_status',
         'invitation_expires_at',
+        'deletion_job_id',
+        'deletion_status',
+        'deletion_error_code',
+        'deletion_created_at',
+        'deletion_started_at',
+        'deletion_completed_at',
       ],
       [`lexon_platform_members(${id},10,0)`]: [
         'user_id',
@@ -365,6 +371,17 @@ test('organizations: personal hidden, owner email rules, members, detail', async
     expect(detail.invitation_id).toBe(invitation);
     expect(detail.invitation_status).toBe('pending');
     expect(detail.require2fa).toBeNull();
+    const deletionJob = randomUUID();
+    await p.migrator.query(
+      `INSERT INTO app.organization_deletion_jobs(id,org_id,requested_by_user_id,status,error_code)
+       VALUES($1,$2,$3,'failed','DEK_DESTROY_FAILED')`,
+      [deletionJob, orgId, first],
+    );
+    await p.migrator.query(
+      `INSERT INTO app.organization_deletion_jobs(id,org_id,requested_by_user_id)
+       VALUES($1,$2,$3)`,
+      [randomUUID(), provisioning, first],
+    );
     const activeDetail = (
       await p.auth.query(`SELECT * FROM auth.lexon_platform_organization($1)`, [
         orgId,
@@ -372,6 +389,9 @@ test('organizations: personal hidden, owner email rules, members, detail', async
     ).rows[0];
     expect(activeDetail.require2fa).toBe(false);
     expect(activeDetail.invitation_id).toBeNull();
+    expect(activeDetail.deletion_job_id).toBe(deletionJob);
+    expect(activeDetail.deletion_status).toBe('failed');
+    expect(activeDetail.deletion_error_code).toBe('DEK_DESTROY_FAILED');
     const members = (
       await p.auth.query(`SELECT * FROM auth.lexon_platform_members($1,10,0)`, [
         orgId,

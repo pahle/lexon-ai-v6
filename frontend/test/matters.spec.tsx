@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type {
   DenySummary,
+  LegalHoldListResponse,
   ProjectMemberSummary,
   ProjectPage,
   ProjectSummary,
@@ -13,6 +14,14 @@ import { MattersPage } from '../src/components/matters/matters-page';
 import { MatterPage } from '../src/components/matters/matter-page';
 import { render, settle, settleUntil } from './render';
 
+const lifecycle = vi.hoisted(() => ({
+  legalHolds: vi.fn(async (): Promise<LegalHoldListResponse> => ({
+    items: [],
+  })),
+  setLegalHold: vi.fn(async () => undefined),
+  liftLegalHold: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: lifecycle }));
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), search: '' }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: nav.replace, push: nav.push }),
@@ -285,6 +294,65 @@ it('Matter page: Add stays enabled while the input is empty; an empty submit err
   } finally {
     await view.unmount();
   }
+});
+
+it('Matter page: a matter owner can set a project legal hold with the approved copy and payload', async () => {
+  lifecycle.legalHolds.mockClear();
+  lifecycle.setLegalHold.mockClear();
+  const view = await render(
+    tree(<MatterPage client={api({})} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(
+    () =>
+      view.container.querySelector('button[aria-label="Matter actions"]') !==
+      null,
+  );
+  expect(lifecycle.legalHolds).toHaveBeenCalledWith(scope.orgId, {
+    projectId: owned.id,
+  });
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Matter actions"]')!
+      .click(),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find((item) => item.textContent === 'Set legal hold')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settleUntil(
+    () =>
+      document.body.textContent?.includes('Set legal hold on this matter?') ===
+      true,
+  );
+  expect(document.body.textContent).toContain(
+    'The matter and every document in it cannot be deleted manually or by retention while the hold is active.',
+  );
+  expect(document.body.textContent).toContain(
+    'Matter owners and organization owners/admins can lift it.',
+  );
+  const note = document.body.querySelector(
+    'textarea[aria-label="Basis note (optional, visible in product)"]',
+  ) as HTMLTextAreaElement | null;
+  expect(note, 'basis note textarea').toBeTruthy();
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value',
+  )!.set!.call(note!, 'Court preservation request');
+  note!.dispatchEvent(new Event('input', { bubbles: true }));
+  await act(async () =>
+    [...document.body.querySelectorAll('button')]
+      .find((item) => item.textContent?.trim() === 'Set hold')!
+      .click(),
+  );
+  await settleUntil(() => lifecycle.setLegalHold.mock.calls.length === 1);
+  expect(lifecycle.setLegalHold).toHaveBeenCalledWith(scope.orgId, {
+    resourceType: 'project',
+    resourceId: owned.id,
+    basisNote: 'Court preservation request',
+  });
+  await view.unmount();
 });
 
 it('Matter page: delete confirm names the chat count', async () => {

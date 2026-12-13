@@ -40,12 +40,16 @@ export function useDocumentActionDialogs({
   const [renamePending, setRenamePending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   return {
     openRename: () => {
       setRenameValue(displayName);
       setRenaming(true);
     },
-    openDelete: () => setDeleting(true),
+    openDelete: () => {
+      setDeleteError('');
+      setDeleting(true);
+    },
     dialogs: (
       <>
         <Dialog
@@ -109,12 +113,23 @@ export function useDocumentActionDialogs({
           icon={TrashIcon}
           destructive
           pending={deletePending}
+          error={deleteError || undefined}
           onConfirm={() => {
             setDeletePending(true);
             void client
               .delete(projectId, documentId)
               .then(() => {
                 window.location.href = `/matters/${projectId}`;
+              })
+              .catch((error: unknown) => {
+                setDeleteError(
+                  typeof error === 'object' &&
+                    error !== null &&
+                    'code' in error &&
+                    error.code === 'LEGAL_HOLD_ACTIVE'
+                    ? `“${displayName}” is on legal hold. A matter owner or organization owner/admin can lift the hold before deletion.`
+                    : 'The document could not be deleted. Please try again.',
+                );
               })
               .finally(() => setDeletePending(false));
           }}

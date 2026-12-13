@@ -207,6 +207,16 @@ export class PlatformConsoleRepository {
         ...base,
         state: 'active',
         requireTwoFactor: r.require2fa,
+        deletion: r.deletion_job_id
+          ? {
+              id: r.deletion_job_id,
+              status: r.deletion_status,
+              errorCode: r.deletion_error_code,
+              requestedAt: iso(r.deletion_created_at),
+              startedAt: isoOrNull(r.deletion_started_at),
+              completedAt: isoOrNull(r.deletion_completed_at),
+            }
+          : null,
       });
     return check(PlatformOrganizationDetailSchema, {
       version: 1,

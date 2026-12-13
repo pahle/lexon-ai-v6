@@ -1048,6 +1048,7 @@ export async function revertAuditExports0104ForUpgradeTest(
 export async function revertF17AuditTaxonomy0105ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertLifecycleDeletion0106ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -1057,6 +1058,480 @@ export async function revertF17AuditTaxonomy0105ForUpgradeTest(
       'ALTER FUNCTION auth.lexon_validate_audit_pre_0105(jsonb) RENAME TO lexon_validate_audit',
     );
     await removeMigrationRow(client, '0105_f17_audit_taxonomy');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleDeletion0106ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLifecycleHold0107ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP TABLE IF EXISTS app.personal_export_jobs;
+      DROP TABLE IF EXISTS app.lifecycle_deletion_work;
+      DROP TABLE IF EXISTS app.retention_warning_items;
+      DROP TABLE IF EXISTS app.retention_warning_batches;
+      DROP TABLE IF EXISTS app.legal_holds;
+      DROP TABLE IF EXISTS app.organization_retention_policies;
+      DROP TRIGGER IF EXISTS deletion_ledger_no_update_delete ON ops.deletion_ledger;
+      DROP TRIGGER IF EXISTS deletion_ledger_no_truncate ON ops.deletion_ledger;
+      UPDATE ops.deletion_ledger
+        SET document_id=resource_id
+        WHERE document_id IS NULL AND resource_type='document';
+      DELETE FROM ops.deletion_ledger WHERE document_id IS NULL;
+      ALTER TABLE ops.deletion_ledger
+        DROP CONSTRAINT IF EXISTS deletion_ledger_schema_version_check,
+        DROP CONSTRAINT IF EXISTS deletion_ledger_resource_type_check,
+        DROP CONSTRAINT IF EXISTS deletion_ledger_cause_check,
+        DROP CONSTRAINT IF EXISTS deletion_ledger_version_shape_check,
+        DROP CONSTRAINT IF EXISTS deletion_ledger_key_arrays_check,
+        DROP COLUMN IF EXISTS schema_version,
+        DROP COLUMN IF EXISTS resource_type,
+        DROP COLUMN IF EXISTS resource_id,
+        DROP COLUMN IF EXISTS stream_keys,
+        DROP COLUMN IF EXISTS cache_keys;
+      ALTER TABLE ops.deletion_ledger ALTER COLUMN document_id SET NOT NULL;
+      ALTER TABLE ops.deletion_ledger
+        ADD CONSTRAINT deletion_ledger_cause_check CHECK (cause IN ('document_delete','project_cascade'));
+      CREATE TRIGGER deletion_ledger_no_update_delete
+        BEFORE UPDATE OR DELETE ON ops.deletion_ledger
+        FOR EACH ROW EXECUTE FUNCTION ops.deletion_ledger_append_only();
+      CREATE TRIGGER deletion_ledger_no_truncate
+        BEFORE TRUNCATE ON ops.deletion_ledger
+        FOR EACH STATEMENT EXECUTE FUNCTION ops.deletion_ledger_append_only();
+    `);
+    await removeMigrationRow(client, '0106_lifecycle_deletion');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleHold0107ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLifecycleLegalHold0108ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lifecycle_assert_no_legal_hold(uuid,text,uuid)',
+    );
+    await removeMigrationRow(client, '0107_lifecycle_hold_enforcement');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleLegalHold0108ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLifecycleLedgerAppend0109ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP POLICY IF EXISTS legal_holds_select_tenant ON app.legal_holds;
+      DROP POLICY IF EXISTS legal_holds_insert_manage ON app.legal_holds;
+      DROP POLICY IF EXISTS legal_holds_update_manage ON app.legal_holds;
+      DROP FUNCTION IF EXISTS ops.lexon_legal_hold_manage(uuid,uuid,text,uuid);
+      DROP FUNCTION IF EXISTS ops.legal_hold_lift(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.legal_hold_set(uuid,uuid,text,uuid,text);
+      CREATE POLICY legal_holds_tenant ON app.legal_holds FOR ALL TO lexon_app
+        USING (org_id=NULLIF(current_setting('app.org_id',true),'')::uuid)
+        WITH CHECK (org_id=NULLIF(current_setting('app.org_id',true),'')::uuid);
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0108(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0108_lifecycle_legal_hold');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleLedgerAppend0109ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertProjectCascadeLifecycle0110ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lifecycle_ledger_append_v2(uuid,uuid,text,uuid,text,jsonb,jsonb,jsonb)',
+    );
+    await removeMigrationRow(client, '0109_lifecycle_ledger_append');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertProjectCascadeLifecycle0110ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertRetentionPolicyAudit0111ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await removeMigrationRow(client, '0110_project_cascade_lifecycle');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertRetentionPolicyAudit0111ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertRetentionSweep0112ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0111(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0111_retention_policy_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertRetentionSweep0112ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertPersonalExport0113ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.retention_sweep_all(timestamptz,text,integer);
+      DROP FUNCTION IF EXISTS ops.retention_sweep_org(uuid,timestamptz,text,integer);
+      DROP FUNCTION IF EXISTS ops.lifecycle_ledger_append_v2(uuid,uuid,text,uuid,text,jsonb,jsonb,jsonb);
+    `);
+    await removeMigrationRow(client, '0112_retention_sweep');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertPersonalExport0113ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertPersonalExportContent0114ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.personal_export_expired(timestamptz);
+      DROP FUNCTION IF EXISTS ops.personal_export_profile(uuid);
+      DROP FUNCTION IF EXISTS ops.personal_export_claim_next(timestamptz);
+    `);
+    await removeMigrationRow(client, '0113_personal_export');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertPersonalExportContent0114ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertOrganizationDeletion0115ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.personal_export_message_batch(uuid,uuid,uuid,timestamptz,timestamptz,uuid,integer);
+      DROP FUNCTION IF EXISTS ops.personal_export_resource_batch(uuid,text,uuid,uuid,uuid,integer);
+    `);
+    await removeMigrationRow(client, '0114_personal_export_content');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOrganizationDeletion0115ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertOrganizationDeletionExecution0116ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.organization_deletion_jobs');
+    await removeMigrationRow(client, '0115_organization_deletion');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOrganizationDeletionExecution0116ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertOrganizationDeletionFinish0117ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.organization_deletion_initialize(uuid,uuid,timestamptz,text);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_claim_next(timestamptz);
+    `);
+    await removeMigrationRow(client, '0116_organization_deletion_execution');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertOrganizationDeletionFinish0117ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertAccountDeletion0118ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.organization_deletion_complete(uuid,uuid,timestamptz);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_cleanup(uuid);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_destroy_key(uuid);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_set_error(uuid,text);
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0117(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0117_organization_deletion_finish');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertAccountDeletion0118ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertAccountDeletionJobs0119ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await removeMigrationRow(client, '0118_account_deletion');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertAccountDeletionJobs0119ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLifecycleDeletionAudit0120ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.account_deletion_finalize(uuid,uuid,timestamptz);
+      DROP FUNCTION IF EXISTS ops.account_deletion_begin(uuid,timestamptz,text);
+      DROP FUNCTION IF EXISTS ops.lifecycle_chat_delete_service(uuid,uuid,uuid,timestamptz,text,text);
+      DROP FUNCTION IF EXISTS ops.account_deletion_set_error(uuid,text);
+      DROP FUNCTION IF EXISTS ops.account_deletion_claim_next(timestamptz);
+      DROP FUNCTION IF EXISTS ops.account_deletion_revoke_sessions(uuid);
+      DROP FUNCTION IF EXISTS ops.account_deletion_request(uuid,uuid);
+      DROP TABLE IF EXISTS app.account_deletion_jobs;
+    `);
+    await removeMigrationRow(client, '0119_account_deletion_jobs');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertPlatformOrganizationDeletionVisibility0121ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertProjectCascadeQueueKeys0122ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_platform_organization(uuid)',
+    );
+    await replayMigrationFunctions(client, '0040_platform_console.sql', [
+      'auth.lexon_platform_organization',
+    ]);
+    await client.query(`
+      REVOKE ALL ON FUNCTION auth.lexon_platform_organization(uuid) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION auth.lexon_platform_organization(uuid) TO lexon_auth;
+    `);
+    await removeMigrationRow(
+      client,
+      '0121_platform_organization_deletion_visibility',
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.organization_deletion_cleanup_ready(uuid);
+      DROP FUNCTION IF EXISTS ops.organization_export_object_keys(uuid);
+      DROP FUNCTION IF EXISTS ops.account_deletion_ready(uuid);
+      DROP FUNCTION IF EXISTS ops.account_export_object_keys(uuid);
+      DROP FUNCTION IF EXISTS ops.account_deletion_delete_export_rows(uuid);
+    `);
+    await removeMigrationRow(client, '0124_lifecycle_export_object_cleanup');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertRetentionAiArtifactKeyCleanup0123ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertLifecycleExportObjectCleanup0124ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.retention_ai_artifact_key_cleanup_batch(integer);
+      DROP FUNCTION IF EXISTS ops.retention_ai_artifact_key_cleanup_complete(uuid,uuid);
+    `);
+    await removeMigrationRow(client, '0123_retention_ai_artifact_key_cleanup');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertProjectCascadeQueueKeys0122ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertRetentionAiArtifactKeyCleanup0123ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer,text)',
+    );
+    await replayMigrationFunctions(
+      client,
+      '0110_project_cascade_lifecycle.sql',
+      ['ops.project_delete'],
+    );
+    await removeMigrationRow(client, '0122_project_cascade_queue_keys');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertLifecycleDeletionAudit0120ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertPlatformOrganizationDeletionVisibility0121ForUpgradeTest(
+    migratorUrl,
+  );
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.lifecycle_deletion_failed_audit(uuid,uuid,text,timestamptz);
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0120(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0120_lifecycle_deletion_audit');
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

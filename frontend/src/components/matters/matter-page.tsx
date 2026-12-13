@@ -9,6 +9,7 @@ import {
   EyeIcon,
   LockIcon,
   PencilLineIcon,
+  ScaleIcon,
   SettingsIcon,
   TrashIcon,
   UsersIcon,
@@ -39,6 +40,8 @@ import { LoadingState } from '../states/page-states';
 import { WorkspaceNotFound } from '../states/workspace-not-found';
 import { ChatClientError } from '@/lib/chat-errors';
 import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Field, FieldLabel } from '../ui/field';
 import { Textarea } from '../ui/textarea';
 import { Spinner } from '../ui/spinner';
 import { composerClasses } from '@/components/chat/composer-styles';
@@ -46,6 +49,7 @@ import { formatActivityDate } from '@/lib/date-time';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
 import { cn } from '@/lib/utils';
+import { lifecycleApi } from '@/lib/lifecycle-api';
 import { MembersDialog } from './members-dialog';
 import { MatterSettingsDialog } from './matter-settings-dialog';
 
@@ -113,6 +117,9 @@ export function MatterPage({
   const [membersOpen, setMembersOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [settingHold, setSettingHold] = useState(false);
+  const [holdBasisNote, setHoldBasisNote] = useState('');
+  const [liftingHoldId, setLiftingHoldId] = useState<string | null>(null);
   const project = useQuery({
     queryKey: ['matters', scope.orgId, projectId, 'detail'],
     queryFn: () => client.detail(projectId),
@@ -130,6 +137,17 @@ export function MatterPage({
     enabled: project.isSuccess && teamWorkspace,
     retry: false,
   });
+  const canManageMatterHolds =
+    teamWorkspace &&
+    (project.data?.myRole === 'owner' ||
+      orgRole === 'owner' ||
+      orgRole === 'admin');
+  const legalHolds = useQuery({
+    queryKey: ['matters', scope.orgId, projectId, 'legal-holds'],
+    queryFn: () => lifecycleApi.legalHolds(scope.orgId, { projectId }),
+    enabled: project.isSuccess && canManageMatterHolds,
+    retry: false,
+  });
   const invalidateProject = async () => {
     if (!isTenantScopeCurrent(queryClient, scope)) return;
     await queryClient.invalidateQueries({
@@ -143,6 +161,33 @@ export function MatterPage({
       if (!isTenantScopeCurrent(queryClient, scope)) return;
       await queryClient.invalidateQueries({ queryKey: ['matters'] });
       router.push('/matters');
+    },
+  });
+
+  const invalidateHolds = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ['matters', scope.orgId, projectId, 'legal-holds'],
+    });
+  };
+  const setHold = useMutation({
+    mutationFn: () =>
+      lifecycleApi.setLegalHold(scope.orgId, {
+        resourceType: 'project',
+        resourceId: projectId,
+        ...(holdBasisNote.trim() ? { basisNote: holdBasisNote.trim() } : {}),
+      }),
+    onSuccess: async () => {
+      setSettingHold(false);
+      setHoldBasisNote('');
+      await invalidateHolds();
+    },
+  });
+  const liftHold = useMutation({
+    mutationFn: (legalHoldId: string) =>
+      lifecycleApi.liftLegalHold(scope.orgId, legalHoldId),
+    onSuccess: async () => {
+      setLiftingHoldId(null);
+      await invalidateHolds();
     },
   });
 
@@ -163,6 +208,9 @@ export function MatterPage({
     );
 
   const detail = project.data;
+  const projectHold = legalHolds.data?.items.find(
+    (hold) => hold.resourceType === 'project' && hold.resourceId === projectId,
+  );
   const canWrite = detail.myRole === 'owner' || detail.myRole === 'editor';
   const isViewer = detail.myRole === 'viewer';
   const meta = [detail.matterNumber, detail.practiceArea]
@@ -183,6 +231,25 @@ export function MatterPage({
             icon: EyeIcon,
             onSelect: () => setSettingsOpen(true),
           },
+          ...(canManageMatterHolds
+            ? [
+                projectHold
+                  ? {
+                      label: 'Lift legal hold',
+                      icon: ScaleIcon,
+                      onSelect: () => setLiftingHoldId(projectHold.id),
+                    }
+                  : {
+                      label: 'Set legal hold',
+                      icon: ScaleIcon,
+                      onSelect: () => {
+                        setHoldBasisNote('');
+                        setHold.reset();
+                        setSettingHold(true);
+                      },
+                    },
+              ]
+            : []),
           ...(detail.myRole === 'owner'
             ? [
                 {
@@ -305,6 +372,7 @@ export function MatterPage({
       <DocumentsCard
         client={documentsClient}
         projectId={projectId}
+        orgId={scope.orgId}
         access={detail.myRole}
         userId={scope.userId}
         initialFolderId={initialFolderId}
@@ -331,6 +399,94 @@ export function MatterPage({
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         onSaved={invalidateProject}
+      />
+      <Dialog
+        open={settingHold}
+        onOpenChange={(open) => {
+          if (!open && !setHold.isPending) setSettingHold(false);
+        }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Set legal hold on this matter?</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <p className="text-[13px] leading-[1.6] text-muted-foreground">
+              The matter and every document in it cannot be deleted manually or
+              by retention while the hold is active. Matter owners and
+              organization owners/admins can lift it.
+            </p>
+            <Field>
+              <FieldLabel htmlFor="matter-legal-hold-basis">
+                Basis note (optional, visible in product)
+              </FieldLabel>
+              <Textarea
+                id="matter-legal-hold-basis"
+                aria-label="Basis note (optional, visible in product)"
+                rows={3}
+                maxLength={500}
+                value={holdBasisNote}
+                disabled={setHold.isPending}
+                onChange={(event) => setHoldBasisNote(event.target.value)}
+              />
+            </Field>
+            {setHold.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                Unable to set legal hold. Check your access and try again.
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={setHold.isPending}
+                onClick={() => setSettingHold(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={setHold.isPending}
+                onClick={() => setHold.mutate()}
+              >
+                {setHold.isPending ? 'Setting hold…' : 'Set hold'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={liftingHoldId !== null}
+        onOpenChange={(open) => {
+          if (!open && !liftHold.isPending) setLiftingHoldId(null);
+        }}
+        title={
+          projectHold &&
+          orgRole &&
+          (orgRole === 'owner' || orgRole === 'admin') &&
+          projectHold.setByUserId !== scope.userId
+            ? "Lift the matter owner's hold?"
+            : 'Lift this legal hold?'
+        }
+        description={
+          projectHold &&
+          orgRole &&
+          (orgRole === 'owner' || orgRole === 'admin') &&
+          projectHold.setByUserId !== scope.userId
+            ? 'As an organization owner/admin you may override this hold. The override is recorded in the audit log with actor, time, and whether a basis note exists — never the note text.'
+            : 'The matter and every document in it can be deleted manually or by retention after the hold is lifted.'
+        }
+        confirmLabel="Lift hold"
+        destructive
+        pending={liftHold.isPending}
+        error={
+          liftHold.isError
+            ? 'Unable to lift legal hold. Please try again.'
+            : undefined
+        }
+        onConfirm={() => {
+          if (liftingHoldId) liftHold.mutate(liftingHoldId);
+        }}
       />
       <ConfirmDialog
         open={deleting}

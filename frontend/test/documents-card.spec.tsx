@@ -6,16 +6,26 @@
 // open/download/retry path. The viewer variant drops the upload action and
 // all row menus.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { FC, ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type {
   DocumentPage,
   DocumentSummary,
   DocumentVersionSummary,
+  LegalHoldListResponse,
 } from '@lexon/contracts';
 import { DocumentsCard } from '../src/components/matters/documents/documents-card';
 import type { DocumentsApi } from '../src/lib/documents-api';
 import { render, settle, settleUntil } from './render';
+
+const lifecycle = vi.hoisted(() => ({
+  legalHolds: vi.fn(async (): Promise<LegalHoldListResponse> => ({
+    items: [],
+  })),
+  setLegalHold: vi.fn(async () => undefined),
+  liftLegalHold: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: lifecycle }));
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const docId = '22222222-2222-4222-8222-222222222222';
@@ -509,6 +519,58 @@ it('bulk-selects matter documents and moves them through the keyboard-operable f
   expect(moveDocuments).toHaveBeenCalledWith(projectId, {
     ids: [docId],
     targetFolderId: folderId,
+  });
+  await view.unmount();
+});
+
+it('document legal hold dialog sets a document hold with the exact payload', async () => {
+  lifecycle.legalHolds.mockClear();
+  lifecycle.setLegalHold.mockClear();
+  const client = clientWith(async () => pageOf([makeDocument(version({}))]));
+  type CardProps = Parameters<typeof DocumentsCard>[0] & { orgId: string };
+  const OrgDocumentsCard = DocumentsCard as FC<CardProps>;
+  const orgId = '99999999-9999-4999-8999-999999999999';
+  const view = await render(
+    tree(
+      <OrgDocumentsCard
+        client={client}
+        projectId={projectId}
+        access="owner"
+        orgId={orgId}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('contract.pdf'));
+  expect(lifecycle.legalHolds).toHaveBeenCalledWith(orgId, { projectId });
+  await openRowMenu(view);
+  await clickMenuItem('Set legal hold');
+  await settleUntil(
+    () => document.body.textContent?.includes('Set legal hold') === true,
+  );
+  expect(document.body.textContent).toContain(
+    'This document cannot be deleted manually or by retention while the hold is active.',
+  );
+  expect(document.body.textContent).toContain(
+    'Matter owners and organization owners/admins can lift it.',
+  );
+  const note = document.body.querySelector(
+    'textarea[aria-label="Basis note (optional, visible in product)"]',
+  ) as HTMLTextAreaElement | null;
+  expect(note, 'basis note textarea').toBeTruthy();
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value',
+  )!.set!.call(note!, 'Court preservation request');
+  note!.dispatchEvent(new Event('input', { bubbles: true }));
+  const setButton = [...document.body.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Set hold',
+  )!;
+  setButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await settleUntil(() => lifecycle.setLegalHold.mock.calls.length === 1);
+  expect(lifecycle.setLegalHold).toHaveBeenCalledWith(orgId, {
+    resourceType: 'document',
+    resourceId: docId,
+    basisNote: 'Court preservation request',
   });
   await view.unmount();
 });

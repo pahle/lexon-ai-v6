@@ -45,6 +45,65 @@ describe('DeletionLedgerExportEntrySchema', () => {
   );
 });
 
+describe('F18 versioned ledger entries', () => {
+  it('accepts a strict schemaVersion-2 non-document row', () => {
+    const entry = {
+      schemaVersion: 2,
+      id: randomUUID(),
+      orgId: randomUUID(),
+      resourceType: 'chat',
+      resourceId: randomUUID(),
+      objectKeys: [],
+      streamKeys: ['stream:chat:1'],
+      cacheKeys: ['cache:chat:1'],
+      actorUserId: randomUUID(),
+      deletedAt: new Date().toISOString(),
+      basis: 'chat_delete',
+    };
+    expect(DeletionLedgerExportEntrySchema.parse(entry)).toMatchObject({
+      schemaVersion: 2,
+      resourceType: 'chat',
+    });
+  });
+
+  it('rejects documentVersionIds on schemaVersion-2 rows', () => {
+    expect(() =>
+      DeletionLedgerExportEntrySchema.parse({
+        schemaVersion: 2,
+        id: randomUUID(),
+        orgId: randomUUID(),
+        resourceType: 'workflow',
+        resourceId: randomUUID(),
+        objectKeys: [],
+        streamKeys: [],
+        cacheKeys: [],
+        documentVersionIds: [randomUUID()],
+        deletedAt: new Date().toISOString(),
+        basis: 'workflow_delete',
+      }),
+    ).toThrow();
+  });
+
+  it('round-trips mixed v1/v2 JSONL', () => {
+    const v1 = validEntry();
+    const v2 = {
+      schemaVersion: 2 as const,
+      id: randomUUID(),
+      orgId: randomUUID(),
+      resourceType: 'chat' as const,
+      resourceId: randomUUID(),
+      objectKeys: [],
+      streamKeys: ['stream:x'],
+      cacheKeys: [],
+      deletedAt: new Date().toISOString(),
+      basis: 'chat_delete' as const,
+    };
+    expect(
+      parseDeletionLedgerJsonl(serializeDeletionLedgerJsonl([v1, v2])),
+    ).toEqual([v1, v2]);
+  });
+});
+
 describe('parseDeletionLedgerJsonl', () => {
   it('parses a serialized round trip', () => {
     const entries = [validEntry(), validEntry()];
@@ -175,6 +234,220 @@ function seededState(entry: DeletionLedgerExportEntry): FakeState {
     inTransaction: false,
   };
 }
+
+function validV2DocumentEntry() {
+  return {
+    schemaVersion: 2 as const,
+    id: randomUUID(),
+    orgId: randomUUID(),
+    resourceType: 'document' as const,
+    resourceId: randomUUID(),
+    objectKeys: ['active/org/doc/ver/original/ver'],
+    streamKeys: [],
+    cacheKeys: ['cache:document'],
+    deletedAt: new Date().toISOString(),
+    basis: 'retention_sweep' as const,
+  };
+}
+
+function validV2ChatEntry() {
+  return {
+    schemaVersion: 2 as const,
+    id: randomUUID(),
+    orgId: randomUUID(),
+    resourceType: 'chat' as const,
+    resourceId: randomUUID(),
+    objectKeys: ['chat/object'],
+    streamKeys: ['stream:chat'],
+    cacheKeys: ['cache:chat'],
+    deletedAt: new Date().toISOString(),
+    basis: 'chat_delete' as const,
+  };
+}
+
+function validV2WorkflowEntry() {
+  const chat = validV2ChatEntry();
+  return {
+    ...chat,
+    id: randomUUID(),
+    resourceType: 'workflow' as const,
+    resourceId: randomUUID(),
+    objectKeys: [],
+    streamKeys: [],
+    cacheKeys: [],
+    basis: 'workflow_delete' as const,
+  };
+}
+
+function v2Harness(entry: {
+  orgId: string;
+  resourceId: string;
+  resourceType: 'chat' | 'workflow';
+}) {
+  const table = entry.resourceType === 'chat' ? 'app.chats' : 'app.workflows';
+  const chats = new Set([`${entry.orgId}:${entry.resourceId}`]);
+  const ledger = new Set<string>();
+  const calls: string[] = [];
+  return {
+    chats,
+    ledger,
+    calls,
+    clientFactory: async () => ({
+      client: {
+        async query(text: string, values?: readonly unknown[]) {
+          calls.push(text.replace(/\s+/g, ' ').trim());
+          if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK')
+            return { rows: [], rowCount: 0 };
+          if (text.startsWith(`DELETE FROM ${table}`)) {
+            const key = `${values?.[0]}:${values?.[1]}`;
+            const had = chats.has(key);
+            chats.delete(key);
+            return { rows: [], rowCount: had ? 1 : 0 };
+          }
+          if (text.includes('INSERT INTO ops.deletion_ledger')) {
+            const key = `${values?.[0]}:${values?.[1]}`;
+            const had = ledger.has(key);
+            ledger.add(key);
+            return { rows: [], rowCount: had ? 0 : 1 };
+          }
+          if (text.includes(`FROM ${table} WHERE`))
+            return {
+              rows: [{ n: chats.has(`${values?.[0]}:${values?.[1]}`) ? 1 : 0 }],
+              rowCount: 1,
+            };
+          return { rows: [], rowCount: 0 };
+        },
+      },
+      end: async () => undefined,
+    }),
+  };
+}
+
+function keyspaceStub(initial: readonly string[]) {
+  const existing = new Set(initial);
+  const deleted: string[] = [];
+  return {
+    deleted,
+    keyspace: {
+      async deleteKey(key: string) {
+        deleted.push(key);
+        existing.delete(key);
+      },
+      async keyExists(key: string) {
+        return existing.has(key);
+      },
+    },
+  };
+}
+
+describe('F18 v2 replay', () => {
+  it('replays a chat entry through object, stream/cache, row, and ledger convergence', async () => {
+    const entry = validV2ChatEntry();
+    const harness = v2Harness(entry);
+    const { storage, deleted: objects } = storageStub(['chat/object']);
+    const { keyspace, deleted: keys } = keyspaceStub([
+      'stream:chat',
+      'cache:chat',
+    ]);
+    const result = await replayDeletionLedger({
+      migratorUrl: 'postgresql://unused',
+      storage,
+      keyspace,
+      jsonl: serializeDeletionLedgerJsonl([entry]),
+      clientFactory: harness.clientFactory,
+    });
+    expect(result.entriesProcessed).toBe(1);
+    expect(objects).toEqual(['chat/object']);
+    expect(keys).toEqual(['stream:chat', 'cache:chat']);
+    expect(harness.chats.size).toBe(0);
+    expect(harness.ledger.has(`${entry.orgId}:${entry.id}`)).toBe(true);
+    expect(
+      harness.calls.some((q) => q.startsWith('DELETE FROM app.chats')),
+    ).toBe(true);
+  });
+
+  it('replays a workflow entry through the workflow handler', async () => {
+    const entry = validV2WorkflowEntry();
+    const harness = v2Harness(entry);
+    const { storage } = storageStub([]);
+    const { keyspace } = keyspaceStub([]);
+    const result = await replayDeletionLedger({
+      migratorUrl: 'postgresql://unused',
+      storage,
+      keyspace,
+      jsonl: serializeDeletionLedgerJsonl([entry]),
+      clientFactory: harness.clientFactory,
+    });
+    expect(result.entriesProcessed).toBe(1);
+    expect(
+      harness.calls.some((q) => q.startsWith('DELETE FROM app.workflows')),
+    ).toBe(true);
+  });
+
+  it('fails before mutation when a v2 entry carries stream/cache keys but no keyspace lane', async () => {
+    const entry = validV2ChatEntry();
+    const harness = v2Harness(entry);
+    const { storage } = storageStub(['chat/object']);
+    await expect(
+      replayDeletionLedger({
+        migratorUrl: 'postgresql://unused',
+        storage,
+        jsonl: serializeDeletionLedgerJsonl([entry]),
+        clientFactory: harness.clientFactory,
+      }),
+    ).rejects.toThrow('keyspace');
+    expect(harness.calls).toEqual([]);
+  });
+
+  it('replays a schemaVersion-2 document entry through the document handler', async () => {
+    const entry = validV2DocumentEntry();
+    const state = seededState(entry);
+    const { storage } = storageStub(['active/org/doc/ver/original/ver']);
+    const { keyspace } = keyspaceStub([]);
+    const result = await replayDeletionLedger({
+      migratorUrl: 'postgresql://unused',
+      storage,
+      keyspace,
+      jsonl: serializeDeletionLedgerJsonl([entry]),
+      clientFactory: harness(state).clientFactory,
+    });
+    expect(result.entriesProcessed).toBe(1);
+    expect(state.ledger.has(`${entry.orgId}:${entry.id}`)).toBe(true);
+  });
+
+  it('is idempotent for a repeated chat entry and fails closed on surviving cache keys', async () => {
+    const entry = validV2ChatEntry();
+    const harness = v2Harness(entry);
+    harness.chats.clear();
+    harness.ledger.add(`${entry.orgId}:${entry.id}`);
+    const { storage } = storageStub([]);
+    const { keyspace } = keyspaceStub([]);
+    const result = await replayDeletionLedger({
+      migratorUrl: 'postgresql://unused',
+      storage,
+      keyspace,
+      jsonl: serializeDeletionLedgerJsonl([entry]),
+      clientFactory: harness.clientFactory,
+    });
+    expect(result.ledgerRowsRestored).toBe(0);
+    const surviving = keyspaceStub(['cache:chat']);
+    await expect(
+      replayDeletionLedger({
+        migratorUrl: 'postgresql://unused',
+        storage: {
+          objectExists: async () => false,
+          deleteObject: async () => undefined,
+        },
+        keyspace: {
+          keyExists: surviving.keyspace.keyExists,
+          deleteKey: async () => undefined,
+        },
+        jsonl: serializeDeletionLedgerJsonl([entry]),
+        clientFactory: harness.clientFactory,
+      }),
+    ).rejects.toThrow('verification failed');
+  });
+});
 
 describe('replayDeletionLedger', () => {
   it('validates every line before any DB or S3 call (Review Focus #4)', async () => {

@@ -25,6 +25,7 @@ export class ChatDeletionService {
     private readonly authorization: RunAuthorizationService,
     private readonly signals: DeletionSignalPublisher | undefined,
     private readonly graceMs: number,
+    private readonly queuePrefix: string | undefined,
     private readonly events: RunEventsService | undefined,
   ) {}
 
@@ -34,7 +35,14 @@ export class ChatDeletionService {
       { orgId: actor.orgId, userId: actor.userId },
       async (tx) => {
         await this.steps.lockTenantClaimGuard(tx);
-        if (!(await this.deletions.request(tx, chatId, this.graceMs)))
+        if (
+          !(await this.deletions.request(
+            tx,
+            chatId,
+            this.graceMs,
+            this.queuePrefix,
+          ))
+        )
           throw new ChatApiError('CHAT_NOT_FOUND');
         const accepted = await this.deletions.read(tx, chatId);
         if (!accepted) throw new Error('Chat deletion work unavailable');

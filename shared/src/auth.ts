@@ -8,6 +8,10 @@ import {
 } from './identity.js';
 import { ErrorResponseSchema } from './error.js';
 import type { Page, Pagination } from './pagination.js';
+import type {
+  AccountDeletionRequestResponse,
+  AccountDeletionStatusResponse,
+} from './lifecycle.js';
 import {
   OrganizationSummarySchema,
   type CreateOrganizationInput,
@@ -101,6 +105,7 @@ export const IdentityErrorCodeSchema = z.enum([
   'ORG_MEMBERSHIP_REQUIRED',
   'ORG_LAST_OWNER',
   'ORG_FORBIDDEN',
+  'LEGAL_HOLD_ACTIVE',
   'ORG_STATE_CHANGED',
   'ORG_SLUG_TAKEN',
   'NOT_FOUND',
@@ -111,6 +116,9 @@ export const IdentityErrorCodeSchema = z.enum([
   'STREAM_UNAVAILABLE',
   'VALIDATION_ERROR',
   'CONFLICT',
+  'EXPORT_ACTIVE',
+  'ORGANIZATION_DELETION_ACTIVE',
+  'ACCOUNT_SOLE_TEAM_OWNER',
   'REQUEST_REJECTED',
   'folder_depth_exceeded',
   'INVALID_JSON',
@@ -132,6 +140,8 @@ export interface IdentityApi {
   updateProfile(input: ProfileInput): Promise<SafeProfile>;
   completeOnboarding(): Promise<void>;
   security(): Promise<SecurityState>;
+  deleteAccount(): Promise<AccountDeletionRequestResponse>;
+  accountDeletionStatus(): Promise<AccountDeletionStatusResponse>;
   reauthenticate(input: ReauthenticateInput): Promise<void>;
   listSessions(): Promise<OwnSessionSummary[]>;
   revokeSession(sessionId: Uuid): Promise<void>;

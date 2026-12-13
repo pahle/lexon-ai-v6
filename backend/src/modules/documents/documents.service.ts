@@ -17,6 +17,7 @@ import {
 } from './document.repository.js';
 import { AuditService } from '../audit/index.js';
 import {
+  admitLifecycleDeletion,
   OutboxRepository,
   documentCleanupJobId,
   documentOcrRetryJobId,
@@ -24,6 +25,7 @@ import {
   documentProcessJobId,
 } from '../../infrastructure/db/index.js';
 import { weakMatch } from './etag.js';
+import { legalHoldConflict } from '../lifecycle/index.js';
 import {
   currentIdentitySummary,
   currentVerifiedIdentity,
@@ -980,7 +982,18 @@ export class DocumentsService {
           access.access === 'owner' ||
           (access.access === 'editor' && row.uploadedByUserId === ctx.userId);
         if (!mayDelete) throw forbidden();
-        const composed = await this.documents.composeDelete(tx, { documentId });
+        await admitLifecycleDeletion(tx, {
+          resourceType: 'document',
+          resourceId: documentId,
+          basis: 'document_delete',
+          idempotencyKey: `document_delete:document:${documentId}`,
+        });
+        let composed: 'deleted' | 'not_found' | 'forbidden';
+        try {
+          composed = await this.documents.composeDelete(tx, { documentId });
+        } catch (error) {
+          throw legalHoldConflict(error) ?? error;
+        }
         if (composed === 'forbidden') throw forbidden();
         if (composed !== 'deleted') throw notFound();
         await this.outbox.append(

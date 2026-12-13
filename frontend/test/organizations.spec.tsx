@@ -1,14 +1,39 @@
 import { test, expect, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from './render';
-import type { OrganizationSummary } from '@lexon/contracts';
+import type {
+  OrganizationDeletionStatusResponse,
+  OrganizationSummary,
+} from '@lexon/contracts';
 import { OrganizationSettings } from '../src/components/organizations/organization-settings';
 import { OrganizationPage } from '../src/components/organizations/organization-page';
+const deletionApi = vi.hoisted(() => ({
+  requestOrganizationDeletion: vi.fn(async () => ({
+    id: '00000000-0000-4000-8000-000000000701',
+    status: 'queued' as const,
+  })),
+  organizationDeletionStatus: vi.fn(
+    async (): Promise<OrganizationDeletionStatusResponse> => ({ job: null }),
+  ),
+}));
 const workspaceState = vi.hoisted(() => ({ identity: null as unknown }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: deletionApi }));
 vi.mock('../src/components/shell/workspace-provider', () => ({
   useWorkspace: () => ({ identity: workspaceState.identity }),
 }));
+function organizationSettings(organization: OrganizationSummary) {
+  return (
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <OrganizationSettings organization={organization} />
+    </QueryClientProvider>
+  );
+}
+
 const personal: OrganizationSummary = {
   version: 1,
   id: '00000000-0000-4000-8000-000000000001',
@@ -31,9 +56,7 @@ const team: OrganizationSummary = {
 };
 test('Personal and nonowners have no organization edit or invitation controls', async () => {
   for (const organization of [personal, team]) {
-    const view = await render(
-      <OrganizationSettings organization={organization} />,
-    );
+    const view = await render(organizationSettings(organization));
     expect(view.container.querySelector('form')).toBeNull();
     await view.unmount();
   }
@@ -41,7 +64,7 @@ test('Personal and nonowners have no organization edit or invitation controls', 
 
 test('General presents right-aligned organization controls and a distinct 2FA switch', async () => {
   const owner = { ...team, role: 'owner' as const };
-  const view = await render(<OrganizationSettings organization={owner} />);
+  const view = await render(organizationSettings(owner));
   expect(view.container.querySelector('input[name="name"]')).not.toBeNull();
   expect(view.container.querySelector('input[name="slug"]')).not.toBeNull();
   expect(
@@ -177,4 +200,127 @@ test('Personal active organization never loads team membership data', async () =
   expect(fetcher).not.toHaveBeenCalled();
   await view.unmount();
   vi.unstubAllGlobals();
+});
+
+test('organization deletion requires exact name and irreversible confirmation', async () => {
+  const owner = { ...team, role: 'owner' as const, name: 'Protected team' };
+  const view = await render(organizationSettings(owner));
+  const open = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Delete organization',
+  )!;
+  open.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('Delete Protected team?'),
+  );
+  const dialog = document.body.querySelector('[role="alertdialog"]')!;
+  const overlay = document.body.querySelector(
+    '[data-slot="alert-dialog-overlay"]',
+  )!;
+  expect(overlay.className).toContain('z-[60]');
+  expect(dialog.className).toContain('z-[60]');
+  expect(dialog.textContent).toContain('encryption key');
+  expect(dialog.textContent).toContain('documented backup window');
+  const input = dialog.querySelector('input:not([type="checkbox"])')!;
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!.call(input, 'Protected team');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const checkbox = dialog.querySelector('input[type="checkbox"]')!;
+  checkbox.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(
+      (
+        dialog.querySelector(
+          '[data-slot="alert-dialog-action"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  (
+    dialog.querySelector(
+      '[data-slot="alert-dialog-action"]',
+    ) as HTMLButtonElement
+  ).click();
+  await vi.waitFor(() =>
+    expect(deletionApi.requestOrganizationDeletion).toHaveBeenCalledWith(
+      owner.id,
+      {
+        organizationName: 'Protected team',
+        confirmIrreversible: true,
+      },
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(dialog.textContent).toContain('Verifying crypto-shredding…'),
+  );
+  expect(dialog.textContent).toContain('Deleting organization');
+  expect(dialog.textContent).toContain(
+    'a failure leaves the job visible and retryable',
+  );
+  expect(dialog.textContent).not.toContain('Organization deletion started');
+  await view.unmount();
+});
+
+test('organization deletion shows live queued and failed job states honestly', async () => {
+  deletionApi.organizationDeletionStatus.mockResolvedValueOnce({
+    job: {
+      id: '00000000-0000-4000-8000-000000000702',
+      status: 'queued',
+      errorCode: null,
+      createdAt: '2026-12-13T08:00:00.000Z',
+      startedAt: null,
+      completedAt: null,
+    },
+  });
+  const owner = { ...team, role: 'owner' as const };
+  const view = await render(organizationSettings(owner));
+  await vi.waitFor(() =>
+    expect(view.container.textContent).toContain('Deletion queued'),
+  );
+  expect(view.container.textContent).toContain(
+    'The workspace becomes unavailable when deletion completes.',
+  );
+  await view.unmount();
+
+  deletionApi.organizationDeletionStatus.mockResolvedValueOnce({
+    job: {
+      id: '00000000-0000-4000-8000-000000000703',
+      status: 'failed',
+      errorCode: 'DEK_DESTROY_FAILED',
+      createdAt: '2026-12-13T08:00:00.000Z',
+      startedAt: '2026-12-13T08:01:00.000Z',
+      completedAt: '2026-12-13T08:02:00.000Z',
+    },
+  });
+  const failedView = await render(organizationSettings(owner));
+  await vi.waitFor(() =>
+    expect(failedView.container.textContent).toContain('Deletion failed'),
+  );
+  expect(failedView.container.textContent).toContain('DEK_DESTROY_FAILED');
+  deletionApi.requestOrganizationDeletion.mockClear();
+  const openFailed = [...failedView.container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Delete organization',
+  )!;
+  openFailed.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      'Organization deletion is not complete',
+    ),
+  );
+  const failedDialog = document.body.querySelector('[role="alertdialog"]')!;
+  expect(failedDialog.textContent).toContain(
+    'Completion is impossible until crypto-shredding is confirmed.',
+  );
+  const retry = [...failedDialog.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Retry verification',
+  )! as HTMLButtonElement;
+  retry.click();
+  await vi.waitFor(() =>
+    expect(deletionApi.requestOrganizationDeletion).toHaveBeenCalledWith(
+      owner.id,
+      { organizationName: owner.name, confirmIrreversible: true },
+    ),
+  );
+  await failedView.unmount();
 });

@@ -16,10 +16,15 @@ import {
   ExternalLinkIcon,
   PenLineIcon,
   RotateCcwIcon,
+  ScaleIcon,
   TrashIcon,
   UploadIcon,
 } from 'lucide-react';
-import type { DocumentSummary, Folder } from '@lexon/contracts';
+import type {
+  DocumentSummary,
+  Folder,
+  LegalHoldRecordContract,
+} from '@lexon/contracts';
 import {
   DocumentsDeleteDialog,
   FolderDeleteDialog,
@@ -39,6 +44,8 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import {
   DataTable,
   FloatingActionBar,
@@ -48,6 +55,8 @@ import {
   type RowMenuItem,
 } from '@/components/data-views';
 import type { DocumentsApi } from '@/lib/documents-api';
+import { lifecycleApi } from '@/lib/lifecycle-api';
+import { toast } from 'sonner';
 import { DocumentStatus, enrichmentStatus } from './document-status';
 import {
   useDocumentPolling,
@@ -108,6 +117,7 @@ type CardRow =
 export const DocumentsCard: FC<{
   client: DocumentsApi;
   projectId: string;
+  orgId?: string | undefined;
   access: DocumentAccess;
   userId?: string;
   initialFolderId?: string | undefined;
@@ -115,6 +125,7 @@ export const DocumentsCard: FC<{
 }> = ({
   client,
   projectId,
+  orgId,
   access,
   userId,
   initialFolderId,
@@ -152,8 +163,41 @@ export const DocumentsCard: FC<{
   );
   const [moveOpen, setMoveOpen] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [legalHolds, setLegalHolds] = useState<LegalHoldRecordContract[]>([]);
+  const [legalHoldsVersion, setLegalHoldsVersion] = useState(0);
+  const [holdTarget, setHoldTarget] = useState<DocumentSummary | null>(null);
+  const [holdBasisNote, setHoldBasisNote] = useState('');
+  const [holdPending, setHoldPending] = useState(false);
+  const [holdError, setHoldError] = useState('');
 
   const canMutate = access !== 'viewer';
+  const canManageDocumentHolds = access === 'owner' && orgId !== undefined;
+  useEffect(() => {
+    if (!canManageDocumentHolds) {
+      setLegalHolds([]);
+      return;
+    }
+    let active = true;
+    void lifecycleApi
+      .legalHolds(orgId, { projectId })
+      .then((result) => {
+        if (active) setLegalHolds(result.items);
+      })
+      .catch(() => {
+        if (active) setLegalHolds([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canManageDocumentHolds, legalHoldsVersion, orgId, projectId]);
+  const projectHold = legalHolds.find(
+    (hold) => hold.resourceType === 'project' && hold.resourceId === projectId,
+  );
+  const documentHolds = new Map(
+    legalHolds
+      .filter((hold) => hold.resourceType === 'document')
+      .map((hold) => [hold.resourceId, hold]),
+  );
 
   const documentRows = (
     treeCapable ? (tree.level?.documents.items ?? []) : (page?.items ?? [])
@@ -258,6 +302,33 @@ export const DocumentsCard: FC<{
         setRenaming(row);
       },
     });
+    if (canManageDocumentHolds) {
+      const directHold = documentHolds.get(row.id);
+      if (directHold) {
+        items.push({
+          label: 'Lift legal hold',
+          icon: ScaleIcon,
+          onSelect: () => {
+            void lifecycleApi
+              .liftLegalHold(orgId, directHold.id)
+              .then(() => setLegalHoldsVersion((version) => version + 1))
+              .catch(() =>
+                toast.error('Unable to lift legal hold. Please try again.'),
+              );
+          },
+        });
+      } else if (!projectHold) {
+        items.push({
+          label: 'Set legal hold',
+          icon: ScaleIcon,
+          onSelect: () => {
+            setHoldBasisNote('');
+            setHoldError('');
+            setHoldTarget(row);
+          },
+        });
+      }
+    }
     // Delete authority mirrors the server's M1 rule: owners delete any
     // document, editors only their own uploads — the wire carries the
     // uploader identity so the menu never offers a doomed action. The
@@ -303,6 +374,9 @@ export const DocumentsCard: FC<{
             <span className="truncate font-medium">
               {row.document.displayName}
             </span>
+            {documentHolds.has(row.document.id) || projectHold ? (
+              <Badge>Legal hold</Badge>
+            ) : null}
           </span>
         ),
       wrap: true,
@@ -459,6 +533,10 @@ export const DocumentsCard: FC<{
   ];
 
   const empty = !loading && rows.length === 0;
+  const deletingDirectHold = deleting
+    ? documentHolds.get(deleting.id)
+    : undefined;
+  const deletingHold = deletingDirectHold ?? projectHold;
 
   return (
     <DataTableCard
@@ -668,7 +746,12 @@ export const DocumentsCard: FC<{
                 </span>
               ),
               title: (
-                <span className="font-medium">{document.displayName}</span>
+                <span className="flex min-w-0 items-center gap-2 font-medium">
+                  <span className="truncate">{document.displayName}</span>
+                  {documentHolds.has(document.id) || projectHold ? (
+                    <Badge>Legal hold</Badge>
+                  ) : null}
+                </span>
               ),
               ...(version
                 ? {
@@ -801,13 +884,106 @@ export const DocumentsCard: FC<{
           </form>
         </DialogContent>
       </Dialog>
+      {holdTarget ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !holdPending) setHoldTarget(null);
+          }}
+        >
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>Set legal hold</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                This document cannot be deleted manually or by retention while
+                the hold is active. Matter owners and organization owners/admins
+                can lift it.
+              </p>
+              <Field>
+                <FieldLabel htmlFor="document-legal-hold-basis">
+                  Basis note (optional, visible in product)
+                </FieldLabel>
+                <Textarea
+                  id="document-legal-hold-basis"
+                  aria-label="Basis note (optional, visible in product)"
+                  rows={3}
+                  maxLength={500}
+                  value={holdBasisNote}
+                  onChange={(event) => setHoldBasisNote(event.target.value)}
+                  disabled={holdPending}
+                />
+              </Field>
+              {holdError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {holdError}
+                </p>
+              ) : null}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={holdPending}
+                  onClick={() => setHoldTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={holdPending}
+                  onClick={() => {
+                    if (!orgId) return;
+                    setHoldPending(true);
+                    setHoldError('');
+                    void lifecycleApi
+                      .setLegalHold(orgId, {
+                        resourceType: 'document',
+                        resourceId: holdTarget.id,
+                        ...(holdBasisNote.trim()
+                          ? { basisNote: holdBasisNote.trim() }
+                          : {}),
+                      })
+                      .then(() => {
+                        setHoldTarget(null);
+                        setLegalHoldsVersion((version) => version + 1);
+                      })
+                      .catch(() =>
+                        setHoldError(
+                          'Unable to set legal hold. Check your access and try again.',
+                        ),
+                      )
+                      .finally(() => setHoldPending(false));
+                  }}
+                >
+                  {holdPending ? 'Setting hold…' : 'Set hold'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {deleting ? (
         <DocumentsDeleteDialog
           open
           onOpenChange={(open) => {
             if (!open) setDeleting(null);
           }}
-          documents={[{ id: deleting.id, name: deleting.displayName }]}
+          documents={[
+            {
+              id: deleting.id,
+              name: deleting.displayName,
+              ...(deletingHold
+                ? {
+                    legalHold: {
+                      basisNote: deletingHold.basisNote,
+                      setAt: deletingHold.setAt,
+                      inheritedFromMatter: deletingDirectHold === undefined,
+                    },
+                  }
+                : {}),
+            },
+          ]}
           deleteDocuments={async (ids, signal) => {
             if (typeof client.deleteDocuments === 'function')
               return client.deleteDocuments(projectId, { ids }, signal);
