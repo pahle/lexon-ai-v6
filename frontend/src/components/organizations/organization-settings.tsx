@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import {
   OrganizationSettingsInputSchema,
   type OrganizationSettingsInput,
+  type OrganizationDeletionJob,
   type OrganizationSummary,
 } from '@lexon/contracts';
 import {
@@ -62,20 +62,10 @@ export function OrganizationSettings({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [deleteStarted, setDeleteStarted] = useState(false);
-  const queryClient = useQueryClient();
   const deletionVisible =
     organization.kind === 'team' && organization.role === 'owner';
-  const deletionStatus = useQuery({
-    queryKey: ['lifecycle', 'organization-deletion', organization.id],
-    queryFn: () => lifecycleApi.organizationDeletionStatus(organization.id),
-    enabled: deletionVisible,
-    retry: false,
-    refetchInterval: (query) => {
-      const status = query.state.data?.job?.status;
-      return status === 'queued' || status === 'running' ? 2000 : false;
-    },
-  });
-  const deletionJob = deletionStatus.data?.job ?? null;
+  const [deletionJob, setDeletionJob] =
+    useState<OrganizationDeletionJob | null>(null);
   const submission = useSubmissionLock();
   const form = useForm<OrganizationSettingsInput>({
     resolver: zodResolver(OrganizationSettingsInputSchema),
@@ -87,6 +77,34 @@ export function OrganizationSettings({
     form.reset({ name: organization.name, slug: organization.slug });
     setFailure('');
   }, [form, organization]);
+
+  useEffect(() => {
+    if (!deletionVisible) {
+      setDeletionJob(null);
+      return;
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      void lifecycleApi
+        .organizationDeletionStatus(organization.id)
+        .then((result) => {
+          if (!active) return;
+          setDeletionJob(result.job);
+          if (
+            result.job?.status === 'queued' ||
+            result.job?.status === 'running'
+          )
+            timer = setTimeout(load, 2000);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [deleteStarted, deletionVisible, organization.id]);
 
   if (organization.kind === 'personal' || organization.role !== 'owner') {
     return (
@@ -370,13 +388,6 @@ export function OrganizationSettings({
                       },
                     );
                     setDeleteStarted(true);
-                    await queryClient.invalidateQueries({
-                      queryKey: [
-                        'lifecycle',
-                        'organization-deletion',
-                        organization.id,
-                      ],
-                    });
                   } catch {
                     setDeleteError('Please try again.');
                   } finally {
