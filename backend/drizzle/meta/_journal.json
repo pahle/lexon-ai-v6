@@ -778,6 +778,13 @@
       "when": 1793808000120,
       "tag": "0120_lifecycle_deletion_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1793808000121,
+      "tag": "0121_platform_organization_deletion_visibility",
+      "breakpoints": true
     }
   ]
 }

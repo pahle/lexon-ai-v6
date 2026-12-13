@@ -26,6 +26,7 @@ const active = (over: object = {}) => ({
   ownerEmail: 'ayu@hukum-nusantara.co.id',
   createdAt: '2026-09-02T03:00:00.000Z',
   requireTwoFactor: false,
+  deletion: null,
   ...over,
 });
 const EXPIRES = '2026-11-21T04:00:00.000Z';
