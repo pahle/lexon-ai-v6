@@ -166,6 +166,22 @@ divergences are documented as deviation candidates in the STOP(d) packet rather 
 the read pill's missing title field is the largest (a wire-shape question only the owner can
 rule on).
 
+## mk4 pendings promotion — executed 2026-12-14 (owner adjudication batch)
+
+Authorized in the owner adjudication batch 2026-12-14 ("MK4 PENDINGS — PROMOTION
+AUTHORIZED"). Scope analysis in the caught-up tree: the 32 pendings partition into
+24 chat-web captures (chat shell — unaffected by the post-F17 navigation union)
+and 8 settings-features captures (settings shell — rendering changes under the
+unioned navigation, so pre-merge captures cannot become baselines). Executed:
+the 24 chat-web ids promoted through the governed mechanism
+(`visual-promote-pending.mjs`, shard-1 artifact of lane 49046965513 — the exact
+review-head captures the owner adjudicated, preserved at
+/tmp/lexon-f11/mk4-pending-preserved). Before/after evidence: index.pending
+32 → 8 (remainder exactly the settings-features family, held pending for
+merged-chrome capture in the catch-up lane); approval.json amendment recorded
+with ruling reference/date/source-sha; 24 review+baseline pairs written.
+Visual invariant specs 44/44 green post-promotion.
+
 ## Owner adjudication — real-eval envelope breach (BLOCKING the chain)
 
 The unit-integration lane fails on every chain branch: `memory-real-eval.spec.ts` loses all

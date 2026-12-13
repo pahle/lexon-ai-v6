@@ -631,85 +631,85 @@
       "id": "chat-approval",
       "variant": "d",
       "percent": 1.55,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "d-dark",
       "percent": 1.59,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m",
       "percent": 4.96,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval",
       "variant": "m-dark",
       "percent": 5.22,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m",
       "percent": 6.61,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question",
       "variant": "m-dark",
       "percent": 6.86,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m",
       "percent": 5.93,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-multi",
       "variant": "m-dark",
       "percent": 6.21,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "d-dark",
       "percent": 1.82,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-select",
       "variant": "m-dark",
       "percent": 4.88,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m",
       "percent": 3,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-question-text",
       "variant": "m-dark",
       "percent": 3.14,
-      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 §6.4.4)"
+      "reason": "owner accepted 2026-11-25 (paused run hides the user-message copy/edit bar, F5 \u00a76.4.4)"
     },
     {
       "id": "chat-approval-approved",
@@ -6692,6 +6692,174 @@
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
+    },
+    "chat-web-page-read-desktop-dark": {
+      "path": "review/chat-web-page-read-desktop-dark.png",
+      "sha256": "7053ca515bcba30565801b153cbb2b210fabfacee2b4b48e54bfe120ac9470a7",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-read-desktop-light": {
+      "path": "review/chat-web-page-read-desktop-light.png",
+      "sha256": "4f75f934dfef56ac13900af20c2b2373ecc5b93c54d783b759379d460fce4423",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-read-mobile-dark": {
+      "path": "review/chat-web-page-read-mobile-dark.png",
+      "sha256": "706e17f335bc4bdd5a53e7a064ba3e2a71abc40530932643c89f1a650f680730",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-read-mobile-light": {
+      "path": "review/chat-web-page-read-mobile-light.png",
+      "sha256": "47f7202e06fe6b81068559b8637891ac24db7929eebe9ce42eb08bcc2bcb0b1f",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-reading-desktop-dark": {
+      "path": "review/chat-web-page-reading-desktop-dark.png",
+      "sha256": "dd52cd4ea2749f1570cb0f2711ecb07406d6270bbcbb9f0a9a1883f4923aee40",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-reading-desktop-light": {
+      "path": "review/chat-web-page-reading-desktop-light.png",
+      "sha256": "e7f9e751407e70159345e25777f48d395c5081204c93202e2c6a9ba46bbb4778",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-reading-mobile-dark": {
+      "path": "review/chat-web-page-reading-mobile-dark.png",
+      "sha256": "1fa92e6f04db4dce423b906306e0b6aa9bae24f31719d20012e110b6587b7fdc",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-page-reading-mobile-light": {
+      "path": "review/chat-web-page-reading-mobile-light.png",
+      "sha256": "6c9b2b9ddbf6cb0c999868581103f76e1d5f9dbf4ee66957915afbcc19832fe7",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-activity-desktop-dark": {
+      "path": "review/chat-web-search-activity-desktop-dark.png",
+      "sha256": "18104eac0e25e310cc33cf209b717c341a292b4c40cfbe8005d9358b8aebb871",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-activity-desktop-light": {
+      "path": "review/chat-web-search-activity-desktop-light.png",
+      "sha256": "8166c2e915214f29dc45eca76b3ed3a82348113794668a97a5bc3472d0c6bb67",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-activity-mobile-dark": {
+      "path": "review/chat-web-search-activity-mobile-dark.png",
+      "sha256": "812c7481c830216dcad32939d6d2b4a8b974685d25d90a6ad0720421cbb2db2c",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-activity-mobile-light": {
+      "path": "review/chat-web-search-activity-mobile-light.png",
+      "sha256": "d506bdb16d1d19047f38fdef89724dd96af0febab5ea425cdea934f4124e52a9",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-error-desktop-dark": {
+      "path": "review/chat-web-search-error-desktop-dark.png",
+      "sha256": "6eb6ae0a3fff201561a45972530e27360d1cfb8d75ac353e94856f71aa171755",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-error-desktop-light": {
+      "path": "review/chat-web-search-error-desktop-light.png",
+      "sha256": "fb9a5e86f756f99bcf8331045377669a5d71b419756920469c94754ab1c248c4",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-error-mobile-dark": {
+      "path": "review/chat-web-search-error-mobile-dark.png",
+      "sha256": "a8215913b9387db4ab7832b15f2917765456f063d2d4cb8933f4eca0def739ce",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-error-mobile-light": {
+      "path": "review/chat-web-search-error-mobile-light.png",
+      "sha256": "7c38415b047f09e9cb76ce600f26d96bdbb1a681bfc94c46f9b39fb59ffbf497",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-expanded-desktop-dark": {
+      "path": "review/chat-web-search-expanded-desktop-dark.png",
+      "sha256": "b831735355c8d8c65c397e8583934c862b212fca0cd1ba9d2b10e9f0e6a589c0",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-expanded-desktop-light": {
+      "path": "review/chat-web-search-expanded-desktop-light.png",
+      "sha256": "ccda07a704a85484cd82abac47b8251205078efc1e2bea0b166f9c0ef9e1edb9",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-expanded-mobile-dark": {
+      "path": "review/chat-web-search-expanded-mobile-dark.png",
+      "sha256": "b9a9eedc05468346c0f03be16809030d562a202af41fc7800f94745d9c9fbad4",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-expanded-mobile-light": {
+      "path": "review/chat-web-search-expanded-mobile-light.png",
+      "sha256": "8a0883855c2993270fe3d64319c24db1a5007534abd093e3b95a37ba930cd72b",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-running-desktop-dark": {
+      "path": "review/chat-web-search-running-desktop-dark.png",
+      "sha256": "7cf8248456e4378e47044a859c29fa43d1eb8d6fc8bae6e3c2b5f88aee22092d",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-running-desktop-light": {
+      "path": "review/chat-web-search-running-desktop-light.png",
+      "sha256": "81311828391ecbd0d312cc84151344585cb12b8892f70ba1415952256e8ed99e",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-running-mobile-dark": {
+      "path": "review/chat-web-search-running-mobile-dark.png",
+      "sha256": "44af60a89d01235b1cf297ea20ae825b17e6a8796595298ed3577ba4076ff5ff",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-web-search-running-mobile-light": {
+      "path": "review/chat-web-search-running-mobile-light.png",
+      "sha256": "a0fa2afc4c9152e4743e2abdefac7ff8a813981c49917e9b111c6c4d9a30d6bf",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
     }
   },
   "amendments": [
@@ -6928,7 +7096,7 @@
       ]
     },
     {
-      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only — no pixel baselines, locks unchanged",
+      "reference": "F6 task 9 sidebar re-baseline: owner + reviewer approval of the 184 app-shell views (176 sidebar-region deltas, 8 pixel-identical non-shell pages) from CI run 45807656646 at head 0accec6c, artifacts visual-pending-45807656646-shard-{1,2,3}, review packet PR #104; supersedes the 14 noise-only re-approval entries on the re-baselined views; the 6 non-pixel-locked views (chat-thinking, indicator-mark, indicator-wander desktop) left pending state only \u2014 no pixel baselines, locks unchanged",
       "date": "2026-11-26",
       "sourceSha": "0accec6cbf12566f25ca37f26a26d3382b9fdc74",
       "viewIds": [
@@ -7182,7 +7350,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 7 — owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
+      "reference": "F6 task 12 round 7 \u2014 owner-approved visual review (run 46573776987); 4 read-only mobile ids stay pending for the gap fix",
       "date": "2026-12-01",
       "sourceSha": "72a755b5a7d164a928cefdb203802eea9fc097e9",
       "viewIds": [
@@ -7473,7 +7641,7 @@
       ]
     },
     {
-      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged — no desktop goldens written",
+      "reference": "F6 task 12 round 9: owner + reviewer approval of the 4 read-only mobile captures (40px reader-band fade restored, r18 parity) from CI run 46661009890 at head e6bb49fc, artifact visual-pending-46661009890-shard-2; desktop variants unchanged \u2014 no desktop goldens written",
       "date": "2026-12-01",
       "sourceSha": "e6bb49fc79e5f6e0372d5b5f0f8a1b60a1e6bb49",
       "viewIds": [
@@ -7484,7 +7652,7 @@
       ]
     },
     {
-      "reference": "F7 documents visual packet — reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
+      "reference": "F7 documents visual packet \u2014 reviewer-adjudicated GREEN (owner-delegated) 2026-12-05, update run 47571660667",
       "date": "2026-12-05",
       "sourceSha": "d9231cdfdef7a436ef98efb9b14497a83344bdf5",
       "viewIds": [
@@ -7547,7 +7715,7 @@
       ]
     },
     {
-      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z — all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
+      "reference": "F7.1 stop (e) adjudication reviewer-20261207T142433Z \u2014 all 76 pending ids approved; desktop truncation fixed (d2759d6c) and recaptured",
       "date": "2026-12-07",
       "sourceSha": "d2759d6cfcfc55288e50bafc70ab9b2424da4482",
       "viewIds": [
@@ -7630,7 +7798,7 @@
       ]
     },
     {
-      "reference": "F7.2 stop (d) adjudication — owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
+      "reference": "F7.2 stop (d) adjudication \u2014 owner approval 2026-12-09 following defect-fix recheck (report-20261209T012823Z)",
       "date": "2026-12-09",
       "sourceSha": "6d82eeab59989f0bcdebb4358e92fb065dfcc84e",
       "viewIds": [
@@ -7961,7 +8129,7 @@
       ]
     },
     {
-      "reference": "F8 stop (d) adjudication — owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
+      "reference": "F8 stop (d) adjudication \u2014 owner approval 2026-12-10: 8/9 r22 states + paperclip permanence + 236 composer re-captures + option (i) legibility fix verified (report-20261209T193000Z)",
       "date": "2026-12-10",
       "sourceSha": "c1fdfa29f34cfb8e4c54db9257a78a691dd38882",
       "viewIds": [
@@ -8228,7 +8396,7 @@
       ]
     },
     {
-      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) — deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
+      "reference": "F8 STOP (d) owner adjudication (MESSAGE 338) \u2014 deterministic recapture of the 30 invalidated r22 variants after the capture-harness determinism fix (#241); design approval unchanged, capture mechanics corrected",
       "date": "2026-12-10",
       "sourceSha": "c19aabd9b6030db712b06f024b8aa5f36e664031",
       "viewIds": [
@@ -8265,7 +8433,7 @@
       ]
     },
     {
-      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 — all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
+      "reference": "F9 memory STOP (d) owner adjudication 2026-12-10 \u2014 all 70 pendings approved round 1 (report /tmp/lexon-f9/latest-stop-d.md)",
       "date": "2026-12-10",
       "sourceSha": "e6dd3b0b59d9b5e888a90caecab3d8e88a25dcc0",
       "viewIds": [
@@ -8342,7 +8510,7 @@
       ]
     },
     {
-      "reference": "F10 STOP (d) owner adjudication 2026-12-11 — 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
+      "reference": "F10 STOP (d) owner adjudication 2026-12-11 \u2014 486/486 pendings approved; 2 mobile defects fixed in #276 and verified on final matrix (report /tmp/lexon-f10/report-20261211T230300Z-stop-d-fix.md)",
       "date": "2026-12-11",
       "sourceSha": "0a931d21dcfb867055d22213986e39e0e6e13220",
       "viewIds": [
@@ -8944,7 +9112,7 @@
       ]
     },
     {
-      "reference": "F11 STOP (d) owner adjudication 2026-12-11 — intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
+      "reference": "F11 STOP (d) owner adjudication 2026-12-11 \u2014 intentional Features-nav regression accepted (pixel-narrow, causally confirmed by controlled experiment); post-merge baseline-update lane executed on fully-green lane 49040712008",
       "date": "2026-12-12",
       "sourceSha": "914a2b3ae30f09fb5667e2f1df40f00883ed7a7d",
       "viewIds": [
@@ -8982,6 +9150,37 @@
         "settings-security-desktop-light",
         "toast-success-desktop-dark",
         "toast-success-desktop-light"
+      ]
+    },
+    {
+      "reference": "F11 owner adjudication batch 2026-12-14: mk4 pendings promotion authorized",
+      "date": "2026-12-14",
+      "sourceSha": "6d3f319b59b4411fdd1ce7952e16fbb30fc30264",
+      "viewIds": [
+        "chat-web-page-read-desktop-dark",
+        "chat-web-page-read-desktop-light",
+        "chat-web-page-read-mobile-dark",
+        "chat-web-page-read-mobile-light",
+        "chat-web-page-reading-desktop-dark",
+        "chat-web-page-reading-desktop-light",
+        "chat-web-page-reading-mobile-dark",
+        "chat-web-page-reading-mobile-light",
+        "chat-web-search-activity-desktop-dark",
+        "chat-web-search-activity-desktop-light",
+        "chat-web-search-activity-mobile-dark",
+        "chat-web-search-activity-mobile-light",
+        "chat-web-search-error-desktop-dark",
+        "chat-web-search-error-desktop-light",
+        "chat-web-search-error-mobile-dark",
+        "chat-web-search-error-mobile-light",
+        "chat-web-search-expanded-desktop-dark",
+        "chat-web-search-expanded-desktop-light",
+        "chat-web-search-expanded-mobile-dark",
+        "chat-web-search-expanded-mobile-light",
+        "chat-web-search-running-desktop-dark",
+        "chat-web-search-running-desktop-light",
+        "chat-web-search-running-mobile-dark",
+        "chat-web-search-running-mobile-light"
       ]
     }
   ]
