@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListFailure } from '@/components/states/list-failure';
 import { Spinner } from '@/components/ui/spinner';
+import { Badge } from '@/components/ui/badge';
 import { SettingsHeading } from './settings-section';
 import {
   DataTable,
@@ -75,6 +76,46 @@ export function SettingsMatters({
       }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
+  const holdsQuery = useQuery({
+    queryKey: ['org-matters', scope.orgId, 'legal-holds'],
+    queryFn: () => lifecycleApi.legalHolds(scope.orgId),
+    retry: false,
+  });
+  const liftHold = useMutation({
+    mutationFn: (legalHoldId: string) =>
+      lifecycleApi.liftLegalHold(scope.orgId, legalHoldId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['org-matters', scope.orgId, 'legal-holds'],
+      });
+    },
+  });
+  const projectHolds = new Map(
+    (holdsQuery.data?.items ?? [])
+      .filter((hold) => hold.resourceType === 'project')
+      .map((hold) => [hold.resourceId, hold]),
+  );
+  const menuItems = (item: OrgProjectSummary) => {
+    const hold = projectHolds.get(item.id);
+    return [
+      hold
+        ? {
+            label: 'Lift legal hold',
+            icon: ScaleIcon,
+            onSelect: () => liftHold.mutate(hold.id),
+          }
+        : {
+            label: 'Set legal hold',
+            icon: ScaleIcon,
+            onSelect: () => setHoldTarget(item),
+          },
+      {
+        label: 'Restrict access',
+        icon: LockIcon,
+        onSelect: () => setRestrictTarget(item),
+      },
+    ];
+  };
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const needle = search.trim().toLowerCase();
   const visible = needle
@@ -90,12 +131,15 @@ export function SettingsMatters({
       header: 'Name',
       wrap: true,
       cell: (item) => (
-        <IdentityCell
-          name={item.name}
-          clamp
-          {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
-          icon={<BriefcaseIcon className="size-3.5" />}
-        />
+        <span className="flex min-w-0 items-center gap-2">
+          <IdentityCell
+            name={item.name}
+            clamp
+            {...(item.matterNumber ? { secondary: item.matterNumber } : {})}
+            icon={<BriefcaseIcon className="size-3.5" />}
+          />
+          {projectHolds.has(item.id) ? <Badge>Legal hold</Badge> : null}
+        </span>
       ),
     },
     {
@@ -136,22 +180,7 @@ export function SettingsMatters({
       header: 'Actions',
       hideHeader: true,
       width: '48px',
-      cell: (item) => (
-        <RowMenu
-          items={[
-            {
-              label: 'Set legal hold',
-              icon: ScaleIcon,
-              onSelect: () => setHoldTarget(item),
-            },
-            {
-              label: 'Restrict access',
-              icon: LockIcon,
-              onSelect: () => setRestrictTarget(item),
-            },
-          ]}
-        />
-      ),
+      cell: (item) => <RowMenu items={menuItems(item)} />,
     },
   ];
   if (query.isPending)
@@ -197,22 +226,7 @@ export function SettingsMatters({
             title: item.name,
             ...(item.matterNumber ? { sub: item.matterNumber } : {}),
             meta: `${item.practiceArea ?? '—'} · ${item.memberCount} members`,
-            trailing: (
-              <RowMenu
-                items={[
-                  {
-                    label: 'Set legal hold',
-                    icon: ScaleIcon,
-                    onSelect: () => setHoldTarget(item),
-                  },
-                  {
-                    label: 'Restrict access',
-                    icon: LockIcon,
-                    onSelect: () => setRestrictTarget(item),
-                  },
-                ]}
-              />
-            ),
+            trailing: <RowMenu items={menuItems(item)} />,
           })}
         />
       </DataTableCard>
@@ -261,6 +275,7 @@ function LegalHoldDialog({
   project: OrgProjectSummary;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [basisNote, setBasisNote] = useState('');
   const [error, setError] = useState(false);
   const mutation = useMutation({
@@ -270,7 +285,12 @@ function LegalHoldDialog({
         resourceId: project.id,
         ...(basisNote ? { basisNote } : {}),
       }),
-    onSuccess: onClose,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['org-matters', organizationId, 'legal-holds'],
+      });
+      onClose();
+    },
     onError: () => setError(true),
   });
   return (

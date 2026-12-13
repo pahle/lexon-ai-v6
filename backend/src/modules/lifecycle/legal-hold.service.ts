@@ -131,6 +131,42 @@ export class LegalHoldService {
     });
   }
 
+  async list(ctx: {
+    orgId: string;
+    userId: string;
+    role: string;
+  }): Promise<{ items: LegalHoldRecord[] }> {
+    if (ctx.role !== 'owner' && ctx.role !== 'admin')
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    return this.database.withTenant(ctx, async (tx) => {
+      const { client } = requireSession(tx);
+      const result = await client.query<{
+        id: string;
+        resource_type: LegalHoldResourceType;
+        resource_id: string;
+        set_by_user_id: string;
+        basis_note: string | null;
+        set_at: Date;
+      }>(
+        `SELECT id,resource_type,resource_id,set_by_user_id,basis_note,set_at
+         FROM app.legal_holds
+         WHERE org_id=$1 AND lifted_at IS NULL
+         ORDER BY set_at,id`,
+        [ctx.orgId],
+      );
+      return {
+        items: result.rows.map((row) => ({
+          id: row.id,
+          resourceType: row.resource_type,
+          resourceId: row.resource_id,
+          setByUserId: row.set_by_user_id,
+          basisNote: row.basis_note,
+          setAt: row.set_at.toISOString(),
+        })),
+      };
+    });
+  }
+
   async lift(
     ctx: { orgId: string; userId: string },
     legalHoldId: string,

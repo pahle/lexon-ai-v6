@@ -11,7 +11,9 @@ import { render, settle, settleUntil } from './render';
 // lists and lifts deny rows and adds org members through /org/members/search.
 
 const lifecycle = vi.hoisted(() => ({
+  legalHolds: vi.fn(async () => ({ items: [] })),
   setLegalHold: vi.fn(async () => undefined),
+  liftLegalHold: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: lifecycle }));
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
@@ -224,5 +226,51 @@ it('sets a project legal hold with an optional product-visible basis note', asyn
     resourceId: matter.id,
     basisNote: 'Litigation readiness',
   });
+  await view.unmount();
+});
+
+it('shows an active project legal hold and lifts it through the audited action', async () => {
+  lifecycle.legalHolds.mockResolvedValueOnce({
+    items: [
+      {
+        id: '00000000-0000-4000-8000-000000000401',
+        resourceType: 'project' as const,
+        resourceId: '00000000-0000-4000-8000-000000000101',
+        setByUserId: '00000000-0000-4000-8000-000000000001',
+        basisNote: 'Litigation readiness',
+        setAt: '2026-12-12T10:00:00.000Z',
+      },
+    ],
+  });
+  const view = await render(
+    tree(
+      <SettingsMatters
+        client={api({
+          orgList: vi.fn(async () => ({
+            items: [summary({})],
+            nextCursor: null,
+          })),
+        })}
+        scope={scope}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.textContent!.includes('Legal hold'));
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Row actions"]')!
+      .click(),
+  );
+  await settle();
+  [...document.body.querySelectorAll('[role="menuitem"]')]
+    .find((el) => el.textContent?.includes('Lift legal hold'))!
+    .dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+  await settleUntil(() => lifecycle.liftLegalHold.mock.calls.length > 0);
+  expect(lifecycle.liftLegalHold).toHaveBeenCalledWith(
+    scope.orgId,
+    '00000000-0000-4000-8000-000000000401',
+  );
   await view.unmount();
 });

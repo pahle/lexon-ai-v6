@@ -9,6 +9,19 @@ export const LegalHoldSetInputSchema = z.strictObject({
 });
 export type LegalHoldResourceType = z.infer<typeof LegalHoldResourceTypeSchema>;
 export type LegalHoldSetInput = z.infer<typeof LegalHoldSetInputSchema>;
+export const LegalHoldRecordSchema = z.strictObject({
+  id: UuidSchema,
+  resourceType: LegalHoldResourceTypeSchema,
+  resourceId: UuidSchema,
+  setByUserId: UuidSchema,
+  basisNote: z.string().nullable(),
+  setAt: z.iso.datetime(),
+});
+export type LegalHoldRecordContract = z.infer<typeof LegalHoldRecordSchema>;
+export const LegalHoldListResponseSchema = z.strictObject({
+  items: z.array(LegalHoldRecordSchema),
+});
+export type LegalHoldListResponse = z.infer<typeof LegalHoldListResponseSchema>;
 const retentionDays = z.number().int().min(30).max(3650).nullable();
 export const RetentionPolicyInputSchema = z.strictObject({
   conversationsRetentionDays: retentionDays,

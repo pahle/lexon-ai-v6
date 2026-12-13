@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { LegalHoldSetInputSchema, UuidSchema } from '@lexon/contracts';
 import {
   AccountRoute,
@@ -10,6 +10,15 @@ import { LegalHoldService } from './legal-hold.service.js';
 @Controller('organizations/:organizationId/legal-holds')
 export class LegalHoldController {
   constructor(private readonly holds: LegalHoldService) {}
+
+  @Get()
+  @AccountRoute()
+  list(@Param('organizationId') organizationId: string) {
+    const ctx = currentTenantContext();
+    if (UuidSchema.parse(organizationId) !== ctx.orgId)
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    return this.holds.list(ctx);
+  }
 
   @Post()
   @AccountRoute()

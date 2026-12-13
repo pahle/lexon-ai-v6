@@ -428,3 +428,50 @@ test('a concurrently committed legal hold wins over document deletion admission'
     await pools.close();
   }
 });
+
+test('active legal holds list is owner/admin visible and member forbidden', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const { documentId } = await seedDocument(pools, scenario);
+    const service = new LegalHoldService(database);
+    const created = await service.set(
+      { orgId: scenario.orgId, userId: scenario.users.owner },
+      {
+        resourceType: 'document',
+        resourceId: documentId,
+        basisNote: 'visible in product',
+      },
+    );
+    const listed = await service.list({
+      orgId: scenario.orgId,
+      userId: scenario.users.admin,
+      role: 'admin',
+    });
+    expect(listed.items).toEqual([
+      expect.objectContaining({
+        id: created.id,
+        resourceType: 'document',
+        resourceId: documentId,
+        basisNote: 'visible in product',
+      }),
+    ]);
+    await expect(
+      service.list({
+        orgId: scenario.orgId,
+        userId: scenario.users.member,
+        role: 'member',
+      }),
+    ).rejects.toMatchObject({ code: 'ORG_FORBIDDEN', status: 403 });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
