@@ -93,6 +93,14 @@ export function RetentionSettings({
       });
     },
   });
+  const retry = useMutation({
+    mutationFn: () => lifecycleApi.retryRetentionFailures(organizationId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tenant', organizationId, 'retention-warnings'],
+      });
+    },
+  });
   if (policy.isPending || !values)
     return <LoadingState message="Loading retention settings" />;
   if (policy.error)
@@ -178,6 +186,28 @@ export function RetentionSettings({
           <AlertTitle>Unable to save retention</AlertTitle>
         </Alert>
       ) : null}
+      {batch && batch.failedCount > 0 ? (
+        <Alert role="alert" variant="destructive" className="mt-3">
+          <AlertTitle>
+            {batch.failedCount} {batch.failedCount === 1 ? 'item' : 'items'}{' '}
+            could not be deleted.
+          </AlertTitle>
+          <AlertDescription>
+            Completed cleanup is not repeated; retries are idempotent and only
+            the failed items remain pending.
+          </AlertDescription>
+          {canManage ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={retry.isPending}
+              onClick={() => retry.mutate()}
+            >
+              {retry.isPending ? 'Retrying…' : 'Retry now'}
+            </Button>
+          ) : null}
+        </Alert>
+      ) : null}
       {batch ? (
         <>
           <Alert className="mt-3" role="status">
@@ -203,6 +233,11 @@ export function RetentionSettings({
                       {' '}
                       <Badge>Legal hold</Badge>
                     </>
+                  ) : item.status === 'failed' ? (
+                    <>
+                      {' '}
+                      <Badge variant="destructive">Deletion failed</Badge>
+                    </>
                   ) : (
                     <>
                       {' '}
@@ -215,7 +250,9 @@ export function RetentionSettings({
                 <div className={settingsDescriptionClass}>
                   {item.status === 'held'
                     ? `Skipped while held · ${item.resourceType} ${item.resourceId.slice(0, 4)}…${item.resourceId.slice(-2)}`
-                    : item.resourceType}
+                    : item.status === 'failed'
+                      ? `${item.failureCode ?? 'execution_failed'} · ${item.resourceType}`
+                      : item.resourceType}
                 </div>
               </div>
             </SettingsField>

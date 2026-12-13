@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   retentionPolicy: vi.fn(),
   updateRetentionPolicy: vi.fn(),
   retentionWarnings: vi.fn(),
+  retryRetentionFailures: vi.fn(async () => ({ retriedCount: 1 })),
 }));
 vi.mock('@/lib/lifecycle-api', () => ({ lifecycleApi: api }));
 function wrap(node: ReactNode) {
@@ -88,4 +89,54 @@ test('retention settings save opt-in periods and render itemized warnings', asyn
     documentsRetentionDays: 730,
     aiResultsRetentionDays: 365,
   });
+});
+
+test('retention execution failures are honestly visible and retryable', async () => {
+  api.retentionPolicy.mockResolvedValue({
+    conversationsRetentionDays: 180,
+    documentsRetentionDays: 730,
+    aiResultsRetentionDays: 365,
+  });
+  api.retentionWarnings.mockResolvedValue({
+    batches: [
+      {
+        id: '00000000-0000-4000-8000-000000000301',
+        status: 'open',
+        warnedAt: '2026-12-12T00:00:00.000Z',
+        deleteAfter: '2026-12-19T00:00:00.000Z',
+        itemCount: 1,
+        heldCount: 0,
+        failedCount: 1,
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000302',
+            batchId: '00000000-0000-4000-8000-000000000301',
+            resourceType: 'chat',
+            resourceId: '00000000-0000-4000-8000-000000000303',
+            status: 'failed',
+            deleteAfter: '2026-12-19T00:00:00.000Z',
+            title: 'Vendor onboarding notes',
+            heldLegalHoldId: null,
+            failureCode: 'execution_failed',
+          },
+        ],
+      },
+    ],
+  });
+  const view = await render(
+    wrap(<RetentionSettings organizationId={orgId} canManage />),
+  );
+  await settleUntil(() =>
+    Boolean(view.container.textContent?.includes('could not be deleted')),
+  );
+  expect(view.container.textContent).toContain(
+    'Completed cleanup is not repeated; retries are idempotent and only the failed items remain pending.',
+  );
+  expect(view.container.textContent).toContain('execution_failed');
+  const retry = [...view.container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Retry now',
+  )!;
+  await act(async () => retry.click());
+  await settleUntil(() => api.retryRetentionFailures.mock.calls.length === 1);
+  expect(api.retryRetentionFailures).toHaveBeenCalledWith(orgId);
 });

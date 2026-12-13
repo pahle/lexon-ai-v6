@@ -71,6 +71,12 @@ export const RetentionWarningsResponseSchema = z.strictObject({
 export type RetentionWarningsResponse = z.infer<
   typeof RetentionWarningsResponseSchema
 >;
+export const RetentionRetryResponseSchema = z.strictObject({
+  retriedCount: z.number().int().min(0),
+});
+export type RetentionRetryResponse = z.infer<
+  typeof RetentionRetryResponseSchema
+>;
 
 export const PersonalExportJobStatusSchema = z.enum([
   'queued',

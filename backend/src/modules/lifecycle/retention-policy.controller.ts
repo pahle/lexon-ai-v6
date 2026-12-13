@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { RetentionPolicyInputSchema, UuidSchema } from '@lexon/contracts';
 import {
   AccountRoute,
@@ -27,6 +27,15 @@ export class RetentionPolicyController {
     if (UuidSchema.parse(organizationId) !== ctx.orgId)
       throw new IdentityError('ORG_FORBIDDEN', 403);
     return this.retention.warnings(ctx);
+  }
+
+  @Post('warnings/retry')
+  @AccountRoute()
+  retryFailed(@Param('organizationId') organizationId: string) {
+    const ctx = currentTenantContext();
+    if (UuidSchema.parse(organizationId) !== ctx.orgId)
+      throw new IdentityError('ORG_FORBIDDEN', 403);
+    return this.retention.retryFailed(ctx);
   }
 
   @Put()

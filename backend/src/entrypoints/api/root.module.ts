@@ -265,7 +265,7 @@ export class ApiRootModule {
                 provide: RetentionPolicyService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
-                  new RetentionPolicyService(database),
+                  new RetentionPolicyService(database, config.queuePrefix),
               },
               {
                 provide: LegalHoldService,
