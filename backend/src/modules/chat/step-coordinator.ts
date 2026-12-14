@@ -31,7 +31,7 @@ const EXHAUSTED_TRANSACTION_TIMEOUT_MS = 5000;
 export interface StepCoordinatorCommit extends StepCommit {
   readonly advancement: 'generation' | 'continuation';
   readonly terminal?: boolean;
-  readonly continuation?: 'advance' | 'resume';
+  readonly continuation?: 'advance' | 'resume' | 'external' | undefined;
   readonly outcome?: 'succeeded' | 'failed' | 'unknown';
   readonly errorCode?:
     | 'AI_BUDGET_EXCEEDED'
@@ -385,7 +385,11 @@ export class StepCoordinator {
                   },
                 });
               }
-              if (!terminal && commit.state !== 'awaiting_approval') {
+              if (
+                !terminal &&
+                commit.state !== 'awaiting_approval' &&
+                commit.continuation !== 'external'
+              ) {
                 const nextSequence = claim.sequence + 1;
                 const nextJobId = stepJobId(claim.runId, nextSequence);
                 await this.steps.insertInitial(session, {

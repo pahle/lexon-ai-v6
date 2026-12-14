@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { composeInstructionsForCapabilities } from './chat-instructions.js';
+import type { DurableBatchReadToolDefinition } from './run-contracts.js';
 import {
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
@@ -114,9 +115,10 @@ export interface StepExecutorOptions {
  * the exact operations and pause state before the coordinator persists them. */
 type MutableStepCommit = Omit<
   StepCoordinatorCommit,
-  'state' | 'transactionWork' | 'transactionTimeoutMs'
+  'state' | 'continuation' | 'transactionWork' | 'transactionTimeoutMs'
 > & {
   state: StepCoordinatorCommit['state'];
+  continuation?: StepCoordinatorCommit['continuation'];
   transactionWork?: NonNullable<StepCoordinatorCommit['transactionWork']>;
   transactionTimeoutMs?: number;
 };
@@ -536,6 +538,78 @@ export class StepExecutor {
             }
             setRunSpanStatus('failed');
             setStepSpanStatus('failed');
+            return { kind: 'done' };
+          }
+          if (
+            tool.kind === 'read' &&
+            (
+              tool as {
+                readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+              }
+            ).durableBatch !== undefined
+          ) {
+            const durableBatch = (
+              tool as {
+                readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+              }
+            ).durableBatch!;
+            const batchOperations = previousOperations.filter(
+              (candidate) =>
+                candidate.toolName === operation.toolName &&
+                candidate.toolVersion === operation.toolVersion &&
+                candidate.mode === 'read' &&
+                candidate.status === 'pending',
+            );
+            const batchCommit: MutableStepCommit = {
+              state: 'committed',
+              text: '',
+              data: {
+                operationIds: batchOperations.map((candidate) => candidate.id),
+              },
+              advancement: 'continuation',
+              continuation: 'advance',
+              terminal: false,
+              outcome: 'succeeded',
+              transactionTimeoutMs: tool.timeoutMs,
+              transactionWork: async (tx) => {
+                const outcome = await actorScope.run((actor) =>
+                  durableBatch.startBatch({
+                    actor,
+                    runId: claim.runId,
+                    tenant: tx,
+                    operations: batchOperations,
+                  }),
+                );
+                if (outcome === 'waiting')
+                  batchCommit.continuation = 'external';
+                else if (outcome !== 'completed')
+                  throw new Error('Invalid durable batch outcome');
+              },
+            };
+            const batchCommitted = await this.options.coordinator.commit(
+              job,
+              claim,
+              batchCommit,
+            );
+            if (batchCommitted === 'committed') {
+              await heartbeat.stop();
+              const committedRun = await this.options.database.withTenant(
+                { orgId: claim.orgId, userId: claim.userId },
+                (tx) => this.options.runs.find(tx, claim.runId),
+              );
+              if (committedRun)
+                await this.#publishCommittedLifecycle(
+                  claim,
+                  committedRun,
+                  batchOperations.map((candidate) => candidate.id),
+                );
+            }
+            setRunSpanStatus(
+              batchCommitted === 'committed' ? 'continued' : 'failed',
+            );
+            setStepSpanStatus(
+              batchCommitted === 'committed' ? 'succeeded' : 'failed',
+            );
             return { kind: 'done' };
           }
           let committed: 'committed' | 'stale';

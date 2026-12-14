@@ -1,5 +1,8 @@
 import type { RunActor } from '../identity-access/index.js';
-import type { TenantSession } from '../../infrastructure/db/index.js';
+import type {
+  OperationRecord,
+  TenantSession,
+} from '../../infrastructure/db/index.js';
 
 export const DEFAULT_MAX_ATTEMPTS_PER_STEP = 2;
 /** Hard cap on opaque run resource references; references grant no authority. */
@@ -129,6 +132,29 @@ interface ToolBase {
 export interface ReadToolDefinition extends ToolBase {
   readonly kind: 'read';
   execute(input: unknown, context: ToolExecutionContext): Promise<unknown>;
+}
+
+export interface DurableBatchStartInput {
+  readonly actor: RunActor;
+  readonly runId: string;
+  readonly tenant: TenantSession;
+  readonly operations: readonly OperationRecord[];
+}
+
+export type DurableBatchStartOutcome = 'waiting' | 'completed';
+
+/**
+ * Read-tool extension for asynchronous work whose result is completed by a
+ * durable external lane. The engine only starts the batch inside the short
+ * step commit transaction; it never invokes `execute` for these operations.
+ */
+export interface DurableBatchReadToolDefinition extends ReadToolDefinition {
+  readonly durableBatch: {
+    readonly maxConcurrent: number;
+    startBatch(
+      input: DurableBatchStartInput,
+    ): Promise<DurableBatchStartOutcome>;
+  };
 }
 
 export interface TransactionalWriteToolDefinition extends ToolBase {

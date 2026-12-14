@@ -508,6 +508,96 @@ async function advance(
   );
 }
 
+test('durable batch read operations start as one batch and wait without scheduling a successor', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const batchCalls: Array<{
+      runId: string;
+      operationIds: string[];
+      actorUserId: string;
+      tenantOrgId: string;
+    }> = [];
+    const durableTool = {
+      id: 'fixture-durable-batch',
+      version: 1,
+      kind: 'read',
+      inputSchema: z.strictObject({ task: z.string() }),
+      pauseKind: null,
+      timeoutMs: 5000,
+      maxResultBytes: 16384,
+      capabilities: ['chat.deadline'],
+      execute: async () => {
+        throw new Error('durable batch tools never execute synchronously');
+      },
+      durableBatch: {
+        maxConcurrent: 4,
+        startBatch: async (input: {
+          actor: RunActor;
+          runId: string;
+          tenant: Parameters<typeof requireSession>[0];
+          operations: readonly { id: string }[];
+        }) => {
+          const { ctx } = requireSession(input.tenant);
+          batchCalls.push({
+            runId: input.runId,
+            operationIds: input.operations.map((operation) => operation.id),
+            actorUserId: input.actor.userId,
+            tenantOrgId: ctx.orgId,
+          });
+          return 'waiting' as const;
+        },
+      },
+    } as ToolDefinition;
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-durable-batch', input: { task: 'first' } },
+          { toolName: 'fixture-durable-batch', input: { task: 'second' } },
+        ]),
+      ],
+      { tools: [durableTool], profile: f5Profile },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const proposed = await operationsFor(ai, h);
+    expect(proposed).toHaveLength(2);
+    expect(proposed.map((operation) => operation.status)).toEqual([
+      'pending',
+      'pending',
+    ]);
+
+    await advance(ai, h, 2);
+
+    expect(batchCalls).toEqual([
+      {
+        runId: h.runId,
+        operationIds: proposed.map((operation) => operation.id),
+        actorUserId: h.tenant.userId,
+        tenantOrgId: h.tenant.orgId,
+      },
+    ]);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).toBeNull();
+    // The provider returned waiting without completing the operation rows, so
+    // they remain durable pending receipts for the external completion lane.
+    expect(
+      (await operationsFor(ai, h)).map((operation) => operation.status),
+    ).toEqual(['pending', 'pending']);
+  } finally {
+    await ai.close();
+  }
+});
+
 test('an ask_user proposal pauses the run on a question op with expiry in the same commit', async ({
   services,
 }) => {

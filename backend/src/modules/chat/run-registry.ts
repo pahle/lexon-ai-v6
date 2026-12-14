@@ -4,6 +4,7 @@ import type {
   EngineRegistrations,
   RunProfile,
   ToolDefinition,
+  DurableBatchReadToolDefinition,
 } from './run-contracts.js';
 import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
@@ -301,5 +302,20 @@ function validateTool(
       throw new Error('Invalid pause tool contract');
   } else if (tool.kind !== 'read' || typeof tool.execute !== 'function') {
     throw new Error('Read tool requires an execution callback');
+  }
+  const durableBatch = (
+    tool as {
+      readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+    }
+  ).durableBatch;
+  if (durableBatch !== undefined) {
+    if (
+      tool.kind !== 'read' ||
+      tool.pauseKind !== null ||
+      !Number.isSafeInteger(durableBatch.maxConcurrent) ||
+      durableBatch.maxConcurrent < 1 ||
+      typeof durableBatch.startBatch !== 'function'
+    )
+      throw new Error('Invalid durable batch read tool contract');
   }
 }
