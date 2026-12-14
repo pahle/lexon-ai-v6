@@ -120,6 +120,19 @@ export function chatRuntimeProviders(): Provider[] {
   ];
 }
 
+export function subagentWebBudgetsProvider(
+  config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
+): Provider {
+  return {
+    provide: SubagentWebBudgets,
+    useFactory: () =>
+      new SubagentWebBudgets({
+        url: config.valkey.queueUrl,
+        prefix: config.queuePrefix,
+      }),
+  };
+}
+
 export function chatRunServiceProvider(
   config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
 ): Provider {
@@ -133,6 +146,7 @@ export function chatRunServiceProvider(
       RunAuthorizationService,
       RunRegistry,
       AiCapacityRepository,
+      SubagentWebBudgets,
     ],
     useFactory: (
       database: TenantDatabase,
@@ -142,6 +156,7 @@ export function chatRunServiceProvider(
       authorization: RunAuthorizationService,
       registry: RunRegistry,
       capacity: AiCapacityRepository,
+      subagentBudgets: SubagentWebBudgets,
     ) => {
       const service = new RunService(
         database,
@@ -170,10 +185,7 @@ export function chatRunServiceProvider(
           config.webresearch.tavilyApiKey === undefined
             ? null
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
-        subagentBudgets: new SubagentWebBudgets({
-          url: config.valkey.queueUrl,
-          prefix: config.queuePrefix,
-        }),
+        subagentBudgets,
       });
       configureDelegateSubagentTool({
         startWithin: service.startWithin.bind(service),
@@ -360,6 +372,7 @@ export function chatApiProviders(
       useFactory: () =>
         new SseConnectionRegistry(config.valkey.streamsUrl, config.queuePrefix),
     },
+    subagentWebBudgetsProvider(config),
     chatRunServiceProvider(config),
     {
       provide: ChatService,

@@ -144,4 +144,8 @@ export class SubagentWebBudgets implements SubagentWebBudgetsLike {
   close(): void {
     this.#client.disconnect();
   }
+
+  onModuleDestroy(): void {
+    this.close();
+  }
 }
