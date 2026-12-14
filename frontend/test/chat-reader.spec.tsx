@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ChatTree } from '@lexon/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -112,6 +113,57 @@ async function mount(detail: ChatTree) {
   await settle();
   return view;
 }
+
+it('reader reload hydration renders canonical subagent activity as inspectable read-only provenance', async () => {
+  const delegationId = '77777777-7777-4777-8777-777777777777';
+  const detail = readerDetail();
+  detail.messages[1] = {
+    ...(detail.messages[1] as Record<string, unknown>),
+    subagentActivity: [
+      {
+        v: 1,
+        delegationId,
+        operationId: '88888888-8888-4888-8888-888888888888',
+        childRunId: '99999999-9999-4999-8999-999999999999',
+        parentRunId: runId,
+        title: 'Compare checklist authorities',
+        effort: 'standard',
+        model: 'openai/gpt-6-luna',
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 11,
+        durationMs: 4200,
+        outcomeSummary: 'Completed in 11 steps',
+        task: 'Compare the authorities cited in the checklist.',
+        brief: '**Finding:** the authorities support the checklist.',
+        documentIds: null,
+      },
+    ],
+  } as ChatTree['messages'][number];
+  const view = await mount(detail);
+  try {
+    const row = view.container.querySelector('[data-subagent-row]');
+    expect(view.container.textContent).toContain('1 subagent finished');
+    expect(row?.textContent).toContain(
+      'Compare checklist authorities · Standard · completed in 11 steps',
+    );
+    await act(async () => {
+      row?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settle();
+    expect(view.container.textContent).toContain(
+      'Compare the authorities cited in the checklist.',
+    );
+    expect(view.container.textContent).toContain(
+      'the authorities support the checklist.',
+    );
+    expect(
+      view.container.querySelector('[aria-label="Message input"]'),
+    ).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
 
 it('reader sees the "Shared by <name> · read-only" bar and no composer or decision controls', async () => {
   const view = await mount(readerDetail());

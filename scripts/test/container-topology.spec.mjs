@@ -170,6 +170,12 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       'clamav-signatures',
     );
     assert.equal(config.volumes['clamav-signatures'].driver, undefined);
+    // LEX-ARC-001 §5.3: the reduced-memory development/staging profile
+    // serializes signature reloads instead of holding two scanning engines.
+    assert.equal(
+      services.clamav.environment.CLAMD_CONF_ConcurrentDatabaseReload,
+      'no',
+    );
     // The seed populates the offline fixture database before clamd starts so
     // EICAR detection never depends on freshclam completing a download.
     assert.equal(services['clamav-seed'].image, images.clamav);

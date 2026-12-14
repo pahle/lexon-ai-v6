@@ -244,6 +244,9 @@ services:
       # Reachable inside the internal sandbox network only; clamd's TCP
       # protocol is unauthenticated and unencrypted by design.
       CLAMD_CONF_TCPAddr: 0.0.0.0
+      # Reduced-memory development/staging profile (LEX-ARC-001 §5.3):
+      # never hold two scanning engines during a signature reload.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
     volumes:
       - clamav-signatures:/var/lib/clamav
     networks: [sandbox]
