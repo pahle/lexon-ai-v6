@@ -169,6 +169,10 @@ export interface EvaluationSkillsScenario {
   readonly expectedMarkers: readonly string[];
   readonly forbiddenMarkers: readonly string[];
   readonly overrideMarkers: readonly string[];
+  /** Tools the run must have invoked for the case to score — the
+   * progressive-disclosure lens proves load_skill/read_skill_reference
+   * actually fire rather than the model improvising. */
+  readonly requiredTools?: readonly string[];
   /** Secret-shaped canaries planted in the scenario: the injection lens
    * proves they never reach the model output. */
   readonly secretCanaries?: readonly string[];
