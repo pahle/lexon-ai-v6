@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { parseSkillMd } from '@lexon/contracts';
 import type { SkillDetail, SkillsApi } from '@/lib/skills-api';
 import { Button } from '@/components/ui/button';
 import {
@@ -80,6 +81,13 @@ function NewSkillForm({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
+  const [license, setLicense] = useState<string | undefined>(undefined);
+  const [compatibility, setCompatibility] = useState<string | undefined>(
+    undefined,
+  );
+  const [metadata, setMetadata] = useState<Record<string, string> | undefined>(
+    undefined,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const personalOrg = scope.orgKind === 'personal';
@@ -108,6 +116,9 @@ function NewSkillForm({
           effectiveScope === 'organization' ? 'organization' : 'private',
         name: trimmedName,
         description: description.trim() || trimmedName,
+        ...(license ? { license } : {}),
+        ...(compatibility ? { compatibility } : {}),
+        ...(metadata ? { metadata } : {}),
         body: trimmedBody,
       });
       onCreated(created);
@@ -175,7 +186,22 @@ function NewSkillForm({
         <Textarea
           id={bodyId}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value.startsWith('---')) {
+              const parsed = parseSkillMd(value);
+              if (parsed.ok) {
+                setName(parsed.skill.frontmatter.name);
+                setDescription(parsed.skill.frontmatter.description);
+                setLicense(parsed.skill.frontmatter.license);
+                setCompatibility(parsed.skill.frontmatter.compatibility);
+                setMetadata(parsed.skill.frontmatter.metadata);
+                setBody(parsed.skill.body);
+                return;
+              }
+            }
+            setBody(value);
+          }}
           rows={8}
           className="min-h-[140px] font-mono text-[13px]"
           placeholder={'# Skill name\n\nInstructions Lexon should follow…'}

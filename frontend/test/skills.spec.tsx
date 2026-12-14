@@ -606,3 +606,61 @@ it('raw SKILL.md mode rejects a changed immutable name and malformed frontmatter
   expect(view.container.textContent).toContain('frontmatter');
   await view.unmount();
 });
+
+it('new skill paste of a complete SKILL.md imports frontmatter and strips it from the body', async () => {
+  const create = vi.fn(async () => detailOf(custom));
+  const client = api({ create });
+  const view = await render(tree(<SkillsPage client={client} scope={scope} />));
+  await settle();
+  await act(async () => button(view.container, 'New skill')!.click());
+  await settleUntil(
+    () => document.body.querySelector('[role="dialog"]') !== null,
+  );
+  const dialog = document.body.querySelector('[role="dialog"]')!;
+  const bodyInput = dialog.querySelector('textarea') as HTMLTextAreaElement;
+  await setControlValue(
+    bodyInput,
+    `---
+name: "lease-termination-firm"
+description: "Imported description"
+license: "Firm confidential"
+compatibility: "Lexon workspace"
+metadata:
+  practice_area: "commercial-property"
+allowed-tools: "ignored dangerous value"
+---
+
+# Imported body
+
+Establish the imported issue first.`,
+  );
+  const nameInput = dialog.querySelector(
+    'input[placeholder="lease-termination-firm"]',
+  ) as HTMLInputElement;
+  expect(nameInput.value).toBe('lease-termination-firm');
+  expect(bodyInput.value).toBe(
+    '# Imported body\n\nEstablish the imported issue first.',
+  );
+  await act(async () =>
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Create skill')!
+      .click(),
+  );
+  await settleUntil(() => create.mock.calls.length === 1);
+  expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      scope: 'personal',
+      visibility: 'private',
+      name: 'lease-termination-firm',
+      description: 'Imported description',
+      license: 'Firm confidential',
+      compatibility: 'Lexon workspace',
+      metadata: { practice_area: 'commercial-property' },
+      body: '# Imported body\n\nEstablish the imported issue first.',
+    }),
+  );
+  expect(create).toHaveBeenCalledWith(
+    expect.not.objectContaining({ allowedTools: expect.anything() }),
+  );
+  await view.unmount();
+});
