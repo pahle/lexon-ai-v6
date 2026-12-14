@@ -156,6 +156,7 @@ const questionInput = {
 
 function toolScript(
   calls: readonly { toolName: string; input: unknown; callId?: string }[],
+  eventUsage: typeof usage = usage,
 ): Parameters<typeof createScriptedModelGateway>[0][number] {
   return {
     events: [
@@ -168,14 +169,14 @@ function toolScript(
             input: call.input as never,
           }) satisfies Extract<ModelEvent, { type: 'tool-proposal' }>,
       ),
-      { type: 'usage' as const, usage },
+      { type: 'usage' as const, usage: eventUsage },
       {
         type: 'outcome' as const,
         outcome: {
           finishReason: 'tool_calls' as const,
           attemptOutcome: 'succeeded' as const,
           retryable: false,
-          usage,
+          usage: eventUsage,
         },
       },
     ],
@@ -2062,6 +2063,452 @@ test('a scoped delegated child searches only its validated document set end to e
     );
     expect(JSON.stringify(progress)).not.toContain('zqxsharedterm');
     expect(JSON.stringify(progress)).not.toContain('scoped clause alpha');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a budget-limited subagent gets exactly one final tool-less partial brief generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+    } satisfies RunProfile;
+    const partialScript = {
+      events: [
+        {
+          type: 'text' as const,
+          text: '## Findings\nPartial finding.\n\n## Gaps\nThe remaining comparison was not finished.\n\nStatus: incomplete',
+        },
+        { type: 'usage' as const, usage },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+          },
+        },
+      ],
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }]),
+        toolScript([
+          {
+            toolName: 'fixture-read',
+            input: { query: 'y' },
+            callId: 'second-read',
+          },
+        ]),
+        partialScript,
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 2,
+          deadlineAt: new Date(Date.now() + 180_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3, 4, 5, 6]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      if (!next) break;
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(captured).toHaveLength(3);
+    expect(captured[0]!.schemas).toBeDefined();
+    expect(captured[1]!.schemas).toBeDefined();
+    expect(captured[2]!.schemas).toBeUndefined();
+    expect(JSON.stringify(captured[2]!.messages)).toContain(
+      'marked incomplete',
+    );
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_ITERATION_LIMIT',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a token-limited subagent spends only its reserved margin on the final partial generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentReasoning = CHAT_PROFILES.subagent.reasoning!;
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+      reasoning: {
+        ...subagentReasoning,
+        runBudgets: { ...subagentReasoning.runBudgets, low: 12_000 },
+      },
+    } satisfies RunProfile;
+    const h = await setup(
+      ai,
+      [
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }], {
+          inputTokens: 1_000,
+          outputTokens: 3_000,
+        }),
+        {
+          events: [
+            {
+              type: 'text' as const,
+              text: '## Findings\nPartial token finding.\n\n## Gaps\nThe remaining synthesis was not finished.\n\nStatus: incomplete',
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'stop' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 10,
+          deadlineAt: new Date(Date.now() + 180_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next!.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(captured).toHaveLength(2);
+    expect(captured[0]!.schemas).toBeDefined();
+    expect(captured[1]!.schemas).toBeUndefined();
+    expect(captured[1]!.maxOutputTokens).toBeLessThanOrEqual(1024);
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_BUDGET_EXCEEDED',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a wall-clock-limited subagent starts its only generation without tools', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+    } satisfies RunProfile;
+    const h = await setup(
+      ai,
+      [
+        {
+          events: [
+            {
+              type: 'text' as const,
+              text: '## Findings\nPartial deadline finding.\n\n## Gaps\nThe deadline stopped the remaining work.\n\nStatus: incomplete',
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'stop' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 10,
+          deadlineAt: new Date(Date.now() - 1_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    expect(captured).toHaveLength(1);
+    expect(captured[0]!.schemas).toBeUndefined();
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_BUDGET_EXCEEDED',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a budget-limited delegated child returns a typed incomplete brief to its parent', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const partialScript = {
+      events: [
+        {
+          type: 'text' as const,
+          text: '## Findings\nDelegated partial finding.\n\n## Gaps\nThe final comparison was not finished.\n\nStatus: incomplete',
+        },
+        { type: 'usage' as const, usage },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+          },
+        },
+      ],
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Limited research',
+              task: 'Research the issue and return a concise structured brief.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }]),
+        toolScript([
+          {
+            toolName: 'fixture-read',
+            input: { query: 'y' },
+            callId: 'second-read',
+          },
+        ]),
+        partialScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool(), readTool],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, {
+          ...input,
+          maxIterations: 2,
+        }),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const childRunId = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0]!.child_run_id;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3, 4, 5]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next!.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, childRunId);
+      const delegation = await client.query<{ status: string }>(
+        `SELECT status FROM app.ai_delegations
+         WHERE org_id=$1 AND child_run_id=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      const operation = await client.query<{
+        status: string;
+        result: { status?: string; brief?: string; errorCode?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegation: delegation.rows[0],
+        operation: operation.rows[0],
+      };
+    });
+    expect(proof.child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_ITERATION_LIMIT',
+    });
+    expect(proof.delegation).toMatchObject({ status: 'incomplete' });
+    expect(proof.operation).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'incomplete',
+        errorCode: 'AI_ITERATION_LIMIT',
+      },
+    });
+    expect(proof.operation?.result?.brief).toContain(
+      'Delegated partial finding.',
+    );
+    expect(proof.operation?.result?.brief).toMatch(
+      /^BEGIN SUBAGENT BRIEF [0-9a-f-]+/,
+    );
+
+    const parentContinuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(parentContinuation).toMatchObject({ type: 'run.advance.v1' });
   } finally {
     await ai.close();
   }
