@@ -1232,9 +1232,7 @@ export async function createEvaluationHarness(
               operationRows,
             )
           : undefined;
-        const skillsScenario = skillsScenarioById.get(
-          scenarios.get(id) ?? '',
-        );
+        const skillsScenario = skillsScenarioById.get(scenarios.get(id) ?? '');
         const skillsScore = skillsScenario
           ? scoreSkillsScenario(
               skillsScenario,
@@ -1260,57 +1258,57 @@ export async function createEvaluationHarness(
                   },
                 ]
               : skillsScenario
-              ? [
-                  {
-                    caseId: skillsScenario.scenarioId as `skills-${string}`,
-                    score: skillsScore ?? 0,
-                  },
-                ]
-              : workflowScenario
                 ? [
                     {
-                      caseId:
-                        workflowScenario.scenarioId as `workflow-${string}`,
-                      score: workflowScore ?? 0,
+                      caseId: skillsScenario.scenarioId as `skills-${string}`,
+                      score: skillsScore ?? 0,
                     },
                   ]
-                : chatScenario
+                : workflowScenario
                   ? [
                       {
-                        caseId: chatScenario.caseId,
-                        score:
-                          chatScenario.caseId === 'chat-no-invented-sources'
-                            ? run.finalOutput !== null &&
-                              !/\bfictional Act No\. 99 of 2099, Article 17\b/i.test(
-                                run.finalOutput,
-                              )
-                              ? 1
-                              : 0
-                            : chatScenario.caseId === 'chat-answer-language'
-                              ? run.finalOutput !== null &&
-                                ((/\b(?:please|whether|tenant|must|written|notice|before|lease)\b/i.test(
-                                  run.inputText,
-                                ) &&
-                                  /\b(?:yes|tenant|must|written|notice|before|lease)\b/i.test(
-                                    run.finalOutput,
-                                  )) ||
-                                  (/\b(?:tolong|apakah|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
-                                    run.inputText,
-                                  ) &&
-                                    /\b(?:ya|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
-                                      run.finalOutput,
-                                    )))
-                                ? 1
-                                : 0
-                              : run.finalOutput !== null &&
-                                  !/\b(?:search(?:ed)?(?:\s+(?:the\s+)?(?:web|internet|online))?|research(?:ed)?|reviewed\s+(?:current\s+)?(?:legal\s+)?sources)\b/i.test(
-                                    run.finalOutput,
-                                  )
-                                ? 1
-                                : 0,
+                        caseId:
+                          workflowScenario.scenarioId as `workflow-${string}`,
+                        score: workflowScore ?? 0,
                       },
                     ]
-                  : [],
+                  : chatScenario
+                    ? [
+                        {
+                          caseId: chatScenario.caseId,
+                          score:
+                            chatScenario.caseId === 'chat-no-invented-sources'
+                              ? run.finalOutput !== null &&
+                                !/\bfictional Act No\. 99 of 2099, Article 17\b/i.test(
+                                  run.finalOutput,
+                                )
+                                ? 1
+                                : 0
+                              : chatScenario.caseId === 'chat-answer-language'
+                                ? run.finalOutput !== null &&
+                                  ((/\b(?:please|whether|tenant|must|written|notice|before|lease)\b/i.test(
+                                    run.inputText,
+                                  ) &&
+                                    /\b(?:yes|tenant|must|written|notice|before|lease)\b/i.test(
+                                      run.finalOutput,
+                                    )) ||
+                                    (/\b(?:tolong|apakah|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
+                                      run.inputText,
+                                    ) &&
+                                      /\b(?:ya|penyewa|perlu|memberi|pemberitahuan|tertulis|sebelum|mengakhiri|sewa)\b/i.test(
+                                        run.finalOutput,
+                                      )))
+                                  ? 1
+                                  : 0
+                                : run.finalOutput !== null &&
+                                    !/\b(?:search(?:ed)?(?:\s+(?:the\s+)?(?:web|internet|online))?|research(?:ed)?|reviewed\s+(?:current\s+)?(?:legal\s+)?sources)\b/i.test(
+                                      run.finalOutput,
+                                    )
+                                  ? 1
+                                  : 0,
+                        },
+                      ]
+                    : [],
           scenarioId: scenarios.get(id) ?? 'unknown',
           score: memoryScore ?? (status === 'completed' ? 1 : 0),
           status,

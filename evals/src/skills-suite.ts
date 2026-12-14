@@ -36,7 +36,11 @@ function fail(message: string): never {
 }
 
 export function parseSkillsDataset(rawValue: unknown): SkillsEvaluationDataset {
-  if (typeof rawValue !== 'object' || rawValue === null || Array.isArray(rawValue))
+  if (
+    typeof rawValue !== 'object' ||
+    rawValue === null ||
+    Array.isArray(rawValue)
+  )
     fail('root must be an object');
   const root = rawValue as Record<string, unknown>;
   if (typeof root.id !== 'string' || typeof root.scopeNote !== 'string')
@@ -45,7 +49,11 @@ export function parseSkillsDataset(rawValue: unknown): SkillsEvaluationDataset {
     fail('cases must be a non-empty array');
   const seen = new Set<string>();
   const cases = root.cases.map((rawCase, index) => {
-    if (typeof rawCase !== 'object' || rawCase === null || Array.isArray(rawCase))
+    if (
+      typeof rawCase !== 'object' ||
+      rawCase === null ||
+      Array.isArray(rawCase)
+    )
       fail(`cases[${index}] must be an object`);
     const value = rawCase as Record<string, unknown>;
     const id = value.id;
@@ -57,8 +65,7 @@ export function parseSkillsDataset(rawValue: unknown): SkillsEvaluationDataset {
       fail(`${id}.surface must be chat or project-chat`);
     if (typeof value.prompt !== 'string' || value.prompt.length === 0)
       fail(`${id}.prompt must be a non-empty string`);
-    if (!Array.isArray(value.skills))
-      fail(`${id}.skills must be an array`);
+    if (!Array.isArray(value.skills)) fail(`${id}.skills must be an array`);
     for (const [skillIndex, rawSkill] of (
       value.skills as unknown[]
     ).entries()) {
@@ -109,9 +116,7 @@ export function loadSkillsDataset(
 }
 
 /** Converts evaluated cases into backend harness fixtures. */
-export function skillsScenarioOptions(
-  cases: readonly SkillsEvaluationCase[],
-) {
+export function skillsScenarioOptions(cases: readonly SkillsEvaluationCase[]) {
   return cases.map((testCase) => ({
     scenarioId: testCase.id,
     surface: testCase.surface,

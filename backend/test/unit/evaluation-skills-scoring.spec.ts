@@ -82,12 +82,9 @@ it('zeros the case when a forbidden marker appears', () => {
 it('zeros non-completed runs', () => {
   for (const status of ['failed', 'cancelled', 'unknown'] as const)
     expect(
-      scoreSkillsScenario(
-        baseScenario,
-        status,
-        'SomasiRequired.',
-        [skillOperation('load_skill')],
-      ),
+      scoreSkillsScenario(baseScenario, status, 'SomasiRequired.', [
+        skillOperation('load_skill'),
+      ]),
     ).toBe(0);
 });
 

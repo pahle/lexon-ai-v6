@@ -7,10 +7,7 @@ import {
   reservationUsd,
 } from '@lexon/backend/evaluation';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
-import {
-  loadSkillsDataset,
-  skillsScenarioOptions,
-} from './skills-suite.js';
+import { loadSkillsDataset, skillsScenarioOptions } from './skills-suite.js';
 import {
   loadWebresearchDataset,
   webresearchScenarioOptions,

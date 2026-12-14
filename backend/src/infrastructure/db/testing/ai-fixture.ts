@@ -627,9 +627,7 @@ export async function createAiFixture(services: Services) {
           }>;
         }>;
       }>,
-    ): Promise<
-      Map<number, Map<string, Map<string, string>>>
-    > {
+    ): Promise<Map<number, Map<string, Map<string, string>>>> {
       const bound = new Map<number, Map<string, Map<string, string>>>();
       for (const [index, tenant] of tenants.entries()) {
         const scenariosForTenant = new Map<string, Map<string, string>>();
