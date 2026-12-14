@@ -147,6 +147,7 @@ export interface EvaluationSubagentScenario {
   readonly delegationCount: 1 | 2;
   readonly scopedDocument: boolean;
   readonly missingDocumentRefusal: boolean;
+  readonly degradationKind?: 'scope' | 'quota' | 'budget' | 'cancellation';
   readonly childBrief: string;
   readonly parentAnswer: string;
   readonly expectedMarkers: readonly string[];

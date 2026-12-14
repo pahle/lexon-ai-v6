@@ -189,7 +189,7 @@ test('sentry tunnel: full negative + positive matrix', async ({ services }) => {
     // serialize them.
     const webCanaryBody = envelopeBody(VALID_DSN).replace(
       '{"k3":"safe"}',
-      '{"k3":"safe","webSearchQuery":"WEBQUERY_CANARY uu pdp pasal 26","webPageUrl":"https://peraturan.go.id/WEBURL_CANARY/uu-27-2022"}',
+      '{"k3":"safe","webSearchQuery":"WEBQUERY_CANARY uu pdp pasal 26","webPageUrl":"https://peraturan.go.id/WEBURL_CANARY/uu-27-2022","subagentTask":"SUBAGENT_TASK_CANARY compare hidden termination clauses","subagentBrief":"SUBAGENT_BRIEF_CANARY confidential partial finding"}',
     );
     const accepted = await post(webCanaryBody, {
       cookie: 'session=supersecretcookie',
@@ -236,6 +236,9 @@ test('sentry tunnel: full negative + positive matrix', async ({ services }) => {
     // F11 S16: zero web research canary bytes in tunnel logs.
     expect(output).not.toContain('WEBQUERY_CANARY');
     expect(output).not.toContain('WEBURL_CANARY');
+    // F12 S16: zero delegated task/brief bytes in tunnel logs.
+    expect(output).not.toContain('SUBAGENT_TASK_CANARY');
+    expect(output).not.toContain('SUBAGENT_BRIEF_CANARY');
   } finally {
     spy.mockRestore();
     await api.close();
