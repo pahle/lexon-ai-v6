@@ -126,17 +126,35 @@ test('organization deletion physically deletes export ciphertext before row clea
     const personalExportId = crypto.randomUUID();
     const auditKey = `audit-exports/${scenario.orgId}/${auditExportId}.csv`;
     const personalKey = `personal-exports/${scenario.users.owner}/${personalExportId}.zip`;
+    const exportCompletedAt = new Date();
+    const exportExpiresAt = new Date(
+      exportCompletedAt.getTime() + 15 * 60 * 1000,
+    );
     await pools.migrator.query(
       `INSERT INTO app.audit_export_jobs
         (export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot,object_key,row_count,byte_count,completed_at,expires_at)
-       VALUES($1,'organization',$2,$3,$2,'completed','{}'::jsonb,$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
-      [auditExportId, scenario.orgId, scenario.users.owner, auditKey],
+       VALUES($1,'organization',$2,$3,$2,'completed','{}'::jsonb,$4,1,10,$5,$6)`,
+      [
+        auditExportId,
+        scenario.orgId,
+        scenario.users.owner,
+        auditKey,
+        exportCompletedAt,
+        exportExpiresAt,
+      ],
     );
     await pools.migrator.query(
       `INSERT INTO app.personal_export_jobs
         (id,user_id,storage_org_id,status,object_key,file_count,byte_count,completed_at,expires_at)
-       VALUES($1,$2,$3,'completed',$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
-      [personalExportId, scenario.users.owner, scenario.orgId, personalKey],
+       VALUES($1,$2,$3,'completed',$4,1,10,$5,$6)`,
+      [
+        personalExportId,
+        scenario.users.owner,
+        scenario.orgId,
+        personalKey,
+        exportCompletedAt,
+        exportExpiresAt,
+      ],
     );
     const service = new OrganizationDeletionService(
       database,
