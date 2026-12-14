@@ -68,6 +68,8 @@ export const E2E_SHARD_PLAN = [
     files: [
       e2e('brand-visual-auth'),
       e2e('brand-visual-matters'),
+      // F21 skills captures (T10); fixture-driven, order-free.
+      e2e('brand-visual-skills'),
       e2e('brand-visual-documents'),
       e2e('brand-visual-library'),
       e2e('chat-runtime-proof'),
