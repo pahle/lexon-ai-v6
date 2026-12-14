@@ -1444,9 +1444,95 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertMatterPinnedSkills0128ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.matter_pinned_skills');
+    await removeMigrationRow(client, '0128_matter_pinned_skills');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillUserPreferences0127ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertMatterPinnedSkills0128ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_user_preferences');
+    await removeMigrationRow(client, '0127_skill_user_preferences');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillReferences0126ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertSkillUserPreferences0127ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_references');
+    await removeMigrationRow(client, '0126_skill_references');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkills0125ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // F21 rewind chain head: the linked list is newest-first, so the skill
+  // tables unwind before any migration they could FK-reference (projects,
+  // users) is rewound deeper in the chain. Tables die before the access
+  // definer because their policies reference it (0088 precedent).
+  await revertSkillReferences0126ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_shares');
+    await client.query('DROP TABLE IF EXISTS app.skills');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_skill_access(uuid,uuid,uuid)',
+    );
+    await removeMigrationRow(client, '0125_skills');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0125 is newer — the skills schema unwinds first so replay re-applies
+  // the export-object cleanup and the skills tables in journal order.
+  await revertSkills0125ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
