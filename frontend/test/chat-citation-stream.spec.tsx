@@ -89,6 +89,32 @@ it('passes typed citation and search-activity data events through as AI SDK data
   });
 });
 
+it('passes a live workflow-applied data event through as an AI SDK data chunk', async () => {
+  const applied = {
+    workflowId: '77777777-7777-4777-8777-777777777777',
+    title: 'Contract review',
+    scope: 'personal' as const,
+    source: 'tool' as const,
+    operationId,
+  };
+  const chunks = await streamChunks([
+    { version: 1, type: 'start', runId, messageId: assistantId },
+    {
+      version: 1,
+      type: 'data-workflow-applied',
+      runId,
+      id: operationId,
+      data: applied,
+    },
+  ]);
+
+  expect(chunks).toContainEqual({
+    type: 'data-workflow-applied',
+    id: operationId,
+    data: applied,
+  });
+});
+
 it('replays typed data parts from a recovery snapshot exactly once', async () => {
   const chunks = await streamChunks([
     {
