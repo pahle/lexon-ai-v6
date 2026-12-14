@@ -110,6 +110,11 @@ test('document_context_read is a controlled definer read with exact totals, logi
         prosecdef: true,
         owner: 'lexon_migrator',
       },
+      {
+        proname: 'document_context_read',
+        prosecdef: true,
+        owner: 'lexon_migrator',
+      },
     ]);
 
     const complete = (await readContext(
@@ -148,6 +153,34 @@ test('document_context_read is a controlled definer read with exact totals, logi
       returnedChunks: 2,
     });
     expect(capped.chunks.map((chunk) => chunk.text)).toEqual(['alpha', 'beta']);
+
+    await withAppTenant(
+      pools.app,
+      { orgId: scenario.orgId, userId: scenario.users.viewer },
+      async (client) => {
+        const inScope = await client.query(
+          'SELECT * FROM ops.document_chunk_read($1,$2,$3)',
+          [seed.versionId, 0, [seed.documentId]],
+        );
+        expect(inScope.rows).toHaveLength(1);
+        const outOfScope = await client.query(
+          'SELECT * FROM ops.document_chunk_read($1,$2,$3)',
+          [seed.versionId, 0, []],
+        );
+        expect(outOfScope.rows).toHaveLength(0);
+        const scopedContext = await client.query<{ context: unknown }>(
+          'SELECT ops.document_context_read($1,$2,$3) AS context',
+          [seed.versionId, 10_000, []],
+        );
+        expect(scopedContext.rows[0]?.context).toEqual({
+          totalBytes: 0,
+          totalChunks: 0,
+          returnedBytes: 0,
+          returnedChunks: 0,
+          chunks: [],
+        });
+      },
+    );
 
     for (const userId of [
       scenario.users.outsider,

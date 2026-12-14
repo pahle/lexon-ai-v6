@@ -827,6 +827,13 @@
       "when": 1793808000140,
       "tag": "0140_subagent_run_hierarchy",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1793808000141,
+      "tag": "0141_subagent_retrieval_scope",
+      "breakpoints": true
     }
   ]
 }
