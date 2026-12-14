@@ -14,6 +14,7 @@ it('keeps production engine registries limited to approved product profiles', ()
   expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles.map(({ id }) => id)).toEqual([
     'chat',
     'project-chat',
+    'subagent',
     'chat-title',
   ]);
   expect(PRODUCTION_ENGINE_REGISTRATIONS.contexts).toEqual([]);
