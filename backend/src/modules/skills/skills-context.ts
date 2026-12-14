@@ -6,12 +6,11 @@ import {
   requireSession,
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
+import type { ContextPiece, ContextProvider } from '../chat/index.js';
 import {
-  CHAT_PROFILES,
+  SKILLS_CONTEXT_BUDGET_BYTES,
   SKILLS_CONTEXT_ID,
-  type ContextPiece,
-  type ContextProvider,
-} from '../chat/index.js';
+} from './skills-constants.js';
 
 /** F21 spec S5: Tier-1 progressive disclosure. One bounded catalog piece
  * lists enabled, accessible skills (pinned first) so the model can choose
@@ -62,7 +61,7 @@ export class SkillsContextProvider implements ContextProvider {
     readonly budget: number;
   }): Promise<ContextPiece[]> {
     if (
-      args.budget !== CHAT_PROFILES['chat'].contextBudgets[this.id] ||
+      args.budget !== SKILLS_CONTEXT_BUDGET_BYTES ||
       typeof args.input.prompt !== 'string' ||
       !args.input.prompt.trim()
     )

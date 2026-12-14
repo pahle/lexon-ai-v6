@@ -4,6 +4,10 @@ import {
   MEMORY_MATTER_CONTEXT_ID,
   MEMORY_PERSONAL_CONTEXT_ID,
 } from '../memory/index.js';
+import {
+  SKILLS_CONTEXT_BUDGET_BYTES,
+  SKILLS_CONTEXT_ID,
+} from '../skills/index.js';
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
 
@@ -11,7 +15,7 @@ const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
 export const PROJECT_CONTEXT_ID = 'project';
 export const WORKFLOW_CONTEXT_ID = 'workflow';
-export const SKILLS_CONTEXT_ID = 'skills';
+export { SKILLS_CONTEXT_ID } from '../skills/index.js';
 export const DOCUMENTS_CONTEXT_ID = 'documents';
 export {
   MEMORY_CONTEXT_BUDGET_BYTES,
@@ -21,9 +25,6 @@ export {
 const DOCUMENTS_CONTEXT_BUDGET = 65_536;
 const PROJECT_CONTEXT_BUDGET = 2_000;
 const WORKFLOW_CONTEXT_BUDGET = 16_384;
-// F21 S5: Tier-1 catalog plus up to 4 explicit skill attachments share one
-// provider budget; zero emission when nothing is enabled or attached.
-const SKILLS_CONTEXT_BUDGET = 24_000;
 
 export const CHAT_PROFILES = Object.freeze({
   chat: Object.freeze({
@@ -42,7 +43,7 @@ export const CHAT_PROFILES = Object.freeze({
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
-      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
@@ -85,7 +86,7 @@ export const CHAT_PROFILES = Object.freeze({
       [MEMORY_MATTER_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
-      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
