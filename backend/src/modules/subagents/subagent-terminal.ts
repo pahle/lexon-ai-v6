@@ -59,10 +59,21 @@ function cappedCodePoints(value: string, maximum: number): string {
     : `${points.slice(0, maximum).join('')}…`;
 }
 
-function delegationOutcome(status: string, output: string) {
+function delegationOutcome(
+  status: string,
+  output: string,
+  errorCode: string | null,
+) {
   if (status === 'completed') return 'completed' as const;
   if (status === 'cancelled') return 'cancelled' as const;
-  return output.trim() ? ('incomplete' as const) : ('failed' as const);
+  if (
+    output.trim() &&
+    (errorCode === 'AI_ITERATION_LIMIT' ||
+      errorCode === 'AI_BUDGET_EXCEEDED' ||
+      errorCode === 'AI_OUTPUT_LIMIT')
+  )
+    return 'incomplete' as const;
+  return 'failed' as const;
 }
 
 function positiveInteger(value: unknown): value is number {
@@ -147,7 +158,11 @@ export function createDelegateSubagentTerminalHook(
       end.getTime() - terminalRun.createdAt.getTime(),
     );
     const output = terminalRun.finalOutput ?? terminalRun.partialOutput ?? '';
-    const outcome = delegationOutcome(terminalRun.status, output);
+    const outcome = delegationOutcome(
+      terminalRun.status,
+      output,
+      terminalRun.errorCode,
+    );
     const nonce = randomUUID();
     const body = cappedCodePoints(
       output.trim() || 'No brief was produced.',

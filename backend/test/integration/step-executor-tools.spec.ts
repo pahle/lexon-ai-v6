@@ -1191,6 +1191,196 @@ test('a quota-refused child is typed per delegation without rolling back admitte
   }
 });
 
+test('a provider-failed child remains failed even when committed partial output exists', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Failure child',
+              task: 'Research a failure child.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        {
+          events: [
+            { type: 'text' as const, text: 'committed partial findings' },
+            {
+              type: 'tool-proposal' as const,
+              toolCallId: 'deadline-call',
+              toolName: 'deadline_calculator',
+              input: {
+                startDate: '2026-01-01',
+                amount: 1,
+                unit: 'calendar_days',
+                countStartDay: false,
+                nonWorkingDayRule: 'none',
+              } as never,
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'tool_calls' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+        {
+          events: [
+            { type: 'text' as const, text: 'uncommitted provider text' },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'error' as const,
+                attemptOutcome: 'failed' as const,
+                retryable: false,
+                safeCode: 'AI_PROVIDER_UNAVAILABLE' as const,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        tools: [createDelegateSubagentTool(), deadlineCalculator()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const childRunId = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0]!.child_run_id;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const childNext = await ai.outboxForRunSequence(0, childRunId, 2);
+    expect(childNext).toMatchObject({ type: 'run.advance.v1' });
+    const childPayload = childNext!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        childRunId,
+        h.tenant,
+        childPayload.sequence,
+        childPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    const childGeneration = await ai.outboxForRunSequence(0, childRunId, 3);
+    expect(childGeneration).toMatchObject({ type: 'run.advance.v1' });
+    const generationPayload = childGeneration!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        childRunId,
+        h.tenant,
+        generationPayload.sequence,
+        generationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, childRunId);
+      const delegation = await client.query<{ status: string }>(
+        `SELECT status FROM app.ai_delegations
+         WHERE org_id=$1 AND child_run_id=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      const operation = await client.query<{
+        status: string;
+        result: { status?: string; brief?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegation: delegation.rows[0],
+        operation: operation.rows[0],
+      };
+    });
+    expect(proof.child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_PROVIDER_UNAVAILABLE',
+    });
+    expect(proof.child?.partialOutput).toContain('committed partial findings');
+    expect(proof.delegation).toMatchObject({ status: 'failed' });
+    expect(proof.operation).toMatchObject({
+      status: 'failed',
+      result: { status: 'failed', errorCode: 'AI_PROVIDER_UNAVAILABLE' },
+    });
+  } finally {
+    await ai.close();
+  }
+});
+
 test('cancelling a parent cascades to its active child and reconciles the delegation', async ({
   services,
 }) => {
