@@ -71,7 +71,7 @@ async function resolveByName(
        WHERE s.name=$1 ORDER BY r.path`,
       [name],
     )
-  ).rows.map((row) => `references/${row.path}`);
+  ).rows.map((row) => row.path);
   return {
     name,
     scope: custom.scope,
@@ -236,7 +236,7 @@ export function createReadSkillReferenceTool(
             `SELECT r.content FROM app.skill_references r
              JOIN app.skills s ON s.org_id=r.org_id AND s.id=r.skill_id
              WHERE s.name=$1 AND r.path=$2`,
-            [parsed.name, parsed.path.replace(/^references\//, '')],
+            [parsed.name, parsed.path],
           )
         ).rows[0];
         content = row?.content ?? null;
