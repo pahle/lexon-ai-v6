@@ -219,7 +219,7 @@ it('Owner detail shows the editor, reference rows, save, share, and delete actio
   expect(button(view.container, 'Delete')).toBeDefined();
   expect(view.container.textContent).toContain('references/notes.md');
   expect(
-    (view.container.querySelector('textarea') as HTMLTextAreaElement).value,
+    (view.container.querySelector('#skill-body') as HTMLTextAreaElement).value,
   ).toContain('Establish the legal issue');
   await view.unmount();
 });
@@ -446,5 +446,163 @@ it('share dialog saves visibility and per-member role add/update/remove through 
     custom.key,
     '00000000-0000-4000-8000-000000000888',
   );
+  await view.unmount();
+});
+
+it('owner detail edits frontmatter fields and saves them with the Markdown body', async () => {
+  const update = vi.fn(async () => detailOf(custom));
+  const client = api({
+    read: vi.fn(async () => ({
+      ...detailOf(custom),
+      license: 'Firm confidential',
+      compatibility: 'Lexon workspace',
+      metadata: { practice_area: 'commercial-property' },
+    })),
+    update,
+  });
+  const view = await render(
+    tree(
+      <SkillDetailPage client={client} scope={scope} skillKey={custom.key} />,
+    ),
+  );
+  await settleUntil(() => view.container.querySelector('textarea') !== null);
+  const nameInput = view.container.querySelector(
+    'input[aria-label="Skill name"]',
+  ) as HTMLInputElement;
+  expect(nameInput).not.toBeNull();
+  expect(nameInput.disabled).toBe(true);
+  expect(nameInput.value).toBe('lease-termination-firm');
+  const descriptionInput = view.container.querySelector(
+    'input[aria-label="Skill description"]',
+  ) as HTMLInputElement;
+  expect(descriptionInput.value).toBe('Commercial lease termination analysis.');
+  expect(
+    (
+      view.container.querySelector(
+        'input[aria-label="License"]',
+      ) as HTMLInputElement
+    ).value,
+  ).toBe('Firm confidential');
+  expect(
+    (
+      view.container.querySelector(
+        'input[aria-label="Compatibility"]',
+      ) as HTMLInputElement
+    ).value,
+  ).toBe('Lexon workspace');
+  expect(
+    (
+      view.container.querySelector(
+        'textarea[aria-label="Metadata"]',
+      ) as HTMLTextAreaElement
+    ).value,
+  ).toContain('practice_area: commercial-property');
+  expect(view.container.textContent).toContain('Visibility');
+  expect(view.container.textContent).toContain('Organization');
+  expect(view.container.textContent).toContain('allowed-tools is ignored');
+
+  await setControlValue(
+    descriptionInput,
+    'Updated lease termination analysis.',
+  );
+  await setControlValue(
+    view.container.querySelector(
+      'input[aria-label="License"]',
+    ) as HTMLInputElement,
+    'Updated license',
+  );
+  await act(async () => button(view.container, 'Save')!.click());
+  await settleUntil(() => update.mock.calls.length === 1);
+  expect(update).toHaveBeenCalledWith(
+    custom.key,
+    expect.objectContaining({
+      description: 'Updated lease termination analysis.',
+      license: 'Updated license',
+      compatibility: 'Lexon workspace',
+      metadata: { practice_area: 'commercial-property' },
+      body: expect.stringContaining('Establish the legal issue'),
+    }),
+  );
+  expect(update).toHaveBeenCalledWith(
+    custom.key,
+    expect.not.objectContaining({ name: expect.anything() }),
+  );
+  await view.unmount();
+});
+
+it('raw SKILL.md mode previews frontmatter and saves a pasted complete skill after validation', async () => {
+  const update = vi.fn(async () => detailOf(custom));
+  const client = api({ update });
+  const view = await render(
+    tree(
+      <SkillDetailPage client={client} scope={scope} skillKey={custom.key} />,
+    ),
+  );
+  await settleUntil(() => view.container.querySelector('textarea') !== null);
+  await act(async () => button(view.container, 'Raw SKILL.md')!.click());
+  await settle();
+  const raw = view.container.querySelector(
+    'textarea[aria-label="Raw SKILL.md"]',
+  ) as HTMLTextAreaElement;
+  expect(raw).not.toBeNull();
+  expect(raw.value).toContain('---');
+  expect(raw.value).toContain('name: "lease-termination-firm"');
+  expect(raw.value).toContain(
+    'description: "Commercial lease termination analysis."',
+  );
+  expect(raw.value).toContain('Establish the legal issue first.');
+  const pasted = `---
+name: "lease-termination-firm"
+description: "Raw updated description"
+license: "Raw license"
+metadata:
+  practice_area: "commercial-property"
+---
+
+# Raw body
+
+Establish the raw issue first.`;
+  await setControlValue(raw, pasted);
+  await act(async () => button(view.container, 'Save')!.click());
+  await settleUntil(() => update.mock.calls.length === 1);
+  expect(update).toHaveBeenCalledWith(custom.key, {
+    description: 'Raw updated description',
+    license: 'Raw license',
+    compatibility: null,
+    metadata: { practice_area: 'commercial-property' },
+    body: '# Raw body\n\nEstablish the raw issue first.',
+  });
+  await view.unmount();
+});
+
+it('raw SKILL.md mode rejects a changed immutable name and malformed frontmatter before the API', async () => {
+  const update = vi.fn(async () => detailOf(custom));
+  const client = api({ update });
+  const view = await render(
+    tree(
+      <SkillDetailPage client={client} scope={scope} skillKey={custom.key} />,
+    ),
+  );
+  await settleUntil(() => view.container.querySelector('textarea') !== null);
+  await act(async () => button(view.container, 'Raw SKILL.md')!.click());
+  await settle();
+  const raw = view.container.querySelector(
+    'textarea[aria-label="Raw SKILL.md"]',
+  ) as HTMLTextAreaElement;
+  await setControlValue(
+    raw,
+    raw.value.replace('lease-termination-firm', 'different-name'),
+  );
+  await act(async () => button(view.container, 'Save')!.click());
+  await settle();
+  expect(update).not.toHaveBeenCalled();
+  expect(view.container.textContent).toContain(
+    'The skill name cannot be changed after creation.',
+  );
+  await setControlValue(raw, '---\nname: bad\n');
+  await act(async () => button(view.container, 'Save')!.click());
+  await settle();
+  expect(update).not.toHaveBeenCalled();
+  expect(view.container.textContent).toContain('frontmatter');
   await view.unmount();
 });
