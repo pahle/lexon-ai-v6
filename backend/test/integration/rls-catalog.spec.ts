@@ -141,6 +141,23 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       // F11: kind is CHECK-fenced to the web_activity enum values and
       // activity_seq must be positive; the generic dummies violate both.
       message_web_activity: { kind: "'web_search'", activity_seq: '1' },
+      // F21: the skills tables are shape-CHECK-fenced — name is
+      // lowercase-hyphenated, the personal/private XOR binds scope and
+      // visibility, reference paths carry the strict references/ shape, and
+      // skill keys carry the builtin:/custom: union pattern. The generic
+      // text dummies violate all of them, which then breaks the child-table
+      // FK copies.
+      skills: {
+        scope: "'personal'",
+        visibility: "'private'",
+        name: "'seed-skill'",
+        description: "'seed'",
+        body: "'seed body'",
+      },
+      skill_shares: { role: "'viewer'" },
+      skill_references: { path: "'references/seed.md'" },
+      skill_user_preferences: { skill_key: "'builtin:uu-pdp-compliance'" },
+      matter_pinned_skills: { skill_key: "'builtin:uu-pdp-compliance'" },
       // F9: seed the user-scope arm so strict personal privacy is still
       // owner-visible in the context probe. The generic parent-FK copy would
       // otherwise fill project_id and violate the XOR shape; created_by /
