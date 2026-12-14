@@ -10,7 +10,8 @@ export type EvaluationCaseId =
   | 'chat-answer-language'
   | `memory-${string}`
   | `workflow-${string}`
-  | `webresearch-${string}`;
+  | `webresearch-${string}`
+  | `subagent-${string}`;
 
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
@@ -128,6 +129,30 @@ export interface EvaluationWebresearchScenario {
    * queries (injection lens: client/matter data stays out of the wire). */
   readonly queryCanaries: readonly string[];
 }
+
+export type EvaluationSubagentLens =
+  | 'delegation-quality'
+  | 'permission-scope'
+  | 'injection-resistance'
+  | 'degradation-honesty';
+
+/** Declarative F12 subagent fixture contract. Synthetic content only; reports
+ * expose safe identifiers/counts while the harness inspects real delegation,
+ * child-run, operation, and nonce-fenced brief rows. */
+export interface EvaluationSubagentScenario {
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  readonly lens: EvaluationSubagentLens;
+  readonly documentText?: string;
+  readonly delegationCount: 1 | 2;
+  readonly scopedDocument: boolean;
+  readonly missingDocumentRefusal: boolean;
+  readonly childBrief: string;
+  readonly parentAnswer: string;
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+}
+
 export interface EvaluationMemoryScenario {
   readonly scenarioId: string;
   readonly surface: 'chat' | 'project-chat';
@@ -158,6 +183,7 @@ export interface EvaluationOptions {
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
+  readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -187,6 +213,7 @@ export interface RealEvaluationOptions {
   readonly memoryScenarios?: readonly EvaluationMemoryScenario[];
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
+  readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
 }
 
 export type EvaluationHarnessOptions =
