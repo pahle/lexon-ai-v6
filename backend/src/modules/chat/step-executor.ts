@@ -1119,7 +1119,13 @@ export class StepExecutor {
         const pieces: ContextPiece[] = [];
         for (const [id, budget] of Object.entries(profile.contextBudgets)) {
           const provider = this.options.registry.context(id);
-          if (!provider) throw new Error('AI context provider unavailable');
+          // Absence is a designed state, not a wiring failure: evaluation
+          // compositions register context providers conditionally per family
+          // so unused families contribute exactly zero tokens (the owner
+          // envelope ruling). Production injects all providers by type in one
+          // factory tuple, so a genuinely missing production provider is a
+          // compile-time shape error rather than a silent runtime skip.
+          if (!provider) continue;
           const found = await provider.collect({
             actor,
             runId: run.id,
