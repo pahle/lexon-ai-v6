@@ -9,6 +9,7 @@ import {
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
 import type { RunTerminalHook, StartRunInput } from '../chat/index.js';
+import { OrgQuotaExceededError } from '../usage/index.js';
 import { resolveSubagentDocumentVersions } from './delegate-subagent-tool.js';
 
 const operations = new AiOperationRepository();
@@ -238,25 +239,51 @@ export function createDelegateSubagentTerminalHook(
               : null;
         if (deadlineAt === null)
           throw new Error('Subagent queued budget snapshot invalid');
-        const child = await orchestration.authorization
-          .workerActorScope(tx, facts)
-          .run((actor) =>
-            orchestration.startWithin(tx, actor, {
-              profileId: 'subagent',
-              prompt: args.task,
-              effort: reasoningEffort,
-              resourceIds: [],
-              documentVersionIds: versions,
-              hierarchy: {
-                parentRunId: parent.id,
-                rootRunId: parent.id,
-                depth: 1,
+        let child: { runId: string };
+        try {
+          child = await orchestration.authorization
+            .workerActorScope(tx, facts)
+            .run((actor) =>
+              orchestration.startWithin(tx, actor, {
+                profileId: 'subagent',
+                prompt: args.task,
+                effort: reasoningEffort,
+                resourceIds: [],
+                documentVersionIds: versions,
+                hierarchy: {
+                  parentRunId: parent.id,
+                  rootRunId: parent.id,
+                  depth: 1,
+                },
+                capabilityLimit: capabilities,
+                maxIterations: snapshot.maxIterations as number,
+                deadlineAt,
+              }),
+            );
+        } catch (error) {
+          if (!(error instanceof OrgQuotaExceededError)) throw error;
+          if (
+            !(await operations.complete(tx, next.parent_operation_id, {
+              status: 'failed',
+              result: {
+                refused: 'subagent_quota',
+                message: 'The organization monthly credit limit was reached.',
               },
-              capabilityLimit: capabilities,
-              maxIterations: snapshot.maxIterations as number,
-              deadlineAt,
-            }),
+            }))
+          )
+            throw new Error('Subagent quota refusal receipt failed', {
+              cause: error,
+            });
+          const refused = await client.query(
+            `UPDATE app.ai_delegations
+             SET status='refused',completed_at=clock_timestamp()
+             WHERE org_id=$1 AND delegation_id=$2 AND status='queued'`,
+            [terminalRun.orgId, next.delegation_id],
           );
+          if (refused.rowCount !== 1)
+            throw new Error('Subagent quota refusal failed', { cause: error });
+          continue;
+        }
         const started = await client.query(
           `UPDATE app.ai_delegations
            SET status='running',child_run_id=$3,started_at=clock_timestamp()

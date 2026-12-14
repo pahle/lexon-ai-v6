@@ -51,7 +51,10 @@ import {
 } from '../../src/modules/subagents/index.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
-import { AttemptService } from '../../src/modules/usage/index.js';
+import {
+  AttemptService,
+  OrgQuotaExceededError,
+} from '../../src/modules/usage/index.js';
 
 const model = 'openai/gpt-6-luna';
 const usage = { inputTokens: 20, outputTokens: 3 };
@@ -1044,6 +1047,121 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         h.steps.find(tx, { runId: h.runId, sequence: 3 }),
       ),
     ).not.toBeNull();
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a quota-refused child is typed per delegation without rolling back admitted siblings', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Admitted child',
+              task: 'Research the admitted item and return a concise brief.',
+              effort: 'quick',
+            },
+          },
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Quota child',
+              task: 'Research the quota-refused item and return a concise brief.',
+              effort: 'quick',
+            },
+          },
+        ]),
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const baseStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    const subagentStarter = {
+      startWithin: async (tx, actor, input) => {
+        if (input.prompt.includes('quota-refused item'))
+          throw new OrgQuotaExceededError({
+            usageCredits: '100.00',
+            monthlyCreditLimit: '100.00',
+            ratioBasisPoints: 10_000,
+            guidance: 'Raise the monthly credit budget.',
+          });
+        return baseStarter.startWithin(tx, actor, input);
+      },
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+      },
+    );
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        title: string;
+        status: string;
+        child_run_id: string | null;
+      }>(
+        `SELECT title,status,child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 ORDER BY title`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows;
+    });
+    expect(proof).toEqual([
+      {
+        title: 'Admitted child',
+        status: 'running',
+        child_run_id: expect.any(String),
+      },
+      { title: 'Quota child', status: 'refused', child_run_id: null },
+    ]);
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(2);
+    expect(operations[0]).toMatchObject({
+      status: 'pending',
+      args: { title: 'Admitted child' },
+    });
+    expect(operations[1]).toMatchObject({
+      status: 'failed',
+      args: { title: 'Quota child' },
+      result: { refused: 'subagent_quota' },
+    });
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
   } finally {
     await ai.close();
   }

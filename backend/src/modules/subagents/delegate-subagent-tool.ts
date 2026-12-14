@@ -12,6 +12,7 @@ import type {
   DurableBatchStartInput,
   StartRunInput,
 } from '../chat/index.js';
+import { OrgQuotaExceededError } from '../usage/index.js';
 import { SUBAGENT_CAPABILITIES } from './subagent-capabilities.js';
 
 export interface SubagentRunStarter {
@@ -166,7 +167,7 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
             documentIds: args.documentIds ?? [],
             capabilities,
           };
-          const refuse = async (reason: 'limit' | 'scope') => {
+          const refuse = async (reason: 'limit' | 'scope' | 'quota') => {
             await client.query(
               `INSERT INTO app.ai_delegations(
                  org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,
@@ -198,15 +199,22 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
                           message:
                             'This answer can start at most 6 subagents. Try a narrower follow-up question.',
                         }
-                      : {
-                          refused: 'subagent_scope',
-                          message:
-                            'One or more selected documents is unavailable.',
-                        },
+                      : reason === 'quota'
+                        ? {
+                            refused: 'subagent_quota',
+                            message:
+                              'The organization monthly credit limit was reached.',
+                          }
+                        : {
+                            refused: 'subagent_scope',
+                            message:
+                              'One or more selected documents is unavailable.',
+                          },
                 },
               ))
             )
               throw new Error('Subagent refusal receipt failed');
+            used += 1;
           };
           if (used >= 6) {
             await refuse('limit');
@@ -224,8 +232,10 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
           );
           const running = Number(runningCount.rows[0]?.count ?? '0');
           const admit = running < 4;
-          const child = admit
-            ? await starter.startWithin(input.tenant, input.actor, {
+          let child: { runId: string } | null = null;
+          if (admit) {
+            try {
+              child = await starter.startWithin(input.tenant, input.actor, {
                 profileId: 'subagent',
                 prompt: args.task,
                 effort: effort.reasoningEffort as
@@ -240,8 +250,13 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
                 capabilityLimit: capabilities,
                 maxIterations: effort.maxIterations,
                 deadlineAt,
-              })
-            : null;
+              });
+            } catch (error) {
+              if (!(error instanceof OrgQuotaExceededError)) throw error;
+              await refuse('quota');
+              continue;
+            }
+          }
           await client.query(
             `INSERT INTO app.ai_delegations(
                org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,
