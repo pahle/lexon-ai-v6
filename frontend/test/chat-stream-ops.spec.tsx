@@ -796,3 +796,97 @@ it('maps a data-web-read stream event to a data part carrying the read payload',
     state: 'done',
   });
 });
+
+it('maps skill activity stream events to metadata-only data parts', async () => {
+  const load = {
+    operationId,
+    v: 1,
+    skillName: 'lease-termination-firm',
+    scope: 'organization',
+    errorKind: null,
+    state: 'done',
+  };
+  const reference = {
+    operationId,
+    v: 1,
+    skillName: 'lease-termination-firm',
+    path: 'references/termination-checklist.md',
+    errorKind: null,
+    state: 'done',
+  };
+  const chunks = await streamChunks([
+    { version: 1, runId, type: 'run-start', messageId: assistantId },
+    { version: 1, runId, type: 'data-skill-load', id: operationId, data: load },
+    {
+      version: 1,
+      runId,
+      type: 'data-skill-reference',
+      id: operationId,
+      data: reference,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  expect(chunks).toContainEqual({
+    type: 'data-skill-load',
+    id: operationId,
+    data: load,
+  });
+  expect(chunks).toContainEqual({
+    type: 'data-skill-reference',
+    id: operationId,
+    data: reference,
+  });
+});
+
+it('replays skill activity parts from snapshots without bodies or reference content', async () => {
+  const load = {
+    operationId,
+    v: 1,
+    skillName: 'lease-termination-firm',
+    scope: 'organization',
+    errorKind: null,
+    state: 'done',
+  };
+  const reference = {
+    operationId,
+    v: 1,
+    skillName: 'lease-termination-firm',
+    path: 'references/termination-checklist.md',
+    errorKind: null,
+    state: 'done',
+  };
+  const chunks = await streamChunks([
+    snapshotPrefix(2, 0),
+    {
+      version: 1,
+      type: 'snapshot-part',
+      partIndex: 0,
+      chunkIndex: 0,
+      partType: 'data-skill-load',
+      id: `${operationId}-load`,
+      data: load,
+      final: true,
+    },
+    {
+      version: 1,
+      type: 'snapshot-part',
+      partIndex: 1,
+      chunkIndex: 0,
+      partType: 'data-skill-reference',
+      id: `${operationId}-reference`,
+      data: reference,
+      final: true,
+    },
+    { version: 1, type: 'snapshot-end', partCount: 2, operationCount: 0 },
+  ]);
+  expect(chunks).toContainEqual({
+    type: 'data-skill-load',
+    id: `${operationId}-load`,
+    data: load,
+  });
+  expect(chunks).toContainEqual({
+    type: 'data-skill-reference',
+    id: `${operationId}-reference`,
+    data: reference,
+  });
+});

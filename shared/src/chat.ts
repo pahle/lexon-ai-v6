@@ -388,6 +388,16 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     data: WebReadActivityDataSchema,
   }),
   z.strictObject({
+    type: z.literal('data-skill-load'),
+    id: opaqueId,
+    data: SkillLoadActivityDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-skill-reference'),
+    id: opaqueId,
+    data: SkillReferenceActivityDataSchema,
+  }),
+  z.strictObject({
     type: z.literal('data-workflow-applied'),
     id: opaqueId,
     data: ChatWorkflowAppliedDataSchema,
@@ -533,6 +543,26 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       partType: z.literal('data-web-read'),
       id: opaqueId,
       data: WebReadActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-skill-load'),
+      id: opaqueId,
+      data: SkillLoadActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-skill-reference'),
+      id: opaqueId,
+      data: SkillReferenceActivityDataSchema,
       final: z.boolean(),
     }),
     z.strictObject({
