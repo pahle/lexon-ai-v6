@@ -1444,9 +1444,33 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertSkillAudit0129ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0129(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0129_skill_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertMatterPinnedSkills0128ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0129 is newer — the audit-vocabulary admission unwinds first so the
+  // validator chain is whole when the pinned-skills table drops.
+  await revertSkillAudit0129ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
