@@ -26,6 +26,7 @@ import {
   MemoryPersonalContextProvider,
 } from '../memory/index.js';
 import { RunService } from './run.service.js';
+import { configureDelegateSubagentTool } from '../subagents/index.js';
 import {
   configureWebresearch,
   TavilySearchProvider,
@@ -163,6 +164,9 @@ export function chatRunServiceProvider(
           config.webresearch.tavilyApiKey === undefined
             ? null
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
+      });
+      configureDelegateSubagentTool({
+        startWithin: service.startWithin.bind(service),
       });
       const featureSettings = new FeatureSettingsRepository();
       service.featureAvailability = createWebresearchAvailability({

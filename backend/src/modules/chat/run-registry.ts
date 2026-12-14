@@ -9,6 +9,7 @@ import type {
 import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
 import { WORKFLOW_TOOLS } from './workflow-tools.js';
+import { createDelegateSubagentTool } from '../subagents/index.js';
 import {
   createWebResearchTools,
   webresearchDeps,
@@ -28,6 +29,7 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
       ...CHAT_TOOLS,
       ...WORKFLOW_TOOLS,
       ...createWebResearchTools(webresearchDeps()),
+      createDelegateSubagentTool(),
     ],
   });
 

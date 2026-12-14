@@ -235,6 +235,7 @@ describe('run registry', () => {
         'memory.propose',
         'workflows.read',
         'webresearch.read',
+        'subagents.delegate',
       ],
       maxIterations: 6,
     });
@@ -249,6 +250,7 @@ describe('run registry', () => {
         'memory.propose',
         'workflows.read',
         'webresearch.read',
+        'subagents.delegate',
       ],
       maxIterations: 6,
       contextBudgets: {
@@ -268,11 +270,24 @@ describe('run registry', () => {
       expect.arrayContaining([
         expect.objectContaining({ id: 'chat', priority: 1 }),
         expect.objectContaining({ id: 'project-chat', priority: 1 }),
+        expect.objectContaining({ id: 'subagent', priority: 2 }),
         expect.objectContaining({ id: 'chat-title', priority: 5 }),
       ]),
     );
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(3);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(10);
+    expect(byId.get('subagent')).toMatchObject({
+      capabilities: [
+        'documents.retrieve',
+        'webresearch.read',
+        'workflows.read',
+        'chat.deadline',
+      ],
+      maxIterations: 35,
+    });
+    expect(byId.get('subagent')?.capabilities).not.toContain(
+      'subagents.delegate',
+    );
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(4);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(11);
   });
 });
 

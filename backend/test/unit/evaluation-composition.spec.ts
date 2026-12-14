@@ -14,6 +14,7 @@ it('keeps production engine registries limited to approved product profiles', ()
   expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles.map(({ id }) => id)).toEqual([
     'chat',
     'project-chat',
+    'subagent',
     'chat-title',
   ]);
   expect(PRODUCTION_ENGINE_REGISTRATIONS.contexts).toEqual([]);
@@ -30,6 +31,7 @@ it('keeps production engine registries limited to approved product profiles', ()
     // not registration, gates model-surface visibility (spec S5).
     'web_search',
     'read_webpage',
+    'delegate_subagent',
   ]);
 });
 
