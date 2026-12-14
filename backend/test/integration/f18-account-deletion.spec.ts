@@ -4,6 +4,7 @@ import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { AccountDeletionService } from '../../src/modules/lifecycle/account-deletion.service.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 
 test('account deletion revokes sessions, removes personal organization, and completes audited', async ({
   services,
@@ -142,6 +143,68 @@ test('account deletion converges personal standalone chats and preserves project
        WHERE organization_id=$1 AND user_id=$2`,
       [scenario.orgId, scenario.users.admin],
     );
+    const standaloneRunId = randomUUID();
+    const childRunId = randomUUID();
+    const stepId = randomUUID();
+    const operationId = randomUUID();
+    const delegationId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         final_output,completed_at)
+       VALUES ($1,$2,$3,'test-profile',1,$4,'synthetic/test','standalone input','completed',
+         1000,1000,'done',clock_timestamp())`,
+      [
+        standaloneRunId,
+        scenario.orgId,
+        scenario.users.owner,
+        JSON.stringify({ resourceIds: [scenario.standaloneChatId] }),
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.chat_runs(org_id,chat_id,run_id,kind)
+       VALUES($1,$2,$3,'answer')`,
+      [scenario.orgId, scenario.standaloneChatId, standaloneRunId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         final_output,completed_at,parent_run_id,root_run_id,depth)
+       VALUES($1,$2,$3,'subagent',1,'{}','synthetic/test','child input','completed',
+         1000,1000,'child brief',clock_timestamp(),$4,$4,1)`,
+      [childRunId, scenario.orgId, scenario.users.owner, standaloneRunId],
+    );
+    const seeded = await openBackendClient(services.appUrl);
+    try {
+      await seeded.query(
+        `SELECT set_config('app.org_id','${scenario.orgId}',false),set_config('app.user_id','${scenario.users.owner}',false)`,
+      );
+      await seeded.query(
+        `INSERT INTO app.ai_steps(id,org_id,run_id,sequence,expected_version,state,fence)
+         VALUES($1,$2,$3,1,1,'committed',1)`,
+        [stepId, scenario.orgId, standaloneRunId],
+      );
+      await seeded.query(
+        `INSERT INTO app.ai_operations(id,org_id,run_id,step_id,call_occurrence,tool_name,
+           tool_version,idempotency_mode,args,args_hash,snapshot_hash,approval_required,
+           status,result,completed_at)
+         VALUES($1,$2,$3,$4,0,'delegate_subagent',1,'read','{}',
+           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+           'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+           false,'succeeded','{}',clock_timestamp())`,
+        [operationId, scenario.orgId, standaloneRunId, stepId],
+      );
+    } finally {
+      await seeded.end().catch(() => undefined);
+    }
+    await pools.migrator.query(
+      `INSERT INTO app.ai_delegations(
+         org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,child_run_id,
+         depth,title,effort,status,budget_snapshot,step_count,duration_ms,started_at,completed_at)
+       VALUES($1,$2,$3,$3,$4,$5,1,'Compare clauses','quick','completed','{}',2,10,
+         clock_timestamp(),clock_timestamp())`,
+      [scenario.orgId, delegationId, standaloneRunId, operationId, childRunId],
+    );
     const service = new AccountDeletionService(database, services.queuePrefix);
     const requested = await service.delete(
       {
@@ -180,6 +243,34 @@ test('account deletion converges personal standalone chats and preserves project
       project_deleted: false,
       status: 'running',
     });
+
+    const subagentInventory = await pools.migrator.query<{
+      run_ids: string[];
+      stream_keys: string[];
+      cache_keys: string[];
+    }>(
+      `SELECT w.run_ids,l.stream_keys,l.cache_keys
+       FROM app.chat_deletion_work w
+       JOIN ops.deletion_ledger l
+         ON l.org_id=w.org_id AND l.resource_type='chat' AND l.resource_id=w.chat_id
+       WHERE w.org_id=$1 AND w.chat_id=$2`,
+      [scenario.orgId, scenario.standaloneChatId],
+    );
+    expect(subagentInventory.rows[0]?.run_ids).toEqual(
+      expect.arrayContaining([standaloneRunId, childRunId]),
+    );
+    expect(subagentInventory.rows[0]?.stream_keys).toEqual(
+      expect.arrayContaining([
+        `${services.queuePrefix}:{run-streams}:${standaloneRunId}:events`,
+        `${services.queuePrefix}:{run-streams}:${childRunId}:events`,
+      ]),
+    );
+    expect(subagentInventory.rows[0]?.cache_keys).toEqual(
+      expect.arrayContaining([
+        `${services.queuePrefix}:subagent-web:${standaloneRunId}:search`,
+        `${services.queuePrefix}:subagent-web:${standaloneRunId}:read`,
+      ]),
+    );
 
     // Converge the standalone chat exactly as the cleanup worker's database
     // phase does, then mark the Valkey/permit phase complete (there are no

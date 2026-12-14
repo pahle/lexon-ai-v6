@@ -848,6 +848,13 @@
       "when": 1793808000143,
       "tag": "0143_subagent_audit_taxonomy",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1793808000144,
+      "tag": "0144_subagent_lifecycle_chat_cleanup",
+      "breakpoints": true
     }
   ]
 }

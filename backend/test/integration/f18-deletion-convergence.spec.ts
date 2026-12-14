@@ -188,6 +188,106 @@ test('chat deletion inventory covers descendant subagent rows and deterministic 
   }
 });
 
+test('chat deletion terminalizes and purges an active depth-one child with its parent', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const childRunId = randomUUID();
+    const delegationId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO ops.ai_engine_capacity
+        (singleton,max_active,max_active_per_org,terminal_slots,max_len,event_bytes,slot_bytes,memory_budget_bytes,config_fingerprint)
+       VALUES(true,100,100,0,1000,100,6291456,629145600,'f18-subagent-test')
+       ON CONFLICT (singleton) DO NOTHING`,
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         parent_run_id,root_run_id,depth)
+       VALUES ($1,$2,$3,'subagent',1,'{}','synthetic/test','child input','running',
+         1000,1000,$4,$4,1)`,
+      [childRunId, scenario.orgId, scenario.users.owner, scenario.runId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.ai_delegations(
+         org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,child_run_id,
+         depth,title,effort,status,budget_snapshot,step_count,started_at)
+       VALUES($1,$2,$3,$3,$4,$5,1,'Compare clauses','quick','running','{}',1,clock_timestamp())`,
+      [
+        scenario.orgId,
+        delegationId,
+        scenario.runId,
+        scenario.operationId,
+        childRunId,
+      ],
+    );
+
+    const repository = new ChatDeletionRepository();
+    const ctx = { orgId: scenario.orgId, userId: scenario.users.owner };
+    await database.withTenant(ctx, async (tx) => {
+      expect(
+        await repository.request(tx, scenario.projectChatId, 60_000, 'test'),
+      ).toBe(true);
+    });
+    const begun = await pools.migrator.query<{ status: string }>(
+      'SELECT status FROM app.ai_runs WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, childRunId],
+    );
+    expect(begun.rows[0]?.status).toBe('cancelling');
+
+    await database.withTenant(ctx, async (tx) => {
+      expect(
+        await repository.moveToNextPhase(
+          tx,
+          scenario.projectChatId,
+          'grace',
+          'purge_db',
+        ),
+      ).toBe(true);
+      expect(await repository.terminalizeRuns(tx, scenario.projectChatId)).toBe(
+        true,
+      );
+    });
+    const terminal = await pools.migrator.query<{ status: string }>(
+      'SELECT status FROM app.ai_runs WHERE org_id=$1 AND id=$2',
+      [scenario.orgId, childRunId],
+    );
+    expect(terminal.rows[0]?.status).toBe('cancelled');
+
+    await database.withTenant(ctx, async (tx) => {
+      expect(await repository.purgeContent(tx, scenario.projectChatId)).toBe(
+        true,
+      );
+    });
+    const orphans = await pools.migrator.query<{
+      child_runs: number;
+      delegations: number;
+      permit_refs: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM app.ai_runs WHERE org_id=$1 AND id=$2) AS child_runs,
+        (SELECT count(*)::int FROM app.ai_delegations WHERE org_id=$1 AND child_run_id=$2) AS delegations,
+        (SELECT count(*)::int FROM app.ai_step_permit_references WHERE org_id=$1 AND run_id=$2) AS permit_refs`,
+      [scenario.orgId, childRunId],
+    );
+    expect(orphans.rows[0]).toEqual({
+      child_runs: 0,
+      delegations: 0,
+      permit_refs: 0,
+    });
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
 test('run stream cleanup removes deterministic subagent web-budget keys without scanning', async ({
   services,
 }) => {
@@ -418,6 +518,90 @@ test('project cascade writes v2 ledger rows for contained chats as well as docum
             `test:{run-streams}:${scenario.runId}:generation`,
           ],
         }),
+      ]),
+    );
+  } finally {
+    await pools.close();
+  }
+});
+
+test('project cascade inventory covers descendant subagent stream and budget keys', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const childRunId = randomUUID();
+    const delegationId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         final_output,completed_at,parent_run_id,root_run_id,depth)
+       VALUES ($1,$2,$3,'subagent',1,'{}','synthetic/test','child input','completed',
+         1000,1000,'child brief',clock_timestamp(),$4,$4,1)`,
+      [childRunId, scenario.orgId, scenario.users.owner, scenario.runId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.ai_delegations(
+         org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,child_run_id,
+         depth,title,effort,status,budget_snapshot,step_count,duration_ms,started_at,completed_at)
+       VALUES($1,$2,$3,$3,$4,$5,1,'Compare clauses','quick','completed','{}',2,10,
+         clock_timestamp(),clock_timestamp())`,
+      [
+        scenario.orgId,
+        delegationId,
+        scenario.runId,
+        scenario.operationId,
+        childRunId,
+      ],
+    );
+    const client = await openBackendClient(services.appUrl);
+    try {
+      await client.query(
+        'SELECT set_config($1,$2,false),set_config($3,$4,false)',
+        ['app.org_id', scenario.orgId, 'app.user_id', scenario.users.owner],
+      );
+      const result = await client.query<{ project_delete: unknown }>(
+        'SELECT ops.project_delete($1,$2,$3,$4,$5) AS project_delete',
+        [
+          scenario.orgId,
+          scenario.users.owner,
+          scenario.projectId,
+          1000,
+          'test',
+        ],
+      );
+      expect(result.rows[0]?.project_delete).toBeTruthy();
+    } finally {
+      await client.end().catch(() => undefined);
+    }
+    const proof = await pools.migrator.query<{
+      run_ids: string[];
+      stream_keys: string[];
+      cache_keys: string[];
+    }>(
+      `SELECT w.run_ids,l.stream_keys,l.cache_keys
+       FROM app.chat_deletion_work w
+       JOIN ops.deletion_ledger l
+         ON l.org_id=w.org_id AND l.resource_type='chat' AND l.resource_id=w.chat_id
+       WHERE w.org_id=$1 AND w.chat_id=$2`,
+      [scenario.orgId, scenario.projectChatId],
+    );
+    expect(proof.rows[0]?.run_ids).toEqual(
+      expect.arrayContaining([scenario.runId, childRunId]),
+    );
+    expect(proof.rows[0]?.stream_keys).toEqual(
+      expect.arrayContaining([
+        `test:{run-streams}:${scenario.runId}:events`,
+        `test:{run-streams}:${childRunId}:events`,
+      ]),
+    );
+    expect(proof.rows[0]?.cache_keys).toEqual(
+      expect.arrayContaining([
+        `test:{run-streams}:${childRunId}:guard`,
+        `test:{run-streams}:${childRunId}:generation`,
+        `test:subagent-web:${scenario.runId}:search`,
+        `test:subagent-web:${scenario.runId}:read`,
       ]),
     );
   } finally {
