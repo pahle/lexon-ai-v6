@@ -127,6 +127,12 @@ interface ToolBase {
    * across every step and including same-generation proposals.
    */
   readonly maxPerRun?: number;
+  /** Optional typed refusal payload for `maxPerRun`; defaults to the
+   * question limit shape that existed before durable batch tools. */
+  readonly maxPerRunRefusal?: {
+    readonly refused: string;
+    readonly message?: string;
+  };
 }
 
 export interface ReadToolDefinition extends ToolBase {

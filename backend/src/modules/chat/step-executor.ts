@@ -2895,7 +2895,13 @@ export function prepareOperationProposals(
     if (tool.maxPerRun !== undefined && priorCount >= tool.maxPerRun) {
       refusals.push({
         operation: { ...operation, approvalRequired: false },
-        result: { refused: 'question_limit', maxPerRun: tool.maxPerRun },
+        result: {
+          refused: tool.maxPerRunRefusal?.refused ?? 'question_limit',
+          maxPerRun: tool.maxPerRun,
+          ...(tool.maxPerRunRefusal?.message !== undefined
+            ? { message: tool.maxPerRunRefusal.message }
+            : {}),
+        },
       });
       continue;
     }

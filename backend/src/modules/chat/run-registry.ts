@@ -218,7 +218,12 @@ function validateTool(
     !Array.isArray(tool.capabilities) ||
     tool.capabilities.some((capability) => !capability.trim()) ||
     (tool.maxPerRun !== undefined &&
-      (!Number.isSafeInteger(tool.maxPerRun) || tool.maxPerRun < 1))
+      (!Number.isSafeInteger(tool.maxPerRun) || tool.maxPerRun < 1)) ||
+    (tool.maxPerRunRefusal !== undefined &&
+      (typeof tool.maxPerRunRefusal.refused !== 'string' ||
+        !tool.maxPerRunRefusal.refused.trim() ||
+        (tool.maxPerRunRefusal.message !== undefined &&
+          typeof tool.maxPerRunRefusal.message !== 'string')))
   )
     throw new Error('Invalid tool identity');
   try {

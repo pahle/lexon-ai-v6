@@ -857,6 +857,55 @@ test('a write tool without validateProposal keeps the schema-only proposal behav
   }
 });
 
+test('a tool-specific max-per-run refusal shape reaches the next generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const limitedTool = {
+      ...readTool,
+      id: 'fixture-limited-read',
+      maxPerRun: 1,
+      maxPerRunRefusal: {
+        refused: 'fixture_limit',
+        message: 'Only one fixture read can run.',
+      },
+    } as ToolDefinition;
+    const captured: ModelInput[] = [];
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-limited-read', input: { query: 'one' } },
+          { toolName: 'fixture-limited-read', input: { query: 'two' } },
+        ]),
+        doneScript,
+      ],
+      { tools: [limitedTool], profile: f5Profile, captured },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(2);
+    expect(operations[1]).toMatchObject({
+      status: 'failed',
+      result: {
+        refused: 'fixture_limit',
+        maxPerRun: 1,
+        message: 'Only one fixture read can run.',
+      },
+    });
+    await advance(ai, h, 2);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    await advance(ai, h, 3);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'completed' });
+  } finally {
+    await ai.close();
+  }
+});
+
 test('the third ask_user proposal in a run persists failed question_limit and the run continues', async ({
   services,
 }) => {
