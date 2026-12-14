@@ -475,7 +475,6 @@ function chunksFromFrame(
         frame.partType === 'data-workflow-applied' ||
         frame.partType === 'data-web-search' ||
         frame.partType === 'data-web-read' ||
-        frame.partType === 'data-subagent' ||
         frame.partType === 'data-subagent'
       ) {
         chunks.push({

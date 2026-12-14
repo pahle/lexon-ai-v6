@@ -69,7 +69,7 @@ function rowStatusCopy(activity: SubagentActivityData) {
     case 'cancelled':
       return 'stopped';
     case 'refused':
-      return 'couldn’t start';
+      return 'couldn’t finish';
   }
 }
 
@@ -86,13 +86,11 @@ function terminalHeaderParts(
   const suffix =
     status === 'incomplete'
       ? ' stopped at its limit'
-      : status === 'failed'
+      : status === 'failed' || status === 'refused'
         ? ' couldn’t finish'
         : status === 'cancelled'
           ? ' stopped'
-          : status === 'refused'
-            ? ' couldn’t start'
-            : ' finished';
+          : ' finished';
   return { prefix: '', emphasis: '1 subagent', suffix };
 }
 
@@ -179,7 +177,7 @@ function progressCopy(activity: SubagentActivityData) {
     );
   if (activity.status === 'failed') return 'Couldn’t finish';
   if (activity.status === 'cancelled') return 'Stopped';
-  if (activity.status === 'refused') return 'Couldn’t start';
+  if (activity.status === 'refused') return 'Couldn’t finish';
   if (activity.status === 'queued') return 'Queued';
   return stepCopy(activity);
 }
@@ -222,7 +220,7 @@ function SubagentDetail({
         </dl>
       </DetailSection>
       {canonical && activity.brief ? (
-        <div className="bg-muted rounded-xl px-3.5 pt-2.5 pb-3 text-sm leading-[1.55]">
+        <div className="bg-muted rounded-xl px-3.5 pt-2.5 pb-3 text-sm leading-[1.55] [&_.aui-md]:gap-0 [&_.aui-md>*:last-child]:mb-0">
           <p className="text-muted-foreground mb-1.5 text-[12.5px] font-medium">
             Returned brief
           </p>
@@ -246,20 +244,20 @@ function SubagentRow({
     activity.status === 'failed' ||
     activity.status === 'incomplete' ||
     activity.status === 'refused';
-  return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        data-subagent-row
-        aria-expanded={expanded}
-        aria-controls={detailId}
-        aria-live={isActive(activity) ? 'polite' : undefined}
-        onClick={() => setExpanded((open) => !open)}
-        className="text-muted-foreground inline-flex max-w-full items-center gap-[7px] self-start text-left text-[15px] leading-[1.5]"
+  const active = isActive(activity);
+  const label = (
+    <>
+      <StatusIcon activity={activity} />
+      <span
+        className={cn(
+          'min-w-0 truncate',
+          activity.status === 'running' && 'animate-pulse',
+        )}
       >
-        <StatusIcon activity={activity} />
-        <span className="min-w-0 truncate">
-          {activity.title} · {effortLabels[activity.effort]} ·{' '}
+        {activity.title} · {effortLabels[activity.effort]} ·{' '}
+        {active ? (
+          rowStatusCopy(activity)
+        ) : (
           <strong
             className={cn(
               'font-medium',
@@ -268,7 +266,33 @@ function SubagentRow({
           >
             {rowStatusCopy(activity)}
           </strong>
+        )}
+      </span>
+    </>
+  );
+  if (active)
+    return (
+      <div className="flex flex-col gap-2">
+        <span
+          data-subagent-row
+          aria-live="polite"
+          className="text-muted-foreground inline-flex max-w-full items-center gap-[7px] self-start text-left text-[15px] leading-[1.5]"
+        >
+          {label}
         </span>
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        data-subagent-row
+        aria-expanded={expanded}
+        aria-controls={detailId}
+        onClick={() => setExpanded((open) => !open)}
+        className="text-muted-foreground inline-flex max-w-full items-center gap-[7px] self-start text-left text-[15px] leading-[1.5]"
+      >
+        {label}
         <Chevron aria-hidden="true" className="size-3.5 shrink-0" />
       </button>
       {expanded ? <SubagentDetail activity={activity} id={detailId} /> : null}
@@ -337,10 +361,9 @@ export function SubagentActivityGroup({
   if (activities.length === 0) return null;
   const header = groupHeaderParts(activities);
   return (
-    <section
+    <div
       data-subagent-activity
       className="my-0.5 flex max-w-[640px] flex-col gap-1.5 self-stretch"
-      aria-label="Subagent activity"
     >
       <div className="text-muted-foreground flex items-center gap-[7px] px-0.5 text-[13px]">
         <BrainIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -357,6 +380,6 @@ export function SubagentActivityGroup({
           <SubagentRow key={activity.delegationId} activity={activity} />
         ))}
       </div>
-    </section>
+    </div>
   );
 }

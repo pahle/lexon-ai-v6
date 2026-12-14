@@ -99,6 +99,10 @@ it('renders the approved parallel running group with running and queued counts, 
     'Summarize payment risk · Standard · queued',
   );
   expect(rows[0]?.getAttribute('aria-live')).toBe('polite');
+  // Active r29 rows shimmer/plainly present the whole status line; only
+  // terminal outcomes receive foreground emphasis.
+  expect(rows[0]?.querySelector('b,strong')).toBeNull();
+  expect(rows[4]?.querySelector('b,strong')).toBeNull();
   await view.unmount();
 });
 
@@ -118,6 +122,7 @@ it('renders completed rows collapsed and expands the first row through a semanti
   expect(rows[0]?.textContent).toContain(
     'Compare termination clauses · Standard · completed in 14 steps',
   );
+  expect(rows[0]?.tagName).toBe('BUTTON');
   expect(rows[0]?.getAttribute('aria-expanded')).toBe('false');
   await click(rows[0]!);
   expect(rows[0]?.getAttribute('aria-expanded')).toBe('true');
@@ -165,7 +170,7 @@ it('renders a partial brief with the exact approved incomplete copy and Markdown
 it.each([
   ['failed', 'couldn’t finish', '1 subagent couldn’t finish'] as const,
   ['cancelled', 'stopped', '1 subagent stopped'] as const,
-  ['refused', 'couldn’t start', '1 subagent couldn’t start'] as const,
+  ['refused', 'couldn’t finish', '1 subagent couldn’t finish'] as const,
 ])(
   'renders the %s outcome as explicit text, not color alone',
   async (status, rowCopy, headerCopy) => {
@@ -191,20 +196,21 @@ it.each([
   },
 );
 
-it('keeps live progress metadata-only even when a running row is expanded', async () => {
+it('keeps active live rows as non-interactive metadata-only status lines', async () => {
   const activity = live(1, {
     title: 'Compare hostile clauses',
     activity: 'Reading documents…',
     stepCount: 9,
   });
   const view = await render(<SubagentActivityGroup activities={[activity]} />);
-  await click(view.container.querySelector('[data-subagent-row]')!);
-  const detail = view.container.querySelector('[data-subagent-detail]');
-  expect(detail).toBeTruthy();
-  expect(detail?.textContent).toContain('Reading documents…');
-  expect(detail?.textContent).toContain('step 9 of 20');
-  expect(detail?.textContent).not.toContain('Returned brief');
-  expect(detail?.textContent).not.toContain('Task');
+  const row = view.container.querySelector('[data-subagent-row]')!;
+  expect(row.tagName).toBe('SPAN');
+  expect(row.getAttribute('aria-expanded')).toBeNull();
+  expect(row.textContent).toContain('step 9 of 20');
+  expect(row.textContent).not.toContain('Returned brief');
+  expect(row.textContent).not.toContain('Task');
+  await click(row);
+  expect(view.container.querySelector('[data-subagent-detail]')).toBeNull();
   expect(JSON.stringify(activity)).not.toContain('RAW CHILD PROMPT');
   expect(JSON.stringify(activity)).not.toContain('RAW TOOL RESULT');
   await view.unmount();
