@@ -903,6 +903,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
           },
         ]),
         doneScript,
+        doneScript,
       ],
       {
         tools: [createDelegateSubagentTool()],
@@ -1061,6 +1062,27 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         h.steps.find(tx, { runId: h.runId, sequence: 3 }),
       ),
     ).not.toBeNull();
+    const continuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(continuation).toMatchObject({ type: 'run.advance.v1' });
+    const continuationPayload = continuation!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        h.runId,
+        h.tenant,
+        continuationPayload.sequence,
+        continuationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    const continuedRun = await runFor(ai, h);
+    expect(continuedRun).toMatchObject({
+      status: 'completed',
+      finalOutput: 'Done',
+    });
 
     const auditRows = await pools.migrator.query<{
       type: string;
@@ -1133,6 +1155,46 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         ],
       ),
     ).rejects.toMatchObject({ code: '23514' });
+
+    const usageRows = await pools.migrator.query<{
+      run_id: string;
+      profile_id: string;
+      rows: string;
+      input_tokens: string;
+      output_tokens: string;
+      unsettled: string;
+    }>(
+      `SELECT run_id,profile_id,count(*)::text AS rows,
+              sum(reported_input_tokens)::text AS input_tokens,
+              sum(reported_output_tokens)::text AS output_tokens,
+              count(*) FILTER (WHERE outcome<>'succeeded')::text AS unsettled
+       FROM app.usage_events
+       WHERE org_id=$1 AND run_id=ANY($2::uuid[])
+       GROUP BY run_id,profile_id
+       ORDER BY run_id`,
+      [h.tenant.orgId, [h.runId, proof.child!.id]],
+    );
+    expect(usageRows.rows).toHaveLength(2);
+    expect(usageRows.rows).toEqual(
+      expect.arrayContaining([
+        {
+          run_id: proof.child!.id,
+          profile_id: 'subagent',
+          rows: '1',
+          input_tokens: '20',
+          output_tokens: '3',
+          unsettled: '0',
+        },
+        {
+          run_id: h.runId,
+          profile_id: parentProfile.id,
+          rows: '2',
+          input_tokens: '40',
+          output_tokens: '6',
+          unsettled: '0',
+        },
+      ]),
+    );
   } finally {
     await pools.close();
     await ai.close();
