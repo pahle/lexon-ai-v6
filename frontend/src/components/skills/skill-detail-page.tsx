@@ -63,7 +63,7 @@ export function SkillDetailPage({
       setDescription(detail.data.description);
     }
   }, [detail.data]);
-  if (detail.isPending) return <LoadingState message="Loading skill…" />;
+  if (detail.isPending) return <LoadingState />;
   if (detail.isError || !detail.data)
     return (
       <p role="alert" className="p-6">
