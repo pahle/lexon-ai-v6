@@ -13,6 +13,7 @@ import type { RunTerminalHook, StartRunInput } from '../chat/index.js';
 import { AuditService } from '../audit/index.js';
 import { OrgQuotaExceededError } from '../usage/index.js';
 import { resolveSubagentDocumentVersions } from './delegate-subagent-tool.js';
+import { persistMessageSubagentActivity } from './subagent-activity-persistence.js';
 
 const audit = new AuditService();
 const operations = new AiOperationRepository();
@@ -92,7 +93,10 @@ export function createDelegateSubagentTerminalHook(
   const hook: RunTerminalHook = async (tx, terminalRun) => {
     const { client } = requireSession(tx);
     if (terminalRun.depth === 0) {
-      if (!['failed', 'cancelled'].includes(terminalRun.status)) return;
+      if (!['failed', 'cancelled'].includes(terminalRun.status)) {
+        await persistMessageSubagentActivity(tx, terminalRun);
+        return;
+      }
       const active = await client.query<{ child_run_id: string }>(
         `SELECT child_run_id
          FROM app.ai_delegations
@@ -154,6 +158,7 @@ export function createDelegateSubagentTerminalHook(
         if (updated.rowCount !== 1)
           throw new Error('Subagent queued cancellation failed');
       }
+      await persistMessageSubagentActivity(tx, terminalRun);
       return;
     }
     if (terminalRun.depth !== 1) return;

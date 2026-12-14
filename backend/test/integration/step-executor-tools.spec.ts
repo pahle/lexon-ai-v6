@@ -938,6 +938,24 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
           ),
       },
     );
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Subagent fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
 
     await h.executor.execute(
       job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
@@ -949,12 +967,13 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       const { client } = requireSession(tx);
       const delegation = await client.query<{
         delegation_id: string;
+        parent_operation_id: string;
         status: string;
         child_run_id: string | null;
         effort: string;
         budget_snapshot: Record<string, unknown>;
       }>(
-        `SELECT delegation_id,status,child_run_id,effort,budget_snapshot
+        `SELECT delegation_id,parent_operation_id,status,child_run_id,effort,budget_snapshot
          FROM app.ai_delegations WHERE org_id=$1 AND parent_run_id=$2`,
         [h.tenant.orgId, h.runId],
       );
@@ -1195,6 +1214,44 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         },
       ]),
     );
+
+    const subagentActivity = await pools.migrator.query<{
+      delegation_id: string;
+      operation_id: string;
+      child_run_id: string | null;
+      title: string;
+      effort: string;
+      model: string | null;
+      status: string;
+      step_count: number;
+      duration_ms: number | null;
+      task: string;
+      activity: { v?: number; label?: string; outcomeSummary?: string | null };
+      brief: string;
+      document_ids: unknown;
+    }>(
+      `SELECT delegation_id,operation_id,child_run_id,title,effort,model,status,
+              step_count,duration_ms,task,activity,brief,document_ids
+       FROM app.message_subagent_activity
+       WHERE org_id=$1`,
+      [h.tenant.orgId],
+    );
+    expect(subagentActivity.rows).toHaveLength(1);
+    expect(subagentActivity.rows[0]).toMatchObject({
+      delegation_id: proof.row.delegation_id,
+      operation_id: proof.row.parent_operation_id,
+      child_run_id: proof.child!.id,
+      title: 'Compare termination clauses',
+      effort: 'quick',
+      model,
+      status: 'completed',
+      step_count: 1,
+      task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+      activity: { v: 1, label: 'Completed', outcomeSummary: null },
+      brief: 'Done',
+      document_ids: null,
+    });
+    expect(subagentActivity.rows[0]?.duration_ms).toEqual(expect.any(Number));
   } finally {
     await pools.close();
     await ai.close();
