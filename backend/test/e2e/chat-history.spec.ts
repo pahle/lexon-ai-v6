@@ -851,6 +851,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await page.keyboard.press('Tab');
   await expect(workflows).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(skills).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(mattersToggle).toBeFocused();
