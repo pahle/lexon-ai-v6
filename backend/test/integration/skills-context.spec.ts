@@ -3,6 +3,7 @@
 // project-context.spec.ts. The decisive assertions are the envelope gates:
 // zero emission when skills.read was not effective at run start (the eval
 // harness disable path) and zero emission when nothing is enabled.
+import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { BUILTIN_SKILLS } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
@@ -187,6 +188,46 @@ test('a user preference disables exactly one built-in for that user', async ({
     expect(pieces).toHaveLength(1);
     expect(pieces[0]!.text).not.toContain(victim.slug);
     expect(pieces[0]!.text).toContain(BUILTIN_SKILLS[1]!.slug);
+  } finally {
+    await database.close();
+    await pools.close();
+  }
+});
+
+test('a standalone run without resource ids still emits the catalog', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 1,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const runId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens)
+       VALUES ($1,$2,$3,'chat',1,$4,'synthetic/test','Standalone skills prompt.','completed',1000,128)`,
+      [
+        runId,
+        scenario.orgId,
+        scenario.users.owner,
+        JSON.stringify({
+          effectiveCapabilities: ['skills.read'],
+          resourceIds: [],
+        }),
+      ],
+    );
+    const provider = new SkillsContextProvider(database);
+    const pieces = await collect(provider, {
+      actor: {
+        orgId: scenario.orgId,
+        userId: scenario.users.owner,
+      } as RunActor,
+      runId,
+    });
+    expect(pieces[0]?.label).toBe('skills-catalog');
   } finally {
     await database.close();
     await pools.close();

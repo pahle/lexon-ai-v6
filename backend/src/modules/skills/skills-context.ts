@@ -94,7 +94,7 @@ export class SkillsContextProvider implements ContextProvider {
             resolved_config: unknown;
           }>(
             `SELECT c.project_id, r.resolved_config FROM app.ai_runs r
-             JOIN app.chats c ON c.org_id=r.org_id
+             LEFT JOIN app.chats c ON c.org_id=r.org_id
                AND c.id::text=r.resolved_config->'resourceIds'->>0
              WHERE r.org_id=$1 AND r.id=$2`,
             [ctx.orgId, args.runId],
