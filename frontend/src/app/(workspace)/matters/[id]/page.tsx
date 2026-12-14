@@ -7,6 +7,7 @@ import { LoadingState } from '@/components/states/page-states';
 import { MatterPage } from '@/components/matters/matter-page';
 import { createMattersClient } from '@/lib/matters-api';
 import { createChatClient } from '@/lib/chat-client';
+import { createSkillsClient } from '@/lib/skills-api';
 
 export default function MatterRoute() {
   const { identity } = useWorkspace();
@@ -15,6 +16,10 @@ export default function MatterRoute() {
   const folder = searchParams.get('folder') ?? undefined;
   const client = useMemo(() => createMattersClient({ baseUrl: '/api' }), []);
   const chatClient = useMemo(() => createChatClient({ baseUrl: '/api' }), []);
+  const skillsClient = useMemo(
+    () => createSkillsClient({ baseUrl: '/api' }),
+    [],
+  );
   if (!identity) return <LoadingState message="Verifying your workspace…" />;
   const scope = { orgId: identity.organization.id, userId: identity.user.id };
   return (
@@ -23,6 +28,7 @@ export default function MatterRoute() {
       scope={scope}
       projectId={id}
       chatClient={chatClient}
+      skillsClient={skillsClient}
       orgRole={identity.organization.role}
       teamWorkspace={identity.organization.kind === 'team'}
       initialFolderId={folder}
