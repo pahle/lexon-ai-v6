@@ -39,6 +39,7 @@ import {
   cancelRunWithin,
   type RunProfile,
   type ToolDefinition,
+  type DurableBatchStartInput,
 } from '../../src/modules/chat/index.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
 import { CancelService } from '../../src/modules/chat/cancel.service.js';
@@ -52,6 +53,7 @@ import {
   createDelegateSubagentTool,
   createDelegateSubagentTerminalHook,
   projectSubagentRunStreams,
+  type SubagentRunStarter,
 } from '../../src/modules/subagents/index.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
@@ -560,12 +562,7 @@ test('durable batch read operations start as one batch and wait without scheduli
       },
       durableBatch: {
         maxConcurrent: 4,
-        startBatch: async (input: {
-          actor: RunActor;
-          runId: string;
-          tenant: Parameters<typeof requireSession>[0];
-          operations: readonly { id: string }[];
-        }) => {
+        startBatch: async (input: DurableBatchStartInput) => {
           const { ctx } = requireSession(input.tenant);
           batchCalls.push({
             runId: input.runId,
@@ -928,7 +925,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         streamCapture: streamEvents,
       },
     );
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };
@@ -1422,11 +1419,11 @@ test('a quota-refused child is typed per delegation without rolling back admitte
         streamCapture: streamEvents,
       },
     );
-    const baseStarter = {
+    const baseStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: async (tx, actor, input) => {
         if (input.prompt.includes('quota-refused item'))
           throw new OrgQuotaExceededError({
@@ -1595,7 +1592,7 @@ test('a provider-failed child remains failed even when committed partial output 
         ],
       },
     );
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };
@@ -1745,7 +1742,7 @@ test('cancelling a parent cascades to its active child and reconciles the delega
         ],
       },
     );
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };
@@ -1952,7 +1949,7 @@ test('a scoped delegated child searches only its validated document set end to e
         streamCapture: streamEvents,
       },
     );
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };
@@ -2090,7 +2087,7 @@ test('six delegations run four at once and queued children start as running chil
         ],
       },
     );
-    const subagentStarter = {
+    const subagentStarter: SubagentRunStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
     };

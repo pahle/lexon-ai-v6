@@ -66,6 +66,7 @@ const tree = {
       searchActivity: [],
       webActivity: [],
       workflowApplied: [],
+      subagentActivity: [],
       runId: null,
       requestId: null,
       status: null,
