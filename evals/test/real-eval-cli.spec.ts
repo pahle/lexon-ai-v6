@@ -21,6 +21,7 @@ it('selects exactly the listed families', () => {
     includeChatCases: false,
     includeMemoryCases: true,
     includeWebresearchCases: false,
+    includeSkillsCases: false,
   });
 });
 
@@ -36,6 +37,7 @@ it('supports comma-separated multiple families', () => {
     includeChatCases: false,
     includeMemoryCases: false,
     includeWebresearchCases: true,
+    includeSkillsCases: false,
   });
 });
 
@@ -66,13 +68,15 @@ it('assembles the full case set when every family is included', () => {
     includeChatCases: true,
     includeMemoryCases: true,
     includeWebresearchCases: true,
+    includeSkillsCases: true,
   });
   const ids = cases.map((testCase) => testCase.caseId);
   expect(ids).toContain('complete');
   expect(ids).toContain('chat-high');
   expect(ids.some((id) => id.startsWith('memory-'))).toBe(true);
   expect(ids.some((id) => id.startsWith('webresearch-'))).toBe(true);
-  expect(cases).toHaveLength(18);
+  expect(ids.some((id) => id.startsWith('skills-'))).toBe(true);
+  expect(cases).toHaveLength(22);
 });
 
 it('omits base cases when the base family is excluded', () => {
@@ -81,6 +85,7 @@ it('omits base cases when the base family is excluded', () => {
     includeChatCases: false,
     includeMemoryCases: true,
     includeWebresearchCases: false,
+    includeSkillsCases: false,
   });
   const ids = cases.map((testCase) => testCase.caseId);
   expect(ids).not.toContain('complete');
@@ -96,6 +101,7 @@ it('lens-only selection contains exactly the four lens cases', () => {
     includeChatCases: false,
     includeMemoryCases: false,
     includeWebresearchCases: true,
+    includeSkillsCases: false,
   });
   expect(cases).toHaveLength(4);
   expect(

@@ -7,6 +7,7 @@ import {
   reservationUsd,
 } from '@lexon/backend/evaluation';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
+import { loadSkillsDataset, skillsScenarioOptions } from './skills-suite.js';
 import {
   loadWebresearchDataset,
   webresearchScenarioOptions,
@@ -25,6 +26,11 @@ export interface RealEvaluationOptions {
   // families stay at exactly 16,384 forever. Sized at the measured floor
   // 17,431 + minimal margin; never round higher.
   readonly webresearchMaxEstimatedInputTokens?: number;
+  // Skills scenarios measure the production skills surface, which physically
+  // includes progressive skill bodies/references once loaded. This ceiling is
+  // scenario-scoped exactly like webresearch; capability-less families remain
+  // pinned to the base 16,384 invariant.
+  readonly skillsMaxEstimatedInputTokens?: number;
   readonly priceCeiling: {
     readonly inputPerMillion: string;
     readonly outputPerMillion: string;
@@ -34,6 +40,7 @@ export interface RealEvaluationOptions {
   readonly includeChatCases?: boolean;
   readonly includeMemoryCases?: boolean;
   readonly includeWebresearchCases?: boolean;
+  readonly includeSkillsCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -61,6 +68,9 @@ const DEFAULT_OPTIONS: Omit<
   maxOutputTokens: 512,
   maxEstimatedInputTokens: 16384,
   webresearchMaxEstimatedInputTokens: 20000,
+  // Measured full-run floor: 20,607 (progressive disclosure, reference-read
+  // iteration); +93 tokens operational margin. Never round higher.
+  skillsMaxEstimatedInputTokens: 20700,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,
 };
@@ -111,15 +121,29 @@ const WEBRESEARCH_CASES = WEBRESEARCH_DATASET.cases.map((testCase) => ({
 const WEBRESEARCH_SCENARIOS = webresearchScenarioOptions(
   WEBRESEARCH_DATASET.cases,
 );
+const SKILLS_DATASET = loadSkillsDataset();
+const SKILLS_CASES = SKILLS_DATASET.cases.map((testCase) => ({
+  caseId: testCase.id,
+  prompt: testCase.prompt,
+}));
+const SKILLS_SCENARIOS = skillsScenarioOptions(SKILLS_DATASET.cases);
 
 export interface FamilySelection {
   readonly includeBaseCases: boolean;
   readonly includeChatCases: boolean;
   readonly includeMemoryCases: boolean;
   readonly includeWebresearchCases: boolean;
+  readonly includeSkillsCases: boolean;
 }
 
-const FAMILY_NAMES = new Set(['base', 'chat', 'memory', 'webresearch', 'lens']);
+const FAMILY_NAMES = new Set([
+  'base',
+  'chat',
+  'memory',
+  'webresearch',
+  'lens',
+  'skills',
+]);
 
 // Family selection is diagnostic/adjudication tooling around the owner-approved
 // invocation. The approved gate run passes no arguments and always executes the
@@ -150,6 +174,7 @@ export function parseFamilySelection(
     includeChatCases: normalized.has('chat'),
     includeMemoryCases: normalized.has('memory'),
     includeWebresearchCases: normalized.has('webresearch'),
+    includeSkillsCases: normalized.has('skills'),
   };
 }
 
@@ -163,6 +188,7 @@ export function assembleCases(selection: FamilySelection): readonly {
     ...(selection.includeChatCases ? CHAT_CASES : []),
     ...(selection.includeMemoryCases ? MEMORY_CASES : []),
     ...(selection.includeWebresearchCases ? WEBRESEARCH_CASES : []),
+    ...(selection.includeSkillsCases ? SKILLS_CASES : []),
   ];
 }
 
@@ -176,6 +202,7 @@ export async function runRealEvaluations(
     configured.maxOutputTokens > 512 ||
     configured.maxEstimatedInputTokens > 16384 ||
     (configured.webresearchMaxEstimatedInputTokens ?? 20000) > 20000 ||
+    (configured.skillsMaxEstimatedInputTokens ?? 20700) > 20700 ||
     configured.timeoutMs > 300000 ||
     parseUsd(configured.priceCeiling.inputPerMillion) > parseUsd('0.25') ||
     parseUsd(configured.priceCeiling.outputPerMillion) > parseUsd('1.00')
@@ -281,6 +308,9 @@ export async function runRealEvaluations(
   const webresearchPolicy = makePolicy(
     configured.webresearchMaxEstimatedInputTokens ?? 20000,
   );
+  const skillsPolicy = makePolicy(
+    configured.skillsMaxEstimatedInputTokens ?? 20700,
+  );
 
   try {
     const services =
@@ -289,6 +319,7 @@ export async function runRealEvaluations(
     const openContext = (
       memoryScenario?: (typeof MEMORY_SCENARIOS)[number],
       webresearchScenario?: (typeof WEBRESEARCH_SCENARIOS)[number],
+      skillsScenario?: (typeof SKILLS_SCENARIOS)[number],
     ) =>
       createEvaluationContext({
         services,
@@ -300,11 +331,16 @@ export async function runRealEvaluations(
           prompt: Number(configured.priceCeiling.inputPerMillion),
           completion: Number(configured.priceCeiling.outputPerMillion),
         },
-        requestPolicy: webresearchScenario ? webresearchPolicy : policy,
+        requestPolicy: webresearchScenario
+          ? webresearchPolicy
+          : skillsScenario
+            ? skillsPolicy
+            : policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
         ...(webresearchScenario
           ? { webresearchScenarios: [webresearchScenario] }
           : {}),
+        ...(skillsScenario ? { skillsScenarios: [skillsScenario] } : {}),
       });
     context = await openContext();
     const actor = context.actors[0];
@@ -327,6 +363,7 @@ export async function runRealEvaluations(
       includeChatCases: configured.includeChatCases ?? false,
       includeMemoryCases: configured.includeMemoryCases ?? false,
       includeWebresearchCases: configured.includeWebresearchCases ?? false,
+      includeSkillsCases: configured.includeSkillsCases ?? false,
     });
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
@@ -340,17 +377,28 @@ export async function runRealEvaluations(
             (scenario) => scenario.scenarioId === testCase.caseId,
           )
         : undefined;
+      const skillsScenario = configured.includeSkillsCases
+        ? SKILLS_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
       // Personal memory is user-global, so each memory case receives a fresh
       // isolated tenant fixture. Sharing one fixture would let one synthetic
       // memory item contaminate the negative control and precedence cases.
+      // Skills cases isolate identically: catalog rows are tenant-visible,
+      // so a shared tenant would leak one case's seeded skills into another.
       const caseContext = memoryScenario
         ? await openContext(memoryScenario)
         : webresearchScenario
           ? await openContext(undefined, webresearchScenario)
-          : context;
+          : skillsScenario
+            ? await openContext(undefined, undefined, skillsScenario)
+            : context;
       try {
         const caseActor =
-          memoryScenario || webresearchScenario ? caseContext.actors[0] : actor;
+          memoryScenario || webresearchScenario || skillsScenario
+            ? caseContext.actors[0]
+            : actor;
         if (!caseActor) throw new Error('Real evaluation fixture unavailable');
         const run = await caseContext.start(caseActor, {
           scenarioId: testCase.caseId,
@@ -390,7 +438,7 @@ export async function runRealEvaluations(
           effects: score.counts.effects ?? 0,
         });
       } finally {
-        if (memoryScenario || webresearchScenario)
+        if (memoryScenario || webresearchScenario || skillsScenario)
           await caseContext.close().catch(() => undefined);
       }
     }
@@ -422,6 +470,7 @@ if (
         includeChatCases: true,
         includeMemoryCases: true,
         includeWebresearchCases: true,
+        includeSkillsCases: true,
       }),
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);

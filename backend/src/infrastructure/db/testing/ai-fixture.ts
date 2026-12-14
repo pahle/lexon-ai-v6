@@ -608,6 +608,66 @@ export async function createAiFixture(services: Services) {
       }
       return bound;
     },
+    /** F21 evaluation fixture: seeds custom skills with their references so
+     * the catalog, load_skill and read_skill_reference resolve real rows.
+     * Returns tenant index → scenarioId → skill name → key binding, the
+     * input run-start needs to translate attachSkillNames into skillKeys. */
+    async seedSkillsScenarios(
+      scenarios: ReadonlyArray<{
+        readonly scenarioId: string;
+        readonly surface: 'chat' | 'project-chat';
+        readonly skills: ReadonlyArray<{
+          readonly name: string;
+          readonly description: string;
+          readonly body: string;
+          readonly visibility: 'private' | 'organization';
+          readonly references: ReadonlyArray<{
+            readonly path: string;
+            readonly content: string;
+          }>;
+        }>;
+      }>,
+    ): Promise<Map<number, Map<string, Map<string, string>>>> {
+      const bound = new Map<number, Map<string, Map<string, string>>>();
+      for (const [index, tenant] of tenants.entries()) {
+        const scenariosForTenant = new Map<string, Map<string, string>>();
+        for (const scenario of scenarios) {
+          const keys = new Map<string, string>();
+          for (const skill of scenario.skills) {
+            const skillId = randomUUID();
+            // The personal/private XOR constraint: private visibility seeds a
+            // personal skill owned by the tenant user; organization
+            // visibility seeds an organization skill.
+            const scope =
+              skill.visibility === 'private' ? 'personal' : 'organization';
+            await migrator.query(
+              `INSERT INTO app.skills(org_id,id,scope,visibility,owner_user_id,name,description,body)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              [
+                tenant.orgId,
+                skillId,
+                scope,
+                skill.visibility,
+                tenant.userId,
+                skill.name,
+                skill.description,
+                skill.body,
+              ],
+            );
+            for (const reference of skill.references)
+              await migrator.query(
+                `INSERT INTO app.skill_references(org_id,skill_id,path,content)
+                 VALUES ($1,$2,$3,$4)`,
+                [tenant.orgId, skillId, reference.path, reference.content],
+              );
+            keys.set(skill.name, `custom:${skillId}`);
+          }
+          scenariosForTenant.set(scenario.scenarioId, keys);
+        }
+        bound.set(index, scenariosForTenant);
+      }
+      return bound;
+    },
     async seedWorkflowScenarios(
       scenarios: ReadonlyArray<{
         readonly scenarioId: string;

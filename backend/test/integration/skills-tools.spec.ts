@@ -123,6 +123,56 @@ test('repeat loads return cached byte-identical bodies without consuming budget'
   }
 });
 
+test('custom skill references keep one canonical references prefix across load and read', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 1,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const skillId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.skills(org_id,id,scope,visibility,owner_user_id,name,description,body,enabled_in_org)
+       VALUES ($1,$2,'organization','organization',$3,'custom-reference','seed','custom body',true)`,
+      [scenario.orgId, skillId, scenario.users.owner],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.skill_references(org_id,skill_id,path,content,sort_order)
+       VALUES ($1,$2,'references/notes.md','custom reference body',0)`,
+      [scenario.orgId, skillId],
+    );
+    const store = new SkillRunStateStore();
+    const loadTool = createLoadSkillTool({ store });
+    const readTool = createReadSkillReferenceTool({ store });
+    const actor = { orgId: scenario.orgId, userId: scenario.users.owner };
+    const loaded = (await executeInTenant(
+      database,
+      actor,
+      scenario.runId,
+      loadTool as never,
+      { name: 'custom-reference' },
+    )) as Record<string, unknown>;
+    expect(loaded.status).toBe('ok');
+    expect(loaded.references).toEqual(['references/notes.md']);
+    const read = (await executeInTenant(
+      database,
+      actor,
+      scenario.runId,
+      readTool as never,
+      { name: 'custom-reference', path: 'references/notes.md' },
+    )) as Record<string, unknown>;
+    expect(read.status).toBe('ok');
+    expect(read.content as string).toContain('custom reference body');
+  } finally {
+    await database.close();
+    await pools.close();
+  }
+});
+
 test('org-toggled-off custom skills fail closed with a uniform not_found', async ({
   services,
 }) => {

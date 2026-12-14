@@ -131,6 +131,12 @@ function safeErrorCategory(error) {
     /^[0-9A-Z]{5}$/u.test(error.code)
   )
     return `Postgres:${error.code}`;
+  if (error instanceof Error) {
+    if (error.message === 'Query read timeout') return 'PgQueryTimeout';
+    if (error.message === 'timeout expired') return 'PgConnectionTimeout';
+    if (error.message === 'timeout exceeded when trying to connect')
+      return 'PgPoolAcquireTimeout';
+  }
   return 'OtherError';
 }
 
