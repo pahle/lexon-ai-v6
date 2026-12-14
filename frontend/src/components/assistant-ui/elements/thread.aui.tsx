@@ -215,6 +215,40 @@ const WorkflowAppliedPart: FC<
   );
 };
 
+const SkillActivityRow = ({
+  data,
+  reference,
+}: {
+  readonly data:
+    | import('@lexon/contracts').SkillLoadActivityData
+    | import('@lexon/contracts').SkillReferenceActivityData;
+  readonly reference: boolean;
+}) => {
+  const label = reference
+    ? `Reference read: ${data.skillName} / ${'path' in data ? data.path : ''}`
+    : `Skill loaded: ${data.skillName}`;
+  return (
+    <div
+      data-skill-activity
+      className="text-muted-foreground flex items-center gap-1.5 pt-1.5 pb-0.5 text-[12.5px]"
+      data-state={data.state}
+    >
+      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">
+        {data.state === 'error' ? 'Skill activity failed' : label}
+      </span>
+    </div>
+  );
+};
+
+const SkillLoadPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').SkillLoadActivityData>
+> = ({ data }) => <SkillActivityRow data={data} reference={false} />;
+
+const SkillReferencePart: FC<
+  DataMessagePartProps<import('@lexon/contracts').SkillReferenceActivityData>
+> = ({ data }) => <SkillActivityRow data={data} reference />;
+
 // Citation data parts carry positions into the text part; MarkdownText reads
 // them from message state and injects the pills inline, so the data part itself
 // has no standalone visual representation.
@@ -234,6 +268,8 @@ const messagePartComponents = {
       'search-activity': SearchActivityPart,
       'web-search': WebSearchPart,
       'web-read': WebReadPart,
+      'skill-load': SkillLoadPart,
+      'skill-reference': SkillReferencePart,
       'workflow-applied': WorkflowAppliedPart,
     },
   },
