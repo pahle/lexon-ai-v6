@@ -21,6 +21,11 @@ import { ChatHistoryContextProvider } from './chat-history-context.js';
 import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
+import { SkillsContextProvider } from '../skills/index.js';
+import {
+  composeFeatureAvailability,
+  createSkillsAvailability,
+} from '../skills/index.js';
 import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,
@@ -72,6 +77,12 @@ export function chatRuntimeProviders(): Provider[] {
         new WorkflowContextProvider(database),
     },
     {
+      provide: SkillsContextProvider,
+      inject: [TenantDatabase],
+      useFactory: (database: TenantDatabase) =>
+        new SkillsContextProvider(database),
+    },
+    {
       provide: MemoryPersonalContextProvider,
       inject: [TenantDatabase],
       useFactory: (database: TenantDatabase) =>
@@ -92,6 +103,7 @@ export function chatRuntimeProviders(): Provider[] {
         MemoryPersonalContextProvider,
         MemoryMatterContextProvider,
         WorkflowContextProvider,
+        SkillsContextProvider,
       ],
       useFactory: (
         history: ChatHistoryContextProvider,
@@ -100,6 +112,7 @@ export function chatRuntimeProviders(): Provider[] {
         personalMemory: MemoryPersonalContextProvider,
         matterMemory: MemoryMatterContextProvider,
         workflow: WorkflowContextProvider,
+        skills: SkillsContextProvider,
       ) =>
         createProductionRunRegistry([
           history,
@@ -108,6 +121,7 @@ export function chatRuntimeProviders(): Provider[] {
           personalMemory,
           matterMemory,
           workflow,
+          skills,
         ]),
     },
   ];
@@ -165,13 +179,16 @@ export function chatRunServiceProvider(
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
       });
       const featureSettings = new FeatureSettingsRepository();
-      service.featureAvailability = createWebresearchAvailability({
-        deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
-        userFeatureEnabled: async (_userId, feature, tx) => {
-          if (tx === undefined) return false;
-          return (await featureSettings.enabled(tx, feature)) === true;
-        },
-      });
+      service.featureAvailability = composeFeatureAvailability([
+        createWebresearchAvailability({
+          deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
+          userFeatureEnabled: async (_userId, feature, tx) => {
+            if (tx === undefined) return false;
+            return (await featureSettings.enabled(tx, feature)) === true;
+          },
+        }),
+        createSkillsAvailability(),
+      ]);
       return service;
     },
   };

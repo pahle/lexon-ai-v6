@@ -158,6 +158,9 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       skill_references: { path: "'references/seed.md'" },
       skill_user_preferences: { skill_key: "'builtin:uu-pdp-compliance'" },
       matter_pinned_skills: { skill_key: "'builtin:uu-pdp-compliance'" },
+      // T4: skill tool activity receipts — kind is enum-fenced and
+      // activity_seq must be positive.
+      message_skill_activity: { kind: "'skill_load'", activity_seq: '1' },
       // F9: seed the user-scope arm so strict personal privacy is still
       // owner-visible in the context probe. The generic parent-FK copy would
       // otherwise fill project_id and violate the XOR shape; created_by /
