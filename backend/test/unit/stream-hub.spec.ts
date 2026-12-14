@@ -609,6 +609,62 @@ it.each<[string, Partial<ChatSnapshot>]>([
   },
 );
 
+it('replays a data-subagent snapshot part without content-bearing detail', async () => {
+  const reader = new FakeReader();
+  const delegationId = '55555555-5555-4555-8555-555555555555';
+  const childRunId = '66666666-6666-4666-8666-666666666666';
+  const data = {
+    v: 1 as const,
+    delegationId,
+    operationId,
+    childRunId,
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick' as const,
+    model: 'openai/gpt-6-luna',
+    status: 'running' as const,
+    activity: 'Searching documents…' as const,
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const { hub, sink, frames } = setup(reader);
+  const sub = track(
+    await hub.subscribe(
+      key,
+      undefined,
+      sink,
+      fallback(
+        snapshot({
+          parts: [
+            {
+              type: 'data-subagent',
+              id: delegationId,
+              data,
+            } as never,
+          ],
+        }),
+      ),
+    ),
+  );
+  await flushRecovery();
+
+  const frame = frameData(frames).find(
+    (candidate) =>
+      candidate.type === 'snapshot-part' &&
+      candidate.partType === 'data-subagent',
+  );
+  expect(frame).toMatchObject({
+    type: 'snapshot-part',
+    partType: 'data-subagent',
+    id: delegationId,
+    data,
+    final: true,
+  });
+  expect(JSON.stringify(frame)).not.toContain('RAW CHILD TASK');
+  expect(JSON.stringify(frame)).not.toContain('RAW BRIEF');
+  await sub.close();
+});
+
 it('caps an oversized citation snapshot frame by dropping only the anchor snapshot', async () => {
   const reader = new FakeReader();
   const citationId = `${messageId}:1`;

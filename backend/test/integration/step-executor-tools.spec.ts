@@ -1335,6 +1335,35 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       'Compare the termination clauses in the accessible agreements',
     );
     expect(JSON.stringify(subagentFrames)).not.toContain('Done');
+
+    const snapshotResult = await ai.database.withTenant(h.tenant, (tx) =>
+      h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
+    );
+    const subagentSnapshot = snapshotResult?.snapshot.parts.find(
+      (part) => part.type === 'data-subagent',
+    );
+    expect(subagentSnapshot).toMatchObject({
+      type: 'data-subagent',
+      id: proof.row.delegation_id,
+      data: {
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+      },
+    });
+    expect(JSON.stringify(subagentSnapshot)).not.toContain(
+      'Compare the termination clauses in the accessible agreements',
+    );
+    expect(JSON.stringify(subagentSnapshot)).not.toContain('Done');
   } finally {
     await pools.close();
     await ai.close();

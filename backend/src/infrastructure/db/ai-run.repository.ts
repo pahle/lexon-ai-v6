@@ -443,6 +443,64 @@ export class AiRunRepository {
         },
       });
     }
+    const subagentRows = await client.query<{
+      delegation_id: string;
+      parent_operation_id: string;
+      child_run_id: string | null;
+      title: string;
+      effort: 'quick' | 'standard' | 'deep';
+      status:
+        | 'queued'
+        | 'running'
+        | 'completed'
+        | 'incomplete'
+        | 'failed'
+        | 'cancelled'
+        | 'refused';
+      step_count: number;
+      model: string | null;
+      activity: string | null;
+    }>(
+      `SELECT d.delegation_id,d.parent_operation_id,d.child_run_id,d.title,d.effort,
+              d.status,d.step_count,child.model_id AS model,
+              CASE d.status
+                WHEN 'running' THEN 'Starting'
+                WHEN 'completed' THEN 'Completed'
+                WHEN 'incomplete' THEN 'Stopped at its limit'
+                WHEN 'failed' THEN 'Couldn''t finish'
+                WHEN 'refused' THEN 'Couldn''t finish'
+                WHEN 'cancelled' THEN 'Stopped'
+                ELSE NULL
+              END AS activity
+       FROM app.ai_delegations d
+       LEFT JOIN app.ai_runs child
+         ON child.org_id=d.org_id AND child.id=d.child_run_id
+       WHERE d.org_id=$1 AND d.parent_run_id=$2
+       ORDER BY d.created_at,d.delegation_id`,
+      [scope.orgId, runId],
+    );
+    for (const subagent of subagentRows.rows) {
+      parts.push({
+        type: 'data-subagent' as const,
+        id: subagent.delegation_id,
+        data: {
+          v: 1 as const,
+          delegationId: subagent.delegation_id,
+          operationId: subagent.parent_operation_id,
+          ...(subagent.child_run_id
+            ? { childRunId: subagent.child_run_id }
+            : {}),
+          parentRunId: row.id,
+          title: subagent.title,
+          effort: subagent.effort,
+          ...(subagent.model ? { model: subagent.model } : {}),
+          status: subagent.status,
+          activity: subagent.activity,
+          stepCount: subagent.step_count,
+          outcomeSummary: null,
+        },
+      });
+    }
     // Ops replay as tool parts in stored order so the client rebuilds the
     // rows identically to the live stream (§9); outcome is the wire status.
     for (const operation of operations) {

@@ -194,6 +194,48 @@ describe('byte-cap fallback (spec §9)', () => {
   });
 });
 
+describe('snapshot-part subagent frames', () => {
+  it('accepts a bounded data-subagent snapshot part without task or brief content', () => {
+    const data = {
+      v: 1 as const,
+      delegationId: '40000000-0000-4000-8000-000000000010',
+      operationId,
+      childRunId: '40000000-0000-4000-8000-000000000012',
+      parentRunId: runId,
+      title: 'Compare termination clauses',
+      effort: 'quick' as const,
+      model: 'openai/gpt-6-luna',
+      status: 'running' as const,
+      activity: 'Searching documents…',
+      stepCount: 2,
+    };
+    expect(
+      ChatSnapshotFrameSchema.safeParse({
+        version: 1,
+        type: 'snapshot-part',
+        partIndex: 0,
+        chunkIndex: 0,
+        partType: 'data-subagent',
+        id: data.delegationId,
+        data,
+        final: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      ChatSnapshotFrameSchema.safeParse({
+        version: 1,
+        type: 'snapshot-part',
+        partIndex: 0,
+        chunkIndex: 0,
+        partType: 'data-subagent',
+        id: data.delegationId,
+        data: { ...data, brief: 'RAW BRIEF MUST NOT SNAPSHOT' },
+        final: true,
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe('snapshot-part tool frames (spec §9 tool replay)', () => {
   it('the snapshot-part frame schema accepts a tool part payload', () => {
     const parsed = ChatSnapshotFrameSchema.safeParse({
