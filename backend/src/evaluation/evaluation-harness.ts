@@ -461,7 +461,8 @@ export async function createEvaluationHarness(
     const profiles = [
       ...(memoryScenarios.length > 0 ||
       workflowScenarios.length > 0 ||
-      webresearchScenarios.length > 0
+      webresearchScenarios.length > 0 ||
+      skillsScenarios.length > 0
         ? [boundedMemoryProfile('chat'), boundedMemoryProfile('project-chat')]
         : []),
       ...profileIds.map((scenarioId) =>
