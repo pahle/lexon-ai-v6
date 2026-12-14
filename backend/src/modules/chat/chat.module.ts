@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import {
-  PRODUCTION_ENGINE_REGISTRATIONS,
+  productionEngineRegistrations,
   RunRegistry,
 } from './run-registry.js';
 
@@ -11,7 +11,7 @@ import {
       provide: RunRegistry,
       useFactory: () => {
         const registry = new RunRegistry();
-        registry.register(PRODUCTION_ENGINE_REGISTRATIONS);
+        registry.register(productionEngineRegistrations());
         return registry;
       },
     },

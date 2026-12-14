@@ -30,7 +30,7 @@ import { RequestIdentity } from '../../src/modules/identity-access/request-ident
 import { currentVerifiedIdentity } from '../../src/modules/identity-access/identity.types.js';
 import type { RunActor } from '../../src/modules/identity-access/index.js';
 import {
-  PRODUCTION_ENGINE_REGISTRATIONS,
+  productionEngineRegistrations,
   RunRegistry,
   StepCoordinator,
   StepExecutor,
@@ -108,7 +108,7 @@ const validatedProfile: RunProfile = {
   capabilities: [...f5Profile.capabilities, 'fixture.validated'],
 };
 
-const productionTools = PRODUCTION_ENGINE_REGISTRATIONS.tools;
+const productionTools = productionEngineRegistrations().tools;
 const askUser = () => productionTools.find((tool) => tool.id === 'ask_user')!;
 const deadlineCalculator = () =>
   productionTools.find((tool) => tool.id === 'deadline_calculator')!;

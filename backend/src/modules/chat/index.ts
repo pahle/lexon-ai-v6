@@ -1,6 +1,6 @@
 export {
   createProductionRunRegistry,
-  PRODUCTION_ENGINE_REGISTRATIONS,
+  productionEngineRegistrations,
   RunRegistry,
 } from './run-registry.js';
 export { canTransition } from './run-state.js';

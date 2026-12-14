@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PRODUCTION_ENGINE_REGISTRATIONS,
+  productionEngineRegistrations,
   RunRegistry,
   type EngineRegistrations,
 } from '../../src/modules/chat/index.js';
@@ -221,7 +221,7 @@ describe('run registry', () => {
     // ruling (§21 deviation 3) chat-title is a background run with nobody to
     // answer or approve, so it keeps capabilities: [] and maxIterations: 1.
     const byId = new Map(
-      PRODUCTION_ENGINE_REGISTRATIONS.profiles.map((registered) => [
+      productionEngineRegistrations().profiles.map((registered) => [
         registered.id,
         registered,
       ]),
@@ -267,21 +267,21 @@ describe('run registry', () => {
       capabilities: [],
       maxIterations: 1,
     });
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toEqual(
+    expect(productionEngineRegistrations().profiles).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'chat', priority: 1 }),
         expect.objectContaining({ id: 'project-chat', priority: 1 }),
         expect.objectContaining({ id: 'chat-title', priority: 5 }),
       ]),
     );
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(3);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(12);
+    expect(productionEngineRegistrations().profiles).toHaveLength(3);
+    expect(productionEngineRegistrations().tools).toHaveLength(12);
   });
 });
 
 describe('F5 tool registrations', () => {
   const registered = (id: string) =>
-    PRODUCTION_ENGINE_REGISTRATIONS.tools.find((tool) => tool.id === id);
+    productionEngineRegistrations().tools.find((tool) => tool.id === id);
 
   it('registers ask_user as a question pause tool without an execute', () => {
     const tool = registered('ask_user');
@@ -327,7 +327,7 @@ describe('F5 tool registrations', () => {
   it('passes registry validation for the production registrations', () => {
     const registry = new RunRegistry();
     expect(() =>
-      registry.register(PRODUCTION_ENGINE_REGISTRATIONS),
+      registry.register(productionEngineRegistrations()),
     ).not.toThrow();
   });
 
@@ -553,7 +553,7 @@ describe('chat tool input schemas', () => {
 
 describe('propose_memory production registration', () => {
   it('is an approval-gated transactional write capped at two proposals per run', () => {
-    const tool = PRODUCTION_ENGINE_REGISTRATIONS.tools.find(
+    const tool = productionEngineRegistrations().tools.find(
       (registeredTool) => registeredTool.id === 'propose_memory',
     );
     expect(tool).toMatchObject({
