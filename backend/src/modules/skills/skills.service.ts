@@ -7,7 +7,12 @@ import {
   SKILL_NAME_PATTERN,
   validateReferencePath,
 } from '@lexon/contracts';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  admitLifecycleDeletion,
+  appendLifecycleLedgerV2,
+  requireSession,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -368,6 +373,48 @@ export class SkillsService {
       const after = await this.repository.byId(tx, id);
       const access = await this.repository.skillAccess(tx, id);
       return this.detailFor(tx, after ?? row, access);
+    });
+  }
+
+  async remove(ctx: TenantRequestContext, key: string): Promise<void> {
+    if (!key.startsWith('custom:')) throw notFound();
+    const id = key.slice('custom:'.length);
+    await this.database.withTenant(ctx, async (tx) => {
+      const row = await this.requireRole(tx, id, ['owner']);
+      // F18 convergence: the deletion lane's idempotency key is the
+      // convergence point — a duplicate delete never reaches a second
+      // handler invocation or a second ledger row (spec S7).
+      const admitted = await admitLifecycleDeletion(tx, {
+        resourceType: 'skill',
+        resourceId: id,
+        basis: 'skill_delete',
+        idempotencyKey: `skill_delete:skill:${id}`,
+      });
+      if (!admitted) return;
+      // Zero-orphan discipline (spec S7): pins and preferences key skills by
+      // text union rather than FK — built-ins can never carry rows keyed to a
+      // custom id, so every row namespaced to this key belongs to the deleted
+      // skill and dies in the same transaction. Shares and references cascade
+      // by FK.
+      const { client, ctx: tenant } = requireSession(tx);
+      await client.query(
+        'DELETE FROM app.matter_pinned_skills WHERE org_id=$1 AND skill_key=$2',
+        [tenant.orgId, key],
+      );
+      await client.query(
+        'DELETE FROM app.skill_user_preferences WHERE org_id=$1 AND skill_key=$2',
+        [tenant.orgId, key],
+      );
+      await this.repository.remove(tx, id);
+      await appendLifecycleLedgerV2(tx, {
+        resourceType: 'skill',
+        resourceId: id,
+        basis: 'skill_delete',
+      });
+      await this.append(tx, ctx, 'skill.deleted.v1', {
+        skillId: row.id,
+        scope: row.scope,
+      });
     });
   }
 
