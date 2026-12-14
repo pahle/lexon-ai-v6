@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { Redis } from 'ioredis';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
@@ -12,6 +13,7 @@ import { DocumentsService } from '../../src/modules/documents/documents.service.
 import { DocumentRepository } from '../../src/modules/documents/document.repository.js';
 import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { FolderDeleteService } from '../../src/modules/documents/folder-delete.service.js';
+import { RunStreams } from '../../src/infrastructure/queue/run-streams.js';
 
 async function seedDocument(
   pools: ReturnType<typeof createPlatformPools>,
@@ -88,6 +90,137 @@ test('chat deletion admission writes exactly one schemaVersion-2 ledger row whil
   } finally {
     await database.close().catch(() => undefined);
     await pools.close();
+  }
+});
+
+test('chat deletion inventory covers descendant subagent rows and deterministic web-budget keys', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await createProjectScenario(pools);
+    const childRunId = randomUUID();
+    const delegationId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+         resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens,
+         final_output,completed_at,parent_run_id,root_run_id,depth)
+       VALUES ($1,$2,$3,'subagent',1,'{}','synthetic/test','child input','completed',
+         1000,1000,'child brief',clock_timestamp(),$4,$4,1)`,
+      [childRunId, scenario.orgId, scenario.users.owner, scenario.runId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.ai_delegations(
+         org_id,delegation_id,parent_run_id,root_run_id,parent_operation_id,child_run_id,
+         depth,title,effort,status,budget_snapshot,step_count,duration_ms,started_at,completed_at)
+       VALUES($1,$2,$3,$3,$4,$5,1,'Compare clauses','quick','completed','{}',2,10,
+         clock_timestamp(),clock_timestamp())`,
+      [
+        scenario.orgId,
+        delegationId,
+        scenario.runId,
+        scenario.operationId,
+        childRunId,
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.message_subagent_activity(
+         org_id,message_id,activity_seq,delegation_id,operation_id,child_run_id,
+         title,effort,model,status,step_count,duration_ms,task,activity,brief)
+       VALUES($1,$2,1,$3,$4,$5,'Compare clauses','quick','synthetic/test','completed',
+         2,10,'Compare clauses','{}','child brief')`,
+      [
+        scenario.orgId,
+        scenario.assistantMessageId,
+        delegationId,
+        scenario.operationId,
+        childRunId,
+      ],
+    );
+
+    const repository = new ChatDeletionRepository();
+    const ctx = { orgId: scenario.orgId, userId: scenario.users.owner };
+    await database.withTenant(ctx, async (tx) => {
+      expect(
+        await repository.request(tx, scenario.projectChatId, 60_000, 'test'),
+      ).toBe(true);
+    });
+
+    const proof = await pools.migrator.query<{
+      run_ids: string[];
+      stream_keys: string[];
+      cache_keys: string[];
+    }>(
+      `SELECT w.run_ids,l.stream_keys,l.cache_keys
+       FROM app.chat_deletion_work w
+       JOIN ops.deletion_ledger l
+         ON l.org_id=w.org_id AND l.resource_type='chat' AND l.resource_id=w.chat_id
+       WHERE w.org_id=$1 AND w.chat_id=$2`,
+      [scenario.orgId, scenario.projectChatId],
+    );
+    expect(proof.rows[0]?.run_ids).toEqual(
+      expect.arrayContaining([scenario.runId, childRunId]),
+    );
+    expect(proof.rows[0]?.stream_keys).toEqual(
+      expect.arrayContaining([
+        `test:{run-streams}:${scenario.runId}:events`,
+        `test:{run-streams}:${childRunId}:events`,
+      ]),
+    );
+    expect(proof.rows[0]?.cache_keys).toEqual(
+      expect.arrayContaining([
+        `test:{run-streams}:${scenario.runId}:guard`,
+        `test:{run-streams}:${scenario.runId}:generation`,
+        `test:{run-streams}:${childRunId}:guard`,
+        `test:{run-streams}:${childRunId}:generation`,
+        `test:subagent-web:${scenario.runId}:search`,
+        `test:subagent-web:${scenario.runId}:read`,
+      ]),
+    );
+  } finally {
+    await database.close().catch(() => undefined);
+    await pools.close();
+  }
+});
+
+test('run stream cleanup removes deterministic subagent web-budget keys without scanning', async ({
+  services,
+}) => {
+  const prefix = `f18${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+  const rootRunId = randomUUID();
+  const authority = {
+    authorizeActive: async () => undefined,
+    authorizeTerminal: async () => undefined,
+    reconcile: async (entries: readonly { runId: string }[]) =>
+      entries.map(({ runId }) => ({ runId, state: 'missing' as const })),
+  };
+  const streams = new RunStreams({
+    url: services.valkey.streamsUrl,
+    prefix,
+    authority,
+  });
+  const redis = new Redis(services.valkey.streamsUrl);
+  const keys = [
+    `${prefix}:subagent-web:${rootRunId}:search`,
+    `${prefix}:subagent-web:${rootRunId}:read`,
+  ];
+  try {
+    for (const key of keys) await redis.hset(key, 'total', 1);
+    await streams.removeRuns([rootRunId]);
+    expect(await redis.exists(...keys)).toBe(0);
+
+    for (const key of keys) await redis.hset(key, 'total', 1);
+    await streams.removeKeys(keys);
+    expect(await redis.exists(...keys)).toBe(0);
+  } finally {
+    await redis.del(...keys).catch(() => undefined);
+    redis.disconnect();
+    await streams.close();
   }
 });
 
