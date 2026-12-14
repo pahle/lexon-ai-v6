@@ -246,6 +246,45 @@ test('the comparison names the prototype revision the README calls current', () 
   const revisions = [...lead.matchAll(/revision (\d+)(?:\.\d+)?/g)].map(
     (match) => Number(match[1]),
   );
-  assert.equal(PROTOTYPE_REVISION, 27);
+  assert.equal(PROTOTYPE_REVISION, 29);
   assert.equal(PROTOTYPE_REVISION, Math.max(...revisions));
+});
+
+
+test('revision 29 registers the subagent prototype states', () => {
+  const source = readFileSync(
+    resolve(
+      import.meta.dirname,
+      '../../docs/design/f4.1-prototype/source/prototype.src.html',
+    ),
+    'utf8',
+  );
+  const index = JSON.parse(
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../../docs/references/F4.1-visual/index.json',
+      ),
+      'utf8',
+    ),
+  );
+  const states = [
+    'chat-subagents-running',
+    'chat-subagents-parallel',
+    'chat-subagents-completed',
+    'chat-subagents-expanded',
+    'chat-subagents-partial',
+    'chat-subagents-failed',
+    'chat-subagents-cancelled',
+    'chat-subagents-history',
+  ];
+  for (const state of states) {
+    assert.ok(source.includes(state), `${state} missing from prototype`);
+    for (const viewport of ['desktop', 'mobile'])
+      for (const theme of ['light', 'dark']) {
+        const key = `${state}-${viewport}-${theme}`;
+        assert.ok(index.views[key], `${key} missing from visual index`);
+        assert.ok(index.planned.includes(key), `${key} not planned`);
+      }
+  }
 });
