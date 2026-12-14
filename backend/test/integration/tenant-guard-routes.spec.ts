@@ -105,7 +105,7 @@ test('every workspace route still rejects the userId override key except the doc
         'POST org/projects/:projectId/denies',
         // F21 S4: share-grant carries the target userId in the body exactly
         // like member-add — the controller opts in with allowUserIdKey.
-        'PUT skills/:key/shares',
+        'PUT skills/:key/shares/',
       ]),
     );
     expect(allowed).toHaveLength(3);
