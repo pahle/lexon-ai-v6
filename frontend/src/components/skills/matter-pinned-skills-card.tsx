@@ -82,7 +82,7 @@ export function MatterPinnedSkillsCard({
     }
   };
   return (
-    <DataTableCard title="Pinned skills" count={count} data-sk-pins>
+    <DataTableCard title="Pinned skills" data-sk-pins>
       <div className="flex flex-col gap-3 px-4 pt-3 pb-4 md:px-5">
         <div className="flex items-start justify-between gap-3">
           <p className="text-muted-foreground text-[13px] leading-[1.5]">

@@ -130,7 +130,10 @@ it('renders approved pinned-skills copy, count, names and scopes, and unpins a r
   await settleUntil(() =>
     view.container.textContent!.includes('uu-pdp-compliance'),
   );
-  expect(view.container.textContent).toContain('Pinned skills');
+  const heading = Array.from(view.container.querySelectorAll('h2')).find(
+    (node) => node.textContent?.includes('Pinned skills'),
+  );
+  expect(heading?.textContent).toBe('Pinned skills');
   expect(view.container.textContent).toContain(
     'Pinned skills appear first in chat for this matter.',
   );
