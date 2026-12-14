@@ -34,6 +34,16 @@ function activityFor(events: readonly RunStreamEvent[], stepCount: number) {
   return stepCount <= 1 ? ('Starting' as const) : null;
 }
 
+function statusActivity(status: string) {
+  if (status === 'running') return 'Starting' as const;
+  if (status === 'completed') return 'Completed' as const;
+  if (status === 'incomplete') return 'Stopped at its limit' as const;
+  if (status === 'cancelled') return 'Stopped' as const;
+  if (status === 'failed' || status === 'refused')
+    return "Couldn't finish" as const;
+  return null;
+}
+
 /** Decorates the execution stream lane with the K1-safe parent projection.
  * Child frames still go only to the child stream; this wrapper derives a
  * bounded metadata-only frame from committed lifecycle batches and publishes
@@ -93,7 +103,79 @@ export function projectSubagentRunStreams(
           return found.rows[0];
         },
       );
-      if (!projection) return;
+      if (!projection) {
+        const operationIds = [
+          ...new Set(
+            events.flatMap((event) =>
+              'operationId' in event && typeof event.operationId === 'string'
+                ? [event.operationId]
+                : [],
+            ),
+          ),
+        ];
+        if (operationIds.length === 0) return;
+        const delegations = await database.withTenant(
+          { orgId: claim.orgId, userId: claim.userId },
+          async (tx) => {
+            const { client } = requireSession(tx);
+            const found = await client.query<{
+              delegation_id: string;
+              parent_operation_id: string;
+              child_run_id: string | null;
+              title: string;
+              effort: 'quick' | 'standard' | 'deep';
+              status:
+                | 'queued'
+                | 'running'
+                | 'completed'
+                | 'incomplete'
+                | 'failed'
+                | 'cancelled'
+                | 'refused';
+              step_count: number;
+              model: string | null;
+            }>(
+              `SELECT d.delegation_id,d.parent_operation_id,d.child_run_id,d.title,
+                      d.effort,d.status,d.step_count,child.model_id AS model
+               FROM app.ai_delegations d
+               LEFT JOIN app.ai_runs child
+                 ON child.org_id=d.org_id AND child.id=d.child_run_id
+               WHERE d.org_id=$1 AND d.parent_run_id=$2
+                 AND d.parent_operation_id=ANY($3::uuid[])
+               ORDER BY d.created_at,d.delegation_id`,
+              [claim.orgId, claim.runId, operationIds],
+            );
+            return found.rows;
+          },
+        );
+        for (const delegation of delegations) {
+          await inner.publishCommitted(claim, [
+            {
+              version: 1,
+              runId: claim.runId,
+              type: 'data-subagent',
+              id: delegation.delegation_id,
+              data: {
+                v: 1,
+                delegationId: delegation.delegation_id,
+                operationId: delegation.parent_operation_id,
+                ...(delegation.child_run_id
+                  ? { childRunId: delegation.child_run_id }
+                  : {}),
+                parentRunId: claim.runId,
+                title: delegation.title,
+                effort: delegation.effort,
+                ...(delegation.model ? { model: delegation.model } : {}),
+                status: delegation.status,
+                activity: statusActivity(delegation.status),
+                stepCount: delegation.step_count,
+                outcomeSummary: null,
+              },
+            },
+          ]);
+        }
+        return;
+      }
       const stepCount = Math.max(0, projection.next_sequence - 1);
       await inner.publishCommitted(
         {

@@ -1380,6 +1380,7 @@ test('a quota-refused child is typed per delegation without rolling back admitte
 }) => {
   const ai = await createAiFixture(services);
   try {
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
     const parentProfile: RunProfile = {
       ...f5Profile,
       capabilities: [
@@ -1418,6 +1419,7 @@ test('a quota-refused child is typed per delegation without rolling back admitte
           parentProfile,
           { ...CHAT_PROFILES.subagent, contextBudgets: {} },
         ],
+        streamCapture: streamEvents,
       },
     );
     const baseStarter = {
@@ -1496,6 +1498,20 @@ test('a quota-refused child is typed per delegation without rolling back admitte
       result: { refused: 'subagent_quota' },
     });
     expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(
+      streamEvents.filter((event) => event.type === 'data-subagent'),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runId: h.runId,
+          data: expect.objectContaining({
+            title: 'Quota child',
+            status: 'refused',
+            activity: "Couldn't finish",
+          }),
+        }),
+      ]),
+    );
   } finally {
     await ai.close();
   }
