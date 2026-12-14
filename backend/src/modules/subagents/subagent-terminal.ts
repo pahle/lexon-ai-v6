@@ -5,6 +5,7 @@ import {
   AiRunRepository,
   requireSession,
   type RunActorFacts,
+  type RunRecord,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
@@ -42,6 +43,13 @@ export interface SubagentTerminalOrchestration {
       run<T>(work: (actor: RunActor) => Promise<T>): Promise<T>;
     };
   };
+  cancelWithin(
+    tx: TenantSession,
+    input: { orgId: string; userId: string; runId: string },
+  ): Promise<{
+    state: 'terminal' | 'cancelling' | 'cancelled';
+    cancelledRun?: RunRecord;
+  }>;
 }
 
 function cappedCodePoints(value: string, maximum: number): string {
@@ -68,9 +76,38 @@ export function createDelegateSubagentTerminalHook(
   continuation: SubagentTerminalContinuation,
   orchestration: SubagentTerminalOrchestration,
 ): RunTerminalHook {
-  return async (tx, terminalRun) => {
-    if (terminalRun.depth !== 1) return;
+  const hook: RunTerminalHook = async (tx, terminalRun) => {
     const { client } = requireSession(tx);
+    if (terminalRun.depth === 0) {
+      if (!['failed', 'cancelled'].includes(terminalRun.status)) return;
+      const active = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id
+         FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND status='running'
+           AND child_run_id IS NOT NULL
+         ORDER BY created_at,delegation_id
+         FOR UPDATE`,
+        [terminalRun.orgId, terminalRun.id],
+      );
+      for (const row of active.rows) {
+        const child = await runs.lockForLifecycle(tx, row.child_run_id);
+        if (
+          !child ||
+          ['completed', 'failed', 'cancelled', 'cancelling'].includes(
+            child.status,
+          )
+        )
+          continue;
+        const cancelled = await orchestration.cancelWithin(tx, {
+          orgId: terminalRun.orgId,
+          userId: terminalRun.initiatingUserId,
+          runId: child.id,
+        });
+        if (cancelled.cancelledRun) await hook(tx, cancelled.cancelledRun);
+      }
+      return;
+    }
+    if (terminalRun.depth !== 1) return;
     const found = await client.query<{
       delegation_id: string;
       parent_run_id: string;
@@ -306,4 +343,5 @@ export function createDelegateSubagentTerminalHook(
     )
       await continuation.enqueueWithin(tx, delegation.parent_run_id);
   };
+  return hook;
 }

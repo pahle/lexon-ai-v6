@@ -35,10 +35,12 @@ import {
   StepCoordinator,
   StepExecutor,
   RunContinuationService,
+  cancelRunWithin,
   type RunProfile,
   type ToolDefinition,
 } from '../../src/modules/chat/index.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
+import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import { createWebResearchTools } from '../../src/modules/webresearch/index.js';
 import { WebSearchActivityDataSchema } from '@lexon/contracts';
 import { ApprovalService } from '../../src/modules/chat/approval.service.js';
@@ -921,6 +923,17 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         ...subagentStarter,
         facts: new RunActorFactsRepository(),
         authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
       },
     );
 
@@ -1120,6 +1133,17 @@ test('a quota-refused child is typed per delegation without rolling back admitte
         ...subagentStarter,
         facts: new RunActorFactsRepository(),
         authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
       },
     );
 
@@ -1162,6 +1186,134 @@ test('a quota-refused child is typed per delegation without rolling back admitte
       result: { refused: 'subagent_quota' },
     });
     expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+  } finally {
+    await ai.close();
+  }
+});
+
+test('cancelling a parent cascades to its active child and reconciles the delegation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Cancellation child',
+              task: 'Research a cancellation child.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    const terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    h.coordinator.terminalHook = terminalHook;
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const before = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0]!;
+    });
+    const cancellation = new CancelService(
+      ai.database,
+      h.runs,
+      h.steps,
+      new RunActorFactsRepository(),
+      h.authorization,
+    );
+    cancellation.terminalHook = terminalHook;
+
+    await actorScope(h.tenant, h.authorization, (actor) =>
+      cancellation.cancel(actor, h.runId),
+    );
+
+    expect(await runFor(ai, h)).toMatchObject({ status: 'cancelled' });
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, before.child_run_id);
+      const delegation = await client.query<{
+        status: string;
+        completed_at: Date | null;
+      }>(
+        `SELECT status,completed_at FROM app.ai_delegations
+         WHERE org_id=$1 AND child_run_id=$2`,
+        [h.tenant.orgId, before.child_run_id],
+      );
+      const operation = await client.query<{
+        status: string;
+        result: { status?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegation: delegation.rows[0],
+        operation: operation.rows[0],
+      };
+    });
+    expect(proof.child).toMatchObject({ status: 'cancelled' });
+    expect(proof.delegation).toMatchObject({ status: 'cancelled' });
+    expect(proof.delegation?.completed_at).not.toBeNull();
+    expect(proof.operation).toMatchObject({
+      status: 'failed',
+      result: { status: 'cancelled' },
+    });
   } finally {
     await ai.close();
   }
@@ -1272,6 +1424,17 @@ test('a scoped delegated child searches only its validated document set end to e
         ...subagentStarter,
         facts: new RunActorFactsRepository(),
         authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
       },
     );
 
@@ -1381,6 +1544,17 @@ test('six delegations run four at once and queued children start as running chil
         ...subagentStarter,
         facts: new RunActorFactsRepository(),
         authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
       },
     );
     await h.executor.execute(

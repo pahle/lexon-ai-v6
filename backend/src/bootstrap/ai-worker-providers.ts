@@ -17,6 +17,7 @@ import {
 import { CancelSignals, RunStreams } from '../infrastructure/queue/index.js';
 import { JobExecutor } from '../modules/platform/index.js';
 import {
+  cancelRunWithin,
   RunContinuationService,
   RunRegistry,
   StepCoordinator,
@@ -271,6 +272,8 @@ export function aiWorkerProviders(
             startWithin: runService.startWithin.bind(runService),
             facts,
             authorization,
+            cancelWithin: (tx, input) =>
+              cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
           },
         );
         // F11 S5: the executor re-derives capabilities on every step, so the

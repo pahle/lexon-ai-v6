@@ -26,7 +26,10 @@ import {
   MemoryPersonalContextProvider,
 } from '../memory/index.js';
 import { RunService } from './run.service.js';
-import { configureDelegateSubagentTool } from '../subagents/index.js';
+import {
+  configureDelegateSubagentTool,
+  createDelegateSubagentTerminalHook,
+} from '../subagents/index.js';
 import {
   configureWebresearch,
   TavilySearchProvider,
@@ -43,6 +46,8 @@ import { StreamHub } from '../../infrastructure/queue/stream-hub.js';
 import { SseConnectionRegistry } from '../../infrastructure/queue/sse-connection-registry.js';
 import { CancelSignals, RunStreams } from '../../infrastructure/queue/index.js';
 import { CancelService } from './cancel.service.js';
+import { cancelRunWithin } from './run-cancellation.js';
+import { RunContinuationService } from './run-continuation.service.js';
 import { ApprovalService } from './approval.service.js';
 import { ChatDeletionService } from './chat-deletion.service.js';
 
@@ -266,6 +271,7 @@ export function chatApiProviders(
         RunAuthorizationService,
         RunStreams,
         CancelSignals,
+        RunService,
       ],
       useFactory: (
         database: TenantDatabase,
@@ -274,16 +280,30 @@ export function chatApiProviders(
         authorization: RunAuthorizationService,
         streams: RunStreams,
         signals: CancelSignals,
-      ) =>
-        new CancelService(
+        runService: RunService,
+      ) => {
+        const facts = new RunActorFactsRepository();
+        const service = new CancelService(
           database,
           runs,
           steps,
-          new RunActorFactsRepository(),
+          facts,
           authorization,
           streams,
           signals,
-        ),
+        );
+        service.terminalHook = createDelegateSubagentTerminalHook(
+          new RunContinuationService(),
+          {
+            startWithin: runService.startWithin.bind(runService),
+            facts,
+            authorization,
+            cancelWithin: (tx, input) =>
+              cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
+          },
+        );
+        return service;
+      },
     },
     {
       provide: ChatDeletionService,
