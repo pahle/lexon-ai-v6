@@ -381,10 +381,15 @@ export class RunEventsService {
     this.authorization.assertLiveActor(actor);
     const orgId = actor.orgId;
     const userId = actor.userId;
-    const state = await this.database.withTenant(
-      { orgId, userId },
-      (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-      { timeoutMs: 1000 },
+    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
+    const state = await sharedSnapshotRead(snapshotKey, () =>
+      this.database
+        .withTenant(
+          { orgId, userId },
+          (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+          { timeoutMs: 1000 },
+        )
+        .then((value) => value ?? undefined),
     );
     if (!state) throw new NotFoundException();
     const connectionId = randomUUID();
@@ -404,7 +409,6 @@ export class RunEventsService {
       throw new IdentityError('STREAM_UNAVAILABLE', 503);
     }
     const streamKey = `${this.queuePrefix}:{run-streams}:${runId}:events`;
-    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
     let streamSubscription: Subscription | undefined;
     let unsubscribeCancel: (() => Promise<void>) | undefined;
     let unbindCancel: (() => void) | undefined;
@@ -510,9 +514,15 @@ export class RunEventsService {
         throw new NotFoundException();
       }
       unsubscribeCancel = unsubscribe;
+      // The shared snapshot assembly is only a performance reuse. The race
+      // fence remains per socket: after this connection's deletion revocation
+      // subscription is active, prove access with a fresh inexpensive read.
+      // A deletion or access loss between the shared snapshot and this point
+      // therefore cannot slip through a cache entry assembled before the
+      // subscription existed.
       const current = await this.database.withTenant(
         { orgId, userId },
-        (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+        (tx) => this.runs.existsForAccessibleChat(tx, runId, userId),
         { timeoutMs: 1000 },
       );
       if (!current || closed) {
@@ -550,10 +560,14 @@ export class RunEventsService {
           }
           if (!drained || closed) return false;
           try {
-            const current = await this.database.withTenant(
-              { orgId, userId },
-              (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-              { timeoutMs: 1000 },
+            const current = await sharedSnapshotRead(snapshotKey, () =>
+              this.database
+                .withTenant(
+                  { orgId, userId },
+                  (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+                  { timeoutMs: 1000 },
+                )
+                .then((value) => value ?? undefined),
             );
             if (!current || closed) {
               await close('revoked');
@@ -572,14 +586,14 @@ export class RunEventsService {
         lastEventId,
         guardedSink,
         {
-          snapshot: current.snapshot,
-          streamGeneration: current.streamGeneration,
+          snapshot: state.snapshot,
+          streamGeneration: state.streamGeneration,
           reload: reloadFallback,
         },
         recoveryMode,
         // F6 §5 row 14: the per-run stream is shared bytes — a non-owner
         // subscriber gets every frame minus the operation payloads.
-        current.readerView ? redactRunStreamEventForReader : undefined,
+        state.readerView ? redactRunStreamEventForReader : undefined,
       );
       if (closed) {
         if (streamSubscription.revoke) await streamSubscription.revoke();
