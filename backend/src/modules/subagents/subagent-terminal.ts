@@ -1,0 +1,282 @@
+import { randomUUID } from 'node:crypto';
+import { DelegateSubagentToolInputSchema } from '@lexon/contracts';
+import {
+  AiOperationRepository,
+  AiRunRepository,
+  requireSession,
+  type RunActorFacts,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+import type { RunActor } from '../identity-access/index.js';
+import type { RunTerminalHook, StartRunInput } from '../chat/index.js';
+import { resolveSubagentDocumentVersions } from './delegate-subagent-tool.js';
+
+const operations = new AiOperationRepository();
+const runs = new AiRunRepository();
+
+export interface SubagentTerminalContinuation {
+  enqueueWithin(
+    tx: TenantSession,
+    runId: string,
+  ): Promise<'enqueued' | 'already pending' | 'terminal'>;
+}
+
+export interface SubagentTerminalOrchestration {
+  startWithin(
+    tx: TenantSession,
+    actor: RunActor,
+    input: StartRunInput,
+  ): Promise<{ runId: string }>;
+  facts: {
+    read(
+      tx: TenantSession,
+      input: { orgId: string; userId: string; runId: string },
+    ): Promise<RunActorFacts | null>;
+  };
+  authorization: {
+    workerActorScope(
+      tx: TenantSession,
+      facts: RunActorFacts,
+    ): {
+      run<T>(work: (actor: RunActor) => Promise<T>): Promise<T>;
+    };
+  };
+}
+
+function cappedCodePoints(value: string, maximum: number): string {
+  const points = [...value];
+  return points.length <= maximum
+    ? value
+    : `${points.slice(0, maximum).join('')}…`;
+}
+
+function delegationOutcome(status: string, output: string) {
+  if (status === 'completed') return 'completed' as const;
+  if (status === 'cancelled') return 'cancelled' as const;
+  return output.trim() ? ('incomplete' as const) : ('failed' as const);
+}
+
+function positiveInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 1;
+}
+
+/** Durable child-terminal projection admitted through the generic
+ * StepCoordinator terminal hook. The handler is idempotent because delegation
+ * rows are terminal once and the parent continuation lane is exactly-once. */
+export function createDelegateSubagentTerminalHook(
+  continuation: SubagentTerminalContinuation,
+  orchestration: SubagentTerminalOrchestration,
+): RunTerminalHook {
+  return async (tx, terminalRun) => {
+    if (terminalRun.depth !== 1) return;
+    const { client } = requireSession(tx);
+    const found = await client.query<{
+      delegation_id: string;
+      parent_run_id: string;
+      parent_operation_id: string;
+      title: string;
+      effort: string;
+      status: string;
+    }>(
+      `SELECT delegation_id,parent_run_id,parent_operation_id,title,effort,status
+       FROM app.ai_delegations
+       WHERE org_id=$1 AND child_run_id=$2
+       FOR UPDATE`,
+      [terminalRun.orgId, terminalRun.id],
+    );
+    const delegation = found.rows[0];
+    if (!delegation) return;
+    if (delegation.status !== 'running' && delegation.status !== 'queued')
+      return;
+    // Serialize terminal orchestration for one parent before counting running
+    // rows or admitting queued children. The continuation lane reuses the same
+    // row lock, so duplicate terminal wakeups cannot double-enqueue.
+    await client.query(
+      'SELECT id FROM app.ai_runs WHERE org_id=$1 AND id=$2 FOR UPDATE',
+      [terminalRun.orgId, delegation.parent_run_id],
+    );
+
+    const stepRows = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM app.ai_steps
+       WHERE org_id=$1 AND run_id=$2 AND state='committed'`,
+      [terminalRun.orgId, terminalRun.id],
+    );
+    const stepCount = Number(stepRows.rows[0]?.count ?? '0');
+    const end = terminalRun.completedAt ?? new Date();
+    const durationMs = Math.max(
+      0,
+      end.getTime() - terminalRun.createdAt.getTime(),
+    );
+    const output = terminalRun.finalOutput ?? terminalRun.partialOutput ?? '';
+    const outcome = delegationOutcome(terminalRun.status, output);
+    const nonce = randomUUID();
+    const body = cappedCodePoints(
+      output.trim() || 'No brief was produced.',
+      10_000,
+    );
+    const brief = `BEGIN SUBAGENT BRIEF ${nonce}\n${body}\nEND SUBAGENT BRIEF ${nonce}`;
+    const result = {
+      status: outcome,
+      title: delegation.title,
+      effort: delegation.effort,
+      brief,
+      stepCount,
+      durationMs,
+      ...(terminalRun.errorCode ? { errorCode: terminalRun.errorCode } : {}),
+    };
+    const operationStatus =
+      outcome === 'completed' || outcome === 'incomplete'
+        ? ('succeeded' as const)
+        : ('failed' as const);
+    if (
+      !(await operations.complete(tx, delegation.parent_operation_id, {
+        status: operationStatus,
+        result,
+      }))
+    )
+      throw new Error('Subagent parent operation completion failed');
+    const updated = await client.query(
+      `UPDATE app.ai_delegations
+       SET status=$3,step_count=$4,duration_ms=$5,completed_at=clock_timestamp()
+       WHERE org_id=$1 AND delegation_id=$2 AND status IN ('queued','running')`,
+      [
+        terminalRun.orgId,
+        delegation.delegation_id,
+        outcome,
+        stepCount,
+        durationMs,
+      ],
+    );
+    if (updated.rowCount !== 1)
+      throw new Error('Subagent delegation completion failed');
+
+    const parent = await runs.find(tx, delegation.parent_run_id);
+    if (parent?.status === 'running') {
+      for (;;) {
+        const runningRows = await client.query<{ count: string }>(
+          `SELECT count(*)::text AS count
+           FROM app.ai_delegations
+           WHERE org_id=$1 AND parent_run_id=$2 AND status='running'`,
+          [terminalRun.orgId, delegation.parent_run_id],
+        );
+        if (Number(runningRows.rows[0]?.count ?? '0') >= 4) break;
+        const queued = await client.query<{
+          delegation_id: string;
+          parent_operation_id: string;
+          budget_snapshot: Record<string, unknown>;
+          args: unknown;
+        }>(
+          `SELECT d.delegation_id,d.parent_operation_id,d.budget_snapshot,o.args
+           FROM app.ai_delegations d
+           JOIN app.ai_operations o
+             ON o.org_id=d.org_id AND o.run_id=d.parent_run_id
+            AND o.id=d.parent_operation_id
+           WHERE d.org_id=$1 AND d.parent_run_id=$2 AND d.status='queued'
+           ORDER BY d.created_at,d.delegation_id
+           LIMIT 1
+           FOR UPDATE OF d`,
+          [terminalRun.orgId, delegation.parent_run_id],
+        );
+        const next = queued.rows[0];
+        if (!next) break;
+        const args = DelegateSubagentToolInputSchema.parse(next.args);
+        const snapshot = next.budget_snapshot;
+        const reasoningEffort = snapshot.reasoningEffort;
+        const capabilities = Array.isArray(snapshot.capabilities)
+          ? snapshot.capabilities.filter(
+              (capability): capability is string =>
+                typeof capability === 'string',
+            )
+          : [];
+        if (
+          !positiveInteger(snapshot.maxIterations) ||
+          (reasoningEffort !== 'low' &&
+            reasoningEffort !== 'medium' &&
+            reasoningEffort !== 'high' &&
+            reasoningEffort !== 'max')
+        )
+          throw new Error('Subagent queued budget snapshot invalid');
+        const versions = await resolveSubagentDocumentVersions(
+          tx,
+          args.documentIds,
+        );
+        if (versions === null) {
+          if (
+            !(await operations.complete(tx, next.parent_operation_id, {
+              status: 'failed',
+              result: {
+                refused: 'subagent_scope',
+                message: 'One or more selected documents is unavailable.',
+              },
+            }))
+          )
+            throw new Error('Subagent queued refusal receipt failed');
+          const refused = await client.query(
+            `UPDATE app.ai_delegations
+             SET status='refused',completed_at=clock_timestamp()
+             WHERE org_id=$1 AND delegation_id=$2 AND status='queued'`,
+            [terminalRun.orgId, next.delegation_id],
+          );
+          if (refused.rowCount !== 1)
+            throw new Error('Subagent queued refusal failed');
+          continue;
+        }
+        const facts = await orchestration.facts.read(tx, {
+          orgId: terminalRun.orgId,
+          userId: parent.initiatingUserId,
+          runId: parent.id,
+        });
+        if (!facts) throw new Error('Subagent parent provenance unavailable');
+        const deadlineAt =
+          typeof snapshot.deadlineAt === 'string'
+            ? snapshot.deadlineAt
+            : positiveInteger(snapshot.wallClockMs)
+              ? new Date(
+                  Date.now() + (snapshot.wallClockMs as number),
+                ).toISOString()
+              : null;
+        if (deadlineAt === null)
+          throw new Error('Subagent queued budget snapshot invalid');
+        const child = await orchestration.authorization
+          .workerActorScope(tx, facts)
+          .run((actor) =>
+            orchestration.startWithin(tx, actor, {
+              profileId: 'subagent',
+              prompt: args.task,
+              effort: reasoningEffort,
+              resourceIds: [],
+              documentVersionIds: versions,
+              hierarchy: {
+                parentRunId: parent.id,
+                rootRunId: parent.id,
+                depth: 1,
+              },
+              capabilityLimit: capabilities,
+              maxIterations: snapshot.maxIterations as number,
+              deadlineAt,
+            }),
+          );
+        const started = await client.query(
+          `UPDATE app.ai_delegations
+           SET status='running',child_run_id=$3,started_at=clock_timestamp()
+           WHERE org_id=$1 AND delegation_id=$2 AND status='queued'`,
+          [terminalRun.orgId, next.delegation_id, child.runId],
+        );
+        if (started.rowCount !== 1)
+          throw new Error('Subagent queued start failed');
+      }
+    }
+    const active = await client.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM app.ai_delegations
+       WHERE org_id=$1 AND parent_run_id=$2 AND status IN ('queued','running')`,
+      [terminalRun.orgId, delegation.parent_run_id],
+    );
+    if (
+      Number(active.rows[0]?.count ?? '0') === 0 &&
+      parent?.status === 'running'
+    )
+      await continuation.enqueueWithin(tx, delegation.parent_run_id);
+  };
+}

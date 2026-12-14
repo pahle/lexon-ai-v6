@@ -78,7 +78,7 @@ function effortBudget(effort: 'quick' | 'standard' | 'deep', parent: unknown) {
   });
 }
 
-async function resolveDocumentVersions(
+export async function resolveSubagentDocumentVersions(
   tx: TenantSession,
   documentIds: readonly string[] | undefined,
 ): Promise<readonly string[] | null> {
@@ -152,14 +152,19 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
         for (const operation of input.operations) {
           const args = DelegateSubagentToolInputSchema.parse(operation.args);
           const delegationId = randomUUID();
-          const versions = await resolveDocumentVersions(
+          const versions = await resolveSubagentDocumentVersions(
             input.tenant,
             args.documentIds,
           );
           const effort = effortBudget(args.effort, parent.resolvedConfig);
+          const deadlineAt = new Date(
+            Date.now() + effort.wallClockMs,
+          ).toISOString();
           const budgetSnapshot = {
             ...effort,
+            deadlineAt,
             documentIds: args.documentIds ?? [],
+            capabilities,
           };
           const refuse = async (reason: 'limit' | 'scope') => {
             await client.query(
@@ -234,9 +239,7 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
                 },
                 capabilityLimit: capabilities,
                 maxIterations: effort.maxIterations,
-                deadlineAt: new Date(
-                  Date.now() + effort.wallClockMs,
-                ).toISOString(),
+                deadlineAt,
               })
             : null;
           await client.query(

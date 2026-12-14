@@ -65,6 +65,11 @@ export interface StepCoordinatorCommit extends StepCommit {
   ) => Promise<void>;
 }
 
+export type RunTerminalHook = (
+  tx: TenantSession,
+  terminalRun: RunRecord,
+) => Promise<void>;
+
 export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claim: StepClaim }
   | { readonly kind: 'busy'; readonly retryAtMs: number }
@@ -76,6 +81,9 @@ class RetryFinalization extends Error {}
 
 export class StepCoordinator {
   private readonly audit = new AuditService();
+  /** Generic post-transition terminal extension point. Implementations are
+   * injected by composition; the coordinator has no feature-specific branch. */
+  terminalHook: RunTerminalHook | undefined;
   constructor(
     private readonly database: TenantDatabase,
     private readonly runs: AiRunRepository,
@@ -363,6 +371,11 @@ export class StepCoordinator {
                 if (!completedRun || completedRun.status !== 'completed')
                   throw new StaleCommit();
                 await commit.onCompleted(tx, completedRun);
+              }
+              if (terminal && this.terminalHook) {
+                const terminalRun = await this.runs.find(tx, claim.runId);
+                if (!terminalRun) throw new StaleCommit();
+                await this.terminalHook(tx, terminalRun);
               }
               if (terminal) {
                 const safeCode = budgetExceeded

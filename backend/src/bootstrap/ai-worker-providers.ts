@@ -17,10 +17,12 @@ import {
 import { CancelSignals, RunStreams } from '../infrastructure/queue/index.js';
 import { JobExecutor } from '../modules/platform/index.js';
 import {
+  RunContinuationService,
   RunRegistry,
   StepCoordinator,
   StepExecutor,
 } from '../modules/chat/index.js';
+import { createDelegateSubagentTerminalHook } from '../modules/subagents/index.js';
 import { RunAuthorizationService } from '../modules/identity-access/index.js';
 import {
   AttemptService,
@@ -236,6 +238,7 @@ export function aiWorkerProviders(
         RunStreams,
         CancelSignals,
         ChatTitleService,
+        RunService,
       ],
       useFactory: (
         db: TenantDatabase,
@@ -248,6 +251,7 @@ export function aiWorkerProviders(
         streams: RunStreams,
         cancelSignals: CancelSignals,
         chatTitles: ChatTitleService,
+        runService: RunService,
       ) => {
         const operations = new AiOperationRepository();
         const coordinator = new StepCoordinator(
@@ -259,6 +263,15 @@ export function aiWorkerProviders(
           new JobExecutor(db),
           undefined,
           operations,
+        );
+        const facts = new RunActorFactsRepository();
+        coordinator.terminalHook = createDelegateSubagentTerminalHook(
+          new RunContinuationService(),
+          {
+            startWithin: runService.startWithin.bind(runService),
+            facts,
+            authorization,
+          },
         );
         // F11 S5: the executor re-derives capabilities on every step, so the
         // feature gate must be wired here exactly as run.service wires it at

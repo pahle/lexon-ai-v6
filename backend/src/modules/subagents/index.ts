@@ -6,3 +6,4 @@ export {
   configureDelegateSubagentTool,
   createDelegateSubagentTool,
 } from './delegate-subagent-tool.js';
+export { createDelegateSubagentTerminalHook } from './subagent-terminal.js';

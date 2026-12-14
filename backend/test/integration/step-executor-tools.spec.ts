@@ -34,6 +34,7 @@ import {
   RunRegistry,
   StepCoordinator,
   StepExecutor,
+  RunContinuationService,
   type RunProfile,
   type ToolDefinition,
 } from '../../src/modules/chat/index.js';
@@ -46,6 +47,7 @@ import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import {
   configureDelegateSubagentTool,
   createDelegateSubagentTool,
+  createDelegateSubagentTerminalHook,
 } from '../../src/modules/subagents/index.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
@@ -894,17 +896,30 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
             },
           },
         ]),
+        doneScript,
       ],
       {
         tools: [createDelegateSubagentTool()],
         profile: parentProfile,
-        profiles: [parentProfile, CHAT_PROFILES.subagent],
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
       },
     );
-    configureDelegateSubagentTool({
+    const subagentStarter = {
       startWithin: (tx, actor, input) =>
         h.runService.startWithin(tx, actor, input),
-    });
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+      },
+    );
 
     await h.executor.execute(
       job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
@@ -982,6 +997,204 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
     ]);
     expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
     expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+
+    await h.executor.execute(
+      job(proof.child!.id, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    expect(
+      await ai.withTenant(0, (tx) => h.runs.find(tx, proof.child!.id)),
+    ).toMatchObject({ status: 'completed' });
+    const finished = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const delegation = await client.query<{
+        status: string;
+        step_count: number;
+        duration_ms: number | null;
+      }>(
+        `SELECT status,step_count,duration_ms FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      return delegation.rows[0];
+    });
+    expect(finished).toMatchObject({ status: 'completed', step_count: 1 });
+    expect(finished?.duration_ms).toEqual(expect.any(Number));
+    const completedOperations = await operationsFor(ai, h);
+    expect(completedOperations).toHaveLength(1);
+    expect(completedOperations[0]).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'completed',
+        title: 'Compare termination clauses',
+        effort: 'quick',
+      },
+    });
+    const result = completedOperations[0]!.result as {
+      brief: string;
+      status: string;
+    };
+    expect(result.brief).toMatch(/^BEGIN SUBAGENT BRIEF [0-9a-f-]{36}\n/);
+    expect(result.brief).toContain('Done');
+    expect(result.brief).toMatch(/\nEND SUBAGENT BRIEF [0-9a-f-]{36}$/);
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).not.toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).not.toBeNull();
+  } finally {
+    await ai.close();
+  }
+});
+
+test('six delegations run four at once and queued children start as running children finish', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const calls = Array.from({ length: 6 }, (_, index) => ({
+      toolName: 'delegate_subagent',
+      input: {
+        title: `Research item ${index + 1}`,
+        task: `Research item ${index + 1} and return a concise brief.`,
+        effort: 'quick',
+      },
+    }));
+    const h = await setup(
+      ai,
+      [
+        toolScript(calls),
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const delegationRows = async () =>
+      ai.withTenant(0, async (tx) => {
+        const { client } = requireSession(tx);
+        const rows = await client.query<{
+          status: string;
+          child_run_id: string | null;
+          title: string;
+        }>(
+          `SELECT status,child_run_id,title FROM app.ai_delegations
+           WHERE org_id=$1 AND parent_run_id=$2
+           ORDER BY created_at,delegation_id`,
+          [h.tenant.orgId, h.runId],
+        );
+        return rows.rows;
+      });
+    const initial = await delegationRows();
+    expect(initial.map((row) => row.status).sort()).toEqual([
+      'queued',
+      'queued',
+      'running',
+      'running',
+      'running',
+      'running',
+    ]);
+    expect(initial.filter((row) => row.child_run_id !== null)).toHaveLength(4);
+
+    const firstChild = initial.find(
+      (row) => row.child_run_id !== null,
+    )!.child_run_id!;
+    await h.executor.execute(
+      job(firstChild, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const afterFirst = await delegationRows();
+    expect(afterFirst.map((row) => row.status).sort()).toEqual([
+      'completed',
+      'queued',
+      'running',
+      'running',
+      'running',
+      'running',
+    ]);
+    expect(afterFirst.filter((row) => row.child_run_id !== null)).toHaveLength(
+      5,
+    );
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+
+    for (let iteration = 0; iteration < 6; iteration += 1) {
+      const running = (await delegationRows()).find(
+        (row) => row.status === 'running' && row.child_run_id !== null,
+      );
+      if (!running) break;
+      await h.executor.execute(
+        job(running.child_run_id!, h.tenant, 1, 1, 'run.start.v1'),
+        abort(),
+      );
+    }
+
+    const terminalRows = await delegationRows();
+    expect(terminalRows.map((row) => row.status)).toEqual([
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+    ]);
+    expect(terminalRows.every((row) => row.child_run_id !== null)).toBe(true);
+    expect(
+      (await operationsFor(ai, h)).map((operation) => operation.status),
+    ).toEqual([
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+    ]);
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).not.toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).not.toBeNull();
   } finally {
     await ai.close();
   }
