@@ -726,6 +726,48 @@ it('maps a second operation on the same run without mixing up toolCallIds', asyn
   );
 });
 
+it('maps a data-subagent stream event to a data part carrying only progress metadata', async () => {
+  const payload = {
+    v: 1,
+    delegationId: '77777777-7777-4777-8777-777777777777',
+    operationId,
+    childRunId: '88888888-8888-4888-8888-888888888888',
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick',
+    model: 'openai/gpt-6-luna',
+    status: 'running',
+    activity: 'Searching documents…',
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const chunks = await streamChunks([
+    {
+      version: 1,
+      runId,
+      type: 'run-start',
+      messageId: assistantId,
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-subagent',
+      id: payload.delegationId,
+      data: payload,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  const part = chunks.find((chunk) => chunk.type === 'data-subagent');
+  expect(part).toBeDefined();
+  expect(part && 'data' in part ? part.data : null).toMatchObject({
+    delegationId: payload.delegationId,
+    activity: 'Searching documents…',
+    stepCount: 2,
+  });
+  expect(JSON.stringify(part)).not.toContain('RAW CHILD TASK');
+  expect(JSON.stringify(part)).not.toContain('RAW BRIEF');
+});
+
 it('maps a data-web-search stream event to a data part carrying the activity payload', async () => {
   const payload = {
     operationId,

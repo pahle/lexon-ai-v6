@@ -1258,6 +1258,14 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             data: applied,
           }) as ChatUIMessage['parts'][number],
       ),
+      ...(message.subagentActivity ?? []).map(
+        (activity) =>
+          ({
+            type: 'data-subagent',
+            id: activity.delegationId,
+            data: activity,
+          }) as ChatUIMessage['parts'][number],
+      ),
       ...interleaveOpsWithText(message.text, [
         ...(message.searchActivity ?? []).map(
           (activity) =>
@@ -1633,11 +1641,20 @@ function toCanonicalAssistantMessage(
       data: applied,
     }),
   );
+  const subagentContent = (canonical.subagentActivity ?? []).map(
+    (activity) => ({
+      type: 'data' as const,
+      name: 'subagent',
+      id: activity.delegationId,
+      data: activity,
+    }),
+  );
   const otherContent = preservedContent.filter(
     (part) =>
       part.type !== 'tool-call' &&
       !(part.type === 'data' && part.name === 'citation') &&
-      !(part.type === 'data' && part.name === 'workflow-applied'),
+      !(part.type === 'data' && part.name === 'workflow-applied') &&
+      !(part.type === 'data' && part.name === 'subagent'),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1674,6 +1691,7 @@ function toCanonicalAssistantMessage(
           : []),
         ...citationContent,
         ...workflowAppliedContent,
+        ...subagentContent,
         ...interleaveOpsWithText<(typeof operationContent)[number]>(
           canonical.text,
           operationContent,
