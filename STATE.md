@@ -1,37 +1,36 @@
 ## Where we are
 
-**F10 + F20 + F17 + F18 + F11 ALL SHIPPED AND GREEN ON `main`! Both tracks are now free and deliberately standing down (both watchdogs stopped) awaiting the next slice briefs.**
+**F10 + F20 + F17 + F18 + F11 shipped on `main`. Next parallel wave KICKED OFF: Track A → F21 (Skills), Track B → F12 (Subagents). Both implementers active and both watchdogs running.**
 
-- `main` at `437c5f1c` (F11 merged, all 5 post-merge workflows green: Lexon `49109234896`, Supply chain `49109234670`, F6 list gate `49109234530`, Chat SSE load `49109234570`, F4 search benchmark `49109234646`).
+- `main` at `0e09166f` (PR #318 — F21 & F12 briefs merged on top of #315 clock-race fix `bdea635a` and #314 read-pill title fixtures `1e9d0ebd`).
 - Shipped slices on `main`:
   - **F10 Workflows & Quick Actions** (`0eac4a0c`, PR #256)
   - **F20 Production Operations** (`3de8a1b8` + acceptance `7f7e3a3c`)
   - **F17 Usage, quotas & audit** (`7c92ea62` + acceptance `d1108f38`)
-  - **F18 Retention, deletion & personal data export** (`70e5a92b` + acceptance `4f1ada61`)
-  - **F11 Web research** (`437c5f1c`, PR #281 — lens envelope 20,000, mk4 + complete-class 216 union-chrome baselines promoted)
-- **Track A (`tmux lexon`, SWE-2.1 Max):** F11 CLOSED 2026-12-14. Watchdog stopped deliberately; stand-down sent. Two post-merge follow-up PRs opened by implementer before stand-down:
-  - **PR #314** (`f11-read-title-fixtures`, head `1983f6c9`): MERGEABLE, fully green — ruled read-pill fixture fidelity update (4 `chat-web-page-read` baselines).
-  - **PR #315** (`f18-test-clock-race-fix`, head `bd421355`): 1-file fix for F18 `personal_export_jobs_check1` volatile `clock_timestamp()` microsecond race in `f18-organization-deletion-completion.spec.ts`. `unit-integration` passed; `compose-e2e (2/3)` rerun triggered (`49128591997`).
-  - Stale PR #283 (`f11-spec-plan`) still open — can be closed.
-  - Owner-only post-merge optional item: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
-- **Track B (`tmux lexon2`, SWE-2.1 Max):** F18 CLOSED 2026-12-14. Watchdog stopped deliberately; stand-down sent.
-- **Next slices (both tracks ready once briefs are written & merged):**
-  - **Track A → F21 Skills:** owner-approved concept (after F11, before F12); v1 = `SKILL.md` + text references only; zip import/export + file attachments v2. Research basis: Legora public product pages + open Agent Skills spec (`agentskills.io`). Distinguishing design: workflows = single-procedure invocation; skills = composable modular expertise, progressive disclosure, multi-skill per task, usable across chat/workflows/subagents/tabular/docx/word-add-in.
-  - **Track B → F12 Subagents:** unblocked now that F11 is merged on `main`.
-- Roadmap (owner-approved 4 waves + F21 insertion): W1 F11∥F20 ✓, W2 F12∥F17 (F17 ✓, F21 inserted after F11, F12 now unblocked), W3 F14∥F18 (F18 ✓), W4 F13∥F19.
-- Reviewer rules: checkpoint-only (STOP gates), never per-task; implementers ALWAYS on `--model swe-2-1-max` (Fusion caused a quota incident — never again); SWE-2.1 Max is free per owner.
-- Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both currently stopped while tracks are between slices; restart each watchdog when kicking off the next slice.
+  - **F18 Retention, deletion & personal data export** (`70e5a92b` + acceptance `4f1ada61` + #315 test clock-race fix `bdea635a`)
+  - **F11 Web research** (`437c5f1c`, PR #281 + #314 read-pill fixture fidelity `1e9d0ebd`; stale PR #283 closed)
+- **Track A (`tmux lexon`, SWE-2.1 Max):** **F21 Skills** KICKED OFF 2026-12-14 (worktree `/private/tmp/lexon-f21`, branch `f21-skills`, kickoff `/tmp/lexon-f21-start.md`).
+  - Owner decisions binding in brief: `SKILL.md` + text `references/` only (v1); Built-in + Organization + Personal scopes with F10 within-org sharing + Matter pinning (up to 8); automatic 3-tier progressive disclosure + explicit multi-skill composer selection (up to 4) + enable/disable toggles; 5 curated Indonesian legal built-in skills with `references/*.md`.
+  - Migration block: **`0125–0139`**. Prototype: **revision 28**.
+  - Status: implementing STOP (a) spec + plan.
+- **Track B (`tmux lexon2`, SWE-2.1 Max):** **F12 Subagents** KICKED OFF 2026-12-14 (worktree `/private/tmp/lexon-f12`, branch `f12-subagents`, kickoff `/tmp/lexon-f12-start.md`).
+  - Owner decisions binding in brief: `depth = 1`; max 6 delegations/answer, max 4 concurrent; read-only in v1 via strict capability intersection with parent; optional validated `documentIds` scoping; 3 effort presets (Quick/Standard/Deep) with final tool-less step for graceful partial brief; single-answer lifetime inheriting F18 retention/deletion (no 30-day continuation table in v1); live SSE `data-subagent` streaming + reload parity; 100% F17 usage metering + quota admission + parent cancellation propagation.
+  - Migration block: **`0140–0155`**. Prototype: **revision 29**.
+  - Status: implementing STOP (a) spec + plan.
+- Roadmap remaining after F21∥F12: W3 F14 (DOCX Editor), W4 F13 (Tabular Review) ∥ F19 (Word add-in). Deferred: F15 (Playbooks), F16 (MCP connectors).
+- Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
+- Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
 - Operational lessons banked:
-  - Always verify tmux paste delivery by grepping the pane for distinctive text.
-  - `lexon2` progress-summary-stop tendency: reinforce "progress summary is not a stopping point" at kickoff.
-  - Flake watchlist: F10 workflow-indicator test nondeterministic; `platform-console-api.spec.ts:220` provisioning timeout; F18 `clock_timestamp()` microsecond race (fixed in PR #315).
+  - Always verify tmux paste delivery by grepping the pane for distinctive text; keep pastes short (point to `/tmp/*-start.md`).
+  - `lexon2` progress-summary-stop tendency: reinforced in F12 kickoff.
+  - Real-eval 16,384 envelope discipline: both F21 and F12 must use F11's capability-conditional instruction/catalog assembly so inactive runs add zero tokens.
+  - Prettier format gate: always run `prettier --write` after scripted ledger appends.
 
 ## Next actions
 
-1. Merge follow-up PRs #314 (green) and #315 (once rerun green), and close stale PR #283.
-2. Write **F21 Skills** brief (research + owner scope questions if any → PR → merge → kickoff Track A + restart `lexon` watchdog).
-3. Write **F12 Subagents** brief (research + owner scope questions → PR → merge → kickoff Track B + restart `lexon2` watchdog).
+1. Adjudicate **STOP (a)** for **F21 (Skills)** (Track A) and **F12 (Subagents)** (Track B) when delivered.
+2. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
 ## Open questions for the owner
 
-None blocking yet; scope questions for F21 Skills and F12 Subagents will follow research.
+None blocking.
