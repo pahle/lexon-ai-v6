@@ -101,7 +101,7 @@ export function parseSkillMd(text: string): SkillMdParseResult {
         errors.push(`line ${i + 1}: indented content outside metadata block`);
         continue;
       }
-      const child = line.match(/^  ([A-Za-z0-9_.-]+):\s*(.+)$/);
+      const child = line.match(/^ {2}([A-Za-z0-9_.-]+):\s*(.+)$/);
       const childKey = child?.[1];
       const childRaw = child?.[2];
       if (!child || childKey === undefined || childRaw === undefined) {
