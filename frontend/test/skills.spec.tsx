@@ -240,3 +240,210 @@ it('Run in chat navigates with the encoded skill key', async () => {
   );
   await view.unmount();
 });
+
+const setControlValue = async (
+  el: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+) => {
+  await act(async () => {
+    const proto =
+      el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle();
+};
+
+it('owner can edit an existing reference through the canonical path without re-prefixing it', async () => {
+  const putReference = vi.fn(async () => detailOf(custom));
+  const client = api({
+    read: vi.fn(async () => detailOf(custom)),
+    putReference,
+  });
+  const view = await render(
+    tree(
+      <SkillDetailPage client={client} scope={scope} skillKey={custom.key} />,
+    ),
+  );
+  await settleUntil(() =>
+    view.container.textContent!.includes('references/notes.md'),
+  );
+  await act(async () => button(view.container, 'Edit reference')!.click());
+  await settle();
+  const textarea = document.body.querySelector(
+    '[data-skill-reference-editor] textarea',
+  ) as HTMLTextAreaElement;
+  expect(textarea.value).toContain('# Notes');
+  await setControlValue(textarea, '# Updated notes');
+  await act(async () =>
+    [...document.body.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Save reference')!
+      .click(),
+  );
+  await settleUntil(() => putReference.mock.calls.length === 1);
+  expect(putReference).toHaveBeenCalledWith(
+    custom.key,
+    expect.objectContaining({
+      path: 'references/notes.md',
+      content: '# Updated notes',
+    }),
+  );
+  await view.unmount();
+});
+
+it('owner can add and delete references with traversal-safe canonical paths', async () => {
+  const putReference = vi.fn(async () => detailOf(custom));
+  const deleteReference = vi.fn(async () => detailOf(custom));
+  const client = api({
+    read: vi.fn(async () => detailOf(custom)),
+    putReference,
+    deleteReference,
+  });
+  const view = await render(
+    tree(
+      <SkillDetailPage client={client} scope={scope} skillKey={custom.key} />,
+    ),
+  );
+  await settleUntil(() =>
+    view.container.textContent!.includes('references/notes.md'),
+  );
+  await act(async () => button(view.container, 'Add reference')!.click());
+  await settle();
+  const editor = document.body.querySelector('[data-skill-reference-editor]')!;
+  await setControlValue(
+    editor.querySelector('input') as HTMLInputElement,
+    'lease-checklist.md',
+  );
+  await setControlValue(
+    editor.querySelector('textarea') as HTMLTextAreaElement,
+    '# Checklist',
+  );
+  await act(async () =>
+    [...editor.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Save reference')!
+      .click(),
+  );
+  await settleUntil(() => putReference.mock.calls.length === 1);
+  expect(putReference).toHaveBeenCalledWith(
+    custom.key,
+    expect.objectContaining({
+      path: 'references/lease-checklist.md',
+      content: '# Checklist',
+    }),
+  );
+  await act(async () => button(view.container, 'Delete reference')!.click());
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="alertdialog"] button')]
+      .find((b) => b.textContent?.includes('Delete reference'))!
+      .click(),
+  );
+  await settleUntil(() => deleteReference.mock.calls.length === 1);
+  expect(deleteReference).toHaveBeenCalledWith(
+    custom.key,
+    'references/notes.md',
+  );
+  await view.unmount();
+});
+
+it('share dialog saves visibility and per-member role add/update/remove through the skills endpoints', async () => {
+  const member = {
+    userId: '00000000-0000-4000-8000-000000000777',
+    email: 'editor@example.com',
+    name: 'Editor Example',
+    role: 'member',
+  };
+  const update = vi.fn(async () => detailOf(custom));
+  const putShare = vi.fn(async () => detailOf(custom));
+  const deleteShare = vi.fn(async () => detailOf(custom));
+  const client = api({
+    read: vi.fn(async () => ({
+      ...detailOf(custom),
+      visibility: 'private' as const,
+    })),
+    update,
+    putShare,
+    deleteShare,
+    listShares: vi.fn(async () => ({
+      shares: [
+        {
+          userId: '00000000-0000-4000-8000-000000000888',
+          role: 'viewer' as const,
+        },
+      ],
+    })),
+  });
+  const searchMembers = vi.fn(async () => [member]);
+  const view = await render(
+    tree(
+      <SkillDetailPage
+        client={client}
+        scope={scope}
+        skillKey={custom.key}
+        searchMembers={searchMembers}
+      />,
+    ),
+  );
+  await settleUntil(() => view.container.querySelector('textarea') !== null);
+  await act(async () => button(view.container, 'Share')!.click());
+  await settleUntil(() =>
+    document.body.textContent!.includes('Share “lease-termination-firm”'),
+  );
+  const dialog = document.body.querySelector('[role="dialog"]')!;
+  await act(async () =>
+    [...dialog.querySelectorAll('[role="radio"]')]
+      .find((el) => el.textContent?.includes('Organization'))!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settleUntil(() => searchMembers.mock.calls.length > 0);
+  await setControlValue(
+    dialog.querySelector('input[aria-label="Add people"]') as HTMLInputElement,
+    'editor',
+  );
+  await settleUntil(() => dialog.textContent!.includes('editor@example.com'));
+  await act(async () =>
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Editor Example'))!
+      .click(),
+  );
+  await settle();
+  const role = dialog.querySelector(
+    'select[aria-label="Role for Editor Example"]',
+  ) as HTMLSelectElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLSelectElement.prototype,
+      'value',
+    )!.set!.call(role, 'editor');
+    role.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () =>
+    [...dialog.querySelectorAll('button')]
+      .find(
+        (b) =>
+          b.getAttribute('aria-label') ===
+          'Remove 00000000-0000-4000-8000-000000000888',
+      )
+      ?.click(),
+  );
+  await act(async () =>
+    [...dialog.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Save sharing')!
+      .click(),
+  );
+  await settleUntil(() => putShare.mock.calls.length === 1);
+  expect(update).toHaveBeenCalledWith(custom.key, {
+    visibility: 'organization',
+  });
+  expect(putShare).toHaveBeenCalledWith(custom.key, {
+    userId: member.userId,
+    role: 'editor',
+  });
+  expect(deleteShare).toHaveBeenCalledWith(
+    custom.key,
+    '00000000-0000-4000-8000-000000000888',
+  );
+  await view.unmount();
+});
