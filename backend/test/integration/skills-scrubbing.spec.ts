@@ -21,8 +21,6 @@ const password = 'Skills-scrub-42!';
 const CANARY = `K1CANARY-${randomUUID()}`;
 const REFCANARY = `K1REFCANARY-${randomUUID()}`;
 
-type Actor = { cookieHeaders: Headers; userId: string };
-
 test('skill canaries never reach audit metadata or error envelopes', async ({
   services,
 }) => {
