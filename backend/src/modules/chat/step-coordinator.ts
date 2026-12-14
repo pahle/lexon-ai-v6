@@ -642,6 +642,14 @@ export class StepCoordinator {
                   }))
                 )
                   throw new StaleCommit();
+                if (this.terminalHook) {
+                  const terminalRun = await this.runs.find(
+                    session,
+                    claim.runId,
+                  );
+                  if (!terminalRun) throw new StaleCommit();
+                  await this.terminalHook(session, terminalRun);
+                }
                 await appendRunFinishedAudit(
                   this.audit,
                   session,
@@ -718,6 +726,11 @@ export class StepCoordinator {
                 }))
               )
                 throw new StaleCommit();
+              if (this.terminalHook) {
+                const terminalRun = await this.runs.find(session, claim.runId);
+                if (!terminalRun) throw new StaleCommit();
+                await this.terminalHook(session, terminalRun);
+              }
               await appendRunFinishedAudit(
                 this.audit,
                 session,

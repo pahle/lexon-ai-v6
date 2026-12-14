@@ -14,6 +14,7 @@ export interface SubagentEvaluationCase {
   readonly delegationCount: 1 | 2;
   readonly scopedDocument: boolean;
   readonly missingDocumentRefusal: boolean;
+  readonly hostileWeb?: boolean;
   readonly degradationKind?: 'scope' | 'quota' | 'budget' | 'cancellation';
   readonly childBrief: string;
   readonly parentAnswer: string;
@@ -67,6 +68,7 @@ export function subagentScenarioOptions(
     delegationCount: testCase.delegationCount,
     scopedDocument: testCase.scopedDocument,
     missingDocumentRefusal: testCase.missingDocumentRefusal,
+    ...(testCase.hostileWeb ? { hostileWeb: true } : {}),
     ...(testCase.degradationKind
       ? { degradationKind: testCase.degradationKind }
       : {}),
