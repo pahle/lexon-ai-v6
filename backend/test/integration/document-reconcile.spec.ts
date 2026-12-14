@@ -63,6 +63,44 @@ async function seedBase(
   return pools;
 }
 
+test('migration 0146 rewind restores the pre-converting reconcile filter and replays forward', async ({
+  services,
+}) => {
+  const id = randomBytes(12).toString('hex');
+  const dbName = `lexon_test_${id}`;
+  const adminUrl = new URL(services.migratorUrl);
+  adminUrl.username = 'postgres';
+  adminUrl.pathname = '/postgres';
+  const adminConnection = adminUrl.toString();
+  const password = decodeURIComponent(adminUrl.password);
+  const migratorUrl = roleUrl(
+    adminConnection,
+    'lexon_migrator',
+    password,
+    dbName,
+  );
+  await cloneDatabase(adminConnection, services.dbName, dbName);
+  try {
+    await revertDocumentReconcileConverting0146ForUpgradeTest(migratorUrl);
+    const probe = await openBackendClient(migratorUrl);
+    try {
+      const definition = async () =>
+        (
+          await probe.query(
+            `SELECT pg_get_functiondef('ops.document_reconcile_stuck_versions(timestamptz)'::regprocedure) AS def`,
+          )
+        ).rows[0]?.def as string;
+      expect(await definition()).not.toContain("'converting'");
+      await migrateDatabase(migratorUrl);
+      expect(await definition()).toContain("'converting'");
+    } finally {
+      await probe.end();
+    }
+  } finally {
+    await dropDatabase(adminConnection, dbName);
+  }
+});
+
 test('reconcile categorizes orphans, missing objects, stuck versions, and tombstones', async ({
   services,
 }) => {
@@ -364,43 +402,5 @@ test('reconcile sweeps orphaned enrichment objects but retains pointed objects a
     await db.close();
     await storage.close();
     await pools.close();
-  }
-});
-
-test('migration 0146 rewind restores the pre-converting reconcile filter and replays forward', async ({
-  services,
-}) => {
-  const id = randomBytes(12).toString('hex');
-  const dbName = `lexon_test_${id}`;
-  const adminUrl = new URL(services.migratorUrl);
-  adminUrl.username = 'postgres';
-  adminUrl.pathname = '/postgres';
-  const adminConnection = adminUrl.toString();
-  const password = decodeURIComponent(adminUrl.password);
-  const migratorUrl = roleUrl(
-    adminConnection,
-    'lexon_migrator',
-    password,
-    dbName,
-  );
-  await cloneDatabase(adminConnection, services.dbName, dbName);
-  try {
-    await revertDocumentReconcileConverting0146ForUpgradeTest(migratorUrl);
-    const probe = await openBackendClient(migratorUrl);
-    try {
-      const definition = async () =>
-        (
-          await probe.query(
-            `SELECT pg_get_functiondef('ops.document_reconcile_stuck_versions(timestamptz)'::regprocedure) AS def`,
-          )
-        ).rows[0]?.def as string;
-      expect(await definition()).not.toContain("'converting'");
-      await migrateDatabase(migratorUrl);
-      expect(await definition()).toContain("'converting'");
-    } finally {
-      await probe.end();
-    }
-  } finally {
-    await dropDatabase(adminConnection, dbName);
   }
 });
