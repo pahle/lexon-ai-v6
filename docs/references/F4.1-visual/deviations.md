@@ -100,6 +100,10 @@ owner must adjudicate with the Linux capture packet; none is pre-approved here:
    r28 draws the workflow chip before the skill chips plus a “2 / 4 skills”
    hint; production renders attachment chips without that numeric hint and
    currently places skill chips before the workflow chip.
+5. **Catalog row affordances use production data-view conventions.** The
+   implementation's Files cell is numeric where r28 writes “1 reference” /
+   “2 references”, and the open row menu leads with “Run in chat” where the
+   r28 menu draws Open, Duplicate, Delete.
 
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
