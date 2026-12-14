@@ -6,8 +6,12 @@ import {
   requireSession,
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
-import { CHAT_PROFILES, SKILLS_CONTEXT_ID } from '../chat/chat-profiles.js';
-import type { ContextPiece, ContextProvider } from '../chat/run-contracts.js';
+import {
+  CHAT_PROFILES,
+  SKILLS_CONTEXT_ID,
+  type ContextPiece,
+  type ContextProvider,
+} from '../chat/index.js';
 
 /** F21 spec S5: Tier-1 progressive disclosure. One bounded catalog piece
  * lists enabled, accessible skills (pinned first) so the model can choose

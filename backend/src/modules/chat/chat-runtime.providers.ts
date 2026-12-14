@@ -21,11 +21,11 @@ import { ChatHistoryContextProvider } from './chat-history-context.js';
 import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
-import { SkillsContextProvider } from '../skills/skills-context.js';
+import { SkillsContextProvider } from '../skills/index.js';
 import {
   composeFeatureAvailability,
   createSkillsAvailability,
-} from '../skills/skills-availability.js';
+} from '../skills/index.js';
 import {
   MemoryMatterContextProvider,
   MemoryPersonalContextProvider,

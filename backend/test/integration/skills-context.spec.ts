@@ -3,7 +3,6 @@
 // project-context.spec.ts. The decisive assertions are the envelope gates:
 // zero emission when skills.read was not effective at run start (the eval
 // harness disable path) and zero emission when nothing is enabled.
-import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { BUILTIN_SKILLS } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';

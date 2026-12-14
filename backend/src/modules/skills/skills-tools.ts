@@ -224,7 +224,7 @@ export function createReadSkillReferenceTool(
       const builtin = BUILTIN_SKILLS.find(
         (skill) => skill.slug === parsed.name,
       );
-      let content: string | null = null;
+      let content: string | null;
       if (builtin) {
         content =
           builtin.references.find((reference) => reference.path === parsed.path)
