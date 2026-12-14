@@ -10,7 +10,7 @@ outside this gate.
 | ------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | STOP (a) spec+plan             | APPROVED before implementation | `docs/superpowers/specs/2026-12-14-f12-subagents-design.md`; `docs/superpowers/plans/2026-12-14-f12-subagents.md` |
 | STOP (b) prototype r29         | APPROVED before product UI     | prototype lane outside this backend ledger                                                                        |
-| STOP (c) backend+evals         | pending exact-head CI          | evidence below; PR #330                                                                                           |
+| STOP (c) backend+evals         | ready for reviewer approval    | PR #330 merged as `4b956963`; exact-head integration CI green                                                     |
 | STOP (d) visual capture sheets | pending                        | —                                                                                                                 |
 | STOP (e) final matrix          | pending                        | —                                                                                                                 |
 
@@ -54,6 +54,14 @@ inactive-subagent instruction variants byte-for-byte against frozen pre-F12 v7
 fixtures (`backend/test/unit/fixtures/chat-instructions-v7-*.txt`).
 
 Cancellation is now inside the deterministic eval scores. The live child-signal race was traced to transaction-local cancellation decisions whose child signal had no post-commit publication path. `RunTerminalEffects.deferCancelSignal` now carries those signals across parent cancellation/failure terminal hooks, and the cancellation eval row passes against the rebuilt backend artifact.
+
+## STOP (c) integration CI record
+
+- PR #330 final exact head: `0987f2b0c0d905f4485f05fad991e33fc65c12e4` (`0987f2b0`).
+- Final pre-merge PR checks were green for `unit-integration`, all three `compose-e2e` shards, `merge-e2e`, `changes`, `osv-scanner`, and `sbom`.
+- PR #330 merged into `f12-subagents` as merge commit `4b9569635c681e38938b7b094dfe57cc85d7d9fb` at 2026-12-14T15:32:50Z.
+- Exact integration head `4b956963` then passed every branch workflow: `Lexon`, `Chat SSE load`, `F4 search benchmark`, `F6 list gate`, and `Supply chain`.
+- CI triage found a real F12 shutdown defect rather than a flake: `SubagentWebBudgets` opened a Valkey connection outside Nest ownership. It kept failed API boots and graceful API restarts alive, explaining the repeated `http.spec` startup failure, Valkey policy-smoke rejection timeout, and API-restart SSE recovery timeout. Commit `0987f2b0` registers and closes the client through runtime lifecycle; the focused startup test passed locally before push and exact-head CI then went green without retries.
 
 ## Exact verification transcript
 
