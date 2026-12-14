@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { composeInstructionsForCapabilities } from './chat-instructions.js';
 import {
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
@@ -2297,7 +2298,7 @@ export class StepExecutor {
           snapshot.profileSnapshot,
         ) as unknown as RunProfile;
         validateSnapshot(profile, run.modelId);
-        const resolvedProfile = {
+        const resolvedProfileBase = {
           ...profile,
           tokenBudget: run.inputBudgetTokens + run.outputBudgetTokens,
           maxOutputTokens: run.outputBudgetTokens,
@@ -2339,6 +2340,13 @@ export class StepExecutor {
             ));
           if (available) effectiveCapabilities.push(capability);
         }
+        const composedInstructions = composeInstructionsForCapabilities(
+          profile.instructions,
+          effectiveCapabilities,
+        );
+        const resolvedProfile = composedInstructions
+          ? { ...resolvedProfileBase, instructions: composedInstructions }
+          : resolvedProfileBase;
         const decision = await this.options.authorization.authorize(
           tx,
           facts,
