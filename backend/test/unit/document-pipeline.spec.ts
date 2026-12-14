@@ -93,6 +93,8 @@ function harness(
     mediaType?: string;
     plaintext?: Uint8Array;
     convertedPdfObjectId?: string | null;
+    heartbeatIntervalMs?: number;
+    scanHold?: () => Promise<void>;
     imageConverter?: {
       convertImageToPdf(input: {
         mediaType: string;
@@ -124,6 +126,7 @@ function harness(
       state.scannedStreams += 1;
       if (scanBehavior === 'unavailable') throw new ClamdUnavailableError();
       for await (const chunk of stream) void chunk;
+      await options.scanHold?.();
       return scanBehavior === 'infected' ? 'infected' : 'clean';
     },
   };
@@ -162,6 +165,10 @@ function harness(
           reason: String(values?.[4]),
         });
         return { rows: [{ r: { failed: true } }] };
+      }
+      if (sql.includes('document_processing_heartbeat')) {
+        state.outcomes.push({ action: 'heartbeat' });
+        return { rows: [{ r: { extended: true } }] };
       }
       if (sql.includes('document_processing_release')) {
         state.outcomes.push({ action: 'release' });
@@ -233,6 +240,8 @@ function harness(
     scanPort,
     keys,
   };
+  if (options.heartbeatIntervalMs !== undefined)
+    processorDeps.heartbeatIntervalMs = options.heartbeatIntervalMs;
   if (options.imageConverter)
     processorDeps.imageConverter = {
       convertImageToPdf: async (input: {
@@ -275,6 +284,33 @@ describe('DocumentProcessor orchestration', () => {
     // Activation must never happen for infected bytes.
     expect(state.activeWritten).toHaveLength(0);
     expect(state.quarantineDeleted).toHaveLength(0);
+  });
+
+  it('renews the processing claim while a long scan is still running', async () => {
+    let allowScan!: () => void;
+    const scanGate = new Promise<void>((resolve) => {
+      allowScan = resolve;
+    });
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      heartbeatIntervalMs: 5,
+      scanHold: () => scanGate,
+    });
+    const execution = processor.execute(envelope(VER));
+    try {
+      for (
+        let waited = 0;
+        waited < 100 &&
+        !state.outcomes.some((outcome) => outcome.action === 'heartbeat');
+        waited += 1
+      )
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      expect(
+        state.outcomes.some((outcome) => outcome.action === 'heartbeat'),
+      ).toBe(true);
+    } finally {
+      allowScan();
+    }
+    await expect(execution).resolves.toBe('complete');
   });
 
   it('scan-unavailable throws inside the attempt bound for BullMQ retry after releasing the claim', async () => {

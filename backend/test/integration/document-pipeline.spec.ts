@@ -322,6 +322,77 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
   }
 });
 
+test('a long-running execution renews its processing lease', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  try {
+    let renewed = false;
+    const processor = new DocumentProcessor({
+      database: db,
+      storage,
+      encrypted: new EncryptedObjectStorage(storage),
+      heartbeatIntervalMs: 25,
+      scanPort: {
+        probe: async () => 'up',
+        scan: async (stream) => {
+          for await (const chunk of stream) void chunk;
+          let baseline: number | null = null;
+          for (let attempt = 0; attempt < 40 && !renewed; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            const row = await pools.migrator.query(
+              'SELECT processing_claimed_at FROM app.document_versions WHERE org_id=$1 AND id=$2',
+              [ORG, seeded.versionId],
+            );
+            const claimedAt = row.rows[0]?.processing_claimed_at;
+            if (!(claimedAt instanceof Date)) continue;
+            const at = claimedAt.getTime();
+            if (baseline === null) baseline = at;
+            else if (at > baseline) renewed = true;
+          }
+          if (!renewed) throw new Error('processing lease was not renewed');
+          return 'clean' as const;
+        },
+      },
+      keys: createOrganizationKeyProvider({
+        activeKekKid: 'test-kek',
+        resolveKek: () => new Uint8Array(32).fill(7),
+      }),
+    });
+    const pdfBytes = minimalPdf();
+    const seeded = await seedVersion(pools, {
+      bytes: pdfBytes,
+      mediaType: 'application/pdf',
+    });
+    await storage.put(seeded.quarantineKey, pdfBytes);
+
+    const result = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId: ORG, userId: USER },
+      payload: { documentVersionId: seeded.versionId },
+    });
+    expect(result).toBe('complete');
+    expect(renewed).toBe(true);
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});
+
 test('a graceful scan-unavailable retry can reclaim immediately and finish', async ({
   services,
 }) => {
