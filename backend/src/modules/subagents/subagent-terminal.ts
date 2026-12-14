@@ -98,7 +98,9 @@ async function publishTerminalSubagentFrame(
   tx: TenantSession,
   orchestration: SubagentTerminalOrchestration,
   input: {
-    childRun: RunRecord;
+    orgId: string;
+    childRunId?: string;
+    model?: string;
     parentRunId: string;
     delegationId: string;
     operationId: string;
@@ -132,14 +134,14 @@ async function publishTerminalSubagentFrame(
          ORDER BY s.sequence DESC LIMIT 1
        ) step ON true
        WHERE parent.org_id=$1 AND parent.id=$2`,
-      [input.childRun.orgId, input.parentRunId],
+      [input.orgId, input.parentRunId],
     );
     const parent = lineage.rows[0];
     if (!parent) return;
     await orchestration.streams.publishCommitted(
       {
         runId: input.parentRunId,
-        orgId: input.childRun.orgId,
+        orgId: input.orgId,
         userId: parent.initiating_user_id,
         stepId: parent.step_id,
         sequence: parent.sequence,
@@ -158,11 +160,11 @@ async function publishTerminalSubagentFrame(
             v: 1,
             delegationId: input.delegationId,
             operationId: input.operationId,
-            childRunId: input.childRun.id,
+            ...(input.childRunId ? { childRunId: input.childRunId } : {}),
             parentRunId: input.parentRunId,
             title: input.title,
             effort: input.effort,
-            model: input.childRun.modelId,
+            ...(input.model ? { model: input.model } : {}),
             status: input.status,
             activity: terminalActivity(input.status),
             stepCount: input.stepCount,
@@ -250,6 +252,16 @@ export function createDelegateSubagentTerminalHook(
         );
         if (updated.rowCount !== 1)
           throw new Error('Subagent queued cancellation failed');
+        await publishTerminalSubagentFrame(tx, orchestration, {
+          orgId: terminalRun.orgId,
+          parentRunId: terminalRun.id,
+          delegationId: row.delegation_id,
+          operationId: row.parent_operation_id,
+          title: row.title,
+          effort: row.effort as 'quick' | 'standard' | 'deep',
+          status: 'cancelled',
+          stepCount: 0,
+        });
       }
       await persistMessageSubagentActivity(tx, terminalRun);
       return;
@@ -363,7 +375,9 @@ export function createDelegateSubagentTerminalHook(
       },
     });
     await publishTerminalSubagentFrame(tx, orchestration, {
-      childRun: terminalRun,
+      orgId: terminalRun.orgId,
+      childRunId: terminalRun.id,
+      model: terminalRun.modelId,
       parentRunId: delegation.parent_run_id,
       delegationId: delegation.delegation_id,
       operationId: delegation.parent_operation_id,

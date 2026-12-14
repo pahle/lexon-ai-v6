@@ -1709,6 +1709,7 @@ test('cancelling a parent cascades to its active child and reconciles the delega
 }) => {
   const ai = await createAiFixture(services);
   try {
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
     const parentProfile: RunProfile = {
       ...f5Profile,
       capabilities: [
@@ -1740,6 +1741,7 @@ test('cancelling a parent cascades to its active child and reconciles the delega
           parentProfile,
           { ...CHAT_PROFILES.subagent, contextBudgets: {} },
         ],
+        streamCapture: streamEvents,
       },
     );
     const subagentStarter: SubagentRunStarter = {
@@ -1764,6 +1766,16 @@ test('cancelling a parent cascades to its active child and reconciles the delega
             },
             input,
           ),
+        database: ai.database,
+        streams: {
+          publishCommitted: async (
+            _claim: unknown,
+            events: readonly import('@lexon/contracts').RunStreamEvent[],
+          ) => {
+            streamEvents.push(...events);
+            return 'written' as const;
+          },
+        } as never,
       },
     );
     h.coordinator.terminalHook = terminalHook;
@@ -1848,6 +1860,14 @@ test('cancelling a parent cascades to its active child and reconciles the delega
         (row) => row.status === 'failed' && row.result?.status === 'cancelled',
       ),
     ).toBe(true);
+    const cancellationFrames = streamEvents.filter(
+      (event): event is Extract<typeof event, { type: 'data-subagent' }> =>
+        event.type === 'data-subagent' && event.data.status === 'cancelled',
+    );
+    expect(cancellationFrames).toHaveLength(5);
+    expect(
+      cancellationFrames.filter((event) => event.data.childRunId === undefined),
+    ).toHaveLength(1);
   } finally {
     await ai.close();
   }
