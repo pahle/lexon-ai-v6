@@ -42,6 +42,12 @@ import {
   WorkflowsController,
   workflowsApiProviders,
 } from '../../modules/workflows/index.js';
+import {
+  SkillPinsController,
+  SkillSharesController,
+  SkillsController,
+  skillsApiProviders,
+} from '../../modules/skills/index.js';
 import { AuditExportService } from '../../modules/audit/audit-export.service.js';
 import { AuditReadService } from '../../modules/audit/audit-read.service.js';
 import {
@@ -146,6 +152,7 @@ export class ApiRootModule {
                   ),
               },
               ...workflowsApiProviders(),
+              ...skillsApiProviders(),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],
@@ -324,6 +331,9 @@ export class ApiRootModule {
               FeatureSettingsController,
               MatterMemoryController,
               WorkflowsController,
+              SkillsController,
+              SkillPinsController,
+              SkillSharesController,
               WorkflowSharesController,
               QuickActionsController,
               ChatSharesController,

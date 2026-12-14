@@ -848,6 +848,13 @@
       "when": 1793808000128,
       "tag": "0128_matter_pinned_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1793808000129,
+      "tag": "0129_skill_audit",
+      "breakpoints": true
     }
   ]
 }
