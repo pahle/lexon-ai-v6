@@ -1167,6 +1167,167 @@ test('a quota-refused child is typed per delegation without rolling back admitte
   }
 });
 
+test('a scoped delegated child searches only its validated document set end to end', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
+  try {
+    const tenant = ai.tenants[0]!;
+    const seedDocument = async (displayName: string, text: string) => {
+      const documentId = randomUUID();
+      const versionId = randomUUID();
+      {
+        const client = pools.migrator;
+        await client.query(
+          `INSERT INTO app.documents
+             (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+              uploaded_by_user_id,display_name,version_count)
+           VALUES ($1,$2,NULL,'personal','files',$3,$3,$4,1)`,
+          [tenant.orgId, documentId, tenant.userId, displayName],
+        );
+        await client.query(
+          `INSERT INTO app.document_versions
+             (org_id,id,document_id,version_number,original_file_name,media_type,
+              size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+           VALUES ($1,$2,$3,1,$4,'application/pdf',1024,
+             decode(repeat('cd',32),'hex'),$5,'ready',$6,'ind','not_needed')`,
+          [
+            tenant.orgId,
+            versionId,
+            documentId,
+            displayName,
+            `active/${versionId}`,
+            tenant.userId,
+          ],
+        );
+        await client.query(
+          `INSERT INTO app.document_chunks
+             (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+           VALUES ($1,$2,0,$3,'lexon_indonesian',
+             to_tsvector('app.lexon_indonesian'::regconfig,$3),'{}'::jsonb,1,false)`,
+          [tenant.orgId, versionId, text],
+        );
+      }
+      return { documentId, versionId };
+    };
+    const scoped = await seedDocument(
+      'scoped.pdf',
+      'zqxsharedterm scoped clause alpha',
+    );
+    await seedDocument('outside.pdf', 'zqxsharedterm outside clause omega');
+
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const searchDocuments = productionTools.find(
+      (tool) => tool.id === 'search_documents',
+    )!;
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Scoped document research',
+              task: 'Search the scoped document set and report what is present.',
+              effort: 'quick',
+              documentIds: [scoped.documentId],
+            },
+          },
+        ]),
+        toolScript([
+          {
+            toolName: 'search_documents',
+            input: { query: 'zqxsharedterm' },
+          },
+        ]),
+        doneScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool(), searchDocuments],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+      },
+    );
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const delegation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0];
+    });
+    expect(delegation?.child_run_id).toEqual(expect.any(String));
+    const childRunId = delegation!.child_run_id;
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await h.executor.execute(
+      job(childRunId, h.tenant, 2, 2, 'run.advance.v1'),
+      abort(),
+    );
+
+    const searchOperation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        status: string;
+        result: {
+          status?: string;
+          matches?: { documentId: string }[];
+          coverage?: { total?: number };
+        } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='search_documents'`,
+        [h.tenant.orgId, childRunId],
+      );
+      return rows.rows[0];
+    });
+    expect(searchOperation).toMatchObject({ status: 'succeeded' });
+    expect(searchOperation?.result?.status).toBe('ok');
+    expect(searchOperation?.result?.matches).toHaveLength(1);
+    expect(searchOperation?.result?.matches?.[0]?.documentId).toBe(
+      scoped.documentId,
+    );
+    expect(searchOperation?.result?.coverage?.total).toBe(1);
+  } finally {
+    await ai.close();
+  }
+});
+
 test('six delegations run four at once and queued children start as running children finish', async ({
   services,
 }) => {
