@@ -869,6 +869,13 @@
       "when": 1793808000131,
       "tag": "0131_skill_deletion_lane",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1793808001131,
+      "tag": "0132_account_deletion_skills",
+      "breakpoints": true
     }
   ]
 }
