@@ -60,6 +60,7 @@ import {
   type ComposerSkillSelection,
 } from '@/components/chat/composer-skill';
 import { createWorkflowsClient } from '@/lib/workflows-api';
+import { createSkillsClient } from '@/lib/skills-api';
 
 export { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
 
@@ -73,6 +74,7 @@ type ChatViewProps = {
   readonly onNavigate?: (path: string) => void;
   /** Workflow to attach on a fresh chat (the /chat/new?workflowId= boot). */
   readonly bootWorkflowId?: string;
+  readonly bootSkillKey?: string;
 };
 
 type PendingCreateIdentity = {
@@ -139,6 +141,7 @@ function ChatViewSession({
   userId,
   onNavigate,
   bootWorkflowId,
+  bootSkillKey,
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -215,6 +218,29 @@ function ChatViewSession({
       })
       .catch(() => undefined);
   }, [bootWorkflowId, chatId]);
+
+  // Boot path from a skill detail page: validate and attach one explicit chip.
+  const bootedSkillRef = useRef(false);
+  useEffect(() => {
+    if (!bootSkillKey || bootedSkillRef.current || chatId) return;
+    bootedSkillRef.current = true;
+    const skills = createSkillsClient({ baseUrl: '/api' });
+    void skills
+      .read(bootSkillKey)
+      .then((skill) => {
+        if (!skill.enabled) return;
+        setSelectedSkills((current) =>
+          current.some((item) => item.key === skill.key)
+            ? current
+            : [
+                ...current,
+                { key: skill.key, name: skill.name, scope: skill.scope },
+              ],
+        );
+      })
+      .catch(() => undefined);
+  }, [bootSkillKey, chatId]);
+
   const refreshActiveTree = useCallback(
     (signal: AbortSignal, ifNoneMatch: string | undefined) => {
       if (!chatId) throw new Error('This conversation is not available.');
