@@ -82,6 +82,8 @@ export function parseSkillsDataset(rawValue: unknown): SkillsEvaluationDataset {
         typeof skill.body !== 'string'
       )
         fail(`${id}.skills[${skillIndex}] needs description and body`);
+      if (skill.visibility !== 'private' && skill.visibility !== 'organization')
+        fail(`${id}.skills[${skillIndex}].visibility is invalid`);
       if (!Array.isArray(skill.references))
         fail(`${id}.skills[${skillIndex}].references must be an array`);
       for (const reference of skill.references as Record<string, unknown>[])

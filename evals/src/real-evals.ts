@@ -26,6 +26,11 @@ export interface RealEvaluationOptions {
   // families stay at exactly 16,384 forever. Sized at the measured floor
   // 17,431 + minimal margin; never round higher.
   readonly webresearchMaxEstimatedInputTokens?: number;
+  // Skills scenarios measure the production skills surface, which physically
+  // includes progressive skill bodies/references once loaded. This ceiling is
+  // scenario-scoped exactly like webresearch; capability-less families remain
+  // pinned to the base 16,384 invariant.
+  readonly skillsMaxEstimatedInputTokens?: number;
   readonly priceCeiling: {
     readonly inputPerMillion: string;
     readonly outputPerMillion: string;
@@ -63,6 +68,9 @@ const DEFAULT_OPTIONS: Omit<
   maxOutputTokens: 512,
   maxEstimatedInputTokens: 16384,
   webresearchMaxEstimatedInputTokens: 20000,
+  // Measured full-run floor: 20,607 (progressive disclosure, reference-read
+  // iteration); +93 tokens operational margin. Never round higher.
+  skillsMaxEstimatedInputTokens: 20700,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,
 };
@@ -194,6 +202,7 @@ export async function runRealEvaluations(
     configured.maxOutputTokens > 512 ||
     configured.maxEstimatedInputTokens > 16384 ||
     (configured.webresearchMaxEstimatedInputTokens ?? 20000) > 20000 ||
+    (configured.skillsMaxEstimatedInputTokens ?? 20700) > 20700 ||
     configured.timeoutMs > 300000 ||
     parseUsd(configured.priceCeiling.inputPerMillion) > parseUsd('0.25') ||
     parseUsd(configured.priceCeiling.outputPerMillion) > parseUsd('1.00')
@@ -299,6 +308,9 @@ export async function runRealEvaluations(
   const webresearchPolicy = makePolicy(
     configured.webresearchMaxEstimatedInputTokens ?? 20000,
   );
+  const skillsPolicy = makePolicy(
+    configured.skillsMaxEstimatedInputTokens ?? 20700,
+  );
 
   try {
     const services =
@@ -319,7 +331,11 @@ export async function runRealEvaluations(
           prompt: Number(configured.priceCeiling.inputPerMillion),
           completion: Number(configured.priceCeiling.outputPerMillion),
         },
-        requestPolicy: webresearchScenario ? webresearchPolicy : policy,
+        requestPolicy: webresearchScenario
+          ? webresearchPolicy
+          : skillsScenario
+            ? skillsPolicy
+            : policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
         ...(webresearchScenario
           ? { webresearchScenarios: [webresearchScenario] }
