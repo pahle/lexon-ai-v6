@@ -82,126 +82,128 @@ export function MatterPinnedSkillsCard({
     }
   };
   return (
-    <DataTableCard title="Pinned skills" data-sk-pins>
-      <div className="flex flex-col gap-3 px-4 pt-3 pb-4 md:px-5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-muted-foreground text-[13px] leading-[1.5]">
-            Pinned skills appear first in chat for this matter. Lexon still
-            loads a skill only when it is relevant or explicitly attached.
-          </p>
-          <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">
-            {count} / 8
-          </span>
-        </div>
-        {pins.isError || details.isError ? (
-          <p role="alert" className="text-destructive text-sm">
-            Pinned skills could not be loaded.
-          </p>
-        ) : null}
-        <ul className="divide-border divide-y">
-          {(details.data ?? []).map((skill) => (
-            <li key={skill.key} className="flex items-center gap-2.5 py-2">
-              <SparklesIcon
-                aria-hidden="true"
-                className="text-muted-foreground size-4 shrink-0"
-              />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">
-                  {skill.name}
-                </span>
-                <span className="text-muted-foreground truncate text-xs">
-                  <SkillScopeBadge
-                    scope={skill.scope}
-                    className="mr-1 inline-flex"
-                  />
-                  Pinned for this matter
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  router.push(`/skills/${encodeURIComponent(skill.key)}`)
-                }
-              >
-                Open
-              </Button>
-              {canWrite ? (
-                <button
-                  type="button"
-                  aria-label={`Unpin ${skill.name}`}
-                  onClick={() => void unpin(skill.key)}
-                  className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex size-7 items-center justify-center rounded-full focus-visible:outline-2"
-                >
-                  <XIcon aria-hidden="true" className="size-4" />
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {canWrite ? (
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Input
-                  aria-label="Pin a skill"
-                  value={query}
-                  disabled={count >= 8}
-                  placeholder={
-                    count >= 8
-                      ? 'Pin limit reached'
-                      : 'Pin an accessible skill…'
-                  }
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setSelected(null);
-                  }}
-                />
-                {query.trim() && candidates.length > 0 ? (
-                  <div className="bg-popover border-border absolute bottom-full z-30 mb-1 max-h-44 w-full overflow-auto rounded-lg border p-1 shadow-lg">
-                    {candidates.slice(0, 6).map((skill) => (
-                      <button
-                        key={skill.key}
-                        type="button"
-                        data-pin-option
-                        onClick={() => {
-                          setSelected(skill);
-                          setQuery(skill.name);
-                        }}
-                        className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
-                      >
-                        <span className="min-w-0 flex-1 truncate">
-                          {skill.name}
-                        </span>
-                        <SkillScopeBadge scope={skill.scope} />
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!selected || count >= 8}
-                onClick={() => void pin()}
-              >
-                Pin skill
-              </Button>
-            </div>
-            {count >= 8 ? (
-              <p className="text-muted-foreground text-xs">
-                Unpin a skill before adding another.
-              </p>
-            ) : null}
+    <div data-sk-pins>
+      <DataTableCard title="Pinned skills">
+        <div className="flex flex-col gap-3 px-4 pt-3 pb-4 md:px-5">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-muted-foreground text-[13px] leading-[1.5]">
+              Pinned skills appear first in chat for this matter. Lexon still
+              loads a skill only when it is relevant or explicitly attached.
+            </p>
+            <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs whitespace-nowrap">
+              {count} / 8
+            </span>
           </div>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-destructive text-sm">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </DataTableCard>
+          {pins.isError || details.isError ? (
+            <p role="alert" className="text-destructive text-sm">
+              Pinned skills could not be loaded.
+            </p>
+          ) : null}
+          <ul className="divide-border divide-y">
+            {(details.data ?? []).map((skill) => (
+              <li key={skill.key} className="flex items-center gap-2.5 py-2">
+                <SparklesIcon
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 shrink-0"
+                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">
+                    {skill.name}
+                  </span>
+                  <span className="text-muted-foreground truncate text-xs">
+                    <SkillScopeBadge
+                      scope={skill.scope}
+                      className="mr-1 inline-flex"
+                    />
+                    Pinned for this matter
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    router.push(`/skills/${encodeURIComponent(skill.key)}`)
+                  }
+                >
+                  Open
+                </Button>
+                {canWrite ? (
+                  <button
+                    type="button"
+                    aria-label={`Unpin ${skill.name}`}
+                    onClick={() => void unpin(skill.key)}
+                    className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex size-7 items-center justify-center rounded-full focus-visible:outline-2"
+                  >
+                    <XIcon aria-hidden="true" className="size-4" />
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {canWrite ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Input
+                    aria-label="Pin a skill"
+                    value={query}
+                    disabled={count >= 8}
+                    placeholder={
+                      count >= 8
+                        ? 'Pin limit reached'
+                        : 'Pin an accessible skill…'
+                    }
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      setSelected(null);
+                    }}
+                  />
+                  {query.trim() && candidates.length > 0 ? (
+                    <div className="bg-popover border-border absolute bottom-full z-30 mb-1 max-h-44 w-full overflow-auto rounded-lg border p-1 shadow-lg">
+                      {candidates.slice(0, 6).map((skill) => (
+                        <button
+                          key={skill.key}
+                          type="button"
+                          data-pin-option
+                          onClick={() => {
+                            setSelected(skill);
+                            setQuery(skill.name);
+                          }}
+                          className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                        >
+                          <span className="min-w-0 flex-1 truncate">
+                            {skill.name}
+                          </span>
+                          <SkillScopeBadge scope={skill.scope} />
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!selected || count >= 8}
+                  onClick={() => void pin()}
+                >
+                  Pin skill
+                </Button>
+              </div>
+              {count >= 8 ? (
+                <p className="text-muted-foreground text-xs">
+                  Unpin a skill before adding another.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </DataTableCard>
+    </div>
   );
 }

@@ -134,6 +134,7 @@ it('renders approved pinned-skills copy, count, names and scopes, and unpins a r
     (node) => node.textContent?.includes('Pinned skills'),
   );
   expect(heading?.textContent).toBe('Pinned skills');
+  expect(view.container.querySelector('[data-sk-pins]')).not.toBeNull();
   expect(view.container.textContent).toContain(
     'Pinned skills appear first in chat for this matter.',
   );
