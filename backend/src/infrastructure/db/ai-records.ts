@@ -39,6 +39,9 @@ export interface RunRecord {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly completedAt: Date | null;
+  readonly parentRunId: string | null;
+  readonly rootRunId: string | null;
+  readonly depth: 0 | 1;
 }
 
 export interface RunInsert {
@@ -54,6 +57,9 @@ export interface RunInsert {
   readonly inputText: string;
   readonly inputBudgetTokens: number;
   readonly outputBudgetTokens: number;
+  readonly parentRunId?: string | null;
+  readonly rootRunId?: string | null;
+  readonly depth?: 0 | 1;
 }
 
 export type StepState =
