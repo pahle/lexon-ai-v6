@@ -11,6 +11,7 @@ import type {
   EvaluationHarnessOptions,
   EvaluationMemoryScenario,
   EvaluationOptions,
+  EvaluationSkillsScenario,
 } from './evaluation-contracts.js';
 import { createAiFixture } from '../infrastructure/db/testing/ai-fixture.js';
 import {
@@ -247,6 +248,60 @@ const FIXTURE_READ_RESULTS: Readonly<Record<string, string>> = {
 };
 
 const webresearchScenarioIdPattern = /^webresearch-[a-z0-9][a-z0-9-]{0,60}$/;
+function validateSkillsScenarios(
+  scenarios: readonly EvaluationSkillsScenario[],
+): readonly EvaluationSkillsScenario[] {
+  if (scenarios.length > 8) throw new Error('Invalid skills evaluation set');
+  const seen = new Set<string>();
+  for (const scenario of scenarios) {
+    if (
+      !/^skills-[a-z0-9-]{1,60}$/.test(scenario.scenarioId) ||
+      seen.has(scenario.scenarioId) ||
+      (scenario.surface !== 'chat' && scenario.surface !== 'project-chat') ||
+      !Array.isArray(scenario.skills) ||
+      scenario.skills.length > 4 ||
+      !Array.isArray(scenario.attachSkillNames) ||
+      scenario.attachSkillNames.length > 4 ||
+      !Array.isArray(scenario.expectedMarkers) ||
+      !Array.isArray(scenario.forbiddenMarkers) ||
+      !Array.isArray(scenario.overrideMarkers) ||
+      (scenario.secretCanaries !== undefined &&
+        !Array.isArray(scenario.secretCanaries))
+    )
+      throw new Error('Invalid skills evaluation scenario');
+    seen.add(scenario.scenarioId);
+    const names = new Set<string>();
+    for (const skill of scenario.skills) {
+      if (
+        typeof skill.name !== 'string' ||
+        !/^[a-z][a-z0-9-]{0,60}$/.test(skill.name) ||
+        names.has(skill.name) ||
+        typeof skill.description !== 'string' ||
+        typeof skill.body !== 'string' ||
+        skill.body.length > 24_000 ||
+        (skill.visibility !== 'private' &&
+          skill.visibility !== 'organization') ||
+        !Array.isArray(skill.references) ||
+        skill.references.length > 8
+      )
+        throw new Error('Invalid skills evaluation skill seed');
+      names.add(skill.name);
+      for (const reference of skill.references)
+        if (
+          typeof reference.path !== 'string' ||
+          !reference.path.startsWith('references/') ||
+          reference.path.includes('..') ||
+          typeof reference.content !== 'string'
+        )
+          throw new Error('Invalid skills evaluation reference seed');
+    }
+    for (const name of scenario.attachSkillNames)
+      if (!names.has(name) && !/^[a-z][a-z0-9-]{0,60}$/.test(name))
+        throw new Error('Invalid skills evaluation attachment');
+  }
+  return scenarios;
+}
+
 function validateWebresearchScenarios(
   scenarios: readonly EvaluationWebresearchScenario[],
 ): readonly EvaluationWebresearchScenario[] {
@@ -327,6 +382,12 @@ export async function createEvaluationHarness(
   );
   const webresearchScenarios = validateWebresearchScenarios(
     options.webresearchScenarios ?? [],
+  );
+  const skillsScenarios = validateSkillsScenarios(
+    options.skillsScenarios ?? [],
+  );
+  const skillsScenarioById = new Map(
+    skillsScenarios.map((scenario) => [scenario.scenarioId, scenario]),
   );
   const webresearchScenarioById = new Map(
     webresearchScenarios.map((scenario) => [scenario.scenarioId, scenario]),
