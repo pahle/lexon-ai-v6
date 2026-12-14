@@ -17,6 +17,12 @@ export const RUN_REGISTRATION_LIMITS = Object.freeze({
   maxTimeoutMs: 20_000,
 });
 
+export interface RunHierarchy {
+  readonly parentRunId: string | null;
+  readonly rootRunId: string | null;
+  readonly depth: 0 | 1;
+}
+
 export interface RunProfile {
   readonly id: string;
   readonly version: number;

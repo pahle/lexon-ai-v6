@@ -103,10 +103,104 @@ export const aiRuns = app.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    parentRunId: uuid('parent_run_id'),
+    rootRunId: uuid('root_run_id'),
+    depth: smallint().notNull().default(0),
   },
   (table) => [
     uniqueIndex('ai_runs_org_id_id').on(table.orgId, table.id),
     index('ai_runs_org_created').on(table.orgId, table.createdAt, table.id),
+    index('ai_runs_parent_status').on(
+      table.orgId,
+      table.parentRunId,
+      table.status,
+      table.createdAt,
+      table.id,
+    ),
+    index('ai_runs_root_created').on(
+      table.orgId,
+      table.rootRunId,
+      table.createdAt,
+      table.id,
+    ),
+    foreignKey({
+      name: 'ai_runs_parent_fk',
+      columns: [table.orgId, table.parentRunId],
+      foreignColumns: [table.orgId, table.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'ai_runs_root_fk',
+      columns: [table.orgId, table.rootRunId],
+      foreignColumns: [table.orgId, table.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const aiDelegations = app.table(
+  'ai_delegations',
+  {
+    orgId: uuid('org_id').notNull(),
+    delegationId: uuid('delegation_id').notNull(),
+    parentRunId: uuid('parent_run_id').notNull(),
+    rootRunId: uuid('root_run_id').notNull(),
+    parentOperationId: uuid('parent_operation_id').notNull(),
+    childRunId: uuid('child_run_id'),
+    depth: smallint().notNull(),
+    title: text().notNull(),
+    effort: text().notNull(),
+    status: text().notNull(),
+    documentIds: jsonb('document_ids'),
+    budgetSnapshot: jsonb('budget_snapshot').notNull(),
+    stepCount: integer('step_count').notNull().default(0),
+    durationMs: integer('duration_ms'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.delegationId] }),
+    uniqueIndex('ai_delegations_operation_unique').on(
+      table.orgId,
+      table.parentRunId,
+      table.parentOperationId,
+    ),
+    uniqueIndex('ai_delegations_child_unique').on(
+      table.orgId,
+      table.childRunId,
+    ),
+    index('ai_delegations_parent_status').on(
+      table.orgId,
+      table.parentRunId,
+      table.status,
+      table.createdAt,
+      table.delegationId,
+    ),
+    index('ai_delegations_root_created').on(
+      table.orgId,
+      table.rootRunId,
+      table.createdAt,
+      table.delegationId,
+    ),
+    foreignKey({
+      name: 'ai_delegations_parent_fk',
+      columns: [table.orgId, table.parentRunId],
+      foreignColumns: [aiRuns.orgId, aiRuns.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'ai_delegations_root_fk',
+      columns: [table.orgId, table.rootRunId],
+      foreignColumns: [aiRuns.orgId, aiRuns.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'ai_delegations_child_fk',
+      columns: [table.orgId, table.childRunId],
+      foreignColumns: [aiRuns.orgId, aiRuns.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'ai_delegations_operation_fk',
+      columns: [table.orgId, table.parentRunId, table.parentOperationId],
+      foreignColumns: [aiOperations.orgId, aiOperations.runId, aiOperations.id],
+    }).onDelete('cascade'),
   ],
 );
 

@@ -73,6 +73,9 @@ interface RunRow {
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
+  parent_run_id: string | null;
+  root_run_id: string | null;
+  depth: number;
 }
 
 function mapRun(row: RunRow): RunRecord {
@@ -107,6 +110,9 @@ function mapRun(row: RunRow): RunRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,
+    parentRunId: row.parent_run_id,
+    rootRunId: row.root_run_id,
+    depth: row.depth === 1 ? 1 : 0,
   };
 }
 
@@ -123,6 +129,16 @@ function assertInput(tx: TenantSession, input: RunInsert): void {
         input.initiatingSessionId == null)) ||
     input.orgId !== ctx.orgId ||
     input.initiatingUserId !== ctx.userId ||
+    (input.depth !== undefined && input.depth !== 0 && input.depth !== 1) ||
+    ((input.depth ?? 0) === 0 &&
+      (input.parentRunId != null || input.rootRunId != null)) ||
+    ((input.depth ?? 0) === 1 &&
+      (!input.parentRunId ||
+        !input.rootRunId ||
+        input.parentRunId !== input.rootRunId ||
+        input.parentRunId === input.id ||
+        !idSchema.safeParse(input.parentRunId).success ||
+        !idSchema.safeParse(input.rootRunId).success)) ||
     !Number.isSafeInteger(input.profileVersion) ||
     input.profileVersion < 1 ||
     !Number.isSafeInteger(input.inputBudgetTokens) ||
@@ -585,8 +601,8 @@ export class AiRunRepository {
     const { client } = requireSession(tx);
     const result = await client.query<RunRow>(
       `INSERT INTO app.ai_runs
-       (id,org_id,initiating_user_id,initiating_session_id,initiating_mfa_verified_at,profile_id,profile_version,resolved_config,model_id,input_text,status,run_version,next_sequence,model_iterations,input_budget_tokens,output_budget_tokens,partial_output)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'queued',1,1,0,$11,$12,'') RETURNING *`,
+       (id,org_id,initiating_user_id,initiating_session_id,initiating_mfa_verified_at,profile_id,profile_version,resolved_config,model_id,input_text,status,run_version,next_sequence,model_iterations,input_budget_tokens,output_budget_tokens,partial_output,parent_run_id,root_run_id,depth)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'queued',1,1,0,$11,$12,'',$13,$14,$15) RETURNING *`,
       [
         input.id,
         input.orgId,
@@ -600,6 +616,9 @@ export class AiRunRepository {
         input.inputText,
         input.inputBudgetTokens,
         input.outputBudgetTokens,
+        input.parentRunId ?? null,
+        input.rootRunId ?? null,
+        input.depth ?? 0,
       ],
     );
     return mapRun(result.rows[0]!);

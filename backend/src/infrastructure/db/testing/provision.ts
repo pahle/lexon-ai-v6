@@ -1444,9 +1444,48 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertSubagentRunHierarchy0140ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    // The delegations table references the hierarchy columns through composite
+    // foreign keys, so it drops first; dropping it also drops its indexes and
+    // policies. The restrictive child-run policy and hierarchy constraints are
+    // explicit because column drops alone must never be the only proof.
+    await client.query(`
+      DROP TABLE IF EXISTS app.ai_delegations;
+      DROP POLICY IF EXISTS ai_runs_child_owner_only ON app.ai_runs;
+      ALTER TABLE app.ai_runs
+        DROP CONSTRAINT IF EXISTS ai_runs_root_fk,
+        DROP CONSTRAINT IF EXISTS ai_runs_parent_fk,
+        DROP CONSTRAINT IF EXISTS ai_runs_hierarchy_shape,
+        DROP CONSTRAINT IF EXISTS ai_runs_subagent_child_only,
+        DROP CONSTRAINT IF EXISTS ai_runs_depth_range;
+      ALTER TABLE app.ai_runs
+        DROP COLUMN IF EXISTS parent_run_id,
+        DROP COLUMN IF EXISTS root_run_id,
+        DROP COLUMN IF EXISTS depth;
+    `);
+    await removeMigrationRow(client, '0140_subagent_run_hierarchy');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // F12's 0140 block is the linear successor even though 0125-0139 belong to
+  // F21. Rewind it first so every older migration probe converges to its own
+  // pre-image and forward replay re-applies the complete merged chain.
+  await revertSubagentRunHierarchy0140ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

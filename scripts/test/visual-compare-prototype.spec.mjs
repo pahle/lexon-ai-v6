@@ -250,7 +250,6 @@ test('the comparison names the prototype revision the README calls current', () 
   assert.equal(PROTOTYPE_REVISION, Math.max(...revisions));
 });
 
-
 test('revision 29 registers the subagent prototype states', () => {
   const source = readFileSync(
     resolve(
