@@ -9,6 +9,7 @@ import {
   OperationStatusSchema,
   RunErrorCodeSchema,
   RunStatusSchema,
+  SubagentMessageActivityDataSchema,
 } from './ai-run.js';
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
 import { QuotaAdmissionSchema } from './usage-audit.js';
@@ -76,6 +77,7 @@ const assistantMessageSchema = z.strictObject({
     .array(z.union([WebSearchActivityDataSchema, WebReadActivityDataSchema]))
     .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
+  subagentActivity: z.array(SubagentMessageActivityDataSchema).optional(),
   createdAt: timestamp,
 });
 

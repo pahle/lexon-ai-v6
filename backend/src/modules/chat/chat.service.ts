@@ -23,6 +23,7 @@ import {
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
   WebReadActivityDataSchema,
+  SubagentMessageActivityDataSchema,
 } from '@lexon/contracts';
 import type { RunStreamEvent } from '@lexon/contracts';
 import { RunStatusSchema } from '@lexon/contracts';
@@ -819,6 +820,9 @@ export class ChatService {
               workflowApplied: z
                 .array(ChatWorkflowAppliedDataSchema)
                 .parse(message.workflowApplied ?? []),
+              subagentActivity: z
+                .array(SubagentMessageActivityDataSchema)
+                .parse(message.subagentActivity ?? []),
               createdAt: message.createdAt.toISOString(),
             };
       }),

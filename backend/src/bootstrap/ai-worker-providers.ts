@@ -274,6 +274,8 @@ export function aiWorkerProviders(
             authorization,
             cancelWithin: (tx, input) =>
               cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
+            database: db,
+            streams,
           },
         );
         // F11 S5: the executor re-derives capabilities on every step, so the

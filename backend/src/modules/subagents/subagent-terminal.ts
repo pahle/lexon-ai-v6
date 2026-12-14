@@ -10,6 +10,8 @@ import {
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
 import type { RunTerminalHook, StartRunInput } from '../chat/index.js';
+import type { TenantDatabase } from '../../infrastructure/db/index.js';
+import type { RunStreams } from '../../infrastructure/queue/index.js';
 import { AuditService } from '../audit/index.js';
 import { OrgQuotaExceededError } from '../usage/index.js';
 import { resolveSubagentDocumentVersions } from './delegate-subagent-tool.js';
@@ -53,6 +55,8 @@ export interface SubagentTerminalOrchestration {
     state: 'terminal' | 'cancelling' | 'cancelled';
     cancelledRun?: RunRecord;
   }>;
+  database?: TenantDatabase;
+  streams?: RunStreams;
 }
 
 function cappedCodePoints(value: string, maximum: number): string {
@@ -81,6 +85,95 @@ function delegationOutcome(
 
 function positiveInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1;
+}
+
+function terminalActivity(status: string) {
+  if (status === 'completed') return 'Completed' as const;
+  if (status === 'incomplete') return 'Stopped at its limit' as const;
+  if (status === 'cancelled') return 'Stopped' as const;
+  return "Couldn't finish" as const;
+}
+
+async function publishTerminalSubagentFrame(
+  tx: TenantSession,
+  orchestration: SubagentTerminalOrchestration,
+  input: {
+    childRun: RunRecord;
+    parentRunId: string;
+    delegationId: string;
+    operationId: string;
+    title: string;
+    effort: 'quick' | 'standard' | 'deep';
+    status: 'completed' | 'incomplete' | 'failed' | 'cancelled';
+    stepCount: number;
+  },
+): Promise<void> {
+  if (!orchestration.database || !orchestration.streams) return;
+  try {
+    const { client } = requireSession(tx);
+    const lineage = await client.query<{
+      initiating_user_id: string;
+      status:
+        'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+      run_version: number;
+      step_id: string;
+      sequence: number;
+      expected_version: number;
+      fence: number;
+    }>(
+      `SELECT parent.initiating_user_id,parent.status,parent.run_version,
+              step.id AS step_id,step.sequence,step.expected_version,step.fence
+       FROM app.ai_runs parent
+       JOIN LATERAL (
+         SELECT s.id,s.sequence,s.expected_version,s.fence
+         FROM app.ai_steps s
+         WHERE s.org_id=parent.org_id AND s.run_id=parent.id
+           AND s.state IN ('committed','awaiting_approval')
+         ORDER BY s.sequence DESC LIMIT 1
+       ) step ON true
+       WHERE parent.org_id=$1 AND parent.id=$2`,
+      [input.childRun.orgId, input.parentRunId],
+    );
+    const parent = lineage.rows[0];
+    if (!parent) return;
+    await orchestration.streams.publishCommitted(
+      {
+        runId: input.parentRunId,
+        orgId: input.childRun.orgId,
+        userId: parent.initiating_user_id,
+        stepId: parent.step_id,
+        sequence: parent.sequence,
+        expectedVersion: parent.expected_version,
+        fence: parent.fence,
+        committedRunVersion: parent.run_version,
+        committedStatus: parent.status,
+      },
+      [
+        {
+          version: 1,
+          runId: input.parentRunId,
+          type: 'data-subagent',
+          id: input.delegationId,
+          data: {
+            v: 1,
+            delegationId: input.delegationId,
+            operationId: input.operationId,
+            childRunId: input.childRun.id,
+            parentRunId: input.parentRunId,
+            title: input.title,
+            effort: input.effort,
+            model: input.childRun.modelId,
+            status: input.status,
+            activity: terminalActivity(input.status),
+            stepCount: input.stepCount,
+            outcomeSummary: null,
+          },
+        },
+      ],
+    );
+  } catch {
+    // Live projection is best-effort; canonical PostgreSQL state is authoritative.
+  }
 }
 
 /** Durable child-terminal projection admitted through the generic
@@ -268,6 +361,16 @@ export function createDelegateSubagentTerminalHook(
         durationMs,
         ...(terminalRun.errorCode ? { errorCode: terminalRun.errorCode } : {}),
       },
+    });
+    await publishTerminalSubagentFrame(tx, orchestration, {
+      childRun: terminalRun,
+      parentRunId: delegation.parent_run_id,
+      delegationId: delegation.delegation_id,
+      operationId: delegation.parent_operation_id,
+      title: delegation.title,
+      effort: delegation.effort as 'quick' | 'standard' | 'deep',
+      status: outcome,
+      stepCount,
     });
     if (parent?.status === 'running') {
       for (;;) {

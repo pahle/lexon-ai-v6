@@ -300,6 +300,8 @@ export function chatApiProviders(
             authorization,
             cancelWithin: (tx, input) =>
               cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
+            database,
+            streams,
           },
         );
         return service;

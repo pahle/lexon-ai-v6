@@ -11,6 +11,7 @@ import {
   AiOperationRepository,
   AiRunRepository,
   AiStepRepository,
+  ChatMessageRepository,
   ChatRepository,
   hashOperationArgs,
   OutboxRepository,
@@ -339,7 +340,13 @@ async function setup(
               options.streamCapture!.push(event);
               return { status: 'written' as const, generation: 1 };
             },
-            publishCommitted: async () => 'written' as const,
+            publishCommitted: async (
+              _claim: unknown,
+              events: readonly import('@lexon/contracts').RunStreamEvent[],
+            ) => {
+              options.streamCapture!.push(...events);
+              return 'written' as const;
+            },
             recover: async () => 'written' as const,
             finish: async () => 'written' as const,
           } as never,
@@ -889,6 +896,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       ],
       childBounds: { maxDepth: 1, tokenBudget: 900_000 },
     };
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
     const h = await setup(
       ai,
       [
@@ -912,6 +920,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
           parentProfile,
           { ...CHAT_PROFILES.subagent, contextBudgets: {} },
         ],
+        streamCapture: streamEvents,
       },
     );
     const subagentStarter = {
@@ -925,6 +934,16 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         ...subagentStarter,
         facts: new RunActorFactsRepository(),
         authorization: h.authorization,
+        database: ai.database,
+        streams: {
+          publishCommitted: async (
+            _claim: unknown,
+            events: readonly import('@lexon/contracts').RunStreamEvent[],
+          ) => {
+            streamEvents.push(...events);
+            return 'written' as const;
+          },
+        } as never,
         cancelWithin: (tx, input) =>
           cancelRunWithin(
             tx,
@@ -1252,6 +1271,70 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       document_ids: null,
     });
     expect(subagentActivity.rows[0]?.duration_ms).toEqual(expect.any(Number));
+
+    const hydrated = await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const tree = await new ChatMessageRepository().tree(
+        tx,
+        chat.rows[0]!.chat_id,
+      );
+      return tree?.messages.find(
+        (message) => message.role === 'assistant' && message.runId === h.runId,
+      );
+    });
+    expect(
+      (hydrated as { subagentActivity?: unknown[] } | undefined)
+        ?.subagentActivity,
+    ).toEqual([
+      expect.objectContaining({
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+        task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+        brief: 'Done',
+        documentIds: null,
+      }),
+    ]);
+
+    const subagentFrames = streamEvents.filter(
+      (event) => event.type === 'data-subagent',
+    );
+    expect(subagentFrames.length).toBeGreaterThan(0);
+    expect(subagentFrames.at(-1)).toMatchObject({
+      runId: h.runId,
+      type: 'data-subagent',
+      data: {
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+      },
+    });
+    expect(JSON.stringify(subagentFrames)).not.toContain(
+      'Compare the termination clauses in the accessible agreements',
+    );
+    expect(JSON.stringify(subagentFrames)).not.toContain('Done');
   } finally {
     await pools.close();
     await ai.close();
