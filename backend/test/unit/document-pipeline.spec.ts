@@ -11,6 +11,7 @@ import { DocumentProcessor } from '../../src/modules/documents/pipeline/document
 import type { ClamdScanPort } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { ClamdUnavailableError } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { validateDocument } from '../../src/modules/documents/pipeline/validate-stage.js';
+import { ImageConversionUnavailableError } from '../../src/modules/documents/pipeline/convert-stage.js';
 import { beginTestSession } from '../../src/infrastructure/db/testing/provision.js';
 
 const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -162,6 +163,10 @@ function harness(
         });
         return { rows: [{ r: { failed: true } }] };
       }
+      if (sql.includes('document_processing_release')) {
+        state.outcomes.push({ action: 'release' });
+        return { rows: [{ r: { released: true } }] };
+      }
       if (sql.includes('document_processing_converted')) {
         state.outcomes.push({ action: 'converted' });
         return { rows: [{ r: { converted: true } }] };
@@ -272,11 +277,12 @@ describe('DocumentProcessor orchestration', () => {
     expect(state.quarantineDeleted).toHaveLength(0);
   });
 
-  it('scan-unavailable throws inside the attempt bound for BullMQ retry', async () => {
-    const { processor } = harness('unavailable', 1);
+  it('scan-unavailable throws inside the attempt bound for BullMQ retry after releasing the claim', async () => {
+    const { processor, state } = harness('unavailable', 1);
     await expect(processor.execute(envelope(VER))).rejects.toThrow(
       ClamdUnavailableError,
     );
+    expect(state.outcomes.some((o) => o.action === 'release')).toBe(true);
   });
 
   it('scan-unavailable at the attempt bound fails terminal instead', async () => {
@@ -363,6 +369,42 @@ describe('DocumentProcessor orchestration', () => {
       expect.objectContaining({
         stage: 'validating',
         reason: 'image_decode_failed',
+      }),
+    );
+  });
+
+  it('image conversion unavailability releases the claim for a bounded retry', async () => {
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      imageConverter: {
+        convertImageToPdf: async () => {
+          throw new ImageConversionUnavailableError();
+        },
+      },
+    });
+    await expect(processor.execute(envelope(VER))).rejects.toThrow(
+      ImageConversionUnavailableError,
+    );
+    expect(state.outcomes.some((o) => o.action === 'release')).toBe(true);
+  });
+
+  it('image conversion unavailability at the attempt bound fails processing_unavailable', async () => {
+    const { processor, state } = harness('clean', 3, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      imageConverter: {
+        convertImageToPdf: async () => {
+          throw new ImageConversionUnavailableError();
+        },
+      },
+    });
+    const result = await processor.execute(envelope(VER));
+    expect(result).toBe('complete');
+    expect(state.outcomes.find((o) => o.action === 'fail')).toEqual(
+      expect.objectContaining({
+        stage: 'converting',
+        reason: 'processing_unavailable',
       }),
     );
   });

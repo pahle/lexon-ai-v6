@@ -13,6 +13,7 @@ import {
   dropDatabase,
   migrateDatabase,
   openBackendClient,
+  revertDocumentProcessingRetryLease0145ForUpgradeTest,
   revertDocumentStageAdvance0058ForUpgradeTest,
   roleUrl,
 } from '../../src/infrastructure/db/testing/provision.js';
@@ -28,7 +29,10 @@ import {
 import { readContainerImages } from '../../../scripts/container-images.mjs';
 import { readFileSync } from 'node:fs';
 import { DocumentProcessor } from '../../src/modules/documents/pipeline/document-processor.js';
-import { ClamdClient } from '../../src/modules/documents/pipeline/clamd-client.js';
+import {
+  ClamdClient,
+  ClamdUnavailableError,
+} from '../../src/modules/documents/pipeline/clamd-client.js';
 
 const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const USER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -318,6 +322,85 @@ test('pipeline blocks EICAR and activates a clean PDF end-to-end', async ({
   }
 });
 
+test('a graceful scan-unavailable retry can reclaim immediately and finish', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  try {
+    let scans = 0;
+    const processor = new DocumentProcessor({
+      database: db,
+      storage,
+      encrypted: new EncryptedObjectStorage(storage),
+      scanPort: {
+        probe: async () => 'up',
+        scan: async (stream) => {
+          scans += 1;
+          for await (const chunk of stream) void chunk;
+          if (scans === 1) throw new ClamdUnavailableError();
+          return 'clean' as const;
+        },
+      },
+      keys: createOrganizationKeyProvider({
+        activeKekKid: 'test-kek',
+        resolveKek: () => new Uint8Array(32).fill(7),
+      }),
+    });
+    const pdfBytes = minimalPdf();
+    const seeded = await seedVersion(pools, {
+      bytes: pdfBytes,
+      mediaType: 'application/pdf',
+    });
+    await storage.put(seeded.quarantineKey, pdfBytes);
+
+    await expect(
+      processor.execute({
+        outboxId: randomUUID(),
+        type: 'document.process.v1',
+        ctx: { orgId: ORG, userId: USER },
+        payload: { documentVersionId: seeded.versionId },
+      }),
+    ).rejects.toThrow(ClamdUnavailableError);
+    const released = await pools.migrator.query(
+      'SELECT processing_claim_token, processing_claimed_at FROM app.document_versions WHERE org_id=$1 AND id=$2',
+      [ORG, seeded.versionId],
+    );
+    expect(released.rows[0]?.processing_claim_token).toBeNull();
+    expect(released.rows[0]?.processing_claimed_at).not.toBeNull();
+
+    const retry = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId: ORG, userId: USER },
+      payload: { documentVersionId: seeded.versionId },
+    });
+    expect(retry).toBe('complete');
+    expect(scans).toBe(2);
+    const row = await pools.migrator.query(
+      'SELECT status, processing_attempts FROM app.document_versions WHERE org_id=$1 AND id=$2',
+      [ORG, seeded.versionId],
+    );
+    expect(row.rows[0]?.status).toBe('ready');
+    expect(row.rows[0]?.processing_attempts).toBe(2);
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});
+
 /** One-page PDF drawing real text in a single content operation — enough
  * prose for structure-aware chunking and tsvector phrase search. */
 function pdfWithProse(text: string): Uint8Array {
@@ -525,6 +608,45 @@ test('migration 0058 rewind drops the definers and replays forward', async ({
       expect(await count()).toBe(0);
       await migrateDatabase(migratorUrl);
       expect(await count()).toBe(2);
+    } finally {
+      await probe.end();
+    }
+  } finally {
+    await dropDatabase(adminConnection, dbName);
+  }
+});
+
+test('migration 0145 rewind drops the retry lease release definer and replays forward', async ({
+  services,
+}) => {
+  const id = randomBytes(12).toString('hex');
+  const dbName = `lexon_test_${id}`;
+  const adminUrl = new URL(services.migratorUrl);
+  adminUrl.username = 'postgres';
+  adminUrl.pathname = '/postgres';
+  const adminConnection = adminUrl.toString();
+  const password = decodeURIComponent(adminUrl.password);
+  const migratorUrl = roleUrl(
+    adminConnection,
+    'lexon_migrator',
+    password,
+    dbName,
+  );
+  await cloneDatabase(adminConnection, services.dbName, dbName);
+  try {
+    await revertDocumentProcessingRetryLease0145ForUpgradeTest(migratorUrl);
+    const probe = await openBackendClient(migratorUrl);
+    try {
+      const count = async () =>
+        (
+          await probe.query(
+            `SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+             WHERE ns.nspname='ops' AND p.proname='document_processing_release'`,
+          )
+        ).rows[0]?.n;
+      expect(await count()).toBe(0);
+      await migrateDatabase(migratorUrl);
+      expect(await count()).toBe(1);
     } finally {
       await probe.end();
     }
