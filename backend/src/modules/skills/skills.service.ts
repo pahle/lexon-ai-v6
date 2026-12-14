@@ -10,6 +10,7 @@ import {
 import {
   admitLifecycleDeletion,
   appendLifecycleLedgerV2,
+  requireSession,
   TenantDatabase,
 } from '../../infrastructure/db/index.js';
 import {
@@ -390,6 +391,20 @@ export class SkillsService {
         idempotencyKey: `skill_delete:skill:${id}`,
       });
       if (!admitted) return;
+      // Zero-orphan discipline (spec S7): pins and preferences key skills by
+      // text union rather than FK — built-ins can never carry rows keyed to a
+      // custom id, so every row namespaced to this key belongs to the deleted
+      // skill and dies in the same transaction. Shares and references cascade
+      // by FK.
+      const { client, ctx: tenant } = requireSession(tx);
+      await client.query(
+        'DELETE FROM app.matter_pinned_skills WHERE org_id=$1 AND skill_key=$2',
+        [tenant.orgId, key],
+      );
+      await client.query(
+        'DELETE FROM app.skill_user_preferences WHERE org_id=$1 AND skill_key=$2',
+        [tenant.orgId, key],
+      );
       await this.repository.remove(tx, id);
       await appendLifecycleLedgerV2(tx, {
         resourceType: 'skill',

@@ -41,7 +41,9 @@ export class SkillsController {
     );
   }
 
-  @Delete(':key') remove(@Param('key') key: string) {
+  @Delete(':key')
+  @HttpCode(204)
+  remove(@Param('key') key: string) {
     return this.skills.remove(currentTenantContext(), decodeURIComponent(key));
   }
 
