@@ -705,6 +705,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .sktag .sktt{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sktag .ib{width:18px;height:18px}
 .skpinned{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+[data-sk-pins] .badge{white-space:nowrap}
 .skpinned:last-child{border-bottom:0}
 .skpinned .two{flex:1;min-width:0}
 .skref{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
@@ -2450,7 +2451,7 @@ function skillsCatalogPage(kind){
   ?`<div class="empty" style="padding:40px 0;border:1px dashed var(--border);border-radius:12px" data-sk-empty><div class="ic">${sv('brain',20)}</div><h2>No skills here yet</h2><p style="margin:0">Duplicate a built-in skill or create your own to make its expertise available in chat.</p><div style="margin-top:12px">${btn('plus','New skill','primary')}</div></div>`
   :`<div class="tbl sk" data-sk-table>${head}${rows}</div>`;
  const view=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1 class="ptitle" style="margin:0">Skills</h1><p class="pd" style="margin:4px 0 0">Reusable legal expertise Lexon can load when it is relevant. Attach up to four skills to a message, or let Lexon choose from enabled skills.</p></div>${btn('plus','New skill','primary')}</div><div style="display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap" role="tablist" aria-label="Skill scope">${tabs}<span style="flex:1"></span><input class="inp" style="width:240px" placeholder="Search skills" aria-label="Search skills"></div><div style="margin-top:16px">${body}</div>`;
- const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:1000px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
+ const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:880px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,active:null})}${main}</div>`;
 }
 function skillDetailPage(kind){
