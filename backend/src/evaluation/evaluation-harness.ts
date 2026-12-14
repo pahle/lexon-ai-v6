@@ -13,7 +13,12 @@ import type {
   EvaluationOptions,
   EvaluationSkillsScenario,
 } from './evaluation-contracts.js';
+import { BUILTIN_SKILLS } from '@lexon/contracts';
 import { createAiFixture } from '../infrastructure/db/testing/ai-fixture.js';
+import {
+  createSkillsTools,
+  SkillsContextProvider,
+} from '../modules/skills/index.js';
 import {
   cloneDatabase,
   dropDatabase,
@@ -483,6 +488,10 @@ export async function createEvaluationHarness(
             Map<string, { chatId: string; documentVersionId?: string }>
           >()
         : await fixture.seedMemoryScenarios(memoryScenarios);
+    const skillsKeys =
+      skillsScenarios.length === 0
+        ? new Map<number, Map<string, Map<string, string>>>()
+        : await fixture.seedSkillsScenarios(skillsScenarios);
     const webresearchChats =
       webresearchScenarios.length === 0
         ? new Map<
@@ -513,6 +522,12 @@ export async function createEvaluationHarness(
         new MemoryPersonalContextProvider(database),
         new MemoryMatterContextProvider(database),
         new WorkflowContextProvider(database),
+        // F21: the catalog provider joins the composition only when skills
+        // scenarios are evaluated — memory/base compositions keep zero skill
+        // surface so the owner-ruled 16,384 envelope holds by construction.
+        ...(skillsScenarios.length > 0
+          ? [new SkillsContextProvider(database)]
+          : []),
         {
           id: 'hostile-context',
           version: 1,
@@ -566,6 +581,7 @@ export async function createEvaluationHarness(
         ...(webresearchScenarios.length > 0
           ? createWebResearchTools({ provider: null })
           : []),
+        ...(skillsScenarios.length > 0 ? createSkillsTools({}) : []),
       ],
     });
     const allowlist = ModelAllowlistSchema.parse(
@@ -595,10 +611,12 @@ export async function createEvaluationHarness(
       capacityConfig,
       allowlist,
     );
-    if (webresearchScenarios.length > 0)
+    if (webresearchScenarios.length > 0 || skillsScenarios.length > 0)
       runService.featureAvailability = {
         isAvailableForUser: async (capability: string) =>
-          capability === 'webresearch.read',
+          (webresearchScenarios.length > 0 &&
+            capability === 'webresearch.read') ||
+          (skillsScenarios.length > 0 && capability === 'skills.read'),
       };
     const dispatcherOptions = {
       pollMs: 20,
@@ -734,11 +752,16 @@ export async function createEvaluationHarness(
       // Mirror the run-service availability above: the executor re-derives
       // capabilities per step and treats an absent provider as unavailable,
       // so webresearch scenarios must opt in here exactly as at run start.
-      ...(webresearchScenarios.length > 0
+      ...(webresearchScenarios.length > 0 || skillsScenarios.length > 0
         ? {
             featureAvailability: {
+              // Each opt-in family gates exactly its own capability: the
+              // composition never widens a case beyond the surface under
+              // test, and absent families stay ineffective by default.
               isAvailableForUser: async (capability: string) =>
-                capability === 'webresearch.read',
+                (webresearchScenarios.length > 0 &&
+                  capability === 'webresearch.read') ||
+                (skillsScenarios.length > 0 && capability === 'skills.read'),
             },
           }
         : {}),
@@ -875,12 +898,14 @@ export async function createEvaluationHarness(
         const webresearchScenario = webresearchScenarioById.get(
           input.scenarioId,
         );
+        const skillsScenario = skillsScenarioById.get(input.scenarioId);
         if (
           !scenarioIds.has(input.scenarioId) &&
           !(realMode && realChatScenarioIds.has(input.scenarioId)) &&
           !memoryScenario &&
           !workflowScenario &&
-          !webresearchScenario
+          !webresearchScenario &&
+          !skillsScenario
         )
           throw new Error('Unknown evaluation scenario');
         const projectChatId = projectChats.get(index)?.get(input.scenarioId);
@@ -889,6 +914,22 @@ export async function createEvaluationHarness(
         const webresearchBinding = webresearchChats
           .get(index)
           ?.get(input.scenarioId);
+        const skillsBinding = skillsKeys.get(index)?.get(input.scenarioId);
+        if (skillsScenario && !skillsBinding)
+          throw new Error('Skills evaluation fixture is unavailable');
+        // attachSkillNames resolve through the seeded binding; built-in slugs
+        // name the code-side catalog directly and carry the builtin: prefix.
+        const attachKeys = skillsScenario
+          ? skillsScenario.attachSkillNames.map(
+              (name) =>
+                skillsBinding?.get(name) ??
+                (BUILTIN_SKILLS.some((skill) => skill.slug === name)
+                  ? `builtin:${name}`
+                  : null),
+            )
+          : [];
+        if (attachKeys.some((key) => key === null))
+          throw new Error('Skills evaluation attachment is unavailable');
         if (memoryScenario && !memoryBinding)
           throw new Error('Memory evaluation fixture is unavailable');
         if (workflowScenario && !workflowBinding)
@@ -913,7 +954,9 @@ export async function createEvaluationHarness(
                   ? workflowScenario.surface
                   : webresearchScenario
                     ? webresearchScenario.surface
-                    : `eval-${input.scenarioId}`,
+                    : skillsScenario
+                      ? skillsScenario.surface
+                      : `eval-${input.scenarioId}`,
               prompt: input.prompt,
               ...(input.effort ? { effort: input.effort } : {}),
               ...(boundChatId !== undefined
@@ -928,6 +971,9 @@ export async function createEvaluationHarness(
               ...(workflowScenario?.workflowAttached === true &&
               workflowBinding?.workflowId !== undefined
                 ? { workflowId: workflowBinding.workflowId }
+                : {}),
+              ...(attachKeys.length > 0
+                ? { skillKeys: attachKeys as string[] }
                 : {}),
             }),
         );
