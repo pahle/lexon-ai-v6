@@ -101,7 +101,7 @@ test('planned index views count as indexed and name prototype states', () => {
   );
 });
 
-test('revision 28 draws the F21 skills states and plans every variant', () => {
+test('revision 28 draws the F21 skills states, all pending capture adjudication', () => {
   const ids = [
     'skills-catalog-populated',
     'skills-catalog-empty',
@@ -127,14 +127,14 @@ test('revision 28 draws the F21 skills states and plans every variant', () => {
       'utf8',
     ),
   );
-  const expectedPlanned = ids.flatMap((id) =>
+  const expectedPending = ids.flatMap((id) =>
     ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
       (variant) => `${id}-${variant}`,
     ),
   );
   assert.deepEqual(
-    expectedPlanned.filter((id) => !(index.planned ?? []).includes(id)),
+    expectedPending.filter((id) => !(index.pending ?? []).includes(id)),
     [],
-    'every r28 state enters the visual index as planned in the same PR',
+    'every r28 state moves from planned to pending when T10 captures it',
   );
 });
