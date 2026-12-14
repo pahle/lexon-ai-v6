@@ -900,6 +900,22 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       childBounds: { maxDepth: 1, tokenBudget: 900_000 },
     };
     const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const costedDoneScript = {
+      events: [
+        { type: 'text' as const, text: 'Done' },
+        { type: 'usage' as const, usage, costUsd: '0.0125' as const },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+            costUsd: '0.0125' as const,
+          },
+        },
+      ],
+    };
     const h = await setup(
       ai,
       [
@@ -913,7 +929,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
             },
           },
         ]),
-        doneScript,
+        costedDoneScript,
         doneScript,
       ],
       {
@@ -1238,6 +1254,41 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         },
       ]),
     );
+
+    const usageReconciliation = await pools.migrator.query<{
+      attempts: string;
+      usage_rows: string;
+      attributed_rows: string;
+      token_rows: string;
+      cost_rows: string;
+    }>(
+      `SELECT count(*)::text AS attempts,
+              count(ue.attempt_id)::text AS usage_rows,
+              count(*) FILTER (
+                WHERE child.parent_run_id=$3 AND child.root_run_id=$3
+              )::text AS attributed_rows,
+              count(*) FILTER (
+                WHERE ue.reported_input_tokens IS NOT NULL
+                  AND ue.reported_output_tokens IS NOT NULL
+              )::text AS token_rows,
+              count(*) FILTER (WHERE ue.cost_usd IS NOT NULL)::text AS cost_rows
+       FROM app.ai_attempts attempt
+       JOIN app.ai_runs child
+         ON child.org_id=attempt.org_id AND child.id=attempt.run_id
+       LEFT JOIN app.usage_events ue
+         ON ue.org_id=attempt.org_id AND ue.attempt_id=attempt.id
+       WHERE attempt.org_id=$1 AND attempt.run_id=$2`,
+      [h.tenant.orgId, proof.child!.id, h.runId],
+    );
+    expect(usageReconciliation.rows).toEqual([
+      {
+        attempts: '1',
+        usage_rows: '1',
+        attributed_rows: '1',
+        token_rows: '1',
+        cost_rows: '1',
+      },
+    ]);
 
     const subagentActivity = await pools.migrator.query<{
       delegation_id: string;
