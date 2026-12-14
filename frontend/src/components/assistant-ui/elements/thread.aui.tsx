@@ -84,6 +84,11 @@ import {
   useWorkflowOptions,
   type ComposerWorkflowSelection,
 } from '@/components/chat/composer-workflow';
+import {
+  ComposerSkillChip,
+  ComposerSkillPicker,
+  type ComposerSkillSelection,
+} from '@/components/chat/composer-skill';
 import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
 import { QuotaNotice, useQuotaUxState } from '@/lib/quota-events';
 import {
@@ -135,6 +140,9 @@ export type ThreadProps = {
   selectedWorkflow?: ComposerWorkflowSelection | null | undefined;
   onSelectedWorkflowChange?:
     ((workflow: ComposerWorkflowSelection | null) => void) | undefined;
+  selectedSkills?: readonly ComposerSkillSelection[] | undefined;
+  onSelectedSkillsChange?:
+    ((skills: ComposerSkillSelection[]) => void) | undefined;
   onFeedback?:
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
@@ -262,6 +270,8 @@ export const Thread: FC<ThreadProps> = ({
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  selectedSkills,
+  onSelectedSkillsChange,
   effort = 'high',
   onEffortChange,
   onFeedback,
@@ -373,6 +383,8 @@ export const Thread: FC<ThreadProps> = ({
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
                   onSelectedWorkflowChange={onSelectedWorkflowChange}
+                  selectedSkills={selectedSkills}
+                  onSelectedSkillsChange={onSelectedSkillsChange}
                   quotaOrganizationName={quotaOrganizationName}
                 />
               </ThreadPrimitive.ViewportFooter>
@@ -1210,6 +1222,8 @@ const Composer: FC<
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
     | 'onSelectedWorkflowChange'
+    | 'selectedSkills'
+    | 'onSelectedSkillsChange'
     | 'quotaOrganizationName'
   >
 > = ({
@@ -1219,6 +1233,8 @@ const Composer: FC<
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  selectedSkills,
+  onSelectedSkillsChange,
   quotaOrganizationName,
 }) => {
   const aui = useAui();
@@ -1379,6 +1395,18 @@ const Composer: FC<
             onRemove={() => onSelectedDocumentChange?.(null)}
           />
         ) : null}
+        {(selectedSkills ?? []).map((skill) => (
+          <ComposerSkillChip
+            key={skill.key}
+            name={skill.name}
+            scope={skill.scope}
+            onRemove={() =>
+              onSelectedSkillsChange?.(
+                (selectedSkills ?? []).filter((item) => item.key !== skill.key),
+              )
+            }
+          />
+        ))}
         {selectedWorkflow ? (
           <ComposerWorkflowChip
             title={selectedWorkflow.title}
@@ -1438,6 +1466,10 @@ const Composer: FC<
           <ComposerWorkflowPicker
             selectedWorkflow={selectedWorkflow ?? null}
             onChange={(workflow) => onSelectedWorkflowChange?.(workflow)}
+          />
+          <ComposerSkillPicker
+            selectedSkills={selectedSkills ?? []}
+            onChange={(skills) => onSelectedSkillsChange?.(skills)}
           />
           <Tooltip>
             <TooltipTrigger

@@ -54,6 +54,11 @@ import {
   type ComposerWorkflowSelection,
 } from '@/components/chat/composer-workflow';
 import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
+import {
+  ComposerSkillChip,
+  ComposerSkillPicker,
+  type ComposerSkillSelection,
+} from '@/components/chat/composer-skill';
 import { createWorkflowsClient } from '@/lib/workflows-api';
 
 export { MAX_PROMPT_BYTES, promptByteLength } from '@/lib/chat-limits';
@@ -78,6 +83,7 @@ type PendingCreateIdentity = {
   readonly effort: 'high' | 'max';
   readonly documentVersionId?: string;
   readonly workflowId?: string;
+  readonly skillKeys?: readonly string[];
 };
 
 // B-19: a refreshed tree identical to the mounted one must not allocate a new
@@ -154,6 +160,9 @@ function ChatViewSession({
   } | null>(null);
   const [selectedWorkflow, setSelectedWorkflow] =
     useState<ComposerWorkflowSelection | null>(null);
+  const [selectedSkills, setSelectedSkills] = useState<
+    readonly ComposerSkillSelection[]
+  >([]);
   const [managingQuickActions, setManagingQuickActions] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
@@ -354,7 +363,9 @@ function ChatViewSession({
           pending?.text === value &&
           pending.effort === effort &&
           pending.documentVersionId === selectedDocument?.versionId &&
-          pending.workflowId === selectedWorkflow?.id
+          pending.workflowId === selectedWorkflow?.id &&
+          JSON.stringify(pending.skillKeys ?? []) ===
+            JSON.stringify(selectedSkills.map((skill) => skill.key))
             ? pending
             : {
                 chatId: crypto.randomUUID(),
@@ -368,6 +379,9 @@ function ChatViewSession({
                 ...(selectedWorkflow
                   ? { workflowId: selectedWorkflow.id }
                   : {}),
+                ...(selectedSkills.length > 0
+                  ? { skillKeys: selectedSkills.map((skill) => skill.key) }
+                  : {}),
               };
         pendingCreateIdentity.current = identity;
         const result = await client.create({
@@ -380,6 +394,9 @@ function ChatViewSession({
             ? { documentVersionIds: [selectedDocument.versionId] }
             : {}),
           ...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {}),
+          ...(selectedSkills.length > 0
+            ? { skillKeys: selectedSkills.map((skill) => skill.key) }
+            : {}),
         });
         if (result.quotaAdmission) emitQuotaWarning(result.quotaAdmission);
         if (pendingCreateIdentity.current === identity)
@@ -391,6 +408,7 @@ function ChatViewSession({
         setEffort('high');
         setSelectedDocument(null);
         setSelectedWorkflow(null);
+        setSelectedSkills([]);
         const path = `/chats/${result.chatId}`;
         if (onNavigate) onNavigate(path);
         else router.push(path);
@@ -470,6 +488,9 @@ function ChatViewSession({
           ? { documentVersionIds: [selectedDocument.versionId] }
           : {})}
         {...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {})}
+        {...(selectedSkills.length > 0
+          ? { skillKeys: selectedSkills.map((skill) => skill.key) }
+          : {})}
         actorScope={actorScope}
         chatId={chatId}
         tree={tree}
@@ -488,6 +509,8 @@ function ChatViewSession({
           onSelectedDocumentChange={setSelectedDocument}
           selectedWorkflow={selectedWorkflow}
           onSelectedWorkflowChange={setSelectedWorkflow}
+          selectedSkills={selectedSkills}
+          onSelectedSkillsChange={setSelectedSkills}
           effort={effort}
           reconnecting={reconnecting}
           quotaOrganizationName={identity?.organization.name}
@@ -523,6 +546,18 @@ function ChatViewSession({
               onRemove={() => setSelectedDocument(null)}
             />
           ) : null}
+          {selectedSkills.map((skill) => (
+            <ComposerSkillChip
+              key={skill.key}
+              name={skill.name}
+              scope={skill.scope}
+              onRemove={() =>
+                setSelectedSkills((current) =>
+                  current.filter((item) => item.key !== skill.key),
+                )
+              }
+            />
+          ))}
           {selectedWorkflow ? (
             <ComposerWorkflowChip
               title={selectedWorkflow.title}
@@ -610,6 +645,11 @@ function ChatViewSession({
               <ComposerWorkflowPicker
                 selectedWorkflow={selectedWorkflow}
                 onChange={setSelectedWorkflow}
+                disabled={sending}
+              />
+              <ComposerSkillPicker
+                selectedSkills={selectedSkills}
+                onChange={setSelectedSkills}
                 disabled={sending}
               />
               <Tooltip>
