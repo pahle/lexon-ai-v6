@@ -1444,9 +1444,30 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertDocumentProcessingRetryLease0145ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_release(uuid,uuid,uuid)',
+    );
+    await removeMigrationRow(client, '0145_document_processing_retry_lease');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertSubagentRunHierarchy0140ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertDocumentProcessingRetryLease0145ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

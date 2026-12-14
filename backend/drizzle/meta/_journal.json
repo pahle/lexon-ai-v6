@@ -855,6 +855,13 @@
       "when": 1793808000144,
       "tag": "0144_subagent_lifecycle_chat_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1793808000145,
+      "tag": "0145_document_processing_retry_lease",
+      "breakpoints": true
     }
   ]
 }

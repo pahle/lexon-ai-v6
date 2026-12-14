@@ -35,6 +35,7 @@ import { chunkUnits, type PositionedUnit } from './chunk.js';
 import {
   convertedPdfObjectKey,
   ImageDecodeError,
+  ImageConversionUnavailableError,
   DocPasswordProtectedError,
   DocConversionFailedError,
   DocConversionBusyError,
@@ -117,7 +118,30 @@ export class DocumentProcessor {
           return 'complete';
         }
         // BullMQ retries with exponential backoff — the bounded automatic
-        // retry of the spec. The claim lease expires if the worker dies.
+        // retry of the spec. This execution is ending gracefully, so its
+        // lease is no longer a crash fence: release it before rethrowing or
+        // the next attempt cannot claim the row until the crash lease ages
+        // out. A worker that dies before this point keeps the lease, which
+        // remains the reconciliation guard.
+        await this.#release(orgId, versionId, token);
+        throw error;
+      }
+      if (error instanceof ImageConversionUnavailableError) {
+        this.#metrics.recordConversionFailure({
+          kind: 'image',
+          reason: 'conversion_unavailable',
+        });
+        if (attempts >= this.#maxAttempts) {
+          await this.#fail(
+            orgId,
+            versionId,
+            token,
+            'converting',
+            'processing_unavailable',
+          );
+          return 'complete';
+        }
+        await this.#release(orgId, versionId, token);
         throw error;
       }
       if (
@@ -148,6 +172,7 @@ export class DocumentProcessor {
           );
           return 'complete';
         }
+        await this.#release(orgId, versionId, token);
         throw error;
       }
       throw error;
@@ -841,6 +866,16 @@ export class DocumentProcessor {
         'SELECT ops.document_processing_advance($1,$2,$3,$4)',
         [orgId, versionId, token, stage],
       ),
+    );
+  }
+
+  async #release(orgId: string, versionId: string, token: string) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(tx, 'SELECT ops.document_processing_release($1,$2,$3)', [
+        orgId,
+        versionId,
+        token,
+      ]),
     );
   }
 
