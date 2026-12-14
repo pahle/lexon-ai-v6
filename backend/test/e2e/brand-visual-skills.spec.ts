@@ -349,9 +349,14 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
     },
   });
 
-  const openComposer = async () => {
+  const openComposer = async (withWorkflow = false) => {
     await page.clock.setFixedTime(brandFixedTime);
-    const response = await page.goto(`${stack().frontendUrl}/chat/new`);
+    const workflow = withWorkflow
+      ? '?workflowId=a1b2c3d4-1000-4000-8000-000000000001'
+      : '';
+    const response = await page.goto(
+      `${stack().frontendUrl}/chat/new${workflow}`,
+    );
     expect(response?.status()).toBe(200);
     const input = page.getByLabel('Message input');
     await expect(input).toBeVisible();
@@ -377,7 +382,8 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
 
   await captureBrandViews(page, 'chat-composer-skill-chips', {
     open: async () => {
-      await openComposer();
+      await openComposer(true);
+      await expect(page.locator('[data-wf-chip]')).toHaveCount(1);
       await page.getByLabel('Attach skills').click();
       const picker = page.locator('[data-sk-picker]');
       await expect(picker).toBeVisible();

@@ -96,7 +96,10 @@ owner must adjudicate with the Linux capture packet; none is pre-approved here:
 4. **The composer picker is compact.** r28 draws a labeled Skills pill and
    menu rows with name, description, and scope. Production uses an icon-only
    attach control and compact popover rows with name and scope only. The
-   four-skill cap and New skill escape remain explicit.
+   four-skill cap and New skill escape remain explicit. In the chips state,
+   r28 draws the workflow chip before the skill chips plus a “2 / 4 skills”
+   hint; production renders attachment chips without that numeric hint and
+   currently places skill chips before the workflow chip.
 
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
