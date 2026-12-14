@@ -268,6 +268,10 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
                 capabilityLimit: capabilities,
                 maxIterations: effort.maxIterations,
                 deadlineAt,
+                webResearchBudget: {
+                  searches: effort.webSearchBudget,
+                  reads: effort.webReadBudget,
+                },
               });
             } catch (error) {
               if (!(error instanceof OrgQuotaExceededError)) throw error;

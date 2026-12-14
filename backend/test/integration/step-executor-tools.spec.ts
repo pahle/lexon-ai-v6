@@ -1039,12 +1039,14 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       tokenBudget: number;
       maxOutputTokens: number;
       maxIterations?: number;
+      webResearchBudget?: { searches: number; reads: number };
       profileSnapshot?: { capabilities?: string[] };
     };
     expect(resolved.resourceIds).toEqual([]);
     expect(resolved.tokenBudget).toBe(150_000);
     expect(resolved.maxOutputTokens).toBe(4_096);
     expect(resolved.maxIterations).toBe(10);
+    expect(resolved.webResearchBudget).toEqual({ searches: 4, reads: 6 });
     expect(new Set(resolved.profileSnapshot?.capabilities)).toEqual(
       new Set(['chat.deadline', 'documents.retrieve']),
     );
@@ -2166,6 +2168,14 @@ test('six delegations run four at once and queued children start as running chil
     const firstChild = initial.find(
       (row) => row.child_run_id !== null,
     )!.child_run_id!;
+    const firstChildConfig = await ai.withTenant(0, async (tx) => {
+      const child = await h.runs.find(tx, firstChild);
+      return child?.resolvedConfig as { webResearchBudget?: unknown };
+    });
+    expect(firstChildConfig.webResearchBudget).toEqual({
+      searches: 4,
+      reads: 6,
+    });
     await h.executor.execute(
       job(firstChild, h.tenant, 1, 1, 'run.start.v1'),
       abort(),

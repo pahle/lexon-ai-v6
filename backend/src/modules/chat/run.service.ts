@@ -62,6 +62,9 @@ export interface StartRunInput {
   readonly capabilityLimit?: readonly string[];
   readonly maxIterations?: number;
   readonly deadlineAt?: string;
+  /** Internal durable-child resource ceiling. These values only narrow the
+   * ordinary tool path and never grant additional capability. */
+  readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
 }
 
 function normalizeResourceIds(
@@ -219,6 +222,14 @@ export class RunService {
         input.maxIterations > profile.maxIterations)
     )
       throw new Error('AI run request denied');
+    if (
+      input.webResearchBudget !== undefined &&
+      (!Number.isSafeInteger(input.webResearchBudget.searches) ||
+        input.webResearchBudget.searches < 1 ||
+        !Number.isSafeInteger(input.webResearchBudget.reads) ||
+        input.webResearchBudget.reads < 1)
+    )
+      throw new Error('AI run request denied');
     // F11 envelope ruling (owner, option b): compose the chat instructions
     // for the run's EFFECTIVE capabilities before snapshotting — the web
     // section ships only when webresearch.read survived the feature gate, so
@@ -287,6 +298,9 @@ export class RunService {
           ? { maxIterations: input.maxIterations }
           : {}),
         ...(input.deadlineAt ? { deadlineAt: input.deadlineAt } : {}),
+        ...(input.webResearchBudget
+          ? { webResearchBudget: { ...input.webResearchBudget } }
+          : {}),
       },
       ...(input.hierarchy
         ? {

@@ -167,6 +167,34 @@ export class ToolExecutor {
         operationId: operation.id,
         signal,
         tenant: tx,
+        hierarchy: {
+          parentRunId: run.parentRunId,
+          rootRunId: run.rootRunId,
+          depth: run.depth,
+        },
+        ...(() => {
+          const configured = snapshot.webResearchBudget;
+          if (
+            configured !== null &&
+            typeof configured === 'object' &&
+            !Array.isArray(configured)
+          ) {
+            const budget = configured as Record<string, unknown>;
+            if (
+              Number.isSafeInteger(budget.searches) &&
+              (budget.searches as number) > 0 &&
+              Number.isSafeInteger(budget.reads) &&
+              (budget.reads as number) > 0
+            )
+              return {
+                webResearchBudget: {
+                  searches: budget.searches as number,
+                  reads: budget.reads as number,
+                },
+              };
+          }
+          return {};
+        })(),
       };
       if (tool.kind === 'read') return tool.execute(operation.args, context);
       if (tool.idempotency.mode !== 'transactional' || !('execute' in tool))

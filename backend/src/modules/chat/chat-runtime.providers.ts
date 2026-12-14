@@ -29,6 +29,7 @@ import { RunService } from './run.service.js';
 import {
   configureDelegateSubagentTool,
   createDelegateSubagentTerminalHook,
+  SubagentWebBudgets,
 } from '../subagents/index.js';
 import {
   configureWebresearch,
@@ -169,6 +170,10 @@ export function chatRunServiceProvider(
           config.webresearch.tavilyApiKey === undefined
             ? null
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
+        subagentBudgets: new SubagentWebBudgets({
+          url: config.valkey.queueUrl,
+          prefix: config.queuePrefix,
+        }),
       });
       configureDelegateSubagentTool({
         startWithin: service.startWithin.bind(service),

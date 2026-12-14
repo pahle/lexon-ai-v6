@@ -81,6 +81,12 @@ export interface ToolExecutionContext {
   readonly runId: string;
   readonly operationId: string;
   readonly signal: AbortSignal;
+  /** Database-enforced hierarchy facts for the executing run. Depth-one
+   * children use these to apply tree-wide resource budgets; ordinary runs
+   * remain on their existing per-run path. */
+  readonly hierarchy?: RunHierarchy;
+  /** Optional narrower web-research ceilings snapshot into a child run. */
+  readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
   /** Present when the executor invokes a tool inside its step transaction.
    * Read tools use it for tenant-scoped controlled reads; transactional write
    * tools require it structurally at their narrower call signature. */

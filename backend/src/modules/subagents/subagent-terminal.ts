@@ -425,6 +425,8 @@ export function createDelegateSubagentTerminalHook(
           : [];
         if (
           !positiveInteger(snapshot.maxIterations) ||
+          !positiveInteger(snapshot.webSearchBudget) ||
+          !positiveInteger(snapshot.webReadBudget) ||
           (reasoningEffort !== 'low' &&
             reasoningEffort !== 'medium' &&
             reasoningEffort !== 'high' &&
@@ -506,6 +508,10 @@ export function createDelegateSubagentTerminalHook(
                 capabilityLimit: capabilities,
                 maxIterations: snapshot.maxIterations as number,
                 deadlineAt,
+                webResearchBudget: {
+                  searches: snapshot.webSearchBudget as number,
+                  reads: snapshot.webReadBudget as number,
+                },
               }),
             );
         } catch (error) {
