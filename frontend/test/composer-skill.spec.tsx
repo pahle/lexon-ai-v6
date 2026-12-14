@@ -1,4 +1,5 @@
 import { act, type ReactNode } from 'react';
+import axe from 'axe-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { SkillSummary } from '../src/lib/skills-api';
@@ -155,3 +156,28 @@ it('selecting skills creates removable chips and submitting sends their union ke
   ]);
   await view.unmount();
 });
+
+it('skills picker passes axe wcag22aa in light and dark themes', async () => {
+  for (const theme of ['light', 'dark'] as const) {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const view = await renderNewChat(clientStub());
+    await settle();
+    await click(view.container.querySelector('[aria-label="Attach skills"]')!);
+    await settleUntil(
+      () => view.container.querySelector('[data-sk-picker]') !== null,
+    );
+    const results = await axe.run(view.container, {
+      rules: { 'color-contrast': { enabled: false } },
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      },
+    });
+    expect(
+      results.violations.map((violation) => violation.id),
+      `${theme} composer skill picker`,
+    ).toEqual([]);
+    await view.unmount();
+  }
+  document.documentElement.classList.remove('dark');
+}, 15000);

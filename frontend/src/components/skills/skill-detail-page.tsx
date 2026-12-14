@@ -435,11 +435,7 @@ export function SkillDetailPage({
         aria-label="Skill instructions"
         className="border-border rounded-xl border p-4"
       >
-        <div
-          className="mb-3 flex items-center gap-2"
-          role="tablist"
-          aria-label="Skill editing mode"
-        >
+        <div className="mb-3 flex items-center gap-2">
           <Button
             type="button"
             variant={editorMode === 'editor' ? 'default' : 'outline'}
