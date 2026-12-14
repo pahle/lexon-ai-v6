@@ -223,14 +223,18 @@ function runStream(
     }),
   };
   const snapshot = { snapshot: {}, streamGeneration: 1, resumable: true };
-  const existsForAccessibleChat = vi.fn(async () => owned);
+  const authorizedChatSnapshot = vi.fn(async () => snapshot);
+  const existsForAccessibleChat = vi
+    .fn()
+    .mockImplementationOnce(async () => true)
+    .mockImplementation(async () => owned);
   const service = new RunEventsService(
     {
       withTenant: async (_s: unknown, work: (tx: never) => unknown) =>
         work({} as never),
     } as never,
     {
-      authorizedChatSnapshot: async () => snapshot,
+      authorizedChatSnapshot,
       existsForAccessibleChat,
     } as never,
     { assertLiveActor: vi.fn() } as never,
@@ -244,10 +248,10 @@ function runStream(
     { assert },
   );
   const close = vi.fn(async () => undefined);
-  const connect = () =>
+  const connect = (runId = randomUUID()) =>
     service.connect(
       actor,
-      randomUUID(),
+      runId,
       undefined,
       { write: () => true, drain: async () => true, close } as never,
       identity,
@@ -258,6 +262,7 @@ function runStream(
     existsForAccessibleChat,
     registry,
     signals,
+    authorizedChatSnapshot,
     deleteSignal: () => onDeleted?.(),
   };
 }
@@ -288,6 +293,7 @@ test('run stream: over 10 s, at most 2 session checks and 2 ownership checks', a
   const assert = vi.fn(async () => undefined);
   const { connect, existsForAccessibleChat } = runStream(assert, true);
   await connect();
+  existsForAccessibleChat.mockClear();
   await vi.advanceTimersByTimeAsync(10_000);
   expect(assert.mock.calls.length).toBeLessThanOrEqual(2);
   expect(existsForAccessibleChat.mock.calls.length).toBeLessThanOrEqual(2);
@@ -322,4 +328,16 @@ test('run stream: a lost lease renewal still closes the stream at once', async (
   registry.renew.mockImplementation(async () => null);
   await vi.advanceTimersByTimeAsync(1000);
   expect(close).toHaveBeenCalledWith('evicted');
+});
+
+test('run stream: concurrent connects to one run share the snapshot transaction', async () => {
+  const { connect, authorizedChatSnapshot, existsForAccessibleChat } =
+    runStream(async () => undefined, true);
+  const runId = randomUUID();
+  await Promise.all(Array.from({ length: 20 }, () => connect(runId)));
+  expect(authorizedChatSnapshot).toHaveBeenCalledTimes(1);
+  // The shared read is only the expensive snapshot assembly. Every socket
+  // still performs its own fresh post-subscription access check, preserving
+  // the deletion/access race fence without multiplying the heavy query.
+  expect(existsForAccessibleChat).toHaveBeenCalledTimes(20);
 });

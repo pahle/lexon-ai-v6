@@ -285,6 +285,43 @@ export async function persistMessageWebActivity(
   return { activitySeq: inserted.rows[0]!.activity_seq };
 }
 
+/** F21 S5: skill tool activity receipts — same shape discipline as web
+ * activity, into the dedicated message_skill_activity table (migration 0130).
+ * Skill names and reference paths are conversation content: permitted here,
+ * forbidden in observability. */
+export async function persistMessageSkillActivity(
+  tx: TenantSession,
+  input: {
+    readonly runId: string;
+    readonly operationId: string;
+    readonly kind: 'skill_load' | 'skill_reference';
+    readonly payload: Record<string, unknown>;
+  },
+): Promise<{ activitySeq: number } | null> {
+  const messageId = await assistantMessageId(tx, input.runId);
+  if (!messageId) return null;
+  const { client, ctx } = requireSession(tx);
+  const inserted = await client.query<{ activity_seq: number }>(
+    `INSERT INTO app.message_skill_activity
+      (org_id,message_id,activity_seq,operation_id,kind,payload)
+     VALUES ($1,$2,
+       (SELECT COALESCE(max(activity_seq),0)+1 FROM app.message_skill_activity
+        WHERE org_id=$1 AND message_id=$2),
+       $3,$4,$5::jsonb)
+     RETURNING activity_seq`,
+    [
+      ctx.orgId,
+      messageId,
+      input.operationId,
+      input.kind,
+      JSON.stringify(input.payload),
+    ],
+  );
+  if (inserted.rowCount !== 1)
+    throw new Error('Skill activity persistence failed');
+  return { activitySeq: inserted.rows[0]!.activity_seq };
+}
+
 export async function persistMessageSearchActivity(
   tx: TenantSession,
   input: {

@@ -25,6 +25,7 @@ import { ChatToolRow } from '@/components/chat/chat-tool-row';
 import { ChatSearchActivityRow } from '@/components/chat/search-activity';
 import { WebSearchActivityRow } from '@/components/chat/web-search-activity';
 import { WebReadActivityRow } from '@/components/chat/web-read-activity';
+import { SkillActivityRow } from '@/components/chat/skill-activity';
 import {
   ChatComposerCancel,
   useChatAccess,
@@ -84,6 +85,11 @@ import {
   useWorkflowOptions,
   type ComposerWorkflowSelection,
 } from '@/components/chat/composer-workflow';
+import {
+  ComposerSkillChip,
+  ComposerSkillPicker,
+  type ComposerSkillSelection,
+} from '@/components/chat/composer-skill';
 import { rankWorkflows, slashQuery } from '@/lib/workflow-menu';
 import { QuotaNotice, useQuotaUxState } from '@/lib/quota-events';
 import {
@@ -135,6 +141,9 @@ export type ThreadProps = {
   selectedWorkflow?: ComposerWorkflowSelection | null | undefined;
   onSelectedWorkflowChange?:
     ((workflow: ComposerWorkflowSelection | null) => void) | undefined;
+  selectedSkills?: readonly ComposerSkillSelection[] | undefined;
+  onSelectedSkillsChange?:
+    ((skills: ComposerSkillSelection[]) => void) | undefined;
   onFeedback?:
     | ((messageId: string, rating: 'good' | 'bad') => Promise<void> | void)
     | undefined;
@@ -207,6 +216,14 @@ const WorkflowAppliedPart: FC<
   );
 };
 
+const SkillLoadPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').SkillLoadActivityData>
+> = ({ data }) => <SkillActivityRow data={data} reference={false} />;
+
+const SkillReferencePart: FC<
+  DataMessagePartProps<import('@lexon/contracts').SkillReferenceActivityData>
+> = ({ data }) => <SkillActivityRow data={data} reference />;
+
 // Citation data parts carry positions into the text part; MarkdownText reads
 // them from message state and injects the pills inline, so the data part itself
 // has no standalone visual representation.
@@ -226,6 +243,8 @@ const messagePartComponents = {
       'search-activity': SearchActivityPart,
       'web-search': WebSearchPart,
       'web-read': WebReadPart,
+      'skill-load': SkillLoadPart,
+      'skill-reference': SkillReferencePart,
       'workflow-applied': WorkflowAppliedPart,
     },
   },
@@ -262,6 +281,8 @@ export const Thread: FC<ThreadProps> = ({
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  selectedSkills,
+  onSelectedSkillsChange,
   effort = 'high',
   onEffortChange,
   onFeedback,
@@ -373,6 +394,8 @@ export const Thread: FC<ThreadProps> = ({
                   onSelectedDocumentChange={onSelectedDocumentChange}
                   selectedWorkflow={selectedWorkflow}
                   onSelectedWorkflowChange={onSelectedWorkflowChange}
+                  selectedSkills={selectedSkills}
+                  onSelectedSkillsChange={onSelectedSkillsChange}
                   quotaOrganizationName={quotaOrganizationName}
                 />
               </ThreadPrimitive.ViewportFooter>
@@ -1210,6 +1233,8 @@ const Composer: FC<
     | 'onSelectedDocumentChange'
     | 'selectedWorkflow'
     | 'onSelectedWorkflowChange'
+    | 'selectedSkills'
+    | 'onSelectedSkillsChange'
     | 'quotaOrganizationName'
   >
 > = ({
@@ -1219,6 +1244,8 @@ const Composer: FC<
   onSelectedDocumentChange,
   selectedWorkflow,
   onSelectedWorkflowChange,
+  selectedSkills,
+  onSelectedSkillsChange,
   quotaOrganizationName,
 }) => {
   const aui = useAui();
@@ -1379,6 +1406,18 @@ const Composer: FC<
             onRemove={() => onSelectedDocumentChange?.(null)}
           />
         ) : null}
+        {(selectedSkills ?? []).map((skill) => (
+          <ComposerSkillChip
+            key={skill.key}
+            name={skill.name}
+            scope={skill.scope}
+            onRemove={() =>
+              onSelectedSkillsChange?.(
+                (selectedSkills ?? []).filter((item) => item.key !== skill.key),
+              )
+            }
+          />
+        ))}
         {selectedWorkflow ? (
           <ComposerWorkflowChip
             title={selectedWorkflow.title}
@@ -1438,6 +1477,10 @@ const Composer: FC<
           <ComposerWorkflowPicker
             selectedWorkflow={selectedWorkflow ?? null}
             onChange={(workflow) => onSelectedWorkflowChange?.(workflow)}
+          />
+          <ComposerSkillPicker
+            selectedSkills={selectedSkills ?? []}
+            onChange={(skills) => onSelectedSkillsChange?.(skills)}
           />
           <Tooltip>
             <TooltipTrigger

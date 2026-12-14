@@ -42,6 +42,69 @@ merge; the update lane run must be recorded in the ledger with before/after evid
 
 Adding `My activity` under Account and `Usage` plus `Audit` under the organization group is the intentional F17 usage/quota/audit surface (spec §8, approved prototype r26), not a visual regression. The insertion shifts the Settings navigation in every approved capture whose final desktop composition visibly renders that navigation. Exactly those 17 states' desktop light/dark variants (34 captures) are in `index.json`'s `pending` list; mobile variants are not moved because the approved mobile section captures hide the navigation after a section is selected. Existing baselines are not edited in place: CI captures the pending views for owner adjudication at the F17 STOP (d) visual gate, after which approved captures are re-baselined through the governed pending-promotion mechanism.
 
+## F21 Skills navigation — intentional-change pending transition (2026-12-14)
+
+Adding `Skills` to the main sidebar between Workflows and Matters is the intentional
+F21 skills surface (approved prototype r28), not a visual regression. Exact-head CI
+empirically confirmed the cascade: unrelated desktop-light baselines differed by
+matching low pixel counts, and the diff overlay localized the change to the shifted
+sidebar groups (with the composer skill-control row present on composer surfaces).
+Following the F10 navigation precedent, the complete affected class transitions
+through `index.json`'s `pending` list rather than editing baselines in place: every
+desktop light/dark variant of states whose compositions render the main sidebar —
+all indexed states except the chromeless auth/invitation/status groups
+(`accept-*`, `admin-*`, `forgot-*`, `reset-*`, `sign-*`, `two-*`, `verify-*`,
+`not-found`) — plus the mobile variants of `mobile-sheet-open` and `recent-menu`,
+whose mobile compositions expose the navigation. The Skills composer control is
+new composer chrome on the same rule as the F10 workflow-picker cascade, so the
+mobile variants of the composer-bearing `chat-*`, `shell-*`, and `indicator-*`
+families plus `matter-chat` and `sidebar-collapsed` convert as well. The
+mobile-sheet audit also covers `recent-load-failed`, `organization-switcher-open`,
+and `user-menu-open`, whose mobile compositions open the navigation sheet before
+their menus or failure state. The pinned-skills card is also new matter-detail
+content; because the mobile matter layout stacks the rail before chats and
+documents, the mobile variants of every implemented capture whose backing page
+is the matter detail (including document rows, upload/delete/legal-hold dialogs,
+instructions, members, memory, owner/viewer/personal detail, and the
+matter-documents family) convert on the same rule. 636 variants transition to
+`pending` on that combined rule. CI captures the pending views for owner adjudication at
+the F21 STOP(d) visual gate, after which approved captures are re-baselined through
+the governed pending-promotion mechanism. The 44 new `*-skill*` captures remain
+`planned` until their T10 capture coverage lands; nothing is promoted before pixel
+adjudication.
+
+### F21 implementation/prototype divergences for STOP(d) adjudication
+
+These are implementation-truth differences from approved prototype r28 that the
+owner must adjudicate with the Linux capture packet; none is pre-approved here:
+
+1. **Skill identity is the lowercase canonical name.** Production treats the
+   lowercase-hyphen skill name as the single visible identity everywhere
+   (`lease-termination-firm`, `my-nda-pass`). r28 sometimes draws title-case
+   display labels (`Lease termination — firm positions`, `My NDA fast pass`)
+   while its editable detail name field is the lowercase canonical name.
+2. **Sharing uses searchable organization membership.** r28 draws a static
+   email input, role selector, and Add row. Production uses search-as-you-type
+   organization-member lookup and per-row role controls, matching the real
+   member-search API; the Organization visibility radio is disabled for a
+   personal-scope skill because that combination is not meaningful.
+3. **Matter pins live in the matter detail rail.** r28 frames pins on a
+   separate Matter settings page. Production integrates the same card into
+   the existing matter detail page's right rail. Rows say “Pinned for this
+   matter” rather than “Pinned by Ayu/Dewi”: the implemented pin API does not
+   expose a per-pin actor label.
+4. **The composer picker is compact.** r28 draws a labeled Skills pill and
+   menu rows with name, description, and scope. Production uses an icon-only
+   attach control and compact popover rows with name and scope only. The
+   four-skill cap and New skill escape remain explicit. In the chips state,
+   r28 draws the workflow chip before the skill chips plus a “2 / 4 skills”
+   hint; production renders attachment chips without that numeric hint and
+   currently places skill chips before the workflow chip.
+5. **Catalog row affordances use production data-view conventions.** The
+   implementation's Files cell is numeric where r28 writes “1 reference” /
+   “2 references”, and the open row menu leads with “Run in chat” where the
+   r28 menu draws Open, Duplicate, Delete.
+
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
 Adding `Workflows` to the main sidebar between Library and Matters is the intentional

@@ -7,7 +7,8 @@ export type LifecycleAdmissionResource =
   | 'project'
   | 'account'
   | 'organization'
-  | 'ai_run_artifacts';
+  | 'ai_run_artifacts'
+  | 'skill';
 export type LifecycleAdmissionBasis =
   | 'document_delete'
   | 'project_cascade'
@@ -17,7 +18,8 @@ export type LifecycleAdmissionBasis =
   | 'account_delete'
   | 'organization_delete'
   | 'retention_sweep'
-  | 'ai_results_retention';
+  | 'ai_results_retention'
+  | 'skill_delete';
 
 /** Shared transactional admission primitive for every lifecycle deletion
  * lane. The unique idempotency key is the convergence point: duplicate

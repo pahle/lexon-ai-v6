@@ -1,10 +1,13 @@
 import { ChatWorkflowAppliedDataSchema } from './workflows.js';
+import { SKILL_KEY_PATTERN } from './skills.js';
 import { z } from 'zod';
 import {
   ChatCitationDataSchema,
   ChatOperationSnapshotSchema,
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
+  SkillLoadActivityDataSchema,
+  SkillReferenceActivityDataSchema,
   WebReadActivityDataSchema,
   OperationStatusSchema,
   RunErrorCodeSchema,
@@ -74,6 +77,11 @@ const assistantMessageSchema = z.strictObject({
   searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
   webActivity: z
     .array(z.union([WebSearchActivityDataSchema, WebReadActivityDataSchema]))
+    .optional(),
+  skillActivity: z
+    .array(
+      z.union([SkillLoadActivityDataSchema, SkillReferenceActivityDataSchema]),
+    )
     .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
   createdAt: timestamp,
@@ -296,6 +304,10 @@ export const CreateChatInputSchema = z.strictObject({
   // the run-start full-context fast path. The server re-checks visibility and
   // silently drops versions the actor cannot see.
   documentVersionIds: z.array(uuid).max(8).optional(),
+  // F21 S5: explicit skill attachments — at most 4 per message, each a
+  // builtin:<slug>/custom:<uuid> union key. Like workflows, an inaccessible
+  // key HARD-FAILS the run start with uniform existence-hiding.
+  skillKeys: z.array(z.string().regex(SKILL_KEY_PATTERN)).max(4).optional(),
   workflowId: uuid.optional(),
 });
 export type CreateChatInput = z.infer<typeof CreateChatInputSchema>;
@@ -310,6 +322,10 @@ export const SendMessageInputSchema = z.strictObject({
   // document pins, an inaccessible id HARD-FAILS the run start with uniform
   // 404 existence-hiding (STOP a ruling — silent omission risks silent
   // procedure omission in legal work).
+  // F21 S5: explicit skill attachments — at most 4 per message, each a
+  // builtin:<slug>/custom:<uuid> union key. Like workflows, an inaccessible
+  // key HARD-FAILS the run start with uniform existence-hiding.
+  skillKeys: z.array(z.string().regex(SKILL_KEY_PATTERN)).max(4).optional(),
   workflowId: uuid.optional(),
 });
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>;
@@ -370,6 +386,16 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     type: z.literal('data-web-read'),
     id: opaqueId,
     data: WebReadActivityDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-skill-load'),
+    id: opaqueId,
+    data: SkillLoadActivityDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-skill-reference'),
+    id: opaqueId,
+    data: SkillReferenceActivityDataSchema,
   }),
   z.strictObject({
     type: z.literal('data-workflow-applied'),
@@ -517,6 +543,26 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       partType: z.literal('data-web-read'),
       id: opaqueId,
       data: WebReadActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-skill-load'),
+      id: opaqueId,
+      data: SkillLoadActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-skill-reference'),
+      id: opaqueId,
+      data: SkillReferenceActivityDataSchema,
       final: z.boolean(),
     }),
     z.strictObject({

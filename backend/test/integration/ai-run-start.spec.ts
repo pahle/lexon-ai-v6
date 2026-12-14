@@ -367,7 +367,7 @@ test('chat instructions compose per run: web section absent when the capability 
     )) as { runId: string };
     service.featureAvailability = {
       isAvailableForUser: async (capability: string) =>
-        capability === 'webresearch.read',
+        capability === 'webresearch.read' || capability === 'skills.read',
     };
     const granted = (await identityScope(tenant, authorization, (actor) =>
       service.start(actor, { profileId: 'chat', prompt: 'Web please.' }),
