@@ -43,6 +43,11 @@ import { WebSearchActivityDataSchema } from '@lexon/contracts';
 import { ApprovalService } from '../../src/modules/chat/approval.service.js';
 import { OperationExpirySweep } from '../../src/modules/chat/expiry-sweep.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
+import {
+  configureDelegateSubagentTool,
+  createDelegateSubagentTool,
+} from '../../src/modules/subagents/index.js';
+import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
 import { AttemptService } from '../../src/modules/usage/index.js';
 
@@ -241,6 +246,7 @@ async function setup(
   scripts: Parameters<typeof createScriptedModelGateway>[0],
   options: {
     profile?: RunProfile;
+    profiles?: readonly RunProfile[];
     tools?: readonly ToolDefinition[];
     gateway?: ModelGateway;
     resourceIds?: readonly string[];
@@ -252,7 +258,7 @@ async function setup(
   const authorization = new RunAuthorizationService();
   const registry = new RunRegistry();
   registry.register({
-    profiles: [options.profile ?? f5Profile],
+    profiles: options.profiles ?? [options.profile ?? f5Profile],
     contexts: [],
     tools: options.tools ?? [],
   });
@@ -386,6 +392,7 @@ async function setup(
     executor,
     authorization,
     registry,
+    runService,
   };
 }
 
@@ -518,6 +525,7 @@ test('durable batch read operations start as one batch and wait without scheduli
       operationIds: string[];
       actorUserId: string;
       tenantOrgId: string;
+      capabilities: readonly string[];
     }> = [];
     const durableTool = {
       id: 'fixture-durable-batch',
@@ -545,6 +553,7 @@ test('durable batch read operations start as one batch and wait without scheduli
             operationIds: input.operations.map((operation) => operation.id),
             actorUserId: input.actor.userId,
             tenantOrgId: ctx.orgId,
+            capabilities: input.capabilities,
           });
           return 'waiting' as const;
         },
@@ -579,6 +588,7 @@ test('durable batch read operations start as one batch and wait without scheduli
         operationIds: proposed.map((operation) => operation.id),
         actorUserId: h.tenant.userId,
         tenantOrgId: h.tenant.orgId,
+        capabilities: f5Profile.capabilities,
       },
     ]);
     expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
@@ -852,6 +862,126 @@ test('a write tool without validateProposal keeps the schema-only proposal behav
         args: originalArgs,
       }),
     );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('admitting delegate_subagent starts one depth-one child atomically and leaves the parent waiting', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Compare termination clauses',
+              task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+              effort: 'quick',
+            },
+          },
+        ]),
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [parentProfile, CHAT_PROFILES.subagent],
+      },
+    );
+    configureDelegateSubagentTool({
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    });
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const delegation = await client.query<{
+        delegation_id: string;
+        status: string;
+        child_run_id: string | null;
+        effort: string;
+        budget_snapshot: Record<string, unknown>;
+      }>(
+        `SELECT delegation_id,status,child_run_id,effort,budget_snapshot
+         FROM app.ai_delegations WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      expect(delegation.rows).toHaveLength(1);
+      const childRunId = delegation.rows[0]!.child_run_id;
+      expect(childRunId).not.toBeNull();
+      const child = await h.runs.find(tx, childRunId!);
+      const steps = await client.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM app.ai_steps WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, childRunId],
+      );
+      const jobs = await client.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM ops.outbox
+         WHERE org_id=$1 AND type='run.start.v1' AND payload->>'runId'=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      return {
+        row: delegation.rows[0]!,
+        child,
+        steps: Number(steps.rows[0]?.count),
+        jobs: Number(jobs.rows[0]?.count),
+      };
+    });
+    expect(proof.row).toMatchObject({ status: 'running', effort: 'quick' });
+    expect(proof.row.budget_snapshot).toMatchObject({
+      maxIterations: 10,
+      tokenBudget: 150_000,
+      wallClockMs: 180_000,
+      webSearchBudget: 4,
+      webReadBudget: 6,
+      reasoningEffort: 'low',
+    });
+    expect(proof.child).toMatchObject({
+      parentRunId: h.runId,
+      rootRunId: h.runId,
+      depth: 1,
+      profileId: 'subagent',
+      modelId: model,
+    });
+    const resolved = proof.child!.resolvedConfig as {
+      resourceIds: string[];
+      tokenBudget: number;
+      maxOutputTokens: number;
+      maxIterations?: number;
+      profileSnapshot?: { capabilities?: string[] };
+    };
+    expect(resolved.resourceIds).toEqual([]);
+    expect(resolved.tokenBudget).toBe(150_000);
+    expect(resolved.maxOutputTokens).toBe(4_096);
+    expect(resolved.maxIterations).toBe(10);
+    expect(new Set(resolved.profileSnapshot?.capabilities)).toEqual(
+      new Set(['chat.deadline', 'documents.retrieve']),
+    );
+    expect(proof.steps).toBe(1);
+    expect(proof.jobs).toBe(1);
+    expect(await operationsFor(ai, h)).toMatchObject([
+      { toolName: 'delegate_subagent', status: 'pending' },
+    ]);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
   } finally {
     await ai.close();
   }

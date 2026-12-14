@@ -578,6 +578,7 @@ export class StepExecutor {
                     runId: claim.runId,
                     tenant: tx,
                     operations: batchOperations,
+                    capabilities: activeCapabilities,
                   }),
                 );
                 if (outcome === 'waiting')

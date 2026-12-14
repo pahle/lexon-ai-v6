@@ -41,6 +41,8 @@ export { DocumentsContextProvider } from './documents-context.js';
 export type {
   ContextPiece,
   ContextProvider,
+  DurableBatchReadToolDefinition,
+  DurableBatchStartInput,
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   EngineRegistrations,
   FeatureAvailability,

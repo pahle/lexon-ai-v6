@@ -52,6 +52,16 @@ export interface StartRunInput {
    * document visibility and stores only the visible canonical ids. */
   readonly documentVersionIds?: readonly string[];
   readonly workflowId?: string;
+  /** Internal durable-child metadata. Hierarchy is database-validated; the
+   * capability list is a strict upper bound, never an additional grant. */
+  readonly hierarchy?: {
+    readonly parentRunId: string;
+    readonly rootRunId: string;
+    readonly depth: 0 | 1;
+  };
+  readonly capabilityLimit?: readonly string[];
+  readonly maxIterations?: number;
+  readonly deadlineAt?: string;
 }
 
 function normalizeResourceIds(
@@ -197,6 +207,18 @@ export class RunService {
         ));
       if (available) effectiveCapabilities.push(capability);
     }
+    const boundedCapabilities = input.capabilityLimit
+      ? effectiveCapabilities.filter((capability) =>
+          input.capabilityLimit!.includes(capability),
+        )
+      : effectiveCapabilities;
+    if (
+      input.maxIterations !== undefined &&
+      (!Number.isSafeInteger(input.maxIterations) ||
+        input.maxIterations < 1 ||
+        input.maxIterations > profile.maxIterations)
+    )
+      throw new Error('AI run request denied');
     // F11 envelope ruling (owner, option b): compose the chat instructions
     // for the run's EFFECTIVE capabilities before snapshotting — the web
     // section ships only when webresearch.read survived the feature gate, so
@@ -205,15 +227,22 @@ export class RunService {
     // availability flips mid-run.
     const composedInstructions = composeInstructionsForCapabilities(
       profile.instructions,
-      effectiveCapabilities,
+      boundedCapabilities,
     );
+    const iterationBoundedProfile =
+      input.maxIterations !== undefined
+        ? { ...profile, maxIterations: input.maxIterations }
+        : profile;
+    const baseProfile = input.capabilityLimit
+      ? { ...iterationBoundedProfile, capabilities: boundedCapabilities }
+      : iterationBoundedProfile;
     const profileForRun = composedInstructions
-      ? { ...profile, instructions: composedInstructions }
-      : profile;
+      ? { ...baseProfile, instructions: composedInstructions }
+      : baseProfile;
     const decision = await this.authorization.authorize(
       tx,
       actorFacts,
-      { profileId: profile.id, capabilities: effectiveCapabilities },
+      { profileId: profile.id, capabilities: boundedCapabilities },
       'start',
     );
     if (!decision.allowed) throw new Error('AI run request denied');
@@ -254,7 +283,18 @@ export class RunService {
         resourceIds,
         documentVersionIds,
         ...(workflowId ? { workflowId } : {}),
+        ...(input.maxIterations !== undefined
+          ? { maxIterations: input.maxIterations }
+          : {}),
+        ...(input.deadlineAt ? { deadlineAt: input.deadlineAt } : {}),
       },
+      ...(input.hierarchy
+        ? {
+            parentRunId: input.hierarchy.parentRunId,
+            rootRunId: input.hierarchy.rootRunId,
+            depth: input.hierarchy.depth,
+          }
+        : {}),
       modelId,
       inputText: input.prompt,
       inputBudgetTokens,

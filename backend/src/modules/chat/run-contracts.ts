@@ -145,6 +145,9 @@ export interface DurableBatchStartInput {
   readonly runId: string;
   readonly tenant: TenantSession;
   readonly operations: readonly OperationRecord[];
+  /** The parent run's currently effective capabilities, recomputed by the
+   * executor for this step. Durable child providers must only narrow them. */
+  readonly capabilities: readonly string[];
 }
 
 export type DurableBatchStartOutcome = 'waiting' | 'completed';
