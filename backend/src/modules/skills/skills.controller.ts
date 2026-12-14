@@ -41,6 +41,10 @@ export class SkillsController {
     );
   }
 
+  @Delete(':key') remove(@Param('key') key: string) {
+    return this.skills.remove(currentTenantContext(), decodeURIComponent(key));
+  }
+
   @Post(':key/duplicate') duplicate(
     @Param('key') key: string,
     @Body() body: unknown,
