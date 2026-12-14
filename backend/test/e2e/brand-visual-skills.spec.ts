@@ -278,7 +278,7 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
         'builtin:indonesian-statutory-citation',
         'indonesian-statutory-citation',
       );
-      await expect(page.getByText('read-only')).toBeVisible();
+      await expect(page.getByText('read-only', { exact: true })).toBeVisible();
       await calm(page);
     },
   });
