@@ -1444,9 +1444,36 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertDocumentReconcileConverting0146ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`CREATE OR REPLACE FUNCTION ops.document_reconcile_stuck_versions(lease_before timestamptz)
+RETURNS TABLE(org_id uuid, id uuid, created_by_user_id uuid)
+LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
+  SELECT v.org_id, v.id, v.created_by_user_id
+  FROM app.document_versions v
+  WHERE v.status IN ('scanning','validating','extracting','chunking')
+    AND v.processing_claimed_at IS NOT NULL
+    AND v.processing_claimed_at < lease_before;
+$$`);
+    await removeMigrationRow(client, '0146_document_reconcile_converting');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentProcessingRetryLease0145ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertDocumentReconcileConverting0146ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
