@@ -191,6 +191,9 @@ it.each([
     expect(view.container.textContent).toContain(headerCopy);
     const row = view.container.querySelector('[data-subagent-row]')!;
     expect(row.textContent).toContain(rowCopy);
+    if (status === 'cancelled')
+      expect(row.className).not.toContain('text-(--lexon-red-text)');
+    else expect(row.className).toContain('text-(--lexon-red-text)');
     expect(row.querySelector('svg')).toBeTruthy();
     await view.unmount();
   },
@@ -252,6 +255,16 @@ it.each(['light', 'dark'] as const)(
         activities={[
           live(1, { title: 'Running comparison' }),
           canonical(2, { title: 'Completed comparison' }),
+          canonical(3, {
+            title: 'Partial comparison',
+            status: 'incomplete',
+            activity: 'Stopped at its limit',
+          }),
+          canonical(4, {
+            title: 'Failed comparison',
+            status: 'failed',
+            activity: "Couldn't finish",
+          }),
         ]}
       />,
     );

@@ -194,7 +194,7 @@ function SubagentDetail({
     <div
       id={id}
       data-subagent-detail
-      className="flex max-w-[640px] flex-col gap-2 pt-1 pb-2"
+      className="flex max-w-[640px] flex-col gap-2 pb-1"
     >
       {canonical && activity.task ? (
         <DetailSection title="Task">
@@ -290,7 +290,10 @@ function SubagentRow({
         aria-expanded={expanded}
         aria-controls={detailId}
         onClick={() => setExpanded((open) => !open)}
-        className="text-muted-foreground inline-flex max-w-full items-center gap-[7px] self-start text-left text-[15px] leading-[1.5]"
+        className={cn(
+          'text-muted-foreground inline-flex max-w-full cursor-pointer items-center gap-[7px] self-start text-left text-[15px] leading-[1.5]',
+          destructive && 'text-(--lexon-red-text)',
+        )}
       >
         {label}
         <Chevron aria-hidden="true" className="size-3.5 shrink-0" />
@@ -363,7 +366,7 @@ export function SubagentActivityGroup({
   return (
     <div
       data-subagent-activity
-      className="my-0.5 flex max-w-[640px] flex-col gap-1.5 self-stretch"
+      className="mt-0.5 mb-1 flex max-w-[640px] flex-col gap-1.5 self-stretch"
     >
       <div className="text-muted-foreground flex items-center gap-[7px] px-0.5 text-[13px]">
         <BrainIcon aria-hidden="true" className="size-3.5 shrink-0" />
