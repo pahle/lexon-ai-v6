@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
-import { productionEngineRegistrations, RunRegistry } from './run-registry.js';
+import {
+  PRODUCTION_ENGINE_REGISTRATIONS,
+  RunRegistry,
+} from './run-registry.js';
 
 /** Chat is explicitly composed by runtime and evaluation harnesses. */
 @Module({
@@ -8,7 +11,7 @@ import { productionEngineRegistrations, RunRegistry } from './run-registry.js';
       provide: RunRegistry,
       useFactory: () => {
         const registry = new RunRegistry();
-        registry.register(productionEngineRegistrations());
+        registry.register(PRODUCTION_ENGINE_REGISTRATIONS);
         return registry;
       },
     },

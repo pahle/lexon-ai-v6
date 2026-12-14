@@ -8,16 +8,16 @@ import {
   acquireTestInfrastructure,
   createSeaweedS3Config,
 } from '../../src/infrastructure/db/testing/test-infrastructure.js';
-import { productionEngineRegistrations } from '../../src/modules/chat/run-registry.js';
+import { PRODUCTION_ENGINE_REGISTRATIONS } from '../../src/modules/chat/run-registry.js';
 
 it('keeps production engine registries limited to approved product profiles', () => {
-  expect(productionEngineRegistrations().profiles.map(({ id }) => id)).toEqual([
+  expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles.map(({ id }) => id)).toEqual([
     'chat',
     'project-chat',
     'chat-title',
   ]);
-  expect(productionEngineRegistrations().contexts).toEqual([]);
-  expect(productionEngineRegistrations().tools.map(({ id }) => id)).toEqual([
+  expect(PRODUCTION_ENGINE_REGISTRATIONS.contexts).toEqual([]);
+  expect(PRODUCTION_ENGINE_REGISTRATIONS.tools.map(({ id }) => id)).toEqual([
     'ask_user',
     'deadline_calculator',
     'search_documents',

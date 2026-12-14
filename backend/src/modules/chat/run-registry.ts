@@ -20,14 +20,8 @@ import {
   RUN_REGISTRATION_LIMITS,
 } from './run-contracts.js';
 
-/** The registrations compose lazily: skills/index and webresearch/index
- * import chat internals through the public surface, so evaluating the tool
- * factories at import time would deadlock the module cycle whenever the
- * evaluation harness enters through the skills barrel first. First-call
- * composition is cycle-safe and semantically identical. */
-let cached: EngineRegistrations | undefined;
-export function productionEngineRegistrations(): EngineRegistrations {
-  cached ??= Object.freeze({
+export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
+  Object.freeze({
     profiles: PRODUCTION_CHAT_PROFILES,
     contexts: Object.freeze([]),
     tools: [
@@ -37,15 +31,13 @@ export function productionEngineRegistrations(): EngineRegistrations {
       ...createSkillsTools({}),
     ],
   });
-  return cached;
-}
 
 export function createProductionRunRegistry(
   contexts: readonly ContextProvider[] = [],
 ): RunRegistry {
   const registry = new RunRegistry();
   registry.register({
-    ...productionEngineRegistrations(),
+    ...PRODUCTION_ENGINE_REGISTRATIONS,
     contexts,
   });
   return registry;
