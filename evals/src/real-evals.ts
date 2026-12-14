@@ -422,7 +422,7 @@ export async function runRealEvaluations(
           effects: score.counts.effects ?? 0,
         });
       } finally {
-        if (memoryScenario || webresearchScenario)
+        if (memoryScenario || webresearchScenario || skillsScenario)
           await caseContext.close().catch(() => undefined);
       }
     }
