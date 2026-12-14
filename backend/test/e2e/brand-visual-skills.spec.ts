@@ -249,6 +249,11 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
       ).toHaveCount(0);
     },
     keepFocus: true,
+    // Base UI/Floating UI focus guards are intentional transient focus
+    // bumpers: aria-hidden + tabbable is axe-core issue #4832, not a resting
+    // focus exposure. Exclude exactly those generated spans while the menu
+    // is open; every product element remains fully scanned.
+    axeExclude: '[data-base-ui-focus-guard]',
   });
 
   await captureBrandViews(page, 'skill-new', {

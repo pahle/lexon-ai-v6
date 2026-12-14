@@ -29,6 +29,10 @@ vi.mock('@axe-core/playwright', () => ({
       this.calls.push(`setLegacyMode:${String(mode)}`);
       return this;
     }
+    exclude(selector: string) {
+      this.calls.push(`exclude:${selector}`);
+      return this;
+    }
     analyze() {
       this.calls.push('analyze');
       return Promise.resolve({ violations: [] });
@@ -121,6 +125,18 @@ it('scans in legacy mode on a held clock, where its own stepper steps', async ()
   expect(axeBuilders.instances[0]!.calls).toEqual([
     'withTags',
     'setLegacyMode:true',
+    'analyze',
+  ]);
+});
+it('excludes exactly the named transient subtree before analyzing', async () => {
+  axeBuilders.instances.length = 0;
+  const { page } = mockPage(async () => {});
+  await runBrandAxe(page, 'some-view', {
+    exclude: '[data-base-ui-focus-guard]',
+  });
+  expect(axeBuilders.instances[0]!.calls).toEqual([
+    'withTags',
+    'exclude:[data-base-ui-focus-guard]',
     'analyze',
   ]);
 });
