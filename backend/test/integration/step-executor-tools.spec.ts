@@ -1534,16 +1534,16 @@ test('cancelling a parent cascades to its active child and reconciles the delega
     const h = await setup(
       ai,
       [
-        toolScript([
-          {
+        toolScript(
+          Array.from({ length: 5 }, (_, index) => ({
             toolName: 'delegate_subagent',
             input: {
-              title: 'Cancellation child',
-              task: 'Research a cancellation child.',
+              title: `Cancellation child ${index + 1}`,
+              task: `Research cancellation child ${index + 1}.`,
               effort: 'quick',
             },
-          },
-        ]),
+          })),
+        ),
         doneScript,
       ],
       {
@@ -1589,9 +1589,11 @@ test('cancelling a parent cascades to its active child and reconciles the delega
       const { client } = requireSession(tx);
       const rows = await client.query<{ child_run_id: string }>(
         `SELECT child_run_id FROM app.ai_delegations
-         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL
+         ORDER BY created_at,delegation_id`,
         [h.tenant.orgId, h.runId],
       );
+      expect(rows.rows).toHaveLength(4);
       return rows.rows[0]!;
     });
     const cancellation = new CancelService(
@@ -1611,15 +1613,15 @@ test('cancelling a parent cascades to its active child and reconciles the delega
     const proof = await ai.withTenant(0, async (tx) => {
       const { client } = requireSession(tx);
       const child = await h.runs.find(tx, before.child_run_id);
-      const delegation = await client.query<{
+      const delegations = await client.query<{
         status: string;
         completed_at: Date | null;
       }>(
         `SELECT status,completed_at FROM app.ai_delegations
-         WHERE org_id=$1 AND child_run_id=$2`,
-        [h.tenant.orgId, before.child_run_id],
+         WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
       );
-      const operation = await client.query<{
+      const operations = await client.query<{
         status: string;
         result: { status?: string } | null;
       }>(
@@ -1629,17 +1631,36 @@ test('cancelling a parent cascades to its active child and reconciles the delega
       );
       return {
         child,
-        delegation: delegation.rows[0],
-        operation: operation.rows[0],
+        delegations: delegations.rows,
+        operations: operations.rows,
       };
     });
     expect(proof.child).toMatchObject({ status: 'cancelled' });
-    expect(proof.delegation).toMatchObject({ status: 'cancelled' });
-    expect(proof.delegation?.completed_at).not.toBeNull();
-    expect(proof.operation).toMatchObject({
-      status: 'failed',
-      result: { status: 'cancelled' },
-    });
+    expect(proof.delegations).toHaveLength(5);
+    expect(proof.delegations.map((row) => row.status).sort()).toEqual([
+      'cancelled',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+    ]);
+    expect(proof.delegations.every((row) => row.completed_at !== null)).toBe(
+      true,
+    );
+    expect(proof.operations).toHaveLength(5);
+    expect(proof.operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: 'failed',
+          result: expect.objectContaining({ status: 'cancelled' }),
+        }),
+      ]),
+    );
+    expect(
+      proof.operations.every(
+        (row) => row.status === 'failed' && row.result?.status === 'cancelled',
+      ),
+    ).toBe(true);
   } finally {
     await ai.close();
   }

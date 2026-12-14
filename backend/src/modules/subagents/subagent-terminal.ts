@@ -118,6 +118,42 @@ export function createDelegateSubagentTerminalHook(
         });
         if (cancelled.cancelledRun) await hook(tx, cancelled.cancelledRun);
       }
+      const queued = await client.query<{
+        delegation_id: string;
+        parent_operation_id: string;
+        title: string;
+        effort: string;
+      }>(
+        `SELECT delegation_id,parent_operation_id,title,effort
+         FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND status='queued'
+         ORDER BY created_at,delegation_id
+         FOR UPDATE`,
+        [terminalRun.orgId, terminalRun.id],
+      );
+      for (const row of queued.rows) {
+        if (
+          !(await operations.complete(tx, row.parent_operation_id, {
+            status: 'failed',
+            result: {
+              status: 'cancelled',
+              title: row.title,
+              effort: row.effort,
+              stepCount: 0,
+              durationMs: 0,
+            },
+          }))
+        )
+          throw new Error('Subagent queued cancellation receipt failed');
+        const updated = await client.query(
+          `UPDATE app.ai_delegations
+           SET status='cancelled',completed_at=clock_timestamp()
+           WHERE org_id=$1 AND delegation_id=$2 AND status='queued'`,
+          [terminalRun.orgId, row.delegation_id],
+        );
+        if (updated.rowCount !== 1)
+          throw new Error('Subagent queued cancellation failed');
+      }
       return;
     }
     if (terminalRun.depth !== 1) return;
