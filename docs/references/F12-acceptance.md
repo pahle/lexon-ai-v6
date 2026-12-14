@@ -63,6 +63,16 @@ Cancellation is now inside the deterministic eval scores. The live child-signal 
 - Exact integration head `4b956963` then passed every branch workflow: `Lexon`, `Chat SSE load`, `F4 search benchmark`, `F6 list gate`, and `Supply chain`.
 - CI triage found a real F12 shutdown defect rather than a flake: `SubagentWebBudgets` opened a Valkey connection outside Nest ownership. It kept failed API boots and graceful API restarts alive, explaining the repeated `http.spec` startup failure, Valkey policy-smoke rejection timeout, and API-restart SSE recovery timeout. Commit `0987f2b0` registers and closes the client through runtime lifecycle; the focused startup test passed locally before push and exact-head CI then went green without retries.
 
+## Task 11 product UI evidence
+
+- PR #335 (`f12-ui`) final exact head: `3fdd509769805100101ee7bb9b4e26348067191e` (`3fdd5097`).
+- Product implementation: r29 subagent activity rendering in assistant turns; repeated live frames merge by delegation id; canonical terminal activity replaces live projections; active rows are non-interactive live status lines; terminal rows are keyboard-operable disclosures; validated tasks and bounded returned briefs render without exposing raw child payloads.
+- Local pre-push verification: frontend **149 files / 1367 tests passed**; frontend typecheck passed; ESLint and boundary checks passed; changed-file Prettier check passed; `git diff --check` clean.
+- Exact-head PR checks passed without retries: `unit-integration`, all three `compose-e2e` shards, `merge-e2e`, `changes`, `osv-scanner`, `sbom`, and `chat-sse-load`.
+- PR #335 merged into `f12-subagents` as `e1be1fdaea6767c702af0790d2f8d62cacdddfee` at 2026-12-14T19:52:25Z.
+- Exact integration head `e1be1fda` then passed the triggered branch workflows: `Lexon` (including unit/integration, all compose shards, and merge-e2e), `Chat SSE load`, and `Supply chain`.
+- Compose reliability evidence: the repeated shard-2 scan stall correlated exactly with clamd's concurrent signature-reload/memory-pressure window. Development Compose now uses the reduced-memory profile's serialized reload setting (`CLAMD_CONF_ConcurrentDatabaseReload=no`) with a rendered-topology assertion. The same investigation identified a separate document-processing retry lease defect; that backend reliability follow-up is tracked explicitly and is not hidden inside this UI evidence.
+
 ## Exact verification transcript
 
 Focused local verification immediately before the `f12-engine` push:
