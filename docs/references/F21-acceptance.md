@@ -65,4 +65,4 @@ The first `compose-e2e (2/3)` attempt on exact-head run `49304985427` failed nea
 
 ## STOP (c) conclusion
 
-STOP (c) is complete as of merge `1fbb2acf61a91778128034c33349eb198eea1dc4`: T1–T7 backend, lifecycle, SSE, scrubbing, and deterministic evaluation evidence are integrated on `f21-skills`. Remaining work is T9 product UI, STOP (d) captures, and STOP (e) final adjudication; no migration beyond `0125–0129` was used.
+STOP (c) is complete as of merge `1fbb2acf61a91778128034c33349eb198eea1dc4`: T1–T7 backend, lifecycle, SSE, scrubbing, and deterministic evaluation evidence are integrated on `f21-skills`. Remaining work is T9 product UI, STOP (d) captures, and STOP (e) final adjudication; no migration beyond `0125–0132` was used.
