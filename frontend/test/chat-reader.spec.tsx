@@ -114,7 +114,6 @@ async function mount(detail: ChatTree) {
   return view;
 }
 
-
 it('reader reload hydration renders canonical subagent activity as inspectable read-only provenance', async () => {
   const delegationId = '77777777-7777-4777-8777-777777777777';
   const detail = readerDetail();

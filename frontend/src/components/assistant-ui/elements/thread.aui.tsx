@@ -167,7 +167,10 @@ const SubagentPart: FC<DataMessagePartProps<SubagentActivityData>> = ({
 }) => {
   const parts = useAuiState((state) => state.message?.parts) as
     readonly { type: string; name?: string; data?: unknown }[] | undefined;
-  const activities = useMemo(() => mergeSubagentActivities(parts ?? []), [parts]);
+  const activities = useMemo(
+    () => mergeSubagentActivities(parts ?? []),
+    [parts],
+  );
   if (activities[0]?.delegationId !== data.delegationId) return null;
   return <SubagentActivityGroup activities={activities} />;
 };

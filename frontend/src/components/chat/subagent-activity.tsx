@@ -19,8 +19,7 @@ import { MarkdownText } from '@/components/chat/markdown-text';
 import { cn } from '@/lib/utils';
 
 export type SubagentActivityData =
-  | SubagentStreamData
-  | SubagentMessageActivityData;
+  SubagentStreamData | SubagentMessageActivityData;
 
 const stepCeilings = {
   quick: 10,
@@ -79,7 +78,11 @@ function terminalHeaderParts(
   count: number,
 ) {
   if (count !== 1)
-    return { prefix: '', emphasis: plural(count, 'subagent'), suffix: ' finished' };
+    return {
+      prefix: '',
+      emphasis: plural(count, 'subagent'),
+      suffix: ' finished',
+    };
   const suffix =
     status === 'incomplete'
       ? ' stopped at its limit'
@@ -213,7 +216,9 @@ function SubagentDetail({
             label={isActive(activity) ? 'Progress' : 'Finished'}
             value={progressCopy(activity)}
           />
-          {activity.model ? <Field label="Model" value={activity.model} /> : null}
+          {activity.model ? (
+            <Field label="Model" value={activity.model} />
+          ) : null}
         </dl>
       </DetailSection>
       {canonical && activity.brief ? (
@@ -228,7 +233,11 @@ function SubagentDetail({
   );
 }
 
-function SubagentRow({ activity }: { readonly activity: SubagentActivityData }) {
+function SubagentRow({
+  activity,
+}: {
+  readonly activity: SubagentActivityData;
+}) {
   const [expanded, setExpanded] = useState(false);
   const reactId = useId();
   const detailId = `subagent-detail-${reactId.replaceAll(':', '')}`;
@@ -266,7 +275,6 @@ function SubagentRow({ activity }: { readonly activity: SubagentActivityData }) 
     </div>
   );
 }
-
 
 type StructuralDataPart = {
   readonly type?: unknown;

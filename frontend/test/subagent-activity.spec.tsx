@@ -166,25 +166,30 @@ it.each([
   ['failed', 'couldn’t finish', '1 subagent couldn’t finish'] as const,
   ['cancelled', 'stopped', '1 subagent stopped'] as const,
   ['refused', 'couldn’t start', '1 subagent couldn’t start'] as const,
-])('renders the %s outcome as explicit text, not color alone', async (status, rowCopy, headerCopy) => {
-  const activity = canonical(1, {
-    status,
-    activity:
-      status === 'failed'
-        ? "Couldn't finish"
-        : status === 'cancelled'
-          ? 'Stopped'
-          : null,
-    brief: '',
-    outcomeSummary: null,
-  });
-  const view = await render(<SubagentActivityGroup activities={[activity]} />);
-  expect(view.container.textContent).toContain(headerCopy);
-  const row = view.container.querySelector('[data-subagent-row]')!;
-  expect(row.textContent).toContain(rowCopy);
-  expect(row.querySelector('svg')).toBeTruthy();
-  await view.unmount();
-});
+])(
+  'renders the %s outcome as explicit text, not color alone',
+  async (status, rowCopy, headerCopy) => {
+    const activity = canonical(1, {
+      status,
+      activity:
+        status === 'failed'
+          ? "Couldn't finish"
+          : status === 'cancelled'
+            ? 'Stopped'
+            : null,
+      brief: '',
+      outcomeSummary: null,
+    });
+    const view = await render(
+      <SubagentActivityGroup activities={[activity]} />,
+    );
+    expect(view.container.textContent).toContain(headerCopy);
+    const row = view.container.querySelector('[data-subagent-row]')!;
+    expect(row.textContent).toContain(rowCopy);
+    expect(row.querySelector('svg')).toBeTruthy();
+    await view.unmount();
+  },
+);
 
 it('keeps live progress metadata-only even when a running row is expanded', async () => {
   const activity = live(1, {
@@ -204,7 +209,6 @@ it('keeps live progress metadata-only even when a running row is expanded', asyn
   expect(JSON.stringify(activity)).not.toContain('RAW TOOL RESULT');
   await view.unmount();
 });
-
 
 it('merges repeated live frames by delegation id and lets canonical hydration replace them without changing first-seen order', () => {
   const firstLive = live(1, { title: 'First', stepCount: 2 });
@@ -233,24 +237,27 @@ it('merges repeated live frames by delegation id and lets canonical hydration re
   expect(merged[1]).toMatchObject({ stepCount: 4 });
 });
 
-it.each(['light', 'dark'] as const)('passes axe wcag22aa in the %s theme', async (theme) => {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
-  const view = await render(
-    <SubagentActivityGroup
-      activities={[
-        live(1, { title: 'Running comparison' }),
-        canonical(2, { title: 'Completed comparison' }),
-      ]}
-    />,
-  );
-  await click(view.container.querySelectorAll('[data-subagent-row]')[1]!);
-  const results = await axe.run(view.container, {
-    runOnly: {
-      type: 'tag',
-      values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-    },
-  });
-  expect(results.violations).toEqual([]);
-  await view.unmount();
-  document.documentElement.classList.remove('dark');
-});
+it.each(['light', 'dark'] as const)(
+  'passes axe wcag22aa in the %s theme',
+  async (theme) => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const view = await render(
+      <SubagentActivityGroup
+        activities={[
+          live(1, { title: 'Running comparison' }),
+          canonical(2, { title: 'Completed comparison' }),
+        ]}
+      />,
+    );
+    await click(view.container.querySelectorAll('[data-subagent-row]')[1]!);
+    const results = await axe.run(view.container, {
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      },
+    });
+    expect(results.violations).toEqual([]);
+    await view.unmount();
+    document.documentElement.classList.remove('dark');
+  },
+);
