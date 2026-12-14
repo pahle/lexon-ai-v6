@@ -3,10 +3,18 @@
 // absent are completed or failed; stuck nonterminal versions past lease are
 // requeued; tombstoned documents past grace are physically cleaned. Counts
 // are safe numbers — object keys, names, and org ids never reach the log.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import {
+  cloneDatabase,
+  dropDatabase,
+  migrateDatabase,
+  openBackendClient,
+  revertDocumentReconcileConverting0146ForUpgradeTest,
+  roleUrl,
+} from '../../src/infrastructure/db/testing/provision.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { S3Storage } from '../../src/infrastructure/storage/index.js';
 import { DocumentReconcileService } from '../../src/modules/documents/index.js';
@@ -54,6 +62,44 @@ async function seedBase(
   }
   return pools;
 }
+
+test('migration 0146 rewind restores the pre-converting reconcile filter and replays forward', async ({
+  services,
+}) => {
+  const id = randomBytes(12).toString('hex');
+  const dbName = `lexon_test_${id}`;
+  const adminUrl = new URL(services.migratorUrl);
+  adminUrl.username = 'postgres';
+  adminUrl.pathname = '/postgres';
+  const adminConnection = adminUrl.toString();
+  const password = decodeURIComponent(adminUrl.password);
+  const migratorUrl = roleUrl(
+    adminConnection,
+    'lexon_migrator',
+    password,
+    dbName,
+  );
+  await cloneDatabase(adminConnection, services.dbName, dbName);
+  try {
+    await revertDocumentReconcileConverting0146ForUpgradeTest(migratorUrl);
+    const probe = await openBackendClient(migratorUrl);
+    try {
+      const definition = async () =>
+        (
+          await probe.query(
+            `SELECT pg_get_functiondef('ops.document_reconcile_stuck_versions(timestamptz)'::regprocedure) AS def`,
+          )
+        ).rows[0]?.def as string;
+      expect(await definition()).not.toContain("'converting'");
+      await migrateDatabase(migratorUrl);
+      expect(await definition()).toContain("'converting'");
+    } finally {
+      await probe.end();
+    }
+  } finally {
+    await dropDatabase(adminConnection, dbName);
+  }
+});
 
 test('reconcile categorizes orphans, missing objects, stuck versions, and tombstones', async ({
   services,
@@ -116,6 +162,29 @@ test('reconcile categorizes orphans, missing objects, stuck versions, and tombst
       [ORG, versionId, documentId, 'ab'.repeat(32), randomUUID(), USER],
     );
 
+    const convertingDocumentId = randomUUID();
+    const convertingVersionId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'stuck.doc',1)`,
+      [ORG, convertingDocumentId, PROJECT, USER],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions(
+         org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,
+         status,processing_claimed_at,processing_claim_token,created_by_user_id)
+       VALUES ($1,$2,$3,1,'stuck.doc','application/msword',3,decode($4,'hex'),
+         'converting',clock_timestamp()-interval '2 hours',$5,$6)`,
+      [
+        ORG,
+        convertingVersionId,
+        convertingDocumentId,
+        'ab'.repeat(32),
+        randomUUID(),
+        USER,
+      ],
+    );
+
     // Category 4 — tombstoned document well past grace.
     const tombstoneDocumentId = randomUUID();
     await pools.migrator.query(
@@ -137,7 +206,7 @@ test('reconcile categorizes orphans, missing objects, stuck versions, and tombst
 
     expect(result.orphanObjects).toBe(1);
     expect(result.missingObjects).toBe(1);
-    expect(result.requeued).toBe(1);
+    expect(result.requeued).toBe(2);
     expect(result.tombstones).toBe(1);
 
     // The orphan object is physically gone.
