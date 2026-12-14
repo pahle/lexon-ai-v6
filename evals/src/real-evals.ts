@@ -8,6 +8,10 @@ import {
 } from '@lexon/backend/evaluation';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
 import {
+  loadSkillsDataset,
+  skillsScenarioOptions,
+} from './skills-suite.js';
+import {
   loadWebresearchDataset,
   webresearchScenarioOptions,
 } from './webresearch-suite.js';
@@ -34,6 +38,7 @@ export interface RealEvaluationOptions {
   readonly includeChatCases?: boolean;
   readonly includeMemoryCases?: boolean;
   readonly includeWebresearchCases?: boolean;
+  readonly includeSkillsCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -111,15 +116,29 @@ const WEBRESEARCH_CASES = WEBRESEARCH_DATASET.cases.map((testCase) => ({
 const WEBRESEARCH_SCENARIOS = webresearchScenarioOptions(
   WEBRESEARCH_DATASET.cases,
 );
+const SKILLS_DATASET = loadSkillsDataset();
+const SKILLS_CASES = SKILLS_DATASET.cases.map((testCase) => ({
+  caseId: testCase.id,
+  prompt: testCase.prompt,
+}));
+const SKILLS_SCENARIOS = skillsScenarioOptions(SKILLS_DATASET.cases);
 
 export interface FamilySelection {
   readonly includeBaseCases: boolean;
   readonly includeChatCases: boolean;
   readonly includeMemoryCases: boolean;
   readonly includeWebresearchCases: boolean;
+  readonly includeSkillsCases: boolean;
 }
 
-const FAMILY_NAMES = new Set(['base', 'chat', 'memory', 'webresearch', 'lens']);
+const FAMILY_NAMES = new Set([
+  'base',
+  'chat',
+  'memory',
+  'webresearch',
+  'lens',
+  'skills',
+]);
 
 // Family selection is diagnostic/adjudication tooling around the owner-approved
 // invocation. The approved gate run passes no arguments and always executes the
@@ -150,6 +169,7 @@ export function parseFamilySelection(
     includeChatCases: normalized.has('chat'),
     includeMemoryCases: normalized.has('memory'),
     includeWebresearchCases: normalized.has('webresearch'),
+    includeSkillsCases: normalized.has('skills'),
   };
 }
 
@@ -163,6 +183,7 @@ export function assembleCases(selection: FamilySelection): readonly {
     ...(selection.includeChatCases ? CHAT_CASES : []),
     ...(selection.includeMemoryCases ? MEMORY_CASES : []),
     ...(selection.includeWebresearchCases ? WEBRESEARCH_CASES : []),
+    ...(selection.includeSkillsCases ? SKILLS_CASES : []),
   ];
 }
 
@@ -289,6 +310,7 @@ export async function runRealEvaluations(
     const openContext = (
       memoryScenario?: (typeof MEMORY_SCENARIOS)[number],
       webresearchScenario?: (typeof WEBRESEARCH_SCENARIOS)[number],
+      skillsScenario?: (typeof SKILLS_SCENARIOS)[number],
     ) =>
       createEvaluationContext({
         services,
@@ -305,6 +327,7 @@ export async function runRealEvaluations(
         ...(webresearchScenario
           ? { webresearchScenarios: [webresearchScenario] }
           : {}),
+        ...(skillsScenario ? { skillsScenarios: [skillsScenario] } : {}),
       });
     context = await openContext();
     const actor = context.actors[0];
@@ -327,6 +350,7 @@ export async function runRealEvaluations(
       includeChatCases: configured.includeChatCases ?? false,
       includeMemoryCases: configured.includeMemoryCases ?? false,
       includeWebresearchCases: configured.includeWebresearchCases ?? false,
+      includeSkillsCases: configured.includeSkillsCases ?? false,
     });
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
@@ -340,17 +364,28 @@ export async function runRealEvaluations(
             (scenario) => scenario.scenarioId === testCase.caseId,
           )
         : undefined;
+      const skillsScenario = configured.includeSkillsCases
+        ? SKILLS_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
       // Personal memory is user-global, so each memory case receives a fresh
       // isolated tenant fixture. Sharing one fixture would let one synthetic
       // memory item contaminate the negative control and precedence cases.
+      // Skills cases isolate identically: catalog rows are tenant-visible,
+      // so a shared tenant would leak one case's seeded skills into another.
       const caseContext = memoryScenario
         ? await openContext(memoryScenario)
         : webresearchScenario
           ? await openContext(undefined, webresearchScenario)
-          : context;
+          : skillsScenario
+            ? await openContext(undefined, undefined, skillsScenario)
+            : context;
       try {
         const caseActor =
-          memoryScenario || webresearchScenario ? caseContext.actors[0] : actor;
+          memoryScenario || webresearchScenario || skillsScenario
+            ? caseContext.actors[0]
+            : actor;
         if (!caseActor) throw new Error('Real evaluation fixture unavailable');
         const run = await caseContext.start(caseActor, {
           scenarioId: testCase.caseId,
@@ -422,6 +457,7 @@ if (
         includeChatCases: true,
         includeMemoryCases: true,
         includeWebresearchCases: true,
+        includeSkillsCases: true,
       }),
     });
     process.stdout.write(`${JSON.stringify(report)}\n`);
