@@ -73,6 +73,38 @@ the governed pending-promotion mechanism. The 44 new `*-skill*` captures remain
 `planned` until their T10 capture coverage lands; nothing is promoted before pixel
 adjudication.
 
+### F21 implementation/prototype divergences for STOP(d) adjudication
+
+These are implementation-truth differences from approved prototype r28 that the
+owner must adjudicate with the Linux capture packet; none is pre-approved here:
+
+1. **Skill identity is the lowercase canonical name.** Production treats the
+   lowercase-hyphen skill name as the single visible identity everywhere
+   (`lease-termination-firm`, `my-nda-pass`). r28 sometimes draws title-case
+   display labels (`Lease termination — firm positions`, `My NDA fast pass`)
+   while its editable detail name field is the lowercase canonical name.
+2. **Sharing uses searchable organization membership.** r28 draws a static
+   email input, role selector, and Add row. Production uses search-as-you-type
+   organization-member lookup and per-row role controls, matching the real
+   member-search API; the Organization visibility radio is disabled for a
+   personal-scope skill because that combination is not meaningful.
+3. **Matter pins live in the matter detail rail.** r28 frames pins on a
+   separate Matter settings page. Production integrates the same card into
+   the existing matter detail page's right rail. Rows say “Pinned for this
+   matter” rather than “Pinned by Ayu/Dewi”: the implemented pin API does not
+   expose a per-pin actor label.
+4. **The composer picker is compact.** r28 draws a labeled Skills pill and
+   menu rows with name, description, and scope. Production uses an icon-only
+   attach control and compact popover rows with name and scope only. The
+   four-skill cap and New skill escape remain explicit. In the chips state,
+   r28 draws the workflow chip before the skill chips plus a “2 / 4 skills”
+   hint; production renders attachment chips without that numeric hint and
+   currently places skill chips before the workflow chip.
+5. **Catalog row affordances use production data-view conventions.** The
+   implementation's Files cell is numeric where r28 writes “1 reference” /
+   “2 references”, and the open row menu leads with “Run in chat” where the
+   r28 menu draws Open, Duplicate, Delete.
+
 ## F10 Workflows navigation — intentional-change pending transition (2026-12-13)
 
 Adding `Workflows` to the main sidebar between Library and Matters is the intentional

@@ -155,7 +155,7 @@ export function brandViewId(
 export async function runBrandAxe(
   page: Page,
   id: string,
-  options: { legacy?: boolean } = {},
+  options: { legacy?: boolean; exclude?: string } = {},
 ) {
   let builder = new AxeBuilder({ page }).withTags(brandAxeTags);
   // Legacy mode is for scans that run while a clock stepper is active.
@@ -173,6 +173,7 @@ export async function runBrandAxe(
   // cross-origin frames are not tested, which is inert here: the frontend
   // renders no iframes at all.
   if (options.legacy) builder = builder.setLegacyMode(true);
+  if (options.exclude) builder = builder.exclude(options.exclude);
   const axe = await builder.analyze();
   expect(
     axe.violations.map((violation) => ({
@@ -365,7 +366,12 @@ export async function captureBrandView(
   // is for the opposite shape — a capture whose scan runs while a clock
   // stepper it does not own is active (the scan inside this function is
   // concurrent with it); see runBrandAxe for the race it avoids.
-  options: { axe?: boolean; keepFocus?: boolean; axeLegacy?: boolean } = {},
+  options: {
+    axe?: boolean;
+    keepFocus?: boolean;
+    axeLegacy?: boolean;
+    axeExclude?: string;
+  } = {},
 ) {
   const id = brandViewId(state, viewport, theme);
   const index = await readIndex();
@@ -409,7 +415,10 @@ export async function captureBrandView(
   }
 
   if (options.axe !== false)
-    await runBrandAxe(page, id, { legacy: options.axeLegacy ?? false });
+    await runBrandAxe(page, id, {
+      legacy: options.axeLegacy ?? false,
+      ...(options.axeExclude ? { exclude: options.axeExclude } : {}),
+    });
 
   // Workers do not see the CLI flag in process.argv; the config does.
   const mode = resolveVisualMode({
@@ -508,6 +517,8 @@ export async function captureBrandViews(
     axeLegacy?: boolean;
     /** Keep focus as the state left it, for a state that is about focus. */
     keepFocus?: boolean;
+    /** Exclude one named transient library subtree from this state's axe scan. */
+    axeExclude?: string;
   } = {},
 ) {
   for (const viewport of brandViewports)
@@ -527,6 +538,7 @@ export async function captureBrandViews(
           ...(hooks.axe === undefined ? {} : { axe: hooks.axe }),
           ...(hooks.axeLegacy ? { axeLegacy: true } : {}),
           ...(hooks.keepFocus ? { keepFocus: true } : {}),
+          ...(hooks.axeExclude ? { axeExclude: hooks.axeExclude } : {}),
         },
       );
       await hooks.close?.(viewport, captured);

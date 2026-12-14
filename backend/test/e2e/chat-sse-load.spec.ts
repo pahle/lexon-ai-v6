@@ -912,6 +912,12 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
     // full admission load that handoff is observable but asynchronous, so
     // wait for the actual condition under test rather than treating the
     // control-message acknowledgment as a stream-write acknowledgment.
+    // The budget matches the latency envelope this job measures at the
+    // Compose limits: the burst proof's own p95 first-frame latency exceeds
+    // 10s at full load (11.08s in run 49357401311, where this predicate's
+    // original 10s budget timed out with all 500 clients admitted and the
+    // heavier burst proof green), and the burst spec budgets 30s/60s for
+    // the same class of cross-process condition.
     let sequenceAfter = await streamLengths(
       api,
       heldRuns.map((run) => run.runId),
@@ -927,7 +933,7 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
             (length, index) => length > (sequenceBefore[index] ?? 0),
           );
         },
-        { timeout: 10000, intervals: [100, 250, 500] },
+        { timeout: 30000, intervals: [100, 250, 500] },
       )
       .toBe(true);
     expect(sequenceAfter).toHaveLength(2);
