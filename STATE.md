@@ -12,7 +12,7 @@
 - **Track A (`tmux lexon`, SWE-2.1 Max):** **F21 Skills** KICKED OFF 2026-12-14 (worktree `/private/tmp/lexon-f21`, branch `f21-skills`, kickoff `/tmp/lexon-f21-start.md`).
   - Owner decisions binding in brief: `SKILL.md` + text `references/` only (v1); Built-in + Organization + Personal scopes with F10 within-org sharing + Matter pinning (up to 8); automatic 3-tier progressive disclosure + explicit multi-skill composer selection (up to 4) + enable/disable toggles; 5 curated Indonesian legal built-in skills with `references/*.md`.
   - Migration block: **`0125–0139`**. Prototype: **revision 28**.
-  - Status: implementing STOP (a) spec + plan.
+  - Status: STOP (a) APPROVED 2026-12-14 (PR #321 head d88ee8c5) with 3 clarifications (disable skills.read in non-skill eval families so 5 default-on built-ins do not breach 16,384 memory envelope; check 0120 audit taxonomy allowlist for 7 skill.* events; STOP (c) covers T1-T7 incl. evals, STOP (b) r28 before T9 UI). Now implementing.
 - **Track B (`tmux lexon2`, SWE-2.1 Max):** **F12 Subagents** KICKED OFF 2026-12-14 (worktree `/private/tmp/lexon-f12`, branch `f12-subagents`, kickoff `/tmp/lexon-f12-start.md`).
   - Owner decisions binding in brief: `depth = 1`; max 6 delegations/answer, max 4 concurrent; read-only in v1 via strict capability intersection with parent; optional validated `documentIds` scoping; 3 effort presets (Quick/Standard/Deep) with final tool-less step for graceful partial brief; single-answer lifetime inheriting F18 retention/deletion (no 30-day continuation table in v1); live SSE `data-subagent` streaming + reload parity; 100% F17 usage metering + quota admission + parent cancellation propagation.
   - Migration block: **`0140–0155`**. Prototype: **revision 29**.
