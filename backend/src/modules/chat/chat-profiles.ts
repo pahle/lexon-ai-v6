@@ -6,6 +6,7 @@ import {
 } from '../memory/index.js';
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
+import { SUBAGENT_INSTRUCTIONS } from '../subagents/index.js';
 
 const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
@@ -47,6 +48,7 @@ export const CHAT_PROFILES = Object.freeze({
       'memory.propose',
       'workflows.read',
       'webresearch.read',
+      'subagents.delegate',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -56,6 +58,7 @@ export const CHAT_PROFILES = Object.freeze({
       runBudgets: { high: 360_448, max: 393_216 },
     },
     maxEstimatedInputTokens: 163_840,
+    childBounds: { maxDepth: 1, tokenBudget: 900_000 },
   } satisfies RunProfile),
   // F6 §9: identical engines/tools/limits to `chat` plus the `project`
   // context entry — the registry selects it purely by contextBudgets, so the
@@ -88,6 +91,7 @@ export const CHAT_PROFILES = Object.freeze({
       'memory.propose',
       'workflows.read',
       'webresearch.read',
+      'subagents.delegate',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -95,6 +99,47 @@ export const CHAT_PROFILES = Object.freeze({
       default: 'high',
       outputLimits: { high: 16_384, max: 32_768 },
       runBudgets: { high: 360_448, max: 393_216 },
+    },
+    maxEstimatedInputTokens: 163_840,
+    childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+  } satisfies RunProfile),
+  subagent: Object.freeze({
+    id: 'subagent',
+    version: 1,
+    allowedModels: [MODEL],
+    defaultModel: MODEL,
+    queue: 'ai-interactive',
+    priority: 2,
+    maxIterations: 35,
+    tokenBudget: 900_000,
+    maxOutputTokens: 16_384,
+    maxAttemptsPerStep: 2,
+    contextBudgets: {
+      [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+      [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
+    },
+    capabilities: [
+      'documents.retrieve',
+      'webresearch.read',
+      'workflows.read',
+      'chat.deadline',
+    ],
+    instructions: SUBAGENT_INSTRUCTIONS,
+    reasoning: {
+      allowed: ['low', 'medium', 'high', 'max'],
+      default: 'medium',
+      outputLimits: {
+        low: 4_096,
+        medium: 8_192,
+        high: 16_384,
+        max: 32_768,
+      },
+      runBudgets: {
+        low: 150_000,
+        medium: 400_000,
+        high: 900_000,
+        max: 900_000,
+      },
     },
     maxEstimatedInputTokens: 163_840,
   } satisfies RunProfile),
@@ -124,5 +169,6 @@ export const CHAT_PROFILES = Object.freeze({
 export const PRODUCTION_CHAT_PROFILES: readonly RunProfile[] = Object.freeze([
   CHAT_PROFILES.chat,
   CHAT_PROFILES['project-chat'],
+  CHAT_PROFILES.subagent,
   CHAT_PROFILES.title,
 ]);

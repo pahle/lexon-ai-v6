@@ -1363,17 +1363,26 @@ export async function createEvaluationHarness(
   }
 }
 
+function withoutSubagentDelegation(profile: RunProfile): RunProfile {
+  return {
+    ...profile,
+    capabilities: profile.capabilities.filter(
+      (capability) => capability !== 'subagents.delegate',
+    ),
+  };
+}
+
 function boundedMemoryProfile(surface: 'chat' | 'project-chat'): RunProfile {
   const base = CHAT_PROFILES[surface];
   const { reasoning: _reasoning, ...profile } = base;
   void _reasoning;
-  return {
+  return withoutSubagentDelegation({
     ...profile,
     maxIterations: 3,
     tokenBudget: 50_000,
     maxOutputTokens: 512,
     maxEstimatedInputTokens: 24_576,
-  };
+  });
 }
 
 function workflowFixtureRendered(
@@ -1584,7 +1593,10 @@ function profileFor(
   includeChatInstructions = false,
 ): RunProfile {
   if (realMode && realChatScenarioIds.has(scenarioId))
-    return { ...CHAT_PROFILES.chat, id: `eval-${scenarioId}` };
+    return withoutSubagentDelegation({
+      ...CHAT_PROFILES.chat,
+      id: `eval-${scenarioId}`,
+    });
   const budget = scenarioId === 'budget' ? 130 : realMode ? 50_000 : 10_000;
   const output = scenarioId === 'budget' ? 128 : realMode ? 512 : 100;
   return {

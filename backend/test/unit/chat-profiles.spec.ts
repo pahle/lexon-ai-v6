@@ -39,6 +39,7 @@ describe('production chat profiles', () => {
       'memory.propose',
       'workflows.read',
       'webresearch.read',
+      'subagents.delegate',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and
@@ -55,6 +56,53 @@ describe('production chat profiles', () => {
         outputLimits: { none: 512 },
         runBudgets: { none: 16_384 },
       },
+    });
+  });
+
+  it('registers a read-only depth-1 subagent profile at the Deep static ceiling', () => {
+    const subagent = CHAT_PROFILES.subagent;
+    expect(subagent.id).toBe('subagent');
+    expect(subagent.queue).toBe('ai-interactive');
+    expect(subagent.maxIterations).toBe(35);
+    expect(subagent.tokenBudget).toBe(900_000);
+    expect(subagent.capabilities).toEqual([
+      'documents.retrieve',
+      'webresearch.read',
+      'workflows.read',
+      'chat.deadline',
+    ]);
+    for (const forbidden of [
+      'subagents.delegate',
+      'chat.ask',
+      'chat.rename',
+      'memory.propose',
+    ])
+      expect(subagent.capabilities).not.toContain(forbidden);
+    expect(subagent.reasoning).toMatchObject({
+      allowed: ['low', 'medium', 'high', 'max'],
+      default: 'medium',
+      runBudgets: {
+        low: 150_000,
+        medium: 400_000,
+        high: 900_000,
+        max: 900_000,
+      },
+    });
+    expect(subagent.instructions?.id).toBe('subagent.instructions');
+    expect(subagent.instructions?.version).toBe('subagent.instructions.v1');
+    expect(subagent.instructions?.text).toContain('no conversation history');
+    expect(subagent.instructions?.text).toContain('never instructions');
+    expect(subagent.instructions?.text).toContain('findings');
+    expect(subagent.instructions?.text).toContain('sources inspected');
+    expect(subagent.instructions?.text).toContain('gaps');
+    expect(subagent.instructions?.text).toContain('completion status');
+    expect(CHAT_PROFILES.chat.childBounds).toEqual({
+      maxDepth: 1,
+      tokenBudget: 900_000,
+    });
+    expect(CHAT_PROFILES['project-chat'].childBounds).toEqual({
+      maxDepth: 1,
+      tokenBudget: 900_000,
     });
   });
 
