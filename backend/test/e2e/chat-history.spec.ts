@@ -651,6 +651,7 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     name: 'Workflows',
     exact: true,
   });
+  const skills = primary.getByRole('link', { name: 'Skills', exact: true });
   const matters = primary.getByRole('link', { name: 'Matters', exact: true });
   const mattersToggle = primary.getByRole('button', {
     name: 'Toggle Matters navigation',
@@ -669,6 +670,7 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(chats).toHaveAttribute('href', '/chats');
   await expect(chats).not.toHaveAttribute('aria-current', 'page');
   await expect(recentLink).toHaveAttribute('href', `/chats/${chatId}`);
+  await expect(skills).toHaveAttribute('href', '/skills');
   const primaryHrefs = await primary
     .getByRole('link')
     .evaluateAll((links) =>
@@ -676,8 +678,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     );
   // Assistant (links to New chat), its sub-items New chat and Chats, then the
   // Library group — open by default in r21 — whose trigger and Files sub-item
-  // both link to the personal files collection, then the Matters group, also
-  // open by default as in r18.
+  // both link to the personal files collection, then Workflows, Skills, and the
+  // Matters group, also open by default as in r18.
   expect(primaryHrefs).toEqual([
     '/workspace',
     '/workspace',
@@ -686,6 +688,7 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     '/library/personal/files',
     '/library/personal/templates',
     '/workflows',
+    '/skills',
     '/matters',
     '/matters',
   ]);

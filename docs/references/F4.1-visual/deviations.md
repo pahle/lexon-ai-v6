@@ -58,8 +58,16 @@ all indexed states except the chromeless auth/invitation/status groups
 whose mobile compositions expose the navigation. The Skills composer control is
 new composer chrome on the same rule as the F10 workflow-picker cascade, so the
 mobile variants of the composer-bearing `chat-*`, `shell-*`, and `indicator-*`
-families plus `matter-chat` and `sidebar-collapsed` convert as well. 580
-variants transition to `pending` on that combined rule. CI captures the pending views for owner adjudication at
+families plus `matter-chat` and `sidebar-collapsed` convert as well. The
+mobile-sheet audit also covers `recent-load-failed`, `organization-switcher-open`,
+and `user-menu-open`, whose mobile compositions open the navigation sheet before
+their menus or failure state. The pinned-skills card is also new matter-detail
+content; because the mobile matter layout stacks the rail before chats and
+documents, the mobile variants of every implemented capture whose backing page
+is the matter detail (including document rows, upload/delete/legal-hold dialogs,
+instructions, members, memory, owner/viewer/personal detail, and the
+matter-documents family) convert on the same rule. 636 variants transition to
+`pending` on that combined rule. CI captures the pending views for owner adjudication at
 the F21 STOP(d) visual gate, after which approved captures are re-baselined through
 the governed pending-promotion mechanism. The 44 new `*-skill*` captures remain
 `planned` until their T10 capture coverage lands; nothing is promoted before pixel
