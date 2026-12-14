@@ -254,10 +254,10 @@ test('processing definers exist, pin search_path and grant EXECUTE only to lexon
            WHERE pronamespace='ops'::regnamespace AND proname IN
              ('document_processing_claim','document_processing_heartbeat',
               'document_processing_complete','document_processing_fail',
-              'document_chunks_replace')`,
+              'document_processing_release','document_chunks_replace')`,
       )
     ).rows;
-    expect(functions.length).toBe(5);
+    expect(functions.length).toBe(6);
     for (const fn of functions) {
       expect(fn.prosecdef, `${fn.proname} SECURITY DEFINER`).toBe(true);
       expect(
