@@ -196,6 +196,11 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
           '(SELECT id FROM app.ai_operations ORDER BY created_at,id LIMIT 1)',
         child_run_id: 'NULL',
       },
+      message_subagent_activity: {
+        effort: "'standard'",
+        status: "'queued'",
+        child_run_id: 'NULL',
+      },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

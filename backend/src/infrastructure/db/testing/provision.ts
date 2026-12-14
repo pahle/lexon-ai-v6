@@ -1451,6 +1451,21 @@ export async function revertSubagentRunHierarchy0140ForUpgradeTest(
   try {
     await client.connect();
     await client.query('BEGIN');
+    // Rewind the complete F12 migration block newest-first. The retrieval
+    // overloads are additive beside their F8 signatures, while the activity
+    // table depends on the delegations table and the audit validator depends
+    // on its immediately prior rename chain.
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0143(jsonb) RENAME TO lexon_validate_audit;
+      DROP TABLE IF EXISTS app.message_subagent_activity;
+      DROP FUNCTION IF EXISTS ops.document_chunk_read(uuid,integer,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_context_read(uuid,integer,uuid[]);
+    `);
+    await removeMigrationRow(client, '0143_subagent_audit_taxonomy');
+    await removeMigrationRow(client, '0142_subagent_message_activity');
+    await removeMigrationRow(client, '0141_subagent_retrieval_scope');
     // The delegations table references the hierarchy columns through composite
     // foreign keys, so it drops first; dropping it also drops its indexes and
     // policies. The restrictive child-run policy and hierarchy constraints are
