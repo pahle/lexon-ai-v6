@@ -280,7 +280,7 @@ it('owner can edit an existing reference through the canonical path without re-p
   await act(async () =>
     [...document.body.querySelectorAll('button')]
       .find((b) => b.textContent === 'Save reference')!
-      .click(),
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
   );
   await settleUntil(() => putReference.mock.calls.length === 1);
   expect(putReference).toHaveBeenCalledWith(
@@ -338,7 +338,7 @@ it('owner can add and delete references with traversal-safe canonical paths', as
   await act(async () =>
     [...document.body.querySelectorAll('[role="alertdialog"] button')]
       .find((b) => b.textContent?.includes('Delete reference'))!
-      .click(),
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
   );
   await settleUntil(() => deleteReference.mock.calls.length === 1);
   expect(deleteReference).toHaveBeenCalledWith(
@@ -353,7 +353,8 @@ it('share dialog saves visibility and per-member role add/update/remove through 
     userId: '00000000-0000-4000-8000-000000000777',
     email: 'editor@example.com',
     name: 'Editor Example',
-    role: 'member',
+    role: 'member' as const,
+    version: 1 as const,
   };
   const update = vi.fn(async () => detailOf(custom));
   const putShare = vi.fn(async () => detailOf(custom));
@@ -375,7 +376,9 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       ],
     })),
   });
-  const searchMembers = vi.fn(async () => [member]);
+  const searchMembers = vi.fn(async (_q: string, _signal?: AbortSignal) => [
+    member,
+  ]);
   const view = await render(
     tree(
       <SkillDetailPage

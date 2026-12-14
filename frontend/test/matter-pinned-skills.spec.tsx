@@ -139,7 +139,7 @@ it('renders approved pinned-skills copy, count, names and scopes, and unpins a r
   await click(
     view.container.querySelector('[aria-label="Unpin uu-pdp-compliance"]')!,
   );
-  await settleUntil(() => client.unpin.mock.calls.length === 1);
+  await settleUntil(() => vi.mocked(client.unpin).mock.calls.length === 1);
   expect(client.unpin).toHaveBeenCalledWith(projectId, pdp.key);
   await view.unmount();
 });
@@ -170,7 +170,7 @@ it('pins an accessible enabled skill and hides mutation controls for viewers', a
       (b) => b.textContent === 'Pin skill',
     )!,
   );
-  await settleUntil(() => client.pin.mock.calls.length === 1);
+  await settleUntil(() => vi.mocked(client.pin).mock.calls.length === 1);
   expect(client.pin).toHaveBeenCalledWith(projectId, lease.key);
   await view.unmount();
 

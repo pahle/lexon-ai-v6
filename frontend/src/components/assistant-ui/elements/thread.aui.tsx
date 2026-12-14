@@ -71,6 +71,7 @@ import {
   ThumbsUpIcon,
   WifiIcon,
   Columns3Icon,
+  SparklesIcon,
 } from 'lucide-react';
 import { useEditFocusRestore } from './use-edit-focus-restore';
 import {
