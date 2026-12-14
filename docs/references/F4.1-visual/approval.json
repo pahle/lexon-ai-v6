@@ -2467,28 +2467,28 @@
     },
     "chat-web-page-read-desktop-dark": {
       "path": "review/chat-web-page-read-desktop-dark.png",
-      "sha256": "7053ca515bcba30565801b153cbb2b210fabfacee2b4b48e54bfe120ac9470a7",
+      "sha256": "ffdae726b41ee67fc05600a5539f705fe32b0c54d54c01f57c5ef5b339cde0b2",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-web-page-read-desktop-light": {
       "path": "review/chat-web-page-read-desktop-light.png",
-      "sha256": "4f75f934dfef56ac13900af20c2b2373ecc5b93c54d783b759379d460fce4423",
+      "sha256": "b97f2cc30e594eceb64f06d008cead7296cc9da8c4c15e508c53238d96c1a17b",
       "width": 1440,
       "height": 900,
       "deviceScaleFactor": 1
     },
     "chat-web-page-read-mobile-dark": {
       "path": "review/chat-web-page-read-mobile-dark.png",
-      "sha256": "706e17f335bc4bdd5a53e7a064ba3e2a71abc40530932643c89f1a650f680730",
+      "sha256": "d293c76bc0eb2207c599565e0f5c34692d1bddd0dfd709ae04b88620b00d1fae",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
     },
     "chat-web-page-read-mobile-light": {
       "path": "review/chat-web-page-read-mobile-light.png",
-      "sha256": "47f7202e06fe6b81068559b8637891ac24db7929eebe9ce42eb08bcc2bcb0b1f",
+      "sha256": "a4690ba22410b6df9b4749020505a1cf80f01bcf5cfb2db9d56cdb15cd9e3d27",
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
@@ -10374,6 +10374,17 @@
         "toast-success-desktop-light",
         "toast-success-mobile-dark",
         "toast-success-mobile-light"
+      ]
+    },
+    {
+      "reference": "F11 read-pill fixture-fidelity follow-up — owner-ruled title wire-shape, post-mk4 per ledger",
+      "date": "2026-12-14",
+      "sourceSha": "52d2b1c0d5c4ce5508a8b55a930515e2ad89940a",
+      "viewIds": [
+        "chat-web-page-read-desktop-light",
+        "chat-web-page-read-desktop-dark",
+        "chat-web-page-read-mobile-light",
+        "chat-web-page-read-mobile-dark"
       ]
     }
   ]

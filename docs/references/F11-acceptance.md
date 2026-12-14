@@ -602,3 +602,17 @@ generations. The complete settings/toast class (216 ids incl. F18 retention/
 export/deletion captures) re-captured and promoted through the governed
 mechanism. Root-caused defect en route: approval.json union requires images
 dict merge — documented as trap.
+
+## Read-pill fixture fidelity — executed post-merge (owner-ruled follow-up)
+
+The capture fixtures were deliberately untitled during mk4 adjudication; the
+wire shape (`69ab6313`, in the merge) carries `title` end to end. Post-merge
+follow-up executed on `f11-read-title-fixtures`: the read fixture gains the
+canonical page title "PP 71/2019 — text as promulgated" (consistent with the
+scenario's own search-result fixture and the extraction unit tests). Exactly
+the four `chat-web-page-read` variants are affected (sole `webReadBase`
+consumer); they were transitioned, re-captured in lane 49115589666, and
+promoted through the governed mechanism. The pill now renders
+"Read peraturan.bpk.go.id — PP 71/2019 — text as promulgated" with the title
+in foreground weight — verified visually in the promoted capture. The
+longer-than-prototype-shorthand title text is the ruled fidelity itself.
