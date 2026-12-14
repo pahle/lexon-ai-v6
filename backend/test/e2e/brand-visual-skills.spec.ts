@@ -337,7 +337,7 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
     );
 
   await captureBrandViews(page, 'matter-pinned-skills', {
-    open: async (viewport) => {
+    open: async () => {
       await page.clock.setFixedTime(brandFixedTime);
       const response = await page.goto(
         `${stack().frontendUrl}/matters/${projectId}`,
@@ -349,7 +349,14 @@ test('skills catalog, detail, share, matter pins, and composer captures', async 
       const card = page.locator('[data-sk-pins]');
       await expect(card).toBeVisible();
       await expect(card.getByText('3 / 8')).toBeVisible();
-      if (viewport === 'mobile') await card.scrollIntoViewIfNeeded();
+      // The rows resolve through a second query after the pin count, so the
+      // frame must wait for all three before measuring the card geometry —
+      // and the rail runs well below the fold on both viewports, so the
+      // card is centered explicitly: without the scroll the desktop frame
+      // showed zero pinned rows and the mobile frame one clipped row.
+      await expect(card.getByRole('button', { name: 'Open' })).toHaveCount(3);
+      await expect(card.getByLabel('Pin a skill')).toBeVisible();
+      await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await calm(page);
     },
   });
