@@ -53,6 +53,7 @@ export interface SubagentTerminalOrchestration {
     input: { orgId: string; userId: string; runId: string },
   ): Promise<{
     state: 'terminal' | 'cancelling' | 'cancelled';
+    shouldSignal: boolean;
     cancelledRun?: RunRecord;
   }>;
   database?: TenantDatabase;
@@ -185,7 +186,7 @@ export function createDelegateSubagentTerminalHook(
   continuation: SubagentTerminalContinuation,
   orchestration: SubagentTerminalOrchestration,
 ): RunTerminalHook {
-  const hook: RunTerminalHook = async (tx, terminalRun) => {
+  const hook: RunTerminalHook = async (tx, terminalRun, effects) => {
     const { client } = requireSession(tx);
     if (terminalRun.depth === 0) {
       if (!['failed', 'cancelled'].includes(terminalRun.status)) {
@@ -215,7 +216,10 @@ export function createDelegateSubagentTerminalHook(
           userId: terminalRun.initiatingUserId,
           runId: child.id,
         });
-        if (cancelled.cancelledRun) await hook(tx, cancelled.cancelledRun);
+        if (cancelled.state === 'cancelling' && cancelled.shouldSignal)
+          effects?.deferCancelSignal(child.id);
+        if (cancelled.cancelledRun)
+          await hook(tx, cancelled.cancelledRun, effects);
       }
       const queued = await client.query<{
         delegation_id: string;

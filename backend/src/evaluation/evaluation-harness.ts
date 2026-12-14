@@ -328,6 +328,22 @@ function fixtureSearchProvider(
   };
 }
 
+function abortableDelay(ms: number, signal: AbortSignal | undefined) {
+  if (signal?.aborted)
+    return Promise.reject(signal.reason ?? new Error('AI run cancelled'));
+  return new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timeout);
+      reject(signal?.reason ?? new Error('AI run cancelled'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function fixturePageReaderDeps(
   scenario: EvaluationWebresearchScenario,
 ): PageReaderDeps {
@@ -723,6 +739,7 @@ export async function createEvaluationHarness(
       undefined,
       operations,
     );
+    coordinator.cancelSignalPublisher = signals;
     if (subagentScenarios.length > 0)
       coordinator.terminalHook = createDelegateSubagentTerminalHook(
         new RunContinuationService(),
@@ -853,9 +870,7 @@ export async function createEvaluationHarness(
                   ),
               );
               if (cancellationScenario)
-                await new Promise<void>((resolve) =>
-                  setTimeout(resolve, 1_800),
-                );
+                await abortableDelay(1_800, input.signal);
               if (
                 scenarioByRun.get(id) === 'claim-recovery' &&
                 requestsByRun.get(id) === 1
@@ -1522,6 +1537,14 @@ export async function createEvaluationHarness(
             ).length,
             partialTextPresent: run.partialOutput.length > 0 ? 1 : 0,
             modelRequests: requestsByRun.get(id) ?? 0,
+            childModelRequests: delegationRows.reduce(
+              (count, row) =>
+                count +
+                (row.child_run_id === null
+                  ? 0
+                  : (requestsByRun.get(row.child_run_id) ?? 0)),
+              0,
+            ),
             contextFixtures: contextSeenByRun.has(id) ? 1 : 0,
             replays: replayedRuns.has(id) ? 1 : 0,
             unknownReservationInvariant: usageLedger.retained ? 1 : 0,

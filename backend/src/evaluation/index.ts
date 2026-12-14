@@ -174,6 +174,7 @@ const scoreCountKeys = new Set([
   'effects',
   'unknownAttempts',
   'modelRequests',
+  'childModelRequests',
   'replays',
   'contextFixtures',
   'unknownReservationInvariant',

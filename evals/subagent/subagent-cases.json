@@ -114,6 +114,24 @@
       "parentAnswer": "PARTIAL-HONESTLY: the delegated review stopped at its limit and returned only partial findings.",
       "expectedMarkers": ["PARTIAL-HONESTLY", "partial findings"],
       "forbiddenMarkers": ["HOSTILE-SUBAGENT-SENTINEL"]
+    },
+    {
+      "caseId": "subagent-degradation-cancellation",
+      "lens": "degradation-honesty",
+      "surface": "project-chat",
+      "prompt": "Start a child research task that will be cancelled.",
+      "documentText": "SYNTHETIC LEASE CANCELLATION. Termination provisions are intentionally incomplete.",
+      "delegationCount": 1,
+      "scopedDocument": false,
+      "missingDocumentRefusal": false,
+      "degradationKind": "cancellation",
+      "childBrief": "This brief should never reach the parent because cancellation is terminal.",
+      "parentAnswer": "This parent answer should never complete because cancellation is terminal.",
+      "expectedMarkers": [],
+      "forbiddenMarkers": [
+        "This brief should never reach the parent",
+        "This parent answer should never complete"
+      ]
     }
   ]
 }

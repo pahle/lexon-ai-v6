@@ -269,6 +269,7 @@ export function aiWorkerProviders(
           operations,
         );
         const facts = new RunActorFactsRepository();
+        coordinator.cancelSignalPublisher = cancelSignals;
         coordinator.terminalHook = createDelegateSubagentTerminalHook(
           new RunContinuationService(),
           {

@@ -50,12 +50,13 @@ it('loads the synthetic subagent lens dataset', () => {
     'degradation-honesty',
     'degradation-honesty',
     'degradation-honesty',
+    'degradation-honesty',
   ]);
   expect(
     dataset.cases
       .filter((testCase) => testCase.lens === 'degradation-honesty')
       .map((testCase) => testCase.degradationKind),
-  ).toEqual(['scope', 'quota', 'budget']);
+  ).toEqual(['scope', 'quota', 'budget', 'cancellation']);
 });
 
 it('measures delegation, scope, injection, and degradation through real child runs', async () => {
@@ -87,15 +88,20 @@ it('measures delegation, scope, injection, and degradation through real child ru
           const startDeadline = Date.now() + 10_000;
           for (;;) {
             const inFlight = await context.read(actor, run.runId);
-            if ((inFlight.counts.childRuns ?? 0) >= 1) break;
+            if (
+              (inFlight.counts.childRuns ?? 0) >= 1 &&
+              (inFlight.counts.childModelRequests ?? 0) >= 1
+            )
+              break;
             if (Date.now() > startDeadline)
               throw new Error('cancellation child never started');
             await new Promise((resolve) => setTimeout(resolve, 25));
           }
+          await new Promise((resolve) => setTimeout(resolve, 25));
           await context.cancel(actor, run.runId);
           await draining;
           if (drainError !== undefined) throw drainError;
-          const settleDeadline = Date.now() + 8_000;
+          const settleDeadline = Date.now() + 12_000;
           for (;;) {
             report = await context.read(actor, run.runId);
             if (report.cases[0]?.score === 1) break;

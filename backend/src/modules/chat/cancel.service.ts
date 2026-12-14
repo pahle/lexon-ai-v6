@@ -37,6 +37,7 @@ export class CancelService {
     this.authorization.assertLiveActor(actor);
     let terminalReference: TerminalStreamReference | undefined;
     let shouldSignal = false;
+    const descendantSignals = new Set<string>();
     await this.database.withTenant(
       { orgId: actor.orgId, userId: actor.userId },
       async (tx) => {
@@ -54,10 +55,16 @@ export class CancelService {
         shouldSignal = cancelled.shouldSignal;
         terminalReference = cancelled.terminalReference;
         if (cancelled.cancelledRun && this.terminalHook)
-          await this.terminalHook(tx, cancelled.cancelledRun);
+          await this.terminalHook(tx, cancelled.cancelledRun, {
+            deferCancelSignal: (childRunId) => {
+              descendantSignals.add(childRunId);
+            },
+          });
       },
     );
     if (shouldSignal) await this.signals?.publish(runId).catch(() => undefined);
+    for (const childRunId of descendantSignals)
+      await this.signals?.publish(childRunId).catch(() => undefined);
     if (terminalReference)
       await this.streams?.finish(terminalReference, {
         version: 1,
