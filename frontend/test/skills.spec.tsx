@@ -376,9 +376,7 @@ it('share dialog saves visibility and per-member role add/update/remove through 
       ],
     })),
   });
-  const searchMembers = vi.fn(async (_q: string, _signal?: AbortSignal) => [
-    member,
-  ]);
+  const searchMembers = vi.fn(async () => [member]);
   const view = await render(
     tree(
       <SkillDetailPage

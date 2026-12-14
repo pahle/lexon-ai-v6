@@ -101,7 +101,6 @@ function ShareForm({
         return { ...share, ...known };
       }),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialize local edit rows from the server snapshot only
   }, [current.data]);
   const results = useQuery({
     queryKey: ['org-member-search', query],

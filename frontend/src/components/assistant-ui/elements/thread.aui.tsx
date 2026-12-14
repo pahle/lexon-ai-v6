@@ -25,6 +25,7 @@ import { ChatToolRow } from '@/components/chat/chat-tool-row';
 import { ChatSearchActivityRow } from '@/components/chat/search-activity';
 import { WebSearchActivityRow } from '@/components/chat/web-search-activity';
 import { WebReadActivityRow } from '@/components/chat/web-read-activity';
+import { SkillActivityRow } from '@/components/chat/skill-activity';
 import {
   ChatComposerCancel,
   useChatAccess,
@@ -71,7 +72,6 @@ import {
   ThumbsUpIcon,
   WifiIcon,
   Columns3Icon,
-  SparklesIcon,
 } from 'lucide-react';
 import { useEditFocusRestore } from './use-edit-focus-restore';
 import {
@@ -211,32 +211,6 @@ const WorkflowAppliedPart: FC<
       <span>
         Workflow applied: <b className="font-medium">{aggregate.firstTitle}</b>
         {aggregate.count > 1 ? ` +${aggregate.count - 1}` : ''}
-      </span>
-    </div>
-  );
-};
-
-const SkillActivityRow = ({
-  data,
-  reference,
-}: {
-  readonly data:
-    | import('@lexon/contracts').SkillLoadActivityData
-    | import('@lexon/contracts').SkillReferenceActivityData;
-  readonly reference: boolean;
-}) => {
-  const label = reference
-    ? `Reference read: ${data.skillName} / ${'path' in data ? data.path : ''}`
-    : `Skill loaded: ${data.skillName}`;
-  return (
-    <div
-      data-skill-activity
-      className="text-muted-foreground flex items-center gap-1.5 pt-1.5 pb-0.5 text-[12.5px]"
-      data-state={data.state}
-    >
-      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0" />
-      <span className="min-w-0 truncate">
-        {data.state === 'error' ? 'Skill activity failed' : label}
       </span>
     </div>
   );
