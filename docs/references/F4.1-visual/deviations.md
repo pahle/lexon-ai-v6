@@ -55,8 +55,11 @@ desktop light/dark variant of states whose compositions render the main sidebar 
 all indexed states except the chromeless auth/invitation/status groups
 (`accept-*`, `admin-*`, `forgot-*`, `reset-*`, `sign-*`, `two-*`, `verify-*`,
 `not-found`) — plus the mobile variants of `mobile-sheet-open` and `recent-menu`,
-whose mobile compositions expose the navigation. 448 variants transition to
-`pending` on that rule. CI captures the pending views for owner adjudication at
+whose mobile compositions expose the navigation. The Skills composer control is
+new composer chrome on the same rule as the F10 workflow-picker cascade, so the
+mobile variants of the composer-bearing `chat-*`, `shell-*`, and `indicator-*`
+families plus `matter-chat` and `sidebar-collapsed` convert as well. 580
+variants transition to `pending` on that combined rule. CI captures the pending views for owner adjudication at
 the F21 STOP(d) visual gate, after which approved captures are re-baselined through
 the governed pending-promotion mechanism. The 44 new `*-skill*` captures remain
 `planned` until their T10 capture coverage lands; nothing is promoted before pixel
