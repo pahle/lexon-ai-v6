@@ -1283,6 +1283,18 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
               data: activity,
             }) as ChatUIMessage['parts'][number],
         ),
+        // F21: skill rows hydrate from the same metadata the stream persisted;
+        // the union discriminates by the reference path and never carries body
+        // or reference content into the transcript surface.
+        ...(message.skillActivity ?? []).map(
+          (activity) =>
+            ({
+              type:
+                'path' in activity ? 'data-skill-reference' : 'data-skill-load',
+              id: activity.operationId,
+              data: activity,
+            }) as ChatUIMessage['parts'][number],
+        ),
         ...message.operations.map(operationToToolPart),
       ]),
     ],

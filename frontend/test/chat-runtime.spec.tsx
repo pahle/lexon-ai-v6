@@ -3851,3 +3851,75 @@ it('surfaces the regenerate answer after a user branch selection', async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 }, 15000);
+
+it('hydrates skill activity rows from the canonical tree after reload', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const tree: ChatTree = {
+    id: chatId,
+    title: 'Skill activity proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'Can we terminate the lease early?',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: assistantId,
+        role: 'assistant',
+        parentId: userId,
+        runId: '44444444-4444-4444-8444-444444444444',
+        text: 'Early termination depends on the lease covenants and evidence.',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: 8_000,
+        feedback: null,
+        operations: [],
+        skillActivity: [
+          {
+            operationId: '55555555-5555-4555-8555-555555555555',
+            v: 1,
+            skillName: 'lease-termination-firm',
+            scope: 'organization',
+            errorKind: null,
+            state: 'done',
+          },
+          {
+            operationId: '66666666-6666-4666-8666-666666666666',
+            v: 1,
+            skillName: 'lease-termination-firm',
+            path: 'references/termination-checklist.md',
+            errorKind: null,
+            state: 'done',
+          },
+        ],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+    ],
+    viewedLeafId: assistantId,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:01.000Z',
+  };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <ChatRuntime actorScope="tenant-1:user-1" chatId={chatId} tree={tree}>
+        <Thread displayName="Ayu" />
+      </ChatRuntime>,
+    );
+  });
+  await act(async () => Promise.resolve());
+  expect(container.textContent).toContain(
+    'Loaded skill: lease-termination-firm',
+  );
+  expect(container.textContent).toContain(
+    'Read reference: termination-checklist.md',
+  );
+  expect(container.textContent).not.toContain('Ensure the tenant receives');
+  await act(async () => root.unmount());
+});
