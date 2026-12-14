@@ -4,6 +4,7 @@ ALTER TABLE app.ai_runs
   ADD COLUMN depth smallint NOT NULL DEFAULT 0;
 ALTER TABLE app.ai_runs
   ADD CONSTRAINT ai_runs_depth_range CHECK (depth IN (0,1)),
+  ADD CONSTRAINT ai_runs_subagent_child_only CHECK (profile_id<>'subagent' OR depth=1),
   ADD CONSTRAINT ai_runs_hierarchy_shape CHECK (
     (depth=0 AND parent_run_id IS NULL AND root_run_id IS NULL)
     OR (depth=1 AND parent_run_id IS NOT NULL AND root_run_id=parent_run_id AND parent_run_id<>id)

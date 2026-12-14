@@ -100,6 +100,14 @@ test('migration 0140 enforces subagent run hierarchy and delegation invariants',
     await expect(insertChild({ depth: 2 })).rejects.toMatchObject({
       code: '23514',
     });
+    await expect(
+      pools.migrator.query(
+        `INSERT INTO app.ai_runs(id,org_id,initiating_user_id,profile_id,profile_version,
+           resolved_config,model_id,input_text,status,input_budget_tokens,output_budget_tokens)
+         VALUES ($1,$2,$3,'subagent',1,'{}','synthetic/test','top-level task','queued',1000,1000)`,
+        [randomUUID(), scenario.orgId, scenario.users.owner],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
     await expect(insertChild({ parent: null })).rejects.toMatchObject({
       code: '23514',
     });
