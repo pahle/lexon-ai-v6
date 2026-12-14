@@ -133,8 +133,19 @@ test('revision 28 draws the F21 skills states, all pending capture adjudication'
     ),
   );
   assert.deepEqual(
-    expectedPending.filter((id) => !(index.pending ?? []).includes(id)),
+    expectedPending.filter((id) => (index.pending ?? []).includes(id)),
     [],
-    'every r28 state moves from planned to pending when T10 captures it',
+    'no r28 state remains pending after the STOP(d) adjudication promotion',
+  );
+  const approval = JSON.parse(
+    readFileSync(
+      resolve(root, 'docs/references/F4.1-visual/approval.json'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(
+    expectedPending.filter((id) => !(approval.images ?? {})[id]),
+    [],
+    'every r28 state completes the lifecycle as a governed approved baseline',
   );
 });
