@@ -10,9 +10,11 @@ import {
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
 import type { RunTerminalHook, StartRunInput } from '../chat/index.js';
+import { AuditService } from '../audit/index.js';
 import { OrgQuotaExceededError } from '../usage/index.js';
 import { resolveSubagentDocumentVersions } from './delegate-subagent-tool.js';
 
+const audit = new AuditService();
 const operations = new AiOperationRepository();
 const runs = new AiRunRepository();
 
@@ -205,6 +207,27 @@ export function createDelegateSubagentTerminalHook(
       throw new Error('Subagent delegation completion failed');
 
     const parent = await runs.find(tx, delegation.parent_run_id);
+    await audit.append(tx, {
+      version: 1,
+      eventId: randomUUID(),
+      type: 'subagent.delegation_finished.v1',
+      occurredAt: new Date().toISOString(),
+      outcome:
+        outcome === 'completed' || outcome === 'incomplete'
+          ? 'success'
+          : 'failure',
+      orgId: terminalRun.orgId,
+      actorUserId: parent?.initiatingUserId ?? terminalRun.initiatingUserId,
+      metadata: {
+        parentRunId: delegation.parent_run_id,
+        childRunId: terminalRun.id,
+        delegationId: delegation.delegation_id,
+        outcome,
+        stepCount,
+        durationMs,
+        ...(terminalRun.errorCode ? { errorCode: terminalRun.errorCode } : {}),
+      },
+    });
     if (parent?.status === 'running') {
       for (;;) {
         const runningRows = await client.query<{ count: string }>(
@@ -273,6 +296,21 @@ export function createDelegateSubagentTerminalHook(
           );
           if (refused.rowCount !== 1)
             throw new Error('Subagent queued refusal failed');
+          await audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            type: 'subagent.delegation_refused.v1',
+            occurredAt: new Date().toISOString(),
+            outcome: 'refused',
+            orgId: terminalRun.orgId,
+            actorUserId: parent.initiatingUserId,
+            metadata: {
+              parentRunId: delegation.parent_run_id,
+              operationId: next.parent_operation_id,
+              delegationId: next.delegation_id,
+              reason: 'scope',
+            },
+          });
           continue;
         }
         const facts = await orchestration.facts.read(tx, {
@@ -334,6 +372,21 @@ export function createDelegateSubagentTerminalHook(
           );
           if (refused.rowCount !== 1)
             throw new Error('Subagent quota refusal failed', { cause: error });
+          await audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            type: 'subagent.delegation_refused.v1',
+            occurredAt: new Date().toISOString(),
+            outcome: 'refused',
+            orgId: terminalRun.orgId,
+            actorUserId: parent.initiatingUserId,
+            metadata: {
+              parentRunId: delegation.parent_run_id,
+              operationId: next.parent_operation_id,
+              delegationId: next.delegation_id,
+              reason: 'quota',
+            },
+          });
           continue;
         }
         const started = await client.query(
@@ -344,6 +397,27 @@ export function createDelegateSubagentTerminalHook(
         );
         if (started.rowCount !== 1)
           throw new Error('Subagent queued start failed');
+        const childRun = await runs.find(tx, child.runId);
+        if (!childRun) throw new Error('Subagent child run missing');
+        await audit.append(tx, {
+          version: 1,
+          eventId: randomUUID(),
+          type: 'subagent.delegation_started.v1',
+          occurredAt: new Date().toISOString(),
+          outcome: 'success',
+          orgId: terminalRun.orgId,
+          actorUserId: parent.initiatingUserId,
+          metadata: {
+            parentRunId: delegation.parent_run_id,
+            childRunId: child.runId,
+            delegationId: next.delegation_id,
+            effort: args.effort,
+            depth: 1,
+            model: childRun.modelId,
+            scoped: versions.length > 0,
+            documentCount: versions.length,
+          },
+        });
       }
     }
     const active = await client.query<{ count: string }>(

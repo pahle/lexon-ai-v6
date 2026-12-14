@@ -12,6 +12,7 @@ import type {
   DurableBatchStartInput,
   StartRunInput,
 } from '../chat/index.js';
+import { AuditService } from '../audit/index.js';
 import { OrgQuotaExceededError } from '../usage/index.js';
 import { SUBAGENT_CAPABILITIES } from './subagent-capabilities.js';
 
@@ -22,6 +23,8 @@ export interface SubagentRunStarter {
     input: StartRunInput,
   ): Promise<{ runId: string }>;
 }
+
+const audit = new AuditService();
 
 let starter: SubagentRunStarter | null = null;
 
@@ -214,6 +217,21 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
               ))
             )
               throw new Error('Subagent refusal receipt failed');
+            await audit.append(input.tenant, {
+              version: 1,
+              eventId: randomUUID(),
+              type: 'subagent.delegation_refused.v1',
+              occurredAt: new Date().toISOString(),
+              outcome: 'refused',
+              orgId: parent.orgId,
+              actorUserId: input.actor.userId,
+              metadata: {
+                parentRunId: parent.id,
+                operationId: operation.id,
+                delegationId,
+                reason,
+              },
+            });
             used += 1;
           };
           if (used >= 6) {
@@ -276,6 +294,29 @@ export function createDelegateSubagentTool(): DurableBatchReadToolDefinition {
               JSON.stringify(budgetSnapshot),
             ],
           );
+          if (child) {
+            const childRun = await runs.find(input.tenant, child.runId);
+            if (!childRun) throw new Error('Subagent child run missing');
+            await audit.append(input.tenant, {
+              version: 1,
+              eventId: randomUUID(),
+              type: 'subagent.delegation_started.v1',
+              occurredAt: new Date().toISOString(),
+              outcome: 'success',
+              orgId: parent.orgId,
+              actorUserId: input.actor.userId,
+              metadata: {
+                parentRunId: parent.id,
+                childRunId: child.runId,
+                delegationId,
+                effort: args.effort,
+                depth: 1,
+                model: childRun.modelId,
+                scoped: versions.length > 0,
+                documentCount: versions.length,
+              },
+            });
+          }
           used += 1;
           anyPending = true;
         }

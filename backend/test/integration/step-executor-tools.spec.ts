@@ -878,6 +878,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
   services,
 }) => {
   const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
   try {
     const parentProfile: RunProfile = {
       ...f5Profile,
@@ -1060,7 +1061,80 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         h.steps.find(tx, { runId: h.runId, sequence: 3 }),
       ),
     ).not.toBeNull();
+
+    const auditRows = await pools.migrator.query<{
+      type: string;
+      outcome: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `SELECT type,outcome,metadata FROM ops.audit_events
+       WHERE type IN ('subagent.delegation_started.v1','subagent.delegation_finished.v1')
+         AND metadata->>'parentRunId'=$1
+       ORDER BY type`,
+      [h.runId],
+    );
+    expect(auditRows.rows).toHaveLength(2);
+    const started = auditRows.rows.find(
+      (row) => row.type === 'subagent.delegation_started.v1',
+    );
+    const auditFinished = auditRows.rows.find(
+      (row) => row.type === 'subagent.delegation_finished.v1',
+    );
+    expect(started).toMatchObject({
+      outcome: 'success',
+      metadata: {
+        parentRunId: h.runId,
+        childRunId: proof.child!.id,
+        delegationId: proof.row.delegation_id,
+        effort: 'quick',
+        depth: 1,
+        model,
+        scoped: false,
+        documentCount: 0,
+      },
+    });
+    expect(auditFinished).toMatchObject({
+      outcome: 'success',
+      metadata: {
+        parentRunId: h.runId,
+        childRunId: proof.child!.id,
+        delegationId: proof.row.delegation_id,
+        outcome: 'completed',
+        stepCount: 1,
+      },
+    });
+    expect(auditFinished?.metadata.durationMs).toEqual(expect.any(Number));
+    const serializedAudit = JSON.stringify(auditRows.rows);
+    expect(serializedAudit).not.toContain('Compare termination clauses');
+    expect(serializedAudit).not.toContain('Compare the termination clauses');
+    expect(serializedAudit).not.toContain('Done');
+
+    const forbiddenMetadata = {
+      parentRunId: h.runId,
+      childRunId: proof.child!.id,
+      delegationId: proof.row.delegation_id,
+      effort: 'quick',
+      depth: 1,
+      model,
+      scoped: false,
+      documentCount: 0,
+      title: 'AUDIT_TITLE_SENTINEL',
+    };
+    await expect(
+      pools.app.query(
+        `INSERT INTO ops.audit_events(
+           event_id,version,type,occurred_at,outcome,org_id,actor_user_id,metadata
+         ) VALUES($1,1,'subagent.delegation_started.v1',now(),'success',$2,$3,$4::jsonb)`,
+        [
+          randomUUID(),
+          h.tenant.orgId,
+          h.tenant.userId,
+          JSON.stringify(forbiddenMetadata),
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   } finally {
+    await pools.close();
     await ai.close();
   }
 });
