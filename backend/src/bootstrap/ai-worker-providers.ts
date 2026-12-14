@@ -23,7 +23,10 @@ import {
   StepCoordinator,
   StepExecutor,
 } from '../modules/chat/index.js';
-import { createDelegateSubagentTerminalHook } from '../modules/subagents/index.js';
+import {
+  createDelegateSubagentTerminalHook,
+  projectSubagentRunStreams,
+} from '../modules/subagents/index.js';
 import { RunAuthorizationService } from '../modules/identity-access/index.js';
 import {
   AttemptService,
@@ -303,7 +306,7 @@ export function aiWorkerProviders(
           attempts: new AttemptService(),
           registry,
           gateway,
-          streams,
+          streams: projectSubagentRunStreams(db, streams),
           cancelSignals,
           chatTitles,
           // Unset outside the load harness, so the StepExecutor default

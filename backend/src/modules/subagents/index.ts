@@ -7,3 +7,4 @@ export {
   createDelegateSubagentTool,
 } from './delegate-subagent-tool.js';
 export { createDelegateSubagentTerminalHook } from './subagent-terminal.js';
+export { projectSubagentRunStreams } from './subagent-stream-projector.js';

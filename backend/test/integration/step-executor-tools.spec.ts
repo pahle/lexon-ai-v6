@@ -51,6 +51,7 @@ import {
   configureDelegateSubagentTool,
   createDelegateSubagentTool,
   createDelegateSubagentTerminalHook,
+  projectSubagentRunStreams,
 } from '../../src/modules/subagents/index.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
@@ -332,7 +333,8 @@ async function setup(
     // web started/completion frames are assertable without the full hub.
     ...(options.streamCapture
       ? {
-          streams: {
+          streams: projectSubagentRunStreams(ai.database, {
+            publish: async () => 'written' as const,
             publishWithCursor: async (
               _claim: unknown,
               event: import('@lexon/contracts').RunStreamEvent,
@@ -349,7 +351,10 @@ async function setup(
             },
             recover: async () => 'written' as const,
             finish: async () => 'written' as const,
-          } as never,
+            removeKeys: async () => undefined,
+            close: async () => undefined,
+            removeRuns: async () => undefined,
+          } as never),
         }
       : {}),
   });
@@ -1885,6 +1890,7 @@ test('a scoped delegated child searches only its validated document set end to e
     );
     await seedDocument('outside.pdf', 'zqxsharedterm outside clause omega');
 
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
     const parentProfile: RunProfile = {
       ...f5Profile,
       capabilities: [
@@ -1927,6 +1933,7 @@ test('a scoped delegated child searches only its validated document set end to e
           parentProfile,
           { ...CHAT_PROFILES.subagent, contextBudgets: {} },
         ],
+        streamCapture: streamEvents,
       },
     );
     const subagentStarter = {
@@ -2002,6 +2009,24 @@ test('a scoped delegated child searches only its validated document set end to e
       scoped.documentId,
     );
     expect(searchOperation?.result?.coverage?.total).toBe(1);
+    const progress = streamEvents.filter(
+      (event) =>
+        event.type === 'data-subagent' &&
+        event.runId === h.runId &&
+        event.data.status === 'running',
+    );
+    expect(progress).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            activity: 'Searching documents…',
+            operationId: searchOperation ? expect.any(String) : '',
+          }),
+        }),
+      ]),
+    );
+    expect(JSON.stringify(progress)).not.toContain('zqxsharedterm');
+    expect(JSON.stringify(progress)).not.toContain('scoped clause alpha');
   } finally {
     await ai.close();
   }
