@@ -33,6 +33,10 @@ const CANARIES = [
   'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
   'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
   'peraturan.bpk.go.id/WEBHOST_CANARY',
+  // F12 S16: delegated task text and returned briefs are K1 conversation
+  // content even though delegation ids/statuses are safe metadata.
+  'SUBAGENT_TASK_CANARY compare hidden termination clauses',
+  'SUBAGENT_BRIEF_CANARY confidential partial finding',
 ];
 const FORBIDDEN_KEYS = [
   'prompt',

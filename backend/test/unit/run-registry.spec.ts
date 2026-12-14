@@ -287,7 +287,7 @@ describe('run registry', () => {
       'subagents.delegate',
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(4);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(10);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(11);
   });
 });
 

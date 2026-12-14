@@ -347,6 +347,7 @@ export class StreamHub {
           part.type === 'data-citation' ||
           part.type === 'data-search-activity' ||
           part.type === 'data-workflow-applied' ||
+          part.type === 'data-subagent' ||
           part.type === 'data-web-search' ||
           part.type === 'data-web-read'
         ) {

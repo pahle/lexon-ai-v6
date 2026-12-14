@@ -1552,6 +1552,100 @@ test('a reset received during recovery cannot transition to live with a stale sn
   }
 });
 
+test('real SSE fallback replay preserves a canonical subagent snapshot part', async ({
+  services,
+}) => {
+  const redis = new Redis(services.valkey.streamsUrl);
+  const reader = new SseStreamReader(services.valkey.streamsUrl);
+  const hub = new StreamHub(reader, 15_000, 5_000);
+  const runId = randomUUID();
+  const delegationId = randomUUID();
+  const operationId = randomUUID();
+  const childRunId = randomUUID();
+  const key = `${services.queuePrefix}:{run-streams}:${runId}:events`;
+  const generationKey = key.replace(/:events$/, ':generation');
+  const frames: SseFrame[] = [];
+  const data = {
+    v: 1 as const,
+    delegationId,
+    operationId,
+    childRunId,
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick' as const,
+    model: 'openai/gpt-6-luna',
+    status: 'completed' as const,
+    activity: 'Completed' as const,
+    stepCount: 3,
+    outcomeSummary: null,
+  };
+  const fallback = {
+    streamGeneration: 1,
+    snapshot: {
+      runId,
+      messageId: runId,
+      attemptId: null,
+      generation: null,
+      revision: 0,
+      eventId: null,
+      parts: [
+        {
+          type: 'data-subagent' as const,
+          id: delegationId,
+          data,
+        },
+      ],
+      operations: [],
+      status: 'completed' as const,
+      errorCode: null,
+      reasoningDurationMs: null,
+    } as ChatSnapshot,
+  };
+  let subscription: { close(): Promise<void> } | undefined;
+  try {
+    await redis.set(generationKey, '1');
+    subscription = await hub.subscribe(
+      key,
+      undefined,
+      {
+        write(frame) {
+          frames.push(frame);
+          return true;
+        },
+        async drain() {
+          return true;
+        },
+        async close() {},
+      },
+      fallback,
+    );
+    await waitFor(() =>
+      frames.some(
+        (frame) =>
+          frame.data.includes('"type":"snapshot-part"') &&
+          frame.data.includes('"partType":"data-subagent"'),
+      ),
+    );
+    const part = frames.find(
+      (frame) =>
+        frame.data.includes('"type":"snapshot-part"') &&
+        frame.data.includes('"partType":"data-subagent"'),
+    );
+    expect(part).toBeDefined();
+    expect(part?.data).toContain(delegationId);
+    expect(part?.data).toContain('"activity":"Completed"');
+    expect(part?.data).not.toContain('RAW CHILD TASK');
+    expect(part?.data).not.toContain('RAW BRIEF');
+    expect(frames.some((frame) => frame.data.includes('"type":"finish"'))).toBe(
+      true,
+    );
+  } finally {
+    await subscription?.close();
+    await hub.close();
+    redis.disconnect();
+  }
+});
+
 test('snapshot-only subscribers survive unknown traffic until the PG terminal snapshot', async ({
   services,
 }) => {

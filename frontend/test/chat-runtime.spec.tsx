@@ -2804,6 +2804,115 @@ it('replaces streamed citation data with canonical metadata in the terminal reco
   });
 });
 
+it('replaces streamed subagent progress with canonical activity in the terminal reconcile', () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const assistantId = '22222222-2222-4222-8222-222222222222';
+  const delegationId = '33333333-3333-4333-8333-333333333333';
+  const operationId = '44444444-4444-4444-8444-444444444444';
+  const childRunId = '55555555-5555-4555-8555-555555555555';
+  const parentRunId = '66666666-6666-4666-8666-666666666666';
+  const live = {
+    v: 1 as const,
+    delegationId,
+    operationId,
+    childRunId,
+    parentRunId,
+    title: 'Compare termination clauses',
+    effort: 'quick' as const,
+    model: 'openai/gpt-6-luna',
+    status: 'running' as const,
+    activity: 'Searching documents…' as const,
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const canonicalActivity = {
+    ...live,
+    status: 'completed' as const,
+    activity: 'Completed' as const,
+    stepCount: 3,
+    durationMs: 4200,
+    task: 'Compare the termination clauses and report material differences.',
+    brief: 'The termination clauses differ materially.',
+    documentIds: null,
+  };
+  const tree: ChatTree = {
+    id: '77777777-7777-4777-8777-777777777777',
+    title: 'Subagent reconcile proof',
+    messages: [
+      {
+        id: userId,
+        role: 'user',
+        parentId: null,
+        text: 'Question',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: assistantId,
+        role: 'assistant',
+        parentId: userId,
+        runId: parentRunId,
+        text: 'Answer',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        subagentActivity: [canonicalActivity],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+    ],
+    viewedLeafId: assistantId,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:01.000Z',
+  };
+  const repository = ExportedMessageRepository.fromBranchableArray(
+    [
+      {
+        parentId: null,
+        message: { id: userId, role: 'user', content: 'Question' },
+      },
+      {
+        parentId: userId,
+        message: {
+          id: assistantId,
+          role: 'assistant',
+          content: [
+            { type: 'text', text: 'Answer' },
+            {
+              type: 'data',
+              name: 'subagent',
+              id: delegationId,
+              data: live,
+            },
+          ],
+        },
+      },
+    ],
+    { headId: assistantId },
+  );
+
+  const reconciled = reconcileCanonicalTerminalMessages(repository, tree);
+  const assistant = reconciled.messages.find(
+    ({ message }) => message.id === assistantId,
+  )?.message;
+  const parts = assistant?.content.filter(
+    (part) => part.type === 'data' && part.name === 'subagent',
+  );
+  expect(parts).toHaveLength(1);
+  expect(parts?.[0]).toMatchObject({
+    type: 'data',
+    name: 'subagent',
+    id: delegationId,
+    data: {
+      status: 'completed',
+      activity: 'Completed',
+      task: canonicalActivity.task,
+      brief: canonicalActivity.brief,
+    },
+  });
+});
+
 it('keeps the tree poll loop enabled while the last fetched tree attests an active run (chat-thread:376, run 46866817680)', () => {
   // RED for the CI flake: the transport's terminal frame cleared the run
   // id and the SDK settled while the canonical tree still attested the

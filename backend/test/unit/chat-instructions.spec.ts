@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CHAT_INSTRUCTIONS,
@@ -81,6 +82,25 @@ describe('composeChatInstructionsText', () => {
     // invariant across assembly — this pin guards the versioning ruling
     expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v8');
     expect(CHAT_INSTRUCTIONS.id).toBe('chat.instructions');
+  });
+
+  it('keeps the inactive-subagent variants byte-identical to the pre-F12 v7 base+memory shapes', () => {
+    for (const webResearch of [true, false]) {
+      const preF12 = readFileSync(
+        new URL(
+          `./fixtures/chat-instructions-v7-${webResearch ? 'web' : 'no-web'}.txt`,
+          import.meta.url,
+        ),
+        'utf8',
+      );
+      const inactive = composeChatInstructionsText({
+        webResearch,
+        subagents: false,
+      });
+      expect(inactive).toBe(preF12);
+      expect(inactive).not.toContain('delegate_subagent');
+      expect(inactive).not.toContain('Subagent delegation');
+    }
   });
 
   it('adds exactly one delegation section only when subagents.delegate is effective', () => {

@@ -16,7 +16,10 @@ export { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 export { assembleModelInput, fitModelContext } from './model-input.js';
 export { ApprovalService } from './approval.service.js';
 export { CancelService } from './cancel.service.js';
+export { cancelRunWithin } from './run-cancellation.js';
 export { StepCoordinator } from './step-coordinator.js';
+export type { RunTerminalHook } from './step-coordinator.js';
+export { RunContinuationService } from './run-continuation.service.js';
 export { StepExecutor } from './step-executor.js';
 export {
   permittedToolSchemas,
@@ -41,6 +44,8 @@ export { DocumentsContextProvider } from './documents-context.js';
 export type {
   ContextPiece,
   ContextProvider,
+  DurableBatchReadToolDefinition,
+  DurableBatchStartInput,
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   EngineRegistrations,
   FeatureAvailability,

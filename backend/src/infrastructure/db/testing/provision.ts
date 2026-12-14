@@ -1451,6 +1451,63 @@ export async function revertSubagentRunHierarchy0140ForUpgradeTest(
   try {
     await client.connect();
     await client.query('BEGIN');
+    // Rewind 0144 first: it only replaces lifecycle definers, so the exact
+    // pre-F12 bodies are restored from their owning migrations before the
+    // journal row is removed. The cancellation facts grant lives in a sibling
+    // grant chunk in 0033, so it is restated explicitly after replay.
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.lifecycle_run_key_inventory(uuid,uuid[],text);
+      DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer,text);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_initialize(uuid,uuid,timestamptz,text);
+      DROP FUNCTION IF EXISTS ops.retention_sweep_org(uuid,timestamptz,text,integer);
+      DROP FUNCTION IF EXISTS ops.lifecycle_chat_delete_service(uuid,uuid,uuid,timestamptz,text,text);
+      DROP FUNCTION IF EXISTS ops.ai_chat_begin_delete_cancel(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint);
+      DROP FUNCTION IF EXISTS ops.ai_chat_terminalize_deleted_runs(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.ai_purge_deleted_chat(uuid,uuid,uuid);
+    `);
+    await replayMigrationFunctions(client, '0033_chat_cleanup.sql', [
+      'ops.ai_chat_begin_delete_cancel',
+      'ops.ai_chat_deleted_cancel_facts',
+      'ops.ai_chat_terminalize_deleted_runs',
+      'ops.ai_purge_deleted_chat',
+    ]);
+    await replayMigrationFunctions(
+      client,
+      '0122_project_cascade_queue_keys.sql',
+      ['ops.project_delete'],
+    );
+    await replayMigrationFunctions(
+      client,
+      '0116_organization_deletion_execution.sql',
+      ['ops.organization_deletion_initialize'],
+    );
+    await replayMigrationFunctions(client, '0112_retention_sweep.sql', [
+      'ops.retention_sweep_org',
+    ]);
+    await replayMigrationFunctions(client, '0119_account_deletion_jobs.sql', [
+      'ops.lifecycle_chat_delete_service',
+    ]);
+    await client.query(`
+      REVOKE ALL ON FUNCTION ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint) FROM PUBLIC,lexon_auth;
+      GRANT EXECUTE ON FUNCTION ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint) TO lexon_app;
+    `);
+    await removeMigrationRow(client, '0144_subagent_lifecycle_chat_cleanup');
+    // Rewind the complete F12 migration block newest-first. The retrieval
+    // overloads are additive beside their F8 signatures, while the activity
+    // table depends on the delegations table and the audit validator depends
+    // on its immediately prior rename chain.
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0143(jsonb) RENAME TO lexon_validate_audit;
+      DROP TABLE IF EXISTS app.message_subagent_activity;
+      DROP FUNCTION IF EXISTS ops.document_chunk_read(uuid,integer,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_context_read(uuid,integer,uuid[]);
+    `);
+    await removeMigrationRow(client, '0143_subagent_audit_taxonomy');
+    await removeMigrationRow(client, '0142_subagent_message_activity');
+    await removeMigrationRow(client, '0141_subagent_retrieval_scope');
     // The delegations table references the hierarchy columns through composite
     // foreign keys, so it drops first; dropping it also drops its indexes and
     // policies. The restrictive child-run policy and hierarchy constraints are

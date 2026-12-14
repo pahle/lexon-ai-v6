@@ -495,15 +495,29 @@ export class RunStreams {
   async removeKeys(keys: readonly string[]): Promise<void> {
     if (keys.length === 0) return;
     if (keys.length > 1000) throw new Error('Invalid run stream key deletion');
-    const expectedPrefix = `${this.#prefix}:`;
-    if (
-      keys.some(
-        (key) =>
-          key.length < expectedPrefix.length + 37 ||
-          key.length > expectedPrefix.length + 48 ||
-          !key.startsWith(expectedPrefix),
-      )
-    )
+    const streamPrefix = `${this.#prefix}:`;
+    const budgetPrefix = `${this.#basePrefix()}:subagent-web:`;
+    const validKey = (key: string) => {
+      if (key.startsWith(streamPrefix)) {
+        const rest = key.slice(streamPrefix.length);
+        const separator = rest.indexOf(':', 36);
+        return (
+          separator === 36 &&
+          uuid.test(rest.slice(0, 36)) &&
+          ['events', 'guard', 'generation'].includes(rest.slice(37))
+        );
+      }
+      if (key.startsWith(budgetPrefix)) {
+        const rest = key.slice(budgetPrefix.length);
+        return (
+          uuid.test(rest.slice(0, 36)) &&
+          rest[36] === ':' &&
+          ['search', 'read'].includes(rest.slice(37))
+        );
+      }
+      return false;
+    };
+    if (keys.some((key) => !validKey(key)))
       throw new Error('Invalid run stream key deletion');
     if (!(await this.#connect()))
       throw new Error('Run stream store unavailable');
@@ -546,6 +560,19 @@ export class RunStreams {
         this.#serial.delete(key);
       }
     }
+    await this.removeKeys(
+      uniqueRunIds.flatMap((runId) => [
+        `${this.#basePrefix()}:subagent-web:${runId}:search`,
+        `${this.#basePrefix()}:subagent-web:${runId}:read`,
+      ]),
+    );
+  }
+
+  #basePrefix(): string {
+    const suffix = ':{run-streams}';
+    if (!this.#prefix.endsWith(suffix))
+      throw new Error('Invalid run stream configuration');
+    return this.#prefix.slice(0, -suffix.length);
   }
 
   async #publishPart(

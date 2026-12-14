@@ -6,11 +6,12 @@
 
 import type { SearchProvider } from './search-provider.js';
 import type { PageReaderDeps } from './page-reader.service.js';
-import type { WebToolsDeps } from './web-tools.js';
+import type { SubagentWebBudgetConsumer, WebToolsDeps } from './web-tools.js';
 
 interface MutableDeps {
   provider: SearchProvider | null;
   reader?: PageReaderDeps;
+  subagentBudgets?: SubagentWebBudgetConsumer;
   initiatingMessage?: (runId: string) => Promise<string>;
 }
 
@@ -21,12 +22,15 @@ const holder: { deps: MutableDeps } = {
 export function configureWebresearch(deps: {
   readonly provider: SearchProvider | null;
   readonly reader?: PageReaderDeps;
+  readonly subagentBudgets?: SubagentWebBudgetConsumer;
   readonly initiatingMessage?: (runId: string) => Promise<string>;
 }): void {
   // Mutate in place: the run registry captured this object at module load —
   // replacing it would leave the composed tools reading the stale default.
   holder.deps.provider = deps.provider;
   if (deps.reader !== undefined) holder.deps.reader = deps.reader;
+  if (deps.subagentBudgets !== undefined)
+    holder.deps.subagentBudgets = deps.subagentBudgets;
   if (deps.initiatingMessage !== undefined)
     holder.deps.initiatingMessage = deps.initiatingMessage;
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { composeInstructionsForCapabilities } from './chat-instructions.js';
+import type { DurableBatchReadToolDefinition } from './run-contracts.js';
 import {
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
@@ -90,6 +91,7 @@ import {
 const CHECKPOINT_INTERVAL_MS = 1000;
 const CHECKPOINT_BYTES = 8192;
 const DEFAULT_MODEL_CALL_TIMEOUT_MS = 60_000;
+const SUBAGENT_FINAL_OUTPUT_RESERVE_TOKENS = 4096;
 
 export interface StepExecutorOptions {
   readonly database: TenantDatabase;
@@ -114,9 +116,10 @@ export interface StepExecutorOptions {
  * the exact operations and pause state before the coordinator persists them. */
 type MutableStepCommit = Omit<
   StepCoordinatorCommit,
-  'state' | 'transactionWork' | 'transactionTimeoutMs'
+  'state' | 'continuation' | 'transactionWork' | 'transactionTimeoutMs'
 > & {
   state: StepCoordinatorCommit['state'];
+  continuation?: StepCoordinatorCommit['continuation'];
   transactionWork?: NonNullable<StepCoordinatorCommit['transactionWork']>;
   transactionTimeoutMs?: number;
 };
@@ -536,6 +539,79 @@ export class StepExecutor {
             }
             setRunSpanStatus('failed');
             setStepSpanStatus('failed');
+            return { kind: 'done' };
+          }
+          if (
+            tool.kind === 'read' &&
+            (
+              tool as {
+                readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+              }
+            ).durableBatch !== undefined
+          ) {
+            const durableBatch = (
+              tool as {
+                readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+              }
+            ).durableBatch!;
+            const batchOperations = previousOperations.filter(
+              (candidate) =>
+                candidate.toolName === operation.toolName &&
+                candidate.toolVersion === operation.toolVersion &&
+                candidate.mode === 'read' &&
+                candidate.status === 'pending',
+            );
+            const batchCommit: MutableStepCommit = {
+              state: 'committed',
+              text: '',
+              data: {
+                operationIds: batchOperations.map((candidate) => candidate.id),
+              },
+              advancement: 'continuation',
+              continuation: 'advance',
+              terminal: false,
+              outcome: 'succeeded',
+              transactionTimeoutMs: tool.timeoutMs,
+              transactionWork: async (tx) => {
+                const outcome = await actorScope.run((actor) =>
+                  durableBatch.startBatch({
+                    actor,
+                    runId: claim.runId,
+                    tenant: tx,
+                    operations: batchOperations,
+                    capabilities: activeCapabilities,
+                  }),
+                );
+                if (outcome === 'waiting')
+                  batchCommit.continuation = 'external';
+                else if (outcome !== 'completed')
+                  throw new Error('Invalid durable batch outcome');
+              },
+            };
+            const batchCommitted = await this.options.coordinator.commit(
+              job,
+              claim,
+              batchCommit,
+            );
+            if (batchCommitted === 'committed') {
+              await heartbeat.stop();
+              const committedRun = await this.options.database.withTenant(
+                { orgId: claim.orgId, userId: claim.userId },
+                (tx) => this.options.runs.find(tx, claim.runId),
+              );
+              if (committedRun)
+                await this.#publishCommittedLifecycle(
+                  claim,
+                  committedRun,
+                  batchOperations.map((candidate) => candidate.id),
+                );
+            }
+            setRunSpanStatus(
+              batchCommitted === 'committed' ? 'continued' : 'failed',
+            );
+            setStepSpanStatus(
+              batchCommitted === 'committed' ? 'succeeded' : 'failed',
+            );
             return { kind: 'done' };
           }
           let committed: 'committed' | 'stale';
@@ -1003,7 +1079,20 @@ export class StepExecutor {
           return { kind: 'done' };
         }
       }
-      if (run.modelIterations >= profile.maxIterations) {
+      const entryConfig = record(run.resolvedConfig);
+      const deadlineMs =
+        typeof entryConfig.deadlineAt === 'string'
+          ? Date.parse(entryConfig.deadlineAt)
+          : Number.NaN;
+      const deadlineExceeded =
+        Number.isFinite(deadlineMs) && Date.now() >= deadlineMs;
+      const iterationLimitReached =
+        run.modelIterations >= profile.maxIterations;
+      const partialAtEntry =
+        run.depth === 1 && (deadlineExceeded || iterationLimitReached);
+      let partialErrorCode: 'AI_ITERATION_LIMIT' | 'AI_BUDGET_EXCEEDED' =
+        deadlineExceeded ? 'AI_BUDGET_EXCEEDED' : 'AI_ITERATION_LIMIT';
+      if (iterationLimitReached && !partialAtEntry) {
         const limited = await this.options.coordinator.commit(job, claim, {
           state: 'committed',
           text: '',
@@ -1073,7 +1162,10 @@ export class StepExecutor {
           operationHistory.filter((operation) => operation.stepId === step.id),
         ),
       ]);
+      let partialRetryRequested = false;
+      let partialGeneration = partialAtEntry;
       for (let ordinal = 1; ordinal <= maxAttempts; ordinal++) {
+        partialGeneration = partialAtEntry || partialRetryRequested;
         heartbeat.throwIfAborted();
         let attemptText = '';
         const citationParser = createCitationMarkerParser();
@@ -1093,10 +1185,12 @@ export class StepExecutor {
         retainedKnownResult = undefined;
         lateCancellationSettlement = undefined;
         const configSnapshot = record(run.resolvedConfig);
-        const schemas = permittedToolSchemas(
-          this.options.registry,
-          activeCapabilities,
-        );
+        const generationProfile = partialGeneration
+          ? partialBriefProfile(profile)
+          : profile;
+        const schemas = partialGeneration
+          ? undefined
+          : permittedToolSchemas(this.options.registry, activeCapabilities);
         const modelContext = profile.reasoning
           ? [
               ...(contexts.length
@@ -1121,7 +1215,7 @@ export class StepExecutor {
               afterPrompt: historyMessages,
             };
         const modelInputBase = fitModelContext(
-          profile,
+          generationProfile,
           modelContext,
           run.inputText,
           typeof configSnapshot.resolvedEffort === 'string'
@@ -1177,7 +1271,14 @@ export class StepExecutor {
                 limits: {
                   maxAttemptsPerStep: maxAttempts,
                   tokenBudget: run.inputBudgetTokens + run.outputBudgetTokens,
-                  maxOutputTokens: profile.maxOutputTokens,
+                  maxOutputTokens: modelInput.maxOutputTokens,
+                  ...(run.depth === 1
+                    ? {
+                        finalOutputReserveTokens:
+                          SUBAGENT_FINAL_OUTPUT_RESERVE_TOKENS,
+                        useFinalOutputReserve: partialGeneration,
+                      }
+                    : {}),
                 },
               });
               attemptReserved = true;
@@ -1200,6 +1301,16 @@ export class StepExecutor {
             (error.code === 'AI_BUDGET_EXCEEDED' ||
               error.code === 'AI_ATTEMPT_LIMIT')
           ) {
+            if (
+              error.code === 'AI_BUDGET_EXCEEDED' &&
+              run.depth === 1 &&
+              !partialGeneration &&
+              ordinal < maxAttempts
+            ) {
+              partialRetryRequested = true;
+              partialErrorCode = 'AI_BUDGET_EXCEEDED';
+              continue;
+            }
             const refusal = await this.options.coordinator.commit(job, claim, {
               state: 'committed',
               text,
@@ -1884,7 +1995,7 @@ export class StepExecutor {
       const succeeded =
         finalOutcome.attemptOutcome === 'succeeded' && !budgetExceeded;
       const prepared =
-        succeeded && proposals.length
+        succeeded && proposals.length && !partialGeneration
           ? proposals.length >
             (initial.profile.maxToolProposalsPerGeneration ??
               DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION)
@@ -1969,25 +2080,27 @@ export class StepExecutor {
                   : this.options.chatTitles!.scheduleWithin(tx, completedRun),
             }
           : {}),
-        ...(invalidProposals
-          ? { errorCode: 'AI_INVALID_TOOL' as const }
-          : initial.profile.reasoning &&
-              finalOutcome.finishReason === 'length' &&
-              budgetExceeded
-            ? { errorCode: 'AI_BUDGET_EXCEEDED' as const }
+        ...(partialGeneration
+          ? { errorCode: partialErrorCode }
+          : invalidProposals
+            ? { errorCode: 'AI_INVALID_TOOL' as const }
             : initial.profile.reasoning &&
-                finalOutcome.finishReason === 'length'
-              ? { errorCode: 'AI_OUTPUT_LIMIT' as const }
-              : iterationLimit && finalOutcome.finishReason === 'length'
-                ? { errorCode: 'AI_ITERATION_LIMIT' as const }
-                : budgetExceeded
-                  ? { errorCode: 'AI_BUDGET_EXCEEDED' as const }
-                  : unknown || finalOutcome.attemptOutcome === 'failed'
-                    ? {
-                        errorCode:
-                          finalOutcome.safeCode ?? 'AI_PROVIDER_UNAVAILABLE',
-                      }
-                    : {}),
+                finalOutcome.finishReason === 'length' &&
+                budgetExceeded
+              ? { errorCode: 'AI_BUDGET_EXCEEDED' as const }
+              : initial.profile.reasoning &&
+                  finalOutcome.finishReason === 'length'
+                ? { errorCode: 'AI_OUTPUT_LIMIT' as const }
+                : iterationLimit && finalOutcome.finishReason === 'length'
+                  ? { errorCode: 'AI_ITERATION_LIMIT' as const }
+                  : budgetExceeded
+                    ? { errorCode: 'AI_BUDGET_EXCEEDED' as const }
+                    : unknown || finalOutcome.attemptOutcome === 'failed'
+                      ? {
+                          errorCode:
+                            finalOutcome.safeCode ?? 'AI_PROVIDER_UNAVAILABLE',
+                        }
+                      : {}),
         ...(operationProposals.length ? { operationProposals } : {}),
         ...(!unknown
           ? {
@@ -2821,7 +2934,13 @@ export function prepareOperationProposals(
     if (tool.maxPerRun !== undefined && priorCount >= tool.maxPerRun) {
       refusals.push({
         operation: { ...operation, approvalRequired: false },
-        result: { refused: 'question_limit', maxPerRun: tool.maxPerRun },
+        result: {
+          refused: tool.maxPerRunRefusal?.refused ?? 'question_limit',
+          maxPerRun: tool.maxPerRun,
+          ...(tool.maxPerRunRefusal?.message !== undefined
+            ? { message: tool.maxPerRunRefusal.message }
+            : {}),
+        },
       });
       continue;
     }
@@ -2851,6 +2970,34 @@ export function permittedToolSchemas(
     }) as import('../../infrastructure/ai/index.js').JsonValue;
   }
   return schemas;
+}
+
+function partialBriefProfile(profile: RunProfile): RunProfile {
+  const instruction =
+    'You are at the run budget limit. Do not call tools. Return exactly one final structured brief now, explicitly marked incomplete, naming what was not finished and using only evidence already gathered.';
+  const instructions = profile.instructions
+    ? {
+        ...profile.instructions,
+        text: `${profile.instructions.text}\n\n${instruction}`,
+      }
+    : undefined;
+  return {
+    ...profile,
+    maxOutputTokens: Math.min(profile.maxOutputTokens, 1024),
+    ...(instructions ? { instructions } : {}),
+    ...(profile.reasoning
+      ? {
+          reasoning: {
+            ...profile.reasoning,
+            outputLimits: Object.fromEntries(
+              Object.entries(profile.reasoning.outputLimits).map(
+                ([effort, limit]) => [effort, Math.min(limit, 1024)],
+              ),
+            ),
+          },
+        }
+      : {}),
+  };
 }
 
 function validateContextPieces(

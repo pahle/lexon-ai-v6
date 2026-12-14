@@ -31,6 +31,7 @@ it('keeps production engine registries limited to approved product profiles', ()
     // not registration, gates model-surface visibility (spec S5).
     'web_search',
     'read_webpage',
+    'delegate_subagent',
   ]);
 });
 

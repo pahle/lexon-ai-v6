@@ -74,11 +74,32 @@ export class ChatDeletionRepository {
       return false;
     const { client, ctx } = requireSession(tx);
     if (!ctx.userId || !(await this.chats.lockLive(tx, chatId))) return false;
-    const runs = await client.query<{ run_id: string }>(
+    const directRuns = await client.query<{ run_id: string }>(
       `SELECT run_id FROM app.chat_runs WHERE org_id=$1 AND chat_id=$2 ORDER BY run_id`,
       [ctx.orgId, chatId],
     );
+    const parentRunIds = directRuns.rows.map((row) => row.run_id);
+    const runs = await client.query<{ run_id: string }>(
+      `SELECT DISTINCT run_id FROM (
+         SELECT cr.run_id FROM app.chat_runs cr
+         WHERE cr.org_id=$1 AND cr.chat_id=$2
+         UNION
+         SELECT child.id FROM app.ai_runs child
+         JOIN app.chat_runs cr ON cr.org_id=child.org_id AND cr.run_id=child.root_run_id
+         WHERE child.org_id=$1 AND cr.chat_id=$2 AND child.depth=1
+       ) related ORDER BY run_id`,
+      [ctx.orgId, chatId],
+    );
     const runIds = runs.rows.map((row) => row.run_id);
+    const budgetedRoots = parentRunIds.length
+      ? (
+          await client.query<{ root_run_id: string }>(
+            `SELECT DISTINCT root_run_id FROM app.ai_delegations
+             WHERE org_id=$1 AND root_run_id=ANY($2::uuid[]) ORDER BY root_run_id`,
+            [ctx.orgId, parentRunIds],
+          )
+        ).rows.map((row) => row.root_run_id)
+      : [];
     const permitRefs = await this.permitReferences.listForRuns(tx, runIds);
     const phase: ChatCleanupPhase = 'grace';
     const jobId = chatCleanupJobId(chatId, phase);
@@ -108,10 +129,16 @@ export class ChatDeletionRepository {
         )
       : [];
     const cacheKeys = runStreamPrefix
-      ? runIds.flatMap((runId) => [
-          `${runStreamPrefix}:{run-streams}:${runId}:guard`,
-          `${runStreamPrefix}:{run-streams}:${runId}:generation`,
-        ])
+      ? [
+          ...runIds.flatMap((runId) => [
+            `${runStreamPrefix}:{run-streams}:${runId}:guard`,
+            `${runStreamPrefix}:{run-streams}:${runId}:generation`,
+          ]),
+          ...budgetedRoots.flatMap((rootRunId) => [
+            `${runStreamPrefix}:subagent-web:${rootRunId}:search`,
+            `${runStreamPrefix}:subagent-web:${rootRunId}:read`,
+          ]),
+        ]
       : [];
     await appendLifecycleLedgerV2(tx, {
       resourceType: 'chat',

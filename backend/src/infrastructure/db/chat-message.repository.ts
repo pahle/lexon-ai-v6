@@ -25,6 +25,7 @@ export interface ChatMessageRecord {
   readonly searchActivity: readonly unknown[];
   readonly webActivity: readonly unknown[];
   readonly workflowApplied: readonly unknown[];
+  readonly subagentActivity: readonly unknown[];
   readonly createdAt: Date;
 }
 
@@ -66,6 +67,7 @@ interface TreeRow {
   search_activity: unknown[] | null;
   web_activity: unknown[] | null;
   workflow_applied: unknown[] | null;
+  subagent_activity: unknown[] | null;
   created_at: Date;
 }
 
@@ -90,6 +92,7 @@ export const TREE_SELECTED_COLUMNS = [
   'citations',
   'search_activity',
   'web_activity',
+  'subagent_activity',
   'created_at',
   'viewed_leaf_id',
 ] as const;
@@ -116,7 +119,8 @@ export function treeSql(
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
     COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity,
     COALESCE(web_activity.web_activity,'[]'::jsonb) AS web_activity,
-    COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied
+    COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied,
+    COALESCE(subagent_activity.subagent_activity,'[]'::jsonb) AS subagent_activity
   FROM app.chats c
   LEFT JOIN app.chat_messages m ON m.org_id=c.org_id AND m.chat_id=c.id
   LEFT JOIN app.ai_runs r ON r.org_id=m.org_id AND r.id=m.run_id
@@ -227,6 +231,30 @@ export function treeSql(
     FROM app.message_workflow_applications mwa
     WHERE mwa.org_id=m.org_id AND mwa.message_id=m.id
   ) workflow_applied ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'v',1,
+        'delegationId',msub.delegation_id,
+        'operationId',msub.operation_id,
+        'childRunId',msub.child_run_id,
+        'parentRunId',m.run_id,
+        'title',msub.title,
+        'effort',msub.effort,
+        'model',msub.model,
+        'status',msub.status,
+        'activity',msub.activity->>'label',
+        'stepCount',msub.step_count,
+        'durationMs',msub.duration_ms,
+        'outcomeSummary',msub.activity->>'outcomeSummary',
+        'task',msub.task,
+        'brief',msub.brief,
+        'documentIds',msub.document_ids
+      ) ORDER BY msub.activity_seq
+    ) AS subagent_activity
+    FROM app.message_subagent_activity msub
+    WHERE msub.org_id=m.org_id AND msub.message_id=m.id
+  ) subagent_activity ON true
   WHERE ${scope.where('c', '$1', '$2')} AND c.id=$3
   ORDER BY m.created_at,m.id`;
 }
@@ -480,6 +508,7 @@ export class ChatMessageRepository {
         searchActivity: row.search_activity ?? [],
         webActivity: row.web_activity ?? [],
         workflowApplied: row.workflow_applied ?? [],
+        subagentActivity: row.subagent_activity ?? [],
         createdAt: row.created_at,
       })),
     };

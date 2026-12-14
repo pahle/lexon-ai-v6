@@ -337,6 +337,63 @@ const aiToolOperation = z
       (event.outcome === 'success'),
     { message: 'AI tool audit status and outcome must agree' },
   );
+const subagentAuditIds = {
+  parentRunId: UuidSchema,
+  delegationId: UuidSchema,
+};
+const subagentDelegationStarted = z.strictObject({
+  ...base,
+  type: z.literal('subagent.delegation_started.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    ...subagentAuditIds,
+    childRunId: UuidSchema,
+    effort: z.enum(['quick', 'standard', 'deep']),
+    depth: z.literal(1),
+    model: aiRoute.model,
+    scoped: z.boolean(),
+    documentCount: z.number().int().min(0).max(32),
+  }),
+});
+const subagentDelegationFinished = z
+  .strictObject({
+    ...base,
+    type: z.literal('subagent.delegation_finished.v1'),
+    outcome: z.enum(['success', 'failure']),
+    orgId: UuidSchema,
+    actorUserId: UuidSchema,
+    metadata: z.strictObject({
+      ...subagentAuditIds,
+      childRunId: UuidSchema,
+      outcome: z.enum(['completed', 'incomplete', 'failed', 'cancelled']),
+      stepCount: z.number().int().min(0).max(10_000),
+      durationMs: z.number().int().min(0).max(86_400_000),
+      errorCode: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]{1,80}$/)
+        .optional(),
+    }),
+  })
+  .refine(
+    (event) =>
+      ['completed', 'incomplete'].includes(event.metadata.outcome) ===
+      (event.outcome === 'success'),
+    { message: 'Subagent audit outcome must agree' },
+  );
+const subagentDelegationRefused = z.strictObject({
+  ...base,
+  type: z.literal('subagent.delegation_refused.v1'),
+  outcome: z.literal('refused'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    ...subagentAuditIds,
+    operationId: UuidSchema,
+    reason: z.enum(['limit', 'quota', 'scope', 'capability', 'invalid']),
+  }),
+});
 // Owner decisions carry an actor and a success outcome; the expiry sweep
 // emits actor-less failure events. Both layers enforce the agreement.
 const decisionAuditAgree = (event: {
@@ -1399,6 +1456,9 @@ export const AuditEventSchema = z.union([
   quickActionCreated,
   quickActionUpdated,
   quickActionDeleted,
+  subagentDelegationStarted,
+  subagentDelegationFinished,
+  subagentDelegationRefused,
   quotaChanged,
   quotaAdmission,
   usageReconciliationCompleted,

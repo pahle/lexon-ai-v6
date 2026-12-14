@@ -6,7 +6,10 @@ import {
 } from '../memory/index.js';
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
-import { SUBAGENT_INSTRUCTIONS } from '../subagents/index.js';
+import {
+  SUBAGENT_CAPABILITIES,
+  SUBAGENT_INSTRUCTIONS,
+} from '../subagents/index.js';
 
 const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
@@ -118,12 +121,7 @@ export const CHAT_PROFILES = Object.freeze({
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
       [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
     },
-    capabilities: [
-      'documents.retrieve',
-      'webresearch.read',
-      'workflows.read',
-      'chat.deadline',
-    ],
+    capabilities: [...SUBAGENT_CAPABILITIES],
     instructions: SUBAGENT_INSTRUCTIONS,
     reasoning: {
       allowed: ['low', 'medium', 'high', 'max'],

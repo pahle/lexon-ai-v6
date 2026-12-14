@@ -8,6 +8,8 @@ import type {
   ChatWorkflowAppliedData,
   WebSearchActivityData,
   WebReadActivityData,
+  SubagentStreamData,
+  SubagentMessageActivityData,
   OperationStatus,
 } from '@lexon/contracts';
 import type { UIMessageChunk } from 'ai';
@@ -21,6 +23,7 @@ export type ChatDataParts = {
   readonly 'workflow-applied': ChatWorkflowAppliedData;
   readonly 'web-search': WebSearchActivityData;
   readonly 'web-read': WebReadActivityData;
+  readonly subagent: SubagentStreamData | SubagentMessageActivityData;
 };
 import { safeChatError } from './chat-errors';
 
@@ -91,7 +94,8 @@ type StreamState = {
           | 'data-search-activity'
           | 'data-workflow-applied'
           | 'data-web-search'
-          | 'data-web-read';
+          | 'data-web-read'
+          | 'data-subagent';
         readonly complete: boolean;
       }
     >;
@@ -109,7 +113,8 @@ type StreamState = {
         | 'data-search-activity'
         | 'data-workflow-applied'
         | 'data-web-search'
-        | 'data-web-read';
+        | 'data-web-read'
+        | 'data-subagent';
       nextChunk: number;
     };
   };
@@ -469,7 +474,9 @@ function chunksFromFrame(
         frame.partType === 'data-search-activity' ||
         frame.partType === 'data-workflow-applied' ||
         frame.partType === 'data-web-search' ||
-        frame.partType === 'data-web-read'
+        frame.partType === 'data-web-read' ||
+        frame.partType === 'data-subagent' ||
+        frame.partType === 'data-subagent'
       ) {
         chunks.push({
           type: frame.partType,
@@ -811,6 +818,7 @@ function chunksFromFrame(
     case 'data-search-activity':
     case 'data-web-search':
     case 'data-web-read':
+    case 'data-subagent':
       return [
         {
           type: item.type,

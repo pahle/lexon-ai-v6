@@ -13,6 +13,11 @@ export interface SdkModelScript {
     readonly input: JsonValue;
     readonly toolCallId?: string;
   };
+  readonly toolCalls?: ReadonlyArray<{
+    readonly toolName: string;
+    readonly input: JsonValue;
+    readonly toolCallId?: string;
+  }>;
   readonly outcome?: ModelOutcome;
 }
 
@@ -59,14 +64,17 @@ async function* sdkEvents(
   afterResponse: (input: ModelInput) => Promise<void>,
 ): AsyncGenerator<ModelEvent> {
   const text = script.text ?? '';
-  const streamChunks = script.toolCall
+  const toolCalls =
+    script.toolCalls ?? (script.toolCall ? [script.toolCall] : undefined);
+  const streamChunks = toolCalls?.length
     ? [
-        {
+        ...toolCalls.map((toolCall, index) => ({
           type: 'tool-call' as const,
-          toolCallId: script.toolCall.toolCallId ?? 'evaluation-tool-call',
-          toolName: script.toolCall.toolName,
-          input: JSON.stringify(script.toolCall.input),
-        },
+          toolCallId:
+            toolCall.toolCallId ?? `evaluation-tool-call-${index + 1}`,
+          toolName: toolCall.toolName,
+          input: JSON.stringify(toolCall.input),
+        })),
         {
           type: 'finish' as const,
           finishReason: { unified: 'tool-calls' as const, raw: undefined },
@@ -149,7 +157,7 @@ async function* sdkEvents(
   };
   if (script.dropOutcome) return;
   const sdkOutcome: ModelOutcome = {
-    finishReason: script.toolCall ? 'tool_calls' : 'stop',
+    finishReason: toolCalls?.length ? 'tool_calls' : 'stop',
     attemptOutcome: 'succeeded',
     retryable: false,
     generationId: `eval-${input.runId ?? 'stateless'}`,

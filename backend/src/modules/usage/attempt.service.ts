@@ -24,6 +24,10 @@ export interface AttemptLimits {
   readonly maxAttemptsPerStep: number;
   readonly tokenBudget: number;
   readonly maxOutputTokens: number;
+  /** Normal generations stay outside this final-generation margin; the one
+   * final partial generation sets useFinalOutputReserve to spend it. */
+  readonly finalOutputReserveTokens?: number;
+  readonly useFinalOutputReserve?: boolean;
 }
 
 export interface AttemptReserveInput {
@@ -73,7 +77,12 @@ export class AttemptService {
       limits.tokenBudget < 1 ||
       !Number.isSafeInteger(limits.maxOutputTokens) ||
       limits.maxOutputTokens < 1 ||
-      modelInput.maxOutputTokens !== limits.maxOutputTokens
+      modelInput.maxOutputTokens !== limits.maxOutputTokens ||
+      (limits.finalOutputReserveTokens !== undefined &&
+        (!Number.isSafeInteger(limits.finalOutputReserveTokens) ||
+          limits.finalOutputReserveTokens < 1)) ||
+      (limits.useFinalOutputReserve === true &&
+        limits.finalOutputReserveTokens === undefined)
     )
       throw new UsagePolicyError('AI_INTERNAL', 'Invalid trusted usage limits');
 
@@ -85,7 +94,9 @@ export class AttemptService {
     const tokenBudget = run.inputBudgetTokens + run.outputBudgetTokens;
     if (
       !Number.isSafeInteger(tokenBudget) ||
-      tokenBudget !== limits.tokenBudget
+      tokenBudget !== limits.tokenBudget ||
+      (limits.finalOutputReserveTokens !== undefined &&
+        limits.finalOutputReserveTokens >= tokenBudget)
     )
       throw new UsagePolicyError('AI_INTERNAL', 'AI token budget mismatch');
 
@@ -123,7 +134,13 @@ export class AttemptService {
       reserveInputTokens,
       reserveOutputTokens,
     );
-    const remaining = remainingBudgetTokens(tokenBudget, existing);
+    const normalReserve = limits.useFinalOutputReserve
+      ? 0
+      : (limits.finalOutputReserveTokens ?? 0);
+    const remaining = remainingBudgetTokens(
+      tokenBudget - normalReserve,
+      existing,
+    );
     if (remaining < reserveTotal)
       throw new UsagePolicyError('AI_BUDGET_EXCEEDED', 'AI budget exceeded');
 

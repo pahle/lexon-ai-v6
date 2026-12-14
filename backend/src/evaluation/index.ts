@@ -39,6 +39,7 @@ export type {
   EvaluationScoreReport,
   EvaluationStartInput,
   EvaluationServices,
+  EvaluationSubagentScenario,
 } from './evaluation-contracts.js';
 export {
   measureDocumentRetrievalQualityBenchmark,
@@ -100,6 +101,11 @@ export async function createEvaluationContext(
   if ((options?.workflowScenarios?.length ?? 0) > 1) {
     throw new Error(
       'Workflow evaluations accept at most one workflow evaluation scenario per context',
+    );
+  }
+  if ((options?.subagentScenarios?.length ?? 0) > 1) {
+    throw new Error(
+      'Subagent evaluations accept at most one subagent evaluation scenario per context',
     );
   }
   if ((options?.webresearchScenarios?.length ?? 0) > 1) {
@@ -168,6 +174,7 @@ const scoreCountKeys = new Set([
   'effects',
   'unknownAttempts',
   'modelRequests',
+  'childModelRequests',
   'replays',
   'contextFixtures',
   'unknownReservationInvariant',
@@ -185,10 +192,13 @@ const scoreCountKeys = new Set([
   'rejectedOperations',
   'expiredOperations',
   'decisionAudits',
+  'delegations',
+  'childRuns',
 ]);
 const memoryScenarioIdPattern = /^memory-[a-z0-9][a-z0-9-]{0,60}$/;
 const workflowScenarioIdPattern = /^workflow-[a-z0-9][a-z0-9-]{0,60}$/;
 const webresearchScenarioIdPattern = /^webresearch-[a-z0-9][a-z0-9-]{0,60}$/;
+const subagentScenarioIdPattern = /^subagent-[a-z0-9][a-z0-9-]{0,60}$/;
 const safeCodes = new Set([
   'AI_RUN_NOT_FOUND',
   'AI_CANCELLED',
@@ -221,7 +231,8 @@ function safeScoreReport(
       scenarioIds.has(report.scenarioId) ||
       memoryScenarioIdPattern.test(report.scenarioId) ||
       workflowScenarioIdPattern.test(report.scenarioId) ||
-      webresearchScenarioIdPattern.test(report.scenarioId)
+      webresearchScenarioIdPattern.test(report.scenarioId) ||
+      subagentScenarioIdPattern.test(report.scenarioId)
         ? report.scenarioId
         : 'unknown',
     score:
@@ -242,7 +253,8 @@ function safeScoreReport(
           caseId === 'chat-answer-language' ||
           memoryScenarioIdPattern.test(caseId) ||
           workflowScenarioIdPattern.test(caseId) ||
-          webresearchScenarioIdPattern.test(caseId),
+          webresearchScenarioIdPattern.test(caseId) ||
+          subagentScenarioIdPattern.test(caseId),
       )
       .map(({ caseId, score }) => ({ caseId, score })),
   };

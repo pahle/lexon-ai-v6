@@ -345,6 +345,7 @@ export class AiStepRepository {
                  AND o.kind='approval') OR
                (arm.ev_type='question-required' AND o.status='awaiting_approval'
                  AND o.kind='question') OR
+               (arm.ev_type='data-subagent') OR
                (arm.ev_type='tool-input-available') OR
                (arm.ev_type='tool-output-available' AND
                  o.status IN ('succeeded','failed','outcome_unknown','answered')) OR

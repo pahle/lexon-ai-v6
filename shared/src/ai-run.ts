@@ -175,6 +175,81 @@ export const WebReadActivityDataSchema = z.strictObject({
 });
 export type WebReadActivityData = z.infer<typeof WebReadActivityDataSchema>;
 
+// F12 §10: high-frequency subagent frames carry only bounded status metadata
+// and allowlisted user-safe activity labels. Task text, returned briefs,
+// retrieval content, tool arguments/results, and document/page content are
+// deliberately absent from the live frame shape.
+export const SubagentActivityLabelSchema = z.enum([
+  'Starting',
+  'Searching documents…',
+  'Reading documents…',
+  'Searching the web…',
+  'Reading a page…',
+  'Writing brief…',
+  'Completed',
+  'Stopped at its limit',
+  "Couldn't finish",
+  'Stopped',
+]);
+export const SubagentStreamDataSchema = z.strictObject({
+  v: z.literal(1),
+  delegationId: z.uuid(),
+  operationId: z.uuid(),
+  childRunId: z.uuid().optional(),
+  parentRunId: z.uuid(),
+  title: z.string().min(1).max(80),
+  effort: z.enum(['quick', 'standard', 'deep']),
+  model: z.string().max(160).optional(),
+  status: z.enum([
+    'queued',
+    'running',
+    'completed',
+    'incomplete',
+    'failed',
+    'cancelled',
+    'refused',
+  ]),
+  activity: SubagentActivityLabelSchema.nullable(),
+  stepCount: z.number().int().nonnegative().safe(),
+  startedAt: z.iso.datetime().optional(),
+  completedAt: z.iso.datetime().optional(),
+  outcomeSummary: z.string().max(500).nullable().optional(),
+});
+export type SubagentStreamData = z.infer<typeof SubagentStreamDataSchema>;
+
+/** Canonical persisted delegation projection attached to an assistant
+ * message. Unlike high-frequency live frames this may carry the validated
+ * task and bounded returned brief for expansion after reload. */
+export const SubagentMessageActivityDataSchema = z.strictObject({
+  v: z.literal(1),
+  delegationId: z.uuid(),
+  operationId: z.uuid(),
+  childRunId: z.uuid().nullable(),
+  parentRunId: z.uuid(),
+  title: z.string().min(1).max(80),
+  effort: z.enum(['quick', 'standard', 'deep']),
+  model: z.string().max(160).nullable(),
+  status: z.enum([
+    'queued',
+    'running',
+    'completed',
+    'incomplete',
+    'failed',
+    'cancelled',
+    'refused',
+  ]),
+  activity: SubagentActivityLabelSchema.nullable(),
+  stepCount: z.number().int().nonnegative().safe(),
+  durationMs: z.number().int().nonnegative().safe().nullable(),
+  outcomeSummary: z.string().max(500).nullable(),
+  task: z.string().max(4000),
+  brief: z.string().max(12_000),
+  documentIds: z.array(z.uuid()).max(32).nullable(),
+});
+export type SubagentMessageActivityData = z.infer<
+  typeof SubagentMessageActivityDataSchema
+>;
+
 const sequence = z.number().int().positive();
 const version = z.number().int().positive();
 const tenantContext = z.strictObject({ orgId: z.uuid(), userId: z.uuid() });
@@ -355,6 +430,12 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-workflow-applied'),
     id: sdkPartId,
     data: ChatWorkflowAppliedDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-subagent'),
+    id: sdkPartId,
+    data: SubagentStreamDataSchema,
   }),
 ]);
 const runStreamEventV2Schema = z.discriminatedUnion('type', [
