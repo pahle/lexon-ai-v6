@@ -61,6 +61,8 @@ export interface LexonChatTransportOptions {
   readonly getDocumentVersionIds?: () => readonly string[] | undefined;
   /** The workflow attached in the composer, if any; sent with the next message. */
   readonly getWorkflowId?: () => string | undefined;
+  /** Explicit skills attached in the composer; sent with the next message. */
+  readonly getSkillKeys?: () => readonly string[] | undefined;
   readonly initialRunId?: string;
   readonly fetch?: typeof fetch;
   readonly onRunId?: (runId: string | undefined) => void;
@@ -298,6 +300,9 @@ export class LexonChatTransport implements ChatTransport<ChatUIMessage> {
                       : {}),
                     ...(this.options.getWorkflowId?.() !== undefined
                       ? { workflowId: this.options.getWorkflowId()! }
+                      : {}),
+                    ...(this.options.getSkillKeys?.() !== undefined
+                      ? { skillKeys: [...this.options.getSkillKeys()!] }
                       : {}),
                   },
                   request.abortSignal,

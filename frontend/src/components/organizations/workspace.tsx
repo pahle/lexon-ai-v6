@@ -39,6 +39,9 @@ export function Workspace() {
         {...(searchParams.get('workflowId')
           ? { bootWorkflowId: searchParams.get('workflowId')! }
           : {})}
+        {...(searchParams.get('skillKey')
+          ? { bootSkillKey: searchParams.get('skillKey')! }
+          : {})}
       />
     </div>
   );

@@ -168,6 +168,7 @@ export interface ChatRuntimeProps {
   readonly effort?: 'high' | 'max';
   readonly documentVersionIds?: readonly string[];
   readonly workflowId?: string;
+  readonly skillKeys?: readonly string[];
   readonly children: ReactNode;
   readonly onTreeRefresh?: (
     signal: AbortSignal,
@@ -278,6 +279,7 @@ function ChatRuntimeSession({
   effort = 'high',
   documentVersionIds,
   workflowId,
+  skillKeys,
   children,
   onTreeRefresh,
   treeEtag,
@@ -288,10 +290,12 @@ function ChatRuntimeSession({
 }: ChatRuntimeProps) {
   const documentVersionIdsRef = useRef(documentVersionIds);
   const workflowIdRef = useRef(workflowId);
+  const skillKeysRef = useRef(skillKeys);
   useEffect(() => {
     documentVersionIdsRef.current = documentVersionIds;
     workflowIdRef.current = workflowId;
-  }, [documentVersionIds, workflowId]);
+    skillKeysRef.current = skillKeys;
+  }, [documentVersionIds, workflowId, skillKeys]);
   const [runId, setRunId] = useState<string | undefined>(
     () => findActiveRun(tree)?.runId,
   );
@@ -399,6 +403,7 @@ function ChatRuntimeSession({
         effort,
         getDocumentVersionIds: () => documentVersionIdsRef.current,
         getWorkflowId: () => workflowIdRef.current,
+        getSkillKeys: () => skillKeysRef.current,
         onStreamState: (state) => {
           streamReconnectingRef.current = state === 'reconnecting';
           onStreamStateRef.current?.(state);
@@ -1274,6 +1279,18 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
           (activity) =>
             ({
               type: 'query' in activity ? 'data-web-search' : 'data-web-read',
+              id: activity.operationId,
+              data: activity,
+            }) as ChatUIMessage['parts'][number],
+        ),
+        // F21: skill rows hydrate from the same metadata the stream persisted;
+        // the union discriminates by the reference path and never carries body
+        // or reference content into the transcript surface.
+        ...(message.skillActivity ?? []).map(
+          (activity) =>
+            ({
+              type:
+                'path' in activity ? 'data-skill-reference' : 'data-skill-load',
               id: activity.operationId,
               data: activity,
             }) as ChatUIMessage['parts'][number],

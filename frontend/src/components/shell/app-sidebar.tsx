@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Ellipsis,
   Library,
+  Sparkles,
   Workflow,
   MessageCircle,
   Shield,
@@ -437,6 +438,26 @@ export function AppSidebar() {
                 >
                   <Workflow aria-hidden="true" />
                   <span>Workflows</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Skills"
+                  isActive={pathname.startsWith('/skills')}
+                  onClick={() => {
+                    if (isMobile) setOpenMobile(false);
+                  }}
+                  render={
+                    <Link
+                      href="/skills"
+                      onNavigate={() => {
+                        if (pathname !== '/skills') requestNavigationFocus();
+                      }}
+                    />
+                  }
+                >
+                  <Sparkles aria-hidden="true" />
+                  <span>Skills</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {chatScope ? (
