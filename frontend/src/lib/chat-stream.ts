@@ -815,6 +815,7 @@ function chunksFromFrame(
     }
     case 'data-citation':
     case 'data-search-activity':
+    case 'data-workflow-applied':
     case 'data-web-search':
     case 'data-web-read':
     case 'data-subagent':
