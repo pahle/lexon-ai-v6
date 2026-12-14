@@ -12,6 +12,7 @@ import {
   createWebResearchTools,
   webresearchDeps,
 } from '../webresearch/index.js';
+import { createSkillsTools } from '../skills/skills-tools.js';
 import {
   DEFAULT_MAX_ATTEMPTS_PER_STEP,
   DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION,
@@ -27,6 +28,7 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
       ...CHAT_TOOLS,
       ...WORKFLOW_TOOLS,
       ...createWebResearchTools(webresearchDeps()),
+      ...createSkillsTools({}),
     ],
   });
 

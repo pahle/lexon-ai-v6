@@ -94,7 +94,13 @@ export function validatorSql(
       WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS web_activity_count,
    COALESCE((SELECT max(mwa.created_at)::text FROM app.message_web_activity mwa
       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
-      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS web_activity_max_created_at
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS web_activity_max_created_at,
+   (SELECT count(*)::text FROM app.message_skill_activity msa
+      JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS skill_activity_count,
+   COALESCE((SELECT max(msa.created_at)::text FROM app.message_skill_activity msa
+      JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS skill_activity_max_created_at
  FROM app.chats c
  WHERE ${scope.where('c', '$1', '$2')} AND c.id=$3`;
 }
@@ -128,6 +134,8 @@ interface ValidatorRow {
   search_activity_max_created_at: string;
   web_activity_count: string;
   web_activity_max_created_at: string;
+  skill_activity_count: string;
+  skill_activity_max_created_at: string;
 }
 
 /**
@@ -201,6 +209,10 @@ export const VALIDATOR_INPUTS: Record<string, readonly string[]> = {
     'message_web_activity.count',
     'message_web_activity.max_created_at',
   ],
+  skill_activity: [
+    'message_skill_activity.count',
+    'message_skill_activity.max_created_at',
+  ],
   created_at: [
     'chat_messages.count',
     'chat_messages.max_created_at',
@@ -267,6 +279,8 @@ export async function readTreeValidator(
     `message_search_activity.max_created_at=${row.search_activity_max_created_at}`,
     `message_web_activity.count=${row.web_activity_count}`,
     `message_web_activity.max_created_at=${row.web_activity_max_created_at}`,
+    `message_skill_activity.count=${row.skill_activity_count}`,
+    `message_skill_activity.max_created_at=${row.skill_activity_max_created_at}`,
   ].join('|');
   const digest = createHash('sha256').update(tuple, 'utf8').digest('base64url');
   return `W/"v1.${digest}"`;

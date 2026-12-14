@@ -16,9 +16,9 @@ import {
 
 describe('composeChatInstructionsText', () => {
   it('composes the web-capable variant byte-identical to the frozen v7 text', () => {
-    expect(composeChatInstructionsText({ webResearch: true })).toBe(
-      CHAT_INSTRUCTIONS.text,
-    );
+    expect(
+      composeChatInstructionsText({ webResearch: true, skills: true }),
+    ).toBe(CHAT_INSTRUCTIONS.text);
   });
 
   it('drops the entire web section in the capability-less variant', () => {
@@ -54,6 +54,7 @@ describe('composeChatInstructionsText', () => {
   it('shrinks the capability-less variant by the web section byte cost', () => {
     const full = composeChatInstructionsText({ webResearch: true });
     const lean = composeChatInstructionsText({ webResearch: false });
+    // skills default off in both — the delta isolates the web section alone
     const delta =
       Buffer.byteLength(full, 'utf8') - Buffer.byteLength(lean, 'utf8');
     // the web section measures exactly 1,838 bytes of instruction text plus
@@ -77,10 +78,11 @@ describe('composeInstructionsForCapabilities', () => {
     text: CHAT_INSTRUCTIONS.text,
   };
 
-  it('keeps the full text when webresearch.read is effective', () => {
+  it('keeps the full text when webresearch.read and skills.read are effective', () => {
     const composed = composeInstructionsForCapabilities(base, [
       'chat.ask',
       'webresearch.read',
+      'skills.read',
     ]);
     expect(composed?.text).toBe(CHAT_INSTRUCTIONS.text);
     expect(composed?.version).toBe('chat.instructions.v7');
@@ -89,6 +91,7 @@ describe('composeInstructionsForCapabilities', () => {
   it('strips the web section when webresearch.read is not effective', () => {
     const composed = composeInstructionsForCapabilities(base, ['chat.ask']);
     expect(composed?.text).not.toContain('web_search');
+    expect(composed?.text).not.toContain('load_skill');
     expect(composed?.text).toContain('Memory:');
     expect(composed?.version).toBe('chat.instructions.v7');
   });

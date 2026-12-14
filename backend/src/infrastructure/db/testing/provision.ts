@@ -1444,9 +1444,30 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertMessageSkillActivity0130ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.message_skill_activity');
+    await removeMigrationRow(client, '0130_message_skill_activity');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertSkillAudit0129ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // 0130 is newer — the skill activity receipts unwind first so replay
+  // re-applies the audit admission and the activity table in journal order.
+  await revertMessageSkillActivity0130ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

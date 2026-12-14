@@ -232,9 +232,41 @@ export const ReadWebpageToolInputSchema = z.strictObject({
 });
 export type ReadWebpageToolInput = z.infer<typeof ReadWebpageToolInputSchema>;
 
+// F21 skills tool inputs (spec S5). `name` resolves by exact skill name across
+// built-in and accessible custom skills; `path` is the strict single-level
+// reference path validated identically to the REST surface (S3/S6).
+export const LoadSkillToolInputSchema = z.strictObject({
+  name: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe(
+      'The exact skill name (lowercase-hyphenated) as listed in the skills catalog — built-in or custom.',
+    ),
+});
+export type LoadSkillToolInput = z.infer<typeof LoadSkillToolInputSchema>;
+
+export const ReadSkillReferenceToolInputSchema = z.strictObject({
+  name: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe('The exact skill name that owns the reference file.'),
+  path: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe(
+      'The reference path exactly as listed by load_skill, e.g. references/statutory-citations.md — single level, never a traversal.',
+    ),
+});
+export type ReadSkillReferenceToolInput = z.infer<
+  typeof ReadSkillReferenceToolInputSchema
+>;
+
 // Feature-gated capability registry (spec S5): capabilities listed here are
 // granted only when the FeatureAvailability provider says the feature is
 // available for the acting user. Frozen — extending requires a contract
 // change, not engine branching.
 export const FEATURE_GATED_CAPABILITIES: Readonly<Record<string, true>> =
-  Object.freeze({ 'webresearch.read': true });
+  Object.freeze({ 'webresearch.read': true, 'skills.read': true });

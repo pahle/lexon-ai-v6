@@ -855,6 +855,13 @@
       "when": 1793808000129,
       "tag": "0129_skill_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1793808000130,
+      "tag": "0130_message_skill_activity",
+      "breakpoints": true
     }
   ]
 }
