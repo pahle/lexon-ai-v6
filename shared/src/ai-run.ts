@@ -175,6 +175,48 @@ export const WebReadActivityDataSchema = z.strictObject({
 });
 export type WebReadActivityData = z.infer<typeof WebReadActivityDataSchema>;
 
+// F12 §10: high-frequency subagent frames carry only bounded status metadata
+// and allowlisted user-safe activity labels. Task text, returned briefs,
+// retrieval content, tool arguments/results, and document/page content are
+// deliberately absent from the live frame shape.
+export const SubagentActivityLabelSchema = z.enum([
+  'Starting',
+  'Searching documents…',
+  'Reading documents…',
+  'Searching the web…',
+  'Reading a page…',
+  'Writing brief…',
+  'Completed',
+  'Stopped at its limit',
+  "Couldn't finish",
+  'Stopped',
+]);
+export const SubagentStreamDataSchema = z.strictObject({
+  v: z.literal(1),
+  delegationId: z.uuid(),
+  operationId: z.uuid(),
+  childRunId: z.uuid().optional(),
+  parentRunId: z.uuid(),
+  title: z.string().min(1).max(80),
+  effort: z.enum(['quick', 'standard', 'deep']),
+  model: z.string().max(160).optional(),
+  status: z.enum([
+    'queued',
+    'running',
+    'completed',
+    'incomplete',
+    'failed',
+    'cancelled',
+    'refused',
+  ]),
+  activity: SubagentActivityLabelSchema.nullable(),
+  stepCount: z.number().int().nonnegative().safe(),
+  startedAt: z.iso.datetime().optional(),
+  completedAt: z.iso.datetime().optional(),
+  outcomeSummary: z.string().max(500).nullable().optional(),
+});
+export type SubagentStreamData = z.infer<typeof SubagentStreamDataSchema>;
+
 const sequence = z.number().int().positive();
 const version = z.number().int().positive();
 const tenantContext = z.strictObject({ orgId: z.uuid(), userId: z.uuid() });
@@ -355,6 +397,12 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-workflow-applied'),
     id: sdkPartId,
     data: ChatWorkflowAppliedDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-subagent'),
+    id: sdkPartId,
+    data: SubagentStreamDataSchema,
   }),
 ]);
 const runStreamEventV2Schema = z.discriminatedUnion('type', [
