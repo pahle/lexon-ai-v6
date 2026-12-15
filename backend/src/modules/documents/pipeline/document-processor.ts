@@ -15,6 +15,7 @@ import type {
   OrganizationKeyProvider,
   StoragePort,
 } from '../../../infrastructure/storage/index.js';
+import { OBJECT_MAGIC } from '../../../infrastructure/storage/object-format.js';
 import { ClamdUnavailableError, type ClamdScanPort } from './clamd-client.js';
 import { AuditService } from '../../audit/index.js';
 import { scanAndVerify } from './scan-stage.js';
@@ -68,6 +69,16 @@ export interface DocumentProcessorDeps {
   ocrPageCap?: number;
   metrics?: DocumentMetrics;
 }
+
+type QuarantineAccess =
+  | { readonly encrypted: false }
+  | {
+      readonly encrypted: true;
+      readonly orgId: string;
+      readonly objectId: string;
+      readonly dekId: string;
+      readonly dek: Uint8Array;
+    };
 
 /** The scan/validate/activate pipeline driver (spec §7). Runs as a
  * cleanup-work job: every durable mutation goes through the service-lane
@@ -190,6 +201,7 @@ export class DocumentProcessor {
     let convertedValidationRequired = phase === 3;
 
     let quarantineKey: string | null = null;
+    let quarantineAccess: QuarantineAccess = { encrypted: false };
     if (phase <= 1) {
       const keyResult = await this.deps.database.withTenant({ orgId }, (tx) =>
         this.#queryJson(
@@ -209,6 +221,11 @@ export class DocumentProcessor {
         return 'complete';
       }
       quarantineKey = keyResult.quarantineKey;
+      quarantineAccess = await this.#quarantineAccess(
+        quarantineKey,
+        orgId,
+        versionId,
+      );
     }
 
     if (phase === 0) {
@@ -216,7 +233,7 @@ export class DocumentProcessor {
       // cleared; a blocked object is never opened again.
       await this.#advance(orgId, versionId, token, 'scanning');
       const scanned = await scanAndVerify({
-        stream: await this.#openQuarantine(quarantineKey!),
+        stream: await this.#openQuarantine(quarantineKey!, quarantineAccess),
         scanPort: this.deps.scanPort,
         expectedSha256Hex: claim.sha256,
         expectedSizeBytes: claim.sizeBytes,
@@ -253,6 +270,7 @@ export class DocumentProcessor {
         source: this.#quarantineValidationSource(
           quarantineKey!,
           claim.sizeBytes,
+          quarantineAccess,
         ),
         imageLimits: this.deps.imageLimits ?? DEFAULT_IMAGE_VALIDATION_LIMITS,
       });
@@ -279,7 +297,10 @@ export class DocumentProcessor {
               metadata: { dekId: dek.dekId },
             });
           }
-          const stream = await this.#openQuarantine(quarantineKey!);
+          const stream = await this.#openQuarantine(
+            quarantineKey!,
+            quarantineAccess,
+          );
           const activation = await activateDocument({
             encrypted: this.deps.encrypted,
             storage: this.deps.storage,
@@ -747,7 +768,34 @@ export class DocumentProcessor {
   #quarantineValidationSource(
     key: string,
     sizeBytes: number,
+    access: QuarantineAccess,
   ): ValidationByteSource {
+    if (access.encrypted)
+      return {
+        sizeBytes,
+        read: async (start, endInclusive) => {
+          if (start >= sizeBytes) return new Uint8Array();
+          return this.deps.encrypted.readActive({
+            key,
+            orgId: access.orgId,
+            objectId: access.objectId,
+            dekId: access.dekId,
+            dek: access.dek,
+            range: {
+              start,
+              endInclusive: Math.min(endInclusive, sizeBytes - 1),
+            },
+          });
+        },
+        readAll: () =>
+          this.deps.encrypted.readActive({
+            key,
+            orgId: access.orgId,
+            objectId: access.objectId,
+            dekId: access.dekId,
+            dek: access.dek,
+          }),
+      };
     return {
       sizeBytes,
       read: async (start, endInclusive) => {
@@ -759,6 +807,29 @@ export class DocumentProcessor {
       },
       readAll: () => this.deps.storage.get(key),
     };
+  }
+
+  async #quarantineAccess(
+    key: string,
+    orgId: string,
+    versionId: string,
+  ): Promise<QuarantineAccess> {
+    const prefix = await this.deps.storage.get(key, {
+      start: 0,
+      endInclusive: OBJECT_MAGIC.length - 1,
+    });
+    if (Buffer.from(prefix).toString('latin1') !== OBJECT_MAGIC)
+      return { encrypted: false };
+    return this.deps.database.withTenant({ orgId }, async (tx) => {
+      const dek = await this.deps.keys.getOrCreateDek(tx, orgId);
+      return {
+        encrypted: true,
+        orgId,
+        objectId: versionId,
+        dekId: dek.dekId,
+        dek: dek.dek,
+      };
+    });
   }
 
   async #readActiveObject(input: {
@@ -778,8 +849,21 @@ export class DocumentProcessor {
     });
   }
 
-  async #openQuarantine(key: string): Promise<import('node:stream').Readable> {
+  async #openQuarantine(
+    key: string,
+    access: QuarantineAccess,
+  ): Promise<import('node:stream').Readable> {
     const { Readable } = await import('node:stream');
+    if (access.encrypted) {
+      const opened = await this.deps.encrypted.openActive({
+        key,
+        orgId: access.orgId,
+        objectId: access.objectId,
+        dekId: access.dekId,
+        dek: access.dek,
+      });
+      return opened.stream as import('node:stream').Readable;
+    }
     const bytes = await this.deps.storage.get(key);
     return Readable.from([bytes]);
   }

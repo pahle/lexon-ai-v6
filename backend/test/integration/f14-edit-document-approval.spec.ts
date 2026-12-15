@@ -14,6 +14,7 @@ import {
   editDocumentTool,
 } from '../../src/modules/chat/edit-document-tool.js';
 import { makeEditorFixtureDocx } from '../helpers/f14-docx-fixture.js';
+import { DocumentProcessor } from '../../src/modules/documents/pipeline/document-processor.js';
 
 const docxMedia =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -266,6 +267,47 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     ]);
     expect(rows.audit.metadata).not.toContain('within 7 days');
     expect(rows.audit.metadata).not.toContain('within 30 days');
+
+    const processor = new DocumentProcessor({
+      database: fixture.database,
+      storage,
+      encrypted,
+      scanPort: {
+        probe: async () => 'up' as const,
+        scan: async (stream) => {
+          for await (const chunk of stream) void chunk;
+          return 'clean' as const;
+        },
+      },
+      keys,
+    });
+    const processed = await processor.execute({
+      outboxId: randomUUID(),
+      type: 'document.process.v1',
+      ctx: { orgId, userId },
+      payload: { documentVersionId: resultVersionId },
+    });
+    expect(processed).toBe('complete');
+    const processedRow = await fixture.database.withTenant(
+      { orgId, userId },
+      async (tx) => {
+        const { client } = requireSession(tx);
+        const row = await client.query(
+          `SELECT status,reason_code,object_key,editor_quarantine_object_key
+           FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+          [orgId, resultVersionId],
+        );
+        return row.rows[0];
+      },
+    );
+    expect(processedRow).toMatchObject({
+      status: 'ready',
+      editor_quarantine_object_key: null,
+    });
+    expect(processedRow.object_key).toBeTruthy();
+    expect(
+      await storage.head(rows.version.editor_quarantine_object_key),
+    ).toBeNull();
 
     await expect(
       executeEdit([
