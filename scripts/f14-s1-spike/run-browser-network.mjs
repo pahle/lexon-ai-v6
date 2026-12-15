@@ -89,6 +89,7 @@ try {
   const failures = [];
   const pageErrors = [];
   let trackedChanges;
+  let reviewActions;
   try {
     const page = await browser.newPage();
     page.on('request', (request) => requests.push(request.url()));
@@ -144,6 +145,67 @@ try {
       trackedChanges.beforeReload,
       'tracked-change identifiers changed across a save/reload cycle',
     );
+
+    const initialReview = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    assert.equal(initialReview.ready, true, 'review hook is not ready');
+    const initialRevisions = initialReview.items.filter(
+      (item) => item.kind === 'revision',
+    );
+    assert.equal(initialRevisions.length, 2, 'review hook revision count');
+    assert.ok(
+      initialRevisions.every((item) => item.readOnly === false),
+      'review hook unexpectedly read-only in edit mode',
+    );
+    const insert = initialRevisions.find(
+      (item) => item.revisionKind === 'insert',
+    );
+    assert.ok(insert, 'review hook lacks the insertion revision');
+    const acceptReturned = await page.evaluate(
+      (key) => window.__f14ReviewApi.acceptKey(key),
+      insert.key,
+    );
+    assert.equal(acceptReturned, true, 'browser review accept was refused');
+    await page.waitForFunction(
+      () => window.__f14ReviewApi.state().items.length === 1,
+      null,
+      { timeout: 5000 },
+    );
+    const afterAccept = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    const remaining = afterAccept.items.find(
+      (item) => item.kind === 'revision',
+    );
+    assert.ok(remaining, 'browser review accept removed both revisions');
+    const rejectReturned = await page.evaluate(
+      (key) => window.__f14ReviewApi.rejectKey(key),
+      remaining.key,
+    );
+    assert.equal(rejectReturned, true, 'browser review reject was refused');
+    await page.waitForFunction(
+      () => window.__f14ReviewApi.state().items.length === 0,
+      null,
+      { timeout: 5000 },
+    );
+    const afterReject = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    const savedBytes = await page.evaluate(async () => {
+      const saved = await window.__f14Editor.save();
+      return saved.byteLength;
+    });
+    assert.ok(savedBytes > 0, 'browser review decision save failed');
+    reviewActions = {
+      ready: initialReview.ready,
+      initialRevisionCount: initialRevisions.length,
+      acceptReturned,
+      afterAcceptCount: afterAccept.items.length,
+      rejectReturned,
+      afterRejectCount: afterReject.items.length,
+      savedBytes,
+    };
     await page.waitForTimeout(1500);
   } finally {
     await browser.close();
@@ -165,7 +227,14 @@ try {
   assert.deepEqual(pageErrors, []);
   console.log(
     JSON.stringify(
-      { requests, outbound, failures, pageErrors, trackedChanges },
+      {
+        requests,
+        outbound,
+        failures,
+        pageErrors,
+        trackedChanges,
+        reviewActions,
+      },
       null,
       2,
     ),

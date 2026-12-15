@@ -89,6 +89,10 @@ off the parent event loop without a new runtime or dependency.
   revision addresses and ranges. Their keys recur on this unchanged fixture, but
   EigenPal scopes review-decision keys to the open document, so that recurrence
   is compatibility evidence rather than permission to persist keys.
+- Browser review actions: \`useReview\` in edit mode listed
+  ${browser.reviewActions.initialRevisionCount} revisions, accepted the insertion with a live boolean
+  result and exactly one revision remaining, rejected the remaining deletion with
+  zero revisions remaining, and saved ${browser.reviewActions.savedBytes} valid DOCX bytes.
 - Headless review decisions: \`core/automation\` listed
   ${node.automationDecision.listed} revisions, read type/author/date/range plus stable
   \`w14:paraId\` endpoint identities, extracted matching public

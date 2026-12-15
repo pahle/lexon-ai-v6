@@ -45,6 +45,10 @@ off the parent event loop without a new runtime or dependency.
   revision addresses and ranges. Their keys recur on this unchanged fixture, but
   EigenPal scopes review-decision keys to the open document, so that recurrence
   is compatibility evidence rather than permission to persist keys.
+- Browser review actions: `useReview` in edit mode listed
+  2 revisions, accepted the insertion with a live boolean
+  result and exactly one revision remaining, rejected the remaining deletion with
+  zero revisions remaining, and saved 2912 valid DOCX bytes.
 - Headless review decisions: `core/automation` listed
   2 revisions, read type/author/date/range plus stable
   `w14:paraId` endpoint identities, extracted matching public
@@ -64,9 +68,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 171.53 ms inside
+  direct server API completed in 170.34 ms inside
   the calling process; worker-thread execution completed in
-  290.89 ms including thread startup and
+  287.89 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

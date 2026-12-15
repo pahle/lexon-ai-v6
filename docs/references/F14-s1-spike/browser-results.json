@@ -1,11 +1,11 @@
 {
   "requests": [
-    "http://127.0.0.1:52260/index.html",
-    "http://127.0.0.1:52260/assets/index-kRUNM8up.js",
-    "http://127.0.0.1:52260/assets/rolldown-runtime-pP25SEvz.js",
-    "http://127.0.0.1:52260/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
-    "http://127.0.0.1:52260/assets/chunk-RIYSCEFQ-DycTXnQk.js",
-    "http://127.0.0.1:52260/assets/preload-helper-BLdHbfdN.js"
+    "http://127.0.0.1:55639/index.html",
+    "http://127.0.0.1:55639/assets/index-COagB6Fe.js",
+    "http://127.0.0.1:55639/assets/rolldown-runtime-pP25SEvz.js",
+    "http://127.0.0.1:55639/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
+    "http://127.0.0.1:55639/assets/chunk-RIYSCEFQ-DycTXnQk.js",
+    "http://127.0.0.1:55639/assets/preload-helper-BLdHbfdN.js"
   ],
   "outbound": [],
   "failures": [],
@@ -13,16 +13,16 @@
   "trackedChanges": {
     "beforeReload": [
       {
-        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.1",
-        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.1",
+        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.1",
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.1",
         "kind": "revision",
         "revisionKind": "delete",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T05:04:11Z",
+        "date": "2026-12-15T06:34:03Z",
         "address": {
           "id": "0",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T05:04:11Z"
+          "date": "2026-12-15T06:34:03Z"
         },
         "ranges": [
           {
@@ -35,16 +35,16 @@
         ]
       },
       {
-        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.2",
-        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.2",
+        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.2",
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.2",
         "kind": "revision",
         "revisionKind": "insert",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T05:04:11Z",
+        "date": "2026-12-15T06:34:03Z",
         "address": {
           "id": "1",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T05:04:11Z"
+          "date": "2026-12-15T06:34:03Z"
         },
         "ranges": [
           {
@@ -59,16 +59,16 @@
     ],
     "afterReload": [
       {
-        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.1",
-        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.1",
+        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.1",
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.1",
         "kind": "revision",
         "revisionKind": "delete",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T05:04:11Z",
+        "date": "2026-12-15T06:34:03Z",
         "address": {
           "id": "0",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T05:04:11Z"
+          "date": "2026-12-15T06:34:03Z"
         },
         "ranges": [
           {
@@ -81,16 +81,16 @@
         ]
       },
       {
-        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.2",
-        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T05:04:11Z\u0000site-/word/document.xml#0.0.1.2",
+        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.2",
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T06:34:03Z\u0000site-/word/document.xml#0.0.1.2",
         "kind": "revision",
         "revisionKind": "insert",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T05:04:11Z",
+        "date": "2026-12-15T06:34:03Z",
         "address": {
           "id": "1",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T05:04:11Z"
+          "date": "2026-12-15T06:34:03Z"
         },
         "ranges": [
           {
@@ -103,5 +103,14 @@
         ]
       }
     ]
+  },
+  "reviewActions": {
+    "ready": true,
+    "initialRevisionCount": 2,
+    "acceptReturned": true,
+    "afterAcceptCount": 1,
+    "rejectReturned": true,
+    "afterRejectCount": 0,
+    "savedBytes": 2912
   }
 }

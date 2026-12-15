@@ -187,7 +187,8 @@ users get uniform 404/403 without metadata leakage.
 ### Tracked changes/comments
 
 Browser adapter wraps EigenPal Root/Viewport/Content and Pro review module in
-Lexon chrome. Modes: Viewing, Editing, Suggesting. Markup modes: All markup,
+Lexon chrome. S1 proves the public React `useReview` accept/reject actions mutate
+and save canonical bytes in edit mode. Modes: Viewing, Editing, Suggesting. Markup modes: All markup,
 Simple markup, Proposed, Original. Revision list supports jump by public OOXML
 revision address (using the session-local review key only as the browser
 activation handle), individual accept/reject and accept-all/reject-all.

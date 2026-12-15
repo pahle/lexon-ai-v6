@@ -45,6 +45,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /keys to the open document/u);
   assert.match(report, /canonical identities for every paragraph/u);
   assert.match(report, /rejected both selected handles/u);
+  assert.match(report, /Browser review actions/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
@@ -99,6 +100,13 @@ test('S1 report and machine-readable evidence are committed', () => {
     browser.trackedChanges.afterReload,
     browser.trackedChanges.beforeReload,
   );
+  assert.equal(browser.reviewActions.ready, true);
+  assert.equal(browser.reviewActions.initialRevisionCount, 2);
+  assert.equal(browser.reviewActions.acceptReturned, true);
+  assert.equal(browser.reviewActions.afterAcceptCount, 1);
+  assert.equal(browser.reviewActions.rejectReturned, true);
+  assert.equal(browser.reviewActions.afterRejectCount, 0);
+  assert.ok(browser.reviewActions.savedBytes > 0);
 });
 
 test('S1 reproduction scripts stay in the repository', () => {
