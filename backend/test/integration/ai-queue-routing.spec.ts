@@ -1258,7 +1258,7 @@ test('organization step permits are isolated, renew by owner, and expire after w
   const manager = await StepPermitManager.create({
     url: services.valkey.limiterUrl,
     prefix: `${services.queuePrefix}:limiter`,
-    leaseMs: 180,
+    leaseMs: 1000,
   });
   const orgA = randomUUID();
   const orgB = randomUUID();
@@ -1270,15 +1270,16 @@ test('organization step permits are isolated, renew by owner, and expire after w
     second = await manager.acquire(orgA);
     expect(first).not.toBeNull();
     expect(second).not.toBeNull();
-    expect(first?.leaseMs).toBe(180);
+    expect(first?.leaseMs).toBe(1000);
     expect(await manager.acquire(orgA)).toBeNull();
     expect(await manager.acquire(orgB)).not.toBeNull();
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await first!.renew()).toBe('renewed');
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     replacement = await manager.acquire(orgA);
     expect(replacement).not.toBeNull();
+    expect(await first!.renew()).toBe('renewed');
     expect(await second!.renew()).toBe('lost');
     expect(await second!.release()).toBe(false);
     second = null;

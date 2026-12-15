@@ -26,6 +26,7 @@ type Assistant = {
   operations?: Array<{ toolName?: string; output?: unknown }>;
 };
 type Tree = { messages: Array<{ role: string } & Assistant> };
+type DelegationRow = Pick<Activity, 'childRunId' | 'title' | 'status'>;
 
 async function identity(page: Page, apiUrl: string) {
   const headers = await authenticateApi(page.request, {
@@ -44,7 +45,9 @@ async function sendPrompt(page: Page, publicUrl: string, marker: string) {
   await page.goto(`${publicUrl}/workspace`);
   const composer = page.getByRole('textbox', { name: 'Message input' });
   await expect(composer).toBeVisible();
-  await composer.fill(`${marker} Compare vendor agreement termination risk`);
+  await composer.fill(
+    `${marker} Compare vendor agreement termination risk [f12-case:${randomUUID()}]`,
+  );
   await composer.press('Enter');
   await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i);
   return new URL(page.url()).pathname.split('/').at(-1)!;
@@ -64,7 +67,84 @@ async function assistant(
   return tree.messages.filter((message) => message.role === 'assistant').at(-1);
 }
 
-async function awaitActivity(
+async function psql(sql: string) {
+  return docker([
+    'exec',
+    await containerId('postgres'),
+    'sh',
+    '-c',
+    'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -U postgres -d lexon -v ON_ERROR_STOP=1 -At -c "$0"',
+    sql,
+  ]);
+}
+
+async function activeParentRunId(
+  page: Page,
+  apiUrl: string,
+  chatId: string,
+  headers: Record<string, string>,
+) {
+  let runId: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        runId = (await assistant(page, apiUrl, chatId, headers))?.runId;
+        return runId;
+      },
+      { timeout: 30_000 },
+    )
+    .toBeTruthy();
+  return runId!;
+}
+
+async function delegationRows(parentRunId: string): Promise<DelegationRow[]> {
+  if (!/^[0-9a-f-]{36}$/iu.test(parentRunId))
+    throw new Error('Invalid parent run id');
+  const output = await psql(
+    `SELECT coalesce(child_run_id::text,'') || '|' || title || '|' || status
+     FROM app.ai_delegations
+     WHERE parent_run_id='${parentRunId}'
+     ORDER BY created_at,delegation_id`,
+  );
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [childRunId, title, status] = line.split('|');
+      return {
+        childRunId: childRunId || null,
+        title: title ?? '',
+        status: status as Activity['status'],
+      };
+    });
+}
+
+async function awaitDelegationRows(
+  parentRunId: string,
+  count: number,
+  statuses: readonly Activity['status'][],
+  requireChildRunIds = false,
+) {
+  let found: DelegationRow[] | undefined;
+  await expect
+    .poll(
+      async () => {
+        const rows = await delegationRows(parentRunId);
+        found =
+          rows.length >= count &&
+          rows.every((row) => statuses.includes(row.status)) &&
+          (!requireChildRunIds || rows.every((row) => row.childRunId))
+            ? rows
+            : undefined;
+        return found;
+      },
+      { timeout: 30_000 },
+    )
+    .toBeTruthy();
+  return found!;
+}
+
+async function awaitCanonicalActivity(
   page: Page,
   apiUrl: string,
   chatId: string,
@@ -135,23 +215,35 @@ test('parallel children render progress, reconcile, and reload as expanded canon
     '[f12-subagents:parallel]',
     page,
   );
+  const parentRunId = await activeParentRunId(
+    page,
+    stack.apiUrl,
+    chatId,
+    headers,
+  );
   await expect(page.getByText('Started 2 subagents')).toBeVisible({
     timeout: 30_000,
   });
-  const running = await awaitActivity(page, stack.apiUrl, chatId, headers, 2, [
-    'queued',
-    'running',
-  ]);
-  expect(running.map((row) => row.title)).toEqual([
-    'Compare termination clauses',
+  const running = await awaitDelegationRows(
+    parentRunId,
+    2,
+    ['queued', 'running'],
+    true,
+  );
+  expect(running.map((row) => row.title).sort()).toEqual([
     'Compare liability caps',
+    'Compare termination clauses',
   ]);
   for (const row of running) await releaseChild(row.childRunId!);
 
-  await expect(page.getByText(/Delegated comparison complete/)).toBeVisible({
+  await expect(
+    page.getByText(/Delegated comparison complete/).first(),
+  ).toBeVisible({
     timeout: 60_000,
   });
-  await awaitActivity(page, stack.apiUrl, chatId, headers, 2, ['completed']);
+  await awaitCanonicalActivity(page, stack.apiUrl, chatId, headers, 2, [
+    'completed',
+  ]);
   await expect(page.getByText('2 subagents finished')).toBeVisible();
 
   await page.reload();
@@ -216,12 +308,19 @@ test('a budget-limited child becomes an honest partial and the parent completes'
   await expect(page.locator('[data-subagent-activity]')).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText(/Delegated comparison complete/)).toBeVisible({
+  await expect(
+    page.getByText(/Delegated comparison complete/).first(),
+  ).toBeVisible({
     timeout: 90_000,
   });
-  const rows = await awaitActivity(page, stack.apiUrl, chatId, headers, 1, [
-    'incomplete',
-  ]);
+  const rows = await awaitCanonicalActivity(
+    page,
+    stack.apiUrl,
+    chatId,
+    headers,
+    1,
+    ['incomplete'],
+  );
   expect(rows[0]?.stepCount).toBeGreaterThan(0);
   await expect(page.getByText('1 subagent stopped at its limit')).toBeVisible();
   await page.locator('[data-subagent-row]').first().click();
@@ -236,16 +335,16 @@ test('stopping the parent cancels its child and the stopped state survives reloa
     '[f12-subagents:cancel]',
     page,
   );
+  const parentRunId = await activeParentRunId(
+    page,
+    stack.apiUrl,
+    chatId,
+    headers,
+  );
   await expect(
     page.getByText(/Compare termination clauses · Standard/),
   ).toBeVisible({ timeout: 30_000 });
-  await awaitActivity(page, stack.apiUrl, chatId, headers, 1, [
-    'queued',
-    'running',
-  ]);
-  const parentRunId = (await assistant(page, stack.apiUrl, chatId, headers))
-    ?.runId;
-  expect(parentRunId).toBeTruthy();
+  await awaitDelegationRows(parentRunId, 1, ['queued', 'running'], true);
 
   const cancelResponse = page.waitForResponse(
     (response) =>

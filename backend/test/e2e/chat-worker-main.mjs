@@ -469,10 +469,11 @@ function createScriptedGateway() {
         /^\[f12-subagents:(parallel|scope-limit|cancel|budget)\]\s+([\s\S]+)$/u,
       );
       if (f12Parent && count === 1) {
+        const parentTask = f12Parent[2].trim();
         const childTask = (suffix) =>
-          `${f12Parent[2]} — delegated aspect ${suffix}`;
+          `${parentTask} — delegated aspect ${suffix}`;
         const heldChildTask = (suffix) =>
-          `${f12Parent[2]} [runtime-proof:hold] — delegated aspect ${suffix}`;
+          `${parentTask} [runtime-proof:hold] — delegated aspect ${suffix}`;
         const missingDocumentId = '00000000-0000-4000-8000-000000000999';
         const calls =
           f12Parent[1] === 'parallel'
@@ -513,7 +514,7 @@ function createScriptedGateway() {
                 : [
                     {
                       title: 'Compare termination clauses',
-                      task: `${f12Parent[2]} [f12-subagent-child:loop]`,
+                      task: `${parentTask} [f12-subagent-child:loop]`,
                       effort: 'quick',
                     },
                   ];
@@ -543,7 +544,7 @@ function createScriptedGateway() {
       // A budget child keeps choosing the production document-retrieval tool.
       // The quick delegation budget, not the script, decides when the child
       // must produce a tool-less partial answer.
-      if (prompt.includes('[f12-subagent-child:loop]') && count <= 9) {
+      if (prompt.includes('[f12-subagent-child:loop]') && count <= 10) {
         yield {
           type: 'tool-proposal',
           toolCallId: `f12-child-search-${count}-${runId}`,

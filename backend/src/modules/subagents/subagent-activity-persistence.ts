@@ -67,6 +67,11 @@ export async function persistMessageSubagentActivity(
      LEFT JOIN app.ai_runs child
        ON child.org_id=d.org_id AND child.id=d.child_run_id
      WHERE d.org_id=$1 AND d.parent_run_id=$2
+       AND NOT EXISTS (
+         SELECT 1 FROM app.message_subagent_activity existing
+         WHERE existing.org_id=d.org_id
+           AND existing.delegation_id=d.delegation_id
+       )
      ORDER BY d.created_at,d.delegation_id`,
     [ctx.orgId, parentRun.id],
   );

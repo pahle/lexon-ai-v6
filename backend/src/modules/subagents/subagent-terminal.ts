@@ -357,6 +357,8 @@ export function createDelegateSubagentTerminalHook(
       throw new Error('Subagent delegation completion failed');
 
     const parent = await runs.find(tx, delegation.parent_run_id);
+    if (parent && ['completed', 'failed', 'cancelled'].includes(parent.status))
+      await persistMessageSubagentActivity(tx, parent);
     await audit.append(tx, {
       version: 1,
       eventId: randomUUID(),
