@@ -100,7 +100,12 @@ test('terminal subagent outcomes hydrate canonically and expand after reload', a
       await expect(
         page.getByText('1 subagent stopped at its limit'),
       ).toBeVisible();
+      const row = page.locator('[data-subagent-row]').first();
+      await row.click();
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByText('Returned brief')).toBeVisible();
       await expect(page.getByText(/partial brief/)).toBeVisible();
+      await calm(page);
     },
   });
 
