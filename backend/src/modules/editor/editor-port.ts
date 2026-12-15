@@ -91,4 +91,8 @@ export class EigenpalEditorPort implements EditorPort {
   async close() {
     await this.pool.close();
   }
+
+  async onModuleDestroy() {
+    await this.close();
+  }
 }

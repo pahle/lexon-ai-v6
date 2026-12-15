@@ -192,7 +192,7 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
       async (tx) => {
         const { client } = requireSession(tx);
         const edit = await client.query(
-          `SELECT status,source_version_id::text,result_version_id::text,revision_anchor::text
+          `SELECT status,source_version_id::text,result_version_id::text,revision_anchor::text,reason_summary
          FROM app.document_edits WHERE org_id=$1 AND id=$2`,
           [orgId, editId],
         );
@@ -224,6 +224,7 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
       status: 'pending',
       source_version_id: sourceVersionId,
       result_version_id: resultVersionId,
+      reason_summary: 'Align the payment deadline.',
     });
     const anchor = JSON.parse(rows.edit.revision_anchor) as {
       revisions: Array<{ author: string }>;

@@ -78,7 +78,7 @@ test('EditorPort lists structural revisions and resolves exact anchors atomicall
         revisionAnchor: stale,
         action: 'accept',
       }),
-    ).rejects.toMatchObject({ code: 'editor_operation_failed' });
+    ).rejects.toMatchObject({ code: 'editor_anchor_not_found' });
   } finally {
     await port.close();
   }

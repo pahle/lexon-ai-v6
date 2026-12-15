@@ -194,6 +194,38 @@ export type DocumentEditDecisionInput = z.infer<
   typeof DocumentEditDecisionInputSchema
 >;
 
+export const DocumentEditDecisionResultSchema = z.strictObject({
+  editId: uuid,
+  status: z.enum(['accepted', 'rejected']),
+  decision: z.enum(['accept', 'reject']),
+  decidedAt: timestamp,
+  revisionAnchor: EditorRevisionAnchorSchema,
+});
+export type DocumentEditDecisionResult = z.infer<
+  typeof DocumentEditDecisionResultSchema
+>;
+
+export const DocumentEditCardSchema = z.strictObject({
+  editId: uuid,
+  status: EditorEditStatusSchema,
+  reasonSummary: z.string().max(500).nullable(),
+  revisionAnchor: EditorRevisionAnchorSchema,
+  decidedByUserId: uuid.nullable(),
+  decidedAt: timestamp.nullable(),
+  createdAt: timestamp,
+  sourceVersionId: uuid,
+  resultVersionId: uuid.nullable(),
+  runId: uuid,
+});
+export type DocumentEditCard = z.infer<typeof DocumentEditCardSchema>;
+
+export const DocumentEditListResultSchema = z.strictObject({
+  edits: z.array(DocumentEditCardSchema).max(100),
+});
+export type DocumentEditListResult = z.infer<
+  typeof DocumentEditListResultSchema
+>;
+
 export const EditorExportInputSchema = z.strictObject({
   format: EditorExportFormatSchema,
 });

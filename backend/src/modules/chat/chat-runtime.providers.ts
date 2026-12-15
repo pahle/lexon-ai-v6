@@ -24,6 +24,8 @@ import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
 import { createEditorAvailability } from '../editor/editor-availability.js';
 import { EigenpalEditorPort } from '../editor/editor-port.js';
+
+export const EDITOR_PORT = Symbol('EDITOR_PORT');
 import { configureEditDocumentTool } from './edit-document-tool.js';
 import {
   EncryptedObjectStorage,
@@ -135,6 +137,20 @@ export function chatRuntimeProviders(): Provider[] {
   ];
 }
 
+export function editorPortProvider(
+  config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
+): Provider {
+  return {
+    provide: EDITOR_PORT,
+    useFactory: () =>
+      new EigenpalEditorPort({
+        size: config.editor.workerPoolSize,
+        queueLimit: config.editor.workerQueueLimit,
+        timeoutMs: config.editor.workerTimeoutMs,
+      }),
+  };
+}
+
 export function chatRunServiceProvider(
   config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
 ): Provider {
@@ -148,6 +164,7 @@ export function chatRunServiceProvider(
       RunAuthorizationService,
       RunRegistry,
       AiCapacityRepository,
+      EDITOR_PORT,
     ],
     useFactory: (
       database: TenantDatabase,
@@ -157,6 +174,7 @@ export function chatRunServiceProvider(
       authorization: RunAuthorizationService,
       registry: RunRegistry,
       capacity: AiCapacityRepository,
+      editor: EigenpalEditorPort,
     ) => {
       const editStorage = new S3Storage({
         endpoint: config.storage.endpoint,
@@ -175,11 +193,7 @@ export function chatRunServiceProvider(
           activeKekKid: config.documentObjectKeys.kekKid,
           resolveKek: () => config.documentObjectKeys.kek,
         }),
-        editor: new EigenpalEditorPort({
-          size: config.editor.workerPoolSize,
-          queueLimit: config.editor.workerQueueLimit,
-          timeoutMs: config.editor.workerTimeoutMs,
-        }),
+        editor,
       });
       const service = new RunService(
         database,
@@ -378,6 +392,7 @@ export function chatApiProviders(
       useFactory: () =>
         new SseConnectionRegistry(config.valkey.streamsUrl, config.queuePrefix),
     },
+    editorPortProvider(config),
     chatRunServiceProvider(config),
     {
       provide: ChatService,

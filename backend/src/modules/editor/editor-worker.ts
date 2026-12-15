@@ -200,7 +200,8 @@ async function resolveChanges(job: any) {
               entry,
             ),
         );
-      if (matches.length !== 1) throw new Error('editor_operation_failed');
+      if (matches.length === 0) throw new Error('editor_anchor_not_found');
+      if (matches.length > 1) throw new Error('editor_anchor_ambiguous');
       used.add(matches[0]!.index);
       handles.push(matches[0]!.entry.handle);
     }
@@ -345,7 +346,14 @@ parentPort?.on('message', (job: any) => {
         transfer.push(result.bytes.buffer as ArrayBuffer);
       parentPort?.postMessage({ jobId: job.jobId, ok: true, result }, transfer);
     })
-    .catch(() => {
-      parentPort?.postMessage({ jobId: job.jobId, ok: false });
+    .catch((error) => {
+      const code =
+        error instanceof Error &&
+        ['editor_anchor_not_found', 'editor_anchor_ambiguous'].includes(
+          error.message,
+        )
+          ? error.message
+          : 'editor_operation_failed';
+      parentPort?.postMessage({ jobId: job.jobId, ok: false, code });
     });
 });

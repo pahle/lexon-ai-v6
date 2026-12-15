@@ -81,6 +81,23 @@ async function hasPendingEdit(
   return result.rows[0] !== undefined;
 }
 
+function reasonSummary(
+  substitutions: readonly { readonly reason: string }[],
+): string | null {
+  const joined = substitutions
+    .map((substitution) => substitution.reason)
+    .join('; ');
+  const scrubbed = Array.from(
+    joined
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\r]/gu, ' ')
+      .replace(/\s+/gu, ' ')
+      .trim(),
+  )
+    .slice(0, 500)
+    .join('');
+  return scrubbed.length > 0 ? scrubbed : null;
+}
+
 function containerMetadata(row: DocumentRow) {
   return row.project_id
     ? { projectId: row.project_id }
@@ -175,6 +192,7 @@ async function execute(
   });
   const resultVersionId = randomUUID();
   const editId = randomUUID();
+  const summary = reasonSummary(args.substitutions);
   const quarantineKey = `quarantine/${ctx.orgId}/editor/${args.documentId}/${randomUUID()}`;
   let objectWritten = false;
   try {
@@ -218,8 +236,8 @@ async function execute(
     await client.query(
       `INSERT INTO app.document_edits(
          org_id,id,document_id,source_version_id,result_version_id,run_id,
-         revision_anchor,status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending')`,
+         revision_anchor,status,reason_summary)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8)`,
       [
         ctx.orgId,
         editId,
@@ -228,6 +246,7 @@ async function execute(
         resultVersionId,
         context.runId,
         JSON.stringify(applied.revisionAnchor),
+        summary,
       ],
     );
     await new AuditService().append(context.tenant, {

@@ -12,6 +12,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  DocumentEditDecisionInputSchema,
   EditorDraftSaveInputSchema,
   EditorLockHeartbeatInputSchema,
   EditorVersionRenameInputSchema,
@@ -27,6 +28,7 @@ import { pipeline } from 'node:stream/promises';
 import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorVersionsService } from './editor-versions.service.js';
 import { EditorExportService } from './editor-export.service.js';
+import { EditorEditsService } from './editor-edits.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 
 function wire(row: any) {
@@ -46,6 +48,7 @@ export class EditorController {
     private readonly drafts: EditorDraftsService,
     private readonly versions: EditorVersionsService,
     private readonly exports: EditorExportService,
+    private readonly edits: EditorEditsService,
   ) {}
 
   @Get()
@@ -161,6 +164,36 @@ export class EditorController {
       UuidSchema.parse(documentId),
     );
   }
+  @Get('edits')
+  listEdits(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.edits.list(
+      currentTenantContext(),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
+      UuidSchema.parse(documentId),
+    );
+  }
+
+  @Post('edits/:editId/decision')
+  @HttpCode(200)
+  async decideEdit(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Param('editId') editId: string,
+    @Body() body: unknown,
+  ) {
+    const input = DocumentEditDecisionInputSchema.parse(body);
+    return this.edits.decide(
+      currentTenantContext(),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(editId),
+      input,
+    );
+  }
+
   @Get('export')
   async export(
     @Param('projectId') projectId: string,

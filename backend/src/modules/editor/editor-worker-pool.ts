@@ -145,7 +145,23 @@ export class EditorWorkerPool {
     if (pending.timer) clearTimeout(pending.timer);
     slot.current = undefined;
     if (message.ok === true) pending.resolve(message.result);
-    else pending.reject(new EditorError('editor_operation_failed'));
+    else {
+      const code =
+        typeof message.code === 'string' &&
+        [
+          'editor_timeout',
+          'editor_queue_full',
+          'editor_worker_failed',
+          'editor_operation_failed',
+          'editor_anchor_not_found',
+          'editor_anchor_ambiguous',
+          'editor_stale',
+          'editor_unsupported_export',
+        ].includes(message.code)
+          ? (message.code as ConstructorParameters<typeof EditorError>[0])
+          : 'editor_operation_failed';
+      pending.reject(new EditorError(code));
+    }
     this.pump();
   }
 

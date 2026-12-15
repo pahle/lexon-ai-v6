@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  DocumentEditDecisionInputSchema,
   EditorDraftSaveInputSchema,
   EditorLockHeartbeatInputSchema,
   EditorVersionRenameInputSchema,
@@ -30,6 +31,7 @@ import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 import { EditorVersionsService } from './editor-versions.service.js';
 import { EditorExportService } from './editor-export.service.js';
+import { EditorEditsService } from './editor-edits.service.js';
 
 const scopeSchema = z.enum(['personal', 'firm']);
 const kindSchema = z.enum(['files', 'templates']);
@@ -59,6 +61,7 @@ export class LibraryEditorController {
     private readonly drafts: EditorDraftsService,
     private readonly versions: EditorVersionsService,
     private readonly exports: EditorExportService,
+    private readonly edits: EditorEditsService,
   ) {}
 
   @Get()
@@ -182,6 +185,38 @@ export class LibraryEditorController {
       UuidSchema.parse(documentId),
     );
   }
+  @Get('edits')
+  listEdits(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.edits.list(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+    );
+  }
+
+  @Post('edits/:editId/decision')
+  @HttpCode(200)
+  decideEdit(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Param('editId') editId: string,
+    @Body() body: unknown,
+  ) {
+    const input = DocumentEditDecisionInputSchema.parse(body);
+    return this.edits.decide(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(editId),
+      input,
+    );
+  }
+
   @Get('export')
   async export(
     @Param('scope') scope: string,

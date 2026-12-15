@@ -730,6 +730,31 @@ const documentAiEditApplied = z.strictObject({
     }),
   ),
 });
+function documentAiEditDecision(
+  type: 'document.ai_edit.accepted.v1' | 'document.ai_edit.rejected.v1',
+) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        editId: UuidSchema,
+        resultVersionId: UuidSchema,
+        revisionCount: z.number().int().nonnegative().safe(),
+      }),
+    ),
+  });
+}
+const documentAiEditAccepted = documentAiEditDecision(
+  'document.ai_edit.accepted.v1',
+);
+const documentAiEditRejected = documentAiEditDecision(
+  'document.ai_edit.rejected.v1',
+);
 const documentExported = z.strictObject({
   ...documentBase,
   type: z.literal('document.exported.v1'),
@@ -1565,6 +1590,8 @@ export const AuditEventSchema = z.union([
   documentVersionDeleted,
   documentExported,
   documentAiEditApplied,
+  documentAiEditAccepted,
+  documentAiEditRejected,
   documentViewed,
   documentDeleted,
   folderDeleted,

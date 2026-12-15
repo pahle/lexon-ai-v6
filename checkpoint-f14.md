@@ -31,7 +31,7 @@ Latest Task 8/full-backend verification:
   2,469 tests passed, 2 skipped, 0 failed; duration 607.49s.
 - `pnpm format:check`: PASS.
 - Latest commit before ledger update: `7c75d37c` (`test(f14): align backend
-  expectations with edit execution`).
+expectations with edit execution`).
 
 ## Standing constraints and decisions
 

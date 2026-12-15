@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DocumentEditDecisionInputSchema,
+  DocumentEditDecisionResultSchema,
+  DocumentEditListResultSchema,
   EditorAppliedSuggestionSchema,
   EditorDraftSaveInputSchema,
   EditorExportFormatSchema,
@@ -123,6 +125,33 @@ describe('F14 editor core contracts', () => {
     ).toEqual({
       decision: 'accept',
     });
+    expect(
+      DocumentEditDecisionResultSchema.parse({
+        editId: id,
+        status: 'accepted',
+        decision: 'accept',
+        decidedAt: date,
+        revisionAnchor: anchor,
+      }),
+    ).toMatchObject({ editId: id, revisionAnchor: anchor });
+    expect(
+      DocumentEditListResultSchema.parse({
+        edits: [
+          {
+            editId: id,
+            status: 'pending',
+            reasonSummary: 'Align the deadline.',
+            revisionAnchor: anchor,
+            decidedByUserId: null,
+            decidedAt: null,
+            createdAt: date,
+            sourceVersionId: otherId,
+            resultVersionId: otherId,
+            runId: id,
+          },
+        ],
+      }).edits[0],
+    ).toMatchObject({ editId: id, revisionAnchor: anchor });
     expect(EditorExportInputSchema.parse({ format: 'docx' })).toEqual({
       format: 'docx',
     });
