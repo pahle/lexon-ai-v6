@@ -5,7 +5,7 @@ never self-applied.
 
 ## STOP (a) — Spike S1 + spec + plan
 
-Status: **submitted for adjudication; not approved**.
+Status: **APPROVED** by reviewer verdict on PR #345 exact head `7639963f9458262e311d4268f1ff1e8f02bebd44`. Binding sequencing adjustment: F18 backend lifecycle deletion convergence and zero-orphan integration proof are part of STOP (c).
 
 Spike artifact hygiene: `node-results.json` and `browser-results.json` carry
 verification booleans/counts and structural metadata, never fixture document

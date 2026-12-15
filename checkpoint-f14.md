@@ -6,8 +6,10 @@ Base: `f14-docx-editor` at `56ff98a2`
 
 ## Current gate
 
-STOP (a) artifacts are complete locally and awaiting PR/adjudication. No STOP
-gate is approved. No product implementation has started.
+STOP (a) is APPROVED at PR #345 exact head `7639963f`. PR #345 is squash-merged
+into `f14-docx-editor`. STOPs (b)-(e) remain unapproved. Product frontend UI
+must not begin before prototype r30/STOP (b). Backend/evals implementation may
+proceed toward STOP (c), now including F18 lifecycle deletion convergence.
 
 ## Completed
 
@@ -35,8 +37,7 @@ gate is approved. No product implementation has started.
 
 ## Next action
 
-PR #345 is open against `f14-docx-editor` and the reviewer has been notified.
-Use `git rev-parse HEAD` for the current exact head; the latest PR reviewer
-comment identifies the evidence head under adjudication. Work is limited to
-keeping exact-head CI green and the STOP (a) evidence accurate. Wait for STOP (a)
-adjudication before product implementation.
+Execute Tasks 1-10 plus backend F18 lifecycle deletion convergence toward STOP (c),
+and prepare Task 12 prototype r30 toward STOP (b). Do not begin Task 13 product
+frontend UI before STOP (b) adjudication. Notify reviewer with exact PR/head SHA at
+STOP (b) and STOP (c).
