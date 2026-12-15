@@ -286,9 +286,11 @@ test('new chat accepts a prompt, navigates to a stable thread, and renders the s
   expect(secondAnnouncement?.length).toBeLessThanOrEqual(160);
   expect(secondAnnouncement).not.toBe(firstAnnouncement);
   await workerControl('release-second-answer', runId);
-  await expect(page.locator('[data-role="assistant"] .aui-md')).toContainText(
-    'See the contract text',
-  );
+  await expect(
+    page
+      .locator('[data-role="assistant"] .aui-md')
+      .filter({ hasText: 'See the contract text' }),
+  ).toContainText('See the contract text');
   await expect(composer).toHaveAttribute(
     'placeholder',
     'Ask Lexon about a contract, a regulation, or a case...',
