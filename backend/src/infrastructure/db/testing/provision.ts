@@ -1448,7 +1448,7 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
-export async function revertEditorMigrations0160To0169ForUpgradeTest(
+export async function revertEditorMigrations0160To0170ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1474,6 +1474,48 @@ export async function revertEditorMigrations0160To0169ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // 0170 layered lifecycle deletion convergence by renaming the prior
+    // definers. Reverse newest-first exactly so the 0160-0169 table/column
+    // rewind cannot strand references to editor tables or columns.
+    for (const pair of [
+      [
+        'ops.document_deletion_object_keys(uuid,uuid)',
+        'ops.document_deletion_object_keys_pre_0170(uuid,uuid)',
+        'document_deletion_object_keys',
+      ],
+      [
+        'ops.document_cleanup_finish(uuid,uuid)',
+        'ops.document_cleanup_finish_pre_0170(uuid,uuid)',
+        'document_cleanup_finish',
+      ],
+      [
+        'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+        'ops.document_reconcile_delete_tombstone_pre_0170(uuid,uuid)',
+        'document_reconcile_delete_tombstone',
+      ],
+      [
+        'ops.organization_deletion_cleanup(uuid)',
+        'ops.organization_deletion_cleanup_pre_0170(uuid)',
+        'organization_deletion_cleanup',
+      ],
+      [
+        'ops.project_delete(uuid,uuid,uuid,integer,text)',
+        'ops.project_delete_pre_0170(uuid,uuid,uuid,integer,text)',
+        'project_delete',
+      ],
+    ] as const) {
+      await client.query(`DROP FUNCTION IF EXISTS ${pair[0]}`);
+      await client.query(`ALTER FUNCTION ${pair[1]} RENAME TO ${pair[2]}`);
+    }
+    for (const signature of [
+      'ops.document_cleanup_finish(uuid,uuid)',
+      'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+      'ops.organization_deletion_cleanup(uuid)',
+      'ops.project_delete(uuid,uuid,uuid,integer,text)',
+    ])
+      await client.query(`GRANT EXECUTE ON FUNCTION ${signature} TO lexon_app`);
+    await remove('0170_document_editor_lifecycle_convergence');
 
     // 0169: constraint-helper execution grant is removed by dropping the function in 0163 rewind.
     await remove('0169_document_editor_anchor_execute');
@@ -1591,7 +1633,7 @@ export async function revertEditorMigrations0160To0169ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertEditorMigrations0160To0169ForUpgradeTest(migratorUrl);
+  await revertEditorMigrations0160To0170ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
