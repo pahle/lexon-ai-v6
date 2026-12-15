@@ -125,6 +125,10 @@ off the parent event loop without a new runtime or dependency.
 - Worker-thread egress: the production-shaped worker lane patched fetch, HTTP(S),
   TCP/TLS, and DNS before dynamically importing \`editor-api\`; import plus open/edit/save
   completed with ${node.isolation.workerThread.networkAttempts.length} recorded attempts.
+- Worker automation lane: the same worker thread opened the mutated bytes through
+  \`core/automation\`, listed ${node.isolation.workerThread.automation.listed} revisions, accepted them as one batch
+  with ${node.isolation.workerThread.automation.remaining} remaining and ${node.isolation.workerThread.automation.skippedCount} skipped, and saved
+  ${node.isolation.workerThread.automation.savedBytes} valid DOCX bytes.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: ${node.nodeNetworkAttempts.length} (empty array in
   \`node-results.json\`). Browser egress: the bundled React + Pro review runtime

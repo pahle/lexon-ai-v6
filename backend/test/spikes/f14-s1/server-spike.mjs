@@ -323,6 +323,7 @@ async function measureWorker(bytes) {
     ...stop(),
     savedBytes: result.saved.length,
     networkAttempts: result.networkAttempts,
+    automation: result.automation,
   };
 }
 

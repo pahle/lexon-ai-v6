@@ -36,7 +36,8 @@ approach is fixed by the locked specs and confirmed by S1:
    `/core/store`. Domain code and REST contracts depend only on
    `shared/`.
 2. **Chosen: server-side AI mutation in a bounded worker-thread pool.** S1
-   proved attributed mutations can execute in a worker thread. Even though the
+   proved attributed mutations and headless `core/automation` revision decisions
+   can execute in the same worker thread. Even though the
    measured workload yielded cooperatively, EigenPal makes no event-loop
    scheduling guarantee and OOXML input is user-controlled; inline execution in
    the Backend API SSE process is prohibited. No new runtime, queue, or provider

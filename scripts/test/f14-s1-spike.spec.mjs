@@ -51,6 +51,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /Single-half revision selection/u);
   assert.match(report, /Evidence hygiene/u);
   assert.match(report, /Worker-thread egress/u);
+  assert.match(report, /Worker automation lane/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
@@ -97,6 +98,13 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.ok(node.automationDecision.reject.savedBytes > 0);
   assert.ok(node.isolation.workerThread.savedBytes > 0);
   assert.deepEqual(node.isolation.workerThread.networkAttempts, []);
+  assert.equal(node.isolation.workerThread.automation.listed, 2);
+  assert.equal(node.isolation.workerThread.automation.operationOk, true);
+  assert.equal(node.isolation.workerThread.automation.status, 'ok');
+  assert.equal(node.isolation.workerThread.automation.resolvedCount, 2);
+  assert.equal(node.isolation.workerThread.automation.skippedCount, 0);
+  assert.equal(node.isolation.workerThread.automation.remaining, 0);
+  assert.ok(node.isolation.workerThread.automation.savedBytes > 0);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
   assert.deepEqual(browser.outbound, []);
   assert.deepEqual(browser.failures, []);

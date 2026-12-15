@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { parentPort, workerData } from 'node:worker_threads';
 import http from 'node:http';
 import https from 'node:https';
@@ -45,7 +46,70 @@ try {
     await context.sync();
   });
   const saved = await runtime.save();
-  parentPort.postMessage({ ok: true, saved, networkAttempts }, [saved.buffer]);
+  const { createServerAutomationHost } =
+    await import('@docx-editor.dev/core/automation');
+  const opened = createServerAutomationHost(saved);
+  assert.equal(opened.ok, true, 'worker automation host open failed');
+  const host = opened.host;
+  let automation;
+  try {
+    const document = host.execute({ operations: [{ op: 'getDocument' }] })
+      .results[0].value.handle;
+    const body = host.execute({
+      operations: [{ op: 'getBody', document }],
+    }).results[0].value.handle;
+    const revisions = host.execute({
+      operations: [{ op: 'getRevisions', body }],
+    }).results[0].value.handles;
+    const decision = host.execute({
+      operations: [
+        {
+          op: 'resolveRevisionBatch',
+          body,
+          action: 'accept',
+          revisions,
+        },
+      ],
+    });
+    const result = decision.results[0];
+    const remaining = host.execute({
+      operations: [{ op: 'getRevisions', body }],
+    }).results[0].value.handles.length;
+    const decisionSaved = host.save();
+    automation = {
+      listed: revisions.length,
+      operationOk: decision.ok,
+      status: result.status,
+      resolvedCount: result.value?.result?.resolved.length ?? null,
+      skippedCount: result.value?.result?.skipped.length ?? null,
+      remaining,
+      savedBytes: decisionSaved.ok ? decisionSaved.bytes.length : null,
+    };
+    assert.equal(automation.listed, 2, 'worker automation revision count');
+    assert.equal(
+      automation.operationOk,
+      true,
+      'worker automation decision failed',
+    );
+    assert.equal(automation.status, 'ok', 'worker automation batch refused');
+    assert.equal(
+      automation.resolvedCount,
+      2,
+      'worker automation resolved count',
+    );
+    assert.equal(
+      automation.skippedCount,
+      0,
+      'worker automation skipped revision',
+    );
+    assert.equal(automation.remaining, 0, 'worker automation left revisions');
+    assert.ok(automation.savedBytes > 0, 'worker automation save failed');
+  } finally {
+    host.dispose();
+  }
+  parentPort.postMessage({ ok: true, saved, networkAttempts, automation }, [
+    saved.buffer,
+  ]);
 } catch (error) {
   parentPort.postMessage({
     ok: false,
