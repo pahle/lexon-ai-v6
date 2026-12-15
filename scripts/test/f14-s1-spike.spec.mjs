@@ -50,6 +50,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /Mutation capture difference/u);
   assert.match(report, /Single-half revision selection/u);
   assert.match(report, /Evidence hygiene/u);
+  assert.match(report, /Worker-thread egress/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
@@ -95,6 +96,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.equal(node.automationDecision.reject.originalTextRestored, true);
   assert.ok(node.automationDecision.reject.savedBytes > 0);
   assert.ok(node.isolation.workerThread.savedBytes > 0);
+  assert.deepEqual(node.isolation.workerThread.networkAttempts, []);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
   assert.deepEqual(browser.outbound, []);
   assert.deepEqual(browser.failures, []);

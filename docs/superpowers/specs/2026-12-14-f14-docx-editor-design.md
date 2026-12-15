@@ -64,7 +64,10 @@ write delegation is in scope.
   must remain absent. CI statically guards this and can rerun
   `node scripts/f14-s1-spike/run.mjs`.
 - Native OOXML revisions/comments are viable with the exact AI attribution
-  pattern `"Lexon AI (on behalf of <user>)"` and ISO timestamps.
+  pattern `"Lexon AI (on behalf of <user>)"` and ISO timestamps. Zero-egress
+  evidence covers the production-shaped worker thread with network primitives
+  patched before the dynamic `editor-api` import, not only post-import mutation
+  in the parent runtime.
 - The brief's `saveExact: true` example does not exist in the verified 2.43.0
   public server API: `CreateServerOptions` has no such member. The documented
   lane is `runtime.save()`, which returns fresh independent canonical DOCX

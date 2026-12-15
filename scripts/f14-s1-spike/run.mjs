@@ -122,6 +122,9 @@ off the parent event loop without a new runtime or dependency.
 - Evidence hygiene: comment content is verified in memory but machine artifacts
   serialize only \`contentVerified\` metadata; the static guard scans both JSON artifacts
   for fixture document, comment, and find/replace strings.
+- Worker-thread egress: the production-shaped worker lane patched fetch, HTTP(S),
+  TCP/TLS, and DNS before dynamically importing \`editor-api\`; import plus open/edit/save
+  completed with ${node.isolation.workerThread.networkAttempts.length} recorded attempts.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: ${node.nodeNetworkAttempts.length} (empty array in
   \`node-results.json\`). Browser egress: the bundled React + Pro review runtime

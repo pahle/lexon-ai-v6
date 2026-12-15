@@ -313,10 +313,16 @@ async function measureWorker(bytes) {
     });
   });
   if (!result.ok) throw new Error(result.error);
+  assert.deepEqual(
+    result.networkAttempts,
+    [],
+    'worker-thread network egress detected',
+  );
   return {
     durationMs: Number((performance.now() - started).toFixed(2)),
     ...stop(),
     savedBytes: result.saved.length,
+    networkAttempts: result.networkAttempts,
   };
 }
 
