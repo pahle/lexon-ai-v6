@@ -23,10 +23,7 @@ off the parent event loop without a new runtime or dependency.
 
 - OOXML feature round-trip: `node-results.json` proves a fixture containing a
   styled heading, numbering, a table, header, and footer survives open → save
-  with those parts and references intact. The three pre-existing Lexon preset
-  DOCX assets also open and save with every input package part retained; they
-  are small/minimal assets, so this is compatibility evidence rather than
-  feature coverage beyond the generated feature fixture.
+  with those parts and references intact.
 - Attributed tracked changes: the saved `word/document.xml` contains native
   `w:ins` and `w:del` nodes with author
   `Lexon AI (on behalf of Spike User)` and ISO-8601 UTC `w:date` values.
@@ -40,15 +37,11 @@ off the parent event loop without a new runtime or dependency.
   `node-results.json`). Browser egress: the bundled React + Pro review runtime
   mounted successfully in Chromium; all network requests were same-origin Vite
   bundle assets. Outbound requests: 0; failed outbound
-  requests: 0; page errors: 0. The browser probe also saved and reloaded the
-  tracked-change fixture: the public tracked-change/review identifiers were
-  byte-for-byte unchanged across that cycle. Those keys remain opaque to Lexon;
-  the implementation must validate them against the exact current document and
-  fail closed when they no longer resolve.
+  requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 180.23 ms inside
+  direct server API completed in 180.01 ms inside
   the calling process; worker-thread execution completed in
-  295.96 ms including thread startup and
+  286.85 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

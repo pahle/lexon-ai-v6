@@ -20,18 +20,25 @@ function SpikeEditor() {
     onReady(editor) {
       window.__f14Editor = editor;
       void (async () => {
-        const ids = () =>
-          editor.getTrackedChanges().map(({ id, kind, author, story }) => ({
-            id,
-            kind,
-            author,
-            story,
-          }));
-        const beforeReload = ids();
+        const reviewItems = () =>
+          editor
+            .getReviewItems({ pairReplacements: false })
+            .filter((item) => item.kind === 'revision')
+            .map((item) => ({
+              key: item.key,
+              id: item.id,
+              kind: item.kind,
+              revisionKind: item.revisionKind,
+              author: item.author,
+              date: item.date ?? null,
+              address: item.item.address,
+              partName: item.item.ranges[0]?.partName ?? null,
+            }));
+        const beforeReload = reviewItems();
         const saved = await editor.save();
         editor.load(saved);
         await editor.save();
-        const afterReload = ids();
+        const afterReload = reviewItems();
         window.__f14TrackedChanges = { beforeReload, afterReload };
         window.__f14Status = 'ready';
       })().catch((error) => {

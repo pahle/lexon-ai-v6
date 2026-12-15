@@ -183,16 +183,18 @@ The server `EditorPort` exposes equivalent list/accept/reject operations for AI
 edit decision cards where backend mutation is required.
 
 Revision identity is fail-closed. Lexon-owned decision rows use Lexon UUIDs as
-their durable keys. Native browser review keys are opaque transaction-time
-locators: S1 proves they survive an unchanged save/reload cycle, but Lexon does
-not parse their internal format or treat them as immutable database identity.
-The browser also exposes the public OOXML revision address tuple (`w:id`,
-author, date, qualified by part); where persisted for correlation it is metadata
-only, never content. Server accept/reject receives the current card key plus the
-expected document version/head, resolves exactly that key through EigenPal on
-canonical bytes, and returns `stale`/conflict without a fuzzy fallback when the
-key no longer resolves. Duplicate decisions are idempotent on the Lexon decision
-row, not on text matching.
+their durable keys. Browser review keys are presentation locators only: S1 shows
+they survive an unchanged browser save/reload, but the 2.43.0 server object
+model does not accept those long UI keys through `getReviewItemRevisions`, so
+they are not portable backend identifiers and Lexon never parses their internal
+format. Server accept/reject instead uses EigenPal's public headless
+`core/automation` host in the same bounded worker seam. It lists fresh
+transaction-time revision handles for the exact canonical bytes, reads their
+type/author/date/range, and resolves the Lexon decision row by its stored
+structural fingerprint (never content). Ambiguous, missing, or shifted anchors
+return `stale`/conflict with no fuzzy fallback; handles are never persisted.
+Duplicate decisions are idempotent on the Lexon decision row, not on text
+matching.
 
 ### AI `edit_document`
 

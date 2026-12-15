@@ -54,6 +54,9 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.ok(
     node.presetRoundTrips.every((roundTrip) => roundTrip.savedBytes > 0),
   );
+  assert.equal(node.automationDecision.listed, 2);
+  assert.equal(node.automationDecision.acceptChanged, true);
+  assert.ok(node.automationDecision.savedBytes > 0);
   assert.ok(node.isolation.workerThread.savedBytes > 0);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
   assert.deepEqual(browser.outbound, []);

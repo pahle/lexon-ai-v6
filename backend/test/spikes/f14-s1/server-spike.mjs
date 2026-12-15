@@ -9,6 +9,7 @@ import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { strFromU8, unzipSync } from 'fflate';
 import { DocxEditor } from '@docx-editor.dev/editor-api';
+import { createServerAutomationHost } from '@docx-editor.dev/core/automation';
 import { makeFeatureDocx } from './fixture.mjs';
 
 const author = 'Lexon AI (on behalf of Spike User)';
@@ -365,7 +366,71 @@ async function verifyPresetRoundTrips() {
   return results;
 }
 
+async function verifyAutomationDecision(input) {
+  const editing = await DocxEditor.createServer(input, { author });
+  let edited;
+  try {
+    await editing.run(async (context) => {
+      const matches = context.document.body.search('within 7 days', {
+        matchCase: true,
+      });
+      matches.load('items');
+      await context.sync();
+      context.document.changeTrackingMode = 'TrackMineOnly';
+      matches.items[0].insertText('within 30 days', 'Replace');
+      await context.sync();
+    });
+    edited = await editing.save();
+  } finally {
+    editing.dispose();
+  }
+  const opened = createServerAutomationHost(edited);
+  assert.equal(opened.ok, true, opened.ok ? '' : opened.reason);
+  const host = opened.host;
+  try {
+    const document = host.execute({ operations: [{ op: 'getDocument' }] })
+      .results[0].value.handle;
+    const body = host.execute({
+      operations: [{ op: 'getBody', document }],
+    }).results[0].value.handle;
+    const revisions = host.execute({
+      operations: [{ op: 'getRevisions', body }],
+    }).results[0].value.handles;
+    assert.equal(revisions.length, 2, 'automation revision listing incomplete');
+    const reads = host.execute({
+      operations: revisions.flatMap((revision) => [
+        { op: 'getRevisionType', revision },
+        { op: 'getRevisionAuthor', revision },
+        { op: 'getRevisionDate', revision },
+        { op: 'getRevisionRange', revision },
+      ]),
+    });
+    assert.equal(reads.ok, true, 'automation revision reads failed');
+    const decision = host.execute({
+      operations: [{ op: 'acceptRevision', revision: revisions[0] }],
+    });
+    assert.equal(decision.ok, true, 'automation acceptRevision failed');
+    const remaining = host.execute({
+      operations: [{ op: 'getRevisions', body }],
+    }).results[0].value.handles.length;
+    const saved = host.save();
+    assert.equal(saved.ok, true, 'automation save failed');
+    return {
+      listed: revisions.length,
+      firstType: reads.results[0].value.text,
+      firstAuthor: reads.results[1].value.text,
+      firstDate: reads.results[2].value.text,
+      acceptChanged: decision.changed,
+      remaining,
+      savedBytes: saved.bytes.length,
+    };
+  } finally {
+    host.dispose();
+  }
+}
+
 const editResult = await applyAndInspect();
+const automationDecision = await verifyAutomationDecision(makeFeatureDocx());
 const presetRoundTrips = await verifyPresetRoundTrips();
 const networkAttempts = await verifyNodeNetwork();
 const spikeParagraphs = Number(process.env.F14_SPIKE_PARAGRAPHS ?? 8000);
@@ -377,6 +442,7 @@ const result = {
   attributionAuthor: author,
   roundTrip: editResult,
   presetRoundTrips,
+  automationDecision,
   nodeNetworkAttempts: networkAttempts,
   isolation: {
     paragraphCount: spikeParagraphs,
