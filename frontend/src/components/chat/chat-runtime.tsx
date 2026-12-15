@@ -1649,12 +1649,31 @@ function toCanonicalAssistantMessage(
       data: activity,
     }),
   );
+  const searchActivityContent = (canonical.searchActivity ?? []).map(
+    (activity) => ({
+      type: 'data' as const,
+      name: 'search-activity',
+      id: activity.operationId,
+      data: activity,
+    }),
+  );
+  const webActivityContent = (canonical.webActivity ?? []).map((activity) => ({
+    type: 'data' as const,
+    name: 'query' in activity ? 'web-search' : 'web-read',
+    id: activity.operationId,
+    data: activity,
+  }));
   const otherContent = preservedContent.filter(
     (part) =>
       part.type !== 'tool-call' &&
       !(part.type === 'data' && part.name === 'citation') &&
       !(part.type === 'data' && part.name === 'workflow-applied') &&
-      !(part.type === 'data' && part.name === 'subagent'),
+      !(part.type === 'data' && part.name === 'subagent') &&
+      !(part.type === 'data' && part.name === 'search-activity') &&
+      !(
+        part.type === 'data' &&
+        (part.name === 'web-search' || part.name === 'web-read')
+      ),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1697,6 +1716,8 @@ function toCanonicalAssistantMessage(
           operationContent,
           opPositions,
         ),
+        ...searchActivityContent,
+        ...webActivityContent,
         ...otherContent,
       ],
       status,

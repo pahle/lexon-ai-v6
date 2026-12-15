@@ -443,6 +443,58 @@ export class AiRunRepository {
         },
       });
     }
+    const webActivityRows = await client.query<{
+      operation_id: string;
+      kind: 'web_search' | 'web_read';
+      payload: Record<string, unknown>;
+    }>(
+      `SELECT mwa.operation_id,mwa.kind,mwa.payload
+       FROM app.message_web_activity mwa
+       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
+       WHERE mwa.org_id=$1 AND m.run_id=$2
+       ORDER BY mwa.activity_seq`,
+      [scope.orgId, runId],
+    );
+    for (const activity of webActivityRows.rows) {
+      parts.push({
+        type:
+          activity.kind === 'web_search'
+            ? ('data-web-search' as const)
+            : ('data-web-read' as const),
+        id: activity.operation_id,
+        data: {
+          operationId: activity.operation_id,
+          ...activity.payload,
+        },
+      });
+    }
+    const workflowRows = await client.query<{
+      workflow_id: string;
+      workflow_title: string;
+      workflow_scope: 'built_in' | 'organization' | 'personal';
+      source: 'attached' | 'tool';
+      operation_id: string | null;
+    }>(
+      `SELECT mwa.workflow_id,mwa.workflow_title,mwa.workflow_scope,mwa.source,mwa.operation_id
+       FROM app.message_workflow_applications mwa
+       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
+       WHERE mwa.org_id=$1 AND m.run_id=$2
+       ORDER BY mwa.created_at,mwa.workflow_id`,
+      [scope.orgId, runId],
+    );
+    for (const [index, applied] of workflowRows.rows.entries()) {
+      parts.push({
+        type: 'data-workflow-applied' as const,
+        id: applied.operation_id ?? `workflow-applied-${index}`,
+        data: {
+          workflowId: applied.workflow_id,
+          title: applied.workflow_title,
+          scope: applied.workflow_scope,
+          source: applied.source,
+          operationId: applied.operation_id,
+        },
+      });
+    }
     const subagentRows = await client.query<{
       delegation_id: string;
       parent_operation_id: string;
