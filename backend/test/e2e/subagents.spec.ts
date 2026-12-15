@@ -92,20 +92,31 @@ async function awaitActivity(
   return found!;
 }
 
-async function releaseChild(runId: string) {
+async function childControl(op: 'release-prefix' | 'release', runId: string) {
   const worker = await containerId('ai-worker');
+  const output = await docker([
+    'exec',
+    worker,
+    'node',
+    'backend/test/e2e/chat-worker-control.mjs',
+    op,
+    runId,
+  ]);
+  return JSON.parse(output) as {
+    prefixBlocked?: boolean;
+    released?: boolean;
+  } | null;
+}
+
+async function releaseChild(runId: string) {
   await expect
     .poll(async () => {
-      const output = await docker([
-        'exec',
-        worker,
-        'node',
-        'backend/test/e2e/chat-worker-control.mjs',
-        'release',
-        runId,
-      ]);
-      return (JSON.parse(output) as { released?: boolean } | null)?.released;
+      const status = await childControl('release-prefix', runId);
+      return status && status.prefixBlocked === false ? true : undefined;
     })
+    .toBe(true);
+  await expect
+    .poll(async () => (await childControl('release', runId))?.released)
     .toBe(true);
 }
 
