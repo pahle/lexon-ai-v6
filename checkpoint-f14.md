@@ -49,6 +49,7 @@ Completed inline under TDD:
 - Task 1 contracts/boundary: commit `68ca6740`.
 - Task 2 migration 0160 version lineage: commit `a25c9011`.
 - Task 3 migrations 0161-0163 drafts/locks/edit decisions: commit `14c0967`.
-Current next task: Task 4 backend EditorPort worker pool. STOPs (b)-(e) remain
+- Task 4 backend EditorPort worker pool: commit `9c89a1f`.
+Current next task: Task 5 editor lock endpoints/service. STOPs (b)-(e) remain
 unapproved. Do not begin Task 13 product frontend UI before STOP (b).
 
