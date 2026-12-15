@@ -499,16 +499,23 @@ async function verifyAutomationDecision(input) {
       'structural revision fingerprint changed across save/reload',
     );
     const decision = reloadedHost.execute({
-      operations: reloaded.revisions.map((revision) => ({
-        op: 'acceptRevision',
-        revision,
-      })),
+      operations: [
+        {
+          op: 'resolveRevisionBatch',
+          body: reloaded.body,
+          action: 'accept',
+          revisions: reloaded.revisions,
+        },
+      ],
     });
     assert.equal(decision.ok, true, 'atomic revision-pair accept failed');
+    const decisionResult = decision.results[0];
+    assert.equal(decisionResult.status, 'ok', 'revision batch was refused');
+    assert.equal(decisionResult.value.kind, 'revisionBatch');
     assert.equal(
-      decision.results.every((result) => result.status === 'ok'),
-      true,
-      'one revision in the pair was not accepted',
+      decisionResult.value.result.skipped.length,
+      0,
+      'revision batch skipped a selected change',
     );
     const remaining = reloadedHost.execute({
       operations: [{ op: 'getRevisions', body: reloaded.body }],
@@ -519,7 +526,7 @@ async function verifyAutomationDecision(input) {
       listed: initial.fingerprints.length,
       fingerprints: initialFingerprints,
       reloadMatches: true,
-      acceptedCount: decision.results.length,
+      acceptedCount: decisionResult.value.result.resolved.length,
       acceptChanged: decision.changed,
       remaining,
       savedBytes: saved.bytes.length,

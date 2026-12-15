@@ -32,6 +32,22 @@ off the parent event loop without a new runtime or dependency.
 - Comments: saved `word/comments.xml` contains the comment and reply with the
   same author/date; `word/commentsExtended.xml` records the parent/child thread
   link and `w15:done="1"`. Reopening reports one resolved thread with one reply.
+- Existing Lexon preset templates: all 3 committed DOCX
+  presets opened and saved without losing package parts
+  (`nda-template.docx` 1047→1068 bytes; `perjanjian-jasa-template.docx` 1055→1077 bytes; `surat-kuasa-template.docx` 1042→1079 bytes).
+- Browser review identity: 2 revision cards are
+  deep-equal across an in-browser save/reload, including their public OOXML
+  revision addresses and ranges. Their keys recur on this unchanged fixture, but
+  EigenPal scopes review-decision keys to the open document, so that recurrence
+  is compatibility evidence rather than permission to persist keys.
+- Headless review decisions: `core/automation` listed
+  2 revisions, read type/author/date/range plus stable
+  `w14:paraId` endpoint identities, extracted matching public
+  (partName,w:id,author,date) addresses through canonical `core/store`, and
+  proved the complete structural fingerprints unchanged across save/reload.
+  `resolveRevisionBatch` accepted 2 selected
+  revision handles as one decision with 0 remaining;
+  the host saved 2908 valid DOCX bytes.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: 0 (empty array in
   `node-results.json`). Browser egress: the bundled React + Pro review runtime
@@ -39,9 +55,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 223.49 ms inside
+  direct server API completed in 177.08 ms inside
   the calling process; worker-thread execution completed in
-  363.07 ms including thread startup and
+  282.37 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

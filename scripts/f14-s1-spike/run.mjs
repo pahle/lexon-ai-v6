@@ -76,6 +76,22 @@ off the parent event loop without a new runtime or dependency.
 - Comments: saved \`word/comments.xml\` contains the comment and reply with the
   same author/date; \`word/commentsExtended.xml\` records the parent/child thread
   link and \`w15:done="1"\`. Reopening reports one resolved thread with one reply.
+- Existing Lexon preset templates: all ${node.presetRoundTrips.length} committed DOCX
+  presets opened and saved without losing package parts
+  (${node.presetRoundTrips.map((roundTrip) => `\`${roundTrip.file}\` ${roundTrip.inputBytes}→${roundTrip.savedBytes} bytes`).join('; ')}).
+- Browser review identity: ${browser.trackedChanges.beforeReload.length} revision cards are
+  deep-equal across an in-browser save/reload, including their public OOXML
+  revision addresses and ranges. Their keys recur on this unchanged fixture, but
+  EigenPal scopes review-decision keys to the open document, so that recurrence
+  is compatibility evidence rather than permission to persist keys.
+- Headless review decisions: \`core/automation\` listed
+  ${node.automationDecision.listed} revisions, read type/author/date/range plus stable
+  \`w14:paraId\` endpoint identities, extracted matching public
+  (partName,w:id,author,date) addresses through canonical \`core/store\`, and
+  proved the complete structural fingerprints unchanged across save/reload.
+  \`resolveRevisionBatch\` accepted ${node.automationDecision.acceptedCount} selected
+  revision handles as one decision with ${node.automationDecision.remaining} remaining;
+  the host saved ${node.automationDecision.savedBytes} valid DOCX bytes.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: ${node.nodeNetworkAttempts.length} (empty array in
   \`node-results.json\`). Browser egress: the bundled React + Pro review runtime
