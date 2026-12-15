@@ -752,3 +752,59 @@ test('stale anchors, legal holds, and worker failures do not rewrite a prior dec
     await api.app.close();
   }
 });
+
+test('version deletion refuses AI edit provenance with a typed conflict', async ({
+  services,
+}) => {
+  const api = await boot(services);
+  const editor = new EigenpalEditorPort({
+    size: 1,
+    queueLimit: 4,
+    timeoutMs: 10000,
+  });
+  const storage = new S3Storage({ ...services.s3, region: 'us-east-1' });
+  const encrypted = new EncryptedObjectStorage(storage);
+  try {
+    const seed = await seedPendingEdit({
+      api,
+      services,
+      editor,
+      storage,
+      encrypted,
+    });
+    const base = `${api.origin}/api/projects/${api.projectId}/documents/${seed.documentId}/editor`;
+    const lock = await fetch(`${base}/lock`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(lock.status).toBe(201);
+
+    for (const versionId of [seed.aiVersionId, seed.sourceVersionId]) {
+      const deleted = await fetch(`${base}/versions/${versionId}`, {
+        method: 'DELETE',
+        headers: api.headers(api.owner.cookieHeaders),
+      });
+      expect(deleted.status).toBe(409);
+    }
+
+    const pools = createPlatformPools(services);
+    try {
+      const rows = await pools.migrator.query(
+        `SELECT
+           (SELECT count(*)::int FROM app.document_versions
+             WHERE org_id=$1 AND document_id=$2) AS versions,
+           (SELECT status FROM app.document_edits
+             WHERE org_id=$1 AND id=$3) AS edit_status`,
+        [api.orgId, seed.documentId, seed.editId],
+      );
+      expect(rows.rows[0]).toEqual({ versions: 2, edit_status: 'pending' });
+    } finally {
+      await pools.close();
+    }
+  } finally {
+    await editor.close();
+    await storage.close();
+    await api.app.close();
+  }
+});

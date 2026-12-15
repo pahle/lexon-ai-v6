@@ -380,9 +380,8 @@ export class EditorVersionsService {
     documentId: string,
     versionId: string,
   ) {
-    const deleted = await this.database.withTenant(
-      { orgId: ctx.orgId, userId: ctx.userId },
-      async (tx) => {
+    const deleted = await this.database
+      .withTenant({ orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
         await this.assertMutable(tx, container, documentId);
         const { client } = requireSession(tx);
         await client.query(
@@ -440,8 +439,11 @@ export class EditorVersionsService {
           { versionCount: remaining.rows[0]?.count ?? 0 },
         );
         return target.rows[0];
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if ((error as { code?: string }).code === '23503') throw conflict();
+        throw error;
+      });
     for (const key of [
       deleted.object_key,
       deleted.editor_quarantine_object_key,
