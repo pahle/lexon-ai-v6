@@ -20,6 +20,7 @@ import {
   AiRunRepository,
   AiStepRepository,
   OutboxRepository,
+  requireSession,
   RunActorFactsRepository,
   TenantDatabase,
 } from '../../src/infrastructure/db/index.js';
@@ -1559,6 +1560,269 @@ test('snapshot recovery republishes a citation committed after the subscriber co
     await execute(1, 'run.start.v1');
     await execute(2, 'run.advance.v1');
     await execute(3, 'run.advance.v1');
+
+    const terminal = await readUntilReader(reader, '"type":"finish"', false);
+    const completeFrames = terminal.split('\n\n');
+    // The read can stop inside the terminal finish frame's network chunk;
+    // only frames closed by the SSE delimiter are complete enough to parse.
+    completeFrames.pop();
+    const frames = completeFrames
+      .map((frame) =>
+        frame
+          .split('\n')
+          .find((line) => line.startsWith('data: '))
+          ?.slice('data: '.length),
+      )
+      .filter((data): data is string => Boolean(data))
+      .map((data) => JSON.parse(data) as Record<string, unknown>);
+    const citation = frames.find(
+      (frame) =>
+        frame.type === 'snapshot-part' && frame.partType === 'data-citation',
+    );
+    expect(citation).toMatchObject({
+      type: 'snapshot-part',
+      partType: 'data-citation',
+      data: {
+        status: 'unverified',
+        tier: null,
+        document: {
+          documentId,
+          title: 'citation-terminal-recovery.pdf',
+        },
+      },
+    });
+    await reader.cancel().catch(() => {});
+  } finally {
+    controller.abort();
+    if (reader) await reader.cancel().catch(() => {});
+    await pools.close();
+    await app.close();
+  }
+});
+
+test('checkpoint-compatible mid-run recovery republishes a citation skipped by the checkpoint cursor', async ({
+  services,
+}) => {
+  const app = await createTestApi(
+    loadRuntimeConfig(
+      'api',
+      createSseAuthEnvironment(
+        services,
+        '/tmp/lexon-chat-sse-citation-midrun-checkpoint-health.json',
+      ),
+    ),
+  );
+  const pools = createPlatformPools(services);
+  const controller = new AbortController();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    await app.listen(0, '127.0.0.1');
+    const origin = await app.getUrl();
+    const headers = await apiHeaders(app);
+    const identity = (await (
+      await fetch(`${origin}/api/identity`, { headers })
+    ).json()) as { user: { id: string }; organization: { id: string } };
+    const tenant = {
+      orgId: identity.organization.id,
+      userId: identity.user.id,
+    };
+    const created = await fetch(`${origin}/api/chats`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        chatId: randomUUID(),
+        userMessageId: randomUUID(),
+        requestId: randomUUID(),
+        text: 'Summarize the payment protection in the agreement.',
+        effort: 'high',
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { runId } = (await created.json()) as { runId: string };
+
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const sourceText =
+      'Pemasok wajib membela dan mengganti rugi Pelanggan sesuai perjanjian.';
+    const fabricatedQuote =
+      'this passage was deliberately fabricated and never appears in the source document';
+    await pools.migrator.query(
+      `INSERT INTO app.documents
+         (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+          uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,NULL,'personal','files',$3,$3,'citation-terminal-recovery.pdf',1)`,
+      [tenant.orgId, documentId, tenant.userId],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,
+          size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+       VALUES ($1,$2,$3,1,'citation-terminal-recovery.pdf','application/pdf',1024,
+         decode(repeat('cf',32),'hex'),$4,'ready',$5,'ind','not_needed')`,
+      [
+        tenant.orgId,
+        versionId,
+        documentId,
+        `active/${versionId}`,
+        tenant.userId,
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_chunks
+         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+       VALUES ($1,$2,0,$3,'lexon_indonesian',
+         to_tsvector('app.lexon_indonesian'::regconfig,$3),$4::jsonb,7,false)`,
+      [
+        tenant.orgId,
+        versionId,
+        sourceText,
+        JSON.stringify({ pageStart: 7, pageEnd: 7 }),
+      ],
+    );
+
+    const database = app.get(TenantDatabase);
+    const runs = new AiRunRepository();
+    const steps = new AiStepRepository();
+    const operations = new AiOperationRepository();
+    const outbox = new OutboxRepository();
+    const registry = createProductionRunRegistry([
+      new ChatHistoryContextProvider(database),
+      new DocumentsContextProvider(database),
+      new MemoryPersonalContextProvider(database),
+      new MemoryMatterContextProvider(database),
+      new WorkflowContextProvider(database),
+    ]);
+    const usage = { inputTokens: 8, outputTokens: 8 };
+    let releaseContinuation!: () => void;
+    const continuationGate = new Promise<void>((resolve) => {
+      releaseContinuation = resolve;
+    });
+    let generation = 0;
+    const executor = new StepExecutor({
+      database,
+      runs,
+      steps,
+      operations,
+      facts: new RunActorFactsRepository(),
+      authorization: new RunAuthorizationService(),
+      coordinator: new StepCoordinator(
+        database,
+        runs,
+        steps,
+        new AttemptService(),
+        outbox,
+        new JobExecutor(database),
+        undefined,
+        operations,
+      ),
+      attempts: new AttemptService(),
+      registry,
+      gateway: {
+        async *generate() {
+          generation += 1;
+          if (generation === 1) {
+            yield {
+              type: 'tool-proposal',
+              toolCallId: 'terminal-recovery-search',
+              toolName: 'search_documents',
+              input: { query: 'pembelaan mengganti rugi' },
+            };
+            yield { type: 'usage', usage };
+            yield {
+              type: 'outcome',
+              outcome: {
+                finishReason: 'tool_calls',
+                attemptOutcome: 'succeeded',
+                retryable: false,
+                usage,
+              },
+            };
+            return;
+          }
+          yield {
+            type: 'text',
+            text: 'The retrieved document passage supports the answer',
+          };
+          yield {
+            type: 'text',
+            text: `〔cite c="${versionId}:0" q="${fabricatedQuote}"〕`,
+          };
+          yield { type: 'text', text: `.${'x'.repeat(9000)}` };
+          await continuationGate;
+          yield { type: 'usage', usage };
+          yield {
+            type: 'outcome',
+            outcome: {
+              finishReason: 'stop',
+              attemptOutcome: 'succeeded',
+              retryable: false,
+              usage,
+            },
+          };
+        },
+      },
+
+      streams: app.get(RunStreams),
+    });
+    const execute = (
+      sequence: number,
+      type: 'run.start.v1' | 'run.advance.v1',
+    ) =>
+      executor.execute(
+        {
+          outboxId: stepJobId(runId, sequence),
+          type,
+          ctx: tenant,
+          payload: { runId, sequence, expectedVersion: sequence },
+        },
+        { signal: new AbortController().signal },
+      );
+    await execute(1, 'run.start.v1');
+    await execute(2, 'run.advance.v1');
+    const continuation = execute(3, 'run.advance.v1');
+
+    let checkpoint:
+      | {
+          stream_event_id: string | null;
+          stream_resumable: boolean;
+          text_length: number;
+        }
+      | undefined;
+    const checkpointDeadline = Date.now() + 5_000;
+    while (!checkpoint && Date.now() < checkpointDeadline) {
+      checkpoint = await database.withTenant(tenant, async (tx) => {
+        const { client } = requireSession(tx);
+        const checkpoints = await client.query<{
+          stream_event_id: string | null;
+          stream_resumable: boolean;
+          text_length: number;
+        }>(
+          `SELECT stream_event_id,stream_resumable,octet_length(text)::integer AS text_length
+           FROM app.ai_checkpoints WHERE org_id=$1 AND run_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
+          [tenant.orgId, runId],
+        );
+        return checkpoints.rows[0];
+      });
+      if (!checkpoint) await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(checkpoint).toMatchObject({
+      stream_resumable: true,
+    });
+    expect(checkpoint?.stream_event_id).toMatch(/^\d+-\d+$/);
+    expect(checkpoint?.text_length).toBeGreaterThan(8192);
+
+    const response = await fetch(`${origin}/api/runs/${runId}/events`, {
+      headers: { ...headers, 'x-lexon-stream-recovery': 'snapshot' },
+      signal: controller.signal,
+    });
+    expect(response.status).toBe(200);
+    if (!response.body) throw new Error('Run event stream body unavailable');
+    reader = response.body.getReader();
+    const opening = await readUntilReader(reader, 'snapshot-end', false);
+    expect(opening).not.toContain('data-citation');
+
+    releaseContinuation();
+    await continuation;
 
     const terminal = await readUntilReader(reader, '"type":"finish"', false);
     const completeFrames = terminal.split('\n\n');

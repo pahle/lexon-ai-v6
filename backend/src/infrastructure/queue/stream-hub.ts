@@ -89,6 +89,8 @@ export class StreamHub {
     let recoveryEpoch = 0;
     let replayBarrierHighWater: string | undefined;
     let terminalSnapshotSent = false;
+    let resumedFromSnapshotCheckpoint = false;
+    let terminalSnapshotRecoveryPending = false;
     let activeGeneration = fallback?.streamGeneration;
     const buffered: StreamEntry[] = [];
     let bufferedBytes = 0;
@@ -263,6 +265,12 @@ export class StreamHub {
       entry: StreamEntry,
       generation?: number,
     ): Promise<void> => {
+      const finishEntry = isFinishEntry(entry);
+      if (finishEntry && resumedFromSnapshotCheckpoint && fallback) {
+        terminalSnapshotRecoveryPending = true;
+        startResync(true);
+        return;
+      }
       const dedupId = `${generation ?? 0}:${entry.id}`;
       if (recentIds.has(dedupId) || closed) return;
       recentIds.add(dedupId);
@@ -279,7 +287,7 @@ export class StreamHub {
       // sequence is complete and the subscription must end. Without this a
       // live incremental subscriber stays open forever — the snapshot
       // terminal close only reaches snapshot-recovering subscribers.
-      if (!closed && isFinishEntry(entry)) await close();
+      if (!closed && finishEntry) await close();
     };
 
     const enqueueSnapshot = async (
@@ -556,6 +564,12 @@ export class StreamHub {
           if (!terminalSnapshotSent) await terminalSnapshot(current.snapshot);
           return;
         }
+        if (terminalSnapshotRecoveryPending) {
+          await emitSnapshotIfChanged(current.snapshot, forceSnapshot);
+          if (interrupted()) return;
+          forceSnapshot = false;
+          return;
+        }
         const currentGeneration = await this.reader.generation(key);
         if (interrupted()) return;
         activeGeneration = currentGeneration;
@@ -617,6 +631,7 @@ export class StreamHub {
           return;
         }
 
+        resumedFromSnapshotCheckpoint = true;
         await emitSnapshotIfChanged(current.snapshot, forceSnapshot, {
           generation: currentGeneration!,
           eventId: cursor!,
@@ -732,6 +747,7 @@ export class StreamHub {
           snapshotCompatible && valkeyGeneration !== undefined && snapshotCursor
             ? `${valkeyGeneration}:${snapshotCursor}`
             : undefined;
+        if (checkpointId) resumedFromSnapshotCheckpoint = true;
         const complete = await enqueueSnapshot(
           fallback!.snapshot,
           checkpointId,
