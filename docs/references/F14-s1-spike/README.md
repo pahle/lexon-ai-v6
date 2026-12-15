@@ -52,7 +52,11 @@ off the parent event loop without a new runtime or dependency.
   proved the complete structural fingerprints unchanged across save/reload.
   `resolveRevisionBatch` accepted 2 selected
   revision handles as one decision with 0 remaining;
-  the host saved 2908 valid DOCX bytes.
+  the host saved 2908 valid DOCX bytes. In a fresh
+  host opened from the same mutated bytes, it rejected both selected handles as one
+  decision with 0 remaining, removed all revision
+  markup, restored the original replacement state, and saved
+  2907 valid DOCX bytes.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: 0 (empty array in
   `node-results.json`). Browser egress: the bundled React + Pro review runtime
@@ -60,9 +64,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 184.27 ms inside
+  direct server API completed in 171.53 ms inside
   the calling process; worker-thread execution completed in
-  291.5 ms including thread startup and
+  290.89 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

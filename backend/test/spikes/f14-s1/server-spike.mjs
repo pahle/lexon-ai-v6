@@ -536,6 +536,71 @@ async function verifyAutomationDecision(input) {
     }).results[0].value.handles.length;
     const saved = reloadedHost.save();
     assert.equal(saved.ok, true, 'automation decision save failed');
+
+    const rejectHost = openHost(edited);
+    let reject;
+    try {
+      const rejectState = readState(rejectHost);
+      assert.equal(
+        rejectState.fingerprints.length,
+        2,
+        'reject fixture revision count mismatch',
+      );
+      const rejectDecision = rejectHost.execute({
+        operations: [
+          {
+            op: 'resolveRevisionBatch',
+            body: rejectState.body,
+            action: 'reject',
+            revisions: rejectState.revisions,
+          },
+        ],
+      });
+      assert.equal(
+        rejectDecision.ok,
+        true,
+        'atomic revision-pair reject failed',
+      );
+      const rejectResult = rejectDecision.results[0];
+      assert.equal(
+        rejectResult.status,
+        'ok',
+        'revision reject batch was refused',
+      );
+      assert.equal(rejectResult.value.kind, 'revisionBatch');
+      assert.equal(
+        rejectResult.value.result.skipped.length,
+        0,
+        'revision reject batch skipped a selected change',
+      );
+      const rejectRemaining = rejectHost.execute({
+        operations: [{ op: 'getRevisions', body: rejectState.body }],
+      }).results[0].value.handles.length;
+      const rejectSaved = rejectHost.save();
+      assert.equal(rejectSaved.ok, true, 'automation reject save failed');
+      const rejectDocument = partStrings(rejectSaved.bytes)[
+        'word/document.xml'
+      ];
+      const revisionElementsRemaining =
+        rejectDocument.match(/<w:(?:ins|del)[\s>]/gu)?.length ?? 0;
+      const insertedTextRemoved = !rejectDocument.includes('within 30 days');
+      const originalTextRestored = rejectDocument.includes('within 7 days');
+      assert.equal(revisionElementsRemaining, 0, 'reject left revision markup');
+      assert.equal(insertedTextRemoved, true, 'reject retained inserted text');
+      assert.equal(originalTextRestored, true, 'reject lost original text');
+      reject = {
+        resolvedCount: rejectResult.value.result.resolved.length,
+        changed: rejectDecision.changed,
+        remaining: rejectRemaining,
+        revisionElementsRemaining,
+        insertedTextRemoved,
+        originalTextRestored,
+        savedBytes: rejectSaved.bytes.length,
+      };
+    } finally {
+      rejectHost.dispose();
+    }
+
     return {
       listed: initial.fingerprints.length,
       fingerprints: initialFingerprints,
@@ -544,6 +609,7 @@ async function verifyAutomationDecision(input) {
       acceptChanged: decision.changed,
       remaining,
       savedBytes: saved.bytes.length,
+      reject,
     };
   } finally {
     initialHost.dispose();

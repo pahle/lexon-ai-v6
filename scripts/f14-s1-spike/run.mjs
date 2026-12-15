@@ -96,7 +96,11 @@ off the parent event loop without a new runtime or dependency.
   proved the complete structural fingerprints unchanged across save/reload.
   \`resolveRevisionBatch\` accepted ${node.automationDecision.acceptedCount} selected
   revision handles as one decision with ${node.automationDecision.remaining} remaining;
-  the host saved ${node.automationDecision.savedBytes} valid DOCX bytes.
+  the host saved ${node.automationDecision.savedBytes} valid DOCX bytes. In a fresh
+  host opened from the same mutated bytes, it rejected both selected handles as one
+  decision with ${node.automationDecision.reject.remaining} remaining, removed all revision
+  markup, restored the original replacement state, and saved
+  ${node.automationDecision.reject.savedBytes} valid DOCX bytes.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: ${node.nodeNetworkAttempts.length} (empty array in
   \`node-results.json\`). Browser egress: the bundled React + Pro review runtime

@@ -215,12 +215,13 @@ for the exact canonical bytes, reads type/author/date/range plus the public
 `w14:paraId` identity of the range endpoints, and matches the row's stored
 structural fingerprint exactly. S1 proves that fingerprint survives save/reload,
 that save writes canonical paragraph identities even for existing templates whose
-source XML lacked them, and that both halves of a replacement can be accepted in
-one atomic batch. Application captures public-address and structural-fingerprint
-sets immediately before and after mutation inside the same serialized worker job
-and stores only their exact difference, so pre-existing same-author revisions can
-never be claimed as part of a new edit.
-The implementation uses `resolveRevisionBatch` over the complete matched handle
+source XML lacked them, and that both halves of a replacement can be accepted or
+rejected in one atomic batch, with reject restoring the original replacement state
+and removing all revision markup. Application captures public-address and
+structural-fingerprint sets immediately before and after mutation inside the same
+serialized worker job and stores only their exact difference, so pre-existing
+same-author revisions can never be claimed as part of a new edit. The
+implementation uses `resolveRevisionBatch` over the complete matched handle
 set rather than independent best-effort decisions. Handles are never persisted.
 Ambiguous, missing, or shifted anchors return
 `stale`/conflict with no fuzzy fallback. Duplicate decisions are idempotent on

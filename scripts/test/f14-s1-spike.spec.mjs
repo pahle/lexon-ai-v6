@@ -44,6 +44,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /resolveRevisionBatch/u);
   assert.match(report, /keys to the open document/u);
   assert.match(report, /canonical identities for every paragraph/u);
+  assert.match(report, /rejected both selected handles/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
@@ -75,6 +76,19 @@ test('S1 report and machine-readable evidence are committed', () => {
     ),
   );
   assert.ok(node.automationDecision.savedBytes > 0);
+  assert.deepEqual(
+    node.presetRoundTrips.map(
+      (roundTrip) => roundTrip.paragraphIdentityBackfilled,
+    ),
+    [true, true, true],
+  );
+  assert.equal(node.automationDecision.reject.resolvedCount, 2);
+  assert.equal(node.automationDecision.reject.changed, true);
+  assert.equal(node.automationDecision.reject.remaining, 0);
+  assert.equal(node.automationDecision.reject.revisionElementsRemaining, 0);
+  assert.equal(node.automationDecision.reject.insertedTextRemoved, true);
+  assert.equal(node.automationDecision.reject.originalTextRestored, true);
+  assert.ok(node.automationDecision.reject.savedBytes > 0);
   assert.ok(node.isolation.workerThread.savedBytes > 0);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
   assert.deepEqual(browser.outbound, []);

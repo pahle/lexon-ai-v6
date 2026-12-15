@@ -2,17 +2,17 @@
   "packageVersion": "2.43.0",
   "attributionAuthor": "Lexon AI (on behalf of Spike User)",
   "roundTrip": {
-    "savedBytes": 3774,
+    "savedBytes": 3773,
     "reopenedReview": {
       "revisions": [
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T04:29:01.000Z",
+          "date": "2026-12-15T05:04:10.000Z",
           "type": "Delete"
         },
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T04:29:01.000Z",
+          "date": "2026-12-15T05:04:10.000Z",
           "type": "Insert"
         }
       ],
@@ -64,7 +64,7 @@
       {
         "type": "Delete",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T04:29:01Z",
+        "date": "2026-12-15T05:04:10Z",
         "startParagraphId": "5D0B46D1",
         "startOffset": 15,
         "endParagraphId": "5D0B46D1",
@@ -74,13 +74,13 @@
           "kind": "Delete",
           "id": "0",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T04:29:01Z"
+          "date": "2026-12-15T05:04:10Z"
         }
       },
       {
         "type": "Insert",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T04:29:01Z",
+        "date": "2026-12-15T05:04:10Z",
         "startParagraphId": "5D0B46D1",
         "startOffset": 28,
         "endParagraphId": "5D0B46D1",
@@ -90,7 +90,7 @@
           "kind": "Insert",
           "id": "1",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T04:29:01Z"
+          "date": "2026-12-15T05:04:10Z"
         }
       }
     ],
@@ -98,22 +98,31 @@
     "acceptedCount": 2,
     "acceptChanged": true,
     "remaining": 0,
-    "savedBytes": 2908
+    "savedBytes": 2908,
+    "reject": {
+      "resolvedCount": 2,
+      "changed": true,
+      "remaining": 0,
+      "revisionElementsRemaining": 0,
+      "insertedTextRemoved": true,
+      "originalTextRestored": true,
+      "savedBytes": 2907
+    }
   },
   "nodeNetworkAttempts": [],
   "isolation": {
     "paragraphCount": 8000,
     "direct": {
-      "durationMs": 184.27,
+      "durationMs": 171.53,
       "timerLagMs": 0,
       "eventLoopDelayMaxMs": 0,
       "eventLoopDelayP99Ms": 0
     },
     "workerThread": {
-      "durationMs": 291.5,
+      "durationMs": 290.89,
       "timerLagMs": 0,
-      "eventLoopDelayMaxMs": 12.1,
-      "eventLoopDelayP99Ms": 12.1,
+      "eventLoopDelayMaxMs": 12.53,
+      "eventLoopDelayP99Ms": 12.53,
       "savedBytes": 98993
     }
   }
