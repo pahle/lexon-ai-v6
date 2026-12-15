@@ -264,6 +264,7 @@ export async function runCompare({
   outDir,
   ids,
   prototype = PROTOTYPE_PATH,
+  revision = PROTOTYPE_REVISION,
 }) {
   mkdirSync(outDir, { recursive: true });
   const results = [];
@@ -326,7 +327,7 @@ export async function runCompare({
   );
   writeFileSync(
     resolve(outDir, 'README.md'),
-    `# Prototype comparison\n\nCaptures compared with prototype revision ${PROTOTYPE_REVISION} (pixel diff, YIQ threshold 0.1, animated parts masked). Gate: ${THRESHOLD_PERCENT}%. Variants: d desktop, m mobile, -dark dark. Sheets: prototype | capture | diff.\n\n${over} over ${THRESHOLD_PERCENT}% of ${results.length} variants.\n\n| id | variant | % differing | result |\n| --- | --- | --- | --- |\n${rows.join('\n')}\n`,
+    `# Prototype comparison\n\nCaptures compared with prototype revision ${revision} (pixel diff, YIQ threshold 0.1, animated parts masked). Gate: ${THRESHOLD_PERCENT}%. Variants: d desktop, m mobile, -dark dark. Sheets: prototype | capture | diff.\n\n${over} over ${THRESHOLD_PERCENT}% of ${results.length} variants.\n\n| id | variant | % differing | result |\n| --- | --- | --- | --- |\n${rows.join('\n')}\n`,
   );
   return results;
 }

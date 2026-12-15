@@ -41,3 +41,9 @@ Execute Tasks 1-10 plus backend F18 lifecycle deletion convergence toward STOP (
 and prepare Task 12 prototype r30 toward STOP (b). Do not begin Task 13 product
 frontend UI before STOP (b) adjudication. Notify reviewer with exact PR/head SHA at
 STOP (b) and STOP (c).
+
+## 2026-12-15 prototype r30 implementation checkpoint
+
+Task 12 prototype r30 is implemented and locally verified, but STOP (b) remains unapproved. Created the standalone source/generated pair under `docs/design/f14-prototype/source/`, ten required states, 40 committed captures, committed comparison results, measured accessibility evidence, and README integration ruling. Verification: `node --test scripts/test/f14-prototype.spec.mjs` 6/6 PASS; `node --test scripts/test/visual-compare-prototype.spec.mjs` 7/7 PASS; visual workflow 40/40 variants PASS at 0.00% maximum differing pixels against the 1.5% gate; measured minimum contrast 5.01:1; focus order, target size, non-color status, and reduced-motion checks pass; Impeccable detector zero findings. Product frontend UI has not started.
+
+Immediate next step: commit exactly `design(f14): prototype r30`, open the STOP (b) notification with exact PR/SHA, and wait for adjudication. This prototype-only branch is separate from the STOP (c) backend/evals branch so each reviewer lane stays scoped.
