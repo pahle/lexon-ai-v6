@@ -72,7 +72,7 @@ Create/modify only through the tasks below. Migration numbers are append-only in
 - Create: `backend/drizzle/0161_document_working_drafts.sql`, `0162_document_editor_locks.sql`, `0163_document_edits.sql`
 - Test: `backend/test/integration/f14-editor-tables.spec.ts`
 
-- [ ] **Step 1:** Write failing RLS/shape tests for tenant isolation, one-draft-per-user uniqueness, one-lock-per-document uniqueness, edit status enum, forced RLS enabled, and migrator/app grants.
+- [ ] **Step 1:** Write failing RLS/shape tests for tenant isolation, one-draft-per-user uniqueness, one-lock-per-document uniqueness, edit status enum, schema-versioned bounded `revision_anchor` shape, forced RLS enabled, and migrator/app grants.
 - [ ] **Step 2:** Run integration test; expect relation-missing failures.
 - [ ] **Step 3:** Implement append-only SQL and Drizzle definitions following `0053_documents.sql` patterns: org-composite PK/FKs, `ENABLE` + `FORCE ROW LEVEL SECURITY`, narrow `lexon_app` grants, `lexon_migrator` internal policies.
 - [ ] **Step 4:** Run integration tests and migration drift check; expect PASS.
@@ -127,8 +127,8 @@ Create/modify only through the tasks below. Migration numbers are append-only in
 - Modify: `backend/src/modules/editor/editor-port.ts`, `editor.controller.ts`, `editor.service.ts`
 - Test: `backend/test/integration/f14-editor-review-export.spec.ts`
 
-- [ ] **Step 1:** Write failing tests proving native OOXML list/jump identifiers survive save/reload, individual accept/reject, comments/replies/resolve state, DOCX export byte equality with canonical object, PDF export freshness/staleness contract, and download security headers.
-- [ ] **Step 2:** Implement server review operations through worker pool with per-document serialization; fail closed on ambiguous/stale anchors.
+- [ ] **Step 1:** Write failing tests proving native OOXML list/jump identifiers survive save/reload, individual accept/reject, atomic replacement-pair resolution, stable `w14:paraId`/offset structural fingerprints, comments/replies/resolve state, DOCX export byte equality with canonical object, PDF export freshness/staleness contract, and download security headers.
+- [ ] **Step 2:** Implement server review operations through the worker pool's headless `core/automation` lane with per-document serialization; match exact structural fingerprints and fail closed on ambiguous/stale anchors. Browser UI may use session-local review keys only after matching the stored public OOXML address tuple.
 - [ ] **Step 3:** Implement DOCX export streaming using existing download hygiene; wire PDF export through existing LibreOffice sandbox conversion lane without new dependency.
 - [ ] **Step 4:** Run integration tests; expect PASS.
 - [ ] **Step 5:** Commit `feat(f14): add review operations and export`.
@@ -156,7 +156,7 @@ Create/modify only through the tasks below. Migration numbers are append-only in
 - Modify: `backend/src/modules/editor/editor-edits.service.ts`, `editor.controller.ts`; chat stream/response contracts as needed
 - Test: `backend/test/integration/f14-edit-decisions.spec.ts`
 
-- [ ] **Step 1:** Write failing tests for pending/accepted/rejected/stale transitions, actor/timestamp persistence, decision permission, duplicate decision idempotency, jump identifier stability, accept/reject canonical OOXML mutation, failure keeping prior decision, and uniform cross-tenant behavior.
+- [ ] **Step 1:** Write failing tests for pending/accepted/rejected/stale transitions, actor/timestamp persistence, decision permission, duplicate decision idempotency, public-address jump stability, multi-revision anchor matching, atomic accept/reject canonical OOXML mutation, failure keeping prior decision, and uniform cross-tenant behavior.
 - [ ] **Step 2:** Implement decision endpoint and canonical mutation through serialized worker jobs; update revision/OOXML and persist decision atomically where storage transaction boundaries permit.
 - [ ] **Step 3:** Run tests; expect PASS.
 - [ ] **Step 4:** Commit `feat(f14): persist AI edit decisions`.

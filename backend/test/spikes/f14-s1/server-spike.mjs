@@ -10,6 +10,7 @@ import { Worker } from 'node:worker_threads';
 import { strFromU8, unzipSync } from 'fflate';
 import { DocxEditor } from '@docx-editor.dev/editor-api';
 import { createServerAutomationHost } from '@docx-editor.dev/core/automation';
+import { readOoxmlPackage } from '@docx-editor.dev/core/store';
 import { makeFeatureDocx } from './fixture.mjs';
 
 const author = 'Lexon AI (on behalf of Spike User)';
@@ -20,6 +21,37 @@ function partStrings(bytes) {
   return Object.fromEntries(
     Object.entries(parts).map(([name, data]) => [name, strFromU8(data)]),
   );
+}
+
+function readRevisionAddresses(bytes) {
+  const opened = readOoxmlPackage(bytes);
+  assert.equal(opened.ok, true, opened.ok ? '' : opened.reason);
+  const partName = '/word/document.xml';
+  const part = opened.package.parts.get(partName);
+  assert.ok(part, 'main document part missing for revision addressing');
+  const revisions = [];
+  const walk = (node) => {
+    if (!node || node.kind === 'textValue') return;
+    if (node.localName === 'ins' || node.localName === 'del') {
+      const attribute = (name) =>
+        node.attributes.find(
+          (candidate) =>
+            candidate.namespaceUri ===
+              'http://schemas.openxmlformats.org/wordprocessingml/2006/main' &&
+            candidate.localName === name,
+        )?.value;
+      revisions.push({
+        partName,
+        kind: node.localName === 'ins' ? 'Insert' : 'Delete',
+        id: attribute('id'),
+        author: attribute('author'),
+        date: attribute('date'),
+      });
+    }
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(part.root);
+  return revisions;
 }
 
 function assertRoundTripParts(bytes) {
@@ -384,10 +416,13 @@ async function verifyAutomationDecision(input) {
   } finally {
     editing.dispose();
   }
-  const opened = createServerAutomationHost(edited);
-  assert.equal(opened.ok, true, opened.ok ? '' : opened.reason);
-  const host = opened.host;
-  try {
+
+  const openHost = (bytes) => {
+    const opened = createServerAutomationHost(bytes);
+    assert.equal(opened.ok, true, opened.ok ? '' : opened.reason);
+    return opened.host;
+  };
+  const readState = (host) => {
     const document = host.execute({ operations: [{ op: 'getDocument' }] })
       .results[0].value.handle;
     const body = host.execute({
@@ -396,7 +431,6 @@ async function verifyAutomationDecision(input) {
     const revisions = host.execute({
       operations: [{ op: 'getRevisions', body }],
     }).results[0].value.handles;
-    assert.equal(revisions.length, 2, 'automation revision listing incomplete');
     const reads = host.execute({
       operations: revisions.flatMap((revision) => [
         { op: 'getRevisionType', revision },
@@ -406,26 +440,93 @@ async function verifyAutomationDecision(input) {
       ]),
     });
     assert.equal(reads.ok, true, 'automation revision reads failed');
-    const decision = host.execute({
-      operations: [{ op: 'acceptRevision', revision: revisions[0] }],
+    const fingerprints = revisions.map((revision, index) => {
+      const base = index * 4;
+      const span = reads.results[base + 3].value.span;
+      const paragraphIds = host.execute({
+        operations: [
+          { op: 'getParagraphId', paragraph: span.start.paragraph },
+          { op: 'getParagraphId', paragraph: span.end.paragraph },
+        ],
+      });
+      assert.equal(paragraphIds.ok, true, 'paragraph identity read failed');
+      return {
+        type: reads.results[base].value.text,
+        author: reads.results[base + 1].value.text,
+        date: reads.results[base + 2].value.text,
+        startParagraphId: paragraphIds.results[0].value.text,
+        startOffset: span.start.offset,
+        endParagraphId: paragraphIds.results[1].value.text,
+        endOffset: span.end.offset,
+      };
     });
-    assert.equal(decision.ok, true, 'automation acceptRevision failed');
-    const remaining = host.execute({
-      operations: [{ op: 'getRevisions', body }],
+    return { body, revisions, fingerprints };
+  };
+
+  const initialHost = openHost(edited);
+  let reloadedHost;
+  try {
+    const initialSave = initialHost.save();
+    assert.equal(initialSave.ok, true, 'automation pre-reload save failed');
+    const initial = readState(initialHost);
+    reloadedHost = openHost(initialSave.bytes);
+    const reloaded = readState(reloadedHost);
+    assert.equal(initial.fingerprints.length, 2, 'revision count mismatch');
+    const initialAddresses = readRevisionAddresses(edited);
+    const reloadedAddresses = readRevisionAddresses(initialSave.bytes);
+    assert.deepEqual(
+      reloadedAddresses,
+      initialAddresses,
+      'public revision addresses changed across save/reload',
+    );
+    const withAddresses = (state, addresses) =>
+      state.fingerprints.map((fingerprint, index) => {
+        const address = addresses[index];
+        assert.equal(
+          address?.kind,
+          fingerprint.type,
+          'revision address order does not match automation order',
+        );
+        assert.equal(address?.author, fingerprint.author);
+        assert.equal(address?.date, fingerprint.date);
+        return { ...fingerprint, address };
+      });
+    const initialFingerprints = withAddresses(initial, initialAddresses);
+    const reloadedFingerprints = withAddresses(reloaded, reloadedAddresses);
+    assert.deepEqual(
+      reloadedFingerprints,
+      initialFingerprints,
+      'structural revision fingerprint changed across save/reload',
+    );
+    const decision = reloadedHost.execute({
+      operations: reloaded.revisions.map((revision) => ({
+        op: 'acceptRevision',
+        revision,
+      })),
+    });
+    assert.equal(decision.ok, true, 'atomic revision-pair accept failed');
+    assert.equal(
+      decision.results.every((result) => result.status === 'ok'),
+      true,
+      'one revision in the pair was not accepted',
+    );
+    const remaining = reloadedHost.execute({
+      operations: [{ op: 'getRevisions', body: reloaded.body }],
     }).results[0].value.handles.length;
-    const saved = host.save();
-    assert.equal(saved.ok, true, 'automation save failed');
+    const saved = reloadedHost.save();
+    assert.equal(saved.ok, true, 'automation decision save failed');
     return {
-      listed: revisions.length,
-      firstType: reads.results[0].value.text,
-      firstAuthor: reads.results[1].value.text,
-      firstDate: reads.results[2].value.text,
+      listed: initial.fingerprints.length,
+      fingerprints: initialFingerprints,
+      reloadMatches: true,
+      acceptedCount: decision.results.length,
       acceptChanged: decision.changed,
       remaining,
       savedBytes: saved.bytes.length,
     };
   } finally {
-    host.dispose();
+    initialHost.dispose();
+    reloadedHost?.dispose();
   }
 }
 

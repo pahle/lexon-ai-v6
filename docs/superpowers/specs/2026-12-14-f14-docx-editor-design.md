@@ -30,7 +30,10 @@ approach is fixed by the locked specs and confirmed by S1:
 
 1. **Chosen: EigenPal behind a domain `EditorPort`.** Browser rendering uses
    `@docx-editor.dev/core` + `/react` + `/pro`; server mutations use `/core` +
-   `/editor-api`. Domain code and REST contracts depend only on `shared/`.
+   `/editor-api`, with headless review-decision execution through the public
+   `/core/automation` host and bounded revision-address extraction through
+   `/core/store`. Domain code and REST contracts depend only on
+   `shared/`.
 2. **Chosen: server-side AI mutation in a bounded worker-thread pool.** S1
    proved attributed mutations can execute in a worker thread. Even though the
    measured workload yielded cooperatively, EigenPal makes no event-loop
@@ -61,8 +64,9 @@ write delegation is in scope.
   `node scripts/f14-s1-spike/run.mjs`.
 - Native OOXML revisions/comments are viable with the exact AI attribution
   pattern `"Lexon AI (on behalf of <user>)"` and ISO timestamps.
-- The backend adapter must isolate `createServer`, `run`, and `save` inside a
-  bounded worker-thread pool. Pool size is configuration-backed, default `1`
+- The backend adapter must isolate `createServer`, `run`, `save`, and
+  `core/automation` host execution inside a bounded worker-thread pool. Pool
+  size is configuration-backed, default `1`
   per process, queue bounded, per-job timeout bounded, and bytes transferred
   rather than retained by the caller. No document content may appear in worker
   errors/logs.
@@ -76,7 +80,8 @@ write delegation is in scope.
 Define `shared/src/editor.ts` and export it from `shared/src/index.ts`:
 
 - `EditorPort` domain interface: `open`, `save`, `applySuggestions`,
-  `listChanges`, `export` (type-level contract; implementations live only in
+  `listChanges`, `resolveChanges`, `export` (type-level contract;
+  implementations live only in
   adapters). No method returns vendor classes.
 - Zod contracts: `EditorOpenInput`, `EditorSaveResult`,
   `EditorSuggestionInput`, `EditorAppliedSuggestion`, `EditorTrackedChange`,
@@ -110,10 +115,16 @@ Use sparse append-only files:
   forced RLS; lease TTL default 90 seconds. Holder/owner force-release policy
   is service-enforced inside tenant transactions; table grants remain narrow.
 - `0163_document_edits.sql`: `(org_id,id)` PK; `document_id`,
-  `source_version_id`, nullable `result_version_id`, `run_id`, `revision_id`,
-  `status` in `pending|accepted|rejected|stale`, bounded `reason_summary`
-  (K1-safe model summary only after scrubbing), `decided_by_user_id`,
-  `decided_at`, `created_at`; forced RLS.
+  `source_version_id`, nullable `result_version_id`, `run_id`,
+  `revision_anchor jsonb not null`, `status` in
+  `pending|accepted|rejected|stale`, bounded `reason_summary` (K1-safe model
+  summary only after scrubbing), `decided_by_user_id`, `decided_at`,
+  `created_at`; forced RLS. The brief's singular `revision_id` is deliberately
+  interpreted as a logical decision anchor because one substitution can be a
+  native delete/insert pair with two OOXML `w:id` values. `revision_anchor` is
+  schema-versioned metadata only (`v`, story/part, and per-revision kind,
+  public `(id,author,date)` address, `w14:paraId`, offsets); it contains no
+  document text and is size-bounded.
 - `0164_document_editor_audit.sql`: add audit allowlist entries for
   `document.editor.lock_acquired`, `document.editor.lock_released`,
   `document.editor.lock_force_released`, `document.version.saved`,
@@ -176,8 +187,9 @@ users get uniform 404/403 without metadata leakage.
 
 Browser adapter wraps EigenPal Root/Viewport/Content and Pro review module in
 Lexon chrome. Modes: Viewing, Editing, Suggesting. Markup modes: All markup,
-Simple markup, Proposed, Original. Revision list supports jump by OOXML
-revision id/review key, individual accept/reject and accept-all/reject-all.
+Simple markup, Proposed, Original. Revision list supports jump by public OOXML
+revision address (using the session-local review key only as the browser
+activation handle), individual accept/reject and accept-all/reject-all.
 Comments support create/reply/resolve/delete and persist canonically in OOXML.
 The server `EditorPort` exposes equivalent list/accept/reject operations for AI
 edit decision cards where backend mutation is required.
@@ -187,14 +199,22 @@ their durable keys. Browser review keys are presentation locators only: S1 shows
 they survive an unchanged browser save/reload, but the 2.43.0 server object
 model does not accept those long UI keys through `getReviewItemRevisions`, so
 they are not portable backend identifiers and Lexon never parses their internal
-format. Server accept/reject instead uses EigenPal's public headless
-`core/automation` host in the same bounded worker seam. It lists fresh
-transaction-time revision handles for the exact canonical bytes, reads their
-type/author/date/range, and resolves the Lexon decision row by its stored
-structural fingerprint (never content). Ambiguous, missing, or shifted anchors
-return `stale`/conflict with no fuzzy fallback; handles are never persisted.
-Duplicate decisions are idempotent on the Lexon decision row, not on text
-matching.
+format. Browser jump-to-revision scans the live review items and matches the
+public OOXML address tuple (`partName`, `w:id`, author, date) stored in the
+decision anchor, then activates the resulting session-local key. At application
+time the adapter reads those tuples through EigenPal's bounded canonical
+`core/store` package model; neither domain code nor the production adapter
+regex-parses OOXML strings.
+
+Server accept/reject uses EigenPal's public headless `core/automation` host in
+the same bounded worker seam. It lists fresh transaction-time revision handles
+for the exact canonical bytes, reads type/author/date/range plus the public
+`w14:paraId` identity of the range endpoints, and matches the row's stored
+structural fingerprint exactly. S1 proves that fingerprint survives save/reload
+and that both halves of a replacement can be accepted in one atomic batch.
+Handles are never persisted. Ambiguous, missing, or shifted anchors return
+`stale`/conflict with no fuzzy fallback. Duplicate decisions are idempotent on
+the Lexon decision row, not on text matching.
 
 ### AI `edit_document`
 
@@ -213,8 +233,9 @@ the existing ToolProvider/CapabilityPolicy seams:
   Hold, serializes mutations per document (database/Valkey lock), applies each
   substitution with `TrackMineOnly` in the worker pool, requires a unique
   anchor, and fails closed as `stale`/`anchor_not_found` without corruption.
-- Successful application saves a new immutable `ai_edit` version and writes
-  `document_edits` rows with pending status. Chat and editor side-panel cards
+- Successful application captures the complete multi-revision decision
+  anchor, saves a new immutable `ai_edit` version, and writes `document_edits`
+  rows with pending status. Chat and editor side-panel cards
   show reason summaries/status, jump to revision, and per-edit Accept/Reject.
   Decisions update canonical OOXML, save/record according to session state,
   persist actor/timestamp, and emit audit events.

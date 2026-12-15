@@ -32,7 +32,13 @@ function SpikeEditor() {
               author: item.author,
               date: item.date ?? null,
               address: item.item.address,
-              partName: item.item.ranges[0]?.partName ?? null,
+              ranges: item.item.ranges.map((range) => ({
+                partName: range.partName,
+                startParagraphId: range.start.paragraphId,
+                startOffset: range.start.offset,
+                endParagraphId: range.end.paragraphId,
+                endOffset: range.end.offset,
+              })),
             }));
         const beforeReload = reviewItems();
         const saved = await editor.save();

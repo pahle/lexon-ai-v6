@@ -36,5 +36,7 @@ gate is approved. No product implementation has started.
 ## Next action
 
 PR #345 is open against `f14-docx-editor` and the reviewer has been notified.
-Current exact head is `f3692a7e5538253d3bd49b54227f33dee2ff42fd`. Work is
-limited to keeping exact-head CI green and the STOP (a) evidence accurate. Wait for STOP (a) adjudication before product implementation.
+Use `git rev-parse HEAD` for the current exact head; the latest PR reviewer
+comment identifies the evidence head under adjudication. Work is limited to
+keeping exact-head CI green and the STOP (a) evidence accurate. Wait for STOP (a)
+adjudication before product implementation.

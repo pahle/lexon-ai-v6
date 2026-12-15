@@ -55,7 +55,19 @@ test('S1 report and machine-readable evidence are committed', () => {
     node.presetRoundTrips.every((roundTrip) => roundTrip.savedBytes > 0),
   );
   assert.equal(node.automationDecision.listed, 2);
+  assert.equal(node.automationDecision.reloadMatches, true);
+  assert.equal(node.automationDecision.acceptedCount, 2);
+  assert.equal(node.automationDecision.remaining, 0);
   assert.equal(node.automationDecision.acceptChanged, true);
+  assert.ok(
+    node.automationDecision.fingerprints.every(
+      (fingerprint) =>
+        fingerprint.startParagraphId.length > 0 &&
+        fingerprint.endParagraphId.length > 0 &&
+        fingerprint.address.partName === '/word/document.xml' &&
+        fingerprint.address.id.length > 0,
+    ),
+  );
   assert.ok(node.automationDecision.savedBytes > 0);
   assert.ok(node.isolation.workerThread.savedBytes > 0);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
