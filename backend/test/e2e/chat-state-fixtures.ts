@@ -218,7 +218,7 @@ function liveSubagent(
   options: {
     title: string;
     status: 'queued' | 'running';
-    activity: 'Queued' | 'Searching documents…';
+    activity: 'Starting' | 'Searching documents…' | null;
     stepCount: number;
   },
 ) {
@@ -1476,7 +1476,7 @@ export function subagentRunFrames(state: string) {
               liveSubagent(index + 5, {
                 title,
                 status: 'queued',
-                activity: 'Queued',
+                activity: null,
                 stepCount: 0,
               }),
           ),
