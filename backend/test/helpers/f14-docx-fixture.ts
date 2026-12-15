@@ -1,6 +1,14 @@
 import { strToU8, zipSync } from 'fflate';
 
-export function makeEditorFixtureDocx(): Uint8Array {
+const escapeXml = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+export function makeEditorFixtureDocx(
+  text = 'Payment is due within 7 days.',
+): Uint8Array {
   const xml = (value: string) => strToU8(value);
   return zipSync({
     '[Content_Types].xml': xml(
@@ -10,7 +18,7 @@ export function makeEditorFixtureDocx(): Uint8Array {
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     ),
     'word/document.xml': xml(
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Payment is due within 7 days.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${escapeXml(text)}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
     ),
   });
 }

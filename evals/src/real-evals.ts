@@ -77,8 +77,8 @@ const DEFAULT_OPTIONS: Omit<
   // Measured full-run floor: 20,607 (progressive disclosure, reference-read
   // iteration); +93 tokens operational margin. Never round higher.
   skillsMaxEstimatedInputTokens: 20700,
-  // Measured full-run editor-write floor: 18,562 (approval-resume history);
-  // +88 tokens operational margin. Never round higher.
+  // Derived full-run editor-write floor: 18,570 (approval-resume history);
+  // +80 tokens operational margin. Never round higher.
   editDocumentMaxEstimatedInputTokens: 18650,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,

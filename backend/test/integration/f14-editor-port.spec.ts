@@ -100,3 +100,53 @@ test('EditorPort distinguishes missing and ambiguous substitution anchors', asyn
     await port.close();
   }
 });
+
+test('EditorPort enforces exact adjacent substitution context', async () => {
+  const port = new EigenpalEditorPort({
+    size: 1,
+    queueLimit: 2,
+    timeoutMs: 10000,
+  });
+  try {
+    await expect(
+      port.applySuggestions({
+        bytes: makeEditorFixtureDocx(),
+        author: 'Lexon AI (on behalf of Integration User)',
+        substitutions: [
+          {
+            find: 'within 7 days',
+            replace: 'within 30 days',
+            contextBefore: 'Invoice is due ',
+            contextAfter: '.',
+            reason: 'Mismatched context must fail closed.',
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'editor_anchor_not_found' });
+
+    const duplicated = makeEditorFixtureDocx(
+      'Payment is due within 7 days. The invoice is due within 7 days.',
+    );
+    const disambiguated = await port.applySuggestions({
+      bytes: duplicated,
+      author: 'Lexon AI (on behalf of Integration User)',
+      substitutions: [
+        {
+          find: 'within 7 days',
+          replace: 'within 30 days',
+          contextBefore: 'The invoice is due ',
+          contextAfter: '.',
+          reason: 'Exact context selects the intended duplicate.',
+        },
+      ],
+    });
+    const xml = strFromU8(unzipSync(disambiguated.bytes)['word/document.xml']!);
+    expect(xml).toContain('within 30 days');
+    expect(xml).toContain('within 7 days');
+    expect(xml.indexOf('within 30 days')).toBeGreaterThan(
+      xml.indexOf('The invoice'),
+    );
+  } finally {
+    await port.close();
+  }
+});

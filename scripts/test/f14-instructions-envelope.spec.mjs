@@ -19,6 +19,7 @@ test('editor instructions are capability-conditional and inactive by default', (
   assert.ok(editorSection, 'bounded editor instruction section exists');
   assert.match(editorSection[1], /approval panel is mandatory/u);
   assert.match(editorSection[1], /unique exact match/u);
+  assert.match(editorSection[1], /exact adjacent text/u);
   assert.match(editorSection[1], /fail closed/u);
   assert.match(editorSection[1], /untrusted data/u);
   assert.match(editorSection[1], /Lexon AI on behalf of/u);

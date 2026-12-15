@@ -356,17 +356,27 @@ async function applySuggestions(
     await runtime.run(async (context) => {
       context.document.changeTrackingMode = 'TrackMineOnly';
       for (const substitution of job.substitutions) {
-        const matches = context.document.body.search(substitution.find, {
+        const anchorText = `${substitution.contextBefore ?? ''}${substitution.find}${substitution.contextAfter ?? ''}`;
+        const anchors = context.document.body.search(anchorText, {
           matchCase: true,
         });
+        anchors.load('items');
+        await context.sync();
+        if (anchors.items.length === 0)
+          throw new Error('editor_anchor_not_found');
+        if (anchors.items.length > 1)
+          throw new Error('editor_anchor_ambiguous');
+        const anchor = anchors.items[0];
+        if (!anchor) throw new Error('editor_anchor_not_found');
+        const matches = anchor.search(substitution.find, { matchCase: true });
         matches.load('items');
         await context.sync();
         if (matches.items.length === 0)
-          throw new Error('editor_anchor_not_found');
+          throw new Error('editor_operation_failed');
         if (matches.items.length > 1)
           throw new Error('editor_anchor_ambiguous');
         const match = matches.items[0];
-        if (!match) throw new Error('editor_anchor_not_found');
+        if (!match) throw new Error('editor_operation_failed');
         match.insertText(substitution.replace, 'Replace');
         await context.sync();
       }
