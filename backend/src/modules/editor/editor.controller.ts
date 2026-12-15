@@ -48,4 +48,32 @@ export class EditorController {
       ),
     );
   }
+  @Post('lock/release')
+  @HttpCode(200)
+  async release(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Body() body: unknown,
+  ) {
+    const input = EditorLockHeartbeatInputSchema.parse(body);
+    return this.locks.release(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+      input.leaseToken,
+    );
+  }
+
+  @Post('lock/force-release')
+  @HttpCode(200)
+  async forceRelease(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.locks.forceRelease(
+      currentTenantContext(),
+      UuidSchema.parse(projectId),
+      UuidSchema.parse(documentId),
+    );
+  }
 }

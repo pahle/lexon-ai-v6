@@ -904,6 +904,20 @@
       "when": 1793808001163,
       "tag": "0163_document_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1793808001164,
+      "tag": "0164_document_editor_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1793808001165,
+      "tag": "0165_document_editor_lock_expiry",
+      "breakpoints": true
     }
   ]
 }

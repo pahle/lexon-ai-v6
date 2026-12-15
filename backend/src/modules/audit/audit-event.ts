@@ -634,6 +634,39 @@ const documentDownloaded = z.strictObject({
     documentVersionId: UuidSchema,
   }),
 });
+const editorContainerMetadata = z.union([
+  z.strictObject({ projectId: UuidSchema }),
+  z.strictObject({
+    libraryScope: z.enum(['personal', 'firm']),
+    libraryKind: z.enum(['files', 'templates']),
+  }),
+]);
+
+function editorLockAudit(type: string, forced = false) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        ...(forced ? { holderUserId: UuidSchema } : {}),
+      }),
+    ),
+  });
+}
+const documentEditorLockAcquired = editorLockAudit(
+  'document.editor.lock_acquired.v1',
+);
+const documentEditorLockReleased = editorLockAudit(
+  'document.editor.lock_released.v1',
+);
+const documentEditorLockForceReleased = editorLockAudit(
+  'document.editor.lock_force_released.v1',
+  true,
+);
 const documentViewed = z.strictObject({
   ...documentBase,
   type: z.literal('document.viewed.v1'),
@@ -1446,6 +1479,9 @@ export const AuditEventSchema = z.union([
   documentCopied,
   documentRenamed,
   documentDownloaded,
+  documentEditorLockAcquired,
+  documentEditorLockReleased,
+  documentEditorLockForceReleased,
   documentViewed,
   documentDeleted,
   folderDeleted,

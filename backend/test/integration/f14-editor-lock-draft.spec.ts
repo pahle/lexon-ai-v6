@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
 import { createTestApi } from '../setup/test-api.js';
 import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
@@ -117,6 +118,7 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     editor,
     viewer,
     outsider,
+    orgId: team.id,
     projectId: project.id,
     documentId: completed.documentId,
     headers,
@@ -173,6 +175,89 @@ test('editor locks enforce roles, lease tokens, conflict, and tenant invisibilit
       body: '{}',
     });
     expect(outsider.status).toBe(404);
+
+    const releaseWrong = await fetch(`${base}/release`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: JSON.stringify({ leaseToken: randomUUID() }),
+    });
+    expect(releaseWrong.status).toBe(409);
+    const released = await fetch(`${base}/release`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: JSON.stringify({ leaseToken: lock.leaseToken }),
+    });
+    expect(released.status).toBe(200);
+    expect(await released.json()).toEqual({ ok: true });
+
+    const editorLockResponse = await fetch(base, {
+      method: 'POST',
+      headers: api.headers(api.editor.cookieHeaders),
+      body: '{}',
+    });
+    expect(editorLockResponse.status).toBe(201);
+    const editorLock = (await editorLockResponse.json()) as {
+      leaseToken: string;
+    };
+    const forceByEditor = await fetch(`${base}/force-release`, {
+      method: 'POST',
+      headers: api.headers(api.editor.cookieHeaders),
+      body: '{}',
+    });
+    expect(forceByEditor.status).toBe(403);
+    const forced = await fetch(`${base}/force-release`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(forced.status).toBe(200);
+
+    const expiredResponse = await fetch(base, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    const expiredLock = (await expiredResponse.json()) as {
+      leaseToken: string;
+    };
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `UPDATE app.document_editor_locks
+         SET acquired_at=clock_timestamp()-interval '3 minutes',
+             heartbeat_at=clock_timestamp()-interval '3 minutes',
+             expires_at=clock_timestamp()-interval '1 second'
+         WHERE org_id=$1 AND document_id=$2`,
+        [api.orgId, api.documentId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const reacquired = await fetch(base, {
+      method: 'POST',
+      headers: api.headers(api.editor.cookieHeaders),
+      body: '{}',
+    });
+    expect(reacquired.status).toBe(201);
+
+    const auditPools = createPlatformPools(services);
+    try {
+      const audit = await auditPools.migrator.query(
+        `SELECT type,count(*)::int AS count FROM ops.audit_events
+         WHERE org_id=$1 AND metadata->>'documentId'=$2
+           AND type IN ('document.editor.lock_acquired.v1','document.editor.lock_released.v1','document.editor.lock_force_released.v1')
+         GROUP BY type ORDER BY type`,
+        [api.orgId, api.documentId],
+      );
+      expect(audit.rows).toEqual([
+        { type: 'document.editor.lock_acquired.v1', count: 4 },
+        { type: 'document.editor.lock_force_released.v1', count: 1 },
+        { type: 'document.editor.lock_released.v1', count: 1 },
+      ]);
+    } finally {
+      await auditPools.close();
+    }
+    expect(expiredLock.leaseToken).toBeDefined();
   } finally {
     await api.app.close();
   }
