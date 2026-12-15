@@ -83,6 +83,8 @@ import {
   ProjectFoldersController,
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
+import { EditorController } from '../../modules/editor/editor.controller.js';
+import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
 import {
   LegalHoldController,
   LegalHoldService,
@@ -265,6 +267,12 @@ export class ApiRootModule {
                   new FoldersService(database, new FolderRepository()),
               },
               {
+                provide: EditorLocksService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new EditorLocksService(database),
+              },
+              {
                 provide: DocumentsService,
                 inject: [
                   TenantDatabase,
@@ -339,6 +347,7 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               LibraryUploadSessionsController,
+              EditorController,
               DocumentsController,
               ProjectFolderDeleteController,
               ProjectDocumentsBulkDeleteController,
