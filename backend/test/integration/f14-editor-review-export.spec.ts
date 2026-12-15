@@ -2,7 +2,11 @@ import { expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { strFromU8, unzipSync } from 'fflate';
 import { EigenpalEditorPort } from '../../src/modules/editor/editor-port.js';
-import { makeEditorFixtureDocx } from '../helpers/f14-docx-fixture.js';
+import {
+  makeEditorFixtureDocx,
+  makeEditorFormatRevisionFixtureDocx,
+  makeEditorMoveRevisionFixtureDocx,
+} from '../helpers/f14-docx-fixture.js';
 
 const author = 'Lexon AI (on behalf of Integration User)';
 
@@ -19,6 +23,91 @@ async function trackedFixture(port: EigenpalEditorPort) {
     ],
   });
 }
+
+test('EditorPort lists a formatting revision with a stable structural anchor', async () => {
+  const port = new EigenpalEditorPort({
+    size: 1,
+    queueLimit: 2,
+    timeoutMs: 10000,
+  });
+  try {
+    const listed = await port.listChanges({
+      bytes: makeEditorFormatRevisionFixtureDocx(),
+    });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.revisionAnchor.revisions).toHaveLength(1);
+    expect(listed[0]!.revisionAnchor.revisions[0]).toMatchObject({
+      kind: 'format',
+      id: '41',
+      author: 'Integration User',
+    });
+
+    const documentXml = (bytes: Uint8Array) =>
+      strFromU8(unzipSync(bytes)['word/document.xml']!);
+    const accepted = await port.resolveChanges({
+      bytes: makeEditorFormatRevisionFixtureDocx(),
+      revisionAnchor: listed[0]!.revisionAnchor,
+      action: 'accept',
+    });
+    expect(documentXml(accepted.bytes)).toContain('<w:b/>');
+    expect(documentXml(accepted.bytes)).not.toContain('rPrChange');
+    const rejected = await port.resolveChanges({
+      bytes: makeEditorFormatRevisionFixtureDocx(),
+      revisionAnchor: listed[0]!.revisionAnchor,
+      action: 'reject',
+    });
+    expect(documentXml(rejected.bytes)).not.toContain('<w:b/>');
+    expect(documentXml(rejected.bytes)).not.toContain('rPrChange');
+  } finally {
+    await port.close();
+  }
+});
+
+test('EditorPort lists move revisions with their native kinds and ids', async () => {
+  const port = new EigenpalEditorPort({
+    size: 1,
+    queueLimit: 2,
+    timeoutMs: 10000,
+  });
+  try {
+    const listed = await port.listChanges({
+      bytes: makeEditorMoveRevisionFixtureDocx(),
+    });
+    expect(listed).toHaveLength(1);
+    expect(
+      listed[0]!.revisionAnchor.revisions.map((revision) => [
+        revision.kind,
+        revision.id,
+      ]),
+    ).toEqual([
+      ['moveFrom', '42'],
+      ['moveTo', '43'],
+    ]);
+
+    const documentXml = (bytes: Uint8Array) =>
+      strFromU8(unzipSync(bytes)['word/document.xml']!);
+    const accepted = await port.resolveChanges({
+      bytes: makeEditorMoveRevisionFixtureDocx(),
+      revisionAnchor: listed[0]!.revisionAnchor,
+      action: 'accept',
+    });
+    expect(documentXml(accepted.bytes)).not.toContain('<w:moveFrom ');
+    expect(documentXml(accepted.bytes)).not.toContain('<w:moveFromRangeStart');
+    expect(documentXml(accepted.bytes)).not.toContain('<w:moveTo ');
+    expect(documentXml(accepted.bytes)).not.toContain('<w:moveToRangeStart');
+    const rejected = await port.resolveChanges({
+      bytes: makeEditorMoveRevisionFixtureDocx(),
+      revisionAnchor: listed[0]!.revisionAnchor,
+      action: 'reject',
+    });
+    expect(documentXml(rejected.bytes)).not.toContain('<w:moveFrom ');
+    expect(documentXml(rejected.bytes)).not.toContain('<w:moveFromRangeStart');
+    expect(documentXml(rejected.bytes)).not.toContain('<w:moveTo ');
+    expect(documentXml(rejected.bytes)).not.toContain('<w:moveToRangeStart');
+  } finally {
+    await port.close();
+  }
+});
 
 test('EditorPort lists structural revisions and resolves exact anchors atomically', async () => {
   const port = new EigenpalEditorPort({

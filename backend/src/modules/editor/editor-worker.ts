@@ -87,14 +87,19 @@ type RevisionAnchorEntry = EditorRevisionAnchor['revisions'][number];
 
 function revisionKind(value: string): RevisionAnchorEntry['kind'] {
   const normalized = value.toLowerCase();
+  if (normalized === 'insert' || normalized === 'delete') return normalized;
   if (
-    normalized === 'insert' ||
-    normalized === 'delete' ||
-    normalized === 'format' ||
-    normalized === 'moveFrom' ||
-    normalized === 'moveTo'
+    normalized === 'property' ||
+    normalized === 'paragraphproperty' ||
+    normalized === 'tableproperty' ||
+    normalized === 'sectionproperty' ||
+    normalized === 'style' ||
+    normalized === 'styledefinition' ||
+    normalized === 'paragraphnumber'
   )
-    return normalized;
+    return 'format';
+  if (normalized === 'movedfrom') return 'moveFrom';
+  if (normalized === 'movedto') return 'moveTo';
   throw new Error('editor_operation_failed');
 }
 
@@ -123,7 +128,19 @@ async function readRevisionAddresses(bytes: Bytes): Promise<RevisionAddress[]> {
   const revisions: RevisionAddress[] = [];
   const walk = (node: OoxmlNodeLike, partName: string) => {
     if (!node || node.kind === 'textValue') return;
-    if (node.localName === 'ins' || node.localName === 'del') {
+    const structuralKind =
+      node.localName === 'ins'
+        ? 'insert'
+        : node.localName === 'del'
+          ? 'delete'
+          : node.localName === 'moveFrom'
+            ? 'moveFrom'
+            : node.localName === 'moveTo'
+              ? 'moveTo'
+              : node.localName?.endsWith('PrChange')
+                ? 'format'
+                : undefined;
+    if (structuralKind) {
       const attribute = (name: string) =>
         (node.attributes ?? []).find(
           (candidate) =>
@@ -139,7 +156,7 @@ async function readRevisionAddresses(bytes: Bytes): Promise<RevisionAddress[]> {
       };
       revisions.push({
         partName,
-        kind: node.localName === 'ins' ? 'insert' : 'delete',
+        kind: structuralKind,
         id: requiredAttribute('id'),
         author: requiredAttribute('author'),
         date: requiredAttribute('date'),
