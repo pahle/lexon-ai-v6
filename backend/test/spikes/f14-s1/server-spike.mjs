@@ -382,10 +382,20 @@ async function verifyPresetRoundTrips() {
       [],
       `${file} lost package parts`,
     );
+    const inputDocument = strFromU8(before['word/document.xml']);
+    const savedDocument = strFromU8(after['word/document.xml']);
     assert.match(
-      strFromU8(after['word/document.xml']),
+      savedDocument,
       /<w:document[\s>]/u,
       `${file} did not save a document part`,
+    );
+    const countParagraphIds = (xml) =>
+      xml.match(/w14:paraId="[^"]+"/gu)?.length ?? 0;
+    const inputParagraphIds = countParagraphIds(inputDocument);
+    const savedParagraphIds = countParagraphIds(savedDocument);
+    assert.ok(
+      savedParagraphIds > 0,
+      `${file} did not gain canonical w14 paragraph identities on save`,
     );
     results.push({
       file,
@@ -393,6 +403,10 @@ async function verifyPresetRoundTrips() {
       savedBytes: saved.length,
       inputParts: Object.keys(before).length,
       savedParts: Object.keys(after).length,
+      inputParagraphIds,
+      savedParagraphIds,
+      paragraphIdentityBackfilled:
+        inputParagraphIds === 0 && savedParagraphIds > 0,
     });
   }
   return results;

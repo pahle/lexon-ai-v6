@@ -79,6 +79,11 @@ off the parent event loop without a new runtime or dependency.
 - Existing Lexon preset templates: all ${node.presetRoundTrips.length} committed DOCX
   presets opened and saved without losing package parts
   (${node.presetRoundTrips.map((roundTrip) => `\`${roundTrip.file}\` ${roundTrip.inputBytes}→${roundTrip.savedBytes} bytes`).join('; ')}).
+  Their source XML carried no \`w14:paraId\` attributes; saving through the exact
+  runtime wrote canonical identities for every paragraph
+  (${node.presetRoundTrips.map((roundTrip) => `\`${roundTrip.file}\` ${roundTrip.inputParagraphIds}→${roundTrip.savedParagraphIds}`).join('; ')}),
+  proving legacy inputs gain the stable public identity used by decision anchors
+  before AI mutations are saved.
 - Browser review identity: ${browser.trackedChanges.beforeReload.length} revision cards are
   deep-equal across an in-browser save/reload, including their public OOXML
   revision addresses and ranges. Their keys recur on this unchanged fixture, but

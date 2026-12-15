@@ -35,6 +35,11 @@ off the parent event loop without a new runtime or dependency.
 - Existing Lexon preset templates: all 3 committed DOCX
   presets opened and saved without losing package parts
   (`nda-template.docx` 1047→1068 bytes; `perjanjian-jasa-template.docx` 1055→1077 bytes; `surat-kuasa-template.docx` 1042→1079 bytes).
+  Their source XML carried no `w14:paraId` attributes; saving through the exact
+  runtime wrote canonical identities for every paragraph
+  (`nda-template.docx` 0→6; `perjanjian-jasa-template.docx` 0→6; `surat-kuasa-template.docx` 0→7),
+  proving legacy inputs gain the stable public identity used by decision anchors
+  before AI mutations are saved.
 - Browser review identity: 2 revision cards are
   deep-equal across an in-browser save/reload, including their public OOXML
   revision addresses and ranges. Their keys recur on this unchanged fixture, but
@@ -55,9 +60,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 177.08 ms inside
+  direct server API completed in 184.27 ms inside
   the calling process; worker-thread execution completed in
-  282.37 ms including thread startup and
+  291.5 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

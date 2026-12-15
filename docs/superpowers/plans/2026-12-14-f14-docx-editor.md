@@ -127,7 +127,7 @@ Create/modify only through the tasks below. Migration numbers are append-only in
 - Modify: `backend/src/modules/editor/editor-port.ts`, `editor.controller.ts`, `editor.service.ts`
 - Test: `backend/test/integration/f14-editor-review-export.spec.ts`
 
-- [ ] **Step 1:** Write failing tests proving native OOXML list/jump identifiers survive save/reload, individual accept/reject, atomic replacement-pair resolution, stable `w14:paraId`/offset structural fingerprints, comments/replies/resolve state, DOCX export byte equality with canonical object, PDF export freshness/staleness contract, and download security headers.
+- [ ] **Step 1:** Write failing tests proving native OOXML list/jump identifiers survive save/reload, individual accept/reject, atomic replacement-pair resolution, stable `w14:paraId`/offset structural fingerprints, before/after anchor capture that excludes pre-existing same-author revisions, comments/replies/resolve state, DOCX export byte equality with canonical object, PDF export freshness/staleness contract, and download security headers.
 - [ ] **Step 2:** Implement server review operations through the worker pool's headless `core/automation` lane with per-document serialization; match exact structural fingerprints and fail closed on ambiguous/stale anchors. Browser UI may use session-local review keys only after matching the stored public OOXML address tuple.
 - [ ] **Step 3:** Implement DOCX export streaming using existing download hygiene; wire PDF export through existing LibreOffice sandbox conversion lane without new dependency.
 - [ ] **Step 4:** Run integration tests; expect PASS.
