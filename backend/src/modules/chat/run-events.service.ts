@@ -61,6 +61,24 @@ interface SnapshotRead {
 }
 
 const snapshotCache = new Map<string, SnapshotRead>();
+const precheckSnapshotReads = new Map<
+  string,
+  Promise<AuthorizedSnapshot | undefined>
+>();
+
+function sharedPrecheckSnapshotRead(
+  key: string,
+  read: () => Promise<AuthorizedSnapshot | undefined>,
+): Promise<AuthorizedSnapshot | undefined> {
+  const existing = precheckSnapshotReads.get(key);
+  if (existing) return existing;
+  const pending = read().finally(() => {
+    if (precheckSnapshotReads.get(key) === pending)
+      precheckSnapshotReads.delete(key);
+  });
+  precheckSnapshotReads.set(key, pending);
+  return pending;
+}
 
 async function sharedSnapshotRead(
   key: string,
@@ -116,6 +134,28 @@ interface RunSseRevalidation {
   assert(identity: VerifiedIdentity, orgId: string): Promise<void>;
 }
 
+class BoundedSemaphore {
+  #active = 0;
+  readonly #queued: Array<() => void> = [];
+
+  constructor(private readonly limit: number) {
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      throw new Error('Invalid semaphore limit');
+  }
+
+  async run<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.#active < this.limit) this.#active += 1;
+    else await new Promise<void>((resolve) => this.#queued.push(resolve));
+    try {
+      return await operation();
+    } finally {
+      const next = this.#queued.shift();
+      if (next) next();
+      else this.#active -= 1;
+    }
+  }
+}
+
 @Injectable()
 export class RunEventsService {
   constructor(
@@ -129,7 +169,10 @@ export class RunEventsService {
     private readonly connectionLimit: number,
     @Inject(RUN_SSE_REVALIDATION)
     private readonly revalidation: RunSseRevalidation,
-  ) {}
+    snapshotAdmissionLimit = 4,
+  ) {
+    this.#snapshotAdmission = new BoundedSemaphore(snapshotAdmissionLimit);
+  }
 
   private readonly chats = new ChatRepository();
 
@@ -141,6 +184,8 @@ export class RunEventsService {
       () => this.revalidation.assert(identity, orgId),
     );
   }
+
+  readonly #snapshotAdmission: BoundedSemaphore;
 
   readonly #local = new Map<
     string,
@@ -381,11 +426,19 @@ export class RunEventsService {
     this.authorization.assertLiveActor(actor);
     const orgId = actor.orgId;
     const userId = actor.userId;
-    const state = await this.database.withTenant(
-      { orgId, userId },
-      (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-      { timeoutMs: 1000 },
-    );
+    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
+    const readSnapshot = async () => {
+      const value = await this.#snapshotAdmission.run(() =>
+        this.database.withTenant(
+          { orgId, userId },
+          (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+          { timeoutMs: 1000 },
+        ),
+      );
+      return value ?? undefined;
+    };
+    let state = await sharedPrecheckSnapshotRead(snapshotKey, readSnapshot);
+    if (!state) state = await readSnapshot();
     if (!state) throw new NotFoundException();
     const connectionId = randomUUID();
     let lease: SseConnectionLease | undefined;
@@ -404,7 +457,6 @@ export class RunEventsService {
       throw new IdentityError('STREAM_UNAVAILABLE', 503);
     }
     const streamKey = `${this.queuePrefix}:{run-streams}:${runId}:events`;
-    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
     let streamSubscription: Subscription | undefined;
     let unsubscribeCancel: (() => Promise<void>) | undefined;
     let unbindCancel: (() => void) | undefined;
@@ -510,11 +562,7 @@ export class RunEventsService {
         throw new NotFoundException();
       }
       unsubscribeCancel = unsubscribe;
-      const current = await this.database.withTenant(
-        { orgId, userId },
-        (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-        { timeoutMs: 1000 },
-      );
+      const current = await readSnapshot();
       if (!current || closed) {
         await close();
         throw new NotFoundException();
@@ -522,10 +570,12 @@ export class RunEventsService {
       const reloadFallback = async () => {
         const refreshed = await sharedSnapshotRead(snapshotKey, async () => {
           await this.#revalidate(identity, orgId);
-          const value = await this.database.withTenant(
-            { orgId, userId },
-            (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-            { timeoutMs: 1000 },
+          const value = await this.#snapshotAdmission.run(() =>
+            this.database.withTenant(
+              { orgId, userId },
+              (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+              { timeoutMs: 1000 },
+            ),
           );
           return value ?? undefined;
         });
@@ -550,10 +600,12 @@ export class RunEventsService {
           }
           if (!drained || closed) return false;
           try {
-            const current = await this.database.withTenant(
-              { orgId, userId },
-              (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-              { timeoutMs: 1000 },
+            const current = await this.#snapshotAdmission.run(() =>
+              this.database.withTenant(
+                { orgId, userId },
+                (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+                { timeoutMs: 1000 },
+              ),
             );
             if (!current || closed) {
               await close('revoked');
