@@ -2,9 +2,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocxEditor } from '@docx-editor.dev/react';
 import { reviewModule } from '@docx-editor.dev/pro/react';
-import { makeFeatureDocx } from '../../../../backend/test/spikes/f14-s1/fixture.mjs';
+import { fixtureBase64 } from './fixture-bytes.js';
 
-const bytes = makeFeatureDocx();
+const bytes = Uint8Array.from(atob(fixtureBase64), (char) =>
+  char.charCodeAt(0),
+);
 window.__f14Status = 'mounting';
 window.__f14Error = null;
 

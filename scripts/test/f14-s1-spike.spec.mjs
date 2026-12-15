@@ -24,6 +24,13 @@ test('EigenPal packages are pinned exactly to the aged spike version without tel
     read('frontend/package.json'),
     /@docx-editor\.dev\/telemetry/u,
   );
+  assert.equal(backend.dependencies.yjs, undefined);
+  assert.equal(frontend.dependencies.yjs, undefined);
+  assert.match(
+    read('pnpm-workspace.yaml'),
+    /peerDependencyRules:\n(?:[ ]{2}.+\n)*[ ]{2}ignoreMissing:\n(?:[ ]{4}- .+\n)*[ ]{4}- yjs\n/u,
+    'optional EigenPal collaboration peers must be explicitly ignored without installing yjs',
+  );
 });
 
 test('S1 report and machine-readable evidence are committed', () => {
@@ -58,6 +65,7 @@ test('S1 reproduction scripts stay in the repository', () => {
     'backend/test/spikes/f14-s1/server-spike.mjs',
     'backend/test/spikes/f14-s1/worker.mjs',
     'frontend/test/spikes/f14-s1-browser/main.js',
+    'frontend/test/spikes/f14-s1-browser/fixture-bytes.js',
   ]) {
     assert.ok(read(path).length > 0, `${path} missing`);
   }

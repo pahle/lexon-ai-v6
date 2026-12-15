@@ -30,6 +30,8 @@ gate is approved. No product implementation has started.
   `origin/main` and `origin/f12-subagents` before writing each migration.
 - Prototype r30/STOP (b) gates all product frontend UI.
 - Commercial EigenPal license remains a production prerequisite.
+- Optional `yjs` collaboration peers are explicitly ignored without installing
+  `yjs`; realtime collaboration remains out of scope.
 
 ## Next action
 

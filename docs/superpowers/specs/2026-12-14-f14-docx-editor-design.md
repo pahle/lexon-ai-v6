@@ -259,3 +259,7 @@ browser E2E/Linux captures; (e) final matrix and merge authorization.
   taxonomy migration pattern requires version suffixes.
 - `reason_summary` is stored only after a strict length/character bound and is
   never raw chain-of-thought or document text.
+- `yjs` is not installed. EigenPal collaboration is out of scope, so the optional
+  collaboration peer is explicitly listed in `peerDependencyRules.ignoreMissing`
+  rather than weakening `strictPeerDependencies` or adding a forbidden direct
+  dependency.

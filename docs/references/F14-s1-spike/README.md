@@ -4,7 +4,10 @@ Date: 2026-12-15. Package version under test: `2.43.0` for
 `@docx-editor.dev/core`, `@docx-editor.dev/react`, `@docx-editor.dev/pro`,
 and `@docx-editor.dev/editor-api`. npm publication date verified as
 2026-12-03, satisfying the ≥7-day rule on 2026-12-15. `@docx-editor.dev/telemetry`
-is not installed.
+is not installed. The optional real-time-collaboration `yjs` peer is not
+installed because collaboration is out of scope; `peerDependencyRules.ignoreMissing`
+contains `yjs` so pnpm legacy deploy keeps strict peer checking without requiring
+that extra direct dependency.
 
 ## Verdict
 
