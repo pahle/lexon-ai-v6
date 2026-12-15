@@ -1,0 +1,344 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import tls from 'node:tls';
+import dns from 'node:dns';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
+import { Worker } from 'node:worker_threads';
+import { strFromU8, unzipSync } from 'fflate';
+import { DocxEditor } from '@docx-editor.dev/editor-api';
+import { makeFeatureDocx } from './fixture.mjs';
+
+const author = 'Lexon AI (on behalf of Spike User)';
+const isoDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+function partStrings(bytes) {
+  const parts = unzipSync(bytes);
+  return Object.fromEntries(
+    Object.entries(parts).map(([name, data]) => [name, strFromU8(data)]),
+  );
+}
+
+function assertRoundTripParts(bytes) {
+  const parts = partStrings(bytes);
+  for (const part of [
+    'word/document.xml',
+    'word/styles.xml',
+    'word/numbering.xml',
+    'word/header1.xml',
+    'word/footer1.xml',
+  ])
+    assert.ok(parts[part], `${part} missing after round-trip`);
+  const document = parts['word/document.xml'];
+  assert.match(document, /<w:tbl[\s>]/u, 'table lost');
+  assert.match(document, /<w:numPr[\s>]/u, 'numbering reference lost');
+  assert.match(
+    document,
+    /w:pStyle w:val="Heading1"/u,
+    'heading style reference lost',
+  );
+  assert.match(document, /headerReference/u, 'header reference lost');
+  assert.match(document, /footerReference/u, 'footer reference lost');
+  assert.ok(
+    parts['word/numbering.xml'].includes('w:numId="1"'),
+    'numbering definition lost',
+  );
+  assert.ok(
+    parts['word/styles.xml'].includes('w:styleId="Heading1"'),
+    'Heading1 style lost',
+  );
+  assert.ok(
+    parts['word/header1.xml'].includes('Lexon fixture header'),
+    'header text lost',
+  );
+  assert.ok(
+    parts['word/footer1.xml'].includes('Lexon fixture footer'),
+    'footer text lost',
+  );
+  return parts;
+}
+
+function revisionAttrs(xml, tag) {
+  const match = xml.match(
+    new RegExp(`<w:${tag}[^>]*w:author="([^"]+)"[^>]*w:date="([^"]+)"`, 'u'),
+  );
+  return match ? { author: match[1], date: match[2] } : null;
+}
+
+async function applyAndInspect() {
+  const input = makeFeatureDocx();
+  const baselineRuntime = await DocxEditor.createServer(input, { author });
+  let baseline;
+  try {
+    baseline = await baselineRuntime.save();
+  } finally {
+    baselineRuntime.dispose();
+  }
+  assertRoundTripParts(baseline);
+
+  const runtime = await DocxEditor.createServer(input, { author });
+  let saved;
+  try {
+    await runtime.run(async (context) => {
+      const matches = context.document.body.search('within 7 days', {
+        matchCase: true,
+      });
+      matches.load('items');
+      await context.sync();
+      assert.equal(matches.items.length, 1, 'expected one replacement anchor');
+      context.document.changeTrackingMode = 'TrackMineOnly';
+      matches.items[0].insertText('within 30 days', 'Replace');
+      await context.sync();
+
+      const commentMatches = context.document.body.search(
+        'Confidential information',
+        { matchCase: true },
+      );
+      commentMatches.load('items');
+      await context.sync();
+      assert.equal(
+        commentMatches.items.length,
+        1,
+        'expected one comment anchor',
+      );
+      const comment = commentMatches.items[0].insertComment(
+        'Confirm the disclosure scope.',
+      );
+      await context.sync();
+      comment.reply('Check the signed order form.');
+      await context.sync();
+      comment.resolved = true;
+      await context.sync();
+    });
+    saved = await runtime.save();
+  } finally {
+    runtime.dispose();
+  }
+
+  const parts = assertRoundTripParts(saved);
+  const document = parts['word/document.xml'];
+  const ins = revisionAttrs(document, 'ins');
+  const del = revisionAttrs(document, 'del');
+  assert.ok(ins, 'w:ins missing');
+  assert.ok(del, 'w:del missing');
+  assert.equal(ins.author, author);
+  assert.equal(del.author, author);
+  assert.match(ins.date, isoDate);
+  assert.match(del.date, isoDate);
+  assert.ok(
+    document.includes('<w:delText>within 7 days</w:delText>'),
+    'deleted text missing',
+  );
+  assert.ok(
+    document.includes('<w:t>within 30 days</w:t>'),
+    'inserted text missing',
+  );
+  assert.match(document, /<w:commentRangeStart/u);
+  assert.match(document, /<w:commentRangeEnd/u);
+  assert.match(document, /<w:commentReference/u);
+
+  const comments = parts['word/comments.xml'];
+  assert.ok(comments, 'word/comments.xml missing');
+  assert.ok(
+    comments.includes('Confirm the disclosure scope.'),
+    'comment body missing',
+  );
+  assert.ok(
+    comments.includes('Check the signed order form.'),
+    'reply body missing',
+  );
+  assert.ok(
+    comments.includes(`w:author="${author}"`),
+    'comment author missing',
+  );
+  assert.ok(
+    isoDate.test(comments.match(/w:date="([^"]+)"/u)?.[1] ?? ''),
+    'comment date is not ISO UTC',
+  );
+  const commentsExtended = parts['word/commentsExtended.xml'];
+  assert.ok(commentsExtended, 'word/commentsExtended.xml missing');
+  assert.ok(
+    commentsExtended.includes('w15:done="1"'),
+    'resolved state missing',
+  );
+  assert.ok(
+    commentsExtended.includes('w15:paraIdParent='),
+    'reply parent link missing',
+  );
+
+  const reopened = await DocxEditor.createServer(saved, { author });
+  try {
+    const review = await reopened.run(async (context) => {
+      context.document.revisions.load('items');
+      context.document.comments.load('items');
+      await context.sync();
+      for (const revision of context.document.revisions.items)
+        revision.load(['author', 'date', 'type']);
+      for (const comment of context.document.comments.items) {
+        comment.load(['authorName', 'creationDate', 'content', 'resolved']);
+        comment.replies.load('items');
+      }
+      await context.sync();
+      return {
+        revisions: context.document.revisions.items.map((revision) => ({
+          author: revision.author,
+          date: revision.date?.toISOString() ?? null,
+          type: revision.type,
+        })),
+        comments: context.document.comments.items.map((comment) => ({
+          author: comment.authorName,
+          content: comment.content,
+          resolved: comment.resolved,
+          replies: comment.replies.items.length,
+        })),
+      };
+    });
+    assert.ok(
+      review.revisions.length >= 2,
+      'reopened revision list incomplete',
+    );
+    assert.ok(
+      review.revisions.every((revision) => revision.author === author),
+      'reopened revision author mismatch',
+    );
+    assert.ok(
+      review.revisions.every(
+        (revision) => revision.date && isoDate.test(revision.date),
+      ),
+      'reopened revision date mismatch',
+    );
+    assert.equal(review.comments[0]?.author, author);
+    assert.equal(review.comments[0]?.resolved, true);
+    return { savedBytes: saved.length, reopenedReview: review };
+  } finally {
+    reopened.dispose();
+  }
+}
+
+function startLagMonitor() {
+  const histogram = monitorEventLoopDelay({ resolution: 10 });
+  histogram.enable();
+  let maxLagMs = 0;
+  let expected = performance.now() + 10;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    maxLagMs = Math.max(maxLagMs, Math.max(0, now - expected - 10));
+    expected = now + 10;
+  }, 10);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+    histogram.disable();
+    return {
+      timerLagMs: Number(maxLagMs.toFixed(2)),
+      eventLoopDelayMaxMs: Number((histogram.max / 1e6).toFixed(2)),
+      eventLoopDelayP99Ms: Number((histogram.percentile(99) / 1e6).toFixed(2)),
+    };
+  };
+}
+
+async function measureDirect(bytes) {
+  const stop = startLagMonitor();
+  const started = performance.now();
+  const runtime = await DocxEditor.createServer(bytes, { author });
+  try {
+    await runtime.run(async (context) => {
+      context.document.body.load('text');
+      await context.sync();
+    });
+    await runtime.save();
+  } finally {
+    runtime.dispose();
+  }
+  const lag = stop();
+  return {
+    durationMs: Number((performance.now() - started).toFixed(2)),
+    ...lag,
+  };
+}
+
+async function measureWorker(bytes) {
+  const stop = startLagMonitor();
+  const started = performance.now();
+  const result = await new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./worker.mjs', import.meta.url), {
+      workerData: { bytes, author },
+    });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+    worker.once('exit', (code) => {
+      if (code !== 0) reject(new Error(`worker exited ${code}`));
+    });
+  });
+  if (!result.ok) throw new Error(result.error);
+  return {
+    durationMs: Number((performance.now() - started).toFixed(2)),
+    ...stop(),
+    savedBytes: result.saved.length,
+  };
+}
+
+async function verifyNodeNetwork() {
+  const attempts = [];
+  const original = {
+    fetch: globalThis.fetch,
+    httpRequest: http.request,
+    httpsRequest: https.request,
+    netConnect: net.connect,
+    tlsConnect: tls.connect,
+    dnsLookup: dns.lookup,
+  };
+  const deny = (kind) => (target) => {
+    attempts.push(`${kind}:${String(target?.href ?? target ?? 'unknown')}`);
+    throw new Error(`network disabled by spike: ${kind}`);
+  };
+  globalThis.fetch = deny('fetch');
+  http.request = deny('http.request');
+  https.request = deny('https.request');
+  net.connect = deny('net.connect');
+  tls.connect = deny('tls.connect');
+  dns.lookup = deny('dns.lookup');
+  try {
+    const runtime = await DocxEditor.createServer(makeFeatureDocx(), {
+      author,
+    });
+    try {
+      await runtime.run(async (context) => {
+        context.document.body.load('text');
+        await context.sync();
+      });
+      await runtime.save();
+    } finally {
+      runtime.dispose();
+    }
+  } finally {
+    globalThis.fetch = original.fetch;
+    http.request = original.httpRequest;
+    https.request = original.httpsRequest;
+    net.connect = original.netConnect;
+    tls.connect = original.tlsConnect;
+    dns.lookup = original.dnsLookup;
+  }
+  assert.deepEqual(attempts, []);
+  return attempts;
+}
+
+const editResult = await applyAndInspect();
+const networkAttempts = await verifyNodeNetwork();
+const spikeParagraphs = Number(process.env.F14_SPIKE_PARAGRAPHS ?? 8000);
+const large = makeFeatureDocx({ paragraphCount: spikeParagraphs });
+const direct = await measureDirect(large);
+const worker = await measureWorker(large);
+const result = {
+  packageVersion: '2.43.0',
+  attributionAuthor: author,
+  roundTrip: editResult,
+  nodeNetworkAttempts: networkAttempts,
+  isolation: {
+    paragraphCount: spikeParagraphs,
+    direct,
+    workerThread: worker,
+  },
+};
+console.log(JSON.stringify(result, null, 2));

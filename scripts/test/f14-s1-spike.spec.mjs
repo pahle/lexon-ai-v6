@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const root = new URL('../../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const json = (path) => JSON.parse(read(path));
+
+test('EigenPal packages are pinned exactly to the aged spike version without telemetry', () => {
+  const backend = json('backend/package.json');
+  const frontend = json('frontend/package.json');
+  assert.equal(backend.dependencies['@docx-editor.dev/core'], '2.43.0');
+  assert.equal(backend.dependencies['@docx-editor.dev/editor-api'], '2.43.0');
+  assert.equal(frontend.dependencies['@docx-editor.dev/core'], '2.43.0');
+  assert.equal(frontend.dependencies['@docx-editor.dev/react'], '2.43.0');
+  assert.equal(frontend.dependencies['@docx-editor.dev/pro'], '2.43.0');
+  const lockfile = read('pnpm-lock.yaml');
+  assert.doesNotMatch(lockfile, /@docx-editor\.dev\/telemetry/u);
+  assert.doesNotMatch(
+    read('backend/package.json'),
+    /@docx-editor\.dev\/telemetry/u,
+  );
+  assert.doesNotMatch(
+    read('frontend/package.json'),
+    /@docx-editor\.dev\/telemetry/u,
+  );
+});
+
+test('S1 report and machine-readable evidence are committed', () => {
+  const report = read('docs/references/F14-s1-spike/README.md');
+  assert.match(report, /PASS for the STOP \(a\) development spike/u);
+  assert.match(report, /dedicated bounded Node worker-thread pool/u);
+  assert.match(report, /EigenPal Pro Evaluation License/u);
+  const node = json('docs/references/F14-s1-spike/node-results.json');
+  assert.equal(node.packageVersion, '2.43.0');
+  assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
+  assert.deepEqual(node.nodeNetworkAttempts, []);
+  assert.equal(node.roundTrip.reopenedReview.comments[0].resolved, true);
+  assert.equal(node.roundTrip.reopenedReview.comments[0].replies, 1);
+  assert.ok(node.roundTrip.reopenedReview.revisions.length >= 2);
+  assert.ok(
+    node.roundTrip.reopenedReview.revisions.every(
+      (revision) => revision.author === node.attributionAuthor,
+    ),
+  );
+  assert.ok(node.isolation.workerThread.savedBytes > 0);
+  const browser = json('docs/references/F14-s1-spike/browser-results.json');
+  assert.deepEqual(browser.outbound, []);
+  assert.deepEqual(browser.failures, []);
+  assert.deepEqual(browser.pageErrors, []);
+});
+
+test('S1 reproduction scripts stay in the repository', () => {
+  for (const path of [
+    'scripts/f14-s1-spike/run.mjs',
+    'scripts/f14-s1-spike/run-browser-network.mjs',
+    'backend/test/spikes/f14-s1/fixture.mjs',
+    'backend/test/spikes/f14-s1/server-spike.mjs',
+    'backend/test/spikes/f14-s1/worker.mjs',
+    'frontend/test/spikes/f14-s1-browser/main.js',
+  ]) {
+    assert.ok(read(path).length > 0, `${path} missing`);
+  }
+});

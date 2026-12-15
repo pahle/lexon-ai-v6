@@ -1,0 +1,13 @@
+{
+  "requests": [
+    "http://127.0.0.1:60759/index.html",
+    "http://127.0.0.1:60759/assets/index-BX_3a6PA.js",
+    "http://127.0.0.1:60759/assets/rolldown-runtime-pP25SEvz.js",
+    "http://127.0.0.1:60759/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
+    "http://127.0.0.1:60759/assets/chunk-RIYSCEFQ-DycTXnQk.js",
+    "http://127.0.0.1:60759/assets/preload-helper-BLdHbfdN.js"
+  ],
+  "outbound": [],
+  "failures": [],
+  "pageErrors": []
+}

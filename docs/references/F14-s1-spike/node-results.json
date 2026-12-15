@@ -1,0 +1,46 @@
+{
+  "packageVersion": "2.43.0",
+  "attributionAuthor": "Lexon AI (on behalf of Spike User)",
+  "roundTrip": {
+    "savedBytes": 3774,
+    "reopenedReview": {
+      "revisions": [
+        {
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T01:37:03.000Z",
+          "type": "Delete"
+        },
+        {
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T01:37:03.000Z",
+          "type": "Insert"
+        }
+      ],
+      "comments": [
+        {
+          "author": "Lexon AI (on behalf of Spike User)",
+          "content": "Confirm the disclosure scope.",
+          "resolved": true,
+          "replies": 1
+        }
+      ]
+    }
+  },
+  "nodeNetworkAttempts": [],
+  "isolation": {
+    "paragraphCount": 8000,
+    "direct": {
+      "durationMs": 209.74,
+      "timerLagMs": 0,
+      "eventLoopDelayMaxMs": 0,
+      "eventLoopDelayP99Ms": 0
+    },
+    "workerThread": {
+      "durationMs": 335.46,
+      "timerLagMs": 0,
+      "eventLoopDelayMaxMs": 12.65,
+      "eventLoopDelayP99Ms": 12.65,
+      "savedBytes": 98993
+    }
+  }
+}

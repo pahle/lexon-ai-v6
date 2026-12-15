@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const root = resolve(new URL('../../', import.meta.url).pathname);
+const frontendHarness = join(
+  root,
+  'frontend/test/spikes/f14-s1-browser/index.html',
+);
+const temp = await mkdtemp(join(tmpdir(), 'f14-s1-browser-'));
+try {
+  const outDir = join(temp, 'dist');
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        `import { build } from 'vite'; await build({ root: ${JSON.stringify(dirname(frontendHarness))}, logLevel: 'silent', build: { outDir: ${JSON.stringify(outDir)}, emptyOutDir: true, rollupOptions: { input: ${JSON.stringify(frontendHarness)} } } });`,
+      ],
+      { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('exit', (code) =>
+      code === 0
+        ? resolvePromise()
+        : reject(new Error(stderr || `vite exited ${code}`)),
+    );
+  });
+
+  const types = new Map([
+    ['.html', 'text/html'],
+    ['.js', 'text/javascript'],
+    ['.css', 'text/css'],
+    ['.map', 'application/json'],
+    ['.wasm', 'application/wasm'],
+  ]);
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    const path = url.pathname === '/' ? '/index.html' : url.pathname;
+    try {
+      const file = await readFile(join(outDir, path));
+      response.writeHead(200, {
+        'content-type': types.get(extname(path)) ?? 'application/octet-stream',
+      });
+      response.end(file);
+    } catch {
+      response.writeHead(404);
+      response.end('not found');
+    }
+  });
+  await new Promise((resolvePromise) =>
+    server.listen(0, '127.0.0.1', resolvePromise),
+  );
+  const port = server.address().port;
+
+  const browser = await chromium.launch({ headless: true });
+  const requests = [];
+  const failures = [];
+  const pageErrors = [];
+  try {
+    const page = await browser.newPage();
+    page.on('request', (request) => requests.push(request.url()));
+    page.on('requestfailed', (request) =>
+      failures.push(
+        `${request.url()}: ${request.failure()?.errorText ?? 'failed'}`,
+      ),
+    );
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error')
+        pageErrors.push(`console: ${message.text()}`);
+    });
+    await page.goto(`http://127.0.0.1:${port}/index.html`, {
+      waitUntil: 'load',
+    });
+    try {
+      await page.waitForFunction(
+        () => window.__f14Status === 'ready' || window.__f14Status === 'error',
+        null,
+        { timeout: 15000 },
+      );
+    } catch (error) {
+      const debug = await page
+        .evaluate(() => ({
+          status: window.__f14Status,
+          error: window.__f14Error,
+          body: document.body.innerHTML.slice(0, 1000),
+        }))
+        .catch(() => null);
+      console.error(
+        JSON.stringify({ debug, requests, failures, pageErrors }, null, 2),
+      );
+      throw error;
+    }
+    const status = await page.evaluate(() => ({
+      status: window.__f14Status,
+      error: window.__f14Error,
+    }));
+    assert.equal(
+      status.status,
+      'ready',
+      status.error ?? 'editor did not mount',
+    );
+    await page.waitForTimeout(1500);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  const origin = `http://127.0.0.1:${port}`;
+  const outbound = requests.filter(
+    (url) =>
+      !url.startsWith(origin) &&
+      !url.startsWith('data:') &&
+      !url.startsWith('blob:'),
+  );
+  assert.deepEqual(outbound, []);
+  assert.deepEqual(
+    failures.filter((failure) => !failure.startsWith(origin)),
+    [],
+  );
+  assert.deepEqual(pageErrors, []);
+  console.log(
+    JSON.stringify({ requests, outbound, failures, pageErrors }, null, 2),
+  );
+} finally {
+  await rm(temp, { recursive: true, force: true });
+}
