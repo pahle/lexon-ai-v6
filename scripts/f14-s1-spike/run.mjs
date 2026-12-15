@@ -99,6 +99,10 @@ off the parent event loop without a new runtime or dependency.
   ${node.automationDecision.mutationCapture.differenceCount} new revision wrappers and zero pre-existing
   entries. EigenPal also fail-closed an overlapping edit into the author's own
   pending change with \`${node.automationDecision.mutationCapture.overlapRefusal.diagnostic}\`.
+- Single-half revision selection: passing only the insertion handle to \`resolveRevisionBatch\`
+  resolved exactly that one revision with no skip and left one deletion behind,
+  proving replacement halves are not implicitly paired. Lexon must pass the complete
+  exact mutation difference; it cannot rely on EigenPal to infer the other half.
 - Headless review decisions: \`core/automation\` listed
   ${node.automationDecision.listed} revisions, read type/author/date/range plus stable
   \`w14:paraId\` endpoint identities, extracted matching public

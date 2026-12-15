@@ -225,9 +225,12 @@ same-author revisions can never be claimed as part of a new edit. S1 proves
 that exact difference with same-author pre-existing revisions and proves
 EigenPal fail-closes overlapping edits into the author's own pending change
 (`edit.tracked-own-pending-change`); mutation planning must target outside
-pending changes rather than relying on merge behavior. The implementation uses
-`resolveRevisionBatch` over the complete matched handle set rather than
-independent best-effort decisions. Handles are never persisted.
+pending changes rather than relying on merge behavior. S1 also proves EigenPal
+does not implicitly pair replacement halves: selecting only the insertion
+resolves it and leaves the deletion behind. The implementation therefore uses
+`resolveRevisionBatch` over the complete matched exact-difference handle set
+rather than independent best-effort decisions or inferred pairing. Handles are
+never persisted.
 Ambiguous, missing, or shifted anchors return
 `stale`/conflict with no fuzzy fallback. Duplicate decisions are idempotent on
 the Lexon decision row, not on text matching.

@@ -687,6 +687,48 @@ async function verifyAutomationDecision(input) {
       rejectHost.dispose();
     }
 
+    const singleHost = openHost(edited);
+    let singleHalfSelection;
+    try {
+      const singleState = readState(singleHost);
+      const selectedIndex = singleState.fingerprints.findIndex(
+        (fingerprint) => fingerprint.type === 'Insert',
+      );
+      assert.notEqual(selectedIndex, -1, 'insert revision missing');
+      const singleDecision = singleHost.execute({
+        operations: [
+          {
+            op: 'resolveRevisionBatch',
+            body: singleState.body,
+            action: 'accept',
+            revisions: [singleState.revisions[selectedIndex]],
+          },
+        ],
+      });
+      const singleResult = singleDecision.results[0];
+      const singleRemaining = singleHost.execute({
+        operations: [{ op: 'getRevisions', body: singleState.body }],
+      }).results[0].value.handles.length;
+      const singleSaved = singleHost.save();
+      singleHalfSelection = {
+        selectedType: singleState.fingerprints[selectedIndex].type,
+        operationOk: singleDecision.ok,
+        status: singleResult.status,
+        changed: singleDecision.changed,
+        resolvedCount: singleResult.value?.result?.resolved.length ?? null,
+        skippedCount: singleResult.value?.result?.skipped.length ?? null,
+        skipReasons:
+          singleResult.value?.result?.skipped.map((skip) => ({
+            reason: skip.reason,
+            detail: skip.detail ?? null,
+          })) ?? [],
+        remaining: singleRemaining,
+        savedBytes: singleSaved.ok ? singleSaved.bytes.length : null,
+      };
+    } finally {
+      singleHost.dispose();
+    }
+
     return {
       listed: initial.fingerprints.length,
       fingerprints: initialFingerprints,
@@ -696,6 +738,7 @@ async function verifyAutomationDecision(input) {
       remaining,
       savedBytes: saved.bytes.length,
       reject,
+      singleHalfSelection,
     };
   } finally {
     initialHost.dispose();

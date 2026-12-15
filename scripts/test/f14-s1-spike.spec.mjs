@@ -47,6 +47,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /rejected both selected handles/u);
   assert.match(report, /Browser review actions/u);
   assert.match(report, /Mutation capture difference/u);
+  assert.match(report, /Single-half revision selection/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');

@@ -55,6 +55,10 @@ off the parent event loop without a new runtime or dependency.
   2 new revision wrappers and zero pre-existing
   entries. EigenPal also fail-closed an overlapping edit into the author's own
   pending change with `edit.tracked-own-pending-change`.
+- Single-half revision selection: passing only the insertion handle to `resolveRevisionBatch`
+  resolved exactly that one revision with no skip and left one deletion behind,
+  proving replacement halves are not implicitly paired. Lexon must pass the complete
+  exact mutation difference; it cannot rely on EigenPal to infer the other half.
 - Headless review decisions: `core/automation` listed
   2 revisions, read type/author/date/range plus stable
   `w14:paraId` endpoint identities, extracted matching public
@@ -74,9 +78,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 171.73 ms inside
+  direct server API completed in 175.89 ms inside
   the calling process; worker-thread execution completed in
-  284.26 ms including thread startup and
+  290.03 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the
