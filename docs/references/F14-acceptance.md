@@ -1,0 +1,34 @@
+# F14 — DOCX Editor acceptance evidence
+
+Status date: 2026-12-15. This file records evidence only; STOP approvals are
+never self-applied.
+
+## STOP (a) — Spike S1 + spec + plan
+
+Status: **submitted for adjudication; not approved**.
+
+| Requirement                    | Evidence                                                                                                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EigenPal 2.x aged exact pin    | `@docx-editor.dev/core`, `/react`, `/pro`, `/editor-api` pinned `2.43.0`; npm publication 2026-12-03 documented in `docs/references/F14-s1-spike/README.md`; static guard `scripts/test/f14-s1-spike.spec.mjs`. |
+| No telemetry package / egress  | `@docx-editor.dev/telemetry` absent; Node network attempts `[]` in `node-results.json`; browser outbound `[]` in `browser-results.json`.                                                                        |
+| OOXML round-trip + attribution | `node-results.json`: table/numbering/header/footer/style survive; `w:ins`/`w:del`, comment/reply/resolved state, exact `Lexon AI (on behalf of Spike User)` attribution, ISO UTC dates, reopen inspection.      |
+| Server isolation boundary      | Spec decision: dedicated bounded Node worker-thread pool. S1 worker path completed and saved valid bytes; evidence in `node-results.json`.                                                                      |
+| Design spec                    | `docs/superpowers/specs/2026-12-14-f14-docx-editor-design.md`.                                                                                                                                                  |
+| Implementation plan            | `docs/superpowers/plans/2026-12-14-f14-docx-editor.md`.                                                                                                                                                         |
+| Production license             | **Open blocker**: EigenPal Pro/editor-api evaluation license permits development/CI only; LEX-TS-001 §9 P1 must close before production/customer use.                                                           |
+
+## STOP (b) — prototype r30
+
+Status: **not started**. Product frontend UI must not begin before adjudication.
+
+## STOP (c) — backend contracts, implementation, evals
+
+Status: **not started**.
+
+## STOP (d) — browser E2E, Linux captures, visual/accessibility proof
+
+Status: **not started**.
+
+## STOP (e) — final acceptance matrix and merge authorization
+
+Status: **not started**.
