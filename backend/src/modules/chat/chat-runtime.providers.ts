@@ -482,6 +482,7 @@ export function chatApiProviders(
           config.queuePrefix,
           config.chat.maxConnectionsPerUser,
           revalidation,
+          Math.max(1, config.database.poolMax - 1),
         ),
     },
   ];
