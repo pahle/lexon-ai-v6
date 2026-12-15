@@ -18,7 +18,7 @@
 - **Track B (`tmux lexon2`, SWE-2.1 Max):** **F12 Subagents** KICKED OFF 2026-12-14 (worktree `/private/tmp/lexon-f12`, branch `f12-subagents`, kickoff `/tmp/lexon-f12-start.md`).
   - Owner decisions binding in brief: `depth = 1`; max 6 delegations/answer, max 4 concurrent; read-only in v1 via strict capability intersection with parent; optional validated `documentIds` scoping; 3 effort presets (Quick/Standard/Deep) with final tool-less step for graceful partial brief; single-answer lifetime inheriting F18 retention/deletion (no 30-day continuation table in v1); live SSE `data-subagent` streaming + reload parity; 100% F17 usage metering + quota admission + parent cancellation propagation.
   - Migration block: **`0140–0155`**. Prototype: **revision 29**.
-  - Status: STOP (a) APPROVED 2026-12-14 (PR #324 head `67ae488b`). STOP (b) APPROVED 2026-12-14 (PR #325 head `0f14e017`). Merged into `f12-subagents`: #324, #325, #326, #328, #330, #343, #346, #347, #348, #349 (`71127d47`). Exact-head `chat-sse-load` run `49524314459` green (500/500 long-lived + 500/500 burst); monitoring remaining heavy CI gate on PR #353 and finalizing toward **STOP (c)**.
+  - Status: STOP (a) APPROVED 2026-12-14 (PR #324 head `67ae488b`). STOP (b) APPROVED 2026-12-14 (PR #325 head `0f14e017`). **STOP (c) APPROVED 2026-12-15** (`f12-subagents` head `fb189d72`). Migrations cleanly `0140–0146` inside owned block `0140–0155` (zero collision with F21 `0125–0132` or F14 `0160–0179`); 8/8 deterministic subagent evals passing, byte-identical 16,384 inactive envelope, K1 Sentry Relay/OTel scrubbing, F18 zero-orphan cleanup, production SSE admission FIFO semaphore (PR #353, integration run `49538904720` green 500/500), and Task 11 product UI (PR #335) already merged. Proceeding to merge `origin/main` into `f12-subagents` + browser E2E & Linux visual captures toward **STOP (d)** (no baseline promotion before pixel adjudication).
 - Roadmap remaining after F21∥F12: W3 F14 (DOCX Editor), W4 F13 (Tabular Review) ∥ F19 (Word add-in). Deferred: F15 (Playbooks), F16 (MCP connectors).
 - Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
 - Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
@@ -31,7 +31,7 @@
 ## Next actions
 
 1. Adjudicate **STOP (b)** (prototype r30) and **STOP (c)** (backend + evals + F18 lifecycle) for **F14 (DOCX Editor)** (Track A) when delivered.
-2. Adjudicate **STOP (c)** (backend + evals) for **F12 (Subagents)** (Track B) when delivered.
+2. Adjudicate **STOP (d)** (browser E2E + Linux visual captures, pixel-level review) for **F12 (Subagents)** (Track B) when delivered; then **STOP (e)** merge to `main`, followed immediately by auto-kickoff of **F13 (Tabular Review)** on Track B.
 3. Follow-up backlog: investigate pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4).
 4. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
