@@ -144,6 +144,191 @@ export function assistantMessage(
   };
 }
 
+// F12 r29 subagent fixtures. Terminal states hydrate canonical persisted rows;
+// active states replay metadata-only live snapshot frames. Copy and titles are
+// the approved prototype fixture text.
+export const subagentQuestion =
+  'Compare the termination and liability clauses across the three vendor agreements and flag the highest-risk differences.';
+export const subagentTitle = 'Vendor agreement risk comparison';
+const subagentOperationId = '00000000-0000-4000-8000-000000000601';
+const subagentParentRunId = runId;
+const subagentTask =
+  'Read the three selected vendor agreements. Compare termination-for-convenience rights, notice periods, survival language, and liability caps. Return only findings supported by the documents.';
+const subagentBrief =
+  '**Termination:** only the Beta agreement allows termination for convenience, with 60 days notice. The other two require material breach.\n\n**Liability:** the Gamma agreement excludes consequential loss but leaves data loss uncapped; that is the highest-risk difference.';
+const subagentAnswer =
+  'The main difference is termination for convenience: only the Beta agreement permits it, and it requires 60 days notice. The Gamma agreement leaves data-loss liability uncapped, which is the highest-risk exposure.';
+
+type SubagentFixtureStatus =
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'incomplete'
+  | 'failed'
+  | 'cancelled'
+  | 'refused';
+
+function subagentId(index: number, kind: 3 | 5 | 7 | 8) {
+  const hex = String(index).padStart(3, '0');
+  const head = String(kind).repeat(8);
+  return `${head}-${String(kind).repeat(4)}-4${hex}-8${hex}-${String(kind).repeat(12)}`;
+}
+
+function canonicalSubagent(
+  index: number,
+  options: {
+    title: string;
+    status: SubagentFixtureStatus;
+    activity:
+      | 'Queued'
+      | 'Searching documents…'
+      | 'Reading documents…'
+      | 'Writing brief…'
+      | 'Completed'
+      | 'Stopped at its limit'
+      | "Couldn't finish"
+      | 'Stopped';
+    stepCount: number;
+    outcomeSummary: string | null;
+    brief?: string;
+  },
+) {
+  return {
+    v: 1 as const,
+    delegationId: subagentId(index, 3),
+    operationId: subagentOperationId,
+    childRunId: subagentId(index, 5),
+    parentRunId: subagentParentRunId,
+    title: options.title,
+    effort: 'standard' as const,
+    model: 'openai/gpt-6-luna',
+    status: options.status,
+    activity: options.activity,
+    stepCount: options.stepCount,
+    durationMs: 8_400,
+    outcomeSummary: options.outcomeSummary,
+    task: subagentTask,
+    brief: options.brief ?? '',
+    documentIds: null,
+  };
+}
+
+function liveSubagent(
+  index: number,
+  options: {
+    title: string;
+    status: 'queued' | 'running';
+    activity: 'Queued' | 'Searching documents…';
+    stepCount: number;
+  },
+) {
+  return {
+    v: 1 as const,
+    delegationId: subagentId(index, 7),
+    operationId: subagentOperationId,
+    childRunId: subagentId(index, 8),
+    parentRunId: subagentParentRunId,
+    title: options.title,
+    effort: 'standard' as const,
+    model: 'openai/gpt-6-luna',
+    status: options.status,
+    activity: options.activity,
+    stepCount: options.stepCount,
+    outcomeSummary: null,
+  };
+}
+
+function subagentTerminalActivities(state: string) {
+  const first = canonicalSubagent(1, {
+    title: 'Compare termination clauses',
+    status: 'completed',
+    activity: 'Completed',
+    stepCount: 14,
+    outcomeSummary: 'Completed in 14 steps',
+    brief: subagentBrief,
+  });
+  const second = canonicalSubagent(2, {
+    title: 'Compare liability caps',
+    status: 'completed',
+    activity: 'Completed',
+    stepCount: 11,
+    outcomeSummary: 'Completed in 11 steps',
+    brief:
+      '**Liability:** the Gamma agreement excludes consequential loss but leaves data loss uncapped; that is the highest-risk difference.',
+  });
+  if (
+    state === 'subagents-completed' ||
+    state === 'subagents-expanded' ||
+    state === 'subagents-history'
+  )
+    return [first, second];
+  if (state === 'subagents-partial')
+    return [
+      canonicalSubagent(1, {
+        title: 'Compare termination clauses',
+        status: 'incomplete',
+        activity: 'Stopped at its limit',
+        stepCount: 20,
+        outcomeSummary: 'Stopped at the step limit after 20 steps',
+        brief: `${subagentBrief}\n\n**Incomplete:** the survival clauses in the third agreement were not fully compared before the limit.`,
+      }),
+    ];
+  if (state === 'subagents-failed')
+    return [
+      canonicalSubagent(2, {
+        title: 'Compare liability caps',
+        status: 'failed',
+        activity: "Couldn't finish",
+        stepCount: 9,
+        outcomeSummary: null,
+      }),
+    ];
+  return [
+    canonicalSubagent(1, {
+      title: 'Compare termination clauses',
+      status: 'cancelled',
+      activity: 'Stopped',
+      stepCount: 6,
+      outcomeSummary: null,
+    }),
+  ];
+}
+
+function subagentTree(state: string): ChatDetail {
+  const running =
+    state === 'subagents-running' || state === 'subagents-parallel';
+  const partial = state === 'subagents-partial';
+  const failed = state === 'subagents-failed';
+  const cancelled = state === 'subagents-cancelled';
+  const answerSuffix = partial
+    ? '\n\nThis comparison is incomplete because one subagent reached its step limit; verify the survival clauses before relying on it.'
+    : failed
+      ? '\n\nI could not complete the liability-cap comparison, so that part is omitted rather than guessed.'
+      : cancelled
+        ? '\n\nStopped when you cancelled the answer. No delegated work continued.'
+        : '';
+  return ChatDetailSchema.parse({
+    id: chatId,
+    title: subagentTitle,
+    projectId: memoryMatterId,
+    projectName: 'PT Sinar Abadi — wanprestasi',
+    messages: [
+      { ...userMessage(), text: subagentQuestion },
+      {
+        ...assistantMessage(running ? 'thinking' : 'answer-complete'),
+        text: running ? '' : `${subagentAnswer}${answerSuffix}`,
+        status: running ? 'running' : cancelled ? 'cancelled' : 'completed',
+        reasoningDurationMs: running ? null : 18_000,
+        subagentActivity: running ? [] : subagentTerminalActivities(state),
+      },
+    ],
+    viewedLeafId: assistantMessageId,
+    access: 'owner',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  });
+}
+
 export function chatTree(state: string): ChatDetail {
   if (state === 'matching-message-highlight') {
     const matchedUser = {
@@ -369,6 +554,17 @@ export function chatTree(state: string): ChatDetail {
       updatedAt: timestamp,
     });
   }
+  if (
+    state === 'subagents-running' ||
+    state === 'subagents-parallel' ||
+    state === 'subagents-completed' ||
+    state === 'subagents-expanded' ||
+    state === 'subagents-partial' ||
+    state === 'subagents-failed' ||
+    state === 'subagents-cancelled' ||
+    state === 'subagents-history'
+  )
+    return subagentTree(state);
   // F21 r28 skill activity states: the canonical tree carries only metadata —
   // skill name, scope, reference path, and result state — never body or
   // reference content. Hydration renders the same rows a reload produces.
@@ -1242,6 +1438,89 @@ export function webRunFrames(state: string) {
   return frames;
 }
 
+// F12 live captures replay metadata-only subagent frames through the same
+// snapshot-part lane production uses; task and brief remain absent live.
+export function subagentRunFrames(state: string) {
+  const active =
+    state === 'subagents-running'
+      ? [
+          liveSubagent(1, {
+            title: 'Compare termination clauses',
+            status: 'running',
+            activity: 'Searching documents…',
+            stepCount: 7,
+          }),
+          liveSubagent(2, {
+            title: 'Compare liability caps',
+            status: 'running',
+            activity: 'Searching documents…',
+            stepCount: 5,
+          }),
+        ]
+      : [
+          ...[
+            'Extract termination rights',
+            'Extract liability caps',
+            'Check indemnity carve-outs',
+            'Check governing law',
+          ].map((title, index) =>
+            liveSubagent(index + 1, {
+              title,
+              status: 'running',
+              activity: 'Searching documents…',
+              stepCount: 4 + index,
+            }),
+          ),
+          ...['Summarize payment risk', 'Compare dispute paths'].map(
+            (title, index) =>
+              liveSubagent(index + 5, {
+                title,
+                status: 'queued',
+                activity: 'Queued',
+                stepCount: 0,
+              }),
+          ),
+        ];
+  const parts = active.map((data, partIndex) => ({
+    type: 'snapshot-part',
+    version: 1,
+    partIndex,
+    chunkIndex: 0,
+    partType: 'data-subagent',
+    id: data.delegationId,
+    data,
+    final: true,
+  }));
+  const frames = [
+    {
+      type: 'snapshot-start',
+      version: 1,
+      reset: true,
+      snapshot: {
+        runId,
+        messageId: assistantMessageId,
+        attemptId: null,
+        generation: null,
+        revision: 0,
+        eventId: null,
+        status: 'running',
+        errorCode: null,
+        reasoningDurationMs: null,
+      },
+      partCount: parts.length,
+      operationCount: 0,
+    },
+    ...parts,
+    {
+      type: 'snapshot-end',
+      version: 1,
+      partCount: parts.length,
+      operationCount: 0,
+    },
+  ].map((frame) => ChatSnapshotFrameSchema.parse(frame));
+  return frames;
+}
+
 export function validateFixtures() {
   for (const state of [
     'thinking',
@@ -1271,6 +1550,19 @@ export function validateFixtures() {
   });
   activeRunFrames('thinking');
   activeRunFrames('streaming-answer');
+  for (const state of [
+    'subagents-running',
+    'subagents-parallel',
+    'subagents-completed',
+    'subagents-expanded',
+    'subagents-partial',
+    'subagents-failed',
+    'subagents-cancelled',
+    'subagents-history',
+  ])
+    chatTree(state);
+  for (const state of ['subagents-running', 'subagents-parallel'])
+    subagentRunFrames(state);
   for (const state of ['web-search-running', 'web-page-reading'])
     webRunFrames(state);
   for (const state of ['skill-activity', 'skill-reference-expanded'])
@@ -1358,6 +1650,8 @@ export async function installRunStreamFixture(page: Page) {
     'memory-approval-update': f5RunFrames('memory-approval-update'),
     'web-search-running': webRunFrames('web-search-running'),
     'web-page-reading': webRunFrames('web-page-reading'),
+    'subagents-running': subagentRunFrames('subagents-running'),
+    'subagents-parallel': subagentRunFrames('subagents-parallel'),
   };
   await page.addInitScript(
     ({

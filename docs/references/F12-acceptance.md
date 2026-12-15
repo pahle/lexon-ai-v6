@@ -6,13 +6,13 @@ outside this gate.
 
 ## Gate record
 
-| Gate                           | State                          | Evidence                                                                                                          |
-| ------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| STOP (a) spec+plan             | APPROVED before implementation | `docs/superpowers/specs/2026-12-14-f12-subagents-design.md`; `docs/superpowers/plans/2026-12-14-f12-subagents.md` |
-| STOP (b) prototype r29         | APPROVED before product UI     | prototype lane outside this backend ledger                                                                        |
+| Gate                           | State                          | Evidence                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STOP (a) spec+plan             | APPROVED before implementation | `docs/superpowers/specs/2026-12-14-f12-subagents-design.md`; `docs/superpowers/plans/2026-12-14-f12-subagents.md`                                                                                                    |
+| STOP (b) prototype r29         | APPROVED before product UI     | prototype lane outside this backend ledger                                                                                                                                                                           |
 | STOP (c) backend+evals         | APPROVED at head `fb189d72`    | Independent reviewer verification accepted the clean owned migration block, backend/security/privacy/lifecycle/eval proofs, SSE admission/recovery fixes, and green integration-head Chat SSE load run `49538904720` |
-| STOP (d) visual capture sheets | pending                        | —                                                                                                                 |
-| STOP (e) final matrix          | pending                        | —                                                                                                                 |
+| STOP (d) visual capture sheets | pending                        | —                                                                                                                                                                                                                    |
+| STOP (e) final matrix          | pending                        | —                                                                                                                                                                                                                    |
 
 ## Backend task evidence
 

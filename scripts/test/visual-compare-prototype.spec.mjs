@@ -283,7 +283,7 @@ test('revision 29 registers the subagent prototype states', () => {
       for (const theme of ['light', 'dark']) {
         const key = `${state}-${viewport}-${theme}`;
         assert.ok(index.views[key], `${key} missing from visual index`);
-        assert.ok(index.planned.includes(key), `${key} not planned`);
+        assert.ok(index.pending.includes(key), `${key} not pending`);
       }
   }
 });

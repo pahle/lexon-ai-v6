@@ -2312,7 +2312,7 @@ function f11WebScreen(st){
  const answer=(inner)=>`<div class="am">${who('Thought for 11 seconds',false)}${inner}${abar()}</div>`;
  const link=(label)=>`<a href="#" onclick="return false" style="color:var(--fg);text-decoration:underline;text-underline-offset:2px">${label}</a>`;
  const finalAnswer=`<p>Yes — PP 71/2019 remains in force as the general framework for electronic system operators, and it now operates alongside UU No. 27 Tahun 2022 on personal data protection as the sectoral baseline (${link('peraturan.go.id')}). No implementing regulation replacing it has been promulgated this year.</p><p>The OJK circular on electronic personal-data processing still references the PP 71/2019 registration regime for private electronic system operators (${link('ojk.go.id')}), so compliance analysis should treat the 2019 framework as current.</p>`;
- if(st==='chat-subagents-running','chat-subagents-parallel','chat-subagents-completed','chat-subagents-expanded','chat-subagents-partial','chat-subagents-failed','chat-subagents-cancelled','chat-subagents-history','chat-web-search-running'){
+ if(st==='chat-web-search-running'){
   b=um(q)+`<div class="am">${who('',null,true)}<p>I’ll verify the current status against official sources rather than rely on memory.</p>${webSearchRunning()}</div>`;
   c=composer({streaming:true});
  }else if(st==='chat-web-search-activity'){
