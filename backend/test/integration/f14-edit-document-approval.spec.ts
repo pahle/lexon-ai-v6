@@ -239,6 +239,30 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     });
     expect(rows.version.editor_quarantine_object_key).toMatch(/^quarantine\//u);
     expect(rows.outbox).toHaveLength(1);
+    const quarantinePlaintext = await fixture.database.withTenant(
+      { orgId, userId },
+      async (tx) => {
+        const dek = await keys.getOrCreateDek(tx, orgId);
+        return encrypted.readActive({
+          key: rows.version.editor_quarantine_object_key,
+          orgId,
+          objectId: resultVersionId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+      },
+    );
+    const ooxmlRevisions = await editor.listChanges({
+      bytes: quarantinePlaintext,
+    });
+    expect(ooxmlRevisions).toHaveLength(1);
+    const ooxmlAuthors = ooxmlRevisions.flatMap((revision) =>
+      revision.revisionAnchor.revisions.map((anchor) => anchor.author),
+    );
+    expect(ooxmlAuthors).toEqual([
+      'Lexon AI (on behalf of AI fixture 0)',
+      'Lexon AI (on behalf of AI fixture 0)',
+    ]);
     expect(rows.audit.metadata).not.toContain('within 7 days');
     expect(rows.audit.metadata).not.toContain('within 30 days');
 

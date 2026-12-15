@@ -44,10 +44,29 @@ test('editor write schema/tool visibility is gated by the capability registry', 
 test('editor execution audit is content-free and bounded to identifiers/counts', () => {
   const audit = read('backend/src/modules/audit/audit-event.ts');
   assert.match(audit, /document\.ai_edit\.applied\.v1/u);
-  const applied = audit.match(/const documentAiEditApplied = z\.strictObject\(\{([\s\S]*?)\n\}\);/u);
+  const applied = audit.match(
+    /const documentAiEditApplied = z\.strictObject\(\{([\s\S]*?)\n\}\);/u,
+  );
   assert.ok(applied, 'application audit schema exists in lockstep with SQL');
-  for (const required of ['documentId', 'editId', 'runId', 'sourceVersionId', 'resultVersionId', 'revisionCount'])
+  for (const required of [
+    'documentId',
+    'editId',
+    'runId',
+    'sourceVersionId',
+    'resultVersionId',
+    'revisionCount',
+  ])
     assert.match(applied[1], new RegExp(required, 'u'));
-  for (const forbidden of ['find', 'replace', 'substitutions', 'documentText', 'fileName'])
-    assert.equal(applied[1].includes(forbidden), false, `${forbidden} must not enter audit metadata`);
+  for (const forbidden of [
+    'find',
+    'replace',
+    'substitutions',
+    'documentText',
+    'fileName',
+  ])
+    assert.equal(
+      applied[1].includes(forbidden),
+      false,
+      `${forbidden} must not enter audit metadata`,
+    );
 });

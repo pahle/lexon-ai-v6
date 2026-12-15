@@ -798,8 +798,6 @@ test('the ai-worker bootstrap registers the scheduler once per replica', async (
 }) => {
   const directory = await mkdtemp(join(tmpdir(), 'lexon-expiry-boot-'));
   const env = runtimeEnvironment(services, join(directory, 'health.json'));
-  for (const key of Object.keys(env))
-    if (key.startsWith('S3_')) delete env[key];
   const app = await createRuntimeContext(
     'ai-worker',
     loadRuntimeConfig('ai-worker', env),

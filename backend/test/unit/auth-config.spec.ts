@@ -106,8 +106,19 @@ test('workers do not require or retain API identity configuration', () => {
     VALKEY_STREAMS_URL: 'redis://localhost:6379',
     VALKEY_LIMITER_URL: 'redis://localhost:6379',
   };
-  for (const runtime of ['ai-worker', 'dispatcher'] as const)
-    expect(loadRuntimeConfig(runtime, env)).not.toHaveProperty('auth');
+  const storage = {
+    S3_ENDPOINT: 'http://localhost:8333',
+    S3_BUCKET: 'test',
+    S3_ACCESS_KEY: 'key',
+    S3_SECRET_KEY: 'secret',
+    S3_REGION: 'us-east-1',
+    DOCUMENT_OBJECT_KEK: Buffer.alloc(32, 3).toString('base64'),
+    DOCUMENT_OBJECT_KEK_KID: 'test-v1',
+  };
+  expect(
+    loadRuntimeConfig('ai-worker', { ...env, ...storage }),
+  ).not.toHaveProperty('auth');
+  expect(loadRuntimeConfig('dispatcher', env)).not.toHaveProperty('auth');
 });
 
 test('rate overrides and trusted proxy ranges are strict boot configuration', () => {

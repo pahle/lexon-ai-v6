@@ -367,7 +367,9 @@ test('chat instructions compose per run: web section absent when the capability 
     )) as { runId: string };
     service.featureAvailability = {
       isAvailableForUser: async (capability: string) =>
-        capability === 'webresearch.read' || capability === 'skills.read',
+        capability === 'webresearch.read' ||
+        capability === 'skills.read' ||
+        capability === 'editor.write',
     };
     const granted = (await identityScope(tenant, authorization, (actor) =>
       service.start(actor, { profileId: 'chat', prompt: 'Web please.' }),
@@ -391,6 +393,7 @@ test('chat instructions compose per run: web section absent when the capability 
     expect(deniedInstructions?.version).toBe('chat.instructions.v7');
     expect(deniedInstructions?.text).not.toContain('web_search');
     expect(deniedInstructions?.text).not.toContain('Web research');
+    expect(deniedInstructions?.text).not.toContain('edit_document');
     expect(deniedInstructions?.text).toContain('Memory:');
     expect(deniedInstructions?.text).toContain('Use ask_user');
     const grantedInstructions = snapshotInstructions(grantedRun);

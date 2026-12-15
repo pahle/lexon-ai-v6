@@ -442,14 +442,24 @@ test('statement timeout fails closed with a safe categorized error', async ({
       projectId: scenario.projectId,
       chunks: [{ text: 'timeout synthetic pasal 12 text' }],
     });
-    await expect(
-      search(pools, scenario, scenario.users.viewer, {
-        query: 'pasal 12',
-        scope: 'matter',
-        matterId: scenario.projectId,
-        statementTimeoutMs: 1,
-      }),
-    ).rejects.toBeInstanceOf(DocumentRetrievalTimeoutError);
+    const blocker = await pools.migrator.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query(
+        'LOCK TABLE app.document_chunks IN ACCESS EXCLUSIVE MODE',
+      );
+      await expect(
+        search(pools, scenario, scenario.users.viewer, {
+          query: 'pasal 12',
+          scope: 'matter',
+          matterId: scenario.projectId,
+          statementTimeoutMs: 1,
+        }),
+      ).rejects.toBeInstanceOf(DocumentRetrievalTimeoutError);
+    } finally {
+      await blocker.query('ROLLBACK').catch(() => undefined);
+      blocker.release();
+    }
   } finally {
     await pools.close();
   }
