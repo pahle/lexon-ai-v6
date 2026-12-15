@@ -48,6 +48,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /Browser review actions/u);
   assert.match(report, /Mutation capture difference/u);
   assert.match(report, /Single-half revision selection/u);
+  assert.match(report, /Evidence hygiene/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
@@ -117,6 +118,35 @@ test('S1 report and machine-readable evidence are committed', () => {
     0,
   );
   assert.equal(node.automationDecision.mutationCapture.sameAuthor, true);
+  assert.equal(
+    node.automationDecision.mutationCapture.overlapRefusal.diagnostic,
+    'edit.tracked-own-pending-change',
+  );
+  assert.equal(
+    node.automationDecision.singleHalfSelection.selectedType,
+    'Insert',
+  );
+  assert.equal(node.automationDecision.singleHalfSelection.resolvedCount, 1);
+  assert.equal(node.automationDecision.singleHalfSelection.skippedCount, 0);
+  assert.equal(node.automationDecision.singleHalfSelection.remaining, 1);
+  assert.equal(node.roundTrip.reopenedReview.comments[0].contentVerified, true);
+  assert.equal(node.roundTrip.reopenedReview.comments[0].content, undefined);
+  const evidenceText = `${read('docs/references/F14-s1-spike/node-results.json')}
+${read('docs/references/F14-s1-spike/browser-results.json')}`;
+  for (const forbidden of [
+    'Confirm the disclosure scope.',
+    'Check the signed order form.',
+    'within 7 days',
+    'within 30 days',
+    'Confidential information',
+    'Protected information',
+    'Master Services Agreement',
+    'Payment is due',
+  ])
+    assert.ok(
+      !evidenceText.includes(forbidden),
+      `spike artifact leaks fixture content: ${forbidden}`,
+    );
 });
 
 test('S1 reproduction scripts stay in the repository', () => {

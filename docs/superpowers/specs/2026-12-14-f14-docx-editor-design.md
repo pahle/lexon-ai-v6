@@ -275,7 +275,9 @@ the existing ToolProvider/CapabilityPolicy seams:
   LibreOffice sandbox path; no new converter dependency.
 - Audit metadata carries ids, counts, hashes, statuses, timestamps, and actor
   ids only. K1 prohibition covers document text, clause quotes, comment bodies,
-  and find/replace strings in logs/audit/metrics/Sentry/OTel/errors.
+  and find/replace strings in logs/audit/metrics/Sentry/OTel/errors. Committed
+  test/eval evidence artifacts likewise carry verification booleans/counts and
+  structural metadata rather than fixture document or comment text.
 - `document_working_drafts`, `document_editor_locks`, `document_edits`, draft
   objects, version objects, and derived rows converge into F18 deletion lanes
   for document/matter/account/org deletion with zero-orphan proofs. Legal Hold

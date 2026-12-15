@@ -220,12 +220,19 @@ async function applyAndInspect() {
           date: revision.date?.toISOString() ?? null,
           type: revision.type,
         })),
-        comments: context.document.comments.items.map((comment) => ({
-          author: comment.authorName,
-          content: comment.content,
-          resolved: comment.resolved,
-          replies: comment.replies.items.length,
-        })),
+        comments: context.document.comments.items.map((comment) => {
+          assert.equal(
+            comment.content,
+            'Confirm the disclosure scope.',
+            'reopened comment body mismatch',
+          );
+          return {
+            author: comment.authorName,
+            contentVerified: true,
+            resolved: comment.resolved,
+            replies: comment.replies.items.length,
+          };
+        }),
       };
     });
     assert.ok(

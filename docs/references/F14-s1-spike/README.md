@@ -71,6 +71,9 @@ off the parent event loop without a new runtime or dependency.
   decision with 0 remaining, removed all revision
   markup, restored the original replacement state, and saved
   2907 valid DOCX bytes.
+- Evidence hygiene: comment content is verified in memory but machine artifacts
+  serialize only `contentVerified` metadata; the static guard scans both JSON artifacts
+  for fixture document, comment, and find/replace strings.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: 0 (empty array in
   `node-results.json`). Browser egress: the bundled React + Pro review runtime
@@ -78,9 +81,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 175.89 ms inside
+  direct server API completed in 168.67 ms inside
   the calling process; worker-thread execution completed in
-  290.03 ms including thread startup and
+  283.33 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

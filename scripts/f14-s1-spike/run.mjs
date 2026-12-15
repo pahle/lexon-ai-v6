@@ -115,6 +115,9 @@ off the parent event loop without a new runtime or dependency.
   decision with ${node.automationDecision.reject.remaining} remaining, removed all revision
   markup, restored the original replacement state, and saved
   ${node.automationDecision.reject.savedBytes} valid DOCX bytes.
+- Evidence hygiene: comment content is verified in memory but machine artifacts
+  serialize only \`contentVerified\` metadata; the static guard scans both JSON artifacts
+  for fixture document, comment, and find/replace strings.
 - Node egress: fetch, HTTP(S), TCP/TLS, and DNS were hard-failed during open,
   edit, and save. Recorded attempts: ${node.nodeNetworkAttempts.length} (empty array in
   \`node-results.json\`). Browser egress: the bundled React + Pro review runtime
