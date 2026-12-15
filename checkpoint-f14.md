@@ -37,20 +37,4 @@ proceed toward STOP (c), now including F18 lifecycle deletion convergence.
 
 ## Next action
 
-Execute Tasks 1-10 plus backend F18 lifecycle deletion convergence toward STOP (c),
-and prepare Task 12 prototype r30 toward STOP (b). Do not begin Task 13 product
-frontend UI before STOP (b) adjudication. Notify reviewer with exact PR/head SHA at
-STOP (b) and STOP (c).
-
-## Implementation execution checkpoint (2026-12-15)
-
-Branch `f14-stop-c-backend`. STOP (a) approval is recorded on `f14-docx-editor`.
-Execution ledger: `.superpowers/sdd/2026-12-14-f14-docx-editor/progress.md`.
-Completed inline under TDD:
-
-- Task 1 contracts/boundary: commit `68ca6740`.
-- Task 2 migration 0160 version lineage: commit `a25c9011`.
-- Task 3 migrations 0161-0163 drafts/locks/edit decisions: commit `14c0967`.
-- Task 4 backend EditorPort worker pool: commit `9c89a1f`.
-  Current next task: Task 5 editor lock/draft/open endpoints. Task 5 is PARTIAL, not complete. Initial lock endpoint TDD slice is green: acquire/conflict/heartbeat/wrong token/viewer 403/outsider 404 in `backend/test/integration/f14-editor-lock-draft.spec.ts`; implementation is uncommitted or partially committed depending on git status and lives in `backend/src/modules/editor/editor.controller.ts`, `editor-locks.service.ts`, plus API root wiring. Lock lifecycle and encrypted drafts are green/committed, including role/tenant gates, legal-hold refusal, byte ceiling/checksum mismatch, exact draft/open DTOs, decryptable encrypted object proof, and unauthenticated denial. Remaining before Task 5 completion: explicit authenticated byte-delivery assertion, library-route implementation or ledgered exception, root-module ruling, full verification, ledger/task-done. API integration pattern: `backend/test/integration/document-api.spec.ts` boots through `createTestApi(loadRuntimeConfig('api', env))`, creates users/org/project through real API, and uploads documents through upload-sessions. Documents controller byte delivery already exists at `projects/:projectId/documents/:documentId/versions/:version/content` with encrypted streaming. STOPs (b)-(e) remain
-  unapproved. Do not begin Task 13 product frontend UI before STOP (b).
+Task 5 is complete and ledgered through cb44ae4/5d32e6d. Begin Task 6 (editor version save/restore/rename/delete backend) with failing integration tests first. Preserve STOP (b) prohibition: no product frontend UI.
