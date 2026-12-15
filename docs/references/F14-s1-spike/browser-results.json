@@ -1,13 +1,43 @@
 {
   "requests": [
-    "http://127.0.0.1:60759/index.html",
-    "http://127.0.0.1:60759/assets/index-BX_3a6PA.js",
-    "http://127.0.0.1:60759/assets/rolldown-runtime-pP25SEvz.js",
-    "http://127.0.0.1:60759/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
-    "http://127.0.0.1:60759/assets/chunk-RIYSCEFQ-DycTXnQk.js",
-    "http://127.0.0.1:60759/assets/preload-helper-BLdHbfdN.js"
+    "http://127.0.0.1:63830/index.html",
+    "http://127.0.0.1:63830/assets/index-C-wiTHZy.js",
+    "http://127.0.0.1:63830/assets/rolldown-runtime-pP25SEvz.js",
+    "http://127.0.0.1:63830/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
+    "http://127.0.0.1:63830/assets/chunk-RIYSCEFQ-DycTXnQk.js",
+    "http://127.0.0.1:63830/assets/preload-helper-BLdHbfdN.js"
   ],
   "outbound": [],
   "failures": [],
-  "pageErrors": []
+  "pageErrors": [],
+  "trackedChanges": {
+    "beforeReload": [
+      {
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T02:59:43Z\u0000site-/word/document.xml#0.0.1.1",
+        "kind": "delete",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "story": "body"
+      },
+      {
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T02:59:43Z\u0000site-/word/document.xml#0.0.1.2",
+        "kind": "insert",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "story": "body"
+      }
+    ],
+    "afterReload": [
+      {
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T02:59:43Z\u0000site-/word/document.xml#0.0.1.1",
+        "kind": "delete",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "story": "body"
+      },
+      {
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T02:59:43Z\u0000site-/word/document.xml#0.0.1.2",
+        "kind": "insert",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "story": "body"
+      }
+    ]
+  }
 }

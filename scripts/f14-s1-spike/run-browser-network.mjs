@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -13,6 +13,32 @@ const frontendHarness = join(
 );
 const temp = await mkdtemp(join(tmpdir(), 'f14-s1-browser-'));
 try {
+  const fixtureRun = await new Promise((resolvePromise, reject) => {
+    const child = spawn(
+      'pnpm',
+      [
+        '--filter',
+        '@lexon/backend',
+        'exec',
+        'node',
+        './test/spikes/f14-s1/export-browser-fixture.mjs',
+      ],
+      { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('exit', (code) =>
+      code === 0
+        ? resolvePromise(stdout.trim())
+        : reject(new Error(stderr || `fixture export exited ${code}`)),
+    );
+  });
+  await writeFile(
+    join(root, 'frontend/test/spikes/f14-s1-browser/fixture-bytes.js'),
+    `export const fixtureBase64 =\n  '${fixtureRun}';\n`,
+  );
   const outDir = join(temp, 'dist');
   await new Promise((resolvePromise, reject) => {
     const child = spawn(
@@ -62,6 +88,7 @@ try {
   const requests = [];
   const failures = [];
   const pageErrors = [];
+  let trackedChanges;
   try {
     const page = await browser.newPage();
     page.on('request', (request) => requests.push(request.url()));
@@ -106,6 +133,17 @@ try {
       'ready',
       status.error ?? 'editor did not mount',
     );
+    trackedChanges = await page.evaluate(() => window.__f14TrackedChanges);
+    assert.ok(trackedChanges, 'tracked-change probe did not run');
+    assert.ok(
+      trackedChanges.beforeReload.length > 0,
+      'fixture has no tracked changes',
+    );
+    assert.deepEqual(
+      trackedChanges.afterReload,
+      trackedChanges.beforeReload,
+      'tracked-change identifiers changed across a save/reload cycle',
+    );
     await page.waitForTimeout(1500);
   } finally {
     await browser.close();
@@ -126,7 +164,11 @@ try {
   );
   assert.deepEqual(pageErrors, []);
   console.log(
-    JSON.stringify({ requests, outbound, failures, pageErrors }, null, 2),
+    JSON.stringify(
+      { requests, outbound, failures, pageErrors, trackedChanges },
+      null,
+      2,
+    ),
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

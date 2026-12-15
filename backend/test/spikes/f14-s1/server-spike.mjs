@@ -4,6 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import dns from 'node:dns';
+import { readFile } from 'node:fs/promises';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { strFromU8, unzipSync } from 'fflate';
@@ -324,7 +325,48 @@ async function verifyNodeNetwork() {
   return attempts;
 }
 
+async function verifyPresetRoundTrips() {
+  const results = [];
+  for (const file of [
+    'nda-template.docx',
+    'perjanjian-jasa-template.docx',
+    'surat-kuasa-template.docx',
+  ]) {
+    const input = await readFile(
+      new URL(`../../../assets/presets/${file}`, import.meta.url),
+    );
+    const runtime = await DocxEditor.createServer(input, { author });
+    let saved;
+    try {
+      saved = await runtime.save();
+    } finally {
+      runtime.dispose();
+    }
+    const before = unzipSync(input);
+    const after = unzipSync(saved);
+    assert.deepEqual(
+      Object.keys(before).filter((part) => !(part in after)),
+      [],
+      `${file} lost package parts`,
+    );
+    assert.match(
+      strFromU8(after['word/document.xml']),
+      /<w:document[\s>]/u,
+      `${file} did not save a document part`,
+    );
+    results.push({
+      file,
+      inputBytes: input.length,
+      savedBytes: saved.length,
+      inputParts: Object.keys(before).length,
+      savedParts: Object.keys(after).length,
+    });
+  }
+  return results;
+}
+
 const editResult = await applyAndInspect();
+const presetRoundTrips = await verifyPresetRoundTrips();
 const networkAttempts = await verifyNodeNetwork();
 const spikeParagraphs = Number(process.env.F14_SPIKE_PARAGRAPHS ?? 8000);
 const large = makeFeatureDocx({ paragraphCount: spikeParagraphs });
@@ -334,6 +376,7 @@ const result = {
   packageVersion: '2.43.0',
   attributionAuthor: author,
   roundTrip: editResult,
+  presetRoundTrips,
   nodeNetworkAttempts: networkAttempts,
   isolation: {
     paragraphCount: spikeParagraphs,

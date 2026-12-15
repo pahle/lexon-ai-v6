@@ -50,11 +50,20 @@ test('S1 report and machine-readable evidence are committed', () => {
       (revision) => revision.author === node.attributionAuthor,
     ),
   );
+  assert.equal(node.presetRoundTrips.length, 3);
+  assert.ok(
+    node.presetRoundTrips.every((roundTrip) => roundTrip.savedBytes > 0),
+  );
   assert.ok(node.isolation.workerThread.savedBytes > 0);
   const browser = json('docs/references/F14-s1-spike/browser-results.json');
   assert.deepEqual(browser.outbound, []);
   assert.deepEqual(browser.failures, []);
   assert.deepEqual(browser.pageErrors, []);
+  assert.ok(browser.trackedChanges.beforeReload.length >= 2);
+  assert.deepEqual(
+    browser.trackedChanges.afterReload,
+    browser.trackedChanges.beforeReload,
+  );
 });
 
 test('S1 reproduction scripts stay in the repository', () => {
@@ -63,6 +72,7 @@ test('S1 reproduction scripts stay in the repository', () => {
     'scripts/f14-s1-spike/run-browser-network.mjs',
     'backend/test/spikes/f14-s1/fixture.mjs',
     'backend/test/spikes/f14-s1/server-spike.mjs',
+    'backend/test/spikes/f14-s1/export-browser-fixture.mjs',
     'backend/test/spikes/f14-s1/worker.mjs',
     'frontend/test/spikes/f14-s1-browser/main.js',
     'frontend/test/spikes/f14-s1-browser/fixture-bytes.js',

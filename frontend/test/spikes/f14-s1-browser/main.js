@@ -19,7 +19,26 @@ function SpikeEditor() {
     modules: [reviewModule()],
     onReady(editor) {
       window.__f14Editor = editor;
-      window.__f14Status = 'ready';
+      void (async () => {
+        const ids = () =>
+          editor.getTrackedChanges().map(({ id, kind, author, story }) => ({
+            id,
+            kind,
+            author,
+            story,
+          }));
+        const beforeReload = ids();
+        const saved = await editor.save();
+        editor.load(saved);
+        await editor.save();
+        const afterReload = ids();
+        window.__f14TrackedChanges = { beforeReload, afterReload };
+        window.__f14Status = 'ready';
+      })().catch((error) => {
+        window.__f14Status = 'error';
+        window.__f14Error =
+          error instanceof Error ? error.message : String(error);
+      });
     },
   });
 }

@@ -35,6 +35,6 @@ gate is approved. No product implementation has started.
 
 ## Next action
 
-Verify, commit, push `f14-docx-editor` base if absent and
-`f14-s1-spike-spec-plan`, open a PR targeting `f14-docx-editor`, then notify
-the reviewer with exact PR and head SHA. Wait for STOP (a) adjudication.
+PR #345 is open against `f14-docx-editor` and the reviewer has been notified.
+Current work is limited to keeping exact-head CI green and the STOP (a)
+evidence accurate. Wait for STOP (a) adjudication before product implementation.

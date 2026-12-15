@@ -182,6 +182,18 @@ Comments support create/reply/resolve/delete and persist canonically in OOXML.
 The server `EditorPort` exposes equivalent list/accept/reject operations for AI
 edit decision cards where backend mutation is required.
 
+Revision identity is fail-closed. Lexon-owned decision rows use Lexon UUIDs as
+their durable keys. Native browser review keys are opaque transaction-time
+locators: S1 proves they survive an unchanged save/reload cycle, but Lexon does
+not parse their internal format or treat them as immutable database identity.
+The browser also exposes the public OOXML revision address tuple (`w:id`,
+author, date, qualified by part); where persisted for correlation it is metadata
+only, never content. Server accept/reject receives the current card key plus the
+expected document version/head, resolves exactly that key through EigenPal on
+canonical bytes, and returns `stale`/conflict without a fuzzy fallback when the
+key no longer resolves. Duplicate decisions are idempotent on the Lexon decision
+row, not on text matching.
+
 ### AI `edit_document`
 
 Register an `editor.write` capability and `edit_document` write tool through

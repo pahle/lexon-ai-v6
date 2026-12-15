@@ -7,12 +7,12 @@
       "revisions": [
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T01:37:03.000Z",
+          "date": "2026-12-15T02:59:42.000Z",
           "type": "Delete"
         },
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T01:37:03.000Z",
+          "date": "2026-12-15T02:59:42.000Z",
           "type": "Insert"
         }
       ],
@@ -26,20 +26,43 @@
       ]
     }
   },
+  "presetRoundTrips": [
+    {
+      "file": "nda-template.docx",
+      "inputBytes": 1047,
+      "savedBytes": 1068,
+      "inputParts": 3,
+      "savedParts": 3
+    },
+    {
+      "file": "perjanjian-jasa-template.docx",
+      "inputBytes": 1055,
+      "savedBytes": 1077,
+      "inputParts": 3,
+      "savedParts": 3
+    },
+    {
+      "file": "surat-kuasa-template.docx",
+      "inputBytes": 1042,
+      "savedBytes": 1079,
+      "inputParts": 3,
+      "savedParts": 3
+    }
+  ],
   "nodeNetworkAttempts": [],
   "isolation": {
     "paragraphCount": 8000,
     "direct": {
-      "durationMs": 209.74,
+      "durationMs": 180.23,
       "timerLagMs": 0,
       "eventLoopDelayMaxMs": 0,
       "eventLoopDelayP99Ms": 0
     },
     "workerThread": {
-      "durationMs": 335.46,
+      "durationMs": 295.96,
       "timerLagMs": 0,
-      "eventLoopDelayMaxMs": 12.65,
-      "eventLoopDelayP99Ms": 12.65,
+      "eventLoopDelayMaxMs": 12.1,
+      "eventLoopDelayP99Ms": 12.1,
       "savedBytes": 98993
     }
   }
