@@ -87,6 +87,7 @@ import { EditorController } from '../../modules/editor/editor.controller.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
+import { EditorVersionsService } from '../../modules/editor/editor-versions.service.js';
 import {
   LegalHoldController,
   LegalHoldService,
@@ -279,6 +280,20 @@ export class ApiRootModule {
                 inject: [TenantDatabase, StoragePort],
                 useFactory: (database: TenantDatabase, storage: StoragePort) =>
                   new EditorDraftsService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                  ),
+              },
+              {
+                provide: EditorVersionsService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new EditorVersionsService(
                     database,
                     new EncryptedObjectStorage(storage),
                     createOrganizationKeyProvider({

@@ -14,6 +14,8 @@ import { z } from 'zod';
 import {
   EditorDraftSaveInputSchema,
   EditorLockHeartbeatInputSchema,
+  EditorVersionRenameInputSchema,
+  EditorVersionSaveInputSchema,
   UuidSchema,
 } from '@lexon/contracts';
 import type { Request } from 'express';
@@ -24,6 +26,7 @@ import {
 import type { EditorContainer } from './editor-access.js';
 import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
+import { EditorVersionsService } from './editor-versions.service.js';
 
 const scopeSchema = z.enum(['personal', 'firm']);
 const kindSchema = z.enum(['files', 'templates']);
@@ -51,6 +54,7 @@ export class LibraryEditorController {
   constructor(
     private readonly locks: EditorLocksService,
     private readonly drafts: EditorDraftsService,
+    private readonly versions: EditorVersionsService,
   ) {}
 
   @Get()
@@ -172,6 +176,88 @@ export class LibraryEditorController {
       currentTenantContext(),
       container(scope, kind),
       UuidSchema.parse(documentId),
+    );
+  }
+  @Put('versions')
+  @HttpCode(201)
+  async saveVersion(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Query() query: Record<string, string>,
+    @Req() request: Request,
+  ) {
+    const input = EditorVersionSaveInputSchema.parse({
+      baseVersionId: query.baseVersionId,
+      sha256: query.sha256,
+      sizeBytes: Number(query.sizeBytes),
+      ...(query.conflictBranch === 'true' ? { conflictBranch: true } : {}),
+      ...(query.branchLabel ? { branchLabel: query.branchLabel } : {}),
+    });
+    const chunks: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of request) {
+      const bytes = Buffer.from(chunk as Uint8Array);
+      length += bytes.length;
+      if (length > 50 * 1024 * 1024)
+        throw new IdentityError('VALIDATION_ERROR', 400);
+      chunks.push(bytes);
+    }
+    return this.versions.save(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      input,
+      new Uint8Array(Buffer.concat(chunks)),
+    );
+  }
+
+  @Post('versions/:versionId/restore')
+  restoreVersion(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.versions.restore(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(versionId),
+    );
+  }
+
+  @Post('versions/:versionId/rename')
+  @HttpCode(200)
+  renameVersion(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: unknown,
+  ) {
+    const input = EditorVersionRenameInputSchema.parse(body);
+    return this.versions.rename(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(versionId),
+      input.originalFileName,
+    );
+  }
+
+  @Delete('versions/:versionId')
+  deleteVersion(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.versions.delete(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      UuidSchema.parse(versionId),
     );
   }
 }

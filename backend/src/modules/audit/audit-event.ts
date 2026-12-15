@@ -663,6 +663,52 @@ const documentEditorLockAcquired = editorLockAudit(
 const documentEditorLockReleased = editorLockAudit(
   'document.editor.lock_released.v1',
 );
+function editorVersionAudit(
+  type:
+    | 'document.version.saved.v1'
+    | 'document.version.restored.v1'
+    | 'document.version.renamed.v1'
+    | 'document.version.deleted.v1',
+  withHash: boolean,
+) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        documentVersionId: UuidSchema,
+        ...(withHash
+          ? {
+              versionCount: z.number().int().nonnegative().safe(),
+              sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+            }
+          : type === 'document.version.deleted.v1'
+            ? { versionCount: z.number().int().nonnegative().safe() }
+            : {}),
+      }),
+    ),
+  });
+}
+const documentVersionSaved = editorVersionAudit(
+  'document.version.saved.v1',
+  true,
+);
+const documentVersionRestored = editorVersionAudit(
+  'document.version.restored.v1',
+  true,
+);
+const documentVersionRenamed = editorVersionAudit(
+  'document.version.renamed.v1',
+  false,
+);
+const documentVersionDeleted = editorVersionAudit(
+  'document.version.deleted.v1',
+  false,
+);
 const documentEditorLockForceReleased = editorLockAudit(
   'document.editor.lock_force_released.v1',
   true,
@@ -1482,6 +1528,10 @@ export const AuditEventSchema = z.union([
   documentEditorLockAcquired,
   documentEditorLockReleased,
   documentEditorLockForceReleased,
+  documentVersionSaved,
+  documentVersionRestored,
+  documentVersionRenamed,
+  documentVersionDeleted,
   documentViewed,
   documentDeleted,
   folderDeleted,

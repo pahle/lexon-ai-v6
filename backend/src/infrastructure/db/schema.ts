@@ -1016,6 +1016,7 @@ export const documentVersions = app.table(
     origin: text('origin').notNull().default('upload'),
     parentVersionId: uuid('parent_version_id'),
     branchLabel: text('branch_label'),
+    editorQuarantineObjectKey: text('editor_quarantine_object_key'),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
     processedAt: timestamp('processed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

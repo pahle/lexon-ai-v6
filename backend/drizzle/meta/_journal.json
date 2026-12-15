@@ -918,6 +918,20 @@
       "when": 1793808001165,
       "tag": "0165_document_editor_lock_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1793808001166,
+      "tag": "0166_document_editor_version_quarantine",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1793808001167,
+      "tag": "0167_document_editor_version_lifecycle",
+      "breakpoints": true
     }
   ]
 }
