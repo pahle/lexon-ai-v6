@@ -6,6 +6,9 @@ packages:
 saveExact: true
 autoInstallPeers: false
 strictPeerDependencies: true
+peerDependencyRules:
+  ignoreMissing:
+    - yjs
 overrides:
   # pinned; frontend/test/assistant-ui-contract.spec.tsx must stay green on upgrade
   '@assistant-ui/core': 0.3.33
