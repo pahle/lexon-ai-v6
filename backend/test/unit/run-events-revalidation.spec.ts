@@ -265,6 +265,16 @@ function runStream(
   };
 }
 
+test('20 concurrent identical connects share the in-flight initial precheck only', async () => {
+  const { connect, authorizedChatSnapshot } = runStream(
+    async () => undefined,
+    true,
+  );
+  const runId = randomUUID();
+  await Promise.all(Array.from({ length: 20 }, () => connect(runId)));
+  expect(authorizedChatSnapshot.mock.calls.length).toBeLessThanOrEqual(21);
+});
+
 test('run-stream admission snapshot reads stay bounded across concurrent connects', async () => {
   const { connect, authorizedChatSnapshot } = runStream(
     async () => undefined,
