@@ -249,6 +249,17 @@ function jobBlock(text, name) {
   return job;
 }
 
+test('semver resolves only GHSA-rfgr-cjwv-66j6 fixed lines', () => {
+  const workspace = read('pnpm-workspace.yaml');
+  assert.match(workspace, /'semver@\^6': 6\.3\.2/u);
+  assert.match(workspace, /'semver@\^7': 7\.8\.6/u);
+  const lockfile = read('pnpm-lock.yaml');
+  assert.doesNotMatch(lockfile, /semver: 6\.3\.1\b/u);
+  assert.doesNotMatch(lockfile, /semver: 7\.8\.5\b/u);
+  assert.match(lockfile, /semver: 6\.3\.2\b/u);
+  assert.match(lockfile, /semver: 7\.8\.6\b/u);
+});
+
 test('sbom-check accepts a CycloneDX SBOM with components and rejects anything else', async () => {
   const { checkSbom } = await import('../sbom-check.mjs');
   const ok = {
