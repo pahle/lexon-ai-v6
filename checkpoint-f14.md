@@ -50,6 +50,6 @@ Completed inline under TDD:
 - Task 2 migration 0160 version lineage: commit `a25c9011`.
 - Task 3 migrations 0161-0163 drafts/locks/edit decisions: commit `14c0967`.
 - Task 4 backend EditorPort worker pool: commit `9c89a1f`.
-Current next task: Task 5 editor lock endpoints/service. STOPs (b)-(e) remain
+Current next task: Task 5 editor lock/draft/open endpoints. Task 5 brief has been started at base `aafda41a`; no Task 5 production code or tests exist yet. STOPs (b)-(e) remain
 unapproved. Do not begin Task 13 product frontend UI before STOP (b).
 
