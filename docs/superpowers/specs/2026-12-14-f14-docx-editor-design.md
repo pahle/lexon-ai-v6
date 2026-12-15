@@ -194,11 +194,13 @@ users get uniform 404/403 without metadata leakage.
 
 Browser adapter wraps EigenPal Root/Viewport/Content and Pro review module in
 Lexon chrome. S1 proves the public React `useReview` accept/reject actions mutate
-and save canonical bytes in edit mode. Modes: Viewing, Editing, Suggesting. Markup modes: All markup,
-Simple markup, Proposed, Original. Revision list supports jump by public OOXML
-revision address (using the session-local review key only as the browser
-activation handle), individual accept/reject and accept-all/reject-all.
-Comments support create/reply/resolve/delete and persist canonically in OOXML.
+and save canonical bytes in edit mode, and proves comment create/reply/resolve/
+reopen/remove through the same browser hook with live boolean results. Modes:
+Viewing, Editing, Suggesting. Markup modes: All markup, Simple markup, Proposed,
+Original. Revision list supports jump by public OOXML revision address (using
+the session-local review key only as the browser activation handle), individual
+accept/reject and accept-all/reject-all. Comments support create/reply/resolve/
+delete and persist canonically in OOXML.
 The server `EditorPort` exposes equivalent list/accept/reject operations for AI
 edit decision cards where backend mutation is required.
 

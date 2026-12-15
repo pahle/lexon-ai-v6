@@ -93,6 +93,10 @@ off the parent event loop without a new runtime or dependency.
   ${browser.reviewActions.initialRevisionCount} revisions, accepted the insertion with a live boolean
   result and exactly one revision remaining, rejected the remaining deletion with
   zero revisions remaining, and saved ${browser.reviewActions.savedBytes} valid DOCX bytes.
+- Browser comment actions: \`useReview\` in edit mode created a comment on a found
+  range with a live boolean result and exactly one top-level comment, added one reply,
+  resolved and reopened the thread with the expected resolved-state transitions, removed
+  the thread with zero comment items remaining, and serialized only counts/booleans.
 - Mutation capture difference: with a same-author pre-existing replacement already present,
   exact before/after address sets grew from ${node.automationDecision.mutationCapture.preExistingCount} to
   ${node.automationDecision.mutationCapture.afterCount}; the exact difference contained only the

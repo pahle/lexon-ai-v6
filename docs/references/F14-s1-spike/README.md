@@ -48,7 +48,11 @@ off the parent event loop without a new runtime or dependency.
 - Browser review actions: `useReview` in edit mode listed
   2 revisions, accepted the insertion with a live boolean
   result and exactly one revision remaining, rejected the remaining deletion with
-  zero revisions remaining, and saved 2912 valid DOCX bytes.
+  zero revisions remaining, and saved 2878 valid DOCX bytes.
+- Browser comment actions: `useReview` in edit mode created a comment on a found
+  range with a live boolean result and exactly one top-level comment, added one reply,
+  resolved and reopened the thread with the expected resolved-state transitions, removed
+  the thread with zero comment items remaining, and serialized only counts/booleans.
 - Mutation capture difference: with a same-author pre-existing replacement already present,
   exact before/after address sets grew from 2 to
   4; the exact difference contained only the
@@ -81,9 +85,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 168.67 ms inside
+  direct server API completed in 174.43 ms inside
   the calling process; worker-thread execution completed in
-  283.33 ms including thread startup and
+  287.16 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

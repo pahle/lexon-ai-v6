@@ -16,6 +16,9 @@ function reviewSummary(item) {
     id: item.id,
     kind: item.kind,
     revisionKind: item.revisionKind ?? null,
+    resolved: item.kind === 'comment' ? item.resolved : null,
+    replyCount: item.replyIds?.length ?? 0,
+    isThreadChild: Boolean(item.parentId || item.parentRevisionId),
     author: item.author,
     date: item.date ?? null,
     readOnly: item.readOnly,
@@ -37,6 +40,31 @@ function ReviewProbe() {
       rejectKey: (key) => {
         const item = review.items.find((candidate) => candidate.key === key);
         return item ? review.reject(item) : null;
+      },
+      commentOnMatch: (query, text) => {
+        const [match] = window.__f14Editor.findMatches(query, {
+          matchCase: true,
+        });
+        if (!match) return 'not-found';
+        const selected = window.__f14Editor.selectMatch(match);
+        if (!selected.ok) return `select-${selected.code}`;
+        return review.comment(text);
+      },
+      replyKey: (key, text) => {
+        const item = review.items.find((candidate) => candidate.key === key);
+        return item ? review.reply(item, text) : null;
+      },
+      resolveKey: (key) => {
+        const item = review.items.find((candidate) => candidate.key === key);
+        return item ? review.resolve(item) : null;
+      },
+      reopenKey: (key) => {
+        const item = review.items.find((candidate) => candidate.key === key);
+        return item ? review.reopen(item) : null;
+      },
+      removeKey: (key) => {
+        const item = review.items.find((candidate) => candidate.key === key);
+        return item ? review.remove(item) : null;
       },
     };
   });

@@ -46,6 +46,7 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /canonical identities for every paragraph/u);
   assert.match(report, /rejected both selected handles/u);
   assert.match(report, /Browser review actions/u);
+  assert.match(report, /Browser comment actions/u);
   assert.match(report, /Mutation capture difference/u);
   assert.match(report, /Single-half revision selection/u);
   assert.match(report, /Evidence hygiene/u);
@@ -110,6 +111,17 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.equal(browser.reviewActions.rejectReturned, true);
   assert.equal(browser.reviewActions.afterRejectCount, 0);
   assert.ok(browser.reviewActions.savedBytes > 0);
+  assert.equal(browser.commentActions.initialCommentCount, 0);
+  assert.equal(browser.commentActions.commentReturned, true);
+  assert.equal(browser.commentActions.afterCommentCount, 1);
+  assert.equal(browser.commentActions.replyReturned, true);
+  assert.equal(browser.commentActions.replyCount, 1);
+  assert.equal(browser.commentActions.resolveReturned, true);
+  assert.equal(browser.commentActions.resolvedAfterResolve, true);
+  assert.equal(browser.commentActions.reopenReturned, true);
+  assert.equal(browser.commentActions.resolvedAfterReopen, false);
+  assert.equal(browser.commentActions.removeReturned, true);
+  assert.equal(browser.commentActions.afterRemoveCommentCount, 0);
   assert.equal(node.automationDecision.mutationCapture.preExistingCount, 2);
   assert.equal(node.automationDecision.mutationCapture.afterCount, 4);
   assert.equal(node.automationDecision.mutationCapture.differenceCount, 2);

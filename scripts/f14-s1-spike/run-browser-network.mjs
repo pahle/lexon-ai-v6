@@ -89,6 +89,7 @@ try {
   const failures = [];
   const pageErrors = [];
   let trackedChanges;
+  let commentActions;
   let reviewActions;
   try {
     const page = await browser.newPage();
@@ -150,6 +151,114 @@ try {
       window.__f14ReviewApi.state(),
     );
     assert.equal(initialReview.ready, true, 'review hook is not ready');
+    const topLevelComments = (state) =>
+      state.items.filter(
+        (item) => item.kind === 'comment' && item.isThreadChild === false,
+      );
+    const initialCommentCount = topLevelComments(initialReview).length;
+    assert.equal(initialCommentCount, 0, 'fixture unexpectedly has a comment');
+    const commentReturned = await page.evaluate(
+      ({ query, text }) => window.__f14ReviewApi.commentOnMatch(query, text),
+      {
+        query: 'Confidential information',
+        text: 'Confirm the disclosure scope.',
+      },
+    );
+    assert.equal(commentReturned, true, 'browser comment create was refused');
+    await page.waitForFunction(
+      () =>
+        window.__f14ReviewApi
+          .state()
+          .items.some(
+            (item) => item.kind === 'comment' && item.isThreadChild === false,
+          ),
+      null,
+      { timeout: 5000 },
+    );
+    const afterComment = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    const comment = topLevelComments(afterComment)[0];
+    assert.ok(comment, 'browser comment did not appear in review items');
+    assert.equal(comment.resolved, false, 'new comment starts resolved');
+    const replyReturned = await page.evaluate(
+      ({ key, text }) => window.__f14ReviewApi.replyKey(key, text),
+      { key: comment.key, text: 'Check the signed order form.' },
+    );
+    assert.equal(replyReturned, true, 'browser comment reply was refused');
+    await page.waitForFunction(
+      (key) =>
+        window.__f14ReviewApi.state().items.find((item) => item.key === key)
+          ?.replyCount === 1,
+      comment.key,
+      { timeout: 5000 },
+    );
+    const afterReply = await page.evaluate(() => window.__f14ReviewApi.state());
+    const replied = topLevelComments(afterReply)[0];
+    const resolveReturned = await page.evaluate(
+      (key) => window.__f14ReviewApi.resolveKey(key),
+      comment.key,
+    );
+    assert.equal(resolveReturned, true, 'browser comment resolve was refused');
+    await page.waitForFunction(
+      (key) =>
+        window.__f14ReviewApi.state().items.find((item) => item.key === key)
+          ?.resolved === true,
+      comment.key,
+      { timeout: 5000 },
+    );
+    const afterResolve = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    const reopenReturned = await page.evaluate(
+      (key) => window.__f14ReviewApi.reopenKey(key),
+      comment.key,
+    );
+    assert.equal(reopenReturned, true, 'browser comment reopen was refused');
+    await page.waitForFunction(
+      (key) =>
+        window.__f14ReviewApi.state().items.find((item) => item.key === key)
+          ?.resolved === false,
+      comment.key,
+      { timeout: 5000 },
+    );
+    const afterReopen = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    const removeReturned = await page.evaluate(
+      (key) => window.__f14ReviewApi.removeKey(key),
+      comment.key,
+    );
+    assert.equal(removeReturned, true, 'browser comment remove was refused');
+    await page.waitForFunction(
+      () =>
+        window.__f14ReviewApi
+          .state()
+          .items.every(
+            (item) => item.kind !== 'comment' || item.isThreadChild !== false,
+          ),
+      null,
+      { timeout: 5000 },
+    );
+    const afterRemove = await page.evaluate(() =>
+      window.__f14ReviewApi.state(),
+    );
+    commentActions = {
+      initialCommentCount,
+      commentReturned,
+      afterCommentCount: topLevelComments(afterComment).length,
+      replyReturned,
+      replyCount: replied?.replyCount ?? 0,
+      resolveReturned,
+      resolvedAfterResolve: topLevelComments(afterResolve)[0]?.resolved ?? null,
+      reopenReturned,
+      resolvedAfterReopen: topLevelComments(afterReopen)[0]?.resolved ?? null,
+      removeReturned,
+      afterRemoveCommentCount: afterRemove.items.filter(
+        (item) => item.kind === 'comment',
+      ).length,
+    };
+
     const initialRevisions = initialReview.items.filter(
       (item) => item.kind === 'revision',
     );
@@ -233,6 +342,7 @@ try {
         failures,
         pageErrors,
         trackedChanges,
+        commentActions,
         reviewActions,
       },
       null,
