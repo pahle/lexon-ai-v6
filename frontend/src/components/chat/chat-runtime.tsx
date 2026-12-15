@@ -262,13 +262,31 @@ export function isTreePollEnabled(options: {
   readonly serverActiveRunId: string | undefined;
   readonly wireRunAttested: boolean;
   readonly status: string;
+  readonly subagentOperationsPending?: boolean;
 }): boolean {
   return Boolean(
     options.onTreeRefresh &&
     (options.serverActiveRunId !== undefined ||
       options.wireRunAttested ||
+      options.subagentOperationsPending === true ||
       options.status === 'submitted' ||
       options.status === 'streaming'),
+  );
+}
+
+/** A terminal parent can still have durable child work in flight: cancellation
+ * marks the parent terminal before a claimed child reaches its step boundary.
+ * The pending delegate operation is the canonical attestation that the child
+ * terminal hook has not completed its operation/activity reconciliation yet. */
+function hasPendingSubagentOperation(tree: ChatTree): boolean {
+  return tree.messages.some(
+    (message) =>
+      message.role === 'assistant' &&
+      message.operations.some(
+        (operation) =>
+          operation.toolName === 'delegate_subagent' &&
+          operation.status === 'pending',
+      ),
   );
 }
 
@@ -850,6 +868,7 @@ function ChatRuntimeSession({
         serverActiveRunId,
         wireRunAttested,
         status: chat.status,
+        subagentOperationsPending: hasPendingSubagentOperation(tree),
       }) || hasOrphanedSubmissions,
     fetchTree: refreshTree,
     // Spec item 16 covers the pre-frame window; the run-46571385772 trace
@@ -1658,7 +1677,7 @@ function toCanonicalAssistantMessage(
       data: applied,
     }),
   );
-  const subagentContent = (canonical.subagentActivity ?? []).map(
+  const canonicalSubagentContent = (canonical.subagentActivity ?? []).map(
     (activity) => ({
       type: 'data' as const,
       name: 'subagent',
@@ -1666,6 +1685,24 @@ function toCanonicalAssistantMessage(
       data: activity,
     }),
   );
+  // Terminal reconciliation can precede a late child terminal hook by a few
+  // seconds. Until that delegation's canonical row exists, the already-seen
+  // live frame is newer than nothing; canonical rows still replace it by id.
+  const canonicalSubagentIds = new Set(
+    (canonical.subagentActivity ?? []).map((activity) => activity.delegationId),
+  );
+  const unreconciledSubagentContent = preservedContent.filter((part) => {
+    if (part.type !== 'data' || part.name !== 'subagent') return false;
+    const delegationId = (part.data as { delegationId?: unknown }).delegationId;
+    return (
+      typeof delegationId === 'string' &&
+      !canonicalSubagentIds.has(delegationId)
+    );
+  });
+  const subagentContent = [
+    ...canonicalSubagentContent,
+    ...unreconciledSubagentContent,
+  ];
   const searchActivityContent = (canonical.searchActivity ?? []).map(
     (activity) => ({
       type: 'data' as const,
