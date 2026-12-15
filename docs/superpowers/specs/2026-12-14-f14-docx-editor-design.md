@@ -65,6 +65,12 @@ write delegation is in scope.
   `node scripts/f14-s1-spike/run.mjs`.
 - Native OOXML revisions/comments are viable with the exact AI attribution
   pattern `"Lexon AI (on behalf of <user>)"` and ISO timestamps.
+- The brief's `saveExact: true` example does not exist in the verified 2.43.0
+  public server API: `CreateServerOptions` has no such member. The documented
+  lane is `runtime.save()`, which returns fresh independent canonical DOCX
+  bytes. Round-trip fidelity therefore means canonical OOXML feature,
+  revision, comment, and package-part preservation, not byte-identical archive
+  preservation.
 - The backend adapter must isolate `createServer`, `run`, `save`, and
   `core/automation` host execution inside a bounded worker-thread pool. Pool
   size is configuration-backed, default `1`
