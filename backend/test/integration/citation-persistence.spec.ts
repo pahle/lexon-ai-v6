@@ -352,3 +352,118 @@ test('a shared-chat reader receives citation metadata snapshots while the underl
     await pools.close();
   }
 });
+
+test('authorized chat snapshots replay durable web and workflow activity', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const workflowId = randomUUID();
+    const webPayload = {
+      v: 1,
+      query: 'uu pdp pasal 26 sanksi',
+      results: [
+        {
+          url: 'https://peraturan.go.id/e2e-uu-27-2022',
+          title: 'UU No. 27 Tahun 2022',
+        },
+      ],
+      errorKind: null,
+      state: 'done',
+    };
+    await pools.migrator.query(
+      `INSERT INTO app.message_web_activity
+        (org_id,message_id,activity_seq,operation_id,kind,payload)
+       VALUES ($1,$2,1,$3,'web_search',$4::jsonb)`,
+      [
+        scenario.orgId,
+        scenario.assistantMessageId,
+        scenario.operationId,
+        JSON.stringify(webPayload),
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.message_workflow_applications
+        (org_id,message_id,workflow_id,workflow_title,workflow_scope,source,operation_id)
+       VALUES ($1,$2,$3,'Lease review','personal','tool',$4)`,
+      [
+        scenario.orgId,
+        scenario.assistantMessageId,
+        workflowId,
+        scenario.operationId,
+      ],
+    );
+    const attachedWorkflowId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.message_workflow_applications
+        (org_id,message_id,workflow_id,workflow_title,workflow_scope,source,operation_id)
+       VALUES ($1,$2,$3,'Attached review','personal','attached',NULL)`,
+      [scenario.orgId, scenario.assistantMessageId, attachedWorkflowId],
+    );
+
+    const owner = { orgId: scenario.orgId, userId: scenario.users.owner };
+    await withAppTenant(pools.app, owner, (client) =>
+      client.query(
+        `UPDATE app.ai_runs
+         SET resolved_config=$3::jsonb
+         WHERE org_id=$1 AND id=$2`,
+        [
+          scenario.orgId,
+          scenario.runId,
+          JSON.stringify({
+            resourceIds: [scenario.projectChatId],
+            profileSnapshot: {
+              maxIterations: 2,
+              maxToolProposalsPerGeneration: 4,
+            },
+          }),
+        ],
+      ),
+    );
+    const snapshot = await withAppTenantSession(pools.app, owner, (tx) =>
+      new AiRunRepository().authorizedChatSnapshot(
+        tx,
+        scenario.runId,
+        owner.userId,
+      ),
+    );
+    expect(snapshot?.snapshot.parts).toContainEqual(
+      expect.objectContaining({
+        type: 'data-web-search',
+        id: scenario.operationId,
+        data: expect.objectContaining({
+          operationId: scenario.operationId,
+          query: webPayload.query,
+          state: 'done',
+        }),
+      }),
+    );
+    expect(snapshot?.snapshot.parts).toContainEqual(
+      expect.objectContaining({
+        type: 'data-workflow-applied',
+        id: scenario.operationId,
+        data: expect.objectContaining({
+          workflowId,
+          title: 'Lease review',
+          scope: 'personal',
+          source: 'tool',
+          operationId: scenario.operationId,
+        }),
+      }),
+    );
+    expect(snapshot?.snapshot.parts).toContainEqual(
+      expect.objectContaining({
+        type: 'data-workflow-applied',
+        data: expect.objectContaining({
+          workflowId: attachedWorkflowId,
+          title: 'Attached review',
+          source: 'attached',
+          operationId: null,
+        }),
+      }),
+    );
+  } finally {
+    await pools.close();
+  }
+});
