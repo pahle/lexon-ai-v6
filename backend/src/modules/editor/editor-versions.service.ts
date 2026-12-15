@@ -226,18 +226,35 @@ export class EditorVersionsService {
           if (stale && input.conflictBranch === true && !input.branchLabel)
             throw badRequest();
           await this.storage.put(quarantineKey, plaintext);
-          return this.insertPipelineVersion(tx, ctx, container, {
-            documentId,
-            baseVersionId: input.baseVersionId,
-            sha256: input.sha256,
-            sizeBytes: input.sizeBytes,
-            quarantineKey,
-            origin: input.conflictBranch === true ? 'branch' : 'user_edit',
-            auditType: 'document.version.saved.v1',
-            ...(input.branchLabel ? { branchLabel: input.branchLabel } : {}),
-          });
+          const inserted = await this.insertPipelineVersion(
+            tx,
+            ctx,
+            container,
+            {
+              documentId,
+              baseVersionId: input.baseVersionId,
+              sha256: input.sha256,
+              sizeBytes: input.sizeBytes,
+              quarantineKey,
+              origin: input.conflictBranch === true ? 'branch' : 'user_edit',
+              auditType: 'document.version.saved.v1',
+              ...(input.branchLabel ? { branchLabel: input.branchLabel } : {}),
+            },
+          );
+          const draft = await client.query<{ object_key: string }>(
+            `DELETE FROM app.document_working_drafts
+             WHERE org_id=$1 AND document_id=$2 AND user_id=$3
+             RETURNING object_key`,
+            [ctx.orgId, documentId, ctx.userId],
+          );
+          return {
+            ...inserted,
+            draftObjectKey: draft.rows[0]?.object_key ?? null,
+          };
         },
       );
+      if (result.draftObjectKey)
+        await this.storage.delete(result.draftObjectKey).catch(() => {});
       return {
         versionId: result.versionId,
         sha256: input.sha256,

@@ -332,6 +332,13 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     );
     expect(mismatchSave.status).toBe(400);
 
+    const draftSave = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: Buffer.from(docx),
+    });
+    expect(draftSave.status).toBe(200);
+
     const saved = await fetch(`${editorBase}/versions?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
@@ -415,9 +422,19 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       expect(cleared.rows[0].object_key).toBe(
         `active/${api.orgId}/${savedVersionId}`,
       );
+      const draft = await db.migrator.query(
+        `SELECT 1 FROM app.document_working_drafts
+         WHERE org_id=$1 AND document_id=$2 AND user_id=$3`,
+        [api.orgId, api.documentId, api.owner.userId],
+      );
+      expect(draft.rows).toEqual([]);
     } finally {
       await db.close();
     }
+    const reopened = await fetch(editorBase, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect((await reopened.json()).draft).toBeNull();
 
     const secondSave = await fetch(`${editorBase}/versions?${query}`, {
       method: 'PUT',

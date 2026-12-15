@@ -15,6 +15,7 @@ import {
 } from '../identity-access/index.js';
 import type { EditorDraftSaveInput } from '@lexon/contracts';
 import { resolveEditorAccess, type EditorContainer } from './editor-access.js';
+import { validateDocx } from '../documents/index.js';
 
 const conflict = () => new IdentityError('CONFLICT', 409);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -133,6 +134,7 @@ export class EditorDraftsService {
     if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
     if (createHash('sha256').update(plaintext).digest('hex') !== input.sha256)
       throw badRequest();
+    if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
     let supersededKey: string | null = null;
     const objectId = randomUUID();
     const key = `active/${ctx.orgId}/${documentId}/drafts/${ctx.userId}/${objectId}`;
@@ -199,6 +201,43 @@ export class EditorDraftsService {
       await this.storage.delete(key).catch(() => {});
       throw error;
     }
+  }
+
+  async download(
+    ctx: TenantRequestContext,
+    container: EditorContainer,
+    documentId: string,
+  ) {
+    return this.database.withTenant(
+      { orgId: ctx.orgId, userId: ctx.userId },
+      async (tx) => {
+        const access = await this.access(tx, container, documentId);
+        if (access === 'viewer') throw forbidden();
+        const { client } = requireSession(tx);
+        const draft = await client.query<{
+          object_key: string;
+          size_bytes: number;
+        }>(
+          `SELECT object_key,size_bytes::int
+           FROM app.document_working_drafts
+           WHERE org_id=$1 AND document_id=$2 AND user_id=$3`,
+          [ctx.orgId, documentId, ctx.userId],
+        );
+        const row = draft.rows[0];
+        if (!row) throw notFound();
+        const objectId = row.object_key.split('/').at(-1);
+        if (!objectId) throw new Error('Draft object malformed');
+        const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
+        const opened = await this.encrypted.openActive({
+          key: row.object_key,
+          orgId: ctx.orgId,
+          objectId,
+          dekId: dek.dekId,
+          dek: dek.dek,
+        });
+        return { stream: opened.stream, sizeBytes: row.size_bytes };
+      },
+    );
   }
 
   async discard(

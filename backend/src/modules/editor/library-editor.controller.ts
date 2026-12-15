@@ -44,6 +44,9 @@ function container(scope: string, kind: string): EditorContainer {
   };
 }
 
+const docxMedia =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 interface LockRow {
   lease_token: string;
   holder_user_id: string;
@@ -179,6 +182,32 @@ export class LibraryEditorController {
       input,
       new Uint8Array(Buffer.concat(chunks)),
     );
+  }
+
+  @Get('draft')
+  async downloadDraft(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Res() response: Response,
+  ) {
+    const result = await this.drafts.download(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+    );
+    response.setHeader(
+      'Content-Disposition',
+      'attachment; filename="working-draft.docx"',
+    );
+    response.setHeader('Content-Security-Policy', 'sandbox');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Content-Type', docxMedia);
+    response.setHeader('Content-Length', String(result.sizeBytes));
+    response.status(200);
+    await pipeline(result.stream as never, response as never);
   }
 
   @Delete('draft')

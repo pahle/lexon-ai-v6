@@ -16,6 +16,7 @@ import {
   createOrganizationKeyProvider,
 } from '../../src/infrastructure/storage/index.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
+import { makeEditorFixtureDocx } from '../helpers/f14-docx-fixture.js';
 
 const password = 'Editor-api-42!';
 const docxMedia =
@@ -316,13 +317,7 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
       draft: null,
     });
 
-    const draftBytes = new Uint8Array([
-      0x50,
-      0x4b,
-      3,
-      4,
-      ...new Array(80).fill(1),
-    ]);
+    const draftBytes = makeEditorFixtureDocx('Draft recovery text.');
     const sha256 = createHash('sha256').update(draftBytes).digest('hex');
     const query = new URLSearchParams({
       baseVersionId: versionId,
@@ -332,7 +327,7 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     const withoutLock = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(withoutLock.status).toBe(409);
 
@@ -351,7 +346,7 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     const mismatch = await fetch(`${editorBase}/draft?${mismatchQuery}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(mismatch.status).toBe(400);
 
@@ -363,14 +358,27 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     const oversize = await fetch(`${editorBase}/draft?${oversizeQuery}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(oversize.status).toBe(400);
+
+    const invalidDraft = new Uint8Array([1, 2, 3, 4]);
+    const invalidQuery = new URLSearchParams({
+      baseVersionId: versionId,
+      sha256: createHash('sha256').update(invalidDraft).digest('hex'),
+      sizeBytes: String(invalidDraft.byteLength),
+    });
+    const invalidSave = await fetch(`${editorBase}/draft?${invalidQuery}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: invalidDraft,
+    });
+    expect(invalidSave.status).toBe(400);
 
     const saved = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(saved.status).toBe(200);
     const draft = (await saved.json()) as Record<string, unknown>;
@@ -389,22 +397,40 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     ]);
     expect(draft).not.toHaveProperty('objectKey');
 
+    const recovered = await fetch(`${editorBase}/draft`, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(recovered.status).toBe(200);
+    expect(recovered.headers.get('content-type')).toBe(docxMedia);
+    expect(recovered.headers.get('content-security-policy')).toBe('sandbox');
+    expect(recovered.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(recovered.headers.get('cache-control')).toBe('private, no-store');
+    expect(new Uint8Array(await recovered.arrayBuffer())).toEqual(draftBytes);
+    const viewerRecovered = await fetch(`${editorBase}/draft`, {
+      headers: api.headers(api.viewer.cookieHeaders),
+    });
+    expect(viewerRecovered.status).toBe(403);
+    const outsiderRecovered = await fetch(`${editorBase}/draft`, {
+      headers: api.headers(api.outsider.cookieHeaders),
+    });
+    expect(outsiderRecovered.status).toBe(404);
+
     const editorDenied = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.editor.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(editorDenied.status).toBe(409);
     const viewerDenied = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.viewer.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(viewerDenied.status).toBe(403);
     const outsiderDenied = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.outsider.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(outsiderDenied.status).toBe(404);
 
@@ -478,7 +504,7 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     const held = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
       headers: binaryHeaders(api.owner.cookieHeaders),
-      body: draftBytes,
+      body: Buffer.from(draftBytes),
     });
     expect(held.status).toBe(409);
 
