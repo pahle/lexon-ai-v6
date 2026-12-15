@@ -47,7 +47,7 @@ describe('F14 editor worker pool', () => {
   });
 
   it('sanitizes worker errors rather than exposing document content', async () => {
-    const pool = makePool();
+    const pool = makePool({ timeoutMs: 5000 });
     try {
       const failure = await pool
         .run({ operation: 'contentError' })
@@ -62,7 +62,7 @@ describe('F14 editor worker pool', () => {
     }
   });
   it('isolates a worker crash and serves a later job on a replacement worker', async () => {
-    const pool = makePool();
+    const pool = makePool({ timeoutMs: 5000 });
     try {
       await expect(pool.run({ operation: 'crash' })).rejects.toMatchObject({
         code: 'editor_worker_failed',
