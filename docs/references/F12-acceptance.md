@@ -10,7 +10,7 @@ outside this gate.
 | ------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | STOP (a) spec+plan             | APPROVED before implementation | `docs/superpowers/specs/2026-12-14-f12-subagents-design.md`; `docs/superpowers/plans/2026-12-14-f12-subagents.md` |
 | STOP (b) prototype r29         | APPROVED before product UI     | prototype lane outside this backend ledger                                                                        |
-| STOP (c) backend+evals         | ready for reviewer approval    | PR #330 merged as `4b956963`; exact-head integration CI green                                                     |
+| STOP (c) backend+evals         | APPROVED at head `fb189d72`    | Independent reviewer verification accepted the clean owned migration block, backend/security/privacy/lifecycle/eval proofs, SSE admission/recovery fixes, and green integration-head Chat SSE load run `49538904720` |
 | STOP (d) visual capture sheets | pending                        | —                                                                                                                 |
 | STOP (e) final matrix          | pending                        | —                                                                                                                 |
 
