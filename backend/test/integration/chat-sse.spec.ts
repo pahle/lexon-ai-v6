@@ -1942,6 +1942,9 @@ test('the seventh live SSE connection evicts only the oldest socket', async ({
     await app.listen(0, '127.0.0.1');
     const origin = await app.getUrl();
     const headers = await apiHeaders(app);
+    const identity = (await (
+      await fetch(`${origin}/api/identity`, { headers })
+    ).json()) as { user: { id: string } };
     const created = await fetch(`${origin}/api/chats`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
@@ -1968,10 +1971,7 @@ test('the seventh live SSE connection evicts only the oldest socket', async ({
     };
     for (let index = 0; index < 6; index++) await open();
     await open();
-    const zsetKey = (
-      await redis.keys(`${services.queuePrefix}:{sse-connections}:*`)
-    ).find((key) => !key.endsWith(':owners') && !key.endsWith(':order'));
-    expect(zsetKey).toBeDefined();
+    const zsetKey = `${services.queuePrefix}:{sse-connections}:${identity.user.id}`;
     // The registry's oldest lease is the first live request and its stream must terminate.
     const firstClosed = await Promise.race([
       readers[0]!.read().then(({ done }) => done),
