@@ -130,6 +130,22 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.equal(node.automationDecision.singleHalfSelection.skippedCount, 0);
   assert.equal(node.automationDecision.singleHalfSelection.remaining, 1);
   assert.equal(node.roundTrip.reopenedReview.comments[0].contentVerified, true);
+  const acceptance = read('docs/references/F14-acceptance.md');
+  assert.match(acceptance, /Spike artifact hygiene/u);
+  const stopA = acceptance.slice(
+    acceptance.indexOf('## STOP (a)'),
+    acceptance.indexOf('## STOP (b)'),
+  );
+  const tableStart = stopA.indexOf('| Requirement');
+  assert.notEqual(tableStart, -1);
+  const evidenceTable = stopA.slice(tableStart);
+  for (const line of evidenceTable.split('\n')) {
+    if (line.trim() !== '')
+      assert.ok(
+        line.startsWith('|'),
+        `STOP (a) table is interrupted by non-table content: ${line}`,
+      );
+  }
   assert.equal(node.roundTrip.reopenedReview.comments[0].content, undefined);
   const evidenceText = `${read('docs/references/F14-s1-spike/node-results.json')}
 ${read('docs/references/F14-s1-spike/browser-results.json')}`;
