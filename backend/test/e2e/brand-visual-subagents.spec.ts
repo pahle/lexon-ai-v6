@@ -8,11 +8,41 @@ import {
   captureBrandViews,
   hideDevOverlayOnLoad,
 } from './brand-visual-support.js';
+import { calm, openThread, type ChatEnv } from './brand-visual-chat-support.js';
+import { descriptor } from './runtime-support.js';
+import { gotoWorkspace } from './brand-visual-world.js';
 import {
-  calm,
-  openThread,
-  startChatStates,
-} from './brand-visual-chat-support.js';
+  installChatFixtures,
+  installRunStreamFixture,
+} from './chat-state-fixtures.js';
+import {
+  adilWorld,
+  andi,
+  installAdilMemberCount,
+  installMatterFixtures,
+  signInAs,
+} from './matter-state-fixtures.js';
+
+async function startSubagentChatStates(
+  page: Parameters<typeof adilWorld>[0],
+  playwright: Parameters<typeof adilWorld>[1],
+): Promise<ChatEnv> {
+  await adilWorld(page, playwright);
+  const andiId = await signInAs(page, andi);
+  await installAdilMemberCount(page);
+  const env: ChatEnv = { stack: descriptor(), state: 'new-chat' };
+  await installMatterFixtures(page, () => env.state, {
+    userIds: () => ({ [andi.userId]: andiId }),
+  });
+  await installChatFixtures(
+    page,
+    () => env.state,
+    () => undefined,
+  );
+  await installRunStreamFixture(page);
+  await gotoWorkspace(page, 'Andi');
+  return env;
+}
 
 test.beforeEach(({ page }) => hideDevOverlayOnLoad(page));
 
@@ -21,7 +51,7 @@ test('running and parallel subagent groups render from live snapshot frames', as
   playwright,
 }) => {
   test.setTimeout(300_000);
-  const env = await startChatStates(page, playwright);
+  const env = await startSubagentChatStates(page, playwright);
   const activity = page.locator('[data-subagent-activity]');
 
   const openActive = async (
@@ -60,7 +90,7 @@ test('terminal subagent outcomes hydrate canonically and expand after reload', a
   playwright,
 }) => {
   test.setTimeout(300_000);
-  const env = await startChatStates(page, playwright);
+  const env = await startSubagentChatStates(page, playwright);
   const activity = page.locator('[data-subagent-activity]');
   const openTerminal = async (state: string) => {
     await openThread(page, env, state, activity);
