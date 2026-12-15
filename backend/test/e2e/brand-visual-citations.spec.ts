@@ -3,7 +3,7 @@
 // model then produces deterministic citation markers from the real retrieval
 // results. Captures stay terminal-state only.
 import { createHash, randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { descriptor, containerId, docker } from './runtime-support.js';
 import { captureBrandViews } from './brand-visual-support.js';
 import { gotoWorkspace, sharedWorld } from './brand-visual-world.js';
@@ -158,6 +158,177 @@ async function openPopover(page: Page, chatId: string) {
   await expect(page.locator('[data-citation-popover]').first()).toBeVisible();
 }
 
+type BrowserRunStreamCapture = {
+  runId: string;
+  url: string;
+  status: number;
+  recovery: string | null;
+  body: string;
+  finishError: string | null;
+  complete: boolean;
+};
+
+/**
+ * Passively records the browser's per-run event responses. `response.body()`
+ * is only available after the terminal frame closes the response, so failure
+ * diagnostics wait briefly and still attach incomplete metadata if the stream
+ * itself never settled.
+ */
+function observeBrowserRunStreams(page: Page) {
+  const captures: BrowserRunStreamCapture[] = [];
+  page.on('response', (response) => {
+    const match = /\/api\/runs\/([0-9a-f-]{36})\/events(?:\?|$)/u.exec(
+      response.url(),
+    );
+    if (!match) return;
+    const capture: BrowserRunStreamCapture = {
+      runId: match[1]!,
+      url: response.url(),
+      status: response.status(),
+      recovery: response.headers()['x-lexon-stream-recovery-result'] ?? null,
+      body: '',
+      finishError: null,
+      complete: false,
+    };
+    captures.push(capture);
+    void (async () => {
+      const finishError = await response.finished();
+      if (finishError) capture.finishError = finishError.message;
+      else capture.body = (await response.body()).toString('utf8');
+    })()
+      .catch((error: unknown) => {
+        capture.finishError =
+          error instanceof Error ? error.message : String(error);
+      })
+      .finally(() => {
+        capture.complete = true;
+      });
+  });
+  return captures;
+}
+
+/**
+ * Failure-only boundary evidence for the intermittent citation UI flake. The
+ * attachments answer different questions: whether durable citation rows exist,
+ * whether the canonical chat tree exposes them, whether terminal stream
+ * recovery exposes them, and whether the browser's original live stream carried
+ * them. They are intentionally gathered only after a failure so the passing
+ * visual path stays unchanged.
+ */
+async function attachCitationBoundaryDiagnostics(
+  info: TestInfo,
+  page: Page,
+  chatId: string,
+  label: string,
+  browserStreamCaptures: readonly BrowserRunStreamCapture[],
+) {
+  const databaseRows = await psql(
+    `SELECT coalesce(json_agg(row_to_json(x)),'[]'::json)::text
+     FROM (
+       SELECT link.run_id,
+              m.id AS message_id,
+              m.role,
+              run.status AS run_status,
+              run.error_code,
+              run.final_output,
+              mc.citation_seq,
+              mc.status AS citation_status,
+              mc.tier,
+              mc.document_id,
+              mc.document_title,
+              mc.quote,
+              mc.char_offset
+       FROM app.chat_runs link
+       JOIN app.ai_runs run ON run.org_id=link.org_id AND run.id=link.run_id
+       JOIN app.chat_messages m
+         ON m.org_id=link.org_id AND m.chat_id=link.chat_id AND m.run_id=link.run_id
+       LEFT JOIN app.message_citations mc
+         ON mc.org_id=m.org_id AND mc.message_id=m.id
+       WHERE link.chat_id='${chatId}' AND link.kind='answer'
+       ORDER BY link.run_id,mc.citation_seq
+     ) x`,
+  );
+  await info.attach(`${label}-database-citations.json`, {
+    body: databaseRows,
+    contentType: 'application/json',
+  });
+
+  const canonicalResponse = await page.request.fetch(
+    `${stack().apiUrl}/api/chats/${chatId}`,
+    {
+      headers: { origin: stack().frontendUrl },
+      timeout: 10_000,
+    },
+  );
+  await info.attach(`${label}-canonical-tree.json`, {
+    body: JSON.stringify(
+      {
+        status: canonicalResponse.status(),
+        etag: canonicalResponse.headers()['etag'] ?? null,
+        body: await canonicalResponse.text(),
+      },
+      null,
+      2,
+    ),
+    contentType: 'application/json',
+  });
+
+  const runId = (
+    await psql(
+      `SELECT coalesce(string_agg(run_id::text,','),'')
+       FROM app.chat_runs WHERE chat_id='${chatId}' AND kind='answer'`,
+    )
+  ).trim();
+  const liveCaptures = browserStreamCaptures.filter(
+    (capture) => capture.runId === runId,
+  );
+  const captureDeadline = Date.now() + 2_000;
+  while (
+    Date.now() < captureDeadline &&
+    liveCaptures.some((capture) => !capture.complete)
+  )
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  await info.attach(`${label}-browser-live-stream.json`, {
+    body: JSON.stringify(liveCaptures, null, 2),
+    contentType: 'application/json',
+  });
+
+  let streamBody: string;
+  try {
+    const streamResponse = runId
+      ? await page.request.fetch(`${stack().apiUrl}/api/runs/${runId}/events`, {
+          headers: {
+            origin: stack().frontendUrl,
+            accept: 'text/event-stream',
+            'x-lexon-stream-recovery': 'snapshot',
+          },
+          timeout: 10_000,
+        })
+      : null;
+    streamBody = streamResponse
+      ? JSON.stringify(
+          {
+            status: streamResponse.status(),
+            recovery:
+              streamResponse.headers()['x-lexon-stream-recovery-result'] ??
+              null,
+            body: await streamResponse.text(),
+          },
+          null,
+          2,
+        )
+      : 'No answer run id found for chat.';
+  } catch (error) {
+    streamBody = `Stream recovery probe failed: ${
+      error instanceof Error ? error.message : String(error)
+    }`;
+  }
+  await info.attach(`${label}-stream-recovery.txt`, {
+    body: streamBody,
+    contentType: 'text/plain',
+  });
+}
+
 type CitationWorld = {
   orgId: string;
   agreementName: string;
@@ -170,8 +341,10 @@ type CitationWorld = {
 async function citationWorld(
   page: Page,
   playwright: Parameters<typeof adilWorld>[1],
+  info: TestInfo,
 ): Promise<CitationWorld> {
   return sharedWorld(page, 'citations', async () => {
+    const browserStreamCaptures = observeBrowserRunStreams(page);
     const { orgId } = await adilWorld(page, playwright);
     await signInAs(page, dewi);
     await api(page, '/api/organizations/active', {
@@ -215,9 +388,24 @@ async function citationWorld(
       page,
       'Summarize the payment protection in the agreement.',
     );
-    await expect(
-      page.locator('[data-citation-unverified]').first(),
-    ).toBeVisible({ timeout: 60_000 });
+    try {
+      await expect(
+        page.locator('[data-citation-unverified]').first(),
+      ).toBeVisible({ timeout: 60_000 });
+    } catch (error) {
+      try {
+        await attachCitationBoundaryDiagnostics(
+          info,
+          page,
+          unverifiedChat,
+          'unverified-citation',
+          browserStreamCaptures,
+        );
+      } catch {
+        // Diagnostics must never mask the assertion failure they explain.
+      }
+      throw error;
+    }
     const ocrChat = await sendPrompt(
       page,
       'What text appears in the scanned declaration?',
@@ -306,7 +494,7 @@ test('r22 citation, search activity, composer, and viewer states', async ({
     unverifiedChat,
     ocrChat,
     multipleChat,
-  } = await citationWorld(page, playwright);
+  } = await citationWorld(page, playwright, test.info());
   await signInAs(page, dewi);
   await api(page, '/api/organizations/active', {
     data: { organizationId: orgId },

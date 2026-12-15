@@ -66,8 +66,12 @@ test('r22 citation fixtures reuse deterministic visible names across capture run
 });
 
 test('reused citation worlds navigate before themed captures', () => {
+  const citationStart = source.search(
+    /= await citationWorld\(page, playwright(?:, test\.info\(\))?\)/,
+  );
+  assert.notEqual(citationStart, -1, 'citation world is opened in the test');
   const citationSetup = source.slice(
-    source.indexOf('= await citationWorld(page, playwright);'),
+    citationStart,
     source.indexOf("await captureBrandViews(page, 'chat-search-activity'"),
   );
   assert.match(
