@@ -221,9 +221,13 @@ rejected in one atomic batch, with reject restoring the original replacement sta
 and removing all revision markup. Application captures public-address and
 structural-fingerprint sets immediately before and after mutation inside the same
 serialized worker job and stores only their exact difference, so pre-existing
-same-author revisions can never be claimed as part of a new edit. The
-implementation uses `resolveRevisionBatch` over the complete matched handle
-set rather than independent best-effort decisions. Handles are never persisted.
+same-author revisions can never be claimed as part of a new edit. S1 proves
+that exact difference with same-author pre-existing revisions and proves
+EigenPal fail-closes overlapping edits into the author's own pending change
+(`edit.tracked-own-pending-change`); mutation planning must target outside
+pending changes rather than relying on merge behavior. The implementation uses
+`resolveRevisionBatch` over the complete matched handle set rather than
+independent best-effort decisions. Handles are never persisted.
 Ambiguous, missing, or shifted anchors return
 `stale`/conflict with no fuzzy fallback. Duplicate decisions are idempotent on
 the Lexon decision row, not on text matching.

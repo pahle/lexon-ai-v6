@@ -2,17 +2,17 @@
   "packageVersion": "2.43.0",
   "attributionAuthor": "Lexon AI (on behalf of Spike User)",
   "roundTrip": {
-    "savedBytes": 3775,
+    "savedBytes": 3774,
     "reopenedReview": {
       "revisions": [
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T06:34:03.000Z",
+          "date": "2026-12-15T07:37:01.000Z",
           "type": "Delete"
         },
         {
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T06:34:03.000Z",
+          "date": "2026-12-15T07:37:01.000Z",
           "type": "Insert"
         }
       ],
@@ -64,7 +64,7 @@
       {
         "type": "Delete",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T06:34:03Z",
+        "date": "2026-12-15T07:37:01Z",
         "startParagraphId": "5D0B46D1",
         "startOffset": 15,
         "endParagraphId": "5D0B46D1",
@@ -74,13 +74,13 @@
           "kind": "Delete",
           "id": "0",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T06:34:03Z"
+          "date": "2026-12-15T07:37:01Z"
         }
       },
       {
         "type": "Insert",
         "author": "Lexon AI (on behalf of Spike User)",
-        "date": "2026-12-15T06:34:03Z",
+        "date": "2026-12-15T07:37:01Z",
         "startParagraphId": "5D0B46D1",
         "startOffset": 28,
         "endParagraphId": "5D0B46D1",
@@ -90,7 +90,7 @@
           "kind": "Insert",
           "id": "1",
           "author": "Lexon AI (on behalf of Spike User)",
-          "date": "2026-12-15T06:34:03Z"
+          "date": "2026-12-15T07:37:01Z"
         }
       }
     ],
@@ -107,22 +107,34 @@
       "insertedTextRemoved": true,
       "originalTextRestored": true,
       "savedBytes": 2907
+    },
+    "mutationCapture": {
+      "preExistingCount": 2,
+      "afterCount": 4,
+      "differenceCount": 2,
+      "preExistingInDifference": 0,
+      "sameAuthor": true,
+      "distinctNewIds": true,
+      "overlapRefusal": {
+        "code": "NotImplemented",
+        "diagnostic": "edit.tracked-own-pending-change"
+      }
     }
   },
   "nodeNetworkAttempts": [],
   "isolation": {
     "paragraphCount": 8000,
     "direct": {
-      "durationMs": 170.34,
+      "durationMs": 171.73,
       "timerLagMs": 0,
       "eventLoopDelayMaxMs": 0,
       "eventLoopDelayP99Ms": 0
     },
     "workerThread": {
-      "durationMs": 287.89,
+      "durationMs": 284.26,
       "timerLagMs": 0,
-      "eventLoopDelayMaxMs": 12.09,
-      "eventLoopDelayP99Ms": 12.09,
+      "eventLoopDelayMaxMs": 12.54,
+      "eventLoopDelayP99Ms": 12.54,
       "savedBytes": 98993
     }
   }

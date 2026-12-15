@@ -412,6 +412,92 @@ async function verifyPresetRoundTrips() {
   return results;
 }
 
+async function applyTrackedReplacement(input, searchText, replacementText) {
+  const runtime = await DocxEditor.createServer(input, { author });
+  try {
+    await runtime.run(async (context) => {
+      const matches = context.document.body.search(searchText, {
+        matchCase: true,
+      });
+      matches.load('items');
+      await context.sync();
+      assert.equal(matches.items.length, 1, 'expected one capture anchor');
+      context.document.changeTrackingMode = 'TrackMineOnly';
+      matches.items[0].insertText(replacementText, 'Replace');
+      await context.sync();
+    });
+    return await runtime.save();
+  } finally {
+    runtime.dispose();
+  }
+}
+
+async function verifyMutationCapture() {
+  const preExisting = await applyTrackedReplacement(
+    makeFeatureDocx(),
+    'within 7 days',
+    'within 14 days',
+  );
+  const before = readRevisionAddresses(preExisting);
+  let overlapRefusal = null;
+  try {
+    await applyTrackedReplacement(
+      preExisting,
+      'within 14 days',
+      'within 30 days',
+    );
+  } catch (error) {
+    overlapRefusal = {
+      code: error?.code ?? null,
+      diagnostic: error?.debugInfo?.innerError?.code ?? null,
+    };
+  }
+  assert.equal(overlapRefusal?.code, 'NotImplemented');
+  assert.equal(overlapRefusal?.diagnostic, 'edit.tracked-own-pending-change');
+  const afterBytes = await applyTrackedReplacement(
+    preExisting,
+    'Confidential information',
+    'Protected information',
+  );
+  const after = readRevisionAddresses(afterBytes);
+  const key = (revision) =>
+    [
+      revision.partName,
+      revision.kind,
+      revision.id,
+      revision.author,
+      revision.date,
+    ].join('\u0000');
+  const beforeKeys = new Set(before.map(key));
+  const difference = after.filter((revision) => !beforeKeys.has(key(revision)));
+  assert.equal(before.length, 2, 'pre-existing revision pair missing');
+  assert.equal(after.length, 4, 'second mutation did not add a pair');
+  assert.equal(difference.length, 2, 'capture difference is not exact');
+  assert.ok(
+    before.every((revision) => revision.author === author) &&
+      difference.every((revision) => revision.author === author),
+    'capture scenario must use the same author before and after',
+  );
+  const beforeIds = new Set(before.map((revision) => revision.id));
+  const differenceIds = difference.map((revision) => revision.id);
+  assert.ok(
+    differenceIds.every((id) => !beforeIds.has(id)) &&
+      new Set(differenceIds).size === differenceIds.length,
+    'new mutation revision identifiers are not distinct',
+  );
+  return {
+    preExistingCount: before.length,
+    afterCount: after.length,
+    differenceCount: difference.length,
+    preExistingInDifference: difference.filter((revision) =>
+      beforeKeys.has(key(revision)),
+    ).length,
+    sameAuthor: true,
+    distinctNewIds: true,
+    overlapRefusal,
+  };
+}
+
 async function verifyAutomationDecision(input) {
   const editing = await DocxEditor.createServer(input, { author });
   let edited;
@@ -619,6 +705,7 @@ async function verifyAutomationDecision(input) {
 
 const editResult = await applyAndInspect();
 const automationDecision = await verifyAutomationDecision(makeFeatureDocx());
+automationDecision.mutationCapture = await verifyMutationCapture();
 const presetRoundTrips = await verifyPresetRoundTrips();
 const networkAttempts = await verifyNodeNetwork();
 const spikeParagraphs = Number(process.env.F14_SPIKE_PARAGRAPHS ?? 8000);

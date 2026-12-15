@@ -93,6 +93,12 @@ off the parent event loop without a new runtime or dependency.
   ${browser.reviewActions.initialRevisionCount} revisions, accepted the insertion with a live boolean
   result and exactly one revision remaining, rejected the remaining deletion with
   zero revisions remaining, and saved ${browser.reviewActions.savedBytes} valid DOCX bytes.
+- Mutation capture difference: with a same-author pre-existing replacement already present,
+  exact before/after address sets grew from ${node.automationDecision.mutationCapture.preExistingCount} to
+  ${node.automationDecision.mutationCapture.afterCount}; the exact difference contained only the
+  ${node.automationDecision.mutationCapture.differenceCount} new revision wrappers and zero pre-existing
+  entries. EigenPal also fail-closed an overlapping edit into the author's own
+  pending change with \`${node.automationDecision.mutationCapture.overlapRefusal.diagnostic}\`.
 - Headless review decisions: \`core/automation\` listed
   ${node.automationDecision.listed} revisions, read type/author/date/range plus stable
   \`w14:paraId\` endpoint identities, extracted matching public
