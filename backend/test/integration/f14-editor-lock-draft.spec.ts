@@ -206,6 +206,7 @@ test('editor locks enforce roles, lease tokens, conflict, and tenant invisibilit
     const editorLock = (await editorLockResponse.json()) as {
       leaseToken: string;
     };
+    expect(editorLock.leaseToken).toMatch(/^[a-f0-9-]{36}$/i);
     const forceByEditor = await fetch(`${base}/force-release`, {
       method: 'POST',
       headers: api.headers(api.editor.cookieHeaders),

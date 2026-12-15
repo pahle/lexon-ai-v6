@@ -58,6 +58,13 @@ describe('F14 editor core contracts', () => {
       ],
     };
     expect(EditorSuggestionInputSchema.parse(suggestion)).toEqual(suggestion);
+    const versionOnlySuggestion = {
+      versionId: otherId,
+      substitutions: suggestion.substitutions,
+    };
+    expect(EditorSuggestionInputSchema.parse(versionOnlySuggestion)).toEqual(
+      versionOnlySuggestion,
+    );
     expect(
       EditorAppliedSuggestionSchema.parse({
         editId: id,

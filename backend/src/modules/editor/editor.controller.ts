@@ -31,7 +31,15 @@ import { EditorExportService } from './editor-export.service.js';
 import { EditorEditsService } from './editor-edits.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 
-function wire(row: any) {
+interface LockRow {
+  lease_token: string;
+  holder_user_id: string;
+  acquired_at: Date;
+  heartbeat_at: Date;
+  expires_at: Date;
+}
+
+function wire(row: LockRow) {
   return {
     leaseToken: row.lease_token,
     holderUserId: row.holder_user_id,

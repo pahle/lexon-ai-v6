@@ -1,0 +1,13 @@
+suite: edit-document-evaluations-v1
+purpose: Synthetic structural evaluation of approval-gated DOCX editing; no real client data.
+fixtures: cases/edit-document-cases.json
+deterministic:
+  command: pnpm exec vitest run --config vitest.config.ts --project evals evals/test/edit-document-suite.spec.ts
+  artifact: evals/test-results/f14-edit-document/edit-document-suite.jsonl
+liveModel:
+  command: pnpm --filter @lexon/evals eval:real -- --families=edit-document
+  captureArtifact: evals/test-results/f14-edit-document/real-edit-document.json
+  captureCommand: mkdir -p evals/test-results/f14-edit-document && pnpm --filter @lexon/evals eval:real -- --families=edit-document | tee evals/test-results/f14-edit-document/real-edit-document.json
+  envelope: Uses the existing <=16 request, <=$0.10, <=512 output token, <=16384 base plus measured <=18650 editor-write scenario ceiling. It is a per-family diagnostic lane and is not added to the owner-approved default full invocation.
+thresholds: Structural validators must remain exact; do not replace them with model-graded judgments.
+notes: The live lane is a conservative diagnostic. The deterministic suite is the authoritative tool-execution regression; in particular, stale-anchor safety must never corrupt canonical bytes even if a cautious live model chooses not to invoke the stale edit.

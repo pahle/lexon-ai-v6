@@ -1,7 +1,102 @@
 import { createHash } from 'node:crypto';
 import { parentPort } from 'node:worker_threads';
+import type {
+  AutomationBatchResponse,
+  AutomationHandle,
+  AutomationValue,
+} from '@docx-editor.dev/core/automation';
+import type {
+  EditorRevisionAnchor,
+  EditorSubstitution,
+} from '@lexon/contracts';
 
 type Bytes = Uint8Array;
+
+interface OoxmlAttributeLike {
+  readonly namespaceUri?: string | null;
+  readonly localName?: string;
+  readonly value: string;
+}
+
+interface OoxmlNodeLike {
+  readonly kind?: string;
+  readonly localName?: string;
+  readonly attributes?: readonly OoxmlAttributeLike[];
+  readonly children?: readonly OoxmlNodeLike[];
+}
+
+interface WorkerJobBase {
+  readonly jobId: number;
+  readonly bytes: Uint8Array;
+}
+
+type WorkerJob =
+  | (WorkerJobBase & {
+      readonly operation: 'applySuggestions';
+      readonly author: string;
+      readonly substitutions: readonly EditorSubstitution[];
+    })
+  | (WorkerJobBase & { readonly operation: 'listChanges' })
+  | (WorkerJobBase & {
+      readonly operation: 'resolveChanges';
+      readonly revisionAnchor: EditorRevisionAnchor;
+      readonly action: 'accept' | 'reject';
+    })
+  | (WorkerJobBase & {
+      readonly operation: 'save';
+      readonly author?: string;
+    });
+
+function operationValue(
+  response: AutomationBatchResponse,
+  index: number,
+): AutomationValue {
+  const result = response.results[index];
+  if (!result || result.status !== 'ok')
+    throw new Error('editor_operation_failed');
+  return result.value;
+}
+
+function expectAutomationValue<Kind extends AutomationValue['kind']>(
+  value: AutomationValue,
+  kind: Kind,
+): Extract<AutomationValue, { kind: Kind }> {
+  if (value.kind !== kind) throw new Error('editor_operation_failed');
+  return value as Extract<AutomationValue, { kind: Kind }>;
+}
+
+function automationHandle(response: AutomationBatchResponse, index: number) {
+  return expectAutomationValue(operationValue(response, index), 'handle')
+    .handle;
+}
+
+function automationHandles(response: AutomationBatchResponse, index: number) {
+  return expectAutomationValue(operationValue(response, index), 'handles')
+    .handles;
+}
+
+function automationText(response: AutomationBatchResponse, index: number) {
+  return expectAutomationValue(operationValue(response, index), 'text').text;
+}
+
+function automationSpan(response: AutomationBatchResponse, index: number) {
+  return expectAutomationValue(operationValue(response, index), 'span').span;
+}
+
+type RevisionAnchorEntry = EditorRevisionAnchor['revisions'][number];
+
+function revisionKind(value: string): RevisionAnchorEntry['kind'] {
+  const normalized = value.toLowerCase();
+  if (
+    normalized === 'insert' ||
+    normalized === 'delete' ||
+    normalized === 'format' ||
+    normalized === 'moveFrom' ||
+    normalized === 'moveTo'
+  )
+    return normalized;
+  throw new Error('editor_operation_failed');
+}
 
 interface RevisionAddress {
   partName: string;
@@ -26,22 +121,28 @@ async function readRevisionAddresses(bytes: Bytes): Promise<RevisionAddress[]> {
   const opened = readOoxmlPackage(bytes);
   if (!opened.ok) throw new Error('editor_operation_failed');
   const revisions: RevisionAddress[] = [];
-  const walk = (node: any, partName: string) => {
+  const walk = (node: OoxmlNodeLike, partName: string) => {
     if (!node || node.kind === 'textValue') return;
     if (node.localName === 'ins' || node.localName === 'del') {
       const attribute = (name: string) =>
-        node.attributes.find(
-          (candidate: any) =>
+        (node.attributes ?? []).find(
+          (candidate) =>
             candidate.namespaceUri ===
               'http://schemas.openxmlformats.org/wordprocessingml/2006/main' &&
             candidate.localName === name,
         )?.value;
+      const requiredAttribute = (name: string) => {
+        const value = attribute(name);
+        if (typeof value !== 'string' || value.length === 0)
+          throw new Error('editor_operation_failed');
+        return value;
+      };
       revisions.push({
         partName,
         kind: node.localName === 'ins' ? 'insert' : 'delete',
-        id: attribute('id'),
-        author: attribute('author'),
-        date: attribute('date'),
+        id: requiredAttribute('id'),
+        author: requiredAttribute('author'),
+        date: requiredAttribute('date'),
       });
     }
     for (const child of node.children ?? []) walk(child, partName);
@@ -58,17 +159,22 @@ async function automationState(bytes: Bytes) {
     await import('@docx-editor.dev/core/automation');
   const opened = createServerAutomationHost(bytes);
   if (!opened.ok) throw new Error('editor_operation_failed');
-  const host = opened.host as any;
+  const host = opened.host;
   const read = () => {
-    const document = host.execute({ operations: [{ op: 'getDocument' }] })
-      .results[0].value.handle;
-    const body = host.execute({ operations: [{ op: 'getBody', document }] })
-      .results[0].value.handle;
-    const revisions = host.execute({
-      operations: [{ op: 'getRevisions', body }],
-    }).results[0].value.handles;
+    const document = automationHandle(
+      host.execute({ operations: [{ op: 'getDocument' }] }),
+      0,
+    );
+    const body = automationHandle(
+      host.execute({ operations: [{ op: 'getBody', document }] }),
+      0,
+    );
+    const revisions = automationHandles(
+      host.execute({ operations: [{ op: 'getRevisions', body }] }),
+      0,
+    );
     const reads = host.execute({
-      operations: revisions.flatMap((revision: unknown) => [
+      operations: revisions.flatMap((revision) => [
         { op: 'getRevisionType', revision },
         { op: 'getRevisionAuthor', revision },
         { op: 'getRevisionDate', revision },
@@ -76,9 +182,9 @@ async function automationState(bytes: Bytes) {
       ]),
     });
     if (!reads.ok) throw new Error('editor_operation_failed');
-    const entries = revisions.map((revision: unknown, index: number) => {
+    const entries = revisions.map((revision, index) => {
       const base = index * 4;
-      const span = reads.results[base + 3].value.span;
+      const span = automationSpan(reads, base + 3);
       const paragraphIds = host.execute({
         operations: [
           { op: 'getParagraphId', paragraph: span.start.paragraph },
@@ -88,12 +194,12 @@ async function automationState(bytes: Bytes) {
       if (!paragraphIds.ok) throw new Error('editor_operation_failed');
       return {
         handle: revision,
-        kind: String(reads.results[base].value.text).toLowerCase(),
-        author: reads.results[base + 1].value.text,
-        date: reads.results[base + 2].value.text,
-        startParagraphId: paragraphIds.results[0].value.text,
+        kind: revisionKind(automationText(reads, base)),
+        author: automationText(reads, base + 1),
+        date: automationText(reads, base + 2),
+        startParagraphId: automationText(paragraphIds, 0),
         startOffset: span.start.offset,
-        endParagraphId: paragraphIds.results[1].value.text,
+        endParagraphId: automationText(paragraphIds, 1),
         endOffset: span.end.offset,
       };
     });
@@ -109,7 +215,7 @@ async function structuralEntries(bytes: Bytes) {
     const state = read();
     if (state.entries.length !== addresses.length)
       throw new Error('editor_operation_failed');
-    return state.entries.map((entry: any, index: number) => {
+    return state.entries.map((entry, index) => {
       const address = addresses[index]!;
       if (
         address.kind !== entry.kind ||
@@ -133,9 +239,11 @@ function deterministicUuid(value: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-async function listChanges(job: any) {
+async function listChanges(
+  job: Extract<WorkerJob, { operation: 'listChanges' }>,
+) {
   const entries = await structuralEntries(new Uint8Array(job.bytes));
-  const byPart = new Map<string, any[]>();
+  const byPart = new Map<string, RevisionAnchorEntry[]>();
   for (const entry of entries) {
     const list = byPart.get(entry.partName) ?? [];
     list.push({
@@ -160,7 +268,10 @@ async function listChanges(job: any) {
   });
 }
 
-function sameRevision(left: any, right: any) {
+function sameRevision(
+  left: EditorRevisionAnchor['revisions'][number] & { partName: string },
+  right: EditorRevisionAnchor['revisions'][number] & { partName: string },
+) {
   return (
     left.partName === right.partName &&
     left.kind === right.kind &&
@@ -174,7 +285,9 @@ function sameRevision(left: any, right: any) {
   );
 }
 
-async function resolveChanges(job: any) {
+async function resolveChanges(
+  job: Extract<WorkerJob, { operation: 'resolveChanges' }>,
+) {
   const bytes = new Uint8Array(job.bytes);
   const { host, read } = await automationState(bytes);
   try {
@@ -182,18 +295,18 @@ async function resolveChanges(job: any) {
     const state = read();
     if (state.entries.length !== addresses.length)
       throw new Error('editor_operation_failed');
-    const entries = state.entries.map((entry: any, index: number) => ({
+    const entries = state.entries.map((entry, index) => ({
       ...entry,
       id: addresses[index]!.id,
       partName: addresses[index]!.partName,
     }));
     const used = new Set<number>();
-    const handles: unknown[] = [];
+    const handles: AutomationHandle[] = [];
     for (const wanted of job.revisionAnchor.revisions) {
       const matches = entries
-        .map((entry: any, index: number) => ({ entry, index }))
+        .map((entry, index) => ({ entry, index }))
         .filter(
-          ({ entry, index }: { entry: any; index: number }) =>
+          ({ entry, index }) =>
             !used.has(index) &&
             sameRevision(
               { ...wanted, partName: job.revisionAnchor.partName },
@@ -215,9 +328,11 @@ async function resolveChanges(job: any) {
         },
       ],
     });
-    if (!decision.ok || decision.results[0].status !== 'ok')
-      throw new Error('editor_operation_failed');
-    const result = decision.results[0].value.result;
+    if (!decision.ok) throw new Error('editor_operation_failed');
+    const result = expectAutomationValue(
+      operationValue(decision, 0),
+      'revisionBatch',
+    ).result;
     if (!result || result.skipped.length !== 0)
       throw new Error('editor_operation_failed');
     const saved = host.save();
@@ -228,7 +343,9 @@ async function resolveChanges(job: any) {
   }
 }
 
-async function applySuggestions(job: any) {
+async function applySuggestions(
+  job: Extract<WorkerJob, { operation: 'applySuggestions' }>,
+) {
   const bytes = new Uint8Array(job.bytes);
   const before = await readRevisionAddresses(bytes);
   const beforeKeys = new Set(before.map(revisionKey));
@@ -236,7 +353,7 @@ async function applySuggestions(job: any) {
   const runtime = await DocxEditor.createServer(bytes, { author: job.author });
   let saved: Bytes;
   try {
-    await runtime.run(async (context: any) => {
+    await runtime.run(async (context) => {
       context.document.changeTrackingMode = 'TrackMineOnly';
       for (const substitution of job.substitutions) {
         const matches = context.document.body.search(substitution.find, {
@@ -244,9 +361,13 @@ async function applySuggestions(job: any) {
         });
         matches.load('items');
         await context.sync();
-        if (matches.items.length !== 1)
-          throw new Error('editor_operation_failed');
-        matches.items[0].insertText(substitution.replace, 'Replace');
+        if (matches.items.length === 0)
+          throw new Error('editor_anchor_not_found');
+        if (matches.items.length > 1)
+          throw new Error('editor_anchor_ambiguous');
+        const match = matches.items[0];
+        if (!match) throw new Error('editor_anchor_not_found');
+        match.insertText(substitution.replace, 'Replace');
         await context.sync();
       }
     });
@@ -263,23 +384,29 @@ async function applySuggestions(job: any) {
     await import('@docx-editor.dev/core/automation');
   const opened = createServerAutomationHost(saved);
   if (!opened.ok) throw new Error('editor_operation_failed');
-  const host = opened.host as any;
+  const host = opened.host;
   try {
-    const document = host.execute({ operations: [{ op: 'getDocument' }] })
-      .results[0].value.handle;
-    const body = host.execute({ operations: [{ op: 'getBody', document }] })
-      .results[0].value.handle;
-    const handles = host.execute({ operations: [{ op: 'getRevisions', body }] })
-      .results[0].value.handles;
+    const document = automationHandle(
+      host.execute({ operations: [{ op: 'getDocument' }] }),
+      0,
+    );
+    const body = automationHandle(
+      host.execute({ operations: [{ op: 'getBody', document }] }),
+      0,
+    );
+    const handles = automationHandles(
+      host.execute({ operations: [{ op: 'getRevisions', body }] }),
+      0,
+    );
     const reads = host.execute({
-      operations: handles.flatMap((revision: unknown) => [
+      operations: handles.flatMap((revision) => [
         { op: 'getRevisionType', revision },
         { op: 'getRevisionAuthor', revision },
         { op: 'getRevisionDate', revision },
         { op: 'getRevisionRange', revision },
       ]),
     });
-    const entries = [];
+    const entries: RevisionAnchorEntry[] = [];
     for (let index = 0; index < after.length; index += 1) {
       const address = after[index]!;
       if (
@@ -289,7 +416,7 @@ async function applySuggestions(job: any) {
       )
         continue;
       const base = index * 4;
-      const span = reads.results[base + 3].value.span;
+      const span = automationSpan(reads, base + 3);
       const paragraphIds = host.execute({
         operations: [
           { op: 'getParagraphId', paragraph: span.start.paragraph },
@@ -297,13 +424,13 @@ async function applySuggestions(job: any) {
         ],
       });
       entries.push({
-        kind: address.kind,
+        kind: revisionKind(address.kind),
         id: address.id,
         author: address.author,
         date: address.date,
-        startParagraphId: paragraphIds.results[0].value.text,
+        startParagraphId: automationText(paragraphIds, 0),
         startOffset: span.start.offset,
-        endParagraphId: paragraphIds.results[1].value.text,
+        endParagraphId: automationText(paragraphIds, 1),
         endOffset: span.end.offset,
       });
     }
@@ -320,7 +447,7 @@ async function applySuggestions(job: any) {
   }
 }
 
-async function execute(job: any): Promise<unknown> {
+async function execute(job: WorkerJob): Promise<unknown> {
   if (job.operation === 'applySuggestions') return applySuggestions(job);
   if (job.operation === 'listChanges') return listChanges(job);
   if (job.operation === 'resolveChanges') return resolveChanges(job);
@@ -338,11 +465,17 @@ async function execute(job: any): Promise<unknown> {
   throw new Error('editor_operation_failed');
 }
 
-parentPort?.on('message', (job: any) => {
+parentPort?.on('message', (message) => {
+  const job = message as WorkerJob;
   void execute(job)
-    .then((result: any) => {
+    .then((result) => {
       const transfer: ArrayBuffer[] = [];
-      if (result?.bytes instanceof Uint8Array)
+      if (
+        typeof result === 'object' &&
+        result !== null &&
+        'bytes' in result &&
+        result.bytes instanceof Uint8Array
+      )
         transfer.push(result.bytes.buffer as ArrayBuffer);
       parentPort?.postMessage({ jobId: job.jobId, ok: true, result }, transfer);
     })

@@ -22,8 +22,8 @@ import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
-import { createEditorAvailability } from '../editor/editor-availability.js';
-import { EigenpalEditorPort } from '../editor/editor-port.js';
+import { createEditorAvailability } from '../editor/index.js';
+import { EigenpalEditorPort } from '../editor/index.js';
 
 export const EDITOR_PORT = Symbol('EDITOR_PORT');
 import { configureEditDocumentTool } from './edit-document-tool.js';

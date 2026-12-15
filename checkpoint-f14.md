@@ -61,3 +61,25 @@ tests first under `evals/edit-document/`: targeted substitution quality, no-op
 safety, malicious document instruction resistance, stale-anchor refusal,
 Indonesian legal drafting style, attribution contract, approval-required
 behavior, and content-free artifacts. Do not begin product frontend UI.
+
+## 2026-12-15 Task 10 implementation-in-progress checkpoint
+
+Task 10 remains uncommitted but is now near completion. Root production bug fixed: EigenPal `applySuggestions` previously collapsed missing/ambiguous find strings into `editor_operation_failed`; it now emits exact `editor_anchor_not_found` / `editor_anchor_ambiguous`, which `edit_document` converts into durable content-free failed tool results. Focused proof green: `f14-editor-port` 3/3, stale debug eval 1/1, deterministic edit suite 1 file/1 test PASS covering all 7 cases, `f14-edit-document-approval` + editor port 4/4, contracts editor 3/3, backend/evals typecheck PASS.
+
+Additional live-eval design defect found and fixed: model-visible selected document context exposes only `versionId`, while `edit_document` required unavailable `documentId`; schema now makes `documentId` optional (versionId resolves uniquely, mismatched supplied id fails closed). Contracts test green.
+
+Implemented but not yet fully verified: real-eval `edit-document` diagnostic family wiring in `evals/src/real-evals.ts`, test `evals/test/edit-document-real-eval.spec.ts`, and `evals/edit-document/suite.yaml` documenting exact deterministic/live commands and artifacts. The real-eval harness test is RED; inspect `/tmp/f14-edit-real-final.log`. Measured editor-write input floor is 17,372 tokens, so a provisional scenario ceiling of 17,450 was wired (`editDocumentMaxEstimatedInputTokens`). After that, the test still returns only `{edit-document-targeted-substitution:0}` and stops before the other six cases. Next debugging questions: why budget stopped after first case; whether fake regex captured the wrong UUID (version resolution/tool validation failing); whether shared editContext is accidentally closed or request accounting marks attempts unknown. Do not call Task 10 complete until this is root-caused.
+
+Important rulings to ledger: JSON cases + one YAML suite manifest replace plan's vague `*.yaml` because existing eval families are JSON+typed loaders; real edit lane is diagnostic-only (`--families=edit-document`) and is deliberately not added to owner-approved default invocation because that would alter the adjudicated 16-request envelope.
+
+Before Task 10 completion: finish real-eval test, rerun deterministic eval after latest harness hash update, run focused backend approval/editor/instructions lanes, format/lint/typecheck as feasible, update ledger, commit `test(f14): add document editing evals` (include production bug/contract fixes in same task diff or split narrowly if clean). Do not begin product frontend UI.
+
+## 2026-12-15 lint/verification continuation checkpoint
+
+Task 10 functional lanes are green: deterministic eval all 7 cases, mocked real edit lane all 7 at measured ceiling 18,650, dataset/CLI, editor port/approval integration 4/4, contracts editor 3/3, instructions 3/3, backend/evals typecheck, format. Artifact path was corrected to package-anchored `evals/test-results/f14-edit-document/edit-document-suite.jsonl`; artifact rows are content-free.
+
+Root lint initially failed with pre-existing F14 debt: missing public module entries (`editor/index.ts`, documents validateDocx export), editor-worker `any`, control-regex scrub, controller row `any`, and minor test unused/inexact assertions. Simple public-boundary/test fixes have been applied but NOT yet typechecked as a batch; editor-worker/controller/control-regex lint remains. Full backend lane `/tmp/f14-task10-backend-full.log` is still running and was started before these lint-only edits. Next: finish lint properly (do not weaken boundary rule), rerun typecheck/lint/focused lanes, then decide whether another full backend lane is needed before ledger/commit.
+
+## 2026-12-15 Task 10 verification complete
+
+Task 10 is ready to commit. Green evidence: deterministic edit suite 7/7 score 1; mocked live family 7/7 at ceiling 18,650; dataset/CLI/contracts/instructions/typecheck/lint/format; focused integration 3 files/6 tests; full backend 371 files passed/2 skipped, 2472 tests passed/2 skipped, zero failures. Full lane overlapped the type-only lint refactor, so exact post-refactor proof is the focused editor/integration lane plus lint/typecheck. Generated benchmark side-effect jsonl files were removed and are not committed. Next: commit Task 10, then begin reviewer-pulled F18 lifecycle deletion/zero-orphan convergence with failing lifecycle tests first.

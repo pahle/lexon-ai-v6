@@ -26,7 +26,7 @@ import {
 } from '../identity-access/index.js';
 import { resolveEditorAccess, type EditorContainer } from './editor-access.js';
 import { EditorError } from './editor.errors.js';
-import { validateDocx } from '../documents/pipeline/validate-stage.js';
+import { validateDocx } from '../documents/index.js';
 
 const conflict = () => new IdentityError('CONFLICT', 409);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);

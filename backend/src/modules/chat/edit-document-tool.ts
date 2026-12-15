@@ -13,6 +13,8 @@ import type {
 } from '../../infrastructure/storage/index.js';
 import { AuditService } from '../audit/index.js';
 import type { EditorPort } from '@lexon/contracts';
+import { EditorError } from '../editor/index.js';
+import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import type {
   ToolProposalValidationContext,
   ToolProposalValidationResult,
@@ -87,12 +89,17 @@ function reasonSummary(
   const joined = substitutions
     .map((substitution) => substitution.reason)
     .join('; ');
-  const scrubbed = Array.from(
-    joined
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\r]/gu, ' ')
-      .replace(/\s+/gu, ' ')
-      .trim(),
-  )
+  const withoutControls = Array.from(joined, (character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code <= 8 ||
+      code === 11 ||
+      code === 12 ||
+      (code >= 14 && code <= 31) ||
+      code === 127
+      ? ' '
+      : character;
+  }).join('');
+  const scrubbed = Array.from(withoutControls.replace(/\s+/gu, ' ').trim())
     .slice(0, 500)
     .join('');
   return scrubbed.length > 0 ? scrubbed : null;
@@ -107,18 +114,41 @@ function containerMetadata(row: DocumentRow) {
       };
 }
 
+async function resolveDocumentId(
+  tx: TenantSession,
+  input: {
+    readonly documentId?: string | undefined;
+    readonly versionId: string;
+  },
+): Promise<string | null> {
+  const { client, ctx } = requireSession(tx);
+  const result = await client.query<{ document_id: string }>(
+    `SELECT v.document_id::text
+     FROM app.document_versions v
+     JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+     WHERE v.org_id=$1 AND v.id=$2 AND d.deleted_at IS NULL`,
+    [ctx.orgId, input.versionId],
+  );
+  const documentId = result.rows[0]?.document_id;
+  if (!documentId) return null;
+  if (input.documentId && input.documentId !== documentId) return null;
+  return documentId;
+}
+
 async function validateProposal(
   input: unknown,
   context: ToolProposalValidationContext,
 ): Promise<ToolProposalValidationResult> {
   const parsed = EditorSuggestionInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, refusal: 'invalid_input' };
-  const row = await lockDocument(context.tenant, parsed.data.documentId);
+  const documentId = await resolveDocumentId(context.tenant, parsed.data);
+  if (!documentId) return { ok: false, refusal: 'stale_or_unavailable' };
+  const row = await lockDocument(context.tenant, documentId);
   if (
     !row ||
     (row.access !== 'owner' && row.access !== 'editor') ||
     row.current_version_id !== parsed.data.versionId ||
-    (await hasPendingEdit(context.tenant, parsed.data.documentId))
+    (await hasPendingEdit(context.tenant, documentId))
   )
     return { ok: false, refusal: 'stale_or_unavailable' };
   return { ok: true };
@@ -137,23 +167,25 @@ async function execute(
   const args = EditorSuggestionInputSchema.parse(input);
   const { client, ctx } = requireSession(context.tenant);
   const userId = ctx.userId;
-  if (!userId) throw new Error('editor_access_denied');
-  const row = await lockDocument(context.tenant, args.documentId);
+  if (!userId) throw new ToolExecutionRefusalError('editor_access_denied');
+  const documentId = await resolveDocumentId(context.tenant, args);
+  if (!documentId) throw new ToolExecutionRefusalError('editor_stale');
+  const row = await lockDocument(context.tenant, documentId);
   if (!row || (row.access !== 'owner' && row.access !== 'editor'))
-    throw new Error('editor_access_denied');
+    throw new ToolExecutionRefusalError('editor_access_denied');
   if (row.current_version_id !== args.versionId)
-    throw new Error('editor_stale');
-  if (await hasPendingEdit(context.tenant, args.documentId))
-    throw new Error('editor_stale');
+    throw new ToolExecutionRefusalError('editor_stale');
+  if (await hasPendingEdit(context.tenant, documentId))
+    throw new ToolExecutionRefusalError('editor_stale');
   const projectId = row.project_id;
   const hold = await client.query(
     `SELECT 1 FROM app.legal_holds
      WHERE org_id=$1 AND lifted_at IS NULL AND (
        (resource_type='document' AND resource_id=$2) OR
        (resource_type='project' AND resource_id=$3)) LIMIT 1`,
-    [ctx.orgId, args.documentId, projectId],
+    [ctx.orgId, documentId, projectId],
   );
-  if (hold.rows[0]) throw new Error('editor_legal_hold');
+  if (hold.rows[0]) throw new ToolExecutionRefusalError('editor_legal_hold');
   const version = await client.query<{
     object_key: string | null;
     status: string;
@@ -161,7 +193,7 @@ async function execute(
   }>(
     `SELECT object_key,status,media_type FROM app.document_versions
      WHERE org_id=$1 AND id=$2 AND document_id=$3`,
-    [ctx.orgId, args.versionId, args.documentId],
+    [ctx.orgId, args.versionId, documentId],
   );
   const source = version.rows[0];
   if (
@@ -170,7 +202,7 @@ async function execute(
     !source.object_key ||
     source.media_type !== docxMedia
   )
-    throw new Error('editor_stale');
+    throw new ToolExecutionRefusalError('editor_stale');
 
   const dek = await deps.keys.getOrCreateDek(context.tenant, ctx.orgId);
   const plaintext = await deps.encrypted.readActive({
@@ -185,15 +217,26 @@ async function execute(
     [ctx.orgId, userId],
   );
   const actorName = user.rows[0]?.name?.slice(0, 240) || 'Lexon user';
-  const applied = await deps.editor.applySuggestions({
-    bytes: plaintext,
-    author: `Lexon AI (on behalf of ${actorName})`,
-    substitutions: args.substitutions,
-  });
+  let applied: Awaited<ReturnType<typeof deps.editor.applySuggestions>>;
+  try {
+    applied = await deps.editor.applySuggestions({
+      bytes: plaintext,
+      author: `Lexon AI (on behalf of ${actorName})`,
+      substitutions: args.substitutions,
+    });
+  } catch (error) {
+    if (
+      error instanceof EditorError &&
+      (error.code === 'editor_anchor_not_found' ||
+        error.code === 'editor_anchor_ambiguous')
+    )
+      throw new ToolExecutionRefusalError(error.code);
+    throw error;
+  }
   const resultVersionId = randomUUID();
   const editId = randomUUID();
   const summary = reasonSummary(args.substitutions);
-  const quarantineKey = `quarantine/${ctx.orgId}/editor/${args.documentId}/${randomUUID()}`;
+  const quarantineKey = `quarantine/${ctx.orgId}/editor/${documentId}/${randomUUID()}`;
   let objectWritten = false;
   try {
     await deps.encrypted.writeActive({
@@ -217,7 +260,7 @@ async function execute(
       [
         ctx.orgId,
         resultVersionId,
-        args.documentId,
+        documentId,
         versionNumber,
         row.display_name,
         docxMedia,
@@ -231,7 +274,7 @@ async function execute(
     await client.query(
       `UPDATE app.documents SET version_count=version_count+1,updated_at=clock_timestamp()
        WHERE org_id=$1 AND id=$2`,
-      [ctx.orgId, args.documentId],
+      [ctx.orgId, documentId],
     );
     await client.query(
       `INSERT INTO app.document_edits(
@@ -241,7 +284,7 @@ async function execute(
       [
         ctx.orgId,
         editId,
-        args.documentId,
+        documentId,
         args.versionId,
         resultVersionId,
         context.runId,
@@ -259,7 +302,7 @@ async function execute(
       actorUserId: userId,
       metadata: {
         ...containerMetadata(row),
-        documentId: args.documentId,
+        documentId: documentId,
         editId,
         runId: context.runId,
         sourceVersionId: args.versionId,

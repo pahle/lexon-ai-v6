@@ -62,3 +62,41 @@ test('EditorPort keeps the parent event loop responsive during OOXML mutation', 
     await port.close();
   }
 });
+
+test('EditorPort distinguishes missing and ambiguous substitution anchors', async () => {
+  const port = new EigenpalEditorPort({
+    size: 1,
+    queueLimit: 2,
+    timeoutMs: 10000,
+  });
+  try {
+    await expect(
+      port.applySuggestions({
+        bytes: makeEditorFixtureDocx(),
+        author: 'Lexon AI (on behalf of Integration User)',
+        substitutions: [
+          {
+            find: 'within 90 days',
+            replace: 'within 30 days',
+            reason: 'Missing anchors fail closed.',
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'editor_anchor_not_found' });
+    await expect(
+      port.applySuggestions({
+        bytes: makeEditorFixtureDocx(),
+        author: 'Lexon AI (on behalf of Integration User)',
+        substitutions: [
+          {
+            find: 'i',
+            replace: 'their',
+            reason: 'Ambiguous anchors fail closed.',
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'editor_anchor_ambiguous' });
+  } finally {
+    await port.close();
+  }
+});

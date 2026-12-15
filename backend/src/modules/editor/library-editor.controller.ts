@@ -44,7 +44,15 @@ function container(scope: string, kind: string): EditorContainer {
   };
 }
 
-function wire(row: any) {
+interface LockRow {
+  lease_token: string;
+  holder_user_id: string;
+  acquired_at: Date;
+  heartbeat_at: Date;
+  expires_at: Date;
+}
+
+function wire(row: LockRow) {
   return {
     leaseToken: row.lease_token,
     holderUserId: row.holder_user_id,
@@ -78,13 +86,13 @@ export class LibraryEditorController {
   }
 
   @Post('lock')
-  acquire(
+  async acquire(
     @Param('scope') scope: string,
     @Param('kind') kind: string,
     @Param('documentId') documentId: string,
   ) {
     return wire(
-      this.locks.acquire(
+      await this.locks.acquire(
         currentTenantContext(),
         container(scope, kind),
         UuidSchema.parse(documentId),

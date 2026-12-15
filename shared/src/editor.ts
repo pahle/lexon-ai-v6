@@ -69,7 +69,7 @@ export const EditorSubstitutionSchema = z.strictObject({
 export type EditorSubstitution = z.infer<typeof EditorSubstitutionSchema>;
 
 export const EditorSuggestionInputSchema = z.strictObject({
-  documentId: uuid,
+  documentId: uuid.optional(),
   versionId: uuid,
   substitutions: z.array(EditorSubstitutionSchema).min(1).max(20),
 });

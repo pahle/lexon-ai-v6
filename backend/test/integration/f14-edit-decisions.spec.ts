@@ -17,23 +17,13 @@ import {
   EncryptedObjectStorage,
   createOrganizationKeyProvider,
 } from '../../src/infrastructure/storage/index.js';
-import {
-  TenantDatabase,
-  requireSession,
-} from '../../src/infrastructure/db/index.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { EigenpalEditorPort } from '../../src/modules/editor/editor-port.js';
 import type { EditorRevisionAnchor } from '@lexon/contracts';
 
 const password = 'Editor-api-42!';
 const docxMedia =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const uploadBytes = new Uint8Array([
-  0x50,
-  0x4b,
-  3,
-  4,
-  ...new Array(100).fill(0),
-]);
 
 async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
   const env = createAuthEnvironment(

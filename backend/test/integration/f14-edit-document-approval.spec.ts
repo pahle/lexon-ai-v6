@@ -116,12 +116,12 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     await expect(
       executeEdit([
         {
-          find: 'the',
+          find: 'i',
           replace: 'their',
           reason: 'Ambiguous mutation must fail closed.',
         },
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow('editor_anchor_ambiguous');
     const holdId = randomUUID();
     await fixture.database.withTenant({ orgId, userId }, async (tx) => {
       const { client } = requireSession(tx);
