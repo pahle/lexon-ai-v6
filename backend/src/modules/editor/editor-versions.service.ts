@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { unzipSync } from 'fflate';
 import type { EditorVersionSaveInput } from '@lexon/contracts';
 import {
   TenantDatabase,
@@ -19,6 +18,7 @@ import {
   type TenantRequestContext,
 } from '../identity-access/index.js';
 import { resolveEditorAccess, type EditorContainer } from './editor-access.js';
+import { validateDocx } from '../documents/pipeline/validate-stage.js';
 
 const conflict = () => new IdentityError('CONFLICT', 409);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -33,20 +33,6 @@ type VersionAuditType =
   | 'document.version.restored.v1'
   | 'document.version.renamed.v1'
   | 'document.version.deleted.v1';
-
-function validateDocx(bytes: Uint8Array) {
-  try {
-    const entries = unzipSync(bytes);
-    if (
-      !entries['[Content_Types].xml'] ||
-      !entries['_rels/.rels'] ||
-      !entries['word/document.xml']
-    )
-      throw new Error('invalid');
-  } catch {
-    throw badRequest();
-  }
-}
 
 function containerMetadata(container: EditorContainer) {
   return container.kind === 'project'
@@ -212,7 +198,7 @@ export class EditorVersionsService {
     if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
     if (createHash('sha256').update(plaintext).digest('hex') !== input.sha256)
       throw badRequest();
-    validateDocx(plaintext);
+    if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
     const quarantineKey = `quarantine/${ctx.orgId}/editor/${documentId}/${randomUUID()}`;
     try {
       const result = await this.database.withTenant(

@@ -543,3 +543,84 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     await api.app.close();
   }
 });
+
+test('library editor version save follows the library container route', async ({
+  services,
+}) => {
+  const api = await boot(services);
+  try {
+    const documentId = randomUUID();
+    const baseVersionId = randomUUID();
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.documents(org_id,id,project_id,library_scope,library_kind,library_owner_user_id,uploaded_by_user_id,display_name,current_version_id,version_count)
+         VALUES ($1,$2,NULL,'personal','files',$3,$3,'library.docx',NULL,1)`,
+        [api.orgId, documentId, api.owner.userId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,status,created_by_user_id)
+         VALUES ($1,$2,$3,1,'library.docx',$4,$5,decode($6,'hex'),'uploaded',$3)`,
+        [
+          api.orgId,
+          baseVersionId,
+          documentId,
+          docxMedia,
+          bytes.byteLength,
+          sha,
+        ],
+      );
+      await pools.migrator.query(
+        `UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2`,
+        [api.orgId, documentId, baseVersionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const base = `${api.origin}/api/library/personal/files/documents/${documentId}/editor`;
+    const lock = await fetch(`${base}/lock`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(lock.status).toBe(201);
+    const docx = makeEditorFixtureDocx();
+    const sha256 = createHash('sha256').update(docx).digest('hex');
+    const query = new URLSearchParams({
+      baseVersionId,
+      sha256,
+      sizeBytes: String(docx.byteLength),
+    });
+    const binaryHeaders = api.headers(api.owner.cookieHeaders);
+    binaryHeaders.set('content-type', 'application/octet-stream');
+    const saved = await fetch(`${base}/versions?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders,
+      body: Buffer.from(docx),
+    });
+    expect(saved.status).toBe(201);
+    const versionId = ((await saved.json()) as { versionId: string }).versionId;
+    const verify = createPlatformPools(services);
+    try {
+      const row = await verify.migrator.query(
+        `SELECT origin,parent_version_id::text,status,editor_quarantine_object_key
+         FROM app.document_versions WHERE org_id=$1 AND id=$2`,
+        [api.orgId, versionId],
+      );
+      expect(row.rows[0]).toMatchObject({
+        origin: 'user_edit',
+        parent_version_id: baseVersionId,
+        status: 'uploaded',
+      });
+      expect(row.rows[0].editor_quarantine_object_key).toMatch(
+        /^quarantine\//u,
+      );
+    } finally {
+      await verify.close();
+    }
+  } finally {
+    await api.app.close();
+  }
+});
