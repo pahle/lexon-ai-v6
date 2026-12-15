@@ -1013,6 +1013,9 @@ export const documentVersions = app.table(
     processingClaimToken: uuid('processing_claim_token'),
     nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
     createdByUserId: uuid('created_by_user_id').notNull(),
+    origin: text('origin').notNull().default('upload'),
+    parentVersionId: uuid('parent_version_id'),
+    branchLabel: text('branch_label'),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
     processedAt: timestamp('processed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -1030,6 +1033,11 @@ export const documentVersions = app.table(
       columns: [table.orgId, table.documentId],
       foreignColumns: [documents.orgId, documents.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_versions_parent_fk',
+      columns: [table.orgId, table.parentVersionId],
+      foreignColumns: [table.orgId, table.id],
+    }),
   ],
 );
 
