@@ -24,14 +24,20 @@ zero-orphan proof `backend/test/integration/f14-editor-lifecycle.spec.ts`.
 - Task 8: conditional editor instructions, approval-gated `edit_document`,
   attributed canonical OOXML mutation, `document_edits`/immutable `ai_edit`
   persistence, content-free audit, outbox processing, and object cleanup.
+- Task 9: AI-edit decision cards backend, durable edit-card reads, exact
+  atomic accept/reject canonical OOXML mutation, stale detection, actor/
+  timestamp persistence, content-free audit, and shared bounded worker pool.
 
-Latest Task 8/full-backend verification:
+Latest Task 9/full-backend verification:
 
-- `pnpm --filter @lexon/backend test`: PASS — 370 files passed, 2 skipped;
-  2,469 tests passed, 2 skipped, 0 failed; duration 607.49s.
+- `pnpm --filter @lexon/backend test`: PASS — 371 files passed, 2 skipped;
+  2,471 tests passed, 2 skipped, 0 failed; duration 617.30s.
 - `pnpm format:check`: PASS.
-- Latest commit before ledger update: `7c75d37c` (`test(f14): align backend
-expectations with edit execution`).
+- Focused lanes: `f14-edit-decisions` 2/2 PASS; `f14-edit-document-approval`
+  1/1 PASS; `f14-editor-review-export` 1/1 PASS; contracts 194/194 PASS;
+  backend typecheck PASS; runtime composition 5/5 PASS.
+- Latest implementation commit: `28fefecc` (`feat(f14): persist AI edit
+decisions`).
 
 ## Standing constraints and decisions
 
@@ -50,9 +56,8 @@ expectations with edit execution`).
 
 ## Next action
 
-Begin Task 9 (AI edit decision cards backend) with failing integration tests
-first in `backend/test/integration/f14-edit-decisions.spec.ts`. Cover pending/
-accepted/rejected/stale transitions, actor/timestamp persistence, permissions,
-duplicate-decision idempotency, public-address jump stability, multi-revision
-anchor matching, atomic canonical OOXML mutation, failure preserving prior
-decision, and cross-tenant denial. Do not begin product frontend UI.
+Begin Task 10 (edit_document evaluations) with deterministic dataset/validator
+tests first under `evals/edit-document/`: targeted substitution quality, no-op
+safety, malicious document instruction resistance, stale-anchor refusal,
+Indonesian legal drafting style, attribution contract, approval-required
+behavior, and content-free artifacts. Do not begin product frontend UI.
