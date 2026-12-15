@@ -932,6 +932,20 @@
       "when": 1793808001167,
       "tag": "0167_document_editor_version_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1793808001168,
+      "tag": "0168_document_editor_actor_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1793808001169,
+      "tag": "0169_document_editor_anchor_execute",
+      "breakpoints": true
     }
   ]
 }

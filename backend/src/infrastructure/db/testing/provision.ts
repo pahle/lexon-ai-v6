@@ -1448,7 +1448,7 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
-export async function revertEditorMigrations0160To0167ForUpgradeTest(
+export async function revertEditorMigrations0160To0169ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1474,6 +1474,15 @@ export async function revertEditorMigrations0160To0167ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // 0169: constraint-helper execution grant is removed by dropping the function in 0163 rewind.
+    await remove('0169_document_editor_anchor_execute');
+
+    // 0168: exact-current-user attribution definer.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_current_user_display_name(uuid,uuid)',
+    );
+    await remove('0168_document_editor_actor_name');
 
     // 0167: lifecycle write policies and grants.
     for (const policy of [
@@ -1582,7 +1591,7 @@ export async function revertEditorMigrations0160To0167ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertEditorMigrations0160To0167ForUpgradeTest(migratorUrl);
+  await revertEditorMigrations0160To0169ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

@@ -54,6 +54,7 @@ export const CHAT_PROFILES = Object.freeze({
       'workflows.read',
       'webresearch.read',
       'skills.read',
+      'editor.write',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -97,6 +98,7 @@ export const CHAT_PROFILES = Object.freeze({
       'workflows.read',
       'webresearch.read',
       'skills.read',
+      'editor.write',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

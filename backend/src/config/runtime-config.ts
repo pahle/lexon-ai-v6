@@ -406,6 +406,8 @@ export type RuntimeConfig =
     })
   | (CommonConfig & {
       runtime: 'ai-worker';
+      storage: ReturnType<typeof readStorage>;
+      documentObjectKeys: ReturnType<typeof readDocumentObjectKeys>;
       ai: AiConfig;
       chat: ChatConfig;
       webresearch: WebresearchConfig;
@@ -448,6 +450,8 @@ export function loadRuntimeConfig(
       return {
         ...config,
         runtime,
+        storage: readStorage(resolvedEnv),
+        documentObjectKeys: readDocumentObjectKeys(resolvedEnv),
         ai: readAiConfig(resolvedEnv),
         chat: readChatConfig(resolvedEnv),
         webresearch: readWebresearchConfig(resolvedEnv),
