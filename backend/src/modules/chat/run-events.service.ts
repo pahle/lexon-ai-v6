@@ -381,11 +381,16 @@ export class RunEventsService {
     this.authorization.assertLiveActor(actor);
     const orgId = actor.orgId;
     const userId = actor.userId;
-    const state = await this.database.withTenant(
-      { orgId, userId },
-      (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-      { timeoutMs: 1000 },
-    );
+    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
+    const readSnapshot = async () => {
+      const value = await this.database.withTenant(
+        { orgId, userId },
+        (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+        { timeoutMs: 1000 },
+      );
+      return value ?? undefined;
+    };
+    const state = await sharedSnapshotRead(snapshotKey, readSnapshot);
     if (!state) throw new NotFoundException();
     const connectionId = randomUUID();
     let lease: SseConnectionLease | undefined;
@@ -404,7 +409,6 @@ export class RunEventsService {
       throw new IdentityError('STREAM_UNAVAILABLE', 503);
     }
     const streamKey = `${this.queuePrefix}:{run-streams}:${runId}:events`;
-    const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
     let streamSubscription: Subscription | undefined;
     let unsubscribeCancel: (() => Promise<void>) | undefined;
     let unbindCancel: (() => void) | undefined;
@@ -510,11 +514,7 @@ export class RunEventsService {
         throw new NotFoundException();
       }
       unsubscribeCancel = unsubscribe;
-      const current = await this.database.withTenant(
-        { orgId, userId },
-        (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-        { timeoutMs: 1000 },
-      );
+      const current = await sharedSnapshotRead(snapshotKey, readSnapshot);
       if (!current || closed) {
         await close();
         throw new NotFoundException();

@@ -224,13 +224,14 @@ function runStream(
   };
   const snapshot = { snapshot: {}, streamGeneration: 1, resumable: true };
   const existsForAccessibleChat = vi.fn(async () => owned);
+  const authorizedChatSnapshot = vi.fn(async () => snapshot);
   const service = new RunEventsService(
     {
       withTenant: async (_s: unknown, work: (tx: never) => unknown) =>
         work({} as never),
     } as never,
     {
-      authorizedChatSnapshot: async () => snapshot,
+      authorizedChatSnapshot,
       existsForAccessibleChat,
     } as never,
     { assertLiveActor: vi.fn() } as never,
@@ -244,10 +245,10 @@ function runStream(
     { assert },
   );
   const close = vi.fn(async () => undefined);
-  const connect = () =>
+  const connect = (runId = randomUUID()) =>
     service.connect(
       actor,
-      randomUUID(),
+      runId,
       undefined,
       { write: () => true, drain: async () => true, close } as never,
       identity,
@@ -255,12 +256,23 @@ function runStream(
   return {
     connect,
     close,
+    authorizedChatSnapshot,
     existsForAccessibleChat,
     registry,
     signals,
     deleteSignal: () => onDeleted?.(),
   };
 }
+
+test('20 concurrent identical initial run-stream connects share one snapshot read', async () => {
+  const { connect, authorizedChatSnapshot } = runStream(
+    async () => undefined,
+    true,
+  );
+  const runId = randomUUID();
+  await Promise.all(Array.from({ length: 20 }, () => connect(runId)));
+  expect(authorizedChatSnapshot).toHaveBeenCalledTimes(1);
+});
 
 test('AUTH_UNAVAILABLE during a run-stream authorization check keeps the stream open', async () => {
   const { connect, close } = runStream(async () => {

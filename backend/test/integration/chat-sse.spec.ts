@@ -1909,9 +1909,10 @@ test('same-session snapshot-only subscribers share the bounded authorized PG rel
     };
     await open();
     await open();
-    // Each connection reads once for its initial authorization and once after
-    // the deletion revocation subscription is active.
-    expect(snapshotRead).toHaveBeenCalledTimes(4);
+    // Initial same-session connects share the single-flight snapshot read;
+    // depending on the one-second cache window they use one read, never the
+    // old two-per-connection shape.
+    expect(snapshotRead.mock.calls.length).toBeLessThanOrEqual(2);
     snapshotRead.mockClear();
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(snapshotRead).toHaveBeenCalledTimes(1);
