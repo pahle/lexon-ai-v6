@@ -14,6 +14,7 @@ import {
   type TenantRequestContext,
 } from '../identity-access/index.js';
 import type { EditorDraftSaveInput } from '@lexon/contracts';
+import { resolveEditorAccess, type EditorContainer } from './editor-access.js';
 
 const conflict = () => new IdentityError('CONFLICT', 409);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
@@ -29,30 +30,20 @@ export class EditorDraftsService {
     private readonly storage: StoragePort,
   ) {}
 
-  private async access(
+  private access(
     tx: TenantSession,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
   ) {
-    const { client } = requireSession(tx);
-    const result = await client.query<{ access: string }>(
-      `SELECT ops.lexon_project_access(p.org_id,p.id,
-         NULLIF(current_setting('app.user_id',true),'')::uuid) AS access
-       FROM app.projects p JOIN app.documents d ON d.org_id=p.org_id AND d.project_id=p.id
-       WHERE p.id=$1 AND d.id=$2`,
-      [projectId, documentId],
-    );
-    const value = result.rows[0]?.access;
-    if (!value || value === 'none') throw notFound();
-    return value;
+    return resolveEditorAccess(tx, container, documentId);
   }
 
   private async assertMutable(
     tx: TenantSession,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
   ) {
-    const access = await this.access(tx, projectId, documentId);
+    const access = await this.access(tx, container, documentId);
     if (access === 'viewer') throw forbidden();
     const { client, ctx } = requireSession(tx);
     const hold = await client.query(
@@ -60,7 +51,11 @@ export class EditorDraftsService {
        WHERE org_id=$1 AND lifted_at IS NULL AND (
          (resource_type='document' AND resource_id=$2) OR
          (resource_type='project' AND resource_id=$3)) LIMIT 1`,
-      [ctx.orgId, documentId, projectId],
+      [
+        ctx.orgId,
+        documentId,
+        container.kind === 'project' ? container.projectId : null,
+      ],
     );
     if (hold.rows[0]) throw legalHold();
     const lock = await client.query(
@@ -72,11 +67,15 @@ export class EditorDraftsService {
     if (!lock.rows[0]) throw conflict();
   }
 
-  async open(ctx: TenantRequestContext, projectId: string, documentId: string) {
+  async open(
+    ctx: TenantRequestContext,
+    container: EditorContainer,
+    documentId: string,
+  ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.access(tx, projectId, documentId);
+        const access = await this.access(tx, container, documentId);
         const { client } = requireSession(tx);
         const document = await client.query<{ current_version_id: string }>(
           `SELECT current_version_id::text FROM app.documents
@@ -126,7 +125,7 @@ export class EditorDraftsService {
 
   async save(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
     input: EditorDraftSaveInput,
     plaintext: Uint8Array,
@@ -141,7 +140,7 @@ export class EditorDraftsService {
       const saved = await this.database.withTenant(
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
-          await this.assertMutable(tx, projectId, documentId);
+          await this.assertMutable(tx, container, documentId);
           const { client } = requireSession(tx);
           const base = await client.query(
             `SELECT 1 FROM app.document_versions
@@ -187,9 +186,7 @@ export class EditorDraftsService {
         },
       );
       if (supersededKey && supersededKey !== key) {
-        await this.encrypted['storage']
-          ?.delete?.(supersededKey)
-          .catch(() => {});
+        await this.storage.delete(supersededKey).catch(() => {});
       }
       return {
         documentId,
@@ -206,13 +203,13 @@ export class EditorDraftsService {
 
   async discard(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
   ) {
     const deleted = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        await this.assertMutable(tx, projectId, documentId);
+        await this.assertMutable(tx, container, documentId);
         const result = await requireSession(tx).client.query<{
           object_key: string;
         }>(

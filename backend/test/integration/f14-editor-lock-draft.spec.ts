@@ -507,3 +507,58 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     await api.app.close();
   }
 });
+
+test('library editor route uses the existing library container pattern', async ({
+  services,
+}) => {
+  const api = await boot(services);
+  try {
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.documents(org_id,id,project_id,library_scope,library_kind,library_owner_user_id,uploaded_by_user_id,display_name,current_version_id,version_count)
+         VALUES ($1,$2,NULL,'personal','files',$3,$3,'library.docx',NULL,1)`,
+        [api.orgId, documentId, api.owner.userId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,status,created_by_user_id)
+         VALUES ($1,$2,$3,1,'library.docx',$4,$5,decode($6,'hex'),'uploaded',$3)`,
+        [api.orgId, versionId, documentId, docxMedia, bytes.byteLength, sha],
+      );
+      await pools.migrator.query(
+        `UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2`,
+        [api.orgId, documentId, versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const base = `${api.origin}/api/library/personal/files/documents/${documentId}/editor`;
+    const open = await fetch(base, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(open.status).toBe(200);
+    expect(await open.json()).toMatchObject({
+      documentId,
+      currentVersionId: versionId,
+      access: 'owner',
+      lock: null,
+      draft: null,
+    });
+    const outsider = await fetch(base, {
+      headers: api.headers(api.outsider.cookieHeaders),
+    });
+    expect(outsider.status).toBe(404);
+    const lock = await fetch(`${base}/lock`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(lock.status).toBe(201);
+  } finally {
+    await api.app.close();
+  }
+});

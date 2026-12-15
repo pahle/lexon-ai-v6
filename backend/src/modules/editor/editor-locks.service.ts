@@ -5,6 +5,7 @@ import {
   requireSession,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
+import { resolveEditorAccess, type EditorContainer } from './editor-access.js';
 import {
   IdentityError,
   type TenantRequestContext,
@@ -24,29 +25,19 @@ export class EditorLocksService {
 
   constructor(private readonly database: TenantDatabase) {}
 
-  private async access(
+  private access(
     tx: TenantSession,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
   ) {
-    const { client } = requireSession(tx);
-    const result = await client.query<{ access: string }>(
-      `SELECT ops.lexon_project_access(p.org_id,p.id,
-         NULLIF(current_setting('app.user_id',true),'')::uuid) AS access
-       FROM app.projects p JOIN app.documents d ON d.org_id=p.org_id AND d.project_id=p.id
-       WHERE p.id=$1 AND d.id=$2`,
-      [projectId, documentId],
-    );
-    const value = result.rows[0]?.access;
-    if (!value || value === 'none') throw notFound();
-    return value;
+    return resolveEditorAccess(tx, container, documentId);
   }
 
   private async appendAudit(
     tx: TenantSession,
     ctx: TenantRequestContext,
     type: LockAuditType,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
     holderUserId?: string,
   ) {
@@ -59,18 +50,27 @@ export class EditorLocksService {
       orgId: ctx.orgId,
       actorUserId: ctx.userId,
       metadata: {
-        projectId,
+        ...(container.kind === 'project'
+          ? { projectId: container.projectId }
+          : {
+              libraryScope: container.scope,
+              libraryKind: container.libraryKind,
+            }),
         documentId,
         ...(holderUserId ? { holderUserId } : {}),
       },
     });
   }
 
-  acquire(ctx: TenantRequestContext, projectId: string, documentId: string) {
+  acquire(
+    ctx: TenantRequestContext,
+    container: EditorContainer,
+    documentId: string,
+  ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.access(tx, projectId, documentId);
+        const access = await this.access(tx, container, documentId);
         if (access === 'viewer') throw forbidden();
         await requireSession(tx).client.query(
           `DELETE FROM app.document_editor_locks
@@ -90,7 +90,7 @@ export class EditorLocksService {
             tx,
             ctx,
             'document.editor.lock_acquired.v1',
-            projectId,
+            container,
             documentId,
           );
           return result.rows[0];
@@ -104,14 +104,14 @@ export class EditorLocksService {
 
   heartbeat(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
     leaseToken: string,
   ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        await this.access(tx, projectId, documentId);
+        await this.access(tx, container, documentId);
         const result = await requireSession(tx).client.query(
           `UPDATE app.document_editor_locks
            SET heartbeat_at=clock_timestamp(),expires_at=clock_timestamp()+interval '90 seconds'
@@ -128,14 +128,14 @@ export class EditorLocksService {
 
   release(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
     leaseToken: string,
   ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        await this.access(tx, projectId, documentId);
+        await this.access(tx, container, documentId);
         const result = await requireSession(tx).client.query(
           `DELETE FROM app.document_editor_locks
            WHERE org_id=$1 AND document_id=$2 AND holder_user_id=$3 AND lease_token=$4
@@ -147,7 +147,7 @@ export class EditorLocksService {
           tx,
           ctx,
           'document.editor.lock_released.v1',
-          projectId,
+          container,
           documentId,
         );
         return { ok: true };
@@ -157,13 +157,13 @@ export class EditorLocksService {
 
   forceRelease(
     ctx: TenantRequestContext,
-    projectId: string,
+    container: EditorContainer,
     documentId: string,
   ) {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.access(tx, projectId, documentId);
+        const access = await this.access(tx, container, documentId);
         if (access !== 'owner') throw forbidden();
         const result = await requireSession(tx).client.query(
           `DELETE FROM app.document_editor_locks
@@ -176,7 +176,7 @@ export class EditorLocksService {
           tx,
           ctx,
           'document.editor.lock_force_released.v1',
-          projectId,
+          container,
           documentId,
           result.rows[0].holder_user_id,
         );

@@ -47,7 +47,7 @@ export class EditorController {
   ) {
     return this.drafts.open(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(documentId),
     );
   }
@@ -75,7 +75,7 @@ export class EditorController {
     }
     return this.drafts.save(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(documentId),
       input,
       new Uint8Array(Buffer.concat(chunks)),
@@ -89,7 +89,7 @@ export class EditorController {
   ) {
     return this.drafts.discard(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(documentId),
     );
   }
@@ -102,7 +102,7 @@ export class EditorController {
     return wire(
       await this.locks.acquire(
         currentTenantContext(),
-        UuidSchema.parse(projectId),
+        { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
         UuidSchema.parse(documentId),
       ),
     );
@@ -119,7 +119,7 @@ export class EditorController {
     return wire(
       await this.locks.heartbeat(
         currentTenantContext(),
-        UuidSchema.parse(projectId),
+        { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
         UuidSchema.parse(documentId),
         input.leaseToken,
       ),
@@ -135,7 +135,7 @@ export class EditorController {
     const input = EditorLockHeartbeatInputSchema.parse(body);
     return this.locks.release(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(documentId),
       input.leaseToken,
     );
@@ -149,7 +149,7 @@ export class EditorController {
   ) {
     return this.locks.forceRelease(
       currentTenantContext(),
-      UuidSchema.parse(projectId),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
       UuidSchema.parse(documentId),
     );
   }
