@@ -22,6 +22,7 @@ import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
+import { createEditorAvailability } from '../editor/editor-availability.js';
 import {
   composeFeatureAvailability,
   createSkillsAvailability,
@@ -188,6 +189,7 @@ export function chatRunServiceProvider(
           },
         }),
         createSkillsAvailability(),
+        createEditorAvailability(),
       ]);
       return service;
     },
