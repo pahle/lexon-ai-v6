@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
@@ -18,7 +19,8 @@ import {
   EditorVersionSaveInputSchema,
   UuidSchema,
 } from '@lexon/contracts';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { pipeline } from 'node:stream/promises';
 import {
   currentTenantContext,
   IdentityError,
@@ -27,6 +29,7 @@ import type { EditorContainer } from './editor-access.js';
 import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 import { EditorVersionsService } from './editor-versions.service.js';
+import { EditorExportService } from './editor-export.service.js';
 
 const scopeSchema = z.enum(['personal', 'firm']);
 const kindSchema = z.enum(['files', 'templates']);
@@ -55,6 +58,7 @@ export class LibraryEditorController {
     private readonly locks: EditorLocksService,
     private readonly drafts: EditorDraftsService,
     private readonly versions: EditorVersionsService,
+    private readonly exports: EditorExportService,
   ) {}
 
   @Get()
@@ -178,6 +182,42 @@ export class LibraryEditorController {
       UuidSchema.parse(documentId),
     );
   }
+  @Get('export')
+  async export(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Query('format') format: string | undefined,
+    @Res() response: Response,
+  ) {
+    const parsed =
+      format === 'pdf'
+        ? 'pdf'
+        : format === 'docx' || format === undefined
+          ? 'docx'
+          : null;
+    if (!parsed) throw new IdentityError('VALIDATION_ERROR', 400);
+    const result = await this.exports.export(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+      parsed,
+    );
+    const ascii = result.fileName.replace(/[^ -~]/g, '_').replace(/"/g, '');
+    const encoded = encodeURIComponent(result.fileName).replace(/'/g, '%27');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
+    );
+    response.setHeader('Content-Security-Policy', 'sandbox');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Content-Type', result.mediaType);
+    response.status(200);
+    await pipeline(result.stream as never, response as never);
+  }
+
   @Put('versions')
   @HttpCode(201)
   async saveVersion(

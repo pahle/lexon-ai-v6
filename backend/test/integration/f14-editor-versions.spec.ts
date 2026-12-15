@@ -149,6 +149,7 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     const editorBase = `${api.origin}/api/projects/${api.projectId}/documents/${api.documentId}/editor`;
     const pools = createPlatformPools(services);
     let baseVersionId = '';
+    let pdfObjectId = '';
     try {
       const version = await pools.migrator.query(
         `SELECT id::text AS id FROM app.document_versions
@@ -183,12 +184,26 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
           { orgId: api.orgId, userId: api.owner.userId },
           async (tx) => {
             const dek = await keys.getOrCreateDek(tx, api.orgId);
-            await new EncryptedObjectStorage(storage).writeActive({
+            const encryptedObjects = new EncryptedObjectStorage(storage);
+            await encryptedObjects.writeActive({
               key: objectKey,
               orgId: api.orgId,
               objectId: baseVersionId,
               plaintextLength: bytes.byteLength,
               plaintext: bytes,
+              dekId: dek.dekId,
+              dek: dek.dek,
+            });
+            pdfObjectId = randomUUID();
+            const pdfBytes = new Uint8Array(
+              Buffer.from('%PDF-1.4\n%test\n%%EOF\n'),
+            );
+            await encryptedObjects.writeActive({
+              key: `active/${api.orgId}/${api.documentId}/${baseVersionId}/converted-pdf/${pdfObjectId}`,
+              orgId: api.orgId,
+              objectId: pdfObjectId,
+              plaintextLength: pdfBytes.byteLength,
+              plaintext: pdfBytes,
               dekId: dek.dekId,
               dek: dek.dek,
             });
@@ -199,9 +214,9 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
         await storage.close();
       }
       await pools.migrator.query(
-        `UPDATE app.document_versions SET object_key=$4,status='ready'
+        `UPDATE app.document_versions SET object_key=$4,status='ready',converted_pdf_object_id=$5
          WHERE org_id=$1 AND id=$2 AND document_id=$3`,
-        [api.orgId, baseVersionId, api.documentId, objectKey],
+        [api.orgId, baseVersionId, api.documentId, objectKey, pdfObjectId],
       );
       await pools.migrator.query(
         `UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2`,
@@ -216,6 +231,59 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       body: '{}',
     });
     expect(lock.status).toBe(201);
+
+    const exportDocx = await fetch(`${editorBase}/export?format=docx`, {
+      headers: api.headers(api.viewer.cookieHeaders),
+    });
+    expect(exportDocx.status).toBe(200);
+    expect(exportDocx.headers.get('content-type')).toBe(docxMedia);
+    expect(exportDocx.headers.get('content-security-policy')).toBe('sandbox');
+    expect(exportDocx.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(exportDocx.headers.get('content-disposition')).toContain(
+      'attachment',
+    );
+    expect(new Uint8Array(await exportDocx.arrayBuffer())).toEqual(bytes);
+    const outsiderExport = await fetch(`${editorBase}/export?format=docx`, {
+      headers: api.headers(api.outsider.cookieHeaders),
+    });
+    expect(outsiderExport.status).toBe(404);
+    const exportPdf = await fetch(`${editorBase}/export?format=pdf`, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(exportPdf.status).toBe(200);
+    expect(exportPdf.headers.get('content-type')).toBe('application/pdf');
+    const exportedPdf = new Uint8Array(await exportPdf.arrayBuffer());
+    expect(Buffer.from(exportedPdf).toString()).toBe(
+      '%PDF-1.4\n%test\n%%EOF\n',
+    );
+    const exportAuditPools = createPlatformPools(services);
+    try {
+      const exportAudit = await exportAuditPools.migrator.query(
+        `SELECT metadata->>'format' AS format,metadata::text AS metadata FROM ops.audit_events
+         WHERE org_id=$1 AND metadata->>'documentId'=$2
+           AND type='document.exported.v1' ORDER BY metadata->>'format'`,
+        [api.orgId, api.documentId],
+      );
+      expect(exportAudit.rows.map((row) => ({ format: row.format }))).toEqual([
+        { format: 'docx' },
+        { format: 'pdf' },
+      ]);
+      for (const row of exportAudit.rows) {
+        expect(row.metadata).not.toContain('Payment is due');
+        expect(row.metadata).not.toContain('contract.docx');
+      }
+      await exportAuditPools.migrator.query(
+        `UPDATE app.document_versions SET converted_pdf_object_id=NULL
+         WHERE org_id=$1 AND id=$2`,
+        [api.orgId, baseVersionId],
+      );
+    } finally {
+      await exportAuditPools.close();
+    }
+    const stalePdf = await fetch(`${editorBase}/export?format=pdf`, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(stalePdf.status).toBe(409);
 
     const docx = makeEditorFixtureDocx();
     const sha256 = createHash('sha256').update(docx).digest('hex');

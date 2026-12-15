@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { parentPort } from 'node:worker_threads';
 
 type Bytes = Uint8Array;
@@ -50,6 +51,180 @@ async function readRevisionAddresses(bytes: Bytes): Promise<RevisionAddress[]> {
     walk(part.root, partName);
   }
   return revisions;
+}
+
+async function automationState(bytes: Bytes) {
+  const { createServerAutomationHost } =
+    await import('@docx-editor.dev/core/automation');
+  const opened = createServerAutomationHost(bytes);
+  if (!opened.ok) throw new Error('editor_operation_failed');
+  const host = opened.host as any;
+  const read = () => {
+    const document = host.execute({ operations: [{ op: 'getDocument' }] })
+      .results[0].value.handle;
+    const body = host.execute({ operations: [{ op: 'getBody', document }] })
+      .results[0].value.handle;
+    const revisions = host.execute({
+      operations: [{ op: 'getRevisions', body }],
+    }).results[0].value.handles;
+    const reads = host.execute({
+      operations: revisions.flatMap((revision: unknown) => [
+        { op: 'getRevisionType', revision },
+        { op: 'getRevisionAuthor', revision },
+        { op: 'getRevisionDate', revision },
+        { op: 'getRevisionRange', revision },
+      ]),
+    });
+    if (!reads.ok) throw new Error('editor_operation_failed');
+    const entries = revisions.map((revision: unknown, index: number) => {
+      const base = index * 4;
+      const span = reads.results[base + 3].value.span;
+      const paragraphIds = host.execute({
+        operations: [
+          { op: 'getParagraphId', paragraph: span.start.paragraph },
+          { op: 'getParagraphId', paragraph: span.end.paragraph },
+        ],
+      });
+      if (!paragraphIds.ok) throw new Error('editor_operation_failed');
+      return {
+        handle: revision,
+        kind: String(reads.results[base].value.text).toLowerCase(),
+        author: reads.results[base + 1].value.text,
+        date: reads.results[base + 2].value.text,
+        startParagraphId: paragraphIds.results[0].value.text,
+        startOffset: span.start.offset,
+        endParagraphId: paragraphIds.results[1].value.text,
+        endOffset: span.end.offset,
+      };
+    });
+    return { body, revisions, entries };
+  };
+  return { host, read };
+}
+
+async function structuralEntries(bytes: Bytes) {
+  const addresses = await readRevisionAddresses(bytes);
+  const { host, read } = await automationState(bytes);
+  try {
+    const state = read();
+    if (state.entries.length !== addresses.length)
+      throw new Error('editor_operation_failed');
+    return state.entries.map((entry: any, index: number) => {
+      const address = addresses[index]!;
+      if (
+        address.kind !== entry.kind ||
+        address.author !== entry.author ||
+        address.date !== entry.date
+      )
+        throw new Error('editor_operation_failed');
+      return {
+        ...entry,
+        id: address.id,
+        partName: address.partName,
+      };
+    });
+  } finally {
+    host.dispose?.();
+  }
+}
+
+function deterministicUuid(value: string) {
+  const hex = createHash('sha256').update(value).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function listChanges(job: any) {
+  const entries = await structuralEntries(new Uint8Array(job.bytes));
+  const byPart = new Map<string, any[]>();
+  for (const entry of entries) {
+    const list = byPart.get(entry.partName) ?? [];
+    list.push({
+      kind: entry.kind,
+      id: entry.id,
+      author: entry.author,
+      date: entry.date,
+      startParagraphId: entry.startParagraphId,
+      startOffset: entry.startOffset,
+      endParagraphId: entry.endParagraphId,
+      endOffset: entry.endOffset,
+    });
+    byPart.set(entry.partName, list);
+  }
+  return [...byPart].map(([partName, revisions]) => {
+    const revisionAnchor = { v: 1, partName, revisions };
+    return {
+      changeId: deterministicUuid(JSON.stringify(revisionAnchor)),
+      status: 'pending',
+      revisionAnchor,
+    };
+  });
+}
+
+function sameRevision(left: any, right: any) {
+  return (
+    left.partName === right.partName &&
+    left.kind === right.kind &&
+    left.id === right.id &&
+    left.author === right.author &&
+    left.date === right.date &&
+    left.startParagraphId === right.startParagraphId &&
+    left.startOffset === right.startOffset &&
+    left.endParagraphId === right.endParagraphId &&
+    left.endOffset === right.endOffset
+  );
+}
+
+async function resolveChanges(job: any) {
+  const bytes = new Uint8Array(job.bytes);
+  const { host, read } = await automationState(bytes);
+  try {
+    const addresses = await readRevisionAddresses(bytes);
+    const state = read();
+    if (state.entries.length !== addresses.length)
+      throw new Error('editor_operation_failed');
+    const entries = state.entries.map((entry: any, index: number) => ({
+      ...entry,
+      id: addresses[index]!.id,
+      partName: addresses[index]!.partName,
+    }));
+    const used = new Set<number>();
+    const handles: unknown[] = [];
+    for (const wanted of job.revisionAnchor.revisions) {
+      const matches = entries
+        .map((entry: any, index: number) => ({ entry, index }))
+        .filter(
+          ({ entry, index }: { entry: any; index: number }) =>
+            !used.has(index) &&
+            sameRevision(
+              { ...wanted, partName: job.revisionAnchor.partName },
+              entry,
+            ),
+        );
+      if (matches.length !== 1) throw new Error('editor_operation_failed');
+      used.add(matches[0]!.index);
+      handles.push(matches[0]!.entry.handle);
+    }
+    const decision = host.execute({
+      operations: [
+        {
+          op: 'resolveRevisionBatch',
+          body: state.body,
+          action: job.action,
+          revisions: handles,
+        },
+      ],
+    });
+    if (!decision.ok || decision.results[0].status !== 'ok')
+      throw new Error('editor_operation_failed');
+    const result = decision.results[0].value.result;
+    if (!result || result.skipped.length !== 0)
+      throw new Error('editor_operation_failed');
+    const saved = host.save();
+    if (!saved.ok) throw new Error('editor_operation_failed');
+    return { bytes: saved.bytes };
+  } finally {
+    host.dispose?.();
+  }
 }
 
 async function applySuggestions(job: any) {
@@ -146,6 +321,8 @@ async function applySuggestions(job: any) {
 
 async function execute(job: any): Promise<unknown> {
   if (job.operation === 'applySuggestions') return applySuggestions(job);
+  if (job.operation === 'listChanges') return listChanges(job);
+  if (job.operation === 'resolveChanges') return resolveChanges(job);
   if (job.operation === 'save') {
     const { DocxEditor } = await import('@docx-editor.dev/editor-api');
     const runtime = await DocxEditor.createServer(new Uint8Array(job.bytes), {

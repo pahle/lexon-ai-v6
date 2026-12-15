@@ -713,6 +713,20 @@ const documentEditorLockForceReleased = editorLockAudit(
   'document.editor.lock_force_released.v1',
   true,
 );
+const documentExported = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.exported.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.intersection(
+    editorContainerMetadata,
+    z.strictObject({
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+      format: z.enum(['docx', 'pdf']),
+    }),
+  ),
+});
 const documentViewed = z.strictObject({
   ...documentBase,
   type: z.literal('document.viewed.v1'),
@@ -1532,6 +1546,7 @@ export const AuditEventSchema = z.union([
   documentVersionRestored,
   documentVersionRenamed,
   documentVersionDeleted,
+  documentExported,
   documentViewed,
   documentDeleted,
   folderDeleted,

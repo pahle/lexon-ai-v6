@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   EditorDraftSaveInputSchema,
@@ -21,9 +22,11 @@ import {
   currentTenantContext,
   IdentityError,
 } from '../identity-access/index.js';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { pipeline } from 'node:stream/promises';
 import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorVersionsService } from './editor-versions.service.js';
+import { EditorExportService } from './editor-export.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 
 function wire(row: any) {
@@ -42,6 +45,7 @@ export class EditorController {
     private readonly locks: EditorLocksService,
     private readonly drafts: EditorDraftsService,
     private readonly versions: EditorVersionsService,
+    private readonly exports: EditorExportService,
   ) {}
 
   @Get()
@@ -157,6 +161,41 @@ export class EditorController {
       UuidSchema.parse(documentId),
     );
   }
+  @Get('export')
+  async export(
+    @Param('projectId') projectId: string,
+    @Param('documentId') documentId: string,
+    @Query('format') format: string | undefined,
+    @Res() response: Response,
+  ) {
+    const parsed =
+      format === 'pdf'
+        ? 'pdf'
+        : format === 'docx' || format === undefined
+          ? 'docx'
+          : null;
+    if (!parsed) throw new IdentityError('VALIDATION_ERROR', 400);
+    const result = await this.exports.export(
+      currentTenantContext(),
+      { kind: 'project' as const, projectId: UuidSchema.parse(projectId) },
+      UuidSchema.parse(documentId),
+      parsed,
+    );
+    const ascii = result.fileName.replace(/[^ -~]/g, '_').replace(/"/g, '');
+    const encoded = encodeURIComponent(result.fileName).replace(/'/g, '%27');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
+    );
+    response.setHeader('Content-Security-Policy', 'sandbox');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Content-Type', result.mediaType);
+    response.status(200);
+    await pipeline(result.stream as never, response as never);
+  }
+
   @Put('versions')
   @HttpCode(201)
   async saveVersion(

@@ -60,12 +60,26 @@ export class EigenpalEditorPort implements EditorPort {
     });
   }
 
-  async listChanges(): Promise<readonly never[]> {
-    return [];
+  listChanges(input: { bytes: EditorBytes }) {
+    return this.pool.run<
+      readonly import('@lexon/contracts').EditorTrackedChange[]
+    >({
+      operation: 'listChanges',
+      bytes: input.bytes,
+    });
   }
 
-  async resolveChanges(input: { bytes: EditorBytes }) {
-    return { bytes: input.bytes };
+  resolveChanges(input: {
+    bytes: EditorBytes;
+    revisionAnchor: EditorRevisionAnchor;
+    action: 'accept' | 'reject';
+  }) {
+    return this.pool.run<{ bytes: EditorBytes }>({
+      operation: 'resolveChanges',
+      bytes: input.bytes,
+      revisionAnchor: input.revisionAnchor,
+      action: input.action,
+    });
   }
 
   async export(input: { bytes: EditorBytes; format: EditorExportFormat }) {
