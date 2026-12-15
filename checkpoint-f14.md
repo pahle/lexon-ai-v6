@@ -88,3 +88,34 @@ Task 10 is ready to commit. Green evidence: deterministic edit suite 7/7 score 1
 
 Task 10 is committed: implementation `d2d33d30`, ledger completion `e54343dd`; working tree was clean after both commits. Current next task is reviewer-pulled F18 lifecycle deletion convergence before STOP (c). TDD skill reloaded. Initial exploration only, no production/test changes yet: `LifecycleDeletionService` currently admits document deletion through `app.lifecycle_deletion_work` and `ops.document_mark_deleted`; `DocumentsService.delete` separately uses `admitLifecycleDeletion` plus `composeDelete` and enqueues `document.cleanup.v1`. Existing lifecycle resource/basis types include document/project/account/organization lanes, but F14 tables are not yet explicitly converged. Next exact step: inspect `backend/src/modules/lifecycle/*`, document cleanup worker, migrations defining `document_mark_deleted`/cleanup/zero-orphan behavior, and existing F18 tests; then write RED `backend/test/integration/f14-editor-lifecycle.spec.ts` proving document deletion removes/converges `document_working_drafts` rows+objects, `document_editor_locks`, `document_edits`, version lineage/objects, derived rows/objects, ledger completeness, legal-hold skips, and idempotent replay before changing production code.
 
+## 2026-12-15 lifecycle convergence implementation checkpoint
+
+F18 lifecycle convergence is mid-implementation, not complete.
+
+Completed since the prior checkpoint:
+
+- Wrote RED-first `backend/test/integration/f14-editor-lifecycle.spec.ts` with standalone, project-cascade, and legal-hold coverage.
+- Valid RED was observed before production changes: standalone/project failed because `app.document_deletion_work.object_keys` omitted editor quarantine/draft keys; legal hold already passed.
+- Added migration `0170_document_editor_lifecycle_convergence.sql` and journal entry.
+- Migration centralizes editor object capture in `ops.document_deletion_object_keys`, including `document_working_drafts.object_key` and `document_versions.editor_quarantine_object_key`.
+- Migration rewrites cleanup finish, reconcile tombstone deletion, organization cleanup, and project cascade work capture so F14 draft/lock/edit rows are deleted before version rows and cascade work uses the central key helper.
+- Because prior migrations revoke function replacement rights, 0170 follows the established rename-and-create migration pattern (`*_pre_0170`) rather than `CREATE OR REPLACE`; explicit revokes/grants were appended.
+- Improved migration/test-infrastructure error chaining in `backend/src/infrastructure/db/migrate.ts` and `test-infrastructure.ts` so the underlying SQL cause is visible.
+- Fresh infrastructure migration now succeeds (`prepareEvaluationInfrastructure` returned ok).
+
+Immediate next step:
+
+1. Read `/tmp/f14-lifecycle-green3.log` / the running shell result for focused lifecycle tests.
+2. Fix the next failing assertion or SQL/runtime error; do not assume green.
+3. Then add organization/account deletion coverage to the same spec if absent, run focused plus broader regression/lint/typecheck/format, ledger and commit.
+
+No product frontend UI has started.
+Focused lifecycle result: `backend/test/integration/f14-editor-lifecycle.spec.ts` is green, 3/3 tests passed in 28.75s after migration 0170. Organization/account lifecycle tests and full regression remain.
+
+## 2026-12-15 lifecycle convergence complete checkpoint
+
+Reviewer-pulled F18/F14 backend lifecycle convergence is implemented and committed as `fbe9f675` (`feat(f14): complete editor lifecycle convergence`). Migration `0170_document_editor_lifecycle_convergence.sql` centralizes editor draft/version/quarantine object capture, converges draft/lock/edit rows before version rows in standalone, reconcile, project-cascade, organization, account, and retention lanes, and completes lifecycle work only after successful object deletion plus hard row convergence. Test-only rewind now unwinds 0170 newest-first.
+
+Fresh verification evidence: lifecycle spec 6/6 PASS; document-deletion migration rewind 4/4 PASS; impacted document/F18 lanes 6 files/23 tests PASS; backend typecheck PASS; root lint PASS 107/107; format PASS; diff check PASS; full backend lane PASS 372 files passed/2 skipped, 2478 tests passed/2 skipped, zero failures in 635.35s. Generated benchmark side-effect jsonl files were removed and are not committed.
+
+Next action: prepare Task 12 prototype r30 for STOP (b) without starting product frontend UI, while continuing any remaining STOP (c) backend/evals evidence needed before requesting adjudication. STOPs (b)-(e) remain unapproved.
