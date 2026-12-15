@@ -38,6 +38,11 @@ test('S1 report and machine-readable evidence are committed', () => {
   assert.match(report, /PASS for the STOP \(a\) development spike/u);
   assert.match(report, /dedicated bounded Node worker-thread pool/u);
   assert.match(report, /EigenPal Pro Evaluation License/u);
+  assert.match(report, /Existing Lexon preset templates/u);
+  assert.match(report, /Browser review identity/u);
+  assert.match(report, /Headless review decisions/u);
+  assert.match(report, /resolveRevisionBatch/u);
+  assert.match(report, /keys to the open document/u);
   const node = json('docs/references/F14-s1-spike/node-results.json');
   assert.equal(node.packageVersion, '2.43.0');
   assert.equal(node.attributionAuthor, 'Lexon AI (on behalf of Spike User)');
