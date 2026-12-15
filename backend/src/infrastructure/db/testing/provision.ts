@@ -1584,6 +1584,267 @@ export async function revertSubagentRunHierarchy0140ForUpgradeTest(
   }
 }
 
+export async function revertAccountDeletionSkills0132ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    // CREATE OR REPLACE restores the pre-F21 sweep: the exact 0119 body
+    // without the five skill DELETE statements.
+    await client.query(`
+CREATE OR REPLACE FUNCTION ops.account_deletion_begin(
+  p_user uuid,p_now timestamptz,p_queue_prefix text
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,auth,ops,pg_temp AS $$
+DECLARE
+  personal_org uuid;
+  user_email text;
+  chat app.chats%ROWTYPE;
+BEGIN
+  IF NULLIF(current_setting('app.user_id',true),'') IS NOT NULL THEN
+    RAISE EXCEPTION 'account deletion requires service lane' USING ERRCODE='42501';
+  END IF;
+  SELECT email INTO user_email FROM auth."user" WHERE id=p_user FOR UPDATE;
+  IF user_email IS NULL THEN RAISE EXCEPTION 'account missing' USING ERRCODE='22023'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM auth.member m
+    JOIN auth.organization o ON o.id=m.organization_id
+    WHERE m.user_id=p_user AND m.role='owner' AND o.kind='team' AND o.state='active'
+      AND NOT EXISTS (SELECT 1 FROM auth.member other WHERE other.organization_id=m.organization_id
+        AND other.role='owner' AND other.user_id<>p_user)
+  ) THEN
+    RAISE EXCEPTION 'sole team owner' USING ERRCODE='SLO01';
+  END IF;
+  SELECT id INTO personal_org FROM auth.organization WHERE personal_owner_id=p_user AND kind='personal';
+  IF personal_org IS NULL THEN RAISE EXCEPTION 'personal organization missing' USING ERRCODE='22023'; END IF;
+  PERFORM ops.organization_deletion_initialize(personal_org,p_user,p_now,p_queue_prefix);
+  FOR chat IN SELECT * FROM app.chats
+    WHERE owner_user_id=p_user AND project_id IS NULL AND org_id<>personal_org
+      AND deleted_at IS NULL ORDER BY id FOR UPDATE
+  LOOP
+    PERFORM ops.lifecycle_chat_delete_service(chat.org_id,chat.id,p_user,p_now,p_queue_prefix,'account_delete');
+  END LOOP;
+  DELETE FROM app.memory_items WHERE scope='user' AND user_id=p_user;
+  DELETE FROM app.memory_settings WHERE scope='user' AND user_id=p_user;
+  DELETE FROM app.quick_actions WHERE user_id=p_user;
+  DELETE FROM app.workflow_shares WHERE user_id=p_user;
+  DELETE FROM app.workflow_shares ws USING app.workflows w
+   WHERE ws.org_id=w.org_id AND ws.workflow_id=w.id
+     AND w.scope='personal' AND w.created_by=p_user;
+  DELETE FROM app.workflows WHERE scope='personal' AND created_by=p_user;
+END $$;
+REVOKE ALL ON FUNCTION ops.account_deletion_begin(uuid,timestamptz,text) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.account_deletion_begin(uuid,timestamptz,text) TO lexon_app;
+    `);
+    await removeMigrationRow(client, '0132_account_deletion_skills');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillDeletionLane0131ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0132 is newer — the account-deletion sweep unwinds first so replay
+  // re-applies it after the lane vocabulary in journal order.
+  await revertAccountDeletionSkills0132ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    // The lane vocabulary reverts to the pre-skill lists in lockstep with
+    // the migration's three extension points.
+    await client.query(
+      `ALTER TABLE ops.deletion_ledger DROP CONSTRAINT deletion_ledger_resource_type_check`,
+    );
+    await client.query(
+      `ALTER TABLE ops.deletion_ledger
+         ADD CONSTRAINT deletion_ledger_resource_type_check CHECK (resource_type IN ('document','chat','workflow','project','account','organization','ai_run_artifacts'))`,
+    );
+    await client.query(
+      `ALTER TABLE ops.deletion_ledger DROP CONSTRAINT deletion_ledger_cause_check`,
+    );
+    await client.query(
+      `ALTER TABLE ops.deletion_ledger
+         ADD CONSTRAINT deletion_ledger_cause_check CHECK (cause IN ('document_delete','project_cascade','chat_delete','workflow_delete','project_delete','account_delete','organization_delete','retention_sweep','ai_results_retention'))`,
+    );
+    await client.query(
+      `ALTER TABLE app.lifecycle_deletion_work DROP CONSTRAINT IF EXISTS lifecycle_deletion_work_resource_type_check`,
+    );
+    await client.query(
+      `ALTER TABLE app.lifecycle_deletion_work
+         ADD CONSTRAINT lifecycle_deletion_work_resource_type_check CHECK (resource_type IN ('document','chat','workflow','project','account','organization','ai_run_artifacts'))`,
+    );
+    await client.query(
+      `ALTER TABLE app.lifecycle_deletion_work DROP CONSTRAINT IF EXISTS lifecycle_deletion_work_basis_check`,
+    );
+    await client.query(
+      `ALTER TABLE app.lifecycle_deletion_work
+         ADD CONSTRAINT lifecycle_deletion_work_basis_check CHECK (basis IN ('document_delete','project_cascade','chat_delete','workflow_delete','project_delete','account_delete','organization_delete','retention_sweep','ai_results_retention'))`,
+    );
+    await client.query(
+      `CREATE OR REPLACE FUNCTION ops.lifecycle_ledger_append_v2(p_org uuid,p_actor uuid,p_resource_type text,p_resource_id uuid,p_basis text,p_object_keys jsonb,p_stream_keys jsonb,p_cache_keys jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ops,pg_temp AS $func$
+DECLARE ledger_id uuid := gen_random_uuid();
+BEGIN
+  IF p_org IS NULL OR p_resource_id IS NULL
+    OR p_resource_type NOT IN ('chat','workflow','project','account','organization','ai_run_artifacts','document')
+    OR p_basis NOT IN ('document_delete','project_cascade','chat_delete','workflow_delete','project_delete','account_delete','organization_delete','retention_sweep','ai_results_retention') THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO ops.deletion_ledger
+    (org_id,id,schema_version,resource_type,resource_id,document_version_ids,object_keys,stream_keys,cache_keys,actor_user_id,cause)
+    VALUES (p_org,ledger_id,2,p_resource_type,p_resource_id,'[]'::jsonb,coalesce(p_object_keys,'[]'::jsonb),coalesce(p_stream_keys,'[]'::jsonb),coalesce(p_cache_keys,'[]'::jsonb),p_actor,p_basis);
+  RETURN ledger_id;
+END $func$`,
+    );
+    await removeMigrationRow(client, '0131_skill_deletion_lane');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertMessageSkillActivity0130ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0131 is newer — the deletion-lane vocabulary unwinds first so replay
+  // re-applies it after the activity table in journal order.
+  await revertSkillDeletionLane0131ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.message_skill_activity');
+    await removeMigrationRow(client, '0130_message_skill_activity');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillAudit0129ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0130 is newer — the skill activity receipts unwind first so replay
+  // re-applies the audit admission and the activity table in journal order.
+  await revertMessageSkillActivity0130ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0129(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0129_skill_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertMatterPinnedSkills0128ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // 0129 is newer — the audit-vocabulary admission unwinds first so the
+  // validator chain is whole when the pinned-skills table drops.
+  await revertSkillAudit0129ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.matter_pinned_skills');
+    await removeMigrationRow(client, '0128_matter_pinned_skills');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillUserPreferences0127ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertMatterPinnedSkills0128ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_user_preferences');
+    await removeMigrationRow(client, '0127_skill_user_preferences');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkillReferences0126ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertSkillUserPreferences0127ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_references');
+    await removeMigrationRow(client, '0126_skill_references');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSkills0125ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  // F21 rewind chain head: the linked list is newest-first, so the skill
+  // tables unwind before any migration they could FK-reference (projects,
+  // users) is rewound deeper in the chain. Tables die before the access
+  // definer because their policies reference it (0088 precedent).
+  await revertSkillReferences0126ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query('DROP TABLE IF EXISTS app.skill_shares');
+    await client.query('DROP TABLE IF EXISTS app.skills');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_skill_access(uuid,uuid,uuid)',
+    );
+    await removeMigrationRow(client, '0125_skills');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -1591,6 +1852,9 @@ export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   // F21. Rewind it first so every older migration probe converges to its own
   // pre-image and forward replay re-applies the complete merged chain.
   await revertSubagentRunHierarchy0140ForUpgradeTest(migratorUrl);
+  // 0125 is newer — the skills schema unwinds first so replay re-applies
+  // the export-object cleanup and the skills tables in journal order.
+  await revertSkills0125ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

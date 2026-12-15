@@ -1304,6 +1304,9 @@ test('an SSE lease keeps renewing while real session revalidation is pending', a
     if (!response.body) throw new Error('Run event stream body unavailable');
     reader = response.body.getReader();
     await readUntilReader(reader, 'snapshot-end', false);
+    // The establish-time access fence is intentionally per socket and is not
+    // part of the periodic revalidation cadence measured below.
+    ownershipChecks = 0;
 
     const database = app.get(TenantDatabase);
     const withTenantPort = database as unknown as {
@@ -1877,6 +1880,10 @@ test('same-session snapshot-only subscribers share the bounded authorized PG rel
     AiRunRepository.prototype,
     'authorizedChatSnapshot',
   );
+  const accessCheck = vi.spyOn(
+    AiRunRepository.prototype,
+    'existsForAccessibleChat',
+  );
   try {
     await app.listen(0, '127.0.0.1');
     const origin = await app.getUrl();
@@ -1909,9 +1916,12 @@ test('same-session snapshot-only subscribers share the bounded authorized PG rel
     };
     await open();
     await open();
-    // Each connection reads once for its initial authorization and once after
-    // the deletion revocation subscription is active.
-    expect(snapshotRead).toHaveBeenCalledTimes(4);
+    // The expensive snapshot assembly is shared across same-session sockets;
+    // each socket still performs its own fresh inexpensive post-subscription
+    // access fence. Under a slow runner the one-second snapshot cache may
+    // legitimately roll over once, so the bound is two rather than one here.
+    expect(snapshotRead.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(accessCheck.mock.calls.length).toBeGreaterThanOrEqual(2);
     snapshotRead.mockClear();
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(snapshotRead).toHaveBeenCalledTimes(1);
@@ -1919,6 +1929,7 @@ test('same-session snapshot-only subscribers share the bounded authorized PG rel
     for (const controller of controllers) controller.abort();
     for (const reader of readers) await reader.cancel().catch(() => {});
     snapshotRead.mockRestore();
+    accessCheck.mockRestore();
     await app.close();
   }
 });

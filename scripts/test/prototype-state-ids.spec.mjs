@@ -45,7 +45,7 @@ function prototypeReadmeIds() {
   return section[1]
     .split('\n')
     .filter((line) =>
-      /^\| (Auth|Status|Shell|Chat|Chats|Matters|Settings|Platform|Indicator) /.test(
+      /^\| (Auth|Status|Shell|Chat|Chats|Matters|Settings|Platform|Indicator|Skills) /.test(
         line,
       ),
     )
@@ -98,5 +98,54 @@ test('planned index views count as indexed and name prototype states', () => {
     notInPrototype,
     [],
     'planned views must be prototype states',
+  );
+});
+
+test('revision 28 draws the F21 skills states, all pending capture adjudication', () => {
+  const ids = [
+    'skills-catalog-populated',
+    'skills-catalog-empty',
+    'skill-detail-readonly',
+    'skill-detail-editor',
+    'skill-new',
+    'skill-share-dialog',
+    'matter-pinned-skills',
+    'chat-skill-picker',
+    'chat-composer-skill-chips',
+    'chat-skill-activity',
+    'chat-skill-reference-expanded',
+  ];
+  const source = new Set(prototypeSourceIds());
+  assert.deepEqual(
+    ids.filter((id) => !source.has(id)),
+    [],
+    'prototype revision 28 must draw every F21 skills state',
+  );
+  const index = JSON.parse(
+    readFileSync(
+      resolve(root, 'docs/references/F4.1-visual/index.json'),
+      'utf8',
+    ),
+  );
+  const expectedPending = ids.flatMap((id) =>
+    ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
+      (variant) => `${id}-${variant}`,
+    ),
+  );
+  assert.deepEqual(
+    expectedPending.filter((id) => (index.pending ?? []).includes(id)),
+    [],
+    'no r28 state remains pending after the STOP(d) adjudication promotion',
+  );
+  const approval = JSON.parse(
+    readFileSync(
+      resolve(root, 'docs/references/F4.1-visual/approval.json'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(
+    expectedPending.filter((id) => !(approval.images ?? {})[id]),
+    [],
+    'every r28 state completes the lifecycle as a governed approved baseline',
   );
 });

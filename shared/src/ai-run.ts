@@ -161,6 +161,31 @@ export const WebSearchActivityDataSchema = z.strictObject({
 });
 export type WebSearchActivityData = z.infer<typeof WebSearchActivityDataSchema>;
 
+// F21 S5: skill tool activity wire shapes. Skill names and reference paths
+// are what the model already sees in the tool call — never body content, and
+// never observability-bound beyond the owning client's stream.
+export const SkillLoadActivityDataSchema = z.strictObject({
+  operationId: z.uuid(),
+  v: z.literal(1),
+  skillName: z.string().min(1).max(64),
+  scope: z.enum(['built_in', 'organization', 'personal']).nullable(),
+  errorKind: z.string().max(80).nullable(),
+  state: z.enum(['started', 'done', 'error']),
+});
+export type SkillLoadActivityData = z.infer<typeof SkillLoadActivityDataSchema>;
+
+export const SkillReferenceActivityDataSchema = z.strictObject({
+  operationId: z.uuid(),
+  v: z.literal(1),
+  skillName: z.string().min(1).max(64),
+  path: z.string().min(1).max(200),
+  errorKind: z.string().max(80).nullable(),
+  state: z.enum(['started', 'done', 'error']),
+});
+export type SkillReferenceActivityData = z.infer<
+  typeof SkillReferenceActivityDataSchema
+>;
+
 export const WebReadActivityDataSchema = z.strictObject({
   operationId: z.uuid(),
   v: z.literal(1),
@@ -424,6 +449,18 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-web-read'),
     id: sdkPartId,
     data: WebReadActivityDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-skill-load'),
+    id: sdkPartId,
+    data: SkillLoadActivityDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-skill-reference'),
+    id: sdkPartId,
+    data: SkillReferenceActivityDataSchema,
   }),
   z.strictObject({
     ...eventBase,

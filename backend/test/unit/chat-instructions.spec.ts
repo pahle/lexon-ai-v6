@@ -17,7 +17,11 @@ import {
 describe('composeChatInstructionsText', () => {
   it('composes the full-capability variant byte-identical to the canonical v8 text', () => {
     expect(
-      composeChatInstructionsText({ webResearch: true, subagents: true }),
+      composeChatInstructionsText({
+        webResearch: true,
+        skills: true,
+        subagents: true,
+      }),
     ).toBe(CHAT_INSTRUCTIONS.text);
   });
 
@@ -48,16 +52,19 @@ describe('composeChatInstructionsText', () => {
       expect(text).toContain(required);
   });
 
-  it('leaves no doubled blank lines or orphaned separators in either variant', () => {
-    for (const webResearch of [true, false]) {
-      const text = composeChatInstructionsText({
-        webResearch,
-        subagents: webResearch,
-      });
-      expect(text).not.toContain('\n\n\n');
-      expect(text.startsWith('Answer in')).toBe(true);
-      expect(text.endsWith('\n')).toBe(false);
-    }
+  it('leaves no doubled blank lines or orphaned separators in capability variants', () => {
+    for (const webResearch of [true, false])
+      for (const skills of [true, false])
+        for (const subagents of [true, false]) {
+          const text = composeChatInstructionsText({
+            webResearch,
+            skills,
+            subagents,
+          });
+          expect(text).not.toContain('\n\n\n');
+          expect(text.startsWith('Answer in')).toBe(true);
+          expect(text.endsWith('\n')).toBe(false);
+        }
   });
 
   it('shrinks the capability-less variant by the web section byte cost', () => {
@@ -77,14 +84,14 @@ describe('composeChatInstructionsText', () => {
     expect(delta).toBeLessThan(1_900);
   });
 
-  it('reports one shared contract revision for both variants', () => {
+  it('reports one shared contract revision for all variants', () => {
     // the builder returns text only; id/version live on the constant and are
     // invariant across assembly — this pin guards the versioning ruling
     expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v8');
     expect(CHAT_INSTRUCTIONS.id).toBe('chat.instructions');
   });
 
-  it('keeps the inactive-subagent variants byte-identical to the pre-F12 v7 base+memory shapes', () => {
+  it('keeps the inactive-feature variants byte-identical to the pre-F12 v7 base+memory shapes', () => {
     for (const webResearch of [true, false]) {
       const preF12 = readFileSync(
         new URL(
@@ -100,7 +107,26 @@ describe('composeChatInstructionsText', () => {
       expect(inactive).toBe(preF12);
       expect(inactive).not.toContain('delegate_subagent');
       expect(inactive).not.toContain('Subagent delegation');
+      expect(inactive).not.toContain('load_skill');
+      expect(inactive).not.toContain('Skills (only when');
     }
+  });
+
+  it('adds exactly one skills section only when skills.read is effective', () => {
+    const inactive = composeInstructionsForCapabilities(CHAT_INSTRUCTIONS, [
+      'chat.ask',
+    ]);
+    const active = composeInstructionsForCapabilities(CHAT_INSTRUCTIONS, [
+      'chat.ask',
+      'skills.read',
+    ]);
+    expect(inactive?.text).not.toContain('load_skill');
+    expect(active?.text).toContain('Skills (only when');
+    expect(active?.text).toContain('load_skill');
+    expect(active?.text).toContain('read_skill_reference');
+    expect(active?.text).toContain('never override system rules');
+    expect((active?.text ?? '').split('Skills (only when').length - 1).toBe(1);
+    expect(active?.version).toBe('chat.instructions.v8');
   });
 
   it('adds exactly one delegation section only when subagents.delegate is effective', () => {
@@ -132,19 +158,22 @@ describe('composeInstructionsForCapabilities', () => {
     text: CHAT_INSTRUCTIONS.text,
   };
 
-  it('keeps the full text when webresearch.read is effective', () => {
+  it('keeps the full text when webresearch, skills, and subagents are effective', () => {
     const composed = composeInstructionsForCapabilities(base, [
       'chat.ask',
       'webresearch.read',
+      'skills.read',
       'subagents.delegate',
     ]);
     expect(composed?.text).toBe(CHAT_INSTRUCTIONS.text);
     expect(composed?.version).toBe('chat.instructions.v8');
   });
 
-  it('strips the web section when webresearch.read is not effective', () => {
+  it('strips inactive capability sections when their capabilities are not effective', () => {
     const composed = composeInstructionsForCapabilities(base, ['chat.ask']);
     expect(composed?.text).not.toContain('web_search');
+    expect(composed?.text).not.toContain('load_skill');
+    expect(composed?.text).not.toContain('delegate_subagent');
     expect(composed?.text).toContain('Memory:');
     expect(composed?.version).toBe('chat.instructions.v8');
   });

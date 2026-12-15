@@ -32,6 +32,10 @@ it('keeps production engine registries limited to approved product profiles', ()
     'web_search',
     'read_webpage',
     'delegate_subagent',
+    // F21: skills tools register identically — effective-capability gating
+    // in the run snapshot decides whether the model surface exposes them.
+    'load_skill',
+    'read_skill_reference',
   ]);
 });
 

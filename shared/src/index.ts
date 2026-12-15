@@ -24,3 +24,5 @@ export * from './workflows.js';
 export * from './builtin-workflows.js';
 export * from './usage-audit.js';
 export * from './lifecycle.js';
+export * from './skills.js';
+export * from './builtin-skills/index.js';

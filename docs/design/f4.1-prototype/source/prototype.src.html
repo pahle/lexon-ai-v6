@@ -699,6 +699,33 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .tbl.wf .c2,.app.mobile .tbl.wf .c3,.app.mobile .tbl.wf .c4{display:none}
 .app.mobile .tbl.wf .th{display:none}
 
+/* ===== Revision 28 (F21): skills ===== */
+[data-sk-tab][aria-selected=true]{background:var(--tint);border-color:var(--redtext);color:var(--redtext)}
+.tbl.sk .tr{display:grid;grid-template-columns:minmax(0,1fr) 110px 96px 112px 88px 40px;gap:12px;align-items:center}
+.tbl.sk .c1{display:flex;flex-direction:column;min-width:0}
+.tbl.sk .c1 small{color:var(--mfg);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl.sk .c3,.tbl.sk .c4{font-size:12.5px;color:var(--mfg)}
+[data-sk-scope]{text-transform:none}
+[data-sk-scope=built_in]{background:var(--tint);color:var(--redtext)}
+.skmenu{padding:4px;max-height:300px;overflow:auto}
+.skmenu .skmi{display:flex;align-items:center;gap:8px;text-align:left}
+.skmenu .skmi.on{background:var(--hover);box-shadow:inset 0 0 0 1px var(--border)}
+.skmenu .skt{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skmenu .sks{display:block;font-size:11px;color:var(--mfg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sktag{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--tint);font-size:12.5px;max-width:100%}
+.sktag .sktt{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sktag .ib{width:18px;height:18px}
+.skpinned{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+[data-sk-pins] .badge{white-space:nowrap}
+.skpinned:last-child{border-bottom:0}
+.skpinned .two{flex:1;min-width:0}
+.skref{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.skref:last-child{border-bottom:0}
+.skref code{font-family:var(--mono);font-size:12px;color:var(--mfg)}
+.app.mobile .tbl.sk .tr{grid-template-columns:minmax(0,1fr) 40px}
+.app.mobile .tbl.sk .c2,.app.mobile .tbl.sk .c3,.app.mobile .tbl.sk .c4,.app.mobile .tbl.sk .c5{display:none}
+.app.mobile .tbl.sk .th{display:none}
+
 /* ===== Revision 22 (F8): retrieval & citations — citation pills, popovers, search activity, viewer jump, composer document ===== */
 :root{--warn:#8A5300;--success:#2F6B3A}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--warn:#E0A83A;--success:#7CC08A}}
@@ -840,7 +867,7 @@ function sidebar(S,c){
   <div style="position:relative"><button class="nb big">${S==='personal'?`<span class="ini" style="background:var(--bg);box-shadow:0 0 0 1px var(--border)"><img src="${MONO}" alt="" style="width:20px;height:20px"></span><span class="two"><span class="a">Personal</span><span class="b">Your private workspace</span></span>`:c.org?`<span class="ini">${c.org.ini}</span><span class="two"><span class="a">${c.org.name}</span><span class="b">${c.org.sub}</span></span>`:`<span class="ini">HN</span><span class="two"><span class="a">Hukum Nusantara</span><span class="b">3 members</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${orgMenu}</div>
   <div style="height:8px"></div>
   <button class="nb ${!c.page&&!c.home?'':''}">${sv('chats')}<span class="t" style="font-weight:500">Assistant</span>${sv('down2',16,'style="color:var(--mfg)"')}</button>
-  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.workflows?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Workflows</span></button>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
+  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.workflows?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Workflows</span></button>`:''}${c.skills?`<button class="nb">${sv('brain')}<span class="t" style="font-weight:500">Skills</span></button>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
   <div class="glabel">Recent</div>${rec}
   <div style="margin-top:auto;position:relative"><button class="nb big">${c.platform?`<span class="avatar">DP</span><span class="two"><span class="a">Dimas Prasetyo</span><span class="b">Platform administrator</span></span>`:c.user?`<span class="avatar">${c.user.ini}</span><span class="two"><span class="a">${c.user.name}</span><span class="b">${c.user.sub}</span></span>`:`<span class="avatar">AW</span><span class="two"><span class="a">Ayu Wardani</span><span class="b">Senior Associate</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${userMenu}</div>
  </aside>`;
@@ -2441,6 +2468,106 @@ function lifecycleDialogs(st){
  return '';
 }
 
+
+/* ===== Revision 28 (F21): skills =====
+   Eleven states: catalog, detail/editor, creation and sharing, matter pins,
+   composer picker/chips, and assistant skill activity rows. */
+const SK_BUILTINS=[
+ {slug:'indonesian-statutory-citation',t:'Indonesian statutory citation',d:'Citation hierarchy, format, and verification discipline for Indonesian instruments.',refs:'1 reference',upd:'Built in'},
+ {slug:'uu-pdp-compliance',t:'UU PDP compliance',d:'Personal-data controller obligations, breach duties, and sanctions under UU PDP.',refs:'2 references',upd:'Built in'},
+ {slug:'indonesian-contract-red-flags',t:'Indonesian contract red flags',d:'Mandatory-law triggers and clause-level review heuristics for Indonesian contracts.',refs:'1 reference',upd:'Built in'},
+ {slug:'indonesian-employment-compliance',t:'Indonesian employment compliance',d:'PKWT/PKWTT classification, severance components, and employment compliance checks.',refs:'2 references',upd:'Built in'},
+ {slug:'indonesian-corporate-rups',t:'Indonesian corporate RUPS',d:'Quorum, notice, and resolution matrix for Indonesian PT shareholder meetings.',refs:'1 reference',upd:'Built in'}];
+const SK_CUSTOM=[
+ {slug:'lease-termination-firm',t:'Lease termination — firm positions',d:'Commercial lease termination analysis using the firm somasi-first position.',refs:'2 references',upd:'Edited 2 days ago',scope:'organization'},
+ {slug:'my-nda-pass',t:'My NDA fast pass',d:'Personal short-form NDA review positions and escalation triggers.',refs:'1 reference',upd:'Edited yesterday',scope:'personal'}];
+const skScopeBadge=s=>s==='built_in'?'<span class="badge" data-sk-scope="built_in">Built-in</span>':s==='organization'?'<span class="badge" data-sk-scope="organization">Organization</span>':'<span class="badge" data-sk-scope="personal">Personal</span>';
+const skGlyph='<span style="display:inline-flex;color:var(--mfg)">'+sv('brain',14)+'</span>';
+const skRow=(w,menu)=>`<div class="tr" data-sk-row><span class="c1"><b style="font-weight:500">${w.t}</b><small>${w.d}</small></span><span class="c2">${skScopeBadge(w.scope||'built_in')}</span><span class="c3">${w.refs}</span><span class="c4">${w.upd}</span><span class="c5"><button class="pill sm" aria-pressed="${w.scope!=='personal'}" aria-label="Enable ${w.t}">${w.scope==='personal'?'Off':'On'}</button></span><span class="c6">${menu||''}</span></div>`;
+function skillsCatalogPage(kind){
+ const empty=kind==='empty';
+ const rowMenu=`<div class="menu" role="menu" style="top:calc(100% + 4px);right:0;min-width:180px"><button class="mi">${sv('eye')}Open</button><button class="mi">${sv('copy')}Duplicate</button><div class="msep"></div><button class="mi dz">${sv('trash')}Delete</button></div>`;
+ const rows=empty?'':SK_BUILTINS.map((w)=>skRow(w,'<button class="ib" aria-label="Skill actions">'+sv('dots')+'</button>')).join('')+SK_CUSTOM.map((w,i)=>skRow(w,i===0?`<button class="ib" aria-label="Skill actions" aria-expanded="true">${sv('dots')}</button>${rowMenu}`:'<button class="ib" aria-label="Skill actions">'+sv('dots')+'</button>')).join('');
+ const head=`<div class="tr th" data-sk-head><span>Skill</span><span>Scope</span><span>Files</span><span>Updated</span><span>Enabled</span><span></span></div>`;
+ const tabs=[['All',true],['Built-in',false],['Organization',false],['Personal',false]].map(([n,on])=>`<button class="pill" role="tab" aria-selected="${on}" data-sk-tab>${n}</button>`).join('');
+ const body=empty
+  ?`<div class="empty" style="padding:40px 0;border:1px dashed var(--border);border-radius:12px" data-sk-empty><div class="ic">${sv('brain',20)}</div><h2>No skills here yet</h2><p style="margin:0">Duplicate a built-in skill or create your own to make its expertise available in chat.</p><div style="margin-top:12px">${btn('plus','New skill','primary')}</div></div>`
+  :`<div class="tbl sk" data-sk-table>${head}${rows}</div>`;
+ const view=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1 class="ptitle" style="margin:0">Skills</h1><p class="pd" style="margin:4px 0 0">Reusable legal expertise Lexon can load when it is relevant. Attach up to four skills to a message, or let Lexon choose from enabled skills.</p></div>${btn('plus','New skill','primary')}</div><div style="display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap" role="tablist" aria-label="Skill scope">${tabs}<span style="flex:1"></span><input class="inp" style="width:240px" placeholder="Search skills" aria-label="Search skills"></div><div style="margin-top:16px">${body}</div>`;
+ const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:880px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,active:null})}${main}</div>`;
+}
+function skillDetailPage(kind){
+ const ro=kind==='readonly';
+ const title=ro?'Indonesian statutory citation':'Lease termination — firm positions';
+ const desc=ro?SK_BUILTINS[0].d:SK_CUSTOM[0].d;
+ const refs=(ro?['hierarchy-and-formats.md']:['civil-code.md','termination-checklist.md']).map((r,i)=>`<div class="skref"><span>${sv('table',14)} <code>references/${r}</code></span><span style="display:inline-flex;gap:6px">${ro?'':`<button class="btn outline sm">${i===0?'Edit':'Open'}</button><button class="ib" aria-label="Delete ${r}">${sv('trash',14)}</button>`}</span></div>`).join('');
+ const bodyText=ro?`# Indonesian statutory citation
+
+Always identify the instrument type, number, year, and article before relying on a proposition of Indonesian law. Prefer the promulgated text or an official gazette copy. If an instrument may have been amended, say so and verify the current consolidation.
+
+Use the reference file for hierarchy and formatting details.`:`# Lease termination — firm positions
+
+For commercial lease termination, first establish the breach and evidence trail. Do not treat inspection failure alone as sufficient: connect it to the lease covenant, statutory duty, or repeated notice pattern.
+
+The firm position is to consider a somasi before unilateral termination unless the lease or urgent safety facts make notice impractical.`;
+ const meta=ro
+  ?`<div class="srow"><div><div class="rt">Scope</div><div class="rd">${skScopeBadge('built_in')} Built-in skills are curated by Lexon and read-only. Duplicate to customize.</div></div></div><div class="srow"><div><div class="rt">Visibility</div><div class="rd">Available to every workspace.</div></div><div class="rt" style="text-align:right">License</div><div class="rd">Lexon curated</div></div>`
+  :`<div class="srow inl"><div><div class="rt">Name</div></div><input class="inp" style="width:320px" value="lease-termination-firm" aria-label="Skill name"></div><div class="srow inl"><div><div class="rt">Description</div></div><input class="inp" style="width:420px" value="${desc}" aria-label="Skill description"></div><div class="srow inl"><div><div class="rt">Visibility</div></div><button class="btn outline sm">Organization${sv('down2',14)}</button><span class="fhint">Only organization members can see and use it.</span></div>`;
+ const editor=ro
+  ?`<div class="dv-card" style="padding:16px 20px"><h3 class="sh" style="margin-top:0">SKILL.md</h3><div style="font-size:14px;line-height:1.6;white-space:pre-wrap">${bodyText}</div></div>`
+  :`<div class="dv-card" style="padding:16px 20px"><h3 class="sh" style="margin-top:0">SKILL.md</h3><textarea class="inp" rows="11" style="width:100%;font-family:var(--mono);font-size:13px;min-height:210px;resize:vertical;display:block" aria-label="Skill body">${bodyText}</textarea><div style="display:flex;justify-content:space-between;margin-top:6px"><span class="fhint">Markdown supported. Optional frontmatter may name license, compatibility, and metadata; allowed-tools is ignored for safety.</span><span class="fhint">371 / 24000</span></div></div>`;
+ const acts=ro?`${btn('copy','Duplicate','primary')}<button class="btn outline">${sv('eye')}Raw SKILL.md</button>`:`<button class="btn primary">Save</button><button class="btn outline">${sv('users')}Share</button><button class="btn outline">${sv('copy')}Duplicate</button><button class="btn outline dz">${sv('trash')}Delete</button>`;
+ const view=`<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div style="display:flex;align-items:center;gap:8px"><h1 class="ptitle" style="margin:0">${title}</h1>${skScopeBadge(ro?'built_in':'organization')}</div><p class="pd" style="margin:4px 0 0">${desc}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div><div style="margin-top:20px;display:flex;flex-direction:column;gap:16px"><div class="dv-card" style="padding:16px 20px">${meta}</div>${editor}<div class="dv-card" style="padding:16px 20px"><div style="display:flex;align-items:center;justify-content:space-between"><div><h3 class="sh" style="margin:0">References</h3><p class="sd" style="margin:4px 0 0">Loaded only when Lexon needs them, never inserted into every run.</p></div>${ro?'':`<button class="btn outline sm">${sv('plus')}Add reference</button>`}</div><div style="margin-top:8px">${refs}</div></div></div>`;
+ const main=`<div class="main">${topbar('',{nopill:true})}<div class="view"><div style="max-width:900px;width:100%;margin:0 auto;padding:24px">${view}</div></div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,active:null})}${main}</div>`;
+}
+function skillNewDialog(){
+ return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="skn-t" data-sk-new style="width:540px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="skn-t">New skill</h2><div class="field"><label>Visibility</label><div style="display:flex;gap:8px" role="radiogroup" aria-label="Visibility"><button class="pill" role="radio" aria-checked="true" aria-pressed="true">Personal</button><button class="pill" role="radio" aria-checked="false">Organization</button></div><span class="fhint">Personal skills are private. Organization skills can be shared and enabled for the team.</span></div><div class="field"><label for="skname">Name</label><input id="skname" class="inp" placeholder="e.g. lease-termination-firm"><span class="fhint">Lowercase letters, numbers, and hyphens. This is the exact name Lexon loads.</span></div><div class="field"><label for="skdesc">Description</label><input id="skdesc" class="inp" placeholder="When should Lexon use this skill?"></div><div class="field"><label for="skbody">SKILL.md</label><textarea id="skbody" class="inp" rows="8" style="font-family:var(--mono);font-size:13px;min-height:150px;resize:vertical" placeholder="# Skill title&#10;&#10;Expertise Lexon should apply…"></textarea><span class="fhint">You can paste a complete SKILL.md with frontmatter. Reference files are added after creation.</span></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Create skill</button></div></div>`;
+}
+function skillShareDialog(){
+ const mem=[['RP','Rizky Pratama','rizky@hukum-nusantara.co.id','Editor'],['SW','Sari Wibowo','sari@hukum-nusantara.co.id','Viewer']];
+ return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sks-t" data-sk-share style="width:520px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="sks-t">Share “Lease termination — firm positions”</h2><div class="field"><label>Visibility</label><div style="display:flex;flex-direction:column;gap:8px"><button class="vopt" role="radio" aria-checked="false"><b>Private</b><span>Only you and people explicitly shared.</span></button><button class="vopt on" role="radio" aria-checked="true"><b>Organization</b><span>Everyone in Hukum Nusantara can view and enable this skill.</span></button></div></div><div class="ssub">People</div>${mem.map(([i,n,e,r])=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div><button class="btn outline sm">${r}${sv('down2',14)}</button><button class="ib" aria-label="Remove ${n}">${sv('x')}</button></div>`).join('')}<div class="irow" style="margin-top:10px"><input class="inp" placeholder="member@hukum-nusantara.co.id" aria-label="Add member"><button class="btn outline">Viewer${sv('down2',14)}</button><button class="btn primary sm">Add</button></div><p class="fhint" style="margin-top:8px">Only members of Hukum Nusantara can be added. Revocation takes effect immediately, including for future tool loads.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Save sharing</button></div></div>`;
+}
+function matterPinnedSkills(){
+ const pins=[['Lease termination — firm positions','Organization','Pinned by Ayu'],['UU PDP compliance','Built-in','Pinned by Dewi'],['Indonesian statutory citation','Built-in','Pinned by Ayu']];
+ const card=`<div class="dv-card" style="padding:16px 20px" data-sk-pins><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px"><div><h3 class="sh" style="margin:0">Pinned skills</h3><p class="sd" style="margin:4px 0 0">Pinned skills appear first in chat for this matter. Lexon still loads a skill only when it is relevant or explicitly attached.</p></div><span class="badge">3 / 8</span></div><div style="margin-top:8px">${pins.map(([t,s,m])=>`<div class="skpinned">${skGlyph}<div class="two"><span class="a">${t}</span><span class="b">${s} · ${m}</span></div><button class="btn outline sm">Open</button><button class="ib" aria-label="Unpin ${t}">${sv('x')}</button></div>`).join('')}</div><div class="irow" style="margin-top:12px"><input class="inp" placeholder="Pin an accessible skill…" aria-label="Pin a skill"><button class="btn primary sm">Pin skill</button></div></div>`;
+ const main=`<div class="main">${topbar('Jakarta office lease')}<div class="view"><div style="max-width:820px;width:100%;margin:0 auto;padding:24px"><h1 class="ptitle">Matter settings</h1><p class="pd">Instructions, memory, members, documents, and pinned expertise for this matter.</p><div style="margin-top:20px;display:flex;flex-direction:column;gap:16px">${card}</div></div></div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),library:'files',workflows:true,skills:true,active:null})}${main}</div>`;
+}
+function chatSkillPicker(){
+ chats=CHATS0.slice();crumbT='New chat';
+ const rows=[
+  {t:'Indonesian statutory citation',s:'built_in',d:'Citation hierarchy and formats',on:true},
+  {t:'Lease termination — firm positions',s:'organization',d:'Commercial lease termination',on:false},
+  {t:'UU PDP compliance',s:'built_in',d:'Personal-data obligations',on:false}];
+ const menu=`<div class="menu skmenu" role="listbox" aria-label="Skills" data-sk-picker style="position:absolute;bottom:calc(100% + 6px);left:0;right:0;min-width:0"><div class="ml">Skills — attach up to 4</div>${rows.map((r)=>`<button class="mi skmi ${r.on?'on':''}" role="option" aria-selected="${r.on}" data-sk-option>${skGlyph}<span style="flex:1;min-width:0"><span class="skt">${r.t}</span><span class="sks">${r.d}</span></span>${skScopeBadge(r.s)}</button>`).join('')}<div class="msep"></div><button class="mi" style="color:var(--mfg)">${sv('plus')}New skill</button></div>`;
+ const send=`<button class="send" aria-label="Send message" aria-disabled="true">${sv('arrowup',18)}</button>`;
+ const comp=`<div class="cw"><div class="comp"><label for="cmp" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="cmp" rows="2" placeholder="Ask Lexon about a contract, a regulation, or a case…">Can we terminate the Jakarta office lease early?</textarea><div class="crow"><span style="position:relative;display:inline-flex"><button class="pill" aria-pressed="false">${sv('brain')}Deep thinking</button></span><span style="position:relative;display:inline-flex"><button class="pill" aria-expanded="true">${skGlyph}Skills</button></span>${send}</div>${menu}</div><div class="disc">Lexon can make mistakes. Verify important legal information.</div></div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread"></div></div>${comp}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,home:true})}<div class="main">${topbar('')}${body}</div></div>`;
+}
+function chatSkillChips(){
+ chats=CHATS0.slice();crumbT='New chat';
+ const chip=(t,s)=>`<span class="sktag" data-sk-chip>${skGlyph}<span class="sktt">${t}</span>${skScopeBadge(s)}<button class="ib sm" aria-label="Remove ${t}">${sv('x',13)}</button></span>`;
+ const wfchip=`<span class="wftag" data-wf-chip>${wfGlyph}<span class="wftt">Contract Risk Review</span><span class="badge" data-wf-scope="built_in">Built-in</span><button class="ib sm" aria-label="Remove workflow">${sv('x',13)}</button></span>`;
+ const chips=`<div class="doctags" data-sk-chip-row>${wfchip}${chip('Lease termination — firm positions','organization')}${chip('Indonesian statutory citation','built_in')}<span class="fhint" style="align-self:center">2 / 4 skills</span></div>`;
+ const comp=`<div class="cw"><div class="comp">${chips}<label for="cmp" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label><textarea id="cmp" rows="2" placeholder="Ask Lexon about a contract, a regulation, or a case…">Review the lease and advise whether early termination is available.</textarea><div class="crow"><span style="position:relative;display:inline-flex"><button class="pill" aria-pressed="false">${sv('brain')}Deep thinking</button></span><span style="position:relative;display:inline-flex"><button class="pill">${skGlyph}Skills</button></span><button class="send" aria-label="Send message">${sv('arrowup',18)}</button></div></div><div class="disc">Lexon can make mistakes. Verify important legal information.</div></div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread"></div></div>${comp}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,home:true})}<div class="main">${topbar('')}${body}</div></div>`;
+}
+function chatSkillActivity(expanded=false){
+ const title='Jakarta office lease termination';
+ chats=CHATS0.slice();chats[0]=title;crumbT=title;
+ const load='Loaded skill: <b>Lease termination — firm positions</b>';
+ const read='Read reference: <b>termination-checklist.md</b>';
+ const rows=expanded?`<div class="texp">${trow('brain',load,true)}<div class="tpanel"><div class="tsec"><div class="tl">Skill</div><dl class="kv"><dt>Name</dt><dd>lease-termination-firm</dd><dt>Scope</dt><dd>Organization</dd><dt>References</dt><dd>2 available</dd></dl></div><div class="tsec"><div class="tl">Reference read</div><dl class="kv"><dt>Path</dt><dd>references/termination-checklist.md</dd><dt>Result</dt><dd>Loaded once for this run</dd></dl></div></div>${trow('table',read)}</div>`:`${trow('brain',load)}${trow('table',read)}`;
+ const note=expanded?`<div class="wfapplied" data-sk-applied>${skGlyph}<span>Skills applied: <b>Lease termination — firm positions</b></span></div>`:'';
+ const b=um('Can we terminate the Jakarta office lease early because the building repeatedly fails safety inspections?')+`<div class="am">${who('Thought for 8 seconds',false)}${note}${rows}<p>Early termination is possible only after connecting the inspection failures to the landlord's lease or statutory duties. The safer course is to preserve the inspection evidence and consider a somasi first, unless the lease or urgent safety facts justify immediate termination.</p><p>The governing analysis should start with the lease covenants and KUHPerdata Articles 1266 and 1243, then verify any sectoral safety instrument before relying on it.</p>${abar()}</div>`;
+ const body=`<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${b}</div></div>${composer()}</div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,active:'a'})}<div class="main">${topbar(title)}${body}</div></div>`;
+}
+
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
@@ -2449,6 +2576,7 @@ const GROUPS=[
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
  ['Workflows',['workflows-catalog-populated','workflows-catalog-empty','workflow-detail-readonly','workflow-detail-editor','workflow-new','workflow-share-dialog']],
+ ['Skills',['skills-catalog-populated','skills-catalog-empty','skill-detail-readonly','skill-detail-editor','skill-new','skill-share-dialog','matter-pinned-skills','chat-skill-picker','chat-composer-skill-chips','chat-skill-activity','chat-skill-reference-expanded']],
  ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-legal-hold','matter-legal-hold-override','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-legal-hold','document-legal-hold-blocked','document-not-found','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']],
  ['Settings',['settings-profile','settings-appearance','settings-security','settings-members','settings-invitations','settings-general','settings-profile-save-failed','settings-members-load-failed','settings-memory-populated','settings-memory-empty','settings-memory-disabled','settings-memory-edit','settings-memory-add','settings-memory-clear-confirm','settings-features','settings-features-off','settings-usage-admin','settings-usage-warning','settings-usage-exceeded','settings-usage-member','settings-usage-unlimited','settings-usage-loading','settings-usage-error','settings-my-activity','settings-my-activity-empty','settings-my-activity-loading','settings-my-activity-error','settings-my-activity-export','settings-org-audit','settings-org-audit-actor','settings-org-audit-empty','settings-org-audit-loading','settings-org-audit-error','settings-audit-export-ready','settings-retention-admin','settings-retention-unlimited','settings-retention-warning','settings-retention-held','settings-retention-member','settings-retention-loading','settings-retention-error','settings-retention-execution-error','settings-personal-export','settings-personal-export-ready','settings-personal-export-loading','settings-personal-export-error','settings-personal-export-expired','settings-account-delete','settings-org-delete','settings-org-delete-running','settings-org-delete-error','toast-success']],
  ['Platform',['platform-accounts','platform-accounts-search','platform-accounts-filtered','platform-accounts-row-menu','platform-accounts-no-results','platform-accounts-loading','platform-accounts-error','platform-accounts-invitations','platform-account-invite','platform-account-detail','platform-account-unverified','platform-account-disabled','platform-account-disable','platform-account-sign-out','platform-organizations','platform-organizations-empty','platform-organizations-loading','platform-organizations-error','platform-organization-provision','platform-organization-provisioning','platform-organization-active']],
@@ -2461,6 +2589,17 @@ function screen(st){
  UI={fmenu:st==='chat-floating-menu'};
  chats=CHATS0.slice();crumbT=CRUMB0;
  if(/^chat-(tool|question|approval)/.test(st)) return f5Screen(st);
+ if(st==='skills-catalog-empty') return skillsCatalogPage('empty');
+ if(st==='skills-catalog-populated') return skillsCatalogPage('populated');
+ if(st==='skill-detail-readonly') return skillDetailPage('readonly');
+ if(st==='skill-detail-editor') return skillDetailPage('editor');
+ if(st==='skill-new'){const h=skillsCatalogPage('populated');return h.slice(0,-6)+skillNewDialog()+'</div>';}
+ if(st==='skill-share-dialog'){const h=skillDetailPage('editor');return h.slice(0,-6)+skillShareDialog()+'</div>';}
+ if(st==='matter-pinned-skills') return matterPinnedSkills();
+ if(st==='chat-skill-picker') return chatSkillPicker();
+ if(st==='chat-composer-skill-chips') return chatSkillChips();
+ if(st==='chat-skill-activity') return chatSkillActivity(false);
+ if(st==='chat-skill-reference-expanded') return chatSkillActivity(true);
  if(st==='workflows-catalog-empty') return workflowsCatalogPage('empty');
  if(st==='workflows-catalog-populated') return workflowsCatalogPage('populated');
  if(st==='workflow-detail-readonly') return workflowDetailPage('readonly');

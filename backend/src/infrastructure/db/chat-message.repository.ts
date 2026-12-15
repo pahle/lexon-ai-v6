@@ -24,6 +24,7 @@ export interface ChatMessageRecord {
   readonly citations: readonly unknown[];
   readonly searchActivity: readonly unknown[];
   readonly webActivity: readonly unknown[];
+  readonly skillActivity: readonly unknown[];
   readonly workflowApplied: readonly unknown[];
   readonly subagentActivity: readonly unknown[];
   readonly createdAt: Date;
@@ -66,6 +67,7 @@ interface TreeRow {
   citations: unknown[] | null;
   search_activity: unknown[] | null;
   web_activity: unknown[] | null;
+  skill_activity: unknown[] | null;
   workflow_applied: unknown[] | null;
   subagent_activity: unknown[] | null;
   created_at: Date;
@@ -93,6 +95,7 @@ export const TREE_SELECTED_COLUMNS = [
   'search_activity',
   'web_activity',
   'subagent_activity',
+  'skill_activity',
   'created_at',
   'viewed_leaf_id',
 ] as const;
@@ -119,6 +122,7 @@ export function treeSql(
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
     COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity,
     COALESCE(web_activity.web_activity,'[]'::jsonb) AS web_activity,
+    COALESCE(skill_activity.skill_activity,'[]'::jsonb) AS skill_activity,
     COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied,
     COALESCE(subagent_activity.subagent_activity,'[]'::jsonb) AS subagent_activity
   FROM app.chats c
@@ -218,6 +222,17 @@ export function treeSql(
     FROM app.message_web_activity mwa
     WHERE mwa.org_id=m.org_id AND mwa.message_id=m.id
   ) web_activity ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'kind',msa.kind,
+        'payload',msa.payload,
+        'operationId',msa.operation_id
+      ) ORDER BY msa.activity_seq
+    ) AS skill_activity
+    FROM app.message_skill_activity msa
+    WHERE msa.org_id=m.org_id AND msa.message_id=m.id
+  ) skill_activity ON true
   LEFT JOIN LATERAL (
     SELECT jsonb_agg(
       jsonb_build_object(
@@ -507,6 +522,7 @@ export class ChatMessageRepository {
         citations: row.citations ?? [],
         searchActivity: row.search_activity ?? [],
         webActivity: row.web_activity ?? [],
+        skillActivity: row.skill_activity ?? [],
         workflowApplied: row.workflow_applied ?? [],
         subagentActivity: row.subagent_activity ?? [],
         createdAt: row.created_at,

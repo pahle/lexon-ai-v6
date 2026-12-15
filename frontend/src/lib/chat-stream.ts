@@ -6,6 +6,8 @@ import type {
   ChatCitationData,
   ChatSearchActivityData,
   ChatWorkflowAppliedData,
+  SkillLoadActivityData,
+  SkillReferenceActivityData,
   WebSearchActivityData,
   WebReadActivityData,
   SubagentStreamData,
@@ -21,6 +23,8 @@ export type ChatDataParts = {
   readonly citation: ChatCitationData;
   readonly 'search-activity': ChatSearchActivityData;
   readonly 'workflow-applied': ChatWorkflowAppliedData;
+  readonly 'skill-load': SkillLoadActivityData;
+  readonly 'skill-reference': SkillReferenceActivityData;
   readonly 'web-search': WebSearchActivityData;
   readonly 'web-read': WebReadActivityData;
   readonly subagent: SubagentStreamData | SubagentMessageActivityData;
@@ -93,6 +97,8 @@ type StreamState = {
           | 'data-citation'
           | 'data-search-activity'
           | 'data-workflow-applied'
+          | 'data-skill-load'
+          | 'data-skill-reference'
           | 'data-web-search'
           | 'data-web-read'
           | 'data-subagent';
@@ -112,6 +118,8 @@ type StreamState = {
         | 'data-citation'
         | 'data-search-activity'
         | 'data-workflow-applied'
+        | 'data-skill-load'
+        | 'data-skill-reference'
         | 'data-web-search'
         | 'data-web-read'
         | 'data-subagent';
@@ -473,6 +481,8 @@ function chunksFromFrame(
         frame.partType === 'data-citation' ||
         frame.partType === 'data-search-activity' ||
         frame.partType === 'data-workflow-applied' ||
+        frame.partType === 'data-skill-load' ||
+        frame.partType === 'data-skill-reference' ||
         frame.partType === 'data-web-search' ||
         frame.partType === 'data-web-read' ||
         frame.partType === 'data-subagent'
@@ -816,6 +826,8 @@ function chunksFromFrame(
     case 'data-citation':
     case 'data-search-activity':
     case 'data-workflow-applied':
+    case 'data-skill-load':
+    case 'data-skill-reference':
     case 'data-web-search':
     case 'data-web-read':
     case 'data-subagent':

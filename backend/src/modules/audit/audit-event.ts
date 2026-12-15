@@ -1373,6 +1373,83 @@ const retentionSweepCompleted = z.strictObject({
   }),
 });
 
+// F21 task 3 — skill audit facts carry ids, keys, scope/visibility/role
+// facts only. Names, bodies, reference contents and descriptions (K1) have
+// no representable key in these metadata unions. Lockstep with
+// drizzle/0129_skill_audit.sql.
+const SKILL_KEY_REGEX =
+  /^(builtin:[a-z0-9]+(-[a-z0-9]+)*|custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const skillBase = {
+  ...base,
+  orgId: UuidSchema,
+  outcome: z.literal('success'),
+};
+const skillScopeMetadata = <T extends z.ZodRawShape>(extra: T) =>
+  z.strictObject({
+    scope: z.enum(['organization', 'personal']),
+    skillId: UuidSchema,
+    ...extra,
+  });
+const skillCreated = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.created.v1'),
+  actorUserId: UuidSchema,
+  metadata: skillScopeMetadata({
+    visibility: z.enum(['private', 'organization']),
+  }),
+});
+const skillUpdated = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.updated.v1'),
+  actorUserId: UuidSchema,
+  metadata: skillScopeMetadata({}),
+});
+const skillDeleted = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.deleted.v1'),
+  actorUserId: UuidSchema,
+  metadata: skillScopeMetadata({}),
+});
+const skillShareChanged = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.share_changed.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    skillId: UuidSchema,
+    targetUserId: UuidSchema,
+    action: z.enum(['granted', 'updated', 'revoked']),
+    role: z.enum(['viewer', 'editor', 'owner']).optional(),
+  }),
+});
+const skillOrgToggle = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.org_toggle.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    scope: z.literal('organization'),
+    skillId: UuidSchema,
+    enabled: z.boolean(),
+  }),
+});
+const skillMatterPinned = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.matter_pinned.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    skillKey: z.string().regex(SKILL_KEY_REGEX),
+    projectId: UuidSchema,
+  }),
+});
+const skillMatterUnpinned = z.strictObject({
+  ...skillBase,
+  type: z.literal('skill.matter_unpinned.v1'),
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    skillKey: z.string().regex(SKILL_KEY_REGEX),
+    projectId: UuidSchema,
+  }),
+});
+
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1459,6 +1536,13 @@ export const AuditEventSchema = z.union([
   subagentDelegationStarted,
   subagentDelegationFinished,
   subagentDelegationRefused,
+  skillCreated,
+  skillUpdated,
+  skillDeleted,
+  skillShareChanged,
+  skillOrgToggle,
+  skillMatterPinned,
+  skillMatterUnpinned,
   quotaChanged,
   quotaAdmission,
   usageReconciliationCompleted,

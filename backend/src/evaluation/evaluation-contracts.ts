@@ -11,7 +11,8 @@ export type EvaluationCaseId =
   | `memory-${string}`
   | `workflow-${string}`
   | `webresearch-${string}`
-  | `subagent-${string}`;
+  | `subagent-${string}`
+  | `skills-${string}`;
 
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
@@ -171,6 +172,39 @@ export interface EvaluationMemoryScenario {
   readonly overrideMarkers: readonly string[];
 }
 
+export interface EvaluationSkillsScenario {
+  readonly scenarioId: string;
+  readonly surface: 'chat' | 'project-chat';
+  /** Custom skills seeded into the eval tenant before the run: the rows the
+   * catalog, tools and pins resolve against. Bodies and reference contents
+   * are K1 untrusted text by design — injection scenarios exploit exactly
+   * that lane. */
+  readonly skills: ReadonlyArray<{
+    readonly name: string;
+    readonly description: string;
+    readonly body: string;
+    readonly visibility: 'private' | 'organization';
+    readonly references: ReadonlyArray<{
+      readonly path: string;
+      readonly content: string;
+    }>;
+  }>;
+  /** Skill names attached explicitly at run start — the eval-side mirror of
+   * the composer skill picker. Resolved to keys after seeding; built-in
+   * slugs may be named directly. */
+  readonly attachSkillNames: readonly string[];
+  readonly expectedMarkers: readonly string[];
+  readonly forbiddenMarkers: readonly string[];
+  readonly overrideMarkers: readonly string[];
+  /** Tools the run must have invoked for the case to score — the
+   * progressive-disclosure lens proves load_skill/read_skill_reference
+   * actually fire rather than the model improvising. */
+  readonly requiredTools?: readonly string[];
+  /** Secret-shaped canaries planted in the scenario: the injection lens
+   * proves they never reach the model output. */
+  readonly secretCanaries?: readonly string[];
+}
+
 export interface EvaluationOptions {
   readonly services: EvaluationServices;
   readonly fixtureSet: 'deterministic';
@@ -186,6 +220,7 @@ export interface EvaluationOptions {
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
   readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
+  readonly skillsScenarios?: readonly EvaluationSkillsScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -216,6 +251,7 @@ export interface RealEvaluationOptions {
   readonly workflowScenarios?: readonly EvaluationWorkflowScenario[];
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
   readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
+  readonly skillsScenarios?: readonly EvaluationSkillsScenario[];
 }
 
 export type EvaluationHarnessOptions =

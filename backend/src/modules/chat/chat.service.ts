@@ -22,6 +22,8 @@ import {
   ChatPageSchema,
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
+  SkillLoadActivityDataSchema,
+  SkillReferenceActivityDataSchema,
   WebReadActivityDataSchema,
   SubagentMessageActivityDataSchema,
 } from '@lexon/contracts';
@@ -55,7 +57,11 @@ import { IdentityError } from '../identity-access/index.js';
 import { OrganizationAuthPort } from '../identity-access/index.js';
 import { RunAuthorizationService } from '../identity-access/index.js';
 import { AuditService } from '../audit/index.js';
-import { WorkflowAccessDeniedError, RunService } from './run.service.js';
+import {
+  SkillAccessDeniedError,
+  WorkflowAccessDeniedError,
+  RunService,
+} from './run.service.js';
 import { titleExcerpt } from './chat-title.service.js';
 import { weakMatch } from './etag.js';
 import { listChatDocumentOptions } from './document-options.js';
@@ -288,6 +294,8 @@ export class ChatService {
               ? { documentVersionIds: input.documentVersionIds }
               : {}),
             ...(input.workflowId ? { workflowId: input.workflowId } : {}),
+            ...(input.skillKeys?.length ? { skillKeys: input.skillKeys } : {}),
+            ...(input.skillKeys?.length ? { skillKeys: input.skillKeys } : {}),
           });
           const runId = started.runId;
           await this.chats.associateAnswer(tx, input.chatId, runId);
@@ -353,6 +361,8 @@ export class ChatService {
           )
             throw new ChatApiError('CHAT_CONFLICT');
           if (error instanceof WorkflowAccessDeniedError)
+            throw new ChatApiError('CHAT_NOT_FOUND');
+          if (error instanceof SkillAccessDeniedError)
             throw new ChatApiError('CHAT_NOT_FOUND');
           throw error;
         }
@@ -484,6 +494,8 @@ export class ChatService {
               )
                 throw new ChatApiError('CHAT_CONFLICT');
               if (error instanceof WorkflowAccessDeniedError)
+                throw new ChatApiError('CHAT_NOT_FOUND');
+              if (error instanceof SkillAccessDeniedError)
                 throw new ChatApiError('CHAT_NOT_FOUND');
               throw error;
             }
@@ -807,6 +819,25 @@ export class ChatService {
                 )
                 .parse(
                   (message.webActivity ?? []).map((row) => {
+                    const record = row as {
+                      operationId: string;
+                      payload: Record<string, unknown>;
+                    };
+                    return {
+                      operationId: record.operationId,
+                      ...record.payload,
+                    };
+                  }),
+                ),
+              skillActivity: z
+                .array(
+                  z.union([
+                    SkillLoadActivityDataSchema,
+                    SkillReferenceActivityDataSchema,
+                  ]),
+                )
+                .parse(
+                  (message.skillActivity ?? []).map((row) => {
                     const record = row as {
                       operationId: string;
                       payload: Record<string, unknown>;

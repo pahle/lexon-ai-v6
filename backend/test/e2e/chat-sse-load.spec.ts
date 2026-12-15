@@ -906,10 +906,36 @@ test('500 authenticated Caddy SSE clients hold a bounded API stream hub', async 
           timeout: 10000,
         })
         .toMatchObject({ blocked: true, released: false });
-    const sequenceAfter = await streamLengths(
+    // The worker control plane acknowledges `release-prefix` when it opens
+    // the fixture gate, before the model fixture's resumed text frame has
+    // necessarily been consumed and appended to the per-run stream. Under
+    // full admission load that handoff is observable but asynchronous, so
+    // wait for the actual condition under test rather than treating the
+    // control-message acknowledgment as a stream-write acknowledgment.
+    // The budget matches the latency envelope this job measures at the
+    // Compose limits: the burst proof's own p95 first-frame latency exceeds
+    // 10s at full load (11.08s in run 49357401311, where this predicate's
+    // original 10s budget timed out with all 500 clients admitted and the
+    // heavier burst proof green), and the burst spec budgets 30s/60s for
+    // the same class of cross-process condition.
+    let sequenceAfter = await streamLengths(
       api,
       heldRuns.map((run) => run.runId),
     );
+    await expect
+      .poll(
+        async () => {
+          sequenceAfter = await streamLengths(
+            api,
+            heldRuns.map((run) => run.runId),
+          );
+          return sequenceAfter.every(
+            (length, index) => length > (sequenceBefore[index] ?? 0),
+          );
+        },
+        { timeout: 30000, intervals: [100, 250, 500] },
+      )
+      .toBe(true);
     expect(sequenceAfter).toHaveLength(2);
     expect(sequenceAfter[0]).toBeGreaterThan(sequenceBefore[0]!);
     expect(sequenceAfter[1]).toBeGreaterThan(sequenceBefore[1]!);

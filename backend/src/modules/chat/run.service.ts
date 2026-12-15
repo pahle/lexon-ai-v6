@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { composeInstructionsForCapabilities } from './chat-instructions.js';
-import { BUILTIN_WORKFLOWS } from '@lexon/contracts';
+import { BUILTIN_WORKFLOWS, BUILTIN_SKILLS } from '@lexon/contracts';
 import type { AiConfig } from '../../config/ai-config.js';
 import type { ModelAllowlistSchema } from '../../infrastructure/ai/index.js';
 import {
@@ -65,6 +65,7 @@ export interface StartRunInput {
   /** Internal durable-child resource ceiling. These values only narrow the
    * ordinary tool path and never grant additional capability. */
   readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
+  readonly skillKeys?: readonly string[];
 }
 
 function normalizeResourceIds(
@@ -97,6 +98,15 @@ export class WorkflowAccessDeniedError extends Error {
   constructor() {
     super('AI run workflow unavailable');
     this.name = 'WorkflowAccessDeniedError';
+  }
+}
+
+/** F21 S5: explicit skill attachment access failure — chat.service maps
+ * this to the uniform existence-hiding 404, same ruling as workflows. */
+export class SkillAccessDeniedError extends Error {
+  constructor() {
+    super('AI run skill unavailable');
+    this.name = 'SkillAccessDeniedError';
   }
 }
 
@@ -264,6 +274,7 @@ export class RunService {
     // F10 S2: an explicitly attached workflow hard-fails the run start with
     // uniform existence-hiding when inaccessible — never silent omission.
     const workflowId = await this.verifiedWorkflowId(tx, input.workflowId);
+    const skillKeys = await this.verifiedSkillKeys(tx, input.skillKeys);
     const quotaAdmission = await assertRunAdmission(tx, this.database, actor);
     await this.runs.insert(tx, {
       id: runId,
@@ -291,6 +302,11 @@ export class RunService {
             }
           : {}),
         maxEstimatedInputTokens: profile.maxEstimatedInputTokens ?? null,
+        // F21 S5 envelope discipline: the provider layer re-reads these to
+        // suppress capability-bound context emission when the capability was
+        // not effective at run start (eval harness disables skills.read for
+        // non-skill families — the 16,384 envelope stays intact).
+        effectiveCapabilities: [...effectiveCapabilities],
         resourceIds,
         documentVersionIds,
         ...(workflowId ? { workflowId } : {}),
@@ -301,6 +317,7 @@ export class RunService {
         ...(input.webResearchBudget
           ? { webResearchBudget: { ...input.webResearchBudget } }
           : {}),
+        ...(skillKeys.length > 0 ? { skillKeys: [...skillKeys] } : {}),
       },
       ...(input.hierarchy
         ? {
@@ -357,6 +374,39 @@ export class RunService {
   /** STOP (a) hard-fail: an explicitly attached workflow must verify as
    * accessible at run start — built-ins resolve through the catalog, rows
    * through the RLS-protected read. Anything else is existence-hidden. */
+  private async verifiedSkillKeys(
+    tx: TenantSession,
+    skillKeys: readonly string[] | undefined,
+  ): Promise<readonly string[]> {
+    // F21 spec S5: explicit attachments are capped at 4 and hard-fail closed
+    // when any key is inaccessible — never silent omission (the F10
+    // workflow-attachment precedent).
+    if (!skillKeys || skillKeys.length === 0) return Object.freeze([]);
+    const { client } = requireSession(tx);
+    const verified: string[] = [];
+    for (const key of skillKeys.slice(0, 4)) {
+      if (key.startsWith('builtin:')) {
+        const slug = key.slice('builtin:'.length);
+        if (BUILTIN_SKILLS.some((skill) => skill.slug === slug))
+          verified.push(key);
+        else throw new SkillAccessDeniedError();
+        continue;
+      }
+      if (key.startsWith('custom:')) {
+        const result = await client.query(
+          `SELECT id FROM app.skills WHERE id=$1
+           AND (scope<>'organization' OR enabled_in_org=true)`,
+          [key.slice('custom:'.length)],
+        );
+        if (!result.rows.length) throw new SkillAccessDeniedError();
+        verified.push(key);
+        continue;
+      }
+      throw new SkillAccessDeniedError();
+    }
+    return Object.freeze(verified);
+  }
+
   private async verifiedWorkflowId(
     tx: TenantSession,
     workflowId: string | undefined,

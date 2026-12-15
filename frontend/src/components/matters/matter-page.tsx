@@ -22,6 +22,8 @@ import type {
 } from '@/lib/matters-api';
 import { createDocumentsClient, type DocumentsApi } from '@/lib/documents-api';
 import { createMemoryClient, type MemoryApi } from '@/lib/memory-api';
+import type { SkillsApi } from '@/lib/skills-api';
+import { MatterPinnedSkillsCard } from '@/components/skills/matter-pinned-skills-card';
 import { DocumentsCard } from '@/components/matters/documents/documents-card';
 import { MatterMemoryCard } from '@/components/memory/matter-memory-card';
 import {
@@ -90,6 +92,7 @@ export function MatterPage({
   chatClient,
   documentsClient: documentsClientProp,
   memoryClient: memoryClientProp,
+  skillsClient,
   orgRole,
   teamWorkspace = true,
   initialFolderId,
@@ -100,6 +103,8 @@ export function MatterPage({
   chatClient?: ChatApi;
   documentsClient?: DocumentsApi;
   memoryClient?: MemoryApi;
+  /** When absent (unit tests that do not exercise skills), the pin card is omitted. */
+  skillsClient?: SkillsApi;
   orgRole?: OrgRole;
   teamWorkspace?: boolean;
   initialFolderId?: string | undefined;
@@ -367,6 +372,13 @@ export function MatterPage({
             detail={detail}
             onSaved={invalidateProject}
           />
+          {skillsClient ? (
+            <MatterPinnedSkillsCard
+              client={skillsClient}
+              projectId={projectId}
+              canWrite={canWrite}
+            />
+          ) : null}
         </div>
       </div>
       <DocumentsCard

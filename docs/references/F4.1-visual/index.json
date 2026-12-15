@@ -7992,6 +7992,358 @@
       "state": "Workspace error page",
       "prototypeReference": "r14/workspace-error-m.png",
       "replaces": []
+    },
+    "skills-catalog-populated-desktop-light": {
+      "path": "review/skills-catalog-populated-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Skills catalog populated",
+      "prototypeReference": "r14/skills-catalog-populated-d.png",
+      "replaces": []
+    },
+    "skills-catalog-populated-desktop-dark": {
+      "path": "review/skills-catalog-populated-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Skills catalog populated",
+      "prototypeReference": "r14/skills-catalog-populated-d-dark.png",
+      "replaces": []
+    },
+    "skills-catalog-populated-mobile-light": {
+      "path": "review/skills-catalog-populated-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Skills catalog populated",
+      "prototypeReference": "r14/skills-catalog-populated-m.png",
+      "replaces": []
+    },
+    "skills-catalog-populated-mobile-dark": {
+      "path": "review/skills-catalog-populated-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Skills catalog populated",
+      "prototypeReference": "r14/skills-catalog-populated-m-dark.png",
+      "replaces": []
+    },
+    "skills-catalog-empty-desktop-light": {
+      "path": "review/skills-catalog-empty-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Skills catalog empty",
+      "prototypeReference": "r14/skills-catalog-empty-d.png",
+      "replaces": []
+    },
+    "skills-catalog-empty-desktop-dark": {
+      "path": "review/skills-catalog-empty-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Skills catalog empty",
+      "prototypeReference": "r14/skills-catalog-empty-d-dark.png",
+      "replaces": []
+    },
+    "skills-catalog-empty-mobile-light": {
+      "path": "review/skills-catalog-empty-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Skills catalog empty",
+      "prototypeReference": "r14/skills-catalog-empty-m.png",
+      "replaces": []
+    },
+    "skills-catalog-empty-mobile-dark": {
+      "path": "review/skills-catalog-empty-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Skills catalog empty",
+      "prototypeReference": "r14/skills-catalog-empty-m-dark.png",
+      "replaces": []
+    },
+    "skill-detail-readonly-desktop-light": {
+      "path": "review/skill-detail-readonly-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Skill detail read-only",
+      "prototypeReference": "r14/skill-detail-readonly-d.png",
+      "replaces": []
+    },
+    "skill-detail-readonly-desktop-dark": {
+      "path": "review/skill-detail-readonly-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Skill detail read-only",
+      "prototypeReference": "r14/skill-detail-readonly-d-dark.png",
+      "replaces": []
+    },
+    "skill-detail-readonly-mobile-light": {
+      "path": "review/skill-detail-readonly-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Skill detail read-only",
+      "prototypeReference": "r14/skill-detail-readonly-m.png",
+      "replaces": []
+    },
+    "skill-detail-readonly-mobile-dark": {
+      "path": "review/skill-detail-readonly-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Skill detail read-only",
+      "prototypeReference": "r14/skill-detail-readonly-m-dark.png",
+      "replaces": []
+    },
+    "skill-detail-editor-desktop-light": {
+      "path": "review/skill-detail-editor-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Skill detail editor",
+      "prototypeReference": "r14/skill-detail-editor-d.png",
+      "replaces": []
+    },
+    "skill-detail-editor-desktop-dark": {
+      "path": "review/skill-detail-editor-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Skill detail editor",
+      "prototypeReference": "r14/skill-detail-editor-d-dark.png",
+      "replaces": []
+    },
+    "skill-detail-editor-mobile-light": {
+      "path": "review/skill-detail-editor-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Skill detail editor",
+      "prototypeReference": "r14/skill-detail-editor-m.png",
+      "replaces": []
+    },
+    "skill-detail-editor-mobile-dark": {
+      "path": "review/skill-detail-editor-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Skill detail editor",
+      "prototypeReference": "r14/skill-detail-editor-m-dark.png",
+      "replaces": []
+    },
+    "skill-new-desktop-light": {
+      "path": "review/skill-new-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "New skill dialog",
+      "prototypeReference": "r14/skill-new-d.png",
+      "replaces": []
+    },
+    "skill-new-desktop-dark": {
+      "path": "review/skill-new-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "New skill dialog",
+      "prototypeReference": "r14/skill-new-d-dark.png",
+      "replaces": []
+    },
+    "skill-new-mobile-light": {
+      "path": "review/skill-new-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "New skill dialog",
+      "prototypeReference": "r14/skill-new-m.png",
+      "replaces": []
+    },
+    "skill-new-mobile-dark": {
+      "path": "review/skill-new-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "New skill dialog",
+      "prototypeReference": "r14/skill-new-m-dark.png",
+      "replaces": []
+    },
+    "skill-share-dialog-desktop-light": {
+      "path": "review/skill-share-dialog-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Skill share dialog",
+      "prototypeReference": "r14/skill-share-dialog-d.png",
+      "replaces": []
+    },
+    "skill-share-dialog-desktop-dark": {
+      "path": "review/skill-share-dialog-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Skill share dialog",
+      "prototypeReference": "r14/skill-share-dialog-d-dark.png",
+      "replaces": []
+    },
+    "skill-share-dialog-mobile-light": {
+      "path": "review/skill-share-dialog-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Skill share dialog",
+      "prototypeReference": "r14/skill-share-dialog-m.png",
+      "replaces": []
+    },
+    "skill-share-dialog-mobile-dark": {
+      "path": "review/skill-share-dialog-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Skill share dialog",
+      "prototypeReference": "r14/skill-share-dialog-m-dark.png",
+      "replaces": []
+    },
+    "matter-pinned-skills-desktop-light": {
+      "path": "review/matter-pinned-skills-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Matter pinned skills",
+      "prototypeReference": "r14/matter-pinned-skills-d.png",
+      "replaces": []
+    },
+    "matter-pinned-skills-desktop-dark": {
+      "path": "review/matter-pinned-skills-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Matter pinned skills",
+      "prototypeReference": "r14/matter-pinned-skills-d-dark.png",
+      "replaces": []
+    },
+    "matter-pinned-skills-mobile-light": {
+      "path": "review/matter-pinned-skills-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Matter pinned skills",
+      "prototypeReference": "r14/matter-pinned-skills-m.png",
+      "replaces": []
+    },
+    "matter-pinned-skills-mobile-dark": {
+      "path": "review/matter-pinned-skills-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Matter pinned skills",
+      "prototypeReference": "r14/matter-pinned-skills-m-dark.png",
+      "replaces": []
+    },
+    "chat-skill-picker-desktop-light": {
+      "path": "review/chat-skill-picker-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat skill picker",
+      "prototypeReference": "r14/chat-skill-picker-d.png",
+      "replaces": []
+    },
+    "chat-skill-picker-desktop-dark": {
+      "path": "review/chat-skill-picker-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat skill picker",
+      "prototypeReference": "r14/chat-skill-picker-d-dark.png",
+      "replaces": []
+    },
+    "chat-skill-picker-mobile-light": {
+      "path": "review/chat-skill-picker-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat skill picker",
+      "prototypeReference": "r14/chat-skill-picker-m.png",
+      "replaces": []
+    },
+    "chat-skill-picker-mobile-dark": {
+      "path": "review/chat-skill-picker-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat skill picker",
+      "prototypeReference": "r14/chat-skill-picker-m-dark.png",
+      "replaces": []
+    },
+    "chat-composer-skill-chips-desktop-light": {
+      "path": "review/chat-composer-skill-chips-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat composer skill chips",
+      "prototypeReference": "r14/chat-composer-skill-chips-d.png",
+      "replaces": []
+    },
+    "chat-composer-skill-chips-desktop-dark": {
+      "path": "review/chat-composer-skill-chips-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat composer skill chips",
+      "prototypeReference": "r14/chat-composer-skill-chips-d-dark.png",
+      "replaces": []
+    },
+    "chat-composer-skill-chips-mobile-light": {
+      "path": "review/chat-composer-skill-chips-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat composer skill chips",
+      "prototypeReference": "r14/chat-composer-skill-chips-m.png",
+      "replaces": []
+    },
+    "chat-composer-skill-chips-mobile-dark": {
+      "path": "review/chat-composer-skill-chips-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat composer skill chips",
+      "prototypeReference": "r14/chat-composer-skill-chips-m-dark.png",
+      "replaces": []
+    },
+    "chat-skill-activity-desktop-light": {
+      "path": "review/chat-skill-activity-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat skill activity",
+      "prototypeReference": "r14/chat-skill-activity-d.png",
+      "replaces": []
+    },
+    "chat-skill-activity-desktop-dark": {
+      "path": "review/chat-skill-activity-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat skill activity",
+      "prototypeReference": "r14/chat-skill-activity-d-dark.png",
+      "replaces": []
+    },
+    "chat-skill-activity-mobile-light": {
+      "path": "review/chat-skill-activity-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat skill activity",
+      "prototypeReference": "r14/chat-skill-activity-m.png",
+      "replaces": []
+    },
+    "chat-skill-activity-mobile-dark": {
+      "path": "review/chat-skill-activity-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat skill activity",
+      "prototypeReference": "r14/chat-skill-activity-m-dark.png",
+      "replaces": []
+    },
+    "chat-skill-reference-expanded-desktop-light": {
+      "path": "review/chat-skill-reference-expanded-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat skill reference expanded",
+      "prototypeReference": "r14/chat-skill-reference-expanded-d.png",
+      "replaces": []
+    },
+    "chat-skill-reference-expanded-desktop-dark": {
+      "path": "review/chat-skill-reference-expanded-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat skill reference expanded",
+      "prototypeReference": "r14/chat-skill-reference-expanded-d-dark.png",
+      "replaces": []
+    },
+    "chat-skill-reference-expanded-mobile-light": {
+      "path": "review/chat-skill-reference-expanded-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat skill reference expanded",
+      "prototypeReference": "r14/chat-skill-reference-expanded-m.png",
+      "replaces": []
+    },
+    "chat-skill-reference-expanded-mobile-dark": {
+      "path": "review/chat-skill-reference-expanded-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat skill reference expanded",
+      "prototypeReference": "r14/chat-skill-reference-expanded-m-dark.png",
+      "replaces": []
     }
   },
   "planned": [

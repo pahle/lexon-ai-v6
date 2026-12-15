@@ -4,6 +4,10 @@ import {
   MEMORY_MATTER_CONTEXT_ID,
   MEMORY_PERSONAL_CONTEXT_ID,
 } from '../memory/index.js';
+import {
+  SKILLS_CONTEXT_BUDGET_BYTES,
+  SKILLS_CONTEXT_ID,
+} from '../skills/index.js';
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js';
 import { CHAT_TITLE_INSTRUCTIONS } from './chat-title-instructions.js';
 import {
@@ -15,6 +19,7 @@ const MODEL = 'openai/gpt-6-luna';
 export const CHAT_HISTORY_CONTEXT_ID = 'chat-history';
 export const PROJECT_CONTEXT_ID = 'project';
 export const WORKFLOW_CONTEXT_ID = 'workflow';
+export { SKILLS_CONTEXT_ID } from '../skills/index.js';
 export const DOCUMENTS_CONTEXT_ID = 'documents';
 export {
   MEMORY_CONTEXT_BUDGET_BYTES,
@@ -42,6 +47,7 @@ export const CHAT_PROFILES = Object.freeze({
       [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
@@ -52,6 +58,7 @@ export const CHAT_PROFILES = Object.freeze({
       'workflows.read',
       'webresearch.read',
       'subagents.delegate',
+      'skills.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -85,6 +92,7 @@ export const CHAT_PROFILES = Object.freeze({
       [MEMORY_MATTER_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
       [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
     },
     capabilities: [
       'chat.ask',
@@ -95,6 +103,7 @@ export const CHAT_PROFILES = Object.freeze({
       'workflows.read',
       'webresearch.read',
       'subagents.delegate',
+      'skills.read',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

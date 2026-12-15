@@ -37,6 +37,9 @@ it('the selected-column list is the literal tree projection', () => {
     'search_activity',
     'web_activity',
     'subagent_activity',
+    // F21: skill activity hydrates through the same tree projection as the
+    // web/memory lanes (T4 — validator coverage proved above).
+    'skill_activity',
     'created_at',
     'viewed_leaf_id',
   ]);

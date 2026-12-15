@@ -6,10 +6,13 @@ import {
   ChatSearchActivityDataSchema,
   WebSearchActivityDataSchema,
   WebReadActivityDataSchema,
+  SkillLoadActivityDataSchema,
+  SkillReferenceActivityDataSchema,
   RunErrorCodeSchema,
   FEATURE_GATED_CAPABILITIES,
   type OperationStatus,
   type RunStreamEvent,
+  SKILL_KEY_PATTERN,
 } from '@lexon/contracts';
 import type {
   AiOperationRepository,
@@ -81,6 +84,7 @@ import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
   persistMessageSearchActivity,
+  persistMessageSkillActivity,
   persistMessageWebActivity,
   persistMessageWorkflowApplication,
   verifyAndPersistMessageCitations,
@@ -617,6 +621,7 @@ export class StepExecutor {
           let committed: 'committed' | 'stale';
           let searchActivityEvents: RunStreamEvent[] = [];
           let webActivityEvents: RunStreamEvent[] = [];
+          let skillActivityEvents: RunStreamEvent[] = [];
           let workflowAppliedEvents: RunStreamEvent[] = [];
           // F11 S14: web operations announce their started state before
           // execution so the activity pill shimmers while the search or
@@ -624,6 +629,47 @@ export class StepExecutor {
           // same operation id and the data part updates in place; the
           // frame carries no persisted state and rides the transient
           // publish path exactly like the lifecycle frames.
+          if (
+            (operation.toolName === 'load_skill' ||
+              operation.toolName === 'read_skill_reference') &&
+            this.options.streams
+          ) {
+            const skillArgs = operation.args as Record<string, unknown>;
+            const isLoadStart = operation.toolName === 'load_skill';
+            const startedData = isLoadStart
+              ? {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  skillName:
+                    typeof skillArgs.name === 'string' ? skillArgs.name : '',
+                  scope: null,
+                  errorKind: null,
+                  state: 'started' as const,
+                }
+              : {
+                  operationId: operation.id,
+                  v: 1 as const,
+                  skillName:
+                    typeof skillArgs.name === 'string' ? skillArgs.name : '',
+                  path:
+                    typeof skillArgs.path === 'string' ? skillArgs.path : '',
+                  errorKind: null,
+                  state: 'started' as const,
+                };
+            const startedValid = (
+              isLoadStart
+                ? SkillLoadActivityDataSchema
+                : SkillReferenceActivityDataSchema
+            ).safeParse(startedData);
+            if (startedValid.success)
+              void (await this.#publish(claim, {
+                version: 1,
+                runId: claim.runId,
+                type: isLoadStart ? 'data-skill-load' : 'data-skill-reference',
+                id: operation.id,
+                data: startedValid.data,
+              } as RunStreamEvent));
+          }
           if (
             (operation.toolName === 'web_search' ||
               operation.toolName === 'read_webpage') &&
@@ -801,6 +847,53 @@ export class StepExecutor {
                             type: isSearch
                               ? 'data-web-search'
                               : 'data-web-read',
+                            id: operation.id,
+                            data: { operationId: operation.id, ...payload },
+                          } as RunStreamEvent,
+                        ];
+                    }
+                  }
+                }
+                if (
+                  (operation.toolName === 'load_skill' ||
+                    operation.toolName === 'read_skill_reference') &&
+                  result.status === 'succeeded' &&
+                  result.result !== null &&
+                  typeof result.result === 'object' &&
+                  !Array.isArray(result.result) &&
+                  'activity' in result.result
+                ) {
+                  const activity = (result.result as Record<string, unknown>)
+                    .activity;
+                  if (activity !== null && typeof activity === 'object') {
+                    const isLoad = operation.toolName === 'load_skill';
+                    const schema = isLoad
+                      ? SkillLoadActivityDataSchema
+                      : SkillReferenceActivityDataSchema;
+                    const parsed = schema.safeParse({
+                      operationId: operation.id,
+                      ...(activity as Record<string, unknown>),
+                    });
+                    if (parsed.success) {
+                      const { operationId: _operationId, ...payload } =
+                        parsed.data as Record<string, unknown> & {
+                          operationId: string;
+                        };
+                      void _operationId;
+                      const persisted = await persistMessageSkillActivity(tx, {
+                        runId: claim.runId,
+                        operationId: operation.id,
+                        kind: isLoad ? 'skill_load' : 'skill_reference',
+                        payload,
+                      });
+                      if (persisted)
+                        skillActivityEvents = [
+                          {
+                            version: 1,
+                            runId: claim.runId,
+                            type: isLoad
+                              ? 'data-skill-load'
+                              : 'data-skill-reference',
                             id: operation.id,
                             data: { operationId: operation.id, ...payload },
                           } as RunStreamEvent,
@@ -1070,6 +1163,7 @@ export class StepExecutor {
                 [
                   ...searchActivityEvents,
                   ...webActivityEvents,
+                  ...skillActivityEvents,
                   ...workflowAppliedEvents,
                 ],
               );
@@ -1115,7 +1209,13 @@ export class StepExecutor {
         const pieces: ContextPiece[] = [];
         for (const [id, budget] of Object.entries(profile.contextBudgets)) {
           const provider = this.options.registry.context(id);
-          if (!provider) throw new Error('AI context provider unavailable');
+          // Absence is a designed state, not a wiring failure: evaluation
+          // compositions register context providers conditionally per family
+          // so unused families contribute exactly zero tokens (the owner
+          // envelope ruling). Production injects all providers by type in one
+          // factory tuple, so a genuinely missing production provider is a
+          // compile-time shape error rather than a silent runtime skip.
+          if (!provider) continue;
           const found = await provider.collect({
             actor,
             runId: run.id,
@@ -1123,6 +1223,7 @@ export class StepExecutor {
               prompt: run.inputText,
               documentVersionIds: documentVersionInputs(run.resolvedConfig),
               workflowId: workflowInput(run.resolvedConfig),
+              skillKeys: skillKeysInput(run.resolvedConfig),
               // The snapshot profile's instructions are already composed for
               // this run's effective capabilities (owner envelope ruling) —
               // context providers that size history against the instruction
@@ -3019,6 +3120,23 @@ function validateContextPieces(
       Buffer.byteLength(piece.text, 'utf8');
   }
   if (bytes > budget) throw new Error('AI context budget exceeded');
+}
+
+function skillKeysInput(resolvedConfig: unknown): readonly string[] {
+  if (
+    resolvedConfig === null ||
+    typeof resolvedConfig !== 'object' ||
+    Array.isArray(resolvedConfig)
+  )
+    return Object.freeze([]);
+  const value = (resolvedConfig as Record<string, unknown>).skillKeys;
+  if (!Array.isArray(value)) return Object.freeze([]);
+  return Object.freeze(
+    value.filter(
+      (key): key is string =>
+        typeof key === 'string' && SKILL_KEY_PATTERN.test(key),
+    ),
+  );
 }
 
 function workflowInput(resolvedConfig: unknown): string | undefined {

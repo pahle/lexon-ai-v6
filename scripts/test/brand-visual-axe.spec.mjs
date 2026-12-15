@@ -27,7 +27,7 @@ test('the capture helper runs axe in both themes and fails on any violation', ()
   // threads the caller's legacy opt-in (see the legacy-mode test below).
   assert.match(
     support,
-    /if \(options\.axe !== false\)\s+await runBrandAxe\(page, id, \{ legacy: options\.axeLegacy \?\? false \}\);/,
+    /if \(options\.axe !== false\)\s+await runBrandAxe\(page, id, \{\s+legacy: options\.axeLegacy \?\? false,\s+\.\.\.\(options\.axeExclude \? \{ exclude: options\.axeExclude \} : \{\}\),\s+\}\);/,
   );
   // A violation fails the test: the list must equal [] under expect().
   const run = /export async function runBrandAxe[\s\S]*?\n\}\n/.exec(support);
@@ -35,6 +35,20 @@ test('the capture helper runs axe in both themes and fails on any violation', ()
   assert.match(run[0], /\.withTags\(brandAxeTags\)/);
   assert.match(run[0], /\.analyze\(\)/);
   assert.match(run[0], /\.toEqual\(\[\]\)/);
+});
+
+// axeExclude is deliberately narrow infrastructure adjudication, not a
+// product-scan waiver: the only sanctioned use is Base UI's internal focus
+// guard sentinels (axe-core #4832 false-positive class), never product
+// elements. Any new use must be justified here before it can land.
+test('axe exclusions are limited to the Base UI focus-guard sentinel', () => {
+  for (const { name, source } of specs)
+    for (const match of source.matchAll(/axeExclude:\s*'([^']+)'/g))
+      assert.equal(
+        match[1],
+        '[data-base-ui-focus-guard]',
+        `${name} excludes ${match[1]} from axe; only the Base UI focus-guard sentinel exclusion is sanctioned`,
+      );
 });
 
 // Non-legacy axe finishes every scan through axe.finishRun() in a temporary
@@ -49,7 +63,10 @@ test('the held-clock scan and every stepper-active capture use legacy axe', () =
   // runBrandAxe takes the opt-in and applies it to the builder.
   const run = /export async function runBrandAxe[\s\S]*?\n\}\n/.exec(support);
   assert.ok(run, 'runBrandAxe exists');
-  assert.match(run[0], /options: \{ legacy\?: boolean \} = \{\}/);
+  assert.match(
+    run[0],
+    /options: \{ legacy\?: boolean; exclude\?: string \} = \{\}/,
+  );
   assert.match(
     run[0],
     /if \(options\.legacy\) builder = builder\.setLegacyMode\(true\)/,

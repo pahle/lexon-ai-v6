@@ -369,6 +369,50 @@ export function chatTree(state: string): ChatDetail {
       updatedAt: timestamp,
     });
   }
+  // F21 r28 skill activity states: the canonical tree carries only metadata —
+  // skill name, scope, reference path, and result state — never body or
+  // reference content. Hydration renders the same rows a reload produces.
+  if (state === 'skill-activity' || state === 'skill-reference-expanded') {
+    const loadOperationId = '00000000-0000-4000-8000-000000000501';
+    const referenceOperationId = '00000000-0000-4000-8000-000000000502';
+    return ChatDetailSchema.parse({
+      id: chatId,
+      title: 'Jakarta office lease termination',
+      messages: [
+        {
+          ...userMessage(),
+          text: 'Can we terminate the Jakarta office lease early because the building repeatedly fails safety inspections?',
+        },
+        {
+          ...assistantMessage('answer-complete'),
+          text: "Early termination is possible only after connecting the inspection failures to the landlord's lease or statutory duties. The safer course is to preserve the inspection evidence and consider a somasi first, unless the lease or urgent safety facts justify immediate termination.\n\nThe governing analysis should start with the lease covenants and KUHPerdata Articles 1266 and 1243, then verify any sectoral safety instrument before relying on it.",
+          reasoningDurationMs: 8_000,
+          skillActivity: [
+            {
+              operationId: loadOperationId,
+              v: 1,
+              skillName: 'lease-termination-firm',
+              scope: 'organization',
+              errorKind: null,
+              state: 'done',
+            },
+            {
+              operationId: referenceOperationId,
+              v: 1,
+              skillName: 'lease-termination-firm',
+              path: 'references/termination-checklist.md',
+              errorKind: null,
+              state: 'done',
+            },
+          ],
+        },
+      ],
+      viewedLeafId: assistantMessageId,
+      access: 'owner',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
   return ChatDetailSchema.parse({
     id: chatId,
     title: fileNames.newChat,
@@ -1229,6 +1273,8 @@ export function validateFixtures() {
   activeRunFrames('streaming-answer');
   for (const state of ['web-search-running', 'web-page-reading'])
     webRunFrames(state);
+  for (const state of ['skill-activity', 'skill-reference-expanded'])
+    chatTree(state);
   for (const state of [
     'tool-running',
     'question-single',

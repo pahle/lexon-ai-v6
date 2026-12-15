@@ -236,6 +236,7 @@ describe('run registry', () => {
         'workflows.read',
         'webresearch.read',
         'subagents.delegate',
+        'skills.read',
       ],
       maxIterations: 6,
     });
@@ -251,6 +252,7 @@ describe('run registry', () => {
         'workflows.read',
         'webresearch.read',
         'subagents.delegate',
+        'skills.read',
       ],
       maxIterations: 6,
       contextBudgets: {
@@ -260,6 +262,7 @@ describe('run registry', () => {
         'memory-matter': 8_192,
         'memory-personal': 8_192,
         workflow: 16_384,
+        skills: 24_000,
       },
     });
     expect(byId.get('chat-title')).toMatchObject({
@@ -287,7 +290,7 @@ describe('run registry', () => {
       'subagents.delegate',
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(4);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(11);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(13);
   });
 });
 

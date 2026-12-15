@@ -30,10 +30,15 @@ export const E2E_PROJECTS = {
 // F4.3 added local test seconds to the measured CI figures (platform console
 // browser 59, platform accounts captures 42, platform organizations captures
 // 19, shell-accessibility 15 moved from shard 2 to shard 1).
+// F21 rebalanced against run 49362571792 blob timings (serial test seconds:
+// shard 1 = 846, shard 2 = 1086, shard 3 = 708): shard 2's wall time reached
+// the 30-minute job timeout on run 49369011336, so the documents/library
+// captures moved to shard 3 (post-move: shard 1 = 846, shard 2 = 914,
+// shard 3 = 880).
 const e2e = (name) => `backend/test/e2e/${name}.spec.ts`;
 export const E2E_SHARD_PLAN = [
   {
-    // ~350 s
+    // ~846 s
     projects: ['brand-visual', 'identity-api', 'identity-browser'],
     files: [
       e2e('brand-visual-chat'),
@@ -58,7 +63,7 @@ export const E2E_SHARD_PLAN = [
     ],
   },
   {
-    // ~315 s
+    // ~914 s after the F21 documents/library move to shard 3
     projects: [
       'brand-visual',
       'chat-runtime-proof',
@@ -68,8 +73,8 @@ export const E2E_SHARD_PLAN = [
     files: [
       e2e('brand-visual-auth'),
       e2e('brand-visual-matters'),
-      e2e('brand-visual-documents'),
-      e2e('brand-visual-library'),
+      // F21 skills captures (T10); fixture-driven, order-free.
+      e2e('brand-visual-skills'),
       e2e('chat-runtime-proof'),
       e2e('chat-recovery'),
       e2e('indicator-trace'),
@@ -93,7 +98,7 @@ export const E2E_SHARD_PLAN = [
     ],
   },
   {
-    // ~375 s
+    // ~880 s after the F21 documents/library move from shard 2
     projects: [
       'brand-visual',
       'identity-api',
@@ -111,6 +116,11 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-shell'),
       e2e('brand-visual-platform'),
       e2e('brand-visual-platform-accounts'),
+      // F7/F7.2 document and library captures; fixture-driven (adil world
+      // route interception), order-free. Moved from shard 2 in F21 after
+      // shard 2 reached the 30-minute job timeout (run 49369011336).
+      e2e('brand-visual-documents'),
+      e2e('brand-visual-library'),
       // Creates an administrator through setup, so it must not share a stack
       // with platform-identity (which needs the first-admin setup).
       e2e('platform-console-api'),

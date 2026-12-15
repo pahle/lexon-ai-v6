@@ -562,7 +562,20 @@ export class RunEventsService {
         throw new NotFoundException();
       }
       unsubscribeCancel = unsubscribe;
-      const current = await readSnapshot();
+      // The shared precheck snapshot is only a performance reuse. The race
+      // fence remains per socket: after this connection's deletion revocation
+      // subscription is active, prove access with a fresh inexpensive read.
+      // A deletion or access loss between the shared snapshot and this point
+      // therefore cannot slip through a precheck assembled before the
+      // subscription existed. The fence is admission-bound as well, so connect
+      // bursts cannot bypass the tenant-pool bound with cheap reads.
+      const current = await this.#snapshotAdmission.run(() =>
+        this.database.withTenant(
+          { orgId, userId },
+          (tx) => this.runs.existsForAccessibleChat(tx, runId, userId),
+          { timeoutMs: 1000 },
+        ),
+      );
       if (!current || closed) {
         await close();
         throw new NotFoundException();
@@ -624,14 +637,14 @@ export class RunEventsService {
         lastEventId,
         guardedSink,
         {
-          snapshot: current.snapshot,
-          streamGeneration: current.streamGeneration,
+          snapshot: state.snapshot,
+          streamGeneration: state.streamGeneration,
           reload: reloadFallback,
         },
         recoveryMode,
         // F6 §5 row 14: the per-run stream is shared bytes — a non-owner
         // subscriber gets every frame minus the operation payloads.
-        current.readerView ? redactRunStreamEventForReader : undefined,
+        state.readerView ? redactRunStreamEventForReader : undefined,
       );
       if (closed) {
         if (streamSubscription.revoke) await streamSubscription.revoke();
