@@ -10,6 +10,12 @@ import { createAuthEnvironment } from '../setup/auth-environment.js';
 import { securityHarness } from '../setup/security-harness.js';
 import { IdentitySessionService } from '../../src/modules/identity-access/identity-session.service.js';
 import { OrganizationSwitchService } from '../../src/modules/organizations/organization-switch.service.js';
+import {
+  S3Storage,
+  EncryptedObjectStorage,
+  createOrganizationKeyProvider,
+} from '../../src/infrastructure/storage/index.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 
 const password = 'Editor-api-42!';
 const docxMedia =
@@ -122,6 +128,7 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     projectId: project.id,
     documentId: completed.documentId,
     headers,
+    env,
   };
 }
 
@@ -258,6 +265,244 @@ test('editor locks enforce roles, lease tokens, conflict, and tenant invisibilit
       await auditPools.close();
     }
     expect(expiredLock.leaseToken).toBeDefined();
+  } finally {
+    await api.app.close();
+  }
+});
+
+test('editor open and drafts are exact, encrypted, optimistic, and mutation-gated', async ({
+  services,
+}) => {
+  const api = await boot(services);
+  try {
+    const pools = createPlatformPools(services);
+    let versionId = '';
+    try {
+      const version = await pools.migrator.query(
+        `SELECT id::text AS id FROM app.document_versions
+         WHERE org_id=$1 AND document_id=$2 ORDER BY version_number DESC LIMIT 1`,
+        [api.orgId, api.documentId],
+      );
+      versionId = version.rows[0].id;
+      await pools.migrator.query(
+        `UPDATE app.documents SET current_version_id=$3
+         WHERE org_id=$1 AND id=$2`,
+        [api.orgId, api.documentId, versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const editorBase = `${api.origin}/api/projects/${api.projectId}/documents/${api.documentId}/editor`;
+    const binaryHeaders = (cookies: Headers) => {
+      const result = api.headers(cookies);
+      result.set('content-type', 'application/octet-stream');
+      return result;
+    };
+    const unauthenticated = await fetch(`${editorBase}/draft`, {
+      method: 'DELETE',
+    });
+    expect(unauthenticated.status).toBe(401);
+
+    const open = await fetch(editorBase, {
+      headers: api.headers(api.viewer.cookieHeaders),
+    });
+    expect(open.status).toBe(200);
+    expect(await open.json()).toEqual({
+      documentId: api.documentId,
+      currentVersionId: versionId,
+      access: 'viewer',
+      lock: null,
+      draft: null,
+    });
+
+    const draftBytes = new Uint8Array([
+      0x50,
+      0x4b,
+      3,
+      4,
+      ...new Array(80).fill(1),
+    ]);
+    const sha256 = createHash('sha256').update(draftBytes).digest('hex');
+    const query = new URLSearchParams({
+      baseVersionId: versionId,
+      sha256,
+      sizeBytes: String(draftBytes.byteLength),
+    });
+    const withoutLock = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(withoutLock.status).toBe(409);
+
+    const lockResponse = await fetch(`${editorBase}/lock`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(lockResponse.status).toBe(201);
+
+    const mismatchQuery = new URLSearchParams({
+      baseVersionId: versionId,
+      sha256: '0'.repeat(64),
+      sizeBytes: String(draftBytes.byteLength),
+    });
+    const mismatch = await fetch(`${editorBase}/draft?${mismatchQuery}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(mismatch.status).toBe(400);
+
+    const oversizeQuery = new URLSearchParams({
+      baseVersionId: versionId,
+      sha256,
+      sizeBytes: String(50 * 1024 * 1024 + 1),
+    });
+    const oversize = await fetch(`${editorBase}/draft?${oversizeQuery}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(oversize.status).toBe(400);
+
+    const saved = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(saved.status).toBe(200);
+    const draft = (await saved.json()) as Record<string, unknown>;
+    expect(draft).toMatchObject({
+      documentId: api.documentId,
+      baseVersionId: versionId,
+      sha256,
+      sizeBytes: draftBytes.byteLength,
+    });
+    expect(Object.keys(draft).sort()).toEqual([
+      'baseVersionId',
+      'documentId',
+      'sha256',
+      'sizeBytes',
+      'updatedAt',
+    ]);
+    expect(draft).not.toHaveProperty('objectKey');
+
+    const editorDenied = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.editor.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(editorDenied.status).toBe(409);
+    const viewerDenied = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.viewer.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(viewerDenied.status).toBe(403);
+    const outsiderDenied = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.outsider.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(outsiderDenied.status).toBe(404);
+
+    const db = createPlatformPools(services);
+    try {
+      const row = await db.migrator.query(
+        `SELECT object_key,octet_length(sha256) AS hash_bytes,size_bytes::int
+         FROM app.document_working_drafts WHERE org_id=$1 AND document_id=$2 AND user_id=$3`,
+        [api.orgId, api.documentId, api.owner.userId],
+      );
+      expect(row.rows[0].hash_bytes).toBe(32);
+      expect(row.rows[0].size_bytes).toBe(draftBytes.byteLength);
+      expect(row.rows[0].object_key).toMatch(/^active\//u);
+      expect(row.rows[0].object_key).not.toContain('Payment is due');
+      const objectKey = row.rows[0].object_key as string;
+      const storage = new S3Storage({
+        endpoint: services.s3.endpoint,
+        bucket: services.s3.bucket,
+        region: 'us-east-1',
+        credentials: services.s3.credentials,
+        healthTimeoutMs: 2000,
+      });
+      const objectDb = new TenantDatabase({
+        appUrl: services.appUrl,
+        poolMax: 1,
+        statementTimeoutMs: 5000,
+      });
+      try {
+        const kekBase64 =
+          (api.env as Record<string, string | undefined>).DOCUMENT_OBJECT_KEK ??
+          Buffer.alloc(32, 9).toString('base64');
+        const keys = createOrganizationKeyProvider({
+          activeKekKid:
+            (api.env as Record<string, string | undefined>)
+              .DOCUMENT_OBJECT_KEK_KID ?? 'test-v1',
+          resolveKek: () => new Uint8Array(Buffer.from(kekBase64, 'base64')),
+        });
+        const plaintext = await objectDb.withTenant(
+          { orgId: api.orgId, userId: api.owner.userId },
+          async (tx) => {
+            const dek = await keys.getOrCreateDek(tx, api.orgId);
+            return new EncryptedObjectStorage(storage).readActive({
+              key: objectKey,
+              orgId: api.orgId,
+              objectId: objectKey.split('/').at(-1)!,
+              dekId: dek.dekId,
+              dek: dek.dek,
+            });
+          },
+        );
+        expect(Buffer.from(plaintext).equals(Buffer.from(draftBytes))).toBe(
+          true,
+        );
+        expect(
+          Buffer.from(await storage.get(objectKey)).equals(
+            Buffer.from(draftBytes),
+          ),
+        ).toBe(false);
+      } finally {
+        await objectDb.close();
+        await storage.close();
+      }
+      await db.migrator.query(
+        `INSERT INTO app.legal_holds(org_id,id,resource_type,resource_id,set_by_user_id)
+         VALUES ($1,$2,'document',$3,$4)`,
+        [api.orgId, randomUUID(), api.documentId, api.owner.userId],
+      );
+    } finally {
+      await db.close();
+    }
+    const held = await fetch(`${editorBase}/draft?${query}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.owner.cookieHeaders),
+      body: draftBytes,
+    });
+    expect(held.status).toBe(409);
+
+    const discard = await fetch(`${editorBase}/draft`, {
+      method: 'DELETE',
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(discard.status).toBe(409);
+
+    const liftPools = createPlatformPools(services);
+    try {
+      await liftPools.migrator.query(
+        `UPDATE app.legal_holds SET lifted_at=clock_timestamp(),lifted_by_user_id=$3
+         WHERE org_id=$1 AND resource_type='document' AND resource_id=$2`,
+        [api.orgId, api.documentId, api.owner.userId],
+      );
+    } finally {
+      await liftPools.close();
+    }
+    const discarded = await fetch(`${editorBase}/draft`, {
+      method: 'DELETE',
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(discarded.status).toBe(200);
+    expect(await discarded.json()).toEqual({ ok: true });
   } finally {
     await api.app.close();
   }
