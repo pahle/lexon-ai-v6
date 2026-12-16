@@ -322,9 +322,15 @@ async function execute(
     return {
       status: 'pending_decision' as const,
       editId,
+      documentId,
+      ...containerMetadata(row),
       sourceVersionId: args.versionId,
       resultVersionId,
       revisionCount: applied.revisionAnchor.revisions.length,
+      reasonSummary: summary,
+      revisionAnchor: applied.revisionAnchor,
+      runId: context.runId,
+      createdAt: new Date().toISOString(),
       sha256,
     };
   } catch (error) {

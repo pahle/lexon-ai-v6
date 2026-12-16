@@ -205,9 +205,21 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     );
     expect(result).toMatchObject({
       status: 'pending_decision',
+      documentId,
+      projectId,
       sourceVersionId,
+      resultVersionId: expect.any(String),
       revisionCount: 2,
+      reasonSummary: 'Align the payment deadline.',
+      runId: run.id,
+      createdAt: expect.any(String),
     });
+    expect(
+      (result as { revisionAnchor?: { revisions?: unknown[] } }).revisionAnchor
+        ?.revisions,
+    ).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toContain('within 7 days');
+    expect(JSON.stringify(result)).not.toContain('within 30 days');
     const editId = (result as { editId: string }).editId;
     const resultVersionId = (result as { resultVersionId: string })
       .resultVersionId;

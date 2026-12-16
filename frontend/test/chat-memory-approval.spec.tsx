@@ -18,6 +18,10 @@ const runId = '44444444-4444-4444-8444-444444444444';
 const operationId = '55555555-5555-4555-8555-555555555555';
 const targetItemId = '77777777-7777-4777-8777-777777777777';
 const matterId = '88888888-8888-4888-8888-888888888888';
+const documentId = '99999999-9999-4999-8999-999999999999';
+const editId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const sourceVersionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const resultVersionId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const snapshotHash = 'a'.repeat(64);
 const expiresAt = '2026-11-24T03:42:00.000Z';
 const decidedAt = '2026-11-14T03:42:00.000Z';
@@ -52,6 +56,61 @@ const memoryUpdateInput = {
     previousContent: updatePrevious,
   },
 };
+
+const editRevisionAnchor = {
+  v: 1 as const,
+  partName: '/word/document.xml',
+  revisions: [
+    {
+      kind: 'insert' as const,
+      id: '12',
+      author: 'Lexon AI (on behalf of Ayu Lestari)',
+      date: '2026-11-14T03:42:00.000Z',
+      startParagraphId: 'p1',
+      startOffset: 4,
+      endParagraphId: 'p1',
+      endOffset: 24,
+    },
+  ],
+};
+
+const editDocumentOutput = {
+  status: 'pending_decision',
+  editId,
+  documentId,
+  projectId: matterId,
+  sourceVersionId,
+  resultVersionId,
+  revisionCount: 1,
+  reasonSummary: 'Align the payment deadline.',
+  revisionAnchor: editRevisionAnchor,
+  runId,
+  createdAt: '2026-11-14T03:42:00.000Z',
+  sha256: 'd'.repeat(64),
+};
+
+const completedEditDocumentOp = () => ({
+  operationId,
+  kind: 'approval',
+  status: 'completed',
+  approvalRequired: true,
+  snapshotHash,
+  expiresAt: null,
+  decidedAt,
+  toolName: 'edit_document',
+  input: {
+    documentId,
+    versionId: sourceVersionId,
+    substitutions: [
+      {
+        find: 'SECRET WARRANTY TEXT',
+        replace: 'SECRET REPLACEMENT TEXT',
+        reason: 'Align the payment deadline.',
+      },
+    ],
+  },
+  output: editDocumentOutput,
+});
 
 const memoryOp = (overrides: Record<string, unknown> = {}) => ({
   operationId,
@@ -111,8 +170,9 @@ function memoryTree(
   } as ChatTree;
 }
 
+const routerPush = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: routerPush }),
   usePathname: () => '/workspace',
 }));
 vi.mock('../src/lib/chat-title-invalidation.js', () => ({
@@ -158,6 +218,24 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: unknown, init?: RequestInit) => {
+      if (typeof url === 'string' && url.includes('/editor/edits/')) {
+        decisionCalls.push({ url, init });
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              editId,
+              status: 'accepted',
+              decision: 'accept',
+              decidedAt: '2026-11-14T03:44:00.000Z',
+              revisionAnchor: editRevisionAnchor,
+            }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+        );
+      }
       if (typeof url === 'string' && url.includes('/decision')) {
         decisionCalls.push({ url, init });
         return Promise.resolve(
@@ -409,6 +487,57 @@ it('renders edit_document approvals as bounded metadata without document content
     expect(dock.textContent).not.toContain('SECRET REPLACEMENT TEXT');
     expect(dock.textContent).not.toContain('SECRET CONTEXT BEFORE');
     expect(dock.textContent).not.toContain('SECRET CONTEXT AFTER');
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('renders a completed edit_document operation as a content-free chat decision card and sends the editor decision', async () => {
+  routerPush.mockClear();
+  const view = await mount(
+    memoryTree('I applied the bounded redline for review.', [
+      completedEditDocumentOp(),
+    ]),
+  );
+  try {
+    const card = view.container.querySelector(
+      '[data-document-edit-card]',
+    ) as HTMLElement | null;
+    expect(card).not.toBeNull();
+    const cardElement = card!;
+    expect(cardElement.textContent).toContain('Document edit ready for review');
+    expect(cardElement.textContent).toContain('Pending');
+    expect(cardElement.textContent).toContain('Align the payment deadline.');
+    expect(cardElement.textContent).not.toContain('SECRET WARRANTY TEXT');
+    expect(cardElement.textContent).not.toContain('SECRET REPLACEMENT TEXT');
+    expect(view.container.textContent).not.toContain('SECRET WARRANTY TEXT');
+
+    const jump = [...cardElement.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Open document at revision'),
+    )!;
+    await act(async () => {
+      jump.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(routerPush).toHaveBeenCalledWith(
+      `/matters/${matterId}/documents/${documentId}`,
+    );
+
+    const accept = [...cardElement.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Accept edit',
+    )!;
+    await act(async () => {
+      accept.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settleUntil(() => decisionCalls.length === 1);
+    expect(decisionCalls[0]!.url).toBe(
+      `/api/projects/${matterId}/documents/${documentId}/editor/edits/${editId}/decision`,
+    );
+    expect(JSON.parse(String(decisionCalls[0]!.init?.body))).toEqual({
+      decision: 'accept',
+    });
+    await settleUntil(
+      () => cardElement.textContent?.includes('Accepted') === true,
+    );
   } finally {
     await view.unmount();
   }
