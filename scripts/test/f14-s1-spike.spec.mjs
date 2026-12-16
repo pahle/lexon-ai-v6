@@ -6,7 +6,7 @@ const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const json = (path) => JSON.parse(read(path));
 
-test('EigenPal packages are pinned exactly to the aged spike version without telemetry', () => {
+test('EigenPal packages and required editor peers are pinned without telemetry or realtime collaboration', () => {
   const backend = json('backend/package.json');
   const frontend = json('frontend/package.json');
   assert.equal(backend.dependencies['@docx-editor.dev/core'], '2.43.0');
@@ -25,11 +25,17 @@ test('EigenPal packages are pinned exactly to the aged spike version without tel
     /@docx-editor\.dev\/telemetry/u,
   );
   assert.equal(backend.dependencies.yjs, undefined);
-  assert.equal(frontend.dependencies.yjs, undefined);
-  assert.match(
+  assert.equal(
+    frontend.dependencies.yjs,
+    '13.6.33',
+    'EigenPal Pro review/document-session imports yjs unconditionally even though realtime collaboration remains out of scope',
+  );
+  assert.doesNotMatch(lockfile, /^ {2}y-webrtc@/mu);
+  assert.doesNotMatch(lockfile, /^ {2}\x27@hocuspocus\/provider@/mu);
+  assert.doesNotMatch(
     read('pnpm-workspace.yaml'),
-    /peerDependencyRules:\n(?:[ ]{2}.+\n)*[ ]{2}ignoreMissing:\n(?:[ ]{4}- .+\n)*[ ]{4}- yjs\n/u,
-    'optional EigenPal collaboration peers must be explicitly ignored without installing yjs',
+    /ignoreMissing:[\s\S]*?- yjs/u,
+    'yjs is a pinned direct editor peer, not an ignored missing dependency',
   );
 });
 
