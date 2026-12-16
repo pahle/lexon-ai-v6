@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T06:47:17.799Z",
+  "generatedAt": "2026-12-16T06:51:54.029Z",
   "packages": {
     "ai": "7.0.159",
     "zod": "4.6.7",
@@ -27,7 +27,7 @@
       "formulaElements": 0,
       "neutralizedValues": 200,
       "bytes": 10723,
-      "sha256": "792076fbd86c4314e987e5fbcdbdec88049c87543546bf50d223b9405416aae7"
+      "sha256": "6f889c11a13f9591c5e59811b1bc78927e939e04ea4464116ee101e1aa3da6c7"
     }
   },
   "thresholds": {

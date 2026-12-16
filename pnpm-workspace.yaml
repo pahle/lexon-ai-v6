@@ -60,6 +60,13 @@ overrides:
   # Guard: scripts/test/supply-chain.spec.mjs proves the lockfile carries only fixed semver lines.
   'semver@^6': 6.3.2
   'semver@^7': 7.8.6
+  # GHSA-2756-j7rr-9464 / GHSA-w5hq-g745-h8pq: exceljs 4.4.0 is pinned, but its
+  # legacy unzipper/uuid ranges resolve vulnerable versions. Pin only exceljs' transitive
+  # closure to fixed aged lines; document-worker export remains the production guard.
+  # Guard: backend/test/f13-s4-spike/run-cost-export-spike.mjs passes, and OSV no longer
+  # reports glob/unzipper/uuid from the exceljs closure.
+  'exceljs>unzipper': 0.12.5
+  'exceljs>uuid': 11.1.1
   # GHSA-67mh: @esbuild-kit/core-utils 3.3.2 (@esbuild-kit/esm-loader via drizzle-kit 0.31.11) pins esbuild ~0.18.20.
   # Guard: `pnpm --filter @lexon/backend exec drizzle-kit check` exits 0 with unchanged output.
   '@esbuild-kit/core-utils>esbuild': 0.25.12

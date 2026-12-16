@@ -24,7 +24,7 @@ Current phase: STOP (a) candidate preparation; product implementation has not be
 - TanStack Table `/docs/introduction` from the brief returned 404; current v9 entry points are `/docs/overview` and `/docs/framework/react/quick-start`.
 - AI SDK 7.0.159 rejects system messages inside `messages`; use `instructions`.
 - BullMQ priority is intra-queue only. Fairness requires separate lanes plus application-level per-org Valkey permits.
-- ExcelJS is pinned but unmaintained; it must remain document-worker-only.
+- ExcelJS is pinned but unmaintained; it must remain document-worker-only. Its vulnerable transitive `unzipper`/`uuid` resolutions are pinned inside the ExcelJS closure to fixed aged versions through pnpm overrides.
 
 ## Next action
 
