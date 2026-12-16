@@ -862,19 +862,6 @@ test('F7 document capture states — card, upload, viewer', async ({
     },
   });
 
-  await captureBrandViews(page, 'document-docx-preview', {
-    open: async () => {
-      env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOCDOCXREADY}`);
-      await expect(
-        page.getByRole('button', { name: 'Viewing', exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
-        page.getByRole('textbox', { name: 'Document content' }),
-      ).toBeAttached({ timeout: 30_000 });
-    },
-  });
-
   const openEditorCapture = async (
     state: string,
     prepare?: () => Promise<void>,
@@ -1054,23 +1041,6 @@ test('F7 document capture states — card, upload, viewer', async ({
     },
     close: async () => {
       await page.keyboard.press('Escape');
-    },
-  });
-
-  await captureBrandViews(page, 'document-preview-preparing', {
-    open: async () => {
-      env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOCPREPARING}`);
-      await expect(page.locator('[data-preview-preparing]')).toBeVisible();
-      await expect(
-        page.getByText(
-          'Preparing the preview — the document is already ready',
-          {
-            exact: false,
-          },
-        ),
-      ).toBeVisible();
-      await expect(page.locator('canvas')).toHaveCount(0);
     },
   });
 

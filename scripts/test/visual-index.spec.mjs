@@ -739,6 +739,15 @@ test('the F4.1 index lists every state in four variants and matches the captures
       .filter(([, variants]) => variants.every((id) => planned.has(id)))
       .map(([state]) => state),
   );
+  const retirements = JSON.parse(
+    readFileSync(resolve(directory, 'retirements.json'), 'utf8'),
+  );
+  const retiredIds = new Set(retirements.images.map((image) => image.id));
+  const retiredStates = new Set(
+    [...states]
+      .filter(([, variants]) => variants.every((id) => retiredIds.has(id)))
+      .map(([state]) => state),
+  );
   // F14 uses the dedicated `F14-visual` set because its approved r30 prototype
   // is standalone. Those capture calls live in the same browser specs but are
   // explicitly outside the central F4.1 exact-state invariant; the dedicated
@@ -756,8 +765,19 @@ test('the F4.1 index lists every state in four variants and matches the captures
     'chat-document-edit-card',
   ]);
   assert.deepEqual(
-    [...captured].filter((state) => !dedicatedF14States.has(state)).toSorted(),
-    [...states.keys()].filter((state) => !plannedStates.has(state)).toSorted(),
+    [...captured]
+      .filter(
+        (state) => !dedicatedF14States.has(state) && !retiredStates.has(state),
+      )
+      .toSorted(),
+    [...states.keys()]
+      .filter((state) => !plannedStates.has(state) && !retiredStates.has(state))
+      .toSorted(),
+  );
+  assert.deepEqual(
+    [...captured].filter((state) => retiredStates.has(state)),
+    [],
+    'approved retired central states must not be captured again',
   );
   assert.deepEqual(
     [...states.keys()].filter((state) => dedicatedF14States.has(state)),
