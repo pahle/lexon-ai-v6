@@ -22,9 +22,11 @@ import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
-import { TabularContextProvider } from '../tabular-review/tabular-context.js';
-import { createTabularAvailability } from '../tabular-review/tabular-availability.js';
-import { TabularReviewAccessService } from '../tabular-review/tabular-review-access.service.js';
+import {
+  TabularContextProvider,
+  createTabularAvailability,
+  TabularReviewAccessService,
+} from '../tabular-review/index.js';
 import {
   composeFeatureAvailability,
   createSkillsAvailability,

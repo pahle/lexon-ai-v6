@@ -16,3 +16,5 @@ export {
   TabularReviewEventsService,
   reviewStreamKey,
 } from './tabular-review-streams.js';
+export { TabularContextProvider } from './tabular-context.js';
+export { createTabularAvailability } from './tabular-availability.js';

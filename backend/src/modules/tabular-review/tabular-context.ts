@@ -8,7 +8,7 @@ import type { ContextPiece, ContextProvider } from '../chat/index.js';
 import {
   TABULAR_CONTEXT_BUDGET,
   TABULAR_CONTEXT_ID,
-} from '../chat/chat-profiles.js';
+} from '../chat/index.js';
 import { TabularReviewAccessService } from './tabular-review-access.service.js';
 import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
 

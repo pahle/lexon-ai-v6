@@ -6,7 +6,7 @@ export {
 export { canTransition } from './run-state.js';
 export { RunService } from './run.service.js';
 export type { StartRunInput } from './run.service.js';
-export { CHAT_PROFILES, PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
+export { CHAT_PROFILES, PRODUCTION_CHAT_PROFILES, TABULAR_CONTEXT_BUDGET, TABULAR_CONTEXT_ID } from './chat-profiles.js';
 export { SKILLS_CONTEXT_ID } from './chat-profiles.js';
 export {
   CHAT_HISTORY_CONTEXT_ID,
