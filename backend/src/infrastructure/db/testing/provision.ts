@@ -1448,7 +1448,7 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
-export async function revertEditorMigrations0160To0170ForUpgradeTest(
+export async function revertEditorMigrations0160To0171ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1474,6 +1474,13 @@ export async function revertEditorMigrations0160To0170ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // 0171 is self-contained: drop the force-release definer before the lock
+    // table/access definers it depends on are rewound.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_editor_force_release_lock(uuid,uuid,text,text,uuid,uuid)',
+    );
+    await remove('0171_document_editor_force_release');
 
     // 0170 layered lifecycle deletion convergence by renaming the prior
     // definers. Reverse newest-first exactly so the 0160-0169 table/column
@@ -1633,7 +1640,7 @@ export async function revertEditorMigrations0160To0170ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertEditorMigrations0160To0170ForUpgradeTest(migratorUrl);
+  await revertEditorMigrations0160To0171ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

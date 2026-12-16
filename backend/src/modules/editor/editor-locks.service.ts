@@ -163,22 +163,32 @@ export class EditorLocksService {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const access = await this.access(tx, container, documentId);
-        if (access !== 'owner') throw forbidden();
-        const result = await requireSession(tx).client.query(
-          `DELETE FROM app.document_editor_locks
-           WHERE org_id=$1 AND document_id=$2
-           RETURNING holder_user_id`,
-          [ctx.orgId, documentId],
+        const result = await requireSession(tx).client.query<{
+          outcome: 'released' | 'forbidden' | 'not_found';
+          holder: string | null;
+        }>(
+          `SELECT outcome,holder::text
+           FROM ops.lexon_editor_force_release_lock($1,$2,$3,$4,$5,$6)`,
+          [
+            ctx.orgId,
+            container.kind === 'project' ? container.projectId : null,
+            container.kind === 'library' ? container.scope : null,
+            container.kind === 'library' ? container.libraryKind : null,
+            documentId,
+            ctx.userId,
+          ],
         );
-        if (!result.rows[0]) throw notFound();
+        const released = result.rows[0];
+        if (released?.outcome === 'forbidden') throw forbidden();
+        if (released?.outcome !== 'released' || !released.holder)
+          throw notFound();
         await this.appendAudit(
           tx,
           ctx,
           'document.editor.lock_force_released.v1',
           container,
           documentId,
-          result.rows[0].holder_user_id,
+          released.holder,
         );
         return { ok: true };
       },

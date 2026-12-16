@@ -953,6 +953,13 @@
       "when": 1793808001170,
       "tag": "0170_document_editor_lifecycle_convergence",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1793808001171,
+      "tag": "0171_document_editor_force_release",
+      "breakpoints": true
     }
   ]
 }

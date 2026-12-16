@@ -53,19 +53,31 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
       switching.select(identity, orgId),
     );
   }
-  const [owner, editor, viewer, outsider] = await Promise.all([
+  const [owner, editor, viewer, outsider, orgOwner] = await Promise.all([
     signIn('owner'),
     signIn('editor'),
     signIn('viewer'),
     signIn('outsider'),
+    signIn('org-owner'),
   ]);
   const team = await organizations.seedTeam([
     owner.userId,
     editor.userId,
     viewer.userId,
     outsider.userId,
+    orgOwner.userId,
   ]);
-  for (const user of [owner, editor, viewer, outsider])
+  const rolePools = createPlatformPools(services);
+  try {
+    await rolePools.migrator.query(
+      `UPDATE auth.member SET role='member'
+       WHERE organization_id=$1 AND user_id=ANY($2::uuid[])`,
+      [team.id, [editor.userId, viewer.userId, outsider.userId]],
+    );
+  } finally {
+    await rolePools.close();
+  }
+  for (const user of [owner, editor, viewer, outsider, orgOwner])
     await activate(user, team.id);
   const projectResponse = await fetch(`${origin}/api/projects`, {
     method: 'POST',
@@ -125,6 +137,7 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     editor,
     viewer,
     outsider,
+    orgOwner,
     orgId: team.id,
     projectId: project.id,
     documentId: completed.documentId,
@@ -267,6 +280,53 @@ test('editor locks enforce roles, lease tokens, conflict, and tenant invisibilit
       await auditPools.close();
     }
     expect(expiredLock.leaseToken).toBeDefined();
+  } finally {
+    await api.app.close();
+  }
+});
+
+test('organization owner force-releases a matter lock unless ethically denied', async ({
+  services,
+}) => {
+  const api = await boot(services);
+  try {
+    const base = `${api.origin}/api/projects/${api.projectId}/documents/${api.documentId}/editor/lock`;
+    const acquired = await fetch(base, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(acquired.status).toBe(201);
+
+    const organizationalOwner = await fetch(`${base}/force-release`, {
+      method: 'POST',
+      headers: api.headers(api.orgOwner.cookieHeaders),
+      body: '{}',
+    });
+    expect(organizationalOwner.status).toBe(200);
+
+    const reacquired = await fetch(base, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(reacquired.status).toBe(201);
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.project_denies(org_id,project_id,user_id,set_by_user_id)
+         VALUES ($1,$2,$3,$4)`,
+        [api.orgId, api.projectId, api.orgOwner.userId, api.owner.userId],
+      );
+    } finally {
+      await pools.close();
+    }
+    const denied = await fetch(`${base}/force-release`, {
+      method: 'POST',
+      headers: api.headers(api.orgOwner.cookieHeaders),
+      body: '{}',
+    });
+    expect(denied.status).toBe(404);
   } finally {
     await api.app.close();
   }
@@ -597,6 +657,18 @@ test('library editor route uses the existing library container pattern', async (
       body: '{}',
     });
     expect(lock.status).toBe(201);
+    const forced = await fetch(`${base}/lock/force-release`, {
+      method: 'POST',
+      headers: api.headers(api.orgOwner.cookieHeaders),
+      body: '{}',
+    });
+    expect(forced.status).toBe(200);
+    const reacquired = await fetch(`${base}/lock`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: '{}',
+    });
+    expect(reacquired.status).toBe(201);
   } finally {
     await api.app.close();
   }
