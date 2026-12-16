@@ -160,6 +160,7 @@ export function DocxEditorShell({
   const [markupMode, setMarkupMode] = useState<ReviewDisplayMode>('all-markup');
   const [savingVersion, setSavingVersion] = useState(false);
   const [edits, setEdits] = useState<readonly DocumentEditCard[]>([]);
+  const [jumpStatus, setJumpStatus] = useState<string | null>(null);
   const editorRef = useRef<EditorHost | null>(null);
   const lockRef = useRef<EditorLockController | null>(null);
   const baseVersionRef = useRef<string | null>(null);
@@ -222,8 +223,17 @@ export function DocxEditorShell({
     const paraId = anchor.revisions[0]?.startParagraphId;
     if (!paraId) return;
     const target = { paraId };
-    if (editorRef.current?.scrollToAnchor(target, { block: 'centerIfNeeded' }))
-      editorRef.current.highlightAnchor?.(target, { timeoutMs: 1500 });
+    const revealed = editorRef.current?.scrollToAnchor(target, {
+      block: 'centerIfNeeded',
+    });
+    if (revealed === true) {
+      editorRef.current?.highlightAnchor?.(target, { timeoutMs: 1500 });
+      setJumpStatus('Revision target is in view.');
+    } else {
+      setJumpStatus(
+        'The revision target could not be found in the open document.',
+      );
+    }
   }
 
   const autosave = useMemo(
@@ -526,6 +536,11 @@ export function DocxEditorShell({
                       onJump={jumpToEdit}
                     />
                   ))}
+                  {jumpStatus ? (
+                    <p role="status" className="text-muted-foreground text-xs">
+                      {jumpStatus}
+                    </p>
+                  ) : null}
                 </section>
               ) : null}
               <ReviewPane />

@@ -499,6 +499,11 @@ describe('DocxEditorShell', () => {
       { paraId: 'p1' },
       expect.objectContaining({ timeoutMs: 1500 }),
     );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes(
+        'Revision target is in view.',
+      ),
+    );
     await view.unmount();
   });
 

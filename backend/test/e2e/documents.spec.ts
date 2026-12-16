@@ -1229,9 +1229,10 @@ test('edit_document approval writes an immutable version and the editor decision
   await expect(card).toContainText('Document edit ready for review');
   await expect(card).toContainText('Pending');
   await expect(card).toContainText('Align the payment deadline.');
-  await expect(
-    card.getByRole('button', { name: 'Open document at revision' }),
-  ).toBeVisible();
+  await card.getByRole('button', { name: 'Open document at revision' }).click();
+  await expect(page.getByText('Revision target is in view.')).toBeVisible({
+    timeout: 10_000,
+  });
   await card.getByRole('button', { name: 'Accept edit', exact: true }).click();
   await expect
     .poll(

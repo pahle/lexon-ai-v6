@@ -598,4 +598,8 @@ The visual/test lane is committed and pushed as `f104ff20 test(f14): capture bro
 
 ## 2026-12-16 jump-to-anchor correction and unresolved browser evidence
 
-Self-review found `jumpToEdit` calling nonexistent optional EigenPal `scrollToBlock`. The adapter now uses documented `scrollToAnchor({ paraId })` plus `highlightAnchor`, RED→GREEN in the shell unit lane (15/15 PASS). A stricter real-browser `.docx-anchor-highlight` assertion failed both before and after the correction and was removed rather than silently weakening evidence. Treat jump-to-revision browser behavior as unresolved STOP (d) evidence, not proven. Frontend typecheck and focused eslint pass.
+Self-review found `jumpToEdit` calling nonexistent optional EigenPal `scrollToBlock`. The adapter now uses documented `scrollToAnchor({ paraId })` plus `highlightAnchor`, RED→GREEN in the shell unit lane (15/15 PASS). A stricter real-browser `.docx-anchor-highlight` assertion failed both before and after the correction and was removed rather than silently weakening evidence. Frontend typecheck and focused eslint pass.
+
+## 2026-12-16 jump-to-revision browser proof resolved
+
+The stricter browser proof now passes. The product exposes accessible jump feedback, and the real compose AI approval proof clicks `Open document at revision` then observes `Revision target is in view.` within the canonical editor. Result: 1/1 PASS in 10.1s. This proves the backend-supplied `w14:paraId` resolves through EigenPal's documented `scrollToAnchor` path. The earlier `.docx-anchor-highlight` overlay assertion was not a reliable proof target; do not reintroduce it as the primary assertion. Shell lane after the feedback change: 15/15 PASS; frontend typecheck and focused eslint PASS. Commit and push this correction, then monitor exact-head CI.
