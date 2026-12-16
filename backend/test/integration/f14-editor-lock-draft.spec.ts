@@ -371,7 +371,10 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     expect(open.status).toBe(200);
     expect(await open.json()).toEqual({
       documentId: api.documentId,
+      documentName: 'contract.docx',
       currentVersionId: versionId,
+      currentVersionNumber: 1,
+      mediaType: docxMedia,
       access: 'viewer',
       lock: null,
       draft: null,
@@ -642,7 +645,10 @@ test('library editor route uses the existing library container pattern', async (
     expect(open.status).toBe(200);
     expect(await open.json()).toMatchObject({
       documentId,
+      documentName: 'library.docx',
       currentVersionId: versionId,
+      currentVersionNumber: 1,
+      mediaType: docxMedia,
       access: 'owner',
       lock: null,
       draft: null,

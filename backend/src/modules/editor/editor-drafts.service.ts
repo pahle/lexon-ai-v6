@@ -78,9 +78,18 @@ export class EditorDraftsService {
       async (tx) => {
         const access = await this.access(tx, container, documentId);
         const { client } = requireSession(tx);
-        const document = await client.query<{ current_version_id: string }>(
-          `SELECT current_version_id::text FROM app.documents
-           WHERE org_id=$1 AND id=$2`,
+        const document = await client.query<{
+          display_name: string;
+          current_version_id: string;
+          version_number: number;
+          media_type: string;
+        }>(
+          `SELECT d.display_name,d.current_version_id::text,
+             v.version_number,v.media_type
+           FROM app.documents d
+           JOIN app.document_versions v ON v.org_id=d.org_id
+             AND v.id=d.current_version_id
+           WHERE d.org_id=$1 AND d.id=$2`,
           [ctx.orgId, documentId],
         );
         if (!document.rows[0]) throw notFound();
@@ -100,7 +109,10 @@ export class EditorDraftsService {
         const draftRow = draft.rows[0];
         return {
           documentId,
+          documentName: document.rows[0].display_name,
           currentVersionId: document.rows[0].current_version_id,
+          currentVersionNumber: document.rows[0].version_number,
+          mediaType: document.rows[0].media_type,
           access,
           lock: lockRow
             ? {

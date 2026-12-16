@@ -154,7 +154,10 @@ export type EditorDraftState = z.infer<typeof EditorDraftStateSchema>;
 
 export const EditorOpenResultSchema = z.strictObject({
   documentId: uuid,
+  documentName: boundedLabel,
   currentVersionId: uuid,
+  currentVersionNumber: z.number().int().min(1),
+  mediaType: z.string().min(1).max(255),
   access: z.enum(['owner', 'editor', 'viewer']),
   lock: EditorLockStateSchema.nullable(),
   draft: EditorDraftStateSchema.nullable(),
