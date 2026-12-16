@@ -284,3 +284,300 @@ Do not promote visual baselines. Existing F4.1 visual ids `document-docx-preview
 Task 15 compose progress: second browser-flow run proved real typing/autosave/draft persistence, save-version, Versions navigation, rename, restore, and pipeline promotion all worked; it failed only because the test attempted to delete v1 after v1 had immutable descendants (restore parent lineage). Backend deletion correctly conflicts on lineage FK. Test corrected to delete leaf noncurrent v2 instead and expect `[1,3]`; third compose run is in shell `f14flowcompose3`. This is a test-semantics correction, not a production weakening.
 
 Push checkpoint: local compose browser flow PASSED 1/1 in 19.9s at project f14d06 after correction to delete leaf v2. Pushed `5727ad6b feat(f14): add selection comment lifecycle` and `1f3b63f5 test(f14): prove browser editor version lifecycle`; PR #356 exact head is now `1f3b63f5`. Working tree was clean immediately after push. Remaining STOP(d): conflict/lock browser flow, review/comment/revision/browser AI approval coverage, capture packet against approved r30 (including deliberate pending treatment for affected `document-docx-preview*` views), acceptance matrix update, exact-head CI green. Do not promote baselines.
+
+## 2026-12-16 Task 15 conflict/AI/review/capture compaction checkpoint
+
+Branch `f14-stop-d-frontend`; PR #356. Local working tree is intentionally dirty. Do not promote visual baselines.
+
+Committed/pushed before this checkpoint: `2947608b docs(f14): checkpoint browser lifecycle proof`; real compose lifecycle test passed 1/1 in 19.9s. Since then these uncommitted Task 15 changes exist:
+
+1. `backend/test/e2e/documents.spec.ts` now has additional real-browser proofs and helpers:
+   - `DOCX editor surfaces a stale-save conflict and saves a conflict branch`: **PASSED** in compose project f14d13 (10.1s). It direct-saves v2 through the real API, proves the open v1 editor save returns the conflict banner, and saves a conflict branch v3.
+   - `DOCX editor shows another editor’s lock as read-only`: **PASSED** in compose project f14d14 (10.2s). Andi acquires the lock before open; Dewi sees locked/read-only and cannot enter Editing.
+   - lifecycle test now also asserts real `GET editor/export?format=docx|pdf` responses (`PK` and `%PDF-`); this addition has not been rerun yet.
+   - `edit_document approval writes an immutable version and the editor decision card accepts it`: **FAILS before the approval dock**. `backend/test/e2e/chat-worker-main.mjs` now scripts `[f14-edit-document:<documentId>:<versionId>]` into a real `edit_document` tool proposal. In compose f14d14/f14d15 the chat run ends failed (`The response could not be completed`) and no operation dock appears. Regex was loosened from anchored to unanchored but not fixed. Kept stack is torn down on failure by design. `test-results/compose-logs.txt` shows no useful AI-worker error beyond startup; API `ERR_HTTP_HEADERS_SENT` appears after SSE disconnect and is probably incidental. Next systematic-debugging step: reproduce the validation/proposal path in an integration or instrument the scripted gateway to expose the exact input/error; do not weaken product behavior.
+   - `DOCX editor creates a selection comment and resolves a suggesting-mode revision`: test written but first compose run is still in shell `f14reviewcompose` (project f14d16). It selects document text with Ctrl+A, creates/replies/resolves a comment, then types in Suggesting and accepts the tracked insertion. Read that shell before editing.
+2. `backend/test/e2e/brand-visual-documents.spec.ts` has uncommitted visual-lane work:
+   - imports `makeEditorFixtureDocx` and serves real DOCX bytes for `DOCDOCXREADY`;
+   - route-fixtures canonical editor endpoints (`editor`, lock, draft/version save conflict, edits, export) deterministically;
+   - adapts old `document-docx-preview` capture to wait for canonical editor chrome/textbox;
+   - adds capture calls for `document-docx-editor-readonly`, `-editing`, `-suggesting`, `-locked-by-other`, `-conflict`, `-comments`, `-ai-edits`, and `document-versions-manage`.
+   - lint PASS and backend typecheck PASS after these edits, but no capture run has executed. Important unresolved visual governance: old `document-docx-preview-unavailable` is conceptually obsolete because ready DOCX now opens the canonical editor regardless of rendition; decide deliberately whether it is retired/repurposed rather than silently forcing it.
+3. `docs/references/F4.1-visual/index.json` has uncommitted registration of all 40 required F14 view ids (10 states × viewport/theme) with `prototypeReference` `r30/...`, and adds them to top-level `pending`. Current diff is too large (810+/448-) because the script sorted all views. Before committing, reconstruct the file from `git show HEAD:docs/references/F4.1-visual/index.json` and insert only the new entries in sorted positions so the diff is additive; then validate with the visual index tests. Chat captures are registered but NOT implemented yet.
+4. Chat visual captures `chat-document-edit-approval` and `chat-document-edit-card` are not implemented. Prototype evidence: `prototype.src.html` lines ~2616-2630. `chat-document-edit-card` is drawn inside the assistant message in the prototype, while the current product implementation renders decision cards in the editor rail (`editor-shell.tsx`); this mismatch needs deliberate acceptance/reviewer treatment, not silent redesign.
+5. `backend/test/e2e/chat-worker-main.mjs` has the uncommitted F14 scripted marker described above.
+
+Immediate next steps: (1) read `f14reviewcompose`; diagnose/fix comment/revision browser proof; (2) systematically debug why the scripted edit_document proposal never reaches pause/dock; (3) rerun lifecycle export assertion; (4) repair visual index diff to additive-only and finish capture implementation/governance; (5) run focused typecheck/lint, commit coherent slices separately, push, monitor exact-head CI. Do not request STOP(d) adjudication or promote baselines.
+
+### Additional compaction note (same lane)
+
+- Visual index diff was repaired to additive-only: `git diff --numstat` now `362 0`; `node scripts/test/visual-planned.spec.mjs` PASS 6/6.
+- Comment/revision compose f14d17 progressed past draft creation and reply. It failed only on a strict locator: two visible `Resolve` buttons. Test now uses `.first()` as a probe; this may expose a real duplicate-action accessibility/product issue. Rerun not yet done.
+- Missing coverage insight: `f14-edit-document-approval.spec.ts` previously tested only post-approval execution, not `editDocumentTool.validateProposal`. A RED validation assertion was inserted into that integration test and the test command is still running in shell `0670ec`; inspect `/tmp/f14-validation-test.log`. Hypothesis: validation refuses (`stale_or_unavailable` or access), the run iterates because the scripted gateway deletes its run counter, repeats the same proposal, and terminates at iteration limit. Do not assume; use the integration result/database evidence.
+- Uncommitted dirty files now also include `backend/test/integration/f14-edit-document-approval.spec.ts`.
+
+## 2026-12-16 CI/test-semantics debugging checkpoint
+
+Exact pushed PR #356 head `2947608b` has CI failures. Facts established:
+
+- `unit-integration` failed because `frontend/test/document-f71-states.spec.tsx` still tested retired DOCX conversion-preview behavior. Local reproduction initially: 7 timeouts/28.
+- Important evidence: the accidentally broad backend command actually ran the whole backend unit+integration suite and passed **372 files / 2 skipped; 2,487 tests / 2 skipped**. It included the newly inserted direct `editDocumentTool.validateProposal` assertion, so simple validation access/current-version failure is NOT reproduced. Do not claim validation is the root cause.
+- `compose-e2e (2/3)` failed in F7.1 because DOCX now opens canonical editor while the test still waited for conversion-preview `canvas` and fidelity notice.
+- Test-only corrections now uncommitted:
+  - `frontend/test/document-f71-states.spec.tsx`: conversion preparing/unavailable/ready-rendition cases switched to legacy `application/msword`, preserving behavior coverage where conversion preview still exists. `views a ready legacy DOC` passes alone. However `shows the preparing panel` and `shows the unavailable panel` still time out even alone; inspect `DocumentPage` conditional before further edits. Later PdfViewer tests pass alone, so cascade is order/act leakage, not intrinsicPdfViewer failure.
+  - `backend/test/e2e/documents.spec.ts`: F7.1 title/comments updated and DOCX assertions now expect canonical editor chrome/textbox and no rendition notice while retaining wire-level rendition/download byte proofs.
+- Comment/revision compose f14d17 progressed through comment+reply and failed only because two visible Resolve buttons caused strict locator violation; `.first()` probe is now in spec but not rerun. This duplicate visible action may itself be a product accessibility defect; investigate DOM/implementation rather than hiding it.
+- `0670ec` full backend suite is finished and no longer running.
+- Untracked `docs/references/F7-perf-2026-12-16.jsonl` was generated incidentally by the broad test command. Inspect and remove it before commit; it is not intentional F14 evidence.
+- Visual index is additive-only (362/0) and visual-planned spec passed, but visual capture implementation remains uncommitted/incomplete. Chat captures unimplemented. No baselines promoted.
+
+Immediate next steps: (1) finish correcting f71 panel tests by inspecting actual production conditional; run focused file green; (2) rerun comment/revision compose after Resolve probe; (3) diagnose AI approval using evidence. Since direct validation passes, next best systematic-debugging step is to preserve a stack by temporarily making the browser test exit success after the run failure or otherwise query operation/run rows before teardown; determine whether operation exists/paused/refused or no proposal was generated. Do not guess. (4) typecheck/lint and commit test-semantics fixes separately; push only once coherent.
+
+## 2026-12-16 late debug checkpoint — commits made, compose f14d19 running
+
+Committed locally on `f14-stop-d-frontend` (not yet pushed):
+
+- `87c0db86 fix(f14): restore legacy word preview panels`
+  - RED evidence: legacy DOC preparing/unavailable panel tests timed out even alone because production `DocumentPage` no longer rendered `DocxPending` panels after canonical-DOCX integration.
+  - Fix: only legacy `application/msword` uses `PreviewPreparing`/`PreviewUnavailable`; canonical DOCX remains editor-first.
+  - GREEN: `frontend/test/document-f71-states.spec.tsx` **28/28 PASS**.
+- `5d3e74c2 fix(f14): group comment replies in threads`
+  - RED evidence: unit test proved two top-level actionable comment cards/Resolve buttons when a reply exists; old-image compose f14d18 additionally showed both cards flipping to duplicate `Reopen` actions after one click.
+  - Vendor evidence: EigenPal `useReview().items` includes replies; internal packaged UI filters child comments using `parentId`/`parentRevisionId`.
+  - Fix: custom rail groups replies under parent thread and renders one root Resolve/Reopen action.
+  - GREEN: `frontend/test/docx-editor-shell.spec.tsx` **11/11 PASS**, frontend typecheck PASS, focused eslint PASS.
+
+Currently running: real compose review proof
+
+```sh
+LEXON_E2E_PROJECT=lexon-e2e-f14d19 node scripts/e2e.mjs backend/test/e2e/documents.spec.ts -g "DOCX editor creates a selection comment" --project chat-browser
+```
+
+Shell id `f14reviewcompose4`. This is the first run containing the reply-grouping production fix. Do not treat older f14d18 as validation of the fix.
+
+Uncommitted important work remains:
+
+- `backend/test/e2e/documents.spec.ts`: browser AI/review proofs, canonical F7.1 assertions, failure-time AI diagnostics (`f14-edit-document-run-state` attachment), no `.first()` Resolve workaround (strict locator restored).
+- `backend/test/e2e/chat-worker-main.mjs`: scripted edit_document marker/gateway support.
+- `backend/test/integration/f14-edit-document-approval.spec.ts`: direct validateProposal coverage; it PASSED as part of broad backend suite, so validation access hypothesis is unproven.
+- `backend/test/e2e/brand-visual-documents.spec.ts` and `docs/references/F4.1-visual/index.json`: visual work incomplete; index additive-only and visual-planned passed earlier.
+- `checkpoint-f14.md`.
+- Untracked generated artifacts: `docs/references/F6-list-gate-2026-12-16.jsonl`, `docs/references/F7-perf-2026-12-16.jsonl`, `docs/references/F7.2-rls-gate-2026-12-16.jsonl`. They were produced by accidental broad tests. Do not commit unless intentionally required.
+
+Critical AI approval debugging facts:
+
+- Direct `editDocumentTool.validateProposal` passes in integration fixture. Do not assume validation failure.
+- Browser symptom remains no operation dock and generic error. Next run will attach `f14-edit-document-run-state` with assistant status/operations/worker input shape if dock fails.
+- Step executor refuses validation failures into next generation rather than terminal invalid; repeated same user prompt increments count and second generation would generic-answer, so the observed terminal error more likely indicates either marker/prompt mismatch, schema invalid terminal, a thrown validation error, or frontend/SSE/operation rendering failure. Use the attachment evidence, do not guess.
+- `configureEditDocumentTool` is wired in `chat-runtime.providers.ts`; registry includes `editDocumentTool`; `chat` and `project-chat` profiles both include `editor.write`.
+
+Immediate next steps:
+
+1. Read f14d19 result. If pass, commit browser review proof separately or as part of coherent test slice. If fail, inspect new error context before edits.
+2. Run AI approval compose proof with fresh project f14d20 using current diagnostic attachment. Inspect attachment in `test-results/...` before changing production.
+3. Commit and push at least product fixes + passing proofs. Exact-head CI for currently pushed `2947608b` is already stale/red due semantics now fixed locally.
+4. Finish visual chat captures/governance and capture lane; no baseline promotion.
+5. Update acceptance matrix/checkpoint; run full verification.
+
+## 2026-12-16 compose f14d19 result + third product fix
+
+f14d19 result: comment thread portion now PASSED in real browser (create/reply/resolve/reopen advanced). New failure was clicking `Suggesting` left `aria-pressed=false`. Root cause proved: shell acquired a second lease when switching edit→suggesting; backend correctly refused duplicate self-lock and shell fell back to view. Not the same bug as replies.
+
+New local commit (not pushed):
+
+- `755e9be1 fix(f14): reuse editor lease across modes`
+  - RED unit: second acquire rejects 409 and mode cannot become suggesting.
+  - Fix: reuse live `lockRef.current` when switching modes.
+  - GREEN: shell **12/12 PASS**, frontend typecheck PASS, focused eslint PASS.
+
+Local unpushed commits now: `87c0db86`, `5d3e74c2`, `755e9be1`.
+
+Next exact action: rerun review proof in fresh project `lexon-e2e-f14d20`. Then run AI proof `lexon-e2e-f14d21` and inspect `f14-edit-document-run-state` attachment if it fails. Push only after at least these proofs or make clear which remains failing.
+
+## 2026-12-16 near-compaction state
+
+`lexon-e2e-f14d20` review proof is currently building/running as direct background pid recorded in `/tmp/f14-review-d20.pid`; log `/tmp/f14-review-d20.log`. It contains commit `755e9be1` lease reuse. Do not start another compose until reading it.
+
+Static AI approval clue (unproven): `latestPrompt` in `chat-worker-main.mjs` only returns user content when `content` is a string. Existing scripted markers have historically passed, so do not assume mismatch; the new failure attachment’s `workerInputShape` will settle whether `/workspace` composer sends string or array/object content. If shape is array/object, fix latestPrompt harness extraction. If string with correct length/marker, inspect operations/run state.
+
+Nothing new pushed. Local commits unpushed: `87c0db86`, `5d3e74c2`, `755e9be1`.
+
+## 2026-12-16 review proof GREEN
+
+`lexon-e2e-f14d20` real compose result: `DOCX editor creates a selection comment and resolves a suggesting-mode revision` **PASSED 1/1 in 9.8s**. This validates both reply grouping and lease reuse in the real browser.
+
+Next exact action: run AI approval proof in fresh project `lexon-e2e-f14d21` with the diagnostic attachment. Do not push until AI proof is diagnosed/fixed because `documents.spec.ts` still contains that red proof. Commit slicing must account for the fact that review proof, AI proof, F7 canonical assertions, and diagnostics share `backend/test/e2e/documents.spec.ts`.
+
+## 2026-12-16 AI proof f14d21 RED with diagnostics
+
+AI approval proof still RED at dock after 30s. Test artifacts are in `test-results/backend-test-e2e-documents-eeb43-or-decision-card-accepts-it-chat-browser/`; inspect attached `f14-edit-document-run-state` (may be in report/attachment files rather than error-context.md). Next step is read that attachment before any production edit.
+
+## 2026-12-16 AI root-cause hypothesis strengthened — worker feature-gate wiring
+
+Static evidence found while f14d22 builds: `chat-runtime.providers.ts` run-start wiring uses `composeFeatureAvailability([webresearch, skills, editor])`, but `backend/src/bootstrap/ai-worker-providers.ts` StepExecutor wiring constructs ONLY `createWebresearchAvailability`. Therefore `editor.write` is present at run creation but stripped on every worker step; `edit_document` can be treated as access-revoked before pausing. This matches the browser symptom better than validation: direct validateProposal passes. Treat as highly likely but still confirm with f14d22 artifact or a focused wiring test. Do not guess without a RED test.
+
+Immediate next: (1) read f14d22 result/evidence; (2) write focused RED coverage proving ai-worker StepExecutor feature availability includes editor.write, preferably behavioral through production provider factory or a factored shared composition helper; (3) fix by composing webresearch+skills+editor exactly as API does; (4) rerun AI proof fresh project.
+
+## 2026-12-16 AI evidence decisive / wiring RED in progress
+
+f14d22 artifact written successfully at `test-results/backend-test-e2e-documents-eeb43-or-decision-card-accepts-it-chat-browser/f14-edit-document-run-state.json`: chat assistant `failed`, zero operations, worker input roles `[system,system,user]`, lastUser `{type:string,textLength:121}`. Live SQL independently showed run `f6765608-32bd-4274-9f1a-890535e51c04` = `failed / AI_INVALID_TOOL / model_iterations=1`, correct marker input text, zero persisted operations. Therefore prompt extraction is correct; failure occurs in pre-persist `prepareOperationProposals`, before validateProposal and before any dock. Given schema/input match, the plausible closed-world failure is missing `editor.write` capability. Static production wiring confirms ai-worker StepExecutor only constructs webresearch availability while API composes webresearch+skills+editor. This is the root-cause hypothesis to prove with `backend/test/integration/ai-worker-editor-availability.spec.ts`.
+
+The new wiring test file exists and the command `pnpm test --project backend-integration -- backend/test/integration/ai-worker-editor-availability.spec.ts` is running in shell `0b4e7e`; inspect `/tmp/f14-worker-availability-red.log`. It may be slow because file-services provisions isolated infrastructure. Do not edit production until RED result is read unless already independently proven.
+
+f14d22 is finished/torn down. No compose currently running.
+
+## 2026-12-16 AI root cause fixed locally — compose proof running
+
+RED verified: new `backend/test/unit/ai-worker-editor-availability.spec.ts` failed with `expected false to be true` for production ai-worker StepExecutor `editor.write` availability. This exactly matches f14d22 evidence (`AI_INVALID_TOOL`, zero persisted operations) because `prepareOperationProposals` returns null when a required capability is absent.
+
+Fix applied locally in `backend/src/bootstrap/ai-worker-providers.ts`: StepExecutor now composes `createWebresearchAvailability`, `createSkillsAvailability`, and `createEditorAvailability`, matching API run-start availability. GREEN: focused unit test PASS; backend typecheck PASS; focused eslint PASS.
+
+Fresh real-browser proof started in project `lexon-e2e-f14d23`; log `/tmp/f14-ai-d23.log`, pid `/tmp/f14-ai-d23.pid`. Do not use older evidence as final proof. Next: inspect f14d23. If dock appears and approval flow passes, run the F7.1 canonical browser proof and then decide/commit coherent slices. Dirty harness/test/docs files remain as before plus the production wiring fix and new unit test.
+
+## 2026-12-16 f14d23 build status
+
+The f14d23 compose proof is still in cold image build (LibreOffice/OCR layers), not yet in the browser test. No new failure evidence. While waiting, do not start parallel compose lanes. If context resets, first read `/tmp/f14-ai-d23.log`; then either diagnose test artifacts or, if it passes, commit the wiring fix plus evidence-test slice and continue remaining STOP(d) lanes.
+
+## 2026-12-16 wiring fix committed / F7.1 proof running
+
+Committed local `bb0069c1 fix(f14): preserve editor capability in ai worker` (unpushed). Exact AI approval proof passed in fresh `lexon-e2e-f14d23` before commit: 1/1 PASS 14.9s. This validates the root-cause fix end-to-end.
+
+Now running F7.1 canonical-editor browser proof in `lexon-e2e-f14d24`, log `/tmp/f14-f71-d24.log`, pid `/tmp/f14-f71-d24.pid`; still in cold OCR/image build. Next: inspect this run; if green, commit browser-test slice (`backend/test/e2e/documents.spec.ts`, `chat-worker-main.mjs` as appropriate), then tackle visual capture/index/acceptance matrix and push. Do not commit generated gate jsonl artifacts accidentally.
+
+## 2026-12-16 post-compaction resume / browser proofs committed / chat-card product gap
+
+F7.1 canonical-editor compose proof `lexon-e2e-f14d24` PASSED 1/1 in 18.6s. Browser-proof slice committed locally as `6dbc046c test(f14): prove canonical document browser flows` after focused eslint PASS. Local unpushed commits now include product fixes `87c0db86`, `5d3e74c2`, `755e9be1`, worker fix `bb0069c1`, browser proofs `6dbc046c`; remote PR #356 head remains older `2947608b`.
+
+Incidental generated gate jsonl files were moved out of repo to `/tmp/f14-incidental-gates/`; do not commit them.
+
+Remaining dirty files: `backend/test/e2e/brand-visual-documents.spec.ts`, `docs/references/F4.1-visual/index.json`, `checkpoint-f14.md`.
+
+Important visual-governance facts:
+
+- Central index currently has exactly 40 pending F14 variants for 10 r30 states; `visual-planned` passed earlier.
+- `docs/design/f14-prototype/README.md` says central-index registration was deferred and either a dedicated F14 visual set or central-prototype folding is required. The current branch has chosen central-index registration, but central F4.1 prototype does NOT know F14 states. Therefore `visual-capture-stack run ...` automatic compare against central prototype is not authoritative for F14. After capture, run comparison manually with `--prototype docs/design/f14-prototype/source/prototype.html`.
+- No baselines may be promoted.
+
+Newly discovered product gap (must fix before truthful chat visual capture): `chat-document-edit-card` is approved in r30 but production chat thread has no renderer for it. `DocumentEditDecisionCard` exists only in `frontend/src/components/chat/document-edit-card.tsx` and is used only by the DOCX editor rail. `ChatToolRow` has no edit_document card path. Backend `editDocumentTool.execute` returns only `{status:'pending_decision',editId,sourceVersionId,resultVersionId,revisionCount,sha256}` — no document/project/reason/revisionAnchor/runId metadata needed by a chat card. This is real missing Task 14/15 functionality, not just a visual fixture problem.
+
+Recommended narrow implementation path (RED-first):
+
+1. Backend integration/unit test: enrich `editDocumentTool.execute` result with bounded non-content metadata needed for the chat card: `documentId`, container metadata (`projectId` or library scope/kind), `reasonSummary`, `revisionAnchor`, `runId`, `createdAt` (and perhaps document display name if useful). Do not include find/replace/context text.
+2. Frontend failing test around `ChatToolRow`/canonical operation hydration: completed edit_document operation renders `DocumentEditDecisionCard` in the chat thread, content-free, with Open/Accept/Reject actions; no raw generic JSON fields leak substitution content.
+3. Implement chat card path in `ChatToolRow` using the enriched output. Decision POST can use existing project route `/api/projects/:projectId/documents/:documentId/editor/edits/:editId/decision` when projectId is present. Library containers need equivalent `/api/library/:scope/:kind/documents/:documentId/editor/edits/:editId/decision` route support; inspect existing library controller before deciding scope. If this becomes too broad, at minimum implement project-container path truthfully because F14 browser proof is project-based; do not fake library support.
+4. Jump action should open the document editor route for project docs; if exact revision anchoring is not wired yet, use the existing `Open document at revision` callback semantics or implement a narrow navigation/card behavior according to existing tests/design. Do not silently claim full support.
+5. Then implement chat visual capture fixtures using the real canonical operation hydration path (extend `chat-state-fixtures.ts` f5-like states), not mock DOM.
+
+Immediate next: write backend/frontend RED tests for this missing chat-card lane. Do not start visual stack until the product gap is resolved or explicitly documented as impossible.
+
+## 2026-12-16 chat-card product gap fixed locally
+
+Committed `ba15669c feat(f14): render document edit cards in chat`.
+
+RED evidence before implementation:
+
+- backend integration failed because execute output lacked documentId/projectId/reasonSummary/revisionAnchor/runId/createdAt.
+- frontend chat test failed because completed edit_document operation rendered no `[data-document-edit-card]`.
+
+Implementation:
+
+- `editDocumentTool.execute` now returns bounded non-content metadata (`documentId`, container metadata, reasonSummary, revisionAnchor, runId, createdAt); test asserts no find/replace content leaks.
+- new `frontend/src/components/chat/document-edit-tool-card.tsx` reads that output, refreshes durable edit state through `/editor/edits`, renders `DocumentEditDecisionCard` in chat, navigates to the document, and POSTs real editor edit decisions.
+- `ChatToolRow` routes completed edit_document output to this card instead of generic JSON-like rows.
+
+Verified:
+
+- focused frontend chat/card tests 20/20 PASS
+- frontend typecheck PASS
+- backend typecheck PASS
+- focused eslint PASS
+- backend integration `f14-edit-document-approval` PASS
+
+Still dirty/uncommitted visual lane files: `backend/test/e2e/brand-visual-documents.spec.ts`, `docs/references/F4.1-visual/index.json`, `checkpoint-f14.md`.
+
+Immediate next:
+
+1. Implement chat visual capture states `chat-document-edit-approval` and `chat-document-edit-card` through canonical operation fixtures. For edit card fixture, output shape can mirror the new backend shape and intercept GET `/editor/edits` returning the same pending edit.
+2. Validate/complete document visual capture spec.
+3. Capture using visual stack in capture mode; authoritative comparison must use `--prototype docs/design/f14-prototype/source/prototype.html` because central F4.1 prototype lacks F14 states. Never promote baselines.
+4. Commit visual slice separately; update acceptance matrix; push all commits; monitor exact-head CI.
+
+## 2026-12-16 visual fixtures implemented but not yet capture-proven
+
+After `ba15669c`, visual fixture implementation continued. Dirty/uncommitted:
+
+- `backend/test/e2e/chat-state-fixtures.ts`: added deterministic `document-edit-approval` and `document-edit-card` f5-style canonical states, with bounded edit_document operation input and enriched non-content output.
+- `backend/test/e2e/brand-visual-chat.spec.ts`: added captures for `chat-document-edit-approval` and `chat-document-edit-card`; card intercepts GET `/editor/edits` and asserts real `[data-document-edit-card]`.
+- `backend/test/e2e/brand-visual-documents.spec.ts`: pre-existing uncommitted F14 editor/document capture implementation (readonly/editing/suggesting/locked/conflict/comments/ai-edits/versions-manage), still not browser-proven.
+- `docs/references/F4.1-visual/index.json`: 40 pending F14 variants.
+
+Verification so far after these edits: focused eslint PASS; backend typecheck PASS. No visual capture has run yet.
+
+A background command was just started: `node scripts/visual-capture-stack.mjs up`, log `/tmp/f14-visual-stack-up.log`, pid file `/tmp/f14-visual-stack-up.pid`.
+
+Immediate resume:
+
+1. Check `/tmp/f14-visual-stack-up.log` and `node scripts/visual-capture-stack.mjs status`.
+2. If up, run focused captures. Groups include `chat` and `documents`. Likely commands:
+   - `node scripts/visual-capture-stack.mjs run chat --ids chat-document-edit-approval,chat-document-edit-card --linux` (inspect script exact `--ids` syntax first)
+   - `node scripts/visual-capture-stack.mjs run documents --ids document-docx-editor-readonly,document-docx-editor-editing,document-docx-editor-suggesting,document-docx-editor-locked-by-other,document-docx-editor-conflict,document-docx-editor-comments,document-docx-editor-ai-edits,document-versions-manage --linux`
+     Do not assume syntax; inspect `scripts/visual-capture-stack.mjs`.
+3. Expect first failures; triage screenshots/logs, especially EigenPal editor readiness, strict fixture wire shape, comments/AI edits, mobile capture layout, and chat editor GET interception.
+4. Automatic compare against central prototype is not authoritative. After capture, compare manually with `--prototype docs/design/f14-prototype/source/prototype.html`. Do not promote baselines.
+5. Commit visual fixture/index slice only after captures are coherent. Then update F14 acceptance matrix and checkpoint, push all commits, monitor exact-head CI.
+
+Remember incidental F6/F7 gate artifacts are outside repo in `/tmp/f14-incidental-gates/` and must not be committed.
+
+Capture-stack syntax confirmed: `node scripts/visual-capture-stack.mjs run <group...> [--ids a,b] [--linux]`; `--ids` is a comma-separated argument and also controls the automatic compare subset. Groups include `chat` and `documents`. The `up` build was still in progress at `/tmp/f14-visual-stack-up.log`; `status` correctly failed before descriptor creation. Frontend production build had compiled successfully and TypeScript was running when last inspected.
+
+## 2026-12-16 visual capture resume / stylesheet fixed and pushed
+
+Current branch HEAD pushed to PR #356: `c2ca129d fix(f14): render accessible styled editor surface` (remote branch matches). This includes the EigenPal React stylesheet import, keyboard-focusable labelled review rail, and the boundary guard. Verification immediately before commit: boundary node tests 2/2 PASS; `docx-editor-shell` 12/12 PASS. Local production `next build` PASS. Docker visual frontend image rebuilt healthy before capture.
+
+Visual governance is now the dedicated `F14-visual` set. Do not re-register F14 ids in the central F4.1 index. `scripts/test/f14-visual-index.spec.mjs` proves central exclusion and 40 dedicated pending variants. `captureBrandView(s)` accepts `visualSet`; local captures write `.cache/f14-visual/review`. Node visual suite passed 34/34 after this work.
+
+First corrected capture proved the unstyled native file input is gone and the canonical EigenPal page renders. It also exposed a fixture defect: DOCDOCXREADY detail was still named `Akta Pendirian PT Sinar Abadi.docx`; fixture corrected to `Perjanjian Jual Beli Tanah.docx`, and editor fixture text now matches the r30 seven-paragraph Indonesian fixture. The early capture was deliberately stopped before becoming expensive.
+
+A full replacement capture is running: pid `/tmp/f14-visual-run-f14.pid`, log `/tmp/f14-visual-run-f14.log`, command `node scripts/visual-capture-stack.mjs run documents chat --ids <10 f14 states> --linux`. It necessarily runs whole documents+chat specs because `--ids` narrows comparison only. Do not start a parallel capture. When finished, inspect failures/artifacts, then run authoritative comparison against `docs/design/f14-prototype/source/prototype.html` revision 30 in a Linux Playwright container; central-prototype compare output is not authoritative for F14.
+
+Dirty visual lane files remain uncommitted: brand visual chat/documents/support, chat fixtures, DOCX fixture helper, visual-index specs, dedicated F14 visual index, checkpoint. Commit them only after capture evidence is coherent. No baselines promoted.
+
+## 2026-12-16 final capture attempt / fixture and lock-state corrections
+
+Diagnostic capture completed before the final run. It proved the chat fixtures end-to-end: both `chat-document-edit-*` states captured in all four variants inside the passing chat visual spec. It also produced all seven editor-state captures, but `document-versions-manage` failed because the fixture incorrectly made v1 current; the product correctly hid `Restore` for the current version. That was a fixture defect, not a product defect.
+
+Product fidelity fix committed and pushed as `922c0030 feat(f14): expose editor lock recovery states`:
+
+- viewer read-only r30 explanatory status banner;
+- locked-by-other explanatory banner;
+- owner force-release action wired to the real `/editor/lock/force-release` route.
+  RED evidence: shell banner/action tests failed before implementation; documents API route test failed because `forceReleaseEditorLock` was undefined. GREEN: shell + documents API lanes 33/33 PASS; frontend typecheck PASS; focused eslint PASS.
+
+Final-run fixture corrections now uncommitted:
+
+- DOCDOCXREADY detail/display name is `Perjanjian Jual Beli Tanah.docx`.
+- current version is v2 so v1 is truthfully restorable in `document-versions-manage`.
+- editor DOCX bytes use `makeEditorPrototypeVisualDocx`, a valid rich OOXML fixture with centered/bold title, justified paragraphs, r30 Indonesian copy, and optional tracked insert/delete revisions for suggesting/AI-edit states; XML parse validation passed.
+- comments capture selects only `menjamin dengan itikad baik` rather than Ctrl+A whole-document selection, then adds a reply thread.
+
+Final capture is running as pid `/tmp/f14-visual-run-final.pid`, log `/tmp/f14-visual-run-final.log`. It includes pushed product HEAD `922c0030` because the visual stack rebuilds frontend from the working tree. Do not start another capture. Expected first triage points: EigenPal tolerance of direct OOXML formatting/revision markup, exact-selection comment pinning, versions actions menu, mobile axe/layout.
+
+Reminder: `pnpm format:check` previously flagged only checkpoint formatting; checkpoint was prettier-written before this append. Visual lane files remain uncommitted until final capture evidence is coherent. No baselines promoted.
+
+## 2026-12-16 document capture continuation / direct Linux runner
+
+Additional product fidelity fix committed and pushed as `d7136478 feat(f14): support bulk revision decisions` after RED→GREEN shell proof:
+
+- `useReview({ pairReplacements: true })` so replacement insert/delete pairs become coherent revision items;
+- `Reject all` / `Accept all` controls call EigenPal's review decisions for every pending revision;
+- focused shell lane 15/15 PASS, frontend typecheck PASS, focused eslint PASS.
+
+The full frontend suite on prior product head passed 158 files / 1,427 tests; root lint passed 107/107; format check PASS. The final visual governance adapter `scripts/f14-visual-compare.mjs` was added RED→GREEN and smoke-compared `chat-document-edit-card` locally (4/4 over threshold as expected evidence, 0 missing).
+
+Document final capture status:
+
+1. Full scripted run rebuilt current images and captured readonly/editing/suggesting/locked-by-other/conflict (20 variants). It failed at comments because selection search assumed the phrase lived in one DOM text node; EigenPal may split text nodes.
+2. The selection fixture now builds a cross-text-node range from concatenated editor text; backend typecheck and eslint PASS.
+3. Because the compose images already contain product head `d7136478` and the change is host-side test code only, a direct Linux-browser capture is running without another image rebuild: pid `/tmp/f14-docs-direct-capture.pid`, log `/tmp/f14-docs-direct-capture.log`, Linux browser container `lexon-e2e-visual-linux-manual`. The prior 8 chat captures are preserved. Do not start a parallel capture.
+
+Expected remaining triage: exact-selection comment pinning/reply, versions actions restore menu, AI edit card capture, mobile axe. After capture completes run Linux comparison with the dedicated script inside the Playwright container, mounting `.cache/f14-visual`; do not use the misleading central F4.1 compare output.

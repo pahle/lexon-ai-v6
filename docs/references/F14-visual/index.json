@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "deviceScaleFactor": 1,
+  "format": "png",
+  "views": {
+    "chat-document-edit-approval-desktop-dark": {
+      "path": "review/chat-document-edit-approval-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat document edit approval",
+      "prototypeReference": "r30/chat-document-edit-approval-desktop-dark.png",
+      "replaces": []
+    },
+    "chat-document-edit-approval-desktop-light": {
+      "path": "review/chat-document-edit-approval-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat document edit approval",
+      "prototypeReference": "r30/chat-document-edit-approval-desktop-light.png",
+      "replaces": []
+    },
+    "chat-document-edit-approval-mobile-dark": {
+      "path": "review/chat-document-edit-approval-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat document edit approval",
+      "prototypeReference": "r30/chat-document-edit-approval-mobile-dark.png",
+      "replaces": []
+    },
+    "chat-document-edit-approval-mobile-light": {
+      "path": "review/chat-document-edit-approval-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat document edit approval",
+      "prototypeReference": "r30/chat-document-edit-approval-mobile-light.png",
+      "replaces": []
+    },
+    "chat-document-edit-card-desktop-dark": {
+      "path": "review/chat-document-edit-card-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Chat document edit decision card",
+      "prototypeReference": "r30/chat-document-edit-card-desktop-dark.png",
+      "replaces": []
+    },
+    "chat-document-edit-card-desktop-light": {
+      "path": "review/chat-document-edit-card-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Chat document edit decision card",
+      "prototypeReference": "r30/chat-document-edit-card-desktop-light.png",
+      "replaces": []
+    },
+    "chat-document-edit-card-mobile-dark": {
+      "path": "review/chat-document-edit-card-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Chat document edit decision card",
+      "prototypeReference": "r30/chat-document-edit-card-mobile-dark.png",
+      "replaces": []
+    },
+    "chat-document-edit-card-mobile-light": {
+      "path": "review/chat-document-edit-card-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Chat document edit decision card",
+      "prototypeReference": "r30/chat-document-edit-card-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-ai-edits-desktop-dark": {
+      "path": "review/document-docx-editor-ai-edits-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, AI edit decisions",
+      "prototypeReference": "r30/document-docx-editor-ai-edits-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-ai-edits-desktop-light": {
+      "path": "review/document-docx-editor-ai-edits-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, AI edit decisions",
+      "prototypeReference": "r30/document-docx-editor-ai-edits-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-ai-edits-mobile-dark": {
+      "path": "review/document-docx-editor-ai-edits-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, AI edit decisions",
+      "prototypeReference": "r30/document-docx-editor-ai-edits-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-ai-edits-mobile-light": {
+      "path": "review/document-docx-editor-ai-edits-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, AI edit decisions",
+      "prototypeReference": "r30/document-docx-editor-ai-edits-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-comments-desktop-dark": {
+      "path": "review/document-docx-editor-comments-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, comments",
+      "prototypeReference": "r30/document-docx-editor-comments-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-comments-desktop-light": {
+      "path": "review/document-docx-editor-comments-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, comments",
+      "prototypeReference": "r30/document-docx-editor-comments-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-comments-mobile-dark": {
+      "path": "review/document-docx-editor-comments-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, comments",
+      "prototypeReference": "r30/document-docx-editor-comments-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-comments-mobile-light": {
+      "path": "review/document-docx-editor-comments-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, comments",
+      "prototypeReference": "r30/document-docx-editor-comments-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-conflict-desktop-dark": {
+      "path": "review/document-docx-editor-conflict-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, version conflict",
+      "prototypeReference": "r30/document-docx-editor-conflict-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-conflict-desktop-light": {
+      "path": "review/document-docx-editor-conflict-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, version conflict",
+      "prototypeReference": "r30/document-docx-editor-conflict-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-conflict-mobile-dark": {
+      "path": "review/document-docx-editor-conflict-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, version conflict",
+      "prototypeReference": "r30/document-docx-editor-conflict-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-conflict-mobile-light": {
+      "path": "review/document-docx-editor-conflict-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, version conflict",
+      "prototypeReference": "r30/document-docx-editor-conflict-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-editing-desktop-dark": {
+      "path": "review/document-docx-editor-editing-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, editing",
+      "prototypeReference": "r30/document-docx-editor-editing-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-editing-desktop-light": {
+      "path": "review/document-docx-editor-editing-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, editing",
+      "prototypeReference": "r30/document-docx-editor-editing-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-editing-mobile-dark": {
+      "path": "review/document-docx-editor-editing-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, editing",
+      "prototypeReference": "r30/document-docx-editor-editing-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-editing-mobile-light": {
+      "path": "review/document-docx-editor-editing-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, editing",
+      "prototypeReference": "r30/document-docx-editor-editing-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-locked-by-other-desktop-dark": {
+      "path": "review/document-docx-editor-locked-by-other-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, locked by another editor",
+      "prototypeReference": "r30/document-docx-editor-locked-by-other-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-locked-by-other-desktop-light": {
+      "path": "review/document-docx-editor-locked-by-other-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, locked by another editor",
+      "prototypeReference": "r30/document-docx-editor-locked-by-other-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-locked-by-other-mobile-dark": {
+      "path": "review/document-docx-editor-locked-by-other-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, locked by another editor",
+      "prototypeReference": "r30/document-docx-editor-locked-by-other-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-locked-by-other-mobile-light": {
+      "path": "review/document-docx-editor-locked-by-other-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, locked by another editor",
+      "prototypeReference": "r30/document-docx-editor-locked-by-other-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-readonly-desktop-dark": {
+      "path": "review/document-docx-editor-readonly-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, read only",
+      "prototypeReference": "r30/document-docx-editor-readonly-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-readonly-desktop-light": {
+      "path": "review/document-docx-editor-readonly-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, read only",
+      "prototypeReference": "r30/document-docx-editor-readonly-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-readonly-mobile-dark": {
+      "path": "review/document-docx-editor-readonly-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, read only",
+      "prototypeReference": "r30/document-docx-editor-readonly-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-readonly-mobile-light": {
+      "path": "review/document-docx-editor-readonly-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, read only",
+      "prototypeReference": "r30/document-docx-editor-readonly-mobile-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-suggesting-desktop-dark": {
+      "path": "review/document-docx-editor-suggesting-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "DOCX editor, suggesting",
+      "prototypeReference": "r30/document-docx-editor-suggesting-desktop-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-suggesting-desktop-light": {
+      "path": "review/document-docx-editor-suggesting-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "DOCX editor, suggesting",
+      "prototypeReference": "r30/document-docx-editor-suggesting-desktop-light.png",
+      "replaces": []
+    },
+    "document-docx-editor-suggesting-mobile-dark": {
+      "path": "review/document-docx-editor-suggesting-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "DOCX editor, suggesting",
+      "prototypeReference": "r30/document-docx-editor-suggesting-mobile-dark.png",
+      "replaces": []
+    },
+    "document-docx-editor-suggesting-mobile-light": {
+      "path": "review/document-docx-editor-suggesting-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "DOCX editor, suggesting",
+      "prototypeReference": "r30/document-docx-editor-suggesting-mobile-light.png",
+      "replaces": []
+    },
+    "document-versions-manage-desktop-dark": {
+      "path": "review/document-versions-manage-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Document versions, manage",
+      "prototypeReference": "r30/document-versions-manage-desktop-dark.png",
+      "replaces": []
+    },
+    "document-versions-manage-desktop-light": {
+      "path": "review/document-versions-manage-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Document versions, manage",
+      "prototypeReference": "r30/document-versions-manage-desktop-light.png",
+      "replaces": []
+    },
+    "document-versions-manage-mobile-dark": {
+      "path": "review/document-versions-manage-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Document versions, manage",
+      "prototypeReference": "r30/document-versions-manage-mobile-dark.png",
+      "replaces": []
+    },
+    "document-versions-manage-mobile-light": {
+      "path": "review/document-versions-manage-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Document versions, manage",
+      "prototypeReference": "r30/document-versions-manage-mobile-light.png",
+      "replaces": []
+    }
+  },
+  "pending": [
+    "document-docx-editor-readonly-desktop-light",
+    "document-docx-editor-readonly-desktop-dark",
+    "document-docx-editor-readonly-mobile-light",
+    "document-docx-editor-readonly-mobile-dark",
+    "document-docx-editor-editing-desktop-light",
+    "document-docx-editor-editing-desktop-dark",
+    "document-docx-editor-editing-mobile-light",
+    "document-docx-editor-editing-mobile-dark",
+    "document-docx-editor-suggesting-desktop-light",
+    "document-docx-editor-suggesting-desktop-dark",
+    "document-docx-editor-suggesting-mobile-light",
+    "document-docx-editor-suggesting-mobile-dark",
+    "document-docx-editor-locked-by-other-desktop-light",
+    "document-docx-editor-locked-by-other-desktop-dark",
+    "document-docx-editor-locked-by-other-mobile-light",
+    "document-docx-editor-locked-by-other-mobile-dark",
+    "document-docx-editor-conflict-desktop-light",
+    "document-docx-editor-conflict-desktop-dark",
+    "document-docx-editor-conflict-mobile-light",
+    "document-docx-editor-conflict-mobile-dark",
+    "document-docx-editor-comments-desktop-light",
+    "document-docx-editor-comments-desktop-dark",
+    "document-docx-editor-comments-mobile-light",
+    "document-docx-editor-comments-mobile-dark",
+    "document-docx-editor-ai-edits-desktop-light",
+    "document-docx-editor-ai-edits-desktop-dark",
+    "document-docx-editor-ai-edits-mobile-light",
+    "document-docx-editor-ai-edits-mobile-dark",
+    "document-versions-manage-desktop-light",
+    "document-versions-manage-desktop-dark",
+    "document-versions-manage-mobile-light",
+    "document-versions-manage-mobile-dark",
+    "chat-document-edit-approval-desktop-light",
+    "chat-document-edit-approval-desktop-dark",
+    "chat-document-edit-approval-mobile-light",
+    "chat-document-edit-approval-mobile-dark",
+    "chat-document-edit-card-desktop-light",
+    "chat-document-edit-card-desktop-dark",
+    "chat-document-edit-card-mobile-light",
+    "chat-document-edit-card-mobile-dark"
+  ]
+}

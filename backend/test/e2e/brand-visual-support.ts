@@ -12,6 +12,7 @@ import {
   hasSvgSnapshot,
   resolveVisualMode,
   visualSetDirectory,
+  DEFAULT_VISUAL_SET,
   type VisualIndex,
 } from '../../../scripts/visual-mode.mjs';
 import {
@@ -36,18 +37,34 @@ export const brandAxeTags = [
   'wcag22aa',
 ];
 
-const setDirectory = visualSetDirectory('F4.1-visual');
-// Local capture runs never rewrite the committed Linux review set.
-const captureDirectory =
-  process.env.CI === 'true' ? setDirectory : resolve('.cache/f4.1-visual');
+const defaultSetDirectory = visualSetDirectory(DEFAULT_VISUAL_SET);
+// Local capture runs never rewrite the committed Linux review set. The cache
+// directory follows the visual-set name (`F4.1-visual` → `.cache/f4.1-visual`,
+// `F14-visual` → `.cache/f14-visual`) so dedicated feature lanes never mix
+// their pending captures with the central set.
+const defaultCaptureDirectory =
+  process.env.CI === 'true'
+    ? defaultSetDirectory
+    : resolve(`.cache/${DEFAULT_VISUAL_SET.toLowerCase()}`);
 
-let indexPromise: Promise<VisualIndex> | undefined;
+function captureDirectoryFor(setName: string, setDirectory: string) {
+  return process.env.CI === 'true'
+    ? setDirectory
+    : resolve(`.cache/${setName.toLowerCase()}`);
+}
+
+const indexPromises = new Map<string, Promise<VisualIndex>>();
 const validatedSets = new Set<string>();
 
-function readIndex() {
-  indexPromise ??= readFile(resolve(setDirectory, 'index.json'), 'utf8').then(
-    (contents) => JSON.parse(contents) as VisualIndex,
-  );
+function readIndex(visualSet: string = DEFAULT_VISUAL_SET) {
+  let indexPromise = indexPromises.get(visualSet);
+  if (!indexPromise) {
+    indexPromise = readFile(
+      resolve(visualSetDirectory(visualSet), 'index.json'),
+      'utf8',
+    ).then((contents) => JSON.parse(contents) as VisualIndex);
+    indexPromises.set(visualSet, indexPromise);
+  }
   return indexPromise;
 }
 
@@ -62,7 +79,7 @@ export async function captureSupplementaryShot(
   name: string,
 ): Promise<string> {
   const output = resolve(
-    captureDirectory,
+    defaultCaptureDirectory,
     'review',
     `supplementary-${name}.png`,
   );
@@ -101,7 +118,7 @@ export async function snapshotIndicatorSvg(
     const first = await read();
     assertStableSvgRead(id, first, await read());
     checkSvgSnapshot({
-      file: resolve(setDirectory, 'indicator-svg-snapshots.json'),
+      file: resolve(defaultSetDirectory, 'indicator-svg-snapshots.json'),
       id,
       markup: first,
       update: isSvgSnapshotUpdate(),
@@ -371,10 +388,15 @@ export async function captureBrandView(
     keepFocus?: boolean;
     axeLegacy?: boolean;
     axeExclude?: string;
+    /** Dedicated visual set (`F14-visual`); defaults to the central F4.1 set. */
+    visualSet?: string;
   } = {},
 ) {
+  const visualSet = options.visualSet ?? DEFAULT_VISUAL_SET;
+  const setDirectory = visualSetDirectory(visualSet);
+  const captureDirectory = captureDirectoryFor(visualSet, setDirectory);
   const id = brandViewId(state, viewport, theme);
-  const index = await readIndex();
+  const index = await readIndex(visualSet);
   const view = index.views[id];
   if (!view) throw new Error(`F4.1 visual index has no entry for "${id}".`);
   const size = index.viewports[viewport];
@@ -464,7 +486,7 @@ export async function captureBrandView(
   const approval = JSON.parse(
     await readFile(resolve(setDirectory, 'approval.json'), 'utf8'),
   );
-  const validationKey = `${mode}:${JSON.stringify(approval)}`;
+  const validationKey = `${visualSet}:${mode}:${JSON.stringify(approval)}`;
   if (!validatedSets.has(validationKey)) {
     assertApprovedVisualSet(index, approval, setDirectory, {
       requireBaselines: mode === 'compare',
@@ -519,12 +541,14 @@ export async function captureBrandViews(
     keepFocus?: boolean;
     /** Exclude one named transient library subtree from this state's axe scan. */
     axeExclude?: string;
+    /** Dedicated visual set (`F14-visual`); defaults to the central F4.1 set. */
+    visualSet?: string;
   } = {},
 ) {
   for (const viewport of brandViewports)
     for (const theme of brandThemes) {
       if (hooks.open) {
-        const size = (await readIndex()).viewports[viewport];
+        const size = (await readIndex(hooks.visualSet)).viewports[viewport];
         if (!size) throw new Error(`F4.1 visual index has no ${viewport}.`);
         await page.setViewportSize(size);
         await applyTheme(page, theme);
@@ -539,6 +563,7 @@ export async function captureBrandViews(
           ...(hooks.axeLegacy ? { axeLegacy: true } : {}),
           ...(hooks.keepFocus ? { keepFocus: true } : {}),
           ...(hooks.axeExclude ? { axeExclude: hooks.axeExclude } : {}),
+          ...(hooks.visualSet ? { visualSet: hooks.visualSet } : {}),
         },
       );
       await hooks.close?.(viewport, captured);
