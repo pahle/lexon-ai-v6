@@ -12,6 +12,7 @@ import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { createTestApi } from '../setup/test-api.js';
 import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
 import { createAuthEnvironment } from '../setup/auth-environment.js';
@@ -734,6 +735,230 @@ test('run estimate, quota admission, and transactional ai-batch enqueue use ids 
     );
     expect(Number(afterBlocked.rows[0]!.count)).toBe(1);
   } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('run cancellation settles target cells and permits a retry generation', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const { owner, team, projectId } = await world.scenario();
+    const review = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Cancellation matrix',
+      matterId: projectId,
+    });
+    const reviewId = review.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: team.id,
+      projectId,
+      uploader: owner,
+      displayName: 'Cancellation source.pdf',
+    });
+    const row = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    expect(row.status).toBe(201);
+    const column = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Parties',
+        question: 'Who are the parties?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    expect(column.status).toBe(201);
+    const estimateResponse = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const firstEstimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const started = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: firstEstimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(started.status).toBe(201);
+    const firstRun = TabularRunSchema.parse(started.json);
+
+    const cancelled = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/${firstRun.id}/cancel`,
+      {},
+    );
+    expect(cancelled.status).toBe(200);
+    const cancelledRun = TabularRunSchema.parse(cancelled.json);
+    expect(cancelledRun).toMatchObject({
+      id: firstRun.id,
+      status: 'cancelled',
+      targetCellCount: 1,
+      completedCellCount: 0,
+      errorCellCount: 0,
+      cancelledCellCount: 1,
+    });
+    expect(cancelledRun.completedAt).not.toBeNull();
+    const detailAfterCancel = await world.api(
+      owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    expect(detailAfterCancel.status).toBe(200);
+    expect(detailAfterCancel.json.cells).toEqual([
+      expect.objectContaining({ status: 'cancelled' }),
+    ]);
+
+    const retryEstimateResponse = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const retryEstimate = TabularRunEstimateSchema.parse(
+      retryEstimateResponse.json,
+    );
+    expect(retryEstimate.targetCellCount).toBe(1);
+    const retry = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: retryEstimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(retry.status).toBe(201);
+    expect(retry.json).toMatchObject({ generation: 2, status: 'queued' });
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('a cancelled queued extraction job is idempotently done without cell writes', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const { owner, team, projectId } = await world.scenario();
+    const review = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Cancelled worker matrix',
+      matterId: projectId,
+    });
+    const reviewId = review.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: team.id,
+      projectId,
+      uploader: owner,
+      displayName: 'Cancelled worker source.pdf',
+    });
+    const row = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    const column = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Termination',
+        question: 'How can the agreement be terminated?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    expect(row.status).toBe(201);
+    expect(column.status).toBe(201);
+    const estimateResponse = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const started = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: estimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    const run = TabularRunSchema.parse(started.json);
+    const cancelled = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/${run.id}/cancel`,
+      {},
+    );
+    expect(cancelled.status).toBe(200);
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(database);
+    const controller = new AbortController();
+    const permit = {
+      orgId: team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const job = {
+      outboxId: randomUUID(),
+      type: 'tabular.extract.v1' as const,
+      ctx: { orgId: team.id, userId: owner.userId },
+      payload: {
+        reviewId,
+        runId: run.id,
+        rowId: row.json.id as string,
+        generation: run.generation,
+      },
+    };
+    const context = { signal: controller.signal, permit };
+    await expect(worker.execute(job, context)).resolves.toEqual({
+      kind: 'done',
+    });
+    await expect(worker.execute(job, context)).resolves.toEqual({
+      kind: 'done',
+    });
+    const detail = await world.api(
+      owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    expect(detail.json.cells).toEqual([
+      expect.objectContaining({ status: 'cancelled', manuallyEdited: false }),
+    ]);
+  } finally {
+    await database.close();
     await world.app.close();
     await world.pools.close();
   }

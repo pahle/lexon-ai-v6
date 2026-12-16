@@ -130,6 +130,19 @@ export class TabularReviewController {
     );
   }
 
+  @Post(':reviewId/runs/:runId/cancel')
+  @HttpCode(200)
+  cancelRun(
+    @Param('reviewId') reviewId: string,
+    @Param('runId') runId: string,
+  ) {
+    return this.reviews.cancelRun(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      UuidSchema.parse(runId),
+    );
+  }
+
   @Post(':reviewId/runs') startRun(
     @Param('reviewId') reviewId: string,
     @Body() input: unknown,

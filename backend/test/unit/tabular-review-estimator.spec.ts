@@ -224,4 +224,19 @@ describe('tabular run estimator', () => {
     expect(changedDocument.version).not.toBe(base.version);
     expect(changedOverwrite.version).not.toBe(base.version);
   });
+  test('cancelled cells are retryable extraction targets', () => {
+    const inputRows = rows(1);
+    const inputColumns = columns(1);
+    const estimate = estimateTabularRun({
+      rows: inputRows,
+      columns: inputColumns,
+      cells: targets(inputRows, 1).map((cell) => ({
+        ...cell,
+        status: 'cancelled' as const,
+      })),
+      overwriteManualEdits: false,
+    });
+    expect(estimate.targetCellCount).toBe(1);
+    expect(estimate.estimatedModelCalls).toBe(1);
+  });
 });

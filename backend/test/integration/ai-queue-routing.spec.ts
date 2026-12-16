@@ -1515,3 +1515,109 @@ test('outbox routing carries deterministic run-step IDs and priority into both B
     await database.close();
   }
 });
+
+test('organization permit slot count is configurable with a default of two', async ({
+  services,
+}) => {
+  const manager = await StepPermitManager.create({
+    url: services.valkey.limiterUrl,
+    prefix: `${services.queuePrefix}:permit-config`,
+    leaseMs: 500,
+    orgSlots: 1,
+  });
+  const orgId = randomUUID();
+  let first: Awaited<ReturnType<StepPermitManager['acquire']>> = null;
+  try {
+    first = await manager.acquire(orgId);
+    expect(first).not.toBeNull();
+    expect(await manager.acquire(orgId)).toBeNull();
+  } finally {
+    await first?.release();
+    await manager.close();
+  }
+});
+
+test('queue consumer honors the configured per-org permit slot count', async ({
+  services,
+}) => {
+  const options = {
+    url: services.valkey.queueUrl,
+    limiterUrl: services.valkey.limiterUrl,
+    prefix: services.queuePrefix,
+  };
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const producer = new QueueProducer(options);
+  const consumer = new QueueConsumer(options, new JobExecutor(database), {
+    batchConcurrency: 2,
+    stepLeaseMs: 500,
+    busyRetryMs: 100,
+    stepPermitSlots: 1,
+  });
+  const queue = new Queue('ai-batch', {
+    connection: { url: options.url },
+    prefix: options.prefix,
+  });
+  const orgId = randomUUID();
+  const firstId = randomUUID();
+  const secondId = randomUUID();
+  let releaseFirst!: () => void;
+  let firstStarted!: () => void;
+  const firstIsHeld = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const firstIsRunning = new Promise<void>((resolve) => {
+    firstStarted = resolve;
+  });
+  let secondStarted = 0;
+  const registry = new JobRegistry();
+  registry.register('run.advance.v1', {
+    strategy: 'durable-step',
+    handle: async (job) => {
+      if (!isRunStepJob(job)) throw new Error('Unexpected job');
+      if (job.payload.sequence === 1) {
+        firstStarted();
+        await firstIsHeld;
+      } else secondStarted += 1;
+      return { kind: 'done' as const };
+    },
+  });
+  const envelope = (outboxId: string, sequence: number) => ({
+    outboxId,
+    type: 'run.advance.v1' as const,
+    ctx: { orgId, userId: randomUUID() },
+    payload: { runId: randomUUID(), sequence, expectedVersion: 1 },
+  });
+  try {
+    await consumer.start(registry);
+    await producer.enqueue(envelope(firstId, 1), {
+      queue: 'ai-batch',
+      priority: 4,
+      timeoutMs: 1000,
+    });
+    await firstIsRunning;
+    await producer.enqueue(envelope(secondId, 2), {
+      queue: 'ai-batch',
+      priority: 4,
+      timeoutMs: 1000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(secondStarted).toBe(0);
+    releaseFirst();
+    await expect
+      .poll(async () => (await queue.getJob(secondId))?.getState(), {
+        timeout: 5000,
+      })
+      .toBe('completed');
+    expect(secondStarted).toBe(1);
+  } finally {
+    releaseFirst();
+    await consumer.close();
+    await producer.close();
+    await queue.close();
+    await database.close();
+  }
+});

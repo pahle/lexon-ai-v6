@@ -96,7 +96,7 @@ export function runtimeProviders(
             prefix: config.queuePrefix,
           },
           new JobExecutor(db),
-          {},
+          { stepPermitSlots: config.ai.batchOrgPermitSlots },
           db,
         ),
     });

@@ -59,6 +59,7 @@ const TARGET_STATUSES = new Set<TabularCellStatus>([
   'pending',
   'error',
   'stale',
+  'cancelled',
 ]);
 
 function estimateDocumentTokens(sizeBytes: number): number {

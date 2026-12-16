@@ -618,6 +618,64 @@ export class TabularReviewRepository {
     }));
   }
 
+  async lockRun(
+    tx: TenantSession,
+    reviewId: string,
+    runId: string,
+  ): Promise<RunRecord | null> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT id,review_id,status,generation,target_cell_count,completed_cell_count,
+        error_cell_count,cancelled_cell_count,started_at,completed_at
+       FROM app.tabular_runs
+       WHERE org_id=$1 AND review_id=$2 AND id=$3 FOR UPDATE`,
+      [ctx.orgId, reviewId, runId],
+    );
+    return result.rows[0] ? runDto(result.rows[0]) : null;
+  }
+
+  async cancelActiveCellsForRun(
+    tx: TenantSession,
+    input: { reviewId: string; runId: string },
+  ): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.tabular_cells
+       SET status='cancelled',version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND run_id=$3
+         AND status IN ('pending','running')`,
+      [ctx.orgId, input.reviewId, input.runId],
+    );
+    return result.rowCount ?? 0;
+  }
+
+  async markRunCancelled(
+    tx: TenantSession,
+    input: { reviewId: string; runId: string; cancelledCellCount: number },
+  ): Promise<RunRecord> {
+    const { client, ctx } = requireSession(tx);
+    const updated = await client.query(
+      `UPDATE app.tabular_runs
+       SET status='cancelled',cancelled_by_user_id=$4,
+         cancelled_cell_count=$5,completed_at=clock_timestamp(),
+         updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND id=$3
+         AND status IN ('queued','running')`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.runId,
+        ctx.userId,
+        input.cancelledCellCount,
+      ],
+    );
+    if ((updated.rowCount ?? 0) !== 1)
+      throw new Error('Run cancellation conflict');
+    const run = await this.lockRun(tx, input.reviewId, input.runId);
+    if (!run) throw new Error('Run disappeared during cancellation');
+    return run;
+  }
+
   async latestRunGeneration(
     tx: TenantSession,
     reviewId: string,
@@ -683,7 +741,7 @@ export class TabularReviewRepository {
       `UPDATE app.tabular_cells
        SET status='pending',run_id=$3,error_code=NULL,version=version+1,updated_at=clock_timestamp()
        WHERE org_id=$1 AND review_id=$2
-         AND status IN ('pending','error','stale')
+         AND status IN ('pending','error','stale','cancelled')
          AND ($4::boolean OR NOT manually_edited)`,
       [ctx.orgId, input.reviewId, input.runId, input.overwriteManualEdits],
     );

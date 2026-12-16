@@ -5,12 +5,14 @@ import type { StepPermitOwner, StepPermitReference } from '../db/index.js';
 
 const orgIdSchema = z.uuid();
 const DEFAULT_LEASE_MS = 30_000;
-const MAX_ORG_SLOTS = 2;
+const DEFAULT_ORG_SLOTS = 2;
+const MAX_ORG_SLOTS_LIMIT = 10;
 
 export interface StepPermitOptions {
   url: string;
   prefix: string;
   leaseMs?: number;
+  orgSlots?: number;
 }
 
 export interface StepPermit {
@@ -30,16 +32,22 @@ export class StepPermitManager {
   readonly #client: Redis;
   readonly #prefix: string;
   readonly #leaseMs: number;
+  readonly #orgSlots: number;
 
   private constructor(options: StepPermitOptions) {
     if (
       !/^[a-zA-Z0-9:_-]{1,96}$/.test(options.prefix) ||
       (options.leaseMs !== undefined &&
-        (!Number.isSafeInteger(options.leaseMs) || options.leaseMs < 100))
+        (!Number.isSafeInteger(options.leaseMs) || options.leaseMs < 100)) ||
+      (options.orgSlots !== undefined &&
+        (!Number.isSafeInteger(options.orgSlots) ||
+          options.orgSlots < 1 ||
+          options.orgSlots > MAX_ORG_SLOTS_LIMIT))
     )
       throw new Error('Invalid step permit configuration');
     this.#prefix = `${options.prefix}:ai-step`;
     this.#leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
+    this.#orgSlots = options.orgSlots ?? DEFAULT_ORG_SLOTS;
     this.#client = new Redis(options.url, {
       lazyConnect: true,
       enableOfflineQueue: false,
@@ -74,7 +82,7 @@ export class StepPermitManager {
       !orgIdSchema.safeParse(reference.orgId).success ||
       !Number.isSafeInteger(reference.slot) ||
       reference.slot < 0 ||
-      reference.slot >= MAX_ORG_SLOTS ||
+      reference.slot >= this.#orgSlots ||
       !orgIdSchema.safeParse(reference.runId).success ||
       !orgIdSchema.safeParse(reference.stepId).success ||
       !orgIdSchema.safeParse(reference.ownerToken).success ||
@@ -96,7 +104,7 @@ export class StepPermitManager {
   async acquire(orgId: string): Promise<StepPermit | null> {
     if (!orgIdSchema.safeParse(orgId).success)
       throw new Error('Invalid step permit organization');
-    for (let slot = 0; slot < MAX_ORG_SLOTS; slot++) {
+    for (let slot = 0; slot < this.#orgSlots; slot++) {
       const key = `${this.#prefix}:${orgId}:${slot}`;
       const owner = randomUUID();
       try {

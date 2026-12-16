@@ -38,6 +38,7 @@ const schema = z.object({
   ),
   AI_MAX_ACTIVE: positiveInteger(24, 24).optional(),
   AI_MAX_ACTIVE_PER_ORG: positiveInteger(6, 6),
+  AI_BATCH_ORG_PERMIT_SLOTS: positiveInteger(2, 10),
   AI_TERMINAL_SLOTS: positiveInteger(6, 6),
   OPENROUTER_API_KEY: blankMeansUnset(z.string()),
   LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: blankMeansUnset(datedAttestation),
@@ -51,6 +52,7 @@ export interface AiConfig {
   streamsValkeyMaxMemoryBytes: number;
   maxActive: number;
   maxActivePerOrg: number;
+  batchOrgPermitSlots: number;
   terminalSlots: number;
   openRouterApiKey: string | undefined;
   openRouterZdrOnlyVerified: string | undefined;
@@ -105,6 +107,7 @@ export function readAiConfig(
     streamsValkeyMaxMemoryBytes: values.AI_STREAMS_VALKEY_MAXMEMORY_BYTES,
     maxActive,
     maxActivePerOrg: values.AI_MAX_ACTIVE_PER_ORG,
+    batchOrgPermitSlots: values.AI_BATCH_ORG_PERMIT_SLOTS,
     terminalSlots: values.AI_TERMINAL_SLOTS,
     openRouterApiKey: values.OPENROUTER_API_KEY,
     openRouterZdrOnlyVerified: values.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED,

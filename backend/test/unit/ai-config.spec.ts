@@ -165,4 +165,27 @@ describe('AI capacity configuration', () => {
     );
     expect(loadRuntimeConfig('dispatcher', env)).not.toHaveProperty('ai');
   });
+
+  it('configures per-org batch permit slots with a bounded default of two', () => {
+    const env = {
+      DATABASE_APP_URL: 'postgresql://lexon_app:secret@localhost/test',
+      VALKEY_QUEUE_URL: 'redis://localhost/0',
+      VALKEY_STREAMS_URL: 'redis://localhost/0',
+      VALKEY_LIMITER_URL: 'redis://localhost/0',
+    };
+    expect(loadRuntimeConfig('ai-worker', env).ai.batchOrgPermitSlots).toBe(2);
+    expect(
+      loadRuntimeConfig('ai-worker', {
+        ...env,
+        AI_BATCH_ORG_PERMIT_SLOTS: '3',
+      }).ai.batchOrgPermitSlots,
+    ).toBe(3);
+    for (const value of ['0', '11', '1.5', 'NaN'])
+      expect(() =>
+        loadRuntimeConfig('ai-worker', {
+          ...env,
+          AI_BATCH_ORG_PERMIT_SLOTS: value,
+        }),
+      ).toThrow('AI_BATCH_ORG_PERMIT_SLOTS');
+  });
 });

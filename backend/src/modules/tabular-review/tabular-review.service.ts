@@ -453,6 +453,33 @@ export class TabularReviewService {
     });
   }
 
+  async cancelRun(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    runId: string,
+  ): Promise<TabularRun> {
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'run');
+      const current = await this.repository.lockRun(tx, reviewId, runId);
+      if (!current) throw new IdentityError('NOT_FOUND', 404);
+      if (current.status === 'cancelled') return current;
+      if (current.status !== 'queued' && current.status !== 'running')
+        throw conflict();
+      const cancelledCellCount = await this.repository.cancelActiveCellsForRun(
+        tx,
+        {
+          reviewId,
+          runId,
+        },
+      );
+      return this.repository.markRunCancelled(tx, {
+        reviewId,
+        runId,
+        cancelledCellCount,
+      });
+    });
+  }
+
   async startRun(
     ctx: TenantRequestContext,
     reviewId: string,
