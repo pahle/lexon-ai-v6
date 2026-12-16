@@ -40,4 +40,5 @@ export {
   GenerateTextTabularModelCaller,
   type StructuredObjectModelCall,
   type StructuredObjectModelResult,
+  type StructuredProviderOptions,
 } from './structured-object-caller.js';

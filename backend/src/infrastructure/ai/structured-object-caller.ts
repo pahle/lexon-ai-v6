@@ -15,6 +15,19 @@ export interface StructuredObjectModelCall {
   readonly signal: AbortSignal;
 }
 
+type StructuredJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly StructuredJsonValue[]
+  | { readonly [key: string]: StructuredJsonValue };
+
+export type StructuredProviderOptions = Record<
+  string,
+  Record<string, StructuredJsonValue>
+>;
+
 export interface StructuredObjectModelResult {
   readonly output: unknown;
   readonly usage: {
@@ -49,6 +62,7 @@ function parseObjectText(text: string | undefined): unknown {
 export class GenerateTextTabularModelCaller {
   constructor(
     private readonly resolveModel: (modelId: string) => LanguageModel,
+    private readonly providerOptions?: StructuredProviderOptions,
   ) {}
 
   async call(
@@ -86,6 +100,9 @@ export class GenerateTextTabularModelCaller {
         maxOutputTokens: input.maxOutputTokens,
         maxRetries: 0,
         abortSignal: input.signal,
+        ...(this.providerOptions
+          ? { providerOptions: this.providerOptions }
+          : {}),
         telemetry: {
           isEnabled: true,
           recordInputs: false,

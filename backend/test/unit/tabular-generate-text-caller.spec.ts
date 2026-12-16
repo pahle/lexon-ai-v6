@@ -100,4 +100,44 @@ describe('generateText tabular model caller', () => {
       costUsd: '0.000123',
     });
   });
+
+  test('passes configured OpenRouter routing and privacy options to the provider call', async () => {
+    const routing = {
+      openrouter: {
+        provider: {
+          only: ['azure/us'],
+          order: ['azure/us'],
+          allow_fallbacks: false,
+          zdr: true,
+          data_collection: 'deny',
+          max_price: { prompt: 0.25, completion: 1 },
+        },
+      },
+    };
+    let observed: unknown;
+    const model = new MockLanguageModelV4({
+      provider: 'f13-test',
+      modelId: 'openai/gpt-6-luna',
+      doGenerate: async (options) => {
+        observed = options.providerOptions;
+        return {
+          content: [{ type: 'text', text: '{}' }],
+          finishReason: { unified: 'stop', raw: 'stop' },
+          warnings: [],
+          usage: usage(),
+          providerMetadata: providerMetadata(),
+        };
+      },
+    });
+    const caller = new GenerateTextTabularModelCaller(() => model, routing);
+    await caller.call({
+      model: 'openai/gpt-6-luna',
+      instructions: 'instructions',
+      messages: [{ role: 'user', content: 'question' }],
+      schema: z.strictObject({}),
+      maxOutputTokens: 512,
+      signal: AbortSignal.timeout(5_000),
+    });
+    expect(observed).toEqual(routing);
+  });
 });
