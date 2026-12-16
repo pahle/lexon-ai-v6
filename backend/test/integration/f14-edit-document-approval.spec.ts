@@ -89,6 +89,30 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
       });
     });
 
+    const validation = await fixture.database.withTenant(
+      { orgId, userId },
+      (tx) =>
+        editDocumentTool.validateProposal!(
+          {
+            documentId,
+            versionId: sourceVersionId,
+            substitutions: [
+              {
+                find: 'within 7 days',
+                replace: 'within 30 days',
+                reason: 'Align the payment deadline.',
+              },
+            ],
+          },
+          {
+            actor: { userId } as never,
+            runId: run.id,
+            tenant: tx,
+          },
+        ),
+    );
+    expect(validation).toEqual({ ok: true });
+
     const executeEdit = (substitutions: unknown, versionId = sourceVersionId) =>
       fixture.database.withTenant({ orgId, userId }, (tx) =>
         editDocumentTool.execute(
