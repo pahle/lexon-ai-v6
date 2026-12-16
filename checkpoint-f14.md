@@ -581,3 +581,17 @@ Document final capture status:
 3. Because the compose images already contain product head `d7136478` and the change is host-side test code only, a direct Linux-browser capture is running without another image rebuild: pid `/tmp/f14-docs-direct-capture.pid`, log `/tmp/f14-docs-direct-capture.log`, Linux browser container `lexon-e2e-visual-linux-manual`. The prior 8 chat captures are preserved. Do not start a parallel capture.
 
 Expected remaining triage: exact-selection comment pinning/reply, versions actions restore menu, AI edit card capture, mobile axe. After capture completes run Linux comparison with the dedicated script inside the Playwright container, mounting `.cache/f14-visual`; do not use the misleading central F4.1 compare output.
+
+## 2026-12-16 exact-product focused compose proof green
+
+The direct Linux-browser compose proof now passes all five focused F14 tests in one run (33.7s):
+
+1. type/autosave/export/immutable save/version rename-restore-delete;
+2. stale-save conflict branch;
+3. another-editor lock read-only behavior;
+4. AI approval → immutable version → editor decision acceptance;
+5. selection comment/reply/resolve + suggesting-mode revision acceptance.
+
+Two test-alignment defects were corrected, not product semantics: the lock assertion now targets the explanatory r30 banner because the compact pill also exists, and the approval assertion now expects the enriched document name rather than the retired generic “a document” copy. Backend typecheck and focused eslint pass after both edits.
+
+The visual/test lane is committed and pushed as `f104ff20 test(f14): capture browser states against r30`; the small compose-test assertion fix is currently uncommitted and should be committed with the acceptance/checkpoint update, then pushed as the final exact head. Visual packet remains `.cache/f14-visual/PACKET.md`; 40/40 captures, 40/40 comparison sheets, 0 missing, all pending owner adjudication, no baselines promoted.

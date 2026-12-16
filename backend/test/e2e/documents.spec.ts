@@ -1084,7 +1084,9 @@ test('DOCX editor shows another editor’s lock as read-only', async ({
     },
   );
   try {
-    await expect(page.getByText('Locked by another editor')).toBeVisible({
+    await expect(
+      page.getByText('Locked by another editor.', { exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expect(
@@ -1182,7 +1184,7 @@ test('edit_document approval writes an immutable version and the editor decision
     });
     throw error;
   }
-  await expect(dock).toContainText('Lexon wants to edit a document');
+  await expect(dock).toContainText('Lexon wants to edit ai-edit-flow.docx');
   await expect(dock).toContainText('1 bounded replacement');
   await expect(dock).toContainText('Align the payment deadline.');
   // The approval chrome is intentionally content-free: neither side of the
