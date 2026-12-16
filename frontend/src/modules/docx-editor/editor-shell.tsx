@@ -10,6 +10,7 @@ import {
   LockIcon,
   SaveIcon,
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import {
   useCallback,
   useEffect,
@@ -161,7 +162,11 @@ export function DocxEditorShell({
   const [savingVersion, setSavingVersion] = useState(false);
   const [edits, setEdits] = useState<readonly DocumentEditCard[]>([]);
   const [jumpStatus, setJumpStatus] = useState<string | null>(null);
+  const { resolvedTheme } = useTheme();
   const editorRef = useRef<EditorHost | null>(null);
+  const jumpHandlerRef = useRef<
+    ((anchor: DocumentEditCard['revisionAnchor']) => boolean) | null
+  >(null);
   const lockRef = useRef<EditorLockController | null>(null);
   const baseVersionRef = useRef<string | null>(null);
   const modules = useMemo(() => [reviewModule()], []);
@@ -219,21 +224,22 @@ export function DocxEditorShell({
     onVersionSaved?.();
   }
 
+  const registerJumpHandler = useCallback(
+    (
+      handler: ((anchor: DocumentEditCard['revisionAnchor']) => boolean) | null,
+    ) => {
+      jumpHandlerRef.current = handler;
+    },
+    [],
+  );
+
   function jumpToEdit(anchor: DocumentEditCard['revisionAnchor']) {
-    const paraId = anchor.revisions[0]?.startParagraphId;
-    if (!paraId) return;
-    const target = { paraId };
-    const revealed = editorRef.current?.scrollToAnchor(target, {
-      block: 'centerIfNeeded',
-    });
-    if (revealed === true) {
-      editorRef.current?.highlightAnchor?.(target, { timeoutMs: 1500 });
-      setJumpStatus('Revision target is in view.');
-    } else {
-      setJumpStatus(
-        'The revision target could not be found in the open document.',
-      );
-    }
+    const revealed = jumpHandlerRef.current?.(anchor) === true;
+    setJumpStatus(
+      revealed
+        ? 'Revision target is in view.'
+        : 'The revision target could not be found in the open document.',
+    );
   }
 
   const autosave = useMemo(
@@ -497,7 +503,13 @@ export function DocxEditorShell({
         mode={mode}
         author={author}
         modules={modules}
-        colorMode="system"
+        colorMode={
+          resolvedTheme === 'dark'
+            ? 'dark'
+            : resolvedTheme === 'light'
+              ? 'light'
+              : 'system'
+        }
         popups={disabledVendorPopups}
         reviewDisplayMode={markupMode}
         onReady={(editor) => {
@@ -543,7 +555,7 @@ export function DocxEditorShell({
                   ) : null}
                 </section>
               ) : null}
-              <ReviewPane />
+              <ReviewPane registerJumpHandler={registerJumpHandler} />
               <CommentsPane />
             </div>
           </aside>

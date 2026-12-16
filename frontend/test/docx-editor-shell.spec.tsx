@@ -33,13 +33,14 @@ const vendor = vi.hoisted(() => ({
   reviewOptions: [] as unknown[],
   review: {
     ready: true,
-    items: [],
+    items: [] as unknown[],
     activeKey: null,
     accept: vi.fn(),
     reject: vi.fn(),
     resolve: vi.fn(),
     reopen: vi.fn(),
     reply: vi.fn(),
+    setActive: vi.fn(() => true),
     remove: vi.fn(),
     comment: vi.fn(),
     lastRefusal: null,
@@ -74,6 +75,10 @@ vi.mock('@docx-editor.dev/pro/react', () => ({
     vendor.reviewOptions.push(options);
     return vendor.review;
   },
+}));
+
+vi.mock('next-themes', () => ({
+  useTheme: () => ({ resolvedTheme: 'dark' }),
 }));
 
 function openWire(overrides: Partial<EditorOpenWire> = {}): EditorOpenWire {
@@ -142,6 +147,7 @@ describe('DocxEditorShell', () => {
     expect(vendor.rootProps?.mode).toBe('view');
     expect([...(vendor.rootProps?.document as Uint8Array)]).toEqual([1, 2, 3]);
     expect(vendor.rootProps?.author).toBe('Andi Wijaya');
+    expect(vendor.rootProps?.colorMode).toBe('dark');
     const popups = vendor.rootProps?.popups as Record<string, unknown>;
     expect(popups, 'automatic vendor popups are explicitly owned').toBeTruthy();
     expect(Object.values(popups).every((value) => value === false)).toBe(true);
@@ -450,6 +456,19 @@ describe('DocxEditorShell', () => {
       resultVersionId: '44444444-4444-4444-8444-444444444444',
       runId: '77777777-7777-4777-8777-777777777777',
     };
+    vendor.review.items = [
+      {
+        key: 'session-revision-key',
+        kind: 'revision',
+        revisionKind: 'insert',
+        item: {
+          addresses: [
+            { id: '12', author: 'Lexon AI', date: '2026-12-16T09:31:00.000Z' },
+          ],
+          ranges: [{ partName: '/word/document.xml' }],
+        },
+      },
+    ];
     const api = client({
       listEdits: vi.fn(async () => ({ edits: [edit] })),
       decideEdit: vi.fn(async () => ({
@@ -491,14 +510,12 @@ describe('DocxEditorShell', () => {
     await act(async () => {
       jump.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(vendor.editor.scrollToAnchor).toHaveBeenCalledWith(
-      { paraId: 'p1' },
-      expect.objectContaining({ block: 'centerIfNeeded' }),
+    expect(vendor.review.setActive).toHaveBeenCalledWith(
+      'session-revision-key',
+      expect.objectContaining({ announce: true }),
     );
-    expect(vendor.editor.highlightAnchor).toHaveBeenCalledWith(
-      { paraId: 'p1' },
-      expect.objectContaining({ timeoutMs: 1500 }),
-    );
+    expect(vendor.editor.scrollToAnchor).not.toHaveBeenCalled();
+    expect(vendor.editor.highlightAnchor).not.toHaveBeenCalled();
     await settleUntil(() =>
       (view.container.textContent ?? '').includes(
         'Revision target is in view.',

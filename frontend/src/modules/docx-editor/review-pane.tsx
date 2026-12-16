@@ -1,4 +1,5 @@
 import { useReview } from '@docx-editor.dev/pro/react';
+import { useEffect } from 'react';
 import { CheckIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -8,12 +9,73 @@ interface ReviewItemLike {
   readonly revisionKind?: string | null;
   readonly author?: string;
   readonly text?: string;
+  readonly item?: {
+    readonly addresses?: readonly {
+      readonly id: string;
+      readonly author: string;
+      readonly date?: string | undefined;
+    }[];
+    readonly ranges?: readonly { readonly partName: string }[];
+  };
 }
+
+export interface EditorRevisionAnchorLike {
+  readonly partName: string;
+  readonly revisions: readonly {
+    readonly kind: string;
+    readonly id: string;
+    readonly author: string;
+    readonly date?: string | undefined;
+  }[];
+}
+
+export function reviewItemMatchesAnchor(
+  item: ReviewItemLike,
+  anchor: EditorRevisionAnchorLike,
+) {
+  if (item.kind !== 'revision') return false;
+  const addresses = item.item?.addresses ?? [];
+  const ranges = item.item?.ranges ?? [];
+  if (!ranges.some((range) => range.partName === anchor.partName)) return false;
+  const tuplesMatch = anchor.revisions.every((revision) =>
+    addresses.some(
+      (address) =>
+        address.id === revision.id &&
+        address.author === revision.author &&
+        address.date === revision.date,
+    ),
+  );
+  if (!tuplesMatch) return false;
+  const anchorKinds = new Set(
+    anchor.revisions.map((revision) => revision.kind),
+  );
+  if (item.revisionKind === 'replace')
+    return anchorKinds.has('insert') && anchorKinds.has('delete');
+  return anchorKinds.size === 1 && item.revisionKind === [...anchorKinds][0];
+}
+
+export type ReviewJumpHandler = (anchor: EditorRevisionAnchorLike) => boolean;
 
 /** Lexon chrome over EigenPal's review decisions. The vendor module remains
  * the canonical document writer; this pane only invokes its typed actions. */
-export function ReviewPane() {
+export function ReviewPane({
+  registerJumpHandler,
+}: {
+  readonly registerJumpHandler?: (handler: ReviewJumpHandler | null) => void;
+}) {
   const review = useReview({ pairReplacements: true });
+  useEffect(() => {
+    if (!registerJumpHandler) return undefined;
+    registerJumpHandler((anchor) => {
+      const item = review.items.find((candidate) =>
+        reviewItemMatchesAnchor(candidate as ReviewItemLike, anchor),
+      ) as ReviewItemLike | undefined;
+      return item
+        ? review.setActive(item.key as never, { announce: true } as never)
+        : false;
+    });
+    return () => registerJumpHandler(null);
+  }, [registerJumpHandler, review]);
   const revisions = review.items.filter(
     (item) => (item as ReviewItemLike).kind === 'revision',
   ) as readonly ReviewItemLike[];
