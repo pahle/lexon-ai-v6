@@ -171,6 +171,28 @@ it('renames, retries, and deletes through the mutation routes', async () => {
   ]);
 });
 
+it('force-releases an editor lock through the exact owner route', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json({ ok: true });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  expect(client.forceReleaseEditorLock).toBeTypeOf('function');
+  await client.forceReleaseEditorLock(projectId, documentId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/lock/force-release`,
+      method: 'POST',
+      body: null,
+    },
+  ]);
+});
+
 it('restores, renames, and deletes immutable editor versions through exact routes', async () => {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   stubFetch((url, init) => {

@@ -42,6 +42,7 @@ export interface EditorLockApi {
 }
 
 export interface EditorApi extends EditorLockApi {
+  forceReleaseLock(): Promise<unknown>;
   openEditor(): Promise<EditorOpenWire>;
   downloadDraftBytes(): Promise<Uint8Array>;
   fetchBytes(url: string): Promise<Uint8Array>;

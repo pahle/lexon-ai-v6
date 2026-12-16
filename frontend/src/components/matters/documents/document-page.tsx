@@ -55,6 +55,8 @@ function bindEditorApi(
       client.heartbeatEditorLock(projectId, documentId, leaseToken),
     releaseLock: (leaseToken) =>
       client.releaseEditorLock(projectId, documentId, leaseToken),
+    forceReleaseLock: () =>
+      client.forceReleaseEditorLock(projectId, documentId),
     exportUrl: (format) =>
       client.editorExportUrl(projectId, documentId, format),
     listEdits: () => client.listEditorEdits(projectId, documentId),

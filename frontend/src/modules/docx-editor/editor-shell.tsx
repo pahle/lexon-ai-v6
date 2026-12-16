@@ -406,6 +406,52 @@ export function DocxEditorShell({
           <SaveIcon aria-hidden /> Save version
         </Button>
       </div>
+      {lockedByOther ? (
+        <div
+          role="status"
+          className="border-border bg-muted/60 flex flex-wrap items-start gap-2 border-b px-3 py-2 text-sm"
+        >
+          <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="flex-1">
+            <b>Locked by another editor.</b> The lease renews while that editor
+            is active. You can keep reading
+            {open.access === 'owner'
+              ? ' or force-release the lock as the matter owner.'
+              : ' until the lock is released.'}
+          </span>
+          {open.access === 'owner' ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void client
+                  .forceReleaseLock()
+                  .then(() => {
+                    setOpen((current) =>
+                      current === null ? current : { ...current, lock: null },
+                    );
+                  })
+                  .catch(() => undefined);
+              }}
+            >
+              Force release
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {!canEdit ? (
+        <div
+          role="status"
+          className="border-border bg-muted/60 flex items-start gap-2 border-b px-3 py-2 text-sm"
+        >
+          <EyeIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <b>Read only.</b> Your matter role allows viewing. Editing and
+            suggesting stay unavailable until an editor or owner grants access.
+          </span>
+        </div>
+      ) : null}
       {conflict ? (
         <div
           role="alert"

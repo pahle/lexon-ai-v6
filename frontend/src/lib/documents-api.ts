@@ -175,6 +175,7 @@ export interface DocumentsApi {
     documentId: string,
     leaseToken: string,
   ): Promise<void>;
+  forceReleaseEditorLock(projectId: string, documentId: string): Promise<void>;
   listEditorEdits(
     projectId: string,
     documentId: string,
@@ -523,6 +524,13 @@ export function createDocumentsClient(
         null,
         'POST',
         contracts.EditorLockReleaseInputSchema.parse({ leaseToken }),
+      );
+    },
+    forceReleaseEditorLock: async (projectId, documentId) => {
+      await call(
+        `${editorPath(projectId, documentId)}/lock/force-release`,
+        null,
+        'POST',
       );
     },
     restoreEditorVersion: (projectId, documentId, versionId) =>

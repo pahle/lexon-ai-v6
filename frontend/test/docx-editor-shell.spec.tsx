@@ -103,6 +103,7 @@ function client(overrides: Partial<EditorApi> = {}): EditorApi {
     })),
     heartbeatLock: vi.fn(),
     releaseLock: vi.fn(async () => ({})),
+    forceReleaseLock: vi.fn(async () => ({})),
     exportUrl: vi.fn(() => '/api/export'),
     listEdits: vi.fn(async () => ({ edits: [] })),
     decideEdit: vi.fn(async () => {
@@ -265,6 +266,75 @@ describe('DocxEditorShell', () => {
     await view.unmount();
     expect(api.acquireLock).not.toHaveBeenCalled();
   });
+  it('explains viewer read-only access in a status banner', async () => {
+    const api = client({
+      openEditor: vi.fn(async () => openWire({ access: 'viewer' })),
+    });
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Viewer"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const banner = [...view.container.querySelectorAll('[role="status"]')].find(
+      (element) =>
+        element.textContent?.includes('Your matter role allows viewing'),
+    );
+    expect(banner, 'approved r30 read-only explanation banner').toBeTruthy();
+    expect(banner?.textContent).toContain(
+      'Editing and suggesting stay unavailable',
+    );
+    await view.unmount();
+  });
+
+  it('lets a matter owner force-release another editor lock', async () => {
+    const forceReleaseLock = vi.fn(async () => ({}));
+    const api = client({
+      openEditor: vi.fn(async () =>
+        openWire({
+          access: 'owner',
+          lock: {
+            holderUserId: 'other-user',
+            acquiredAt: '',
+            heartbeatAt: '',
+            expiresAt: '',
+          },
+        }),
+      ),
+      forceReleaseLock,
+    });
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Owner"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const banner = [...view.container.querySelectorAll('[role="status"]')].find(
+      (element) => element.textContent?.includes('Locked by another editor'),
+    );
+    expect(
+      banner,
+      'approved r30 locked-editor explanation banner',
+    ).toBeTruthy();
+    expect(banner?.textContent).toContain('force-release');
+    const button = [...view.container.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent === 'Force release',
+    );
+    expect(button, 'owner force-release action').toBeTruthy();
+    await act(async () => {
+      button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settleUntil(() => forceReleaseLock.mock.calls.length > 0);
+    expect(forceReleaseLock).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('controls the markup display state explicitly through the editor host', async () => {
     const api = client();
     const view = await render(
