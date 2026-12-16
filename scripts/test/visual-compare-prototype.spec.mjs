@@ -267,6 +267,15 @@ test('revision 29 registers the subagent prototype states', () => {
       'utf8',
     ),
   );
+  const approval = JSON.parse(
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../../docs/references/F4.1-visual/approval.json',
+      ),
+      'utf8',
+    ),
+  );
   const states = [
     'chat-subagents-running',
     'chat-subagents-parallel',
@@ -283,7 +292,7 @@ test('revision 29 registers the subagent prototype states', () => {
       for (const theme of ['light', 'dark']) {
         const key = `${state}-${viewport}-${theme}`;
         assert.ok(index.views[key], `${key} missing from visual index`);
-        assert.ok(index.pending.includes(key), `${key} not pending`);
+        assert.ok(approval.images[key], `${key} missing approval`);
       }
   }
 });

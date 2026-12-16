@@ -7812,6 +7812,230 @@
       "width": 390,
       "height": 844,
       "deviceScaleFactor": 1
+    },
+    "chat-subagents-cancelled-desktop-dark": {
+      "path": "review/chat-subagents-cancelled-desktop-dark.png",
+      "sha256": "f35c3c823a820176347565993ef1e68bbf479936a2c1604d25f4ad99c02b9a49",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-cancelled-desktop-light": {
+      "path": "review/chat-subagents-cancelled-desktop-light.png",
+      "sha256": "c4a10afc5cdbb110c3cfb22657201798935a4207b2e7a078cf68925d25502547",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-cancelled-mobile-dark": {
+      "path": "review/chat-subagents-cancelled-mobile-dark.png",
+      "sha256": "8ffe68be2ed56d53be76df2454aa01cfb891eee1fcd439550daa14b27e786b38",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-cancelled-mobile-light": {
+      "path": "review/chat-subagents-cancelled-mobile-light.png",
+      "sha256": "b40fa19d67b6f13cf3660eb2c0760dd1367c9764f6d8dc8950d4978b8a67920d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-completed-desktop-dark": {
+      "path": "review/chat-subagents-completed-desktop-dark.png",
+      "sha256": "f03e226bd0e9e4fdd2a380c1639fa3c5bdf49590af1c64c346ecef703ef7698c",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-completed-desktop-light": {
+      "path": "review/chat-subagents-completed-desktop-light.png",
+      "sha256": "dd34a2db7a52fdcb03ea3d341a3dda6399d17f1fe19d82701eee76e2edb8a244",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-completed-mobile-dark": {
+      "path": "review/chat-subagents-completed-mobile-dark.png",
+      "sha256": "98818d8808ae4bafd72c0e41b6004edac3f023093c4f088817d66372ae962b20",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-completed-mobile-light": {
+      "path": "review/chat-subagents-completed-mobile-light.png",
+      "sha256": "c18e3048faedaceb25c0398cfa2d82607f2e9451c6c6f49c6dfccd97d34ea40c",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-expanded-desktop-dark": {
+      "path": "review/chat-subagents-expanded-desktop-dark.png",
+      "sha256": "123965aa2da1f37bcd9a09e3593386212f2b1556f7cc68c06ecf38e2ae9e788d",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-expanded-desktop-light": {
+      "path": "review/chat-subagents-expanded-desktop-light.png",
+      "sha256": "e37c2b786c805e07cfffe3a518ca253f80cbd25e2b4bd2a9ef1b90afa65126cc",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-expanded-mobile-dark": {
+      "path": "review/chat-subagents-expanded-mobile-dark.png",
+      "sha256": "c019b6070b7389c0de5006364637d17e9e02e1a9fd475efd0b42c38e078d0efd",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-expanded-mobile-light": {
+      "path": "review/chat-subagents-expanded-mobile-light.png",
+      "sha256": "33651d757edd46f0fbd64fa6d00ebe04cb58692bfc517cc7dd3af5b778319baf",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-failed-desktop-dark": {
+      "path": "review/chat-subagents-failed-desktop-dark.png",
+      "sha256": "935d97cdd6464bd5af665813355ebf6fefafbf997c4f8d66219ad643d87f2ca9",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-failed-desktop-light": {
+      "path": "review/chat-subagents-failed-desktop-light.png",
+      "sha256": "0160bbdd461b313d887fa9d9c92608f11fff2a2f7cc4f067168ec2b8c8398872",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-failed-mobile-dark": {
+      "path": "review/chat-subagents-failed-mobile-dark.png",
+      "sha256": "ea0c368cef1baabac4cca0e3b5a8fecb070248cdae9b6e3d6f3ffd20752c45d7",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-failed-mobile-light": {
+      "path": "review/chat-subagents-failed-mobile-light.png",
+      "sha256": "c4f18a0ef8191439916652d7076ac21335ce0f0f7dc25d2019e049817457a9b9",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-history-desktop-dark": {
+      "path": "review/chat-subagents-history-desktop-dark.png",
+      "sha256": "aa8eb5ed026f78a2ee83aeb24b92e8de5fb999ccd8e41a3bddacd7fb7a9438e3",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-history-desktop-light": {
+      "path": "review/chat-subagents-history-desktop-light.png",
+      "sha256": "c2e20432d8229d38313169b0d870302c0686dd3613662e5f986f321f966acc0b",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-history-mobile-dark": {
+      "path": "review/chat-subagents-history-mobile-dark.png",
+      "sha256": "9a0dc5e31c996a92f1e195c5533de2196666cb4816b89f4f95d5be58b18d52a3",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-history-mobile-light": {
+      "path": "review/chat-subagents-history-mobile-light.png",
+      "sha256": "c18e3048faedaceb25c0398cfa2d82607f2e9451c6c6f49c6dfccd97d34ea40c",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-parallel-desktop-dark": {
+      "path": "review/chat-subagents-parallel-desktop-dark.png",
+      "sha256": "d65d68a0beb5d516107afa554f1cb448df4678eab737d5fcfc903d4d67a42347",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-parallel-desktop-light": {
+      "path": "review/chat-subagents-parallel-desktop-light.png",
+      "sha256": "c5351f195ee057e3ab1e539ff5f1b71cb9791a9a82cf431ec43296d4ba6e800c",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-parallel-mobile-dark": {
+      "path": "review/chat-subagents-parallel-mobile-dark.png",
+      "sha256": "a7afe4a9d5b8370a52616cf7f4cd95b456486d7fd8116c3fbf0d726cf15ba4e2",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-parallel-mobile-light": {
+      "path": "review/chat-subagents-parallel-mobile-light.png",
+      "sha256": "a3bab26fc983e4f7ebe4bfb7ef64e5f541ee446bd020067602951e86925727b3",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-partial-desktop-dark": {
+      "path": "review/chat-subagents-partial-desktop-dark.png",
+      "sha256": "b252ab07b17bf9a3120cbd56d57de7c93cf533c40e8ddeace76d1e880bc6194f",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-partial-desktop-light": {
+      "path": "review/chat-subagents-partial-desktop-light.png",
+      "sha256": "73765da7dbf0b89ebc76c6f9d4695b44af4e3512a32cbddcd38f47dbfb3a847b",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-partial-mobile-dark": {
+      "path": "review/chat-subagents-partial-mobile-dark.png",
+      "sha256": "a6850b5e04baa212cfa88d6da17d02ab88f1cedfb8e23e14f70eeef42375d583",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-partial-mobile-light": {
+      "path": "review/chat-subagents-partial-mobile-light.png",
+      "sha256": "dc2374a660abf85480cbbbfe71814e5ed354a35c2669bcd9c80a9501d55e5155",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-running-desktop-dark": {
+      "path": "review/chat-subagents-running-desktop-dark.png",
+      "sha256": "ed25ee41dacfbe994e54a9ab1293990a975fd0cd59e7530f1ff96d99040cc992",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-running-desktop-light": {
+      "path": "review/chat-subagents-running-desktop-light.png",
+      "sha256": "f42d07d3940a16167ac2075bcbb66bc9eee1d697fab43fa0e9cab928bdf2aab1",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-running-mobile-dark": {
+      "path": "review/chat-subagents-running-mobile-dark.png",
+      "sha256": "91f174d1d1a7b80aa8b23fc5f2b94868cf79ec47cc53a28f93160e556cb7ce7d",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-subagents-running-mobile-light": {
+      "path": "review/chat-subagents-running-mobile-light.png",
+      "sha256": "2f1af937b9cf9ff5f98ca6be8b01711c57bf7a19cb558121a7ec66d700478b10",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
     }
   },
   "amendments": [
@@ -11368,6 +11592,45 @@
         "chat-skill-reference-expanded-desktop-dark",
         "chat-skill-reference-expanded-mobile-light",
         "chat-skill-reference-expanded-mobile-dark"
+      ]
+    },
+    {
+      "reference": "F12 STOP (d) approval with focused fix round; PR #320 exact product head 97f50023",
+      "date": "2026-12-16",
+      "sourceSha": "97f50023e72862260c5f9d3afd0bff591511c10c",
+      "viewIds": [
+        "chat-subagents-cancelled-desktop-dark",
+        "chat-subagents-cancelled-desktop-light",
+        "chat-subagents-cancelled-mobile-dark",
+        "chat-subagents-cancelled-mobile-light",
+        "chat-subagents-completed-desktop-dark",
+        "chat-subagents-completed-desktop-light",
+        "chat-subagents-completed-mobile-dark",
+        "chat-subagents-completed-mobile-light",
+        "chat-subagents-expanded-desktop-dark",
+        "chat-subagents-expanded-desktop-light",
+        "chat-subagents-expanded-mobile-dark",
+        "chat-subagents-expanded-mobile-light",
+        "chat-subagents-failed-desktop-dark",
+        "chat-subagents-failed-desktop-light",
+        "chat-subagents-failed-mobile-dark",
+        "chat-subagents-failed-mobile-light",
+        "chat-subagents-history-desktop-dark",
+        "chat-subagents-history-desktop-light",
+        "chat-subagents-history-mobile-dark",
+        "chat-subagents-history-mobile-light",
+        "chat-subagents-parallel-desktop-dark",
+        "chat-subagents-parallel-desktop-light",
+        "chat-subagents-parallel-mobile-dark",
+        "chat-subagents-parallel-mobile-light",
+        "chat-subagents-partial-desktop-dark",
+        "chat-subagents-partial-desktop-light",
+        "chat-subagents-partial-mobile-dark",
+        "chat-subagents-partial-mobile-light",
+        "chat-subagents-running-desktop-dark",
+        "chat-subagents-running-desktop-light",
+        "chat-subagents-running-mobile-dark",
+        "chat-subagents-running-mobile-light"
       ]
     }
   ]
