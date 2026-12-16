@@ -29,6 +29,13 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
         throw new Error('OPENROUTER_API_KEY is required');
       if (!process.env.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED)
         throw new Error('Dated ZDR attestation is required');
+      if (
+        process.env.LEXON_REAL_EVAL_ALLOCATION_ATTESTED !==
+        '0.10-usd-dedicated-no-other-consumers'
+      )
+        throw new Error(
+          'Dedicated real-eval allocation attestation is required',
+        );
     }
     const database = new TenantDatabase({
       appUrl: services.appUrl,

@@ -124,3 +124,22 @@ Honest blockers/caveats:
 - Nothing has been pushed at this checkpoint, so exact-head hosted CI is absent. Do not mark Task 16 complete.
 - Root `pnpm format:check` still reports pre-existing HEAD formatting drift in files outside this diff (`runtime-lifecycle.ts`, chat index/instructions, export/context/streams files, and this checkpoint). Current changed implementation/test files are formatted; no unrelated formatting rewrite has been bundled.
 - Document-version removal is not separately exposed by the current product API; whole-document deletion fanout is proven. If reviewers interpret version replacement as an independent destructive operation, that evidence remains open.
+
+## 2026-12-17 STOP (c) calibration/CI hardening checkpoint
+
+Additional STOP (c) work after the prior checkpoint:
+
+- Docker Hub hosted-CI failures were root-caused as token/auth abuse-rate limiting before product tests. A bounded retry lane was added first; hosted evidence showed the retry mechanism engaged but the shared-IP throttle persisted. A digest-preserving mirror lane was then added: CI configures a pinned `moby/buildkit` docker-container builder and Docker daemon mirror, while exact digest pins remain the content authority and uncached old digests fall back to Docker Hub. At exact head `58d4200d`, the hosted `Configure Docker Hub mirror` step succeeded before dependency installation; supply-chain, F4, and F6 lanes were already green at `1b3d2ad5`/`58d4200d` before later heads superseded them.
+- Live tabular usage calibration now has a real harness: `backend/test/integration/tabular-usage-calibration.spec.ts` seeds synthetic tenant/document/review state, invokes the production `createTabularStructuredModelCaller` + `TabularStructuredRowExtractor`, reads settled `usage_events`, and emits content-free token/cost/calibration JSON. The workflow lane requires explicit operator inputs matching the exact head SHA plus `AUTHORIZE-TABULAR-CALIBRATION`; it does not run implicitly with ordinary real-eval dispatches.
+- Scripted local validation of that harness passes 1/1 without a paid request (`/tmp/f13-calibration-scripted.txt`). It caught and fixed real fixture defects before any credential use. Backend typecheck and root lint passed after the changes.
+- Whole-branch review found one real audit-validator mismatch: migration `0181` admitted fractional tabular audit counts while the zod twin requires integers. RED/GREEN evidence: `/tmp/f13-audit-count-red.txt`, `/tmp/f13-audit-count-green.txt`; full migration spec then passed 7/7 (`/tmp/f13-migration-full.txt`).
+
+Remaining adjudication/execution blocker: the agent must not self-authorize a paid provider request. After the final head is known, an owner/reviewer who has reviewed that exact diff may dispatch:
+
+```sh
+gh workflow run real-evals.yml --ref f13-tabular-review \
+  -f tabular_calibration_head_sha=<final-full-head-sha> \
+  -f tabular_calibration_authorization=AUTHORIZE-TABULAR-CALIBRATION
+```
+
+The ordinary real-evaluation job remains main-only and is skipped on the branch. The calibration job runs exactly one structured extraction group/model call shape, writes only ids/counts/token/cost/calibration facts, and uploads `backend/test-results/f13/tabular-usage-calibration.json`.

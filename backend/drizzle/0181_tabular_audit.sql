@@ -53,11 +53,14 @@ BEGIN
     AND (NOT (metadata ? 'exportId') OR (jsonb_typeof(metadata->'exportId')='string'
       AND metadata->>'exportId' ~* uuid_re))
     AND (NOT (metadata ? 'targetCellCount') OR (jsonb_typeof(metadata->'targetCellCount')='number'
-      AND (metadata->>'targetCellCount')::numeric >= 0))
+      AND (metadata->>'targetCellCount')::numeric >= 0
+      AND (metadata->>'targetCellCount')::numeric % 1 = 0))
     AND (NOT (metadata ? 'columnCount') OR (jsonb_typeof(metadata->'columnCount')='number'
-      AND (metadata->>'columnCount')::numeric >= 0))
+      AND (metadata->>'columnCount')::numeric >= 0
+      AND (metadata->>'columnCount')::numeric % 1 = 0))
     AND (NOT (metadata ? 'rowCount') OR (jsonb_typeof(metadata->'rowCount')='number'
-      AND (metadata->>'rowCount')::numeric >= 0));
+      AND (metadata->>'rowCount')::numeric >= 0
+      AND (metadata->>'rowCount')::numeric % 1 = 0));
   IF valid IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Invalid audit event' USING ERRCODE = '23514';
   END IF;

@@ -427,3 +427,31 @@ test('cross-tenant application writes cannot insert, update, or delete an existi
     await pools.close();
   }
 });
+
+test('0181 rejects fractional tabular audit counts in lockstep with the zod twin', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    await expect(
+      pools.migrator.query(
+        `INSERT INTO ops.audit_events
+           (event_id,version,type,occurred_at,outcome,actor_user_id,org_id,metadata)
+         VALUES ($1,1,'tabular.review_action.v1',clock_timestamp(),'success',$2,$3,$4::jsonb)`,
+        [
+          randomUUID(),
+          scenario.users.owner,
+          scenario.orgId,
+          JSON.stringify({
+            action: 'run_start',
+            reviewId: randomUUID(),
+            targetCellCount: 0.5,
+          }),
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+  } finally {
+    await pools.close();
+  }
+});

@@ -94,3 +94,14 @@ The following evidence was produced locally on the uncommitted STOP (c) worktree
 | Eval typecheck                             | pass                                                                                                     | `/tmp/f13-evals-type-final2.txt`                                                                            |
 
 STOP (c) remains incomplete: live-provider usage calibration requires an authorized OpenRouter credential, and exact-head hosted CI requires pushing the final commit. Document-version removal also lacks separate evidence because no independent product API currently exposes it; whole-document deletion fanout is covered.
+
+## STOP (c) calibration and audit hardening update — 2026-12-17
+
+| Evidence                                | Result                                                                        | Notes                                                                                                                 |
+| --------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Docker Hub mirror CI mitigation         | implemented; hosted setup step proven green at `58d4200d` before supersession | digest pins remain content authority; uncached old digests fall back to Docker Hub                                    |
+| Calibration harness scripted validation | pass, 1/1                                                                     | `/tmp/f13-calibration-scripted.txt`; validates fixture/extraction/usage-event/evidence path without a paid call       |
+| Calibration authorization boundary      | implemented                                                                   | exact-head SHA plus `AUTHORIZE-TABULAR-CALIBRATION` required; no implicit spend in ordinary real-eval dispatch        |
+| Audit-count validator lockstep          | pass after RED/GREEN fix                                                      | fractional counts rejected; `/tmp/f13-audit-count-red.txt`, `/tmp/f13-audit-count-green.txt`, full migration spec 7/7 |
+| Live-provider calibration               | still unexecuted                                                              | requires explicit owner/reviewer authorization and dispatch for exactly one paid request                              |
+| Exact-head hosted CI                    | pending at the final evidence head                                            | do not treat superseded heads as final evidence                                                                       |
