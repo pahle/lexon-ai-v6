@@ -1,0 +1,358 @@
+'use client';
+
+import { DocxEditor } from '@docx-editor.dev/react';
+import { reviewModule } from '@docx-editor.dev/pro/react';
+import {
+  ClockIcon,
+  DownloadIcon,
+  EyeIcon,
+  LockIcon,
+  SaveIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { EditorAutosave, type EditorAutosaveStatus } from './autosave';
+import { CommentsPane } from './comments-pane';
+import { EditorLockController } from './lock-controller';
+import { ReviewPane } from './review-pane';
+import type {
+  DocxEditorMode,
+  EditorApi,
+  EditorHost,
+  EditorOpenWire,
+} from './types';
+
+async function sha256Hex(bytes: Uint8Array) {
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    bytes as BufferSource,
+  );
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function statusText(status: EditorAutosaveStatus | null) {
+  if (!status || status.kind === 'idle') return 'No draft changes';
+  if (status.kind === 'saving') return 'Saving draft…';
+  if (status.kind === 'retrying') return 'Retrying autosave…';
+  if (status.kind === 'terminal-error')
+    return 'Draft not saved — preserved locally';
+  return `Draft autosaved ${status.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+}
+
+function Segmented({
+  mode,
+  canEdit,
+  locked,
+  onSelect,
+}: {
+  readonly mode: DocxEditorMode;
+  readonly canEdit: boolean;
+  readonly locked: boolean;
+  readonly onSelect: (mode: DocxEditorMode) => void;
+}) {
+  const entries: Array<[DocxEditorMode, string]> = [
+    ['view', 'Viewing'],
+    ['edit', 'Editing'],
+    ['suggesting', 'Suggesting'],
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Document editing mode"
+      className="border-input bg-background inline-flex rounded-lg border p-0.5"
+    >
+      {entries.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={mode === value}
+          disabled={!canEdit && value !== 'view'}
+          className={cn(
+            'min-h-7 rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+            mode === value
+              ? 'bg-primary text-primary-foreground'
+              : 'hover:bg-muted',
+          )}
+          onClick={() => {
+            if (!locked || value === 'view') onSelect(value);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ShellError({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="border-border bg-background rounded-xl border px-6 py-10 text-center">
+      <p className="text-muted-foreground text-sm">{children}</p>
+    </div>
+  );
+}
+
+export function DocxEditorShell({
+  client,
+  author,
+  userId,
+  initialVersionNumber,
+  onVersions,
+  onVersionSaved,
+}: {
+  readonly client: EditorApi;
+  readonly author: string;
+  readonly userId: string;
+  readonly initialVersionNumber: number;
+  readonly onVersions?: () => void;
+  readonly onVersionSaved?: () => void;
+}) {
+  const [open, setOpen] = useState<EditorOpenWire | null>(null);
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [mode, setMode] = useState<DocxEditorMode>('view');
+  const [autosaveStatus, setAutosaveStatus] =
+    useState<EditorAutosaveStatus | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [savingVersion, setSavingVersion] = useState(false);
+  const editorRef = useRef<EditorHost | null>(null);
+  const lockRef = useRef<EditorLockController | null>(null);
+  const baseVersionRef = useRef<string | null>(null);
+  const modules = useMemo(() => [reviewModule()], []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const metadata = await client.openEditor();
+        const source = metadata.draft
+          ? await client.downloadDraftBytes()
+          : await client.fetchBytes(client.contentUrl(initialVersionNumber));
+        if (cancelled) return;
+        baseVersionRef.current =
+          metadata.draft?.baseVersionId ?? metadata.currentVersionId;
+        setOpen(metadata);
+        setBytes(source);
+      } catch {
+        if (!cancelled) setLoadError(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [client, initialVersionNumber]);
+
+  const autosave = useMemo(
+    () =>
+      new EditorAutosave({
+        debounceMs: 1200,
+        onStatus: setAutosaveStatus,
+        save: async (draftBytes) => {
+          const baseVersionId = baseVersionRef.current;
+          if (!baseVersionId) throw new Error('Editor metadata unavailable');
+          await client.saveDraft({
+            baseVersionId,
+            sha256: await sha256Hex(draftBytes),
+            sizeBytes: draftBytes.byteLength,
+            bytes: draftBytes,
+          });
+        },
+      }),
+    [client],
+  );
+  useEffect(() => () => autosave.dispose(), [autosave]);
+
+  const canEdit = open?.access === 'owner' || open?.access === 'editor';
+  const lockedByOther = Boolean(
+    open?.lock && open.lock.holderUserId !== userId,
+  );
+
+  const selectMode = useCallback(
+    (next: DocxEditorMode) => {
+      if (!canEdit && next !== 'view') return;
+      if (next === 'view') {
+        setMode(next);
+        void lockRef.current?.release();
+        lockRef.current = null;
+        return;
+      }
+      void (async () => {
+        try {
+          const controller = new EditorLockController(client);
+          await controller.acquire();
+          lockRef.current?.release().catch(() => undefined);
+          lockRef.current = controller;
+          setMode(next);
+        } catch {
+          setMode('view');
+        }
+      })();
+    },
+    [canEdit, client],
+  );
+
+  useEffect(
+    () => () => {
+      void lockRef.current?.release();
+    },
+    [],
+  );
+
+  async function saveVersion(conflictBranch = false) {
+    const editor = editorRef.current;
+    const baseVersionId = baseVersionRef.current;
+    if (!editor || !baseVersionId) return;
+    setSavingVersion(true);
+    try {
+      const nextBytes = await editor.save();
+      const result = await client.saveVersion({
+        baseVersionId,
+        sha256: await sha256Hex(nextBytes),
+        sizeBytes: nextBytes.byteLength,
+        bytes: nextBytes,
+        ...(conflictBranch
+          ? { conflictBranch: true, branchLabel: 'Conflict branch' }
+          : {}),
+      });
+      baseVersionRef.current = result.versionId;
+      setConflict(false);
+      onVersionSaved?.();
+    } catch (error) {
+      const status =
+        typeof error === 'object' && error !== null && 'status' in error
+          ? Number((error as { status?: unknown }).status)
+          : 0;
+      if (status === 409) setConflict(true);
+      else throw error;
+    } finally {
+      setSavingVersion(false);
+    }
+  }
+
+  if (loadError)
+    return (
+      <ShellError>
+        The document editor could not be opened. Download the original file or
+        try again.
+      </ShellError>
+    );
+  if (!open || !bytes)
+    return (
+      <div className="border-border bg-background rounded-xl border px-6 py-10 text-center">
+        <p className="text-muted-foreground text-sm">Preparing the editor…</p>
+      </div>
+    );
+
+  const readOnly = !canEdit || lockedByOther;
+  return (
+    <div className="flex min-h-[640px] flex-col overflow-hidden rounded-xl border border-border bg-background">
+      <div className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <Segmented
+          mode={mode}
+          canEdit={canEdit === true}
+          locked={lockedByOther}
+          onSelect={selectMode}
+        />
+        <Button type="button" size="sm" variant="outline">
+          <EyeIcon aria-hidden /> All markup
+        </Button>
+        <span className="min-w-4 flex-1" />
+        <span
+          role="status"
+          aria-live="polite"
+          className="text-muted-foreground inline-flex items-center gap-1 text-xs"
+        >
+          {statusText(autosaveStatus)}
+        </span>
+        <span className="border-input text-muted-foreground inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-xs">
+          <LockIcon className="size-3" aria-hidden />
+          {!canEdit
+            ? 'Read only'
+            : lockedByOther
+              ? 'Locked by another editor'
+              : mode === 'view'
+                ? 'Read only'
+                : 'You hold the lock'}
+        </span>
+        <Button type="button" size="sm" variant="outline">
+          <DownloadIcon aria-hidden /> Export
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onVersions?.()}
+        >
+          <ClockIcon aria-hidden /> Versions
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={readOnly || savingVersion}
+          onClick={() => void saveVersion(false)}
+        >
+          <SaveIcon aria-hidden /> Save version
+        </Button>
+      </div>
+      {conflict ? (
+        <div
+          role="alert"
+          className="border-border bg-muted/60 flex flex-wrap items-center gap-2 border-b px-3 py-2 text-sm"
+        >
+          <span className="flex-1">
+            <b>A newer version exists.</b> Your draft is preserved. Save it as a
+            conflict branch or reload the latest version.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void saveVersion(true)}
+          >
+            Save as conflict branch
+          </Button>
+        </div>
+      ) : null}
+      <DocxEditor.Root
+        document={bytes}
+        mode={mode}
+        author={author}
+        modules={modules}
+        colorMode="system"
+        onReady={(editor) => {
+          editorRef.current = editor as unknown as EditorHost;
+        }}
+        onChange={() => {
+          if (mode === 'view') return;
+          void editorRef.current?.save().then((next) => {
+            if (next) autosave.enqueue(next);
+          });
+        }}
+      >
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="min-h-[520px] min-w-0 flex-1 overflow-auto bg-muted/40">
+            <DocxEditor.Viewport className="h-full">
+              <DocxEditor.Content />
+            </DocxEditor.Viewport>
+          </div>
+          <aside className="border-border w-full overflow-auto border-t p-4 lg:w-[344px] lg:border-t-0 lg:border-l">
+            <div className="flex flex-col gap-6">
+              <ReviewPane />
+              <CommentsPane />
+            </div>
+          </aside>
+        </div>
+      </DocxEditor.Root>
+    </div>
+  );
+}

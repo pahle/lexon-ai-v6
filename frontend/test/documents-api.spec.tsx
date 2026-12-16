@@ -353,3 +353,64 @@ it('reads exact matter folder delete counts, confirms cascade delete, bulk-delet
     },
   ]);
 });
+
+it('opens the editor and validates the wire metadata', async () => {
+  const metadata = {
+    documentId,
+    currentVersionId: versionId,
+    access: 'editor',
+    lock: null,
+    draft: null,
+  };
+  const fetch = stubFetch(() => json(metadata));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(client.openEditor(projectId, documentId)).resolves.toEqual(
+    metadata,
+  );
+  expect(String(fetch.mock.calls[0]![0])).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor`,
+  );
+});
+
+it('saves draft and version bytes with metadata in the query string', async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  stubFetch((url, init) => {
+    calls.push({ url, ...(init ? { init } : {}) });
+    if (url.includes('/editor/versions'))
+      return json({
+        versionId,
+        versionNumber: 8,
+        createdAt: '2026-12-16T00:00:00.000Z',
+      });
+    return json({ ok: true });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const bytes = new Uint8Array([1, 2, 3]);
+  const input = {
+    baseVersionId: versionId,
+    sha256: 'a'.repeat(64),
+    sizeBytes: 3,
+    bytes,
+  };
+  await client.saveEditorDraft(projectId, documentId, input);
+  await client.saveEditorVersion(projectId, documentId, {
+    ...input,
+    conflictBranch: true,
+    branchLabel: 'Conflict branch',
+  });
+  expect(calls[0]!.url).toContain('/editor/draft?');
+  expect(calls[0]!.url).toContain(`baseVersionId=${versionId}`);
+  expect(calls[0]!.init?.method).toBe('PUT');
+  expect(calls[0]!.init?.body).toBe(bytes);
+  expect(calls[1]!.url).toContain('conflictBranch=true');
+  expect(calls[1]!.url).toContain('branchLabel=Conflict+branch');
+  expect(calls[1]!.init?.method).toBe('PUT');
+});
+
+it('downloads draft bytes as bytes rather than JSON', async () => {
+  stubFetch(() => new Response(new Uint8Array([9, 8]), { status: 200 }));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(
+    client.downloadEditorDraft(projectId, documentId),
+  ).resolves.toEqual(new Uint8Array([9, 8]));
+});

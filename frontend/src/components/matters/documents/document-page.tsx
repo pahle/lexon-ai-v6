@@ -6,7 +6,7 @@
 // land on the not-found panel.
 'use client';
 
-import { useContext, useEffect, useState, type FC } from 'react';
+import { useContext, useEffect, useMemo, useState, type FC } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { FileQuestionIcon } from 'lucide-react';
@@ -18,16 +18,46 @@ import { documentHeaderContent } from './document-header';
 import { useDocumentActionDialogs } from './document-action-dialogs';
 import { useRouter } from 'next/navigation';
 import {
-  DocxPending,
-  PreviewPreparing,
-  PreviewUnavailable,
-} from './docx-pending';
-import {
   loadPdfDocument,
   PdfViewer,
   type PdfDocumentHandle,
 } from './pdf-viewer';
 import type { DocumentAccess } from './documents-card';
+import { DocxEditorShell } from '@/modules/docx-editor/editor-shell';
+import type { EditorApi } from '@/modules/docx-editor/types';
+
+function bindEditorApi(
+  client: DocumentsApi,
+  projectId: string,
+  documentId: string,
+): EditorApi {
+  return {
+    openEditor: () => client.openEditor(projectId, documentId),
+    downloadDraftBytes: () => client.downloadEditorDraft(projectId, documentId),
+    fetchBytes: async (url) => {
+      const response = await fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!response.ok)
+        throw Object.assign(new Error('Document bytes unavailable'), {
+          status: response.status,
+        });
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    contentUrl: (version) => client.contentUrl(projectId, documentId, version),
+    saveDraft: (input) => client.saveEditorDraft(projectId, documentId, input),
+    saveVersion: (input) =>
+      client.saveEditorVersion(projectId, documentId, input),
+    acquireLock: () => client.acquireEditorLock(projectId, documentId),
+    heartbeatLock: (leaseToken) =>
+      client.heartbeatEditorLock(projectId, documentId, leaseToken),
+    releaseLock: (leaseToken) =>
+      client.releaseEditorLock(projectId, documentId, leaseToken),
+    exportUrl: (format) =>
+      client.editorExportUrl(projectId, documentId, format),
+  };
+}
 
 export const DocumentPage: FC<{
   client: DocumentsApi;
@@ -89,6 +119,11 @@ export const DocumentPage: FC<{
     displayName: detail.data?.displayName ?? '',
     onRenamed: () => void detail.refetch(),
   });
+
+  const editorClient = useMemo(
+    () => bindEditorApi(client, projectId, documentId),
+    [client, projectId, documentId],
+  );
 
   const document = detail.data;
   const current = document?.currentVersion ?? null;
@@ -171,52 +206,24 @@ export const DocumentPage: FC<{
             current.mediaType === 'image/png' ||
             current.mediaType === 'image/jpeg' ||
             current.mediaType === 'image/tiff';
-          const downloadUrl = client.downloadUrl(
-            projectId,
-            documentId,
-            current.versionNumber,
-          );
-          // Word documents gate on the rendition pipeline: preparing and
-          // unavailable are panels, never a viewer. Images and legacy .doc
-          // convert through the pipeline itself, so they always have a
-          // rendition once ready.
           if (
             current.mediaType ===
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
           ) {
-            if (current.previewState === 'preparing')
-              return (
-                <PreviewPreparing
-                  projectId={projectId}
-                  displayName={document.displayName}
-                  downloadUrl={downloadUrl}
-                />
-              );
-            if (current.previewState === 'unavailable')
-              return (
-                <PreviewUnavailable
-                  projectId={projectId}
-                  displayName={document.displayName}
-                  downloadUrl={downloadUrl}
-                  {...(canMutate
-                    ? {
-                        onRetry: () => {
-                          void client
-                            .retryPreview(projectId, documentId, current.id)
-                            .then(() => detail.refetch());
-                        },
-                      }
-                    : {})}
-                />
-              );
-            if (current.previewState === 'not_needed')
-              return (
-                <DocxPending
-                  projectId={projectId}
-                  displayName={document.displayName}
-                  downloadUrl={downloadUrl}
-                />
-              );
+            return (
+              <DocxEditorShell
+                client={editorClient}
+                author={userId ?? 'Lexon user'}
+                userId={userId ?? ''}
+                initialVersionNumber={current.versionNumber}
+                onVersions={() =>
+                  router.push(
+                    `/matters/${projectId}/documents/${documentId}/versions`,
+                  )
+                }
+                onVersionSaved={() => void detail.refetch()}
+              />
+            );
           }
           // Source selection: the OCR artifact is the best reading copy
           // whenever one exists (lossless plus text layer); otherwise Word
@@ -279,11 +286,7 @@ export const DocumentPage: FC<{
                 current.ocrState === 'not_needed' ? current.lowTextPages : []
               }
               ocrNotice={notices}
-              renditionNotice={
-                current.mediaType ===
-                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document' &&
-                source === 'rendition'
-              }
+              renditionNotice={source === 'rendition'}
               singleImage={isImage && (current.pageCount ?? 1) === 1}
               {...(canMutate && current.ocrState === 'failed'
                 ? {
