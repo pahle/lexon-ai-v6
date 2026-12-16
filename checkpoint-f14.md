@@ -642,3 +642,32 @@ Exact-head CI run `49780158663` completed for `3a51e27404c03b1e2f72ba107fac6243e
 ## 2026-12-16 schema compaction scope correction
 
 Self-review found that the first schema fix compacted all advertised tool schemas even when `editor.write` was inactive, weakening the F11/F21 inactive-envelope byte-stability rule. RED proof: a new unit test failed because the inactive envelope no longer contained draft `$schema`/UUID-pattern transport bytes. Correction: schema compaction now applies only when `edit_document` is actually advertised. GREEN proof: chat-profile lane 8/8 PASS, backend typecheck PASS, focused eslint PASS, exact edit-document real eval 1/1 PASS, and memory real-eval 1/1 PASS (guarding the inactive base envelope). The old size-order assertion was replaced with a stronger semantic capability-count assertion because intentional compaction can make the editor-active envelope smaller despite the additional tool schema.
+
+## 2026-12-17 library editor implementation checkpoint
+
+Current exact head after `git push`: `c1ea1b12 feat(f14): expose editor document metadata` (confirm with `git log -1 --oneline`).
+
+Completed in this increment:
+- `EditorOpenResultSchema` now additively exposes `documentName`, `currentVersionNumber`, and `mediaType`.
+- `EditorDraftsService.open` joins the current version and returns those fields for both project and library containers.
+- RED-first integration assertions were added to `backend/test/integration/f14-editor-lock-draft.spec.ts` for project and library open responses.
+- Focused integration proof passed: `library editor route uses the existing library container pattern`, 1 passed / 3 skipped in `f14-editor-lock-draft.spec.ts` (35.56s).
+- Backend and frontend typecheck PASS; focused Prettier PASS.
+
+Important design decision before continuing:
+- Do NOT use `editor/export` as a byte-loading shortcut; export audit semantics are wrong.
+- F7 requires `document.viewed.v1` first-view audit. Project editor currently gets bytes through the matter document content route, which performs that audit. Library has no equivalent generalized content/view lane.
+- Therefore the correct next step is a real library authenticated canonical-byte endpoint plus container-aware first-view audit, not an unaudited shortcut.
+
+Next implementation steps:
+1. Write RED integration assertions in the library editor test for `GET /api/library/:scope/:kind/documents/:documentId/editor/content`:
+   - 200 for owner with exact bytes and safe response headers
+   - 404 for outsider/wrong container
+   - no `active/` object key leakage
+   - first-view audit behavior once audit generalization is implemented
+2. Implement the service/controller endpoint by reusing the canonical encrypted object open logic, but factor it away from export audit semantics.
+3. Generalize `document.viewed.v1` metadata in backend zod + SQL validator + `ops.document_record_first_view` to support library container metadata. This requires a new migration and chain-rename discipline; inspect `0164_document_editor_audit.sql` and `0062_document_first_view.sql` first.
+4. Then wire frontend library editor route and change `documentPath` for library cards to `/library/:scope/:kind/documents/:documentId?focusEdit=:editId`.
+5. Keep exact-head CI triage separate. Prior exact run for `7c0ba3e4` was still in progress when this implementation began.
+
+Do not claim library jump-to-canvas is complete until a real compose browser proof opens the canonical editor from a library-scope chat edit card.
