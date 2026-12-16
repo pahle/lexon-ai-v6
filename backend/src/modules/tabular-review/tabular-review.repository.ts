@@ -830,7 +830,7 @@ export class TabularReviewRepository {
         value: TabularTypedValue | null;
         citations: TabularCell['citations'];
         errorCode: string | null;
-        modelId: string;
+        modelId: string | null;
         inputTokens: number | null;
         outputTokens: number | null;
         cachedInputTokens: number | null;

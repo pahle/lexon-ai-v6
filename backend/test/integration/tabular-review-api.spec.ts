@@ -1679,3 +1679,88 @@ test('oversize documents use F8 retrieval excerpts instead of the full ordered c
     await world.pools.close();
   }
 }, 120_000);
+
+test('exhausted extraction retries settle unfinished row cells as provider errors', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Exhausted extraction matrix',
+    });
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(database, {
+      extractRow: async () => undefined,
+    });
+    const job = {
+      outboxId: randomUUID(),
+      type: 'tabular.extract.v1' as const,
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: {
+        reviewId: fixture.reviewId,
+        runId: fixture.run.id,
+        rowId: fixture.rowId,
+        generation: fixture.run.generation,
+      },
+    };
+    await expect(worker.exhausted(job)).resolves.toBe('done');
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(detail.json.cells).toEqual([
+      expect.objectContaining({
+        status: 'error',
+        value: null,
+        citations: [],
+      }),
+    ]);
+    const runRow = await world.pools.migrator.query<{
+      status: string;
+      completed_cell_count: number;
+      error_cell_count: number;
+      actual_model_calls: number;
+    }>(
+      `SELECT status,completed_cell_count,error_cell_count,actual_model_calls
+       FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.run.id],
+    );
+    expect(runRow.rows[0]).toEqual({
+      status: 'completed_with_errors',
+      completed_cell_count: 0,
+      error_cell_count: 1,
+      actual_model_calls: 0,
+    });
+    const cellRow = await world.pools.migrator.query<{
+      error_code: string | null;
+      input_tokens: number | null;
+      output_tokens: number | null;
+      cost_usd: string | null;
+    }>(
+      `SELECT error_code,input_tokens,output_tokens,cost_usd::text
+       FROM app.tabular_cells WHERE org_id=$1 AND review_id=$2 AND row_id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.rowId],
+    );
+    expect(cellRow.rows[0]).toEqual({
+      error_code: 'AI_PROVIDER_UNAVAILABLE',
+      input_tokens: null,
+      output_tokens: null,
+      cost_usd: null,
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);

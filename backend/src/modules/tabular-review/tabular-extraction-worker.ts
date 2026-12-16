@@ -54,6 +54,55 @@ export class TabularExtractionWorker {
     );
   }
 
+  async exhausted(
+    job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
+  ): Promise<'done' | 'retry'> {
+    const run = await this.fencedRun(job);
+    if (TabularExtractionWorker.superseded(run, job.payload.generation))
+      return 'done';
+    const snapshot = await this.database.withTenant(job.ctx, (tx) =>
+      this.repository.executionSnapshot(
+        tx,
+        job.payload.reviewId,
+        job.payload.rowId,
+      ),
+    );
+    const targeted = snapshot.cells.filter(
+      (cell) =>
+        cell.runId === job.payload.runId &&
+        (cell.status === 'pending' || cell.status === 'running'),
+    );
+    if (targeted.length === 0) return 'done';
+    await this.database.withTenant(job.ctx, (tx) =>
+      this.repository.completeExtractionGroup(tx, {
+        reviewId: job.payload.reviewId,
+        runId: job.payload.runId,
+        rowId: job.payload.rowId,
+        generation: job.payload.generation,
+        usage: {
+          modelCalls: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          costUsd: '0',
+        },
+        cells: targeted.map((cell) => ({
+          columnId: cell.columnId,
+          outcome: 'error' as const,
+          value: null,
+          citations: [],
+          errorCode: 'AI_PROVIDER_UNAVAILABLE',
+          modelId: null,
+          inputTokens: null,
+          outputTokens: null,
+          cachedInputTokens: null,
+          costUsd: null,
+        })),
+      }),
+    );
+    return 'done';
+  }
+
   async execute(
     job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
     context: DurableJobContext,
