@@ -147,7 +147,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
     // ClamAV split topology plus the LibreOffice sandbox: nine pinned images
     // total. clamd is sandbox-only, freshclam the sole controlled-egress
     // sidecar on the signature volume.
-    assert.equal(Object.keys(images).length, 12);
+    assert.equal(Object.keys(images).length, 13);
     for (const key of ['otelCollector', 'sentryRelay', 'rclone'])
       assert.match(
         images[key],
