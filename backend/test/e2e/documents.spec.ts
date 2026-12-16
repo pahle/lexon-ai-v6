@@ -601,7 +601,7 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
     .toBe('painted');
 });
 
-test('DOCX upload shows the conversion-pending viewer state', async ({
+test('DOCX upload opens the canonical editor shell', async ({
   page,
   playwright,
 }) => {
@@ -621,10 +621,29 @@ test('DOCX upload shows the conversion-pending viewer state', async ({
   const row = page.locator('tr', { hasText: 'surat-kuasa.docx' });
   await row.getByRole('button', { name: /actions for/i }).click();
   await page.getByRole('menuitem', { name: 'Open' }).click();
-  // DOCX has no browser preview — the conversion-pending placeholder and a
-  // download path, never a canvas.
-  await expect(page.locator('canvas')).toHaveCount(0);
-  await expect(page.getByText(/preview|conversion/i).first()).toBeVisible();
+  // F14: a ready DOCX is the canonical browser editor, independent of any
+  // auxiliary rendition. Lexon owns the mode, markup, save, lock, export, and
+  // versions chrome; the legacy conversion-pending placeholder is gone.
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('button', { name: 'Editing', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Markup display')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /save version/i }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /docx/i })).toBeVisible();
+  await expect(
+    page.getByText(/conversion pending|preview unavailable/i),
+  ).toHaveCount(0);
+  const violations = (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+  ).violations;
+  expect(violations).toEqual([]);
 });
 
 test('duplicate name flow: keep both and upload as new version', async ({
