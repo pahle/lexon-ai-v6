@@ -61,6 +61,24 @@ describe('F14 editor worker pool', () => {
       await pool.close();
     }
   });
+
+  it('does not respawn workers while closing', async () => {
+    const pool = makePool({ timeoutMs: 5000 });
+    await expect(pool.run({ operation: 'echo' })).resolves.toEqual({
+      echoed: true,
+    });
+    const slots = (
+      pool as unknown as {
+        slots: { worker: { threadId: number } }[];
+      }
+    ).slots;
+    expect(slots).toHaveLength(1);
+    const original = slots[0]!.worker;
+    await pool.close();
+    expect(slots[0]!.worker).toBe(original);
+    expect(slots[0]!.worker.threadId).toBe(-1);
+  });
+
   it('isolates a worker crash and serves a later job on a replacement worker', async () => {
     const pool = makePool({ timeoutMs: 5000 });
     try {

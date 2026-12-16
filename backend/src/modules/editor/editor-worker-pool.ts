@@ -133,6 +133,7 @@ export class EditorWorkerPool {
       );
     }
     slot.current = undefined;
+    if (this.closed) return;
     void slot.worker.terminate();
     slot.worker = this.createWorker();
     this.listen(slot);
