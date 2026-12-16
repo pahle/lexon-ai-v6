@@ -2792,10 +2792,7 @@ test('review SSE streams live cell events, replays cursors, and invalidates stal
       const headers = new Headers(actor.cookieHeaders);
       headers.set('accept', 'text/event-stream');
       if (lastEventId) headers.set('last-event-id', lastEventId);
-      return fetch(
-        `${world.origin}${streamPath}`,
-        { headers },
-      );
+      return fetch(`${world.origin}${streamPath}`, { headers });
     };
     // Uniform denial for the outsider before any stream bytes flow.
     const denied = await connect(scenario.outsider);
@@ -2927,6 +2924,128 @@ test('review SSE streams live cell events, replays cursors, and invalidates stal
     expect(staleText).toContain('snapshot_invalidated');
     await staleReader.cancel().catch(() => undefined);
   } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('tabular chat context emits bounded deterministic grid summary only for authorized capable runs', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Chat context matrix',
+    });
+    const { TabularContextProvider } =
+      await import('../../src/modules/tabular-review/tabular-context.js');
+    const { TabularReviewAccessService } =
+      await import('../../src/modules/tabular-review/tabular-review-access.service.js');
+    const { TABULAR_CONTEXT_BUDGET } =
+      await import('../../src/modules/chat/chat-profiles.js');
+    const providerFor = () =>
+      new TabularContextProvider(
+        database,
+        new TabularReviewAccessService(database),
+      );
+    const seedChatRun = async (
+      userId: string,
+      capabilities: readonly string[],
+    ) => {
+      const chatId = randomUUID();
+      const runId = randomUUID();
+      await world.pools.migrator.query(
+        `INSERT INTO app.chats (id,org_id,owner_user_id) VALUES ($1,$2,$3)`,
+        [chatId, scenario.team.id, userId],
+      );
+      await world.pools.migrator.query(
+        `INSERT INTO app.tabular_review_chats (org_id,review_id,chat_id,created_by_user_id)
+         VALUES ($1,$2,$3,$4)`,
+        [scenario.team.id, fixture.reviewId, chatId, userId],
+      );
+      await world.pools.migrator.query(
+        `INSERT INTO app.ai_runs
+           (id,org_id,initiating_user_id,profile_id,profile_version,resolved_config,
+            model_id,input_text,status,input_budget_tokens,output_budget_tokens)
+         VALUES ($1,$2,$3,'tabular-chat',1,$4::jsonb,'openai/gpt-6-luna','Summarize this review','queued',1000,100)`,
+        [
+          runId,
+          scenario.team.id,
+          userId,
+          JSON.stringify({
+            resourceIds: [chatId],
+            effectiveCapabilities: capabilities,
+          }),
+        ],
+      );
+      return runId;
+    };
+    const collect = (runId: string, userId: string) =>
+      providerFor().collect({
+        actor: { orgId: scenario.team.id, userId } as never,
+        runId,
+        input: Object.freeze({ prompt: 'Summarize this review' }),
+        budget: TABULAR_CONTEXT_BUDGET,
+      });
+
+    // Capable authorized run: one bounded piece with deterministic grid data.
+    const ownerRun = await seedChatRun(scenario.owner.userId, [
+      'chat.ask',
+      'tabular.read',
+    ]);
+    const pieces = await collect(ownerRun, scenario.owner.userId);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]!.label).toBe('tabular');
+    expect(pieces[0]!.text).toContain('Chat context matrix');
+    expect(pieces[0]!.text).toContain('Termination (text)');
+    expect(pieces[0]!.text).toContain('[pending]');
+    expect(Buffer.byteLength(JSON.stringify(pieces))).toBeLessThanOrEqual(
+      TABULAR_CONTEXT_BUDGET,
+    );
+    // Deterministic ordering: two collections are byte-identical.
+    const again = await collect(ownerRun, scenario.owner.userId);
+    expect(again[0]!.text).toBe(pieces[0]!.text);
+
+    // Capability-less run: zero pieces — the inactive envelope discipline.
+    const incapableRun = await seedChatRun(scenario.owner.userId, ['chat.ask']);
+    expect(await collect(incapableRun, scenario.owner.userId)).toEqual([]);
+
+    // Access revoked after linking: outsider's chat linked directly emits
+    // nothing because the access service denies standalone/matter access.
+    const outsiderRun = await seedChatRun(scenario.outsider.userId, [
+      'tabular.read',
+    ]);
+    expect(await collect(outsiderRun, scenario.outsider.userId)).toEqual([]);
+
+    // Unlinked run: zero pieces.
+    const unlinkedRun = randomUUID();
+    await world.pools.migrator.query(
+      `INSERT INTO app.ai_runs
+         (id,org_id,initiating_user_id,profile_id,profile_version,resolved_config,
+          model_id,input_text,status,input_budget_tokens,output_budget_tokens)
+       VALUES ($1,$2,$3,'tabular-chat',1,$4::jsonb,'openai/gpt-6-luna','Hi','queued',1000,100)`,
+      [
+        unlinkedRun,
+        scenario.team.id,
+        scenario.owner.userId,
+        JSON.stringify({
+          resourceIds: [],
+          effectiveCapabilities: ['tabular.read'],
+        }),
+      ],
+    );
+    expect(await collect(unlinkedRun, scenario.owner.userId)).toEqual([]);
+  } finally {
+    await database.close();
     await world.app.close();
     await world.pools.close();
   }

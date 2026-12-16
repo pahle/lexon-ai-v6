@@ -22,6 +22,9 @@ import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
+import { TabularContextProvider } from '../tabular-review/tabular-context.js';
+import { createTabularAvailability } from '../tabular-review/tabular-availability.js';
+import { TabularReviewAccessService } from '../tabular-review/tabular-review-access.service.js';
 import {
   composeFeatureAvailability,
   createSkillsAvailability,
@@ -90,6 +93,19 @@ export function chatRuntimeProviders(): Provider[] {
         new SkillsContextProvider(database),
     },
     {
+      provide: TabularContextProvider,
+      inject: [TenantDatabase],
+      // The access service is a stateless database-backed authorizer shared
+      // by every tabular surface; constructing it here keeps one
+      // implementation without cross-entrypoint DI ordering constraints
+      // (ai-worker does not register the API composition root).
+      useFactory: (database: TenantDatabase) =>
+        new TabularContextProvider(
+          database,
+          new TabularReviewAccessService(database),
+        ),
+    },
+    {
       provide: MemoryPersonalContextProvider,
       inject: [TenantDatabase],
       useFactory: (database: TenantDatabase) =>
@@ -111,6 +127,7 @@ export function chatRuntimeProviders(): Provider[] {
         MemoryMatterContextProvider,
         WorkflowContextProvider,
         SkillsContextProvider,
+        TabularContextProvider,
       ],
       useFactory: (
         history: ChatHistoryContextProvider,
@@ -120,6 +137,7 @@ export function chatRuntimeProviders(): Provider[] {
         matterMemory: MemoryMatterContextProvider,
         workflow: WorkflowContextProvider,
         skills: SkillsContextProvider,
+        tabular: TabularContextProvider,
       ) =>
         createProductionRunRegistry([
           history,
@@ -129,6 +147,7 @@ export function chatRuntimeProviders(): Provider[] {
           matterMemory,
           workflow,
           skills,
+          tabular,
         ]),
     },
   ];
@@ -214,6 +233,7 @@ export function chatRunServiceProvider(
           },
         }),
         createSkillsAvailability(),
+        createTabularAvailability(),
       ]);
       return service;
     },

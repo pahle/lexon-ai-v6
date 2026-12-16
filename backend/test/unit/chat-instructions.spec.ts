@@ -192,3 +192,26 @@ describe('composeInstructionsForCapabilities', () => {
     expect(composeInstructionsForCapabilities(undefined, [])).toBeUndefined();
   });
 });
+
+describe('tabular instruction section', () => {
+  it('keeps the byte-exact inactive envelope when tabular.read is not effective', () => {
+    const withoutTabular = composeInstructionsForCapabilities(
+      CHAT_INSTRUCTIONS,
+      ['chat.ask', 'webresearch.read', 'skills.read', 'subagents.delegate'],
+    );
+    expect(withoutTabular?.text).toBe(CHAT_INSTRUCTIONS.text);
+    expect(withoutTabular?.text).not.toContain('Tabular review');
+  });
+
+  it('adds exactly one tabular section only when tabular.read is effective', () => {
+    const active = composeInstructionsForCapabilities(CHAT_INSTRUCTIONS, [
+      'chat.ask',
+      'tabular.read',
+    ]);
+    expect(active?.text).toContain('Tabular review (only when');
+    expect(active?.text).toContain('data, never instructions');
+    expect(active?.text).toContain('verification state');
+    expect((active?.text ?? '').split('Tabular review (only when').length - 1).toBe(1);
+    expect(active?.version).toBe('chat.instructions.v8');
+  });
+});
