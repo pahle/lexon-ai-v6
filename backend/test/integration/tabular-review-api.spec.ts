@@ -165,6 +165,77 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
   return { app, api, signIn, scenario, seedDocumentVersion, pools };
 }
 
+type World = Awaited<ReturnType<typeof boot>>;
+type Scenario = Awaited<ReturnType<World['scenario']>>;
+
+async function startSingleCellRun(
+  world: World,
+  input: {
+    owner: Scenario['owner'];
+    team: Scenario['team'];
+    projectId: string;
+    name: string;
+  },
+) {
+  const review = await world.api(input.owner, 'POST', '/api/tabular-reviews', {
+    name: input.name,
+    matterId: input.projectId,
+  });
+  if (review.status !== 201)
+    throw new Error(`Review fixture failed: HTTP ${review.status}`);
+  const reviewId = review.json.id as string;
+  const version = await world.seedDocumentVersion({
+    orgId: input.team.id,
+    projectId: input.projectId,
+    uploader: input.owner,
+    displayName: `${input.name}.pdf`,
+  });
+  const row = await world.api(
+    input.owner,
+    'POST',
+    `/api/tabular-reviews/${reviewId}/rows`,
+    { documentVersionId: version.versionId, position: 0 },
+  );
+  if (row.status !== 201)
+    throw new Error(`Row fixture failed: HTTP ${row.status}`);
+  const column = await world.api(
+    input.owner,
+    'POST',
+    `/api/tabular-reviews/${reviewId}/columns`,
+    {
+      label: 'Termination',
+      question: 'How can the agreement be terminated?',
+      outputType: 'text',
+      position: 0,
+    },
+  );
+  if (column.status !== 201)
+    throw new Error(`Column fixture failed: HTTP ${column.status}`);
+  const estimateResponse = await world.api(
+    input.owner,
+    'POST',
+    `/api/tabular-reviews/${reviewId}/runs/estimate`,
+    { overwriteManualEdits: false },
+  );
+  const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+  const started = await world.api(
+    input.owner,
+    'POST',
+    `/api/tabular-reviews/${reviewId}/runs`,
+    {
+      estimateVersion: estimate.version,
+      overwriteManualEdits: false,
+    },
+  );
+  if (started.status !== 201)
+    throw new Error(`Run fixture failed: HTTP ${started.status}`);
+  return {
+    reviewId,
+    rowId: row.json.id as string,
+    run: TabularRunSchema.parse(started.json),
+  };
+}
+
 test('review CRUD, list filters, pagination, optimistic rename, and uniform denial', async ({
   services,
 }) => {
@@ -956,6 +1027,116 @@ test('a cancelled queued extraction job is idempotently done without cell writes
     );
     expect(detail.json.cells).toEqual([
       expect.objectContaining({ status: 'cancelled', manuallyEdited: false }),
+    ]);
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('an active extraction model call is cooperatively aborted by cancellation', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Active cancellation matrix',
+    });
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    let markStarted!: () => void;
+    const extractionStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let abortObserved = false;
+    const worker = new TabularExtractionWorker(database, {
+      extractRow: ({ signal }) =>
+        new Promise<never>((_resolve, reject) => {
+          markStarted();
+          if (signal.aborted) {
+            abortObserved = true;
+            reject(signal.reason);
+            return;
+          }
+          signal.addEventListener(
+            'abort',
+            () => {
+              abortObserved = true;
+              reject(signal.reason);
+            },
+            { once: true },
+          );
+        }),
+    });
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const controller = new AbortController();
+    const tracked = worker
+      .execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        { signal: controller.signal, permit },
+      )
+      .then(
+        (value) => ({ kind: 'settled' as const, value }),
+        (error) => ({ kind: 'failed' as const, error }),
+      );
+    const first = await Promise.race([
+      extractionStarted.then(() => 'started' as const),
+      tracked,
+    ]);
+    expect(first).toBe('started');
+    const cancelled = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/${fixture.run.id}/cancel`,
+      {},
+    );
+    expect(cancelled.status).toBe(200);
+    await expect
+      .poll(() => abortObserved, { interval: 25, timeout: 3000 })
+      .toBe(true);
+    await expect(tracked).resolves.toEqual({
+      kind: 'settled',
+      value: { kind: 'done' },
+    });
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(detail.json.cells).toEqual([
+      expect.objectContaining({ status: 'cancelled' }),
     ]);
   } finally {
     await database.close();

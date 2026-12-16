@@ -6,36 +6,105 @@ import type {
 } from '../../infrastructure/queue/job-contracts.js';
 import { TabularReviewRepository } from './tabular-review.repository.js';
 
+export interface TabularRowExtractionInput {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly reviewId: string;
+  readonly runId: string;
+  readonly rowId: string;
+  readonly generation: number;
+  readonly signal: AbortSignal;
+}
+
+export interface TabularRowExtractor {
+  extractRow(input: TabularRowExtractionInput): Promise<unknown>;
+}
+
+const CANCELLATION_POLL_MS = 100;
+
 /** F13 row extraction worker. Cancellation and generation fencing are decided
  * before any document content or model work is touched; a superseded delivery
  * is idempotently complete because BullMQ is at-least-once. */
 export class TabularExtractionWorker {
   constructor(
     private readonly database: TenantDatabase,
+    private readonly extractor?: TabularRowExtractor,
     private readonly repository = new TabularReviewRepository(),
   ) {}
 
+  private async fencedRun(
+    job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
+  ) {
+    return this.database.withTenant(job.ctx, async (tx) =>
+      this.repository.lockRun(tx, job.payload.reviewId, job.payload.runId),
+    );
+  }
+
+  private static superseded(
+    run: Awaited<ReturnType<TabularReviewRepository['lockRun']>> | null,
+    generation: number,
+  ): boolean {
+    return (
+      !run ||
+      run.generation !== generation ||
+      run.status === 'cancelled' ||
+      run.status === 'completed' ||
+      run.status === 'completed_with_errors' ||
+      run.status === 'failed'
+    );
+  }
+
   async execute(
     job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
-    _context: DurableJobContext,
+    context: DurableJobContext,
   ): Promise<DurableJobResult> {
-    void _context;
-    return this.database.withTenant(job.ctx, async (tx) => {
-      const run = await this.repository.lockRun(
-        tx,
-        job.payload.reviewId,
-        job.payload.runId,
-      );
-      if (
-        !run ||
-        run.generation !== job.payload.generation ||
-        run.status === 'cancelled' ||
-        run.status === 'completed' ||
-        run.status === 'completed_with_errors' ||
-        run.status === 'failed'
-      )
-        return { kind: 'done' };
+    const initial = await this.fencedRun(job);
+    if (TabularExtractionWorker.superseded(initial, job.payload.generation))
+      return { kind: 'done' };
+    if (!this.extractor) throw new Error('Tabular extraction unavailable');
+
+    const controller = new AbortController();
+    const abortFromWorker = () => controller.abort(context.signal.reason);
+    if (context.signal.aborted) abortFromWorker();
+    else
+      context.signal.addEventListener('abort', abortFromWorker, {
+        once: true,
+      });
+    let cancellationObserved = false;
+    let polling = Promise.resolve();
+    const pollCancellation = () => {
+      polling = polling.then(async () => {
+        if (controller.signal.aborted || cancellationObserved) return;
+        try {
+          const run = await this.fencedRun(job);
+          if (TabularExtractionWorker.superseded(run, job.payload.generation)) {
+            cancellationObserved = true;
+            controller.abort(new Error('Tabular run superseded'));
+          }
+        } catch {
+          // A bounded poll retries on the next tick; it never mutates state.
+        }
+      });
+    };
+    const timer = setInterval(pollCancellation, CANCELLATION_POLL_MS);
+    try {
+      await this.extractor.extractRow({
+        orgId: job.ctx.orgId,
+        userId: job.ctx.userId,
+        reviewId: job.payload.reviewId,
+        runId: job.payload.runId,
+        rowId: job.payload.rowId,
+        generation: job.payload.generation,
+        signal: controller.signal,
+      });
       throw new Error('Tabular extraction unavailable');
-    });
+    } catch (error) {
+      if (cancellationObserved) return { kind: 'done' };
+      throw error;
+    } finally {
+      clearInterval(timer);
+      context.signal.removeEventListener('abort', abortFromWorker);
+      await polling;
+    }
   }
 }
