@@ -925,6 +925,13 @@
       "when": 1793808010146,
       "tag": "0146_document_reconcile_converting",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1793808010180,
+      "tag": "0180_tabular_review_core",
+      "breakpoints": true
     }
   ]
 }
