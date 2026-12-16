@@ -97,7 +97,7 @@ export class TabularExtractionWorker {
         generation: job.payload.generation,
         signal: controller.signal,
       });
-      throw new Error('Tabular extraction unavailable');
+      return { kind: 'done' };
     } catch (error) {
       if (cancellationObserved) return { kind: 'done' };
       throw error;

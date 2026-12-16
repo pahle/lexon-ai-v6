@@ -12,6 +12,7 @@ import type {
   TabularRunEstimate,
   TabularTypedValue,
 } from '@lexon/contracts';
+import type { TabularEstimatorCell } from './tabular-review-estimator.js';
 
 export interface ReviewRecord {
   id: string;
@@ -746,5 +747,183 @@ export class TabularReviewRepository {
       [ctx.orgId, input.reviewId, input.runId, input.overwriteManualEdits],
     );
     return result.rowCount ?? 0;
+  }
+
+  async executionSnapshot(
+    tx: TenantSession,
+    reviewId: string,
+    rowId: string,
+  ): Promise<{
+    row: (EstimationRowRecord & { documentId: string }) | null;
+    columns: TabularColumn[];
+    cells: (TabularEstimatorCell & { runId: string | null })[];
+  }> {
+    const { client, ctx } = requireSession(tx);
+    const rowResult = await client.query<{
+      id: string;
+      document_version_id: string;
+      document_id: string;
+      size_bytes: string | number;
+    }>(
+      `SELECT r.id,r.document_version_id,v.document_id,v.size_bytes
+       FROM app.tabular_rows r
+       JOIN app.document_versions v ON v.org_id=r.org_id AND v.id=r.document_version_id
+       WHERE r.org_id=$1 AND r.review_id=$2 AND r.id=$3`,
+      [ctx.orgId, reviewId, rowId],
+    );
+    const row = rowResult.rows[0];
+    const cellResult = await client.query<{
+      row_id: string;
+      column_id: string;
+      status: TabularCell['status'];
+      manually_edited: boolean;
+      run_id: string | null;
+    }>(
+      `SELECT row_id,column_id,status,manually_edited,run_id
+       FROM app.tabular_cells
+       WHERE org_id=$1 AND review_id=$2 AND row_id=$3`,
+      [ctx.orgId, reviewId, rowId],
+    );
+    return {
+      row: row
+        ? {
+            id: row.id,
+            documentVersionId: row.document_version_id,
+            documentId: row.document_id,
+            documentSizeBytes: Number(row.size_bytes),
+          }
+        : null,
+      columns: await this.columns(tx, reviewId),
+      cells: cellResult.rows.map((cell) => ({
+        rowId: cell.row_id,
+        columnId: cell.column_id,
+        status: cell.status,
+        manuallyEdited: cell.manually_edited,
+        runId: cell.run_id,
+      })),
+    };
+  }
+
+  async markRowCellsRunning(
+    tx: TenantSession,
+    input: { reviewId: string; runId: string; rowId: string },
+  ): Promise<void> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `UPDATE app.tabular_cells
+       SET status='running',version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND run_id=$3 AND row_id=$4 AND status='pending'`,
+      [ctx.orgId, input.reviewId, input.runId, input.rowId],
+    );
+  }
+
+  async completeExtractionGroup(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      runId: string;
+      rowId: string;
+      generation: number;
+      cells: readonly {
+        columnId: string;
+        outcome: 'done' | 'error';
+        value: TabularTypedValue | null;
+        citations: TabularCell['citations'];
+        errorCode: string | null;
+        modelId: string;
+        inputTokens: number | null;
+        outputTokens: number | null;
+        cachedInputTokens: number | null;
+        costUsd: string | null;
+      }[];
+      usage: {
+        modelCalls: number;
+        inputTokens: number;
+        outputTokens: number;
+        cachedInputTokens: number;
+        costUsd: string;
+      };
+    },
+  ): Promise<'applied' | 'superseded'> {
+    const { client, ctx } = requireSession(tx);
+    const run = await this.lockRun(tx, input.reviewId, input.runId);
+    if (
+      !run ||
+      run.generation !== input.generation ||
+      run.status === 'cancelled' ||
+      run.status === 'completed' ||
+      run.status === 'completed_with_errors' ||
+      run.status === 'failed'
+    )
+      return 'superseded';
+    for (const cell of input.cells) {
+      await client.query(
+        `UPDATE app.tabular_cells
+         SET status=$5,value_json=$6::jsonb,citations_json=$7::jsonb,
+           verification_state=CASE WHEN $5='done' AND jsonb_array_length($7::jsonb)>0 THEN 'pending' ELSE 'not_applicable' END,
+           model_id=$8,input_tokens=$9,output_tokens=$10,cached_input_tokens=$11,
+           cost_usd=$12,error_code=$13,version=version+1,updated_at=clock_timestamp()
+         WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4
+           AND run_id=$14 AND status IN ('pending','running')`,
+        [
+          ctx.orgId,
+          input.reviewId,
+          input.rowId,
+          cell.columnId,
+          cell.outcome === 'done' ? 'done' : 'error',
+          cell.value ? JSON.stringify(cell.value) : null,
+          JSON.stringify(cell.citations),
+          cell.modelId,
+          cell.inputTokens,
+          cell.outputTokens,
+          cell.cachedInputTokens,
+          cell.costUsd,
+          cell.errorCode,
+          input.runId,
+        ],
+      );
+    }
+    await client.query(
+      `WITH counts AS (
+         SELECT
+           count(*) FILTER (WHERE status='done')::integer AS done,
+           count(*) FILTER (WHERE status='error')::integer AS errors,
+           count(*) FILTER (WHERE status='cancelled')::integer AS cancelled
+         FROM app.tabular_cells
+         WHERE org_id=$1 AND review_id=$2 AND run_id=$3
+       )
+       UPDATE app.tabular_runs r
+       SET actual_model_calls=r.actual_model_calls+$4,
+         actual_input_tokens=r.actual_input_tokens+$5,
+         actual_output_tokens=r.actual_output_tokens+$6,
+         actual_cached_input_tokens=r.actual_cached_input_tokens+$7,
+         actual_cost_usd=r.actual_cost_usd+$8::numeric,
+         completed_cell_count=counts.done,
+         error_cell_count=counts.errors,
+         cancelled_cell_count=counts.cancelled,
+         started_at=coalesce(r.started_at,clock_timestamp()),
+         status=CASE
+           WHEN counts.done+counts.errors+counts.cancelled>=r.target_cell_count
+             THEN CASE WHEN counts.errors>0 THEN 'completed_with_errors' ELSE 'completed' END
+           ELSE 'running' END,
+         completed_at=CASE
+           WHEN counts.done+counts.errors+counts.cancelled>=r.target_cell_count
+             THEN clock_timestamp() ELSE NULL END,
+         updated_at=clock_timestamp()
+       FROM counts
+       WHERE r.org_id=$1 AND r.review_id=$2 AND r.id=$3
+         AND r.status IN ('queued','running')`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.runId,
+        input.usage.modelCalls,
+        input.usage.inputTokens,
+        input.usage.outputTokens,
+        input.usage.cachedInputTokens,
+        input.usage.costUsd,
+      ],
+    );
+    return 'applied';
   }
 }

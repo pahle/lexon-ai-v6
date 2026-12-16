@@ -1,0 +1,271 @@
+import { randomUUID } from 'node:crypto';
+import type { z } from 'zod';
+import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
+import { TenantDatabase } from '../../infrastructure/db/index.js';
+import { DocumentRetrievalService } from '../documents/retrieval/document-retrieval.service.js';
+import { mapProviderError } from '../../infrastructure/ai/provider-errors.js';
+import {
+  estimateTabularRun,
+  TABULAR_OUTPUT_TOKENS_PER_CALL,
+  TABULAR_OUTPUT_TOKENS_PER_CELL,
+} from './tabular-review-estimator.js';
+import {
+  buildTabularExtractionPrompt,
+  type TabularExtractionCellOutput,
+} from './tabular-extraction-plan.js';
+import type { TabularRowExtractor } from './tabular-extraction-worker.js';
+import { TabularReviewRepository } from './tabular-review.repository.js';
+
+export interface TabularStructuredModelCall {
+  readonly model: string;
+  readonly instructions: string;
+  readonly messages: readonly {
+    readonly role: 'user';
+    readonly content: string;
+  }[];
+  readonly schema: z.ZodTypeAny;
+  readonly maxOutputTokens: number;
+  readonly signal: AbortSignal;
+}
+
+export interface TabularStructuredModelResult {
+  readonly output: unknown;
+  readonly usage: {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cachedInputTokens?: number | undefined;
+  };
+  readonly costUsd?: string | undefined;
+}
+
+export interface TabularStructuredModelCaller {
+  call(
+    input: TabularStructuredModelCall,
+  ): Promise<TabularStructuredModelResult>;
+}
+
+function integers(total: number, count: number, index: number): number {
+  const base = Math.floor(total / count);
+  return base + (index < total % count ? 1 : 0);
+}
+
+function costShare(total: string | undefined, count: number): string | null {
+  if (total === undefined) return null;
+  const value = Number(total) / count;
+  if (!Number.isFinite(value) || value < 0) return null;
+  return value.toFixed(9).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function citations(
+  cell: TabularExtractionCellOutput,
+  documentVersionId: string,
+): TabularCell['citations'] {
+  return cell.citations.map((citation) => ({
+    id: randomUUID(),
+    documentVersionId,
+    page: citation.page,
+    paragraph: citation.paragraph,
+    excerpt: citation.excerpt,
+    verificationState: 'pending' as const,
+  }));
+}
+
+/** Executes the row-local extraction groups planned by the estimator. Model
+ * calls happen outside database transactions; terminal cell writes and run
+ * usage/count reconciliation happen in one conditional tenant transaction. */
+export class TabularStructuredRowExtractor implements TabularRowExtractor {
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly caller: TabularStructuredModelCaller,
+    private readonly repository = new TabularReviewRepository(),
+    private readonly retrieval = new DocumentRetrievalService(),
+  ) {}
+
+  async extractRow(input: {
+    orgId: string;
+    userId: string;
+    reviewId: string;
+    runId: string;
+    rowId: string;
+    generation: number;
+    signal: AbortSignal;
+  }): Promise<void> {
+    const ctx = { orgId: input.orgId, userId: input.userId };
+    const snapshot = await this.database.withTenant(ctx, async (tx) => {
+      const value = await this.repository.executionSnapshot(
+        tx,
+        input.reviewId,
+        input.rowId,
+      );
+      if (value.row)
+        await this.repository.markRowCellsRunning(tx, {
+          reviewId: input.reviewId,
+          runId: input.runId,
+          rowId: input.rowId,
+        });
+      return value;
+    });
+    if (!snapshot.row) return;
+    const targeted = snapshot.cells.filter(
+      (cell) =>
+        cell.runId === input.runId &&
+        (cell.status === 'pending' || cell.status === 'running'),
+    );
+    if (targeted.length === 0) return;
+    const estimate = estimateTabularRun({
+      rows: [snapshot.row],
+      columns: snapshot.columns.map((column) => ({
+        ...column,
+        modelOverride: column.modelOverride ?? undefined,
+      })),
+      cells: targeted.map((cell) => ({ ...cell, status: 'pending' as const })),
+      overwriteManualEdits: true,
+    });
+    const rowGroups = estimate.groups.filter(
+      (group) => group.rowId === input.rowId,
+    );
+    const context = await this.database.withTenant(ctx, (tx) =>
+      this.retrieval.readContext(tx, {
+        documentVersionId: snapshot.row!.documentVersionId,
+        maxBytes: 131_072,
+      }),
+    );
+    for (const group of rowGroups) {
+      if (input.signal.aborted) throw input.signal.reason;
+      const columns = group.columnIds.map((id) =>
+        snapshot.columns.find((column) => column.id === id)!,
+      );
+      const built = buildTabularExtractionPrompt({
+        documentLabel: snapshot.row.documentVersionId,
+        nonce: randomUUID(),
+        retrieval: group.contextMode === 'retrieval',
+        chunks: context.chunks,
+        columns,
+      });
+      const maxOutputTokens =
+        TABULAR_OUTPUT_TOKENS_PER_CALL +
+        columns.length * TABULAR_OUTPUT_TOKENS_PER_CELL;
+      let result: TabularStructuredModelResult;
+      try {
+        result = await this.caller.call({
+          model: group.model,
+          instructions: built.instructions,
+          messages: built.messages,
+          schema: built.schema,
+          maxOutputTokens,
+          signal: input.signal,
+        });
+      } catch (error) {
+        if (input.signal.aborted) throw input.signal.reason;
+        const mapped = mapProviderError(error);
+        if (mapped.retryable)
+          throw new Error('Tabular extraction provider unavailable');
+        await this.writeGroup(
+          input,
+          group.model,
+          columns.map((column) => column.id),
+          null,
+          {
+            kind: 'error',
+            errorCode: mapped.safeCode,
+          },
+        );
+        continue;
+      }
+      let parsed: Record<string, TabularExtractionCellOutput>;
+      try {
+        parsed = built.parseOutput(result.output);
+      } catch {
+        await this.writeGroup(
+          input,
+          group.model,
+          columns.map((column) => column.id),
+          result,
+          {
+            kind: 'error',
+            errorCode: 'AI_INTERNAL',
+          },
+        );
+        continue;
+      }
+      await this.writeGroup(
+        input,
+        group.model,
+        columns.map((column) => column.id),
+        result,
+        {
+          kind: 'done',
+          cells: parsed,
+          documentVersionId: snapshot.row.documentVersionId,
+        },
+      );
+    }
+  }
+
+  private async writeGroup(
+    input: {
+      orgId: string;
+      userId: string;
+      reviewId: string;
+      runId: string;
+      rowId: string;
+      generation: number;
+    },
+    modelId: string,
+    columnIds: readonly string[],
+    result: TabularStructuredModelResult | null,
+    outcome:
+      | { kind: 'error'; errorCode: string }
+      | {
+          kind: 'done';
+          cells: Record<string, TabularExtractionCellOutput>;
+          documentVersionId: string;
+        },
+  ): Promise<void> {
+    const count = Math.max(1, columnIds.length);
+    const usage = {
+      modelCalls: 1,
+      inputTokens: result?.usage.inputTokens ?? 0,
+      outputTokens: result?.usage.outputTokens ?? 0,
+      cachedInputTokens: result?.usage.cachedInputTokens ?? 0,
+      costUsd: result?.costUsd ?? '0',
+    };
+    await this.database.withTenant(
+      { orgId: input.orgId, userId: input.userId },
+      (tx) =>
+        this.repository.completeExtractionGroup(tx, {
+          reviewId: input.reviewId,
+          runId: input.runId,
+          rowId: input.rowId,
+          generation: input.generation,
+          usage,
+          cells: columnIds.map((columnId, index) => {
+            const done =
+              outcome.kind === 'done' ? outcome.cells[columnId] : undefined;
+            const value: TabularTypedValue | null = done?.value ?? null;
+            return {
+              columnId,
+              outcome: outcome.kind,
+              value,
+              citations:
+                outcome.kind === 'done' && done
+                  ? citations(done, outcome.documentVersionId)
+                  : [],
+              errorCode: outcome.kind === 'error' ? outcome.errorCode : null,
+              modelId,
+              inputTokens: result
+                ? integers(usage.inputTokens, count, index)
+                : null,
+              outputTokens: result
+                ? integers(usage.outputTokens, count, index)
+                : null,
+              cachedInputTokens: result
+                ? integers(usage.cachedInputTokens, count, index)
+                : null,
+              costUsd: costShare(result?.costUsd, count),
+            };
+          }),
+        }),
+    );
+  }
+}
