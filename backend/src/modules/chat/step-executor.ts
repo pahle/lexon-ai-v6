@@ -2960,12 +2960,15 @@ export function permittedToolSchemas(
       (tool.kind === 'write' && tool.idempotency.mode !== 'transactional')
     )
       continue;
-    schemas[tool.id] = compactAdvertisedSchema(
-      z.toJSONSchema(tool.inputSchema, {
-        io: 'input',
-      }),
-    ) as import('../../infrastructure/ai/index.js').JsonValue;
+    schemas[tool.id] = z.toJSONSchema(tool.inputSchema, {
+      io: 'input',
+    }) as import('../../infrastructure/ai/index.js').JsonValue;
   }
+  if (!('edit_document' in schemas)) return schemas;
+  for (const [id, schema] of Object.entries(schemas))
+    schemas[id] = compactAdvertisedSchema(
+      schema,
+    ) as import('../../infrastructure/ai/index.js').JsonValue;
   return schemas;
 }
 
