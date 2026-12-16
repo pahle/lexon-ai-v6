@@ -57,6 +57,7 @@ const inputSchema = z
       .min(1)
       .max(DOCUMENT_RETRIEVAL_MAX_STATEMENT_TIMEOUT_MS)
       .default(DOCUMENT_RETRIEVAL_DEFAULT_STATEMENT_TIMEOUT_MS),
+    documentIds: z.array(UuidSchema).max(32).optional(),
   })
   .superRefine((value, context) => {
     const identifierIssue = (path: 'matterId' | 'documentId') =>
@@ -192,6 +193,7 @@ export interface DocumentContextRead {
 const chunkInputSchema = z.strictObject({
   documentVersionId: UuidSchema,
   chunkIndex: z.number().int().min(0).max(100_000),
+  documentIds: z.array(UuidSchema).max(32).optional(),
 });
 export type DocumentChunkReadInput = z.input<typeof chunkInputSchema>;
 
@@ -248,7 +250,7 @@ export function buildDocumentRetrievalQuery(
     ? decodeDocumentRetrievalCursor(input.cursor)
     : null;
   const expanded = expandLegalRetrievalQuery(input.query);
-  const firstLeafParameter = 11;
+  const firstLeafParameter = 12;
   const englishQuery = compileTsqueryExpression(
     expanded.root,
     'pg_catalog.english',
@@ -261,7 +263,7 @@ export function buildDocumentRetrievalQuery(
   );
   const sql = `SELECT ops.document_retrieval_search(
     ${englishQuery.sql}, ${indonesianQuery.sql},
-    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
   ) AS result`;
   return {
     sql,
@@ -276,6 +278,7 @@ export function buildDocumentRetrievalQuery(
       input.scope ?? null,
       shouldActivateDocumentRetrievalTrigram(input.query),
       DOCUMENT_RETRIEVAL_TRIGRAM_FLOOR,
+      input.documentIds ?? null,
       ...englishQuery.params,
     ],
     expansionCount: expanded.expansionCount,
@@ -333,9 +336,10 @@ export class DocumentRetrievalService {
       page_no: number | null;
       ocr_low_confidence: boolean;
       search_config: string;
-    }>('SELECT * FROM ops.document_chunk_read($1,$2)', [
+    }>('SELECT * FROM ops.document_chunk_read($1,$2,$3)', [
       input.documentVersionId,
       input.chunkIndex,
+      input.documentIds ?? null,
     ]);
     const row = result.rows[0];
     if (!row) return null;

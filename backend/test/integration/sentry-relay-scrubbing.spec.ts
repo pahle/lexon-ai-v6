@@ -227,6 +227,9 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
       // F11 S16: web research queries/URLs never reach error reports.
       'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
       'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
+      // F12 S16: subagent tasks/briefs never reach error reports.
+      'SUBAGENT_TASK_CANARY compare hidden termination clauses',
+      'SUBAGENT_BRIEF_CANARY confidential partial finding',
     ];
     const event = {
       event_id: 'a'.repeat(32),
@@ -240,6 +243,8 @@ test('live relay scrubs K1/K2 canaries before forwarding upstream', async () => 
         // F11 S16: web research traffic must never reach error reports.
         webSearchQuery: 'WEBQUERY_CANARY uu pdp pasal 26 sanksi',
         webPageUrl: 'https://peraturan.go.id/WEBURL_CANARY/uu-27-2022',
+        subagentTask: 'SUBAGENT_TASK_CANARY compare hidden termination clauses',
+        subagentBrief: 'SUBAGENT_BRIEF_CANARY confidential partial finding',
       },
       request: {
         headers: {

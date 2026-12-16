@@ -20,7 +20,13 @@
       "dek",
       "email",
       "webSearchQuery",
-      "webPageUrl"
+      "webPageUrl",
+      "subagentTask",
+      "subagentBrief",
+      "delegationTask",
+      "delegationBrief",
+      "task",
+      "brief"
     ]
   },
   "piiConfig": {

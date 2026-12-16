@@ -19,10 +19,7 @@ import {
 } from '../../src/modules/memory/memory-context.providers.js';
 import { WorkflowContextProvider } from '../../src/modules/chat/workflow-context.js';
 import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
-import {
-  CHAT_INSTRUCTIONS,
-  composeChatInstructionsText,
-} from '../../src/modules/chat/chat-instructions.js';
+import { composeChatInstructionsText } from '../../src/modules/chat/chat-instructions.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
 import { readFileSync } from 'node:fs';
 import {
@@ -438,10 +435,13 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
     // finder must exclude every instruction variant — with capability-
     // conditional composition the stripped variant no longer equals the
     // static full text and would otherwise match first.
-    const instructionVariants = new Set([
-      CHAT_INSTRUCTIONS.text,
-      composeChatInstructionsText({ webResearch: false }),
-    ]);
+    const instructionVariants = new Set(
+      [true, false].flatMap((webResearch) =>
+        [true, false].map((subagents) =>
+          composeChatInstructionsText({ webResearch, subagents }),
+        ),
+      ),
+    );
     const assembledHistory = received[0]!.messages.find(
       (message) =>
         message.role === 'system' &&
@@ -457,10 +457,12 @@ test('exact maximum history reaches the worker once with a fitting assembled inp
     expect(assembledHistoryContent).toContain('h'.repeat(128));
     expect(assembledHistoryContent).toContain('oldest-canary-');
     // Runs in this fixture carry no webresearch capability (no feature
-    // availability wired — fail closed), so the truthful instruction text is
-    // the capability-composed variant, not the full static text.
+    // availability wired — fail closed). Delegation is an ordinary profile
+    // capability, so the truthful instruction text is the capability-composed
+    // no-web/delegation variant, not the full static text.
     const expectedInstructions = composeChatInstructionsText({
       webResearch: false,
+      subagents: true,
     });
     const instructionMessage = received[0]!.messages.find(
       (message) =>

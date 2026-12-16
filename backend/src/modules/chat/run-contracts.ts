@@ -1,5 +1,8 @@
 import type { RunActor } from '../identity-access/index.js';
-import type { TenantSession } from '../../infrastructure/db/index.js';
+import type {
+  OperationRecord,
+  TenantSession,
+} from '../../infrastructure/db/index.js';
 
 export const DEFAULT_MAX_ATTEMPTS_PER_STEP = 2;
 /** Hard cap on opaque run resource references; references grant no authority. */
@@ -16,6 +19,12 @@ export const RUN_REGISTRATION_LIMITS = Object.freeze({
   maxResultBytes: 24_576,
   maxTimeoutMs: 20_000,
 });
+
+export interface RunHierarchy {
+  readonly parentRunId: string | null;
+  readonly rootRunId: string | null;
+  readonly depth: 0 | 1;
+}
 
 export interface RunProfile {
   readonly id: string;
@@ -72,6 +81,12 @@ export interface ToolExecutionContext {
   readonly runId: string;
   readonly operationId: string;
   readonly signal: AbortSignal;
+  /** Database-enforced hierarchy facts for the executing run. Depth-one
+   * children use these to apply tree-wide resource budgets; ordinary runs
+   * remain on their existing per-run path. */
+  readonly hierarchy?: RunHierarchy;
+  /** Optional narrower web-research ceilings snapshot into a child run. */
+  readonly webResearchBudget?: Readonly<{ searches: number; reads: number }>;
   /** Present when the executor invokes a tool inside its step transaction.
    * Read tools use it for tenant-scoped controlled reads; transactional write
    * tools require it structurally at their narrower call signature. */
@@ -118,11 +133,43 @@ interface ToolBase {
    * across every step and including same-generation proposals.
    */
   readonly maxPerRun?: number;
+  /** Optional typed refusal payload for `maxPerRun`; defaults to the
+   * question limit shape that existed before durable batch tools. */
+  readonly maxPerRunRefusal?: {
+    readonly refused: string;
+    readonly message?: string;
+  };
 }
 
 export interface ReadToolDefinition extends ToolBase {
   readonly kind: 'read';
   execute(input: unknown, context: ToolExecutionContext): Promise<unknown>;
+}
+
+export interface DurableBatchStartInput {
+  readonly actor: RunActor;
+  readonly runId: string;
+  readonly tenant: TenantSession;
+  readonly operations: readonly OperationRecord[];
+  /** The parent run's currently effective capabilities, recomputed by the
+   * executor for this step. Durable child providers must only narrow them. */
+  readonly capabilities: readonly string[];
+}
+
+export type DurableBatchStartOutcome = 'waiting' | 'completed';
+
+/**
+ * Read-tool extension for asynchronous work whose result is completed by a
+ * durable external lane. The engine only starts the batch inside the short
+ * step commit transaction; it never invokes `execute` for these operations.
+ */
+export interface DurableBatchReadToolDefinition extends ReadToolDefinition {
+  readonly durableBatch: {
+    readonly maxConcurrent: number;
+    startBatch(
+      input: DurableBatchStartInput,
+    ): Promise<DurableBatchStartOutcome>;
+  };
 }
 
 export interface TransactionalWriteToolDefinition extends ToolBase {

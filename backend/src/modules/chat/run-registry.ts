@@ -4,10 +4,12 @@ import type {
   EngineRegistrations,
   RunProfile,
   ToolDefinition,
+  DurableBatchReadToolDefinition,
 } from './run-contracts.js';
 import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
 import { WORKFLOW_TOOLS } from './workflow-tools.js';
+import { createDelegateSubagentTool } from '../subagents/index.js';
 import {
   createWebResearchTools,
   webresearchDeps,
@@ -28,6 +30,7 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
       ...CHAT_TOOLS,
       ...WORKFLOW_TOOLS,
       ...createWebResearchTools(webresearchDeps()),
+      createDelegateSubagentTool(),
       ...createSkillsTools({}),
     ],
   });
@@ -219,7 +222,12 @@ function validateTool(
     !Array.isArray(tool.capabilities) ||
     tool.capabilities.some((capability) => !capability.trim()) ||
     (tool.maxPerRun !== undefined &&
-      (!Number.isSafeInteger(tool.maxPerRun) || tool.maxPerRun < 1))
+      (!Number.isSafeInteger(tool.maxPerRun) || tool.maxPerRun < 1)) ||
+    (tool.maxPerRunRefusal !== undefined &&
+      (typeof tool.maxPerRunRefusal.refused !== 'string' ||
+        !tool.maxPerRunRefusal.refused.trim() ||
+        (tool.maxPerRunRefusal.message !== undefined &&
+          typeof tool.maxPerRunRefusal.message !== 'string')))
   )
     throw new Error('Invalid tool identity');
   try {
@@ -303,5 +311,20 @@ function validateTool(
       throw new Error('Invalid pause tool contract');
   } else if (tool.kind !== 'read' || typeof tool.execute !== 'function') {
     throw new Error('Read tool requires an execution callback');
+  }
+  const durableBatch = (
+    tool as {
+      readonly durableBatch?: DurableBatchReadToolDefinition['durableBatch'];
+    }
+  ).durableBatch;
+  if (durableBatch !== undefined) {
+    if (
+      tool.kind !== 'read' ||
+      tool.pauseKind !== null ||
+      !Number.isSafeInteger(durableBatch.maxConcurrent) ||
+      durableBatch.maxConcurrent < 1 ||
+      typeof durableBatch.startBatch !== 'function'
+    )
+      throw new Error('Invalid durable batch read tool contract');
   }
 }

@@ -1444,6 +1444,146 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertDocumentReconcileConverting0146ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`CREATE OR REPLACE FUNCTION ops.document_reconcile_stuck_versions(lease_before timestamptz)
+RETURNS TABLE(org_id uuid, id uuid, created_by_user_id uuid)
+LANGUAGE sql SECURITY DEFINER SET search_path = '' STABLE AS $$
+  SELECT v.org_id, v.id, v.created_by_user_id
+  FROM app.document_versions v
+  WHERE v.status IN ('scanning','validating','extracting','chunking')
+    AND v.processing_claimed_at IS NOT NULL
+    AND v.processing_claimed_at < lease_before;
+$$`);
+    await removeMigrationRow(client, '0146_document_reconcile_converting');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertDocumentProcessingRetryLease0145ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertDocumentReconcileConverting0146ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_release(uuid,uuid,uuid)',
+    );
+    await removeMigrationRow(client, '0145_document_processing_retry_lease');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertSubagentRunHierarchy0140ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertDocumentProcessingRetryLease0145ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    // Rewind 0144 first: it only replaces lifecycle definers, so the exact
+    // pre-F12 bodies are restored from their owning migrations before the
+    // journal row is removed. The cancellation facts grant lives in a sibling
+    // grant chunk in 0033, so it is restated explicitly after replay.
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.lifecycle_run_key_inventory(uuid,uuid[],text);
+      DROP FUNCTION IF EXISTS ops.project_delete(uuid,uuid,uuid,integer,text);
+      DROP FUNCTION IF EXISTS ops.organization_deletion_initialize(uuid,uuid,timestamptz,text);
+      DROP FUNCTION IF EXISTS ops.retention_sweep_org(uuid,timestamptz,text,integer);
+      DROP FUNCTION IF EXISTS ops.lifecycle_chat_delete_service(uuid,uuid,uuid,timestamptz,text,text);
+      DROP FUNCTION IF EXISTS ops.ai_chat_begin_delete_cancel(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint);
+      DROP FUNCTION IF EXISTS ops.ai_chat_terminalize_deleted_runs(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.ai_purge_deleted_chat(uuid,uuid,uuid);
+    `);
+    await replayMigrationFunctions(client, '0033_chat_cleanup.sql', [
+      'ops.ai_chat_begin_delete_cancel',
+      'ops.ai_chat_deleted_cancel_facts',
+      'ops.ai_chat_terminalize_deleted_runs',
+      'ops.ai_purge_deleted_chat',
+    ]);
+    await replayMigrationFunctions(
+      client,
+      '0122_project_cascade_queue_keys.sql',
+      ['ops.project_delete'],
+    );
+    await replayMigrationFunctions(
+      client,
+      '0116_organization_deletion_execution.sql',
+      ['ops.organization_deletion_initialize'],
+    );
+    await replayMigrationFunctions(client, '0112_retention_sweep.sql', [
+      'ops.retention_sweep_org',
+    ]);
+    await replayMigrationFunctions(client, '0119_account_deletion_jobs.sql', [
+      'ops.lifecycle_chat_delete_service',
+    ]);
+    await client.query(`
+      REVOKE ALL ON FUNCTION ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint) FROM PUBLIC,lexon_auth;
+      GRANT EXECUTE ON FUNCTION ops.ai_chat_deleted_cancel_facts(uuid,uuid,uuid,integer,integer,uuid,bigint) TO lexon_app;
+    `);
+    await removeMigrationRow(client, '0144_subagent_lifecycle_chat_cleanup');
+    // Rewind the complete F12 migration block newest-first. The retrieval
+    // overloads are additive beside their F8 signatures, while the activity
+    // table depends on the delegations table and the audit validator depends
+    // on its immediately prior rename chain.
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0143(jsonb) RENAME TO lexon_validate_audit;
+      DROP TABLE IF EXISTS app.message_subagent_activity;
+      DROP FUNCTION IF EXISTS ops.document_chunk_read(uuid,integer,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_retrieval_search(tsquery,tsquery,text,numeric,uuid,integer,integer,uuid,uuid,text,boolean,double precision,uuid[]);
+      DROP FUNCTION IF EXISTS ops.document_context_read(uuid,integer,uuid[]);
+    `);
+    await removeMigrationRow(client, '0143_subagent_audit_taxonomy');
+    await removeMigrationRow(client, '0142_subagent_message_activity');
+    await removeMigrationRow(client, '0141_subagent_retrieval_scope');
+    // The delegations table references the hierarchy columns through composite
+    // foreign keys, so it drops first; dropping it also drops its indexes and
+    // policies. The restrictive child-run policy and hierarchy constraints are
+    // explicit because column drops alone must never be the only proof.
+    await client.query(`
+      DROP TABLE IF EXISTS app.ai_delegations;
+      DROP POLICY IF EXISTS ai_runs_child_owner_only ON app.ai_runs;
+      ALTER TABLE app.ai_runs
+        DROP CONSTRAINT IF EXISTS ai_runs_root_fk,
+        DROP CONSTRAINT IF EXISTS ai_runs_parent_fk,
+        DROP CONSTRAINT IF EXISTS ai_runs_hierarchy_shape,
+        DROP CONSTRAINT IF EXISTS ai_runs_subagent_child_only,
+        DROP CONSTRAINT IF EXISTS ai_runs_depth_range;
+      ALTER TABLE app.ai_runs
+        DROP COLUMN IF EXISTS parent_run_id,
+        DROP COLUMN IF EXISTS root_run_id,
+        DROP COLUMN IF EXISTS depth;
+    `);
+    await removeMigrationRow(client, '0140_subagent_run_hierarchy');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -1708,6 +1848,10 @@ export async function revertSkills0125ForUpgradeTest(
 export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  // F12's 0140 block is the linear successor even though 0125-0139 belong to
+  // F21. Rewind it first so every older migration probe converges to its own
+  // pre-image and forward replay re-applies the complete merged chain.
+  await revertSubagentRunHierarchy0140ForUpgradeTest(migratorUrl);
   // 0125 is newer — the skills schema unwinds first so replay re-applies
   // the export-object cleanup and the skills tables in journal order.
   await revertSkills0125ForUpgradeTest(migratorUrl);

@@ -95,6 +95,12 @@ export function validatorSql(
    COALESCE((SELECT max(mwa.created_at)::text FROM app.message_web_activity mwa
       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
       WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS web_activity_max_created_at,
+   (SELECT count(*)::text FROM app.message_subagent_activity msub
+      JOIN app.chat_messages m ON m.org_id=msub.org_id AND m.id=msub.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS subagent_activity_count,
+   COALESCE((SELECT max(msub.created_at)::text FROM app.message_subagent_activity msub
+      JOIN app.chat_messages m ON m.org_id=msub.org_id AND m.id=msub.message_id
+      WHERE m.org_id=c.org_id AND m.chat_id=c.id),'') AS subagent_activity_max_created_at,
    (SELECT count(*)::text FROM app.message_skill_activity msa
       JOIN app.chat_messages m ON m.org_id=msa.org_id AND m.id=msa.message_id
       WHERE m.org_id=c.org_id AND m.chat_id=c.id) AS skill_activity_count,
@@ -134,6 +140,8 @@ interface ValidatorRow {
   search_activity_max_created_at: string;
   web_activity_count: string;
   web_activity_max_created_at: string;
+  subagent_activity_count: string;
+  subagent_activity_max_created_at: string;
   skill_activity_count: string;
   skill_activity_max_created_at: string;
 }
@@ -209,6 +217,10 @@ export const VALIDATOR_INPUTS: Record<string, readonly string[]> = {
     'message_web_activity.count',
     'message_web_activity.max_created_at',
   ],
+  subagent_activity: [
+    'message_subagent_activity.count',
+    'message_subagent_activity.max_created_at',
+  ],
   skill_activity: [
     'message_skill_activity.count',
     'message_skill_activity.max_created_at',
@@ -279,6 +291,8 @@ export async function readTreeValidator(
     `message_search_activity.max_created_at=${row.search_activity_max_created_at}`,
     `message_web_activity.count=${row.web_activity_count}`,
     `message_web_activity.max_created_at=${row.web_activity_max_created_at}`,
+    `message_subagent_activity.count=${row.subagent_activity_count}`,
+    `message_subagent_activity.max_created_at=${row.subagent_activity_max_created_at}`,
     `message_skill_activity.count=${row.skill_activity_count}`,
     `message_skill_activity.max_created_at=${row.skill_activity_max_created_at}`,
   ].join('|');

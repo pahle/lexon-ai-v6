@@ -74,10 +74,12 @@ it('sends and persists the versioned chat instructions in a deterministic evalua
     // The evaluation context wires no feature availability, so the run's
     // effective capabilities exclude the gated webresearch.read — the truthful
     // instruction text is the capability-composed variant (owner envelope
-    // ruling: both variants are v7; the version assertion below is invariant).
+    // ruling: every effective-capability assembly is v8; the version assertion below is invariant).
     expect
       .soft(observedSystemInstructions)
-      .toContain(composeChatInstructionsText({ webResearch: false }));
+      .toContain(
+        composeChatInstructionsText({ webResearch: false, subagents: false }),
+      );
     expect
       .soft(persistedInstructionVersions)
       .toContain(CHAT_INSTRUCTIONS.version);

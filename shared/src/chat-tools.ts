@@ -200,6 +200,53 @@ export const ReadChunkToolInputSchema = z.strictObject({
 });
 export type ReadChunkToolInput = z.infer<typeof ReadChunkToolInputSchema>;
 
+// F12 delegation tool input. Tasks must be self-contained because children
+// receive no conversation history; documentIds are document ids, not version
+// ids, and are revalidated against live caller access at admission.
+export const DelegateSubagentToolInputSchema = z
+  .strictObject({
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .describe('Short user-safe delegation title (max 80 characters).'),
+    task: z
+      .string()
+      .trim()
+      .min(1)
+      .max(4000)
+      .describe(
+        'Self-contained read-only research task for the subagent (max 4000 characters).',
+      ),
+    effort: z
+      .enum(['quick', 'standard', 'deep'])
+      .default('standard')
+      .describe('Time, token, iteration, and web budget preset.'),
+    documentIds: z
+      .array(z.uuid())
+      .max(32)
+      .optional()
+      .describe(
+        'Optional document ids to scope retrieval; at most 32, all must remain accessible.',
+      ),
+  })
+  .superRefine((value, context) => {
+    if (
+      value.documentIds &&
+      new Set(value.documentIds.map((id) => id.toLowerCase())).size !==
+        value.documentIds.length
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['documentIds'],
+        message: 'Document ids must be unique',
+      });
+  });
+export type DelegateSubagentToolInput = z.infer<
+  typeof DelegateSubagentToolInputSchema
+>;
+
 // F11 web research tool inputs (spec S4). The query cap is a hard input
 // contract — anything longer is schema-invalid before reaching the provider.
 export const WebSearchToolInputSchema = z.strictObject({

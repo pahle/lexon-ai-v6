@@ -35,6 +35,7 @@ import { chunkUnits, type PositionedUnit } from './chunk.js';
 import {
   convertedPdfObjectKey,
   ImageDecodeError,
+  ImageConversionUnavailableError,
   DocPasswordProtectedError,
   DocConversionFailedError,
   DocConversionBusyError,
@@ -59,6 +60,8 @@ export interface DocumentProcessorDeps {
   /** BullMQ-level automatic attempts bound (default 3 per queue options). */
   maxAttempts?: number;
   leaseSeconds?: number;
+  /** Claim-renewal cadence while one execution is alive (default 60s). */
+  heartbeatIntervalMs?: number;
   /** F7.1 §4.3 trigger wiring: when present, pipeline completion enqueues
    * the OCR enrichment job in the same transaction for versions with
    * low-text pages. */
@@ -79,12 +82,14 @@ export interface DocumentProcessorDeps {
 export class DocumentProcessor {
   readonly #maxAttempts: number;
   readonly #leaseSeconds: number;
+  readonly #heartbeatIntervalMs: number;
   readonly #metrics: DocumentMetrics;
 
   private readonly audit = new AuditService();
   constructor(private readonly deps: DocumentProcessorDeps) {
     this.#maxAttempts = deps.maxAttempts ?? 3;
     this.#leaseSeconds = deps.leaseSeconds ?? 300;
+    this.#heartbeatIntervalMs = deps.heartbeatIntervalMs ?? 60_000;
     this.#metrics = deps.metrics ?? getDocumentMetrics();
   }
 
@@ -102,6 +107,7 @@ export class DocumentProcessor {
       return 'complete';
     }
     const attempts = claim.processingAttempts;
+    const stopHeartbeat = this.#startHeartbeat(orgId, versionId, token);
     try {
       return await this.#pipeline(orgId, versionId, token, claim);
     } catch (error) {
@@ -117,7 +123,30 @@ export class DocumentProcessor {
           return 'complete';
         }
         // BullMQ retries with exponential backoff — the bounded automatic
-        // retry of the spec. The claim lease expires if the worker dies.
+        // retry of the spec. This execution is ending gracefully, so its
+        // lease is no longer a crash fence: release it before rethrowing or
+        // the next attempt cannot claim the row until the crash lease ages
+        // out. A worker that dies before this point keeps the lease, which
+        // remains the reconciliation guard.
+        await this.#release(orgId, versionId, token);
+        throw error;
+      }
+      if (error instanceof ImageConversionUnavailableError) {
+        this.#metrics.recordConversionFailure({
+          kind: 'image',
+          reason: 'conversion_unavailable',
+        });
+        if (attempts >= this.#maxAttempts) {
+          await this.#fail(
+            orgId,
+            versionId,
+            token,
+            'converting',
+            'processing_unavailable',
+          );
+          return 'complete';
+        }
+        await this.#release(orgId, versionId, token);
         throw error;
       }
       if (
@@ -148,9 +177,12 @@ export class DocumentProcessor {
           );
           return 'complete';
         }
+        await this.#release(orgId, versionId, token);
         throw error;
       }
       throw error;
+    } finally {
+      stopHeartbeat();
     }
   }
 
@@ -841,6 +873,45 @@ export class DocumentProcessor {
         'SELECT ops.document_processing_advance($1,$2,$3,$4)',
         [orgId, versionId, token, stage],
       ),
+    );
+  }
+
+  #startHeartbeat(orgId: string, versionId: string, token: string) {
+    let active = true;
+    let inFlight = false;
+    const timer = setInterval(() => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      void this.#heartbeat(orgId, versionId, token)
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false;
+        });
+    }, this.#heartbeatIntervalMs);
+    timer.unref();
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }
+
+  async #heartbeat(orgId: string, versionId: string, token: string) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(
+        tx,
+        'SELECT ops.document_processing_heartbeat($1,$2,$3)',
+        [orgId, versionId, token],
+      ),
+    );
+  }
+
+  async #release(orgId: string, versionId: string, token: string) {
+    await this.deps.database.withTenant({ orgId }, async (tx) =>
+      this.#queryJson(tx, 'SELECT ops.document_processing_release($1,$2,$3)', [
+        orgId,
+        versionId,
+        token,
+      ]),
     );
   }
 

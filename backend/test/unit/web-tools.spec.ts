@@ -259,3 +259,120 @@ describe('read_webpage tool', () => {
     });
   });
 });
+
+describe('subagent aggregate web budgets', () => {
+  const childContext = {
+    runId: 'child-run',
+    actor: { userId: 'u1' },
+    hierarchy: {
+      parentRunId: '018f3f52-8a65-7b5c-b3c2-6a25d1e53a01',
+      rootRunId: '018f3f52-8a65-7b5c-b3c2-6a25d1e53a01',
+      depth: 1,
+    },
+    webResearchBudget: { searches: 4, reads: 6 },
+  } as never;
+
+  it('consume-before-network enforces the child-local cap through the injected budget', async () => {
+    let providerCalls = 0;
+    let remaining = 4;
+    const budgetCalls: unknown[] = [];
+    const provider = {
+      id: 'test',
+      search: async () => {
+        providerCalls += 1;
+        return OK_RESULTS;
+      },
+    } as never;
+    const tool = createWebSearchTool(
+      depsWith({
+        provider,
+        subagentBudgets: {
+          consumeSearch: async (input) => {
+            budgetCalls.push(input);
+            if (remaining === 0) return 'child_limit';
+            remaining -= 1;
+            return 'consumed';
+          },
+          consumeRead: async () => 'consumed',
+        },
+      }),
+    );
+    for (let index = 0; index < 4; index += 1)
+      expect(
+        (await tool.execute({ query: 'q' }, childContext)) as {
+          status: string;
+        },
+      ).toMatchObject({ status: 'ok' });
+    const limited = (await tool.execute({ query: 'q' }, childContext)) as {
+      status: string;
+      kind: string;
+      message: string;
+    };
+    expect(limited).toMatchObject({
+      status: 'limit_reached',
+      kind: 'search_budget',
+    });
+    expect(limited.message).toContain('4 searches');
+    expect(providerCalls).toBe(4);
+    expect(budgetCalls).toHaveLength(5);
+    expect(budgetCalls[0]).toMatchObject({
+      rootRunId: '018f3f52-8a65-7b5c-b3c2-6a25d1e53a01',
+      childRunId: 'child-run',
+      childLimit: 4,
+    });
+  });
+
+  it('aggregate exhaustion and Valkey unavailability fail closed before provider access', async () => {
+    for (const [outcome, kind] of [
+      ['aggregate_limit', 'aggregate_search_budget'],
+      ['unavailable', 'web_budget_unavailable'],
+    ] as const) {
+      let providerCalls = 0;
+      const provider = {
+        id: 'test',
+        search: async () => {
+          providerCalls += 1;
+          return OK_RESULTS;
+        },
+      } as never;
+      const tool = createWebSearchTool(
+        depsWith({
+          provider,
+          subagentBudgets: {
+            consumeSearch: async () => outcome,
+            consumeRead: async () => 'consumed',
+          },
+        }),
+      );
+      const result = (await tool.execute({ query: 'q' }, childContext)) as {
+        status: string;
+        kind: string;
+      };
+      expect(result.kind).toBe(kind);
+      expect(providerCalls).toBe(0);
+    }
+  });
+
+  it('an ordinary depth-zero run keeps the unchanged in-memory F11 budget path', async () => {
+    const store = new WebRunStateStore();
+    let subagentBudgetCalls = 0;
+    const tool = createWebSearchTool(
+      depsWith({
+        store,
+        subagentBudgets: {
+          consumeSearch: async () => {
+            subagentBudgetCalls += 1;
+            return 'unavailable';
+          },
+          consumeRead: async () => 'consumed',
+        },
+      }),
+    );
+    const result = (await tool.execute({ query: 'q' }, ctx)) as {
+      status: string;
+    };
+    expect(result.status).toBe('ok');
+    expect(subagentBudgetCalls).toBe(0);
+    expect(store.budgetSnapshot('run-1').searches).toBe(1);
+  });
+});

@@ -12,6 +12,7 @@ import {
   percentile,
 } from '../load/burst-harness.mjs';
 import { createCloseCounters } from '../load/close-counters.mjs';
+import { createSafeErrorCategory } from '../load/error-categories.mjs';
 import { loadRuntimeConfig } from '../../dist/config/runtime-config.js';
 import { SafeErrorFilter } from '../../dist/modules/platform/error.filter.js';
 import { RunEventsService } from '../../dist/modules/chat/run-events.service.js';
@@ -116,29 +117,11 @@ const safePostgresErrorCodes = new Set([
   '57P04',
   '57P05',
 ]);
-function safeErrorCategory(error) {
-  if (error instanceof IdentityError && safeAuthErrorCodes.has(error.code))
-    return `IdentityError:${error.code}`;
-  if (error instanceof TenantTransactionTimeoutError)
-    return 'TenantTransactionTimeoutError';
-  if (error instanceof HttpException)
-    return `HttpException:${error.getStatus()}`;
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    typeof error.code === 'string' &&
-    /^[0-9A-Z]{5}$/u.test(error.code)
-  )
-    return `Postgres:${error.code}`;
-  if (error instanceof Error) {
-    if (error.message === 'Query read timeout') return 'PgQueryTimeout';
-    if (error.message === 'timeout expired') return 'PgConnectionTimeout';
-    if (error.message === 'timeout exceeded when trying to connect')
-      return 'PgPoolAcquireTimeout';
-  }
-  return 'OtherError';
-}
+const safeErrorCategory = createSafeErrorCategory({
+  IdentityError,
+  TenantTransactionTimeoutError,
+  HttpException,
+});
 
 const preServiceGetEvents = { total: 0, byFailure: {} };
 const authResolutionScope = new AsyncLocalStorage();

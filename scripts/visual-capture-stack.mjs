@@ -42,6 +42,7 @@ const GROUPS = [
   'workflows',
   'quickactions',
   'webresearch',
+  'subagents',
 ];
 
 function readDescriptor() {

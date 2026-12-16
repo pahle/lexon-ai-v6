@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 28</title>
+<title>Lexon v4.1 Prototype, revision 29</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -507,6 +507,17 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .app.mobile .dock .df .ox{display:none}
 .app.mobile .dock .df .dic{display:none}
 .app.mobile .kbd2{display:none}
+
+/* Revision 29 (F12): subagent delegation activity */
+.sgroup{display:flex;flex-direction:column;gap:6px;align-self:stretch;margin:2px 0 4px}
+.sgroup .sghead{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mfg);padding:0 2px}
+.sgroup .sghead b{font-weight:500;color:var(--fg)}
+.sgroup .srows{display:flex;flex-direction:column;gap:2px}
+.srow-detail{display:flex;flex-direction:column;gap:8px;margin:2px 0 4px}
+.sbrief{background:var(--muted);border-radius:12px;padding:10px 14px 12px;font-size:14px;line-height:1.55}
+.sbrief p{margin:0 0 8px}.sbrief p:last-child{margin-bottom:0}
+.smeta{font-size:12.5px;color:var(--mfg)}
+.app.mobile .sgroup .trow{max-width:100%}
 /* ===== Revision 18 (F6): Matters, members and read-only chats ===== */
 .mchip{display:inline-flex;align-items:center;gap:6px;max-width:300px;border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--fg);text-decoration:none;flex:none}
 .mchip:hover{background:var(--accent)}.mchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2327,6 +2338,38 @@ function f11WebScreen(st){
    the memory-disabled copy pattern. */
 const featuresBody=(on)=>`<h3 class="sh">Features</h3><p class="sd">Optional capabilities you control. They are off unless you turn them on.</p><div class="srow inl"><div><div class="rt">Web research <span class="badge">${on?'On':'Off'}</span></div><div class="rd">Let Lexon search the public web and read public pages when answering. Search queries and the addresses of pages Lexon reads leave Lexon and go to an external search provider — never include client or matter details in what you ask it to research. Your documents are never sent.</div></div><span class="sw ${on?'on':''}" role="switch" aria-checked="${on}" aria-label="Web research" data-feature-web-research></span></div>${on?'':`<div class="memoff" data-feature-off-copy>Web research is off. Lexon answers from your documents and its training knowledge only.</div>`}`;
 
+
+/* ===== Revision 29 (F12): subagents =====
+   Delegation activity is a restrained group of tool rows. Collapsed rows expose
+   title, effort, step count, and outcome; the expanded panel exposes the exact
+   task, bounded activity summary, and returned brief without implying the child
+   can write, ask the user, or delegate again. */
+const F12_Q='Compare the termination and liability clauses across the three vendor agreements and flag the highest-risk differences.';
+const F12_ROWS={
+ running:`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span>Started <b>2 subagents</b></span></div><div class="srows"><span class="trow" aria-live="polite">${sv('search',15)}<span class="lb shim">Compare termination clauses · Standard · step 7 of 20</span></span><span class="trow" aria-live="polite">${sv('search',15)}<span class="lb shim">Compare liability caps · Standard · step 5 of 20</span></span></div></div>`,
+ parallel:`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span>Started <b>6 subagents</b> — 4 running, 2 queued</span></div><div class="srows">${['Extract termination rights','Extract liability caps','Check indemnity carve-outs','Check governing law'].map((x,i)=>`<span class="trow" aria-live="polite">${sv('search',15)}<span class="lb shim">${x} · Standard · step ${4+i} of 20</span></span>`).join('')}${['Summarize payment risk','Compare dispute paths'].map(x=>`<span class="trow" aria-live="polite">${sv('clock',15)}<span class="lb">${x} · Standard · queued</span></span>`).join('')}</div></div>`,
+ completed:`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span><b>2 subagents</b> finished</span></div><div class="srows">${trow('checkc','Compare termination clauses · Standard · <b>completed in 14 steps</b>')}${trow('checkc','Compare liability caps · Standard · <b>completed in 11 steps</b>')}</div></div>`
+};
+const subagentPanel=(outcome='completed')=>{const bad=outcome!=='completed';return `<div class="srow-detail">${trow(bad?'alert':'checkc',`Compare termination clauses · Standard · <b>${outcome==='partial'?'stopped at its limit · partial brief':outcome}</b>`,true,bad?'bad':'')}<div class="tpanel"><div class="tsec"><div class="tl">Task</div><p style="margin:0">Read the three selected vendor agreements. Compare termination-for-convenience rights, notice periods, survival language, and liability caps. Return only findings supported by the documents.</p></div><div class="tsec"><div class="tl">Progress</div><dl class="kv"><dt>Effort</dt><dd>Standard · 20 step ceiling</dd><dt>Activity</dt><dd>Searched documents, read 9 chunks, wrote the brief</dd><dt>Finished</dt><dd>${outcome==='partial'?'Stopped at the step limit after 20 steps':'Completed in 14 steps'}</dd></dl></div><div class="sbrief"><div class="tl">Returned brief</div><p><b>Termination:</b> only the Beta agreement allows termination for convenience, with 60 days notice. The other two require material breach.</p><p><b>Liability:</b> the Gamma agreement excludes consequential loss but leaves data loss uncapped; that is the highest-risk difference.</p>${outcome==='partial'?'<p><b>Incomplete:</b> the survival clauses in the third agreement were not fully compared before the limit.</p>':''}</div></div></div>`};
+function f12SubagentScreen(st){
+ const running=st==='chat-subagents-running'||st==='chat-subagents-parallel';
+ const partial=st==='chat-subagents-partial',failed=st==='chat-subagents-failed',cancelled=st==='chat-subagents-cancelled';
+ let activity='';
+ if(st==='chat-subagents-running')activity=F12_ROWS.running;
+ if(st==='chat-subagents-parallel')activity=F12_ROWS.parallel;
+ if(st==='chat-subagents-completed'||st==='chat-subagents-history')activity=F12_ROWS.completed;
+ if(st==='chat-subagents-expanded')activity=`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span><b>2 subagents</b> finished</span></div><div class="srows">${subagentPanel()}${trow('checkc','Compare liability caps · Standard · <b>completed in 11 steps</b>')}</div></div>`;
+ if(partial)activity=`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span><b>1 subagent</b> stopped at its limit</span></div><div class="srows">${subagentPanel('partial')}</div></div>`;
+ if(failed)activity=`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span><b>1 subagent</b> couldn't finish</span></div><div class="srows">${trow('alert','Compare liability caps · Standard · <b>couldn’t finish</b>',false,'bad')}</div></div>`;
+ if(cancelled)activity=`<div class="sgroup"><div class="sghead">${sv('brain',14)}<span><b>1 subagent</b> stopped</span></div><div class="srows">${trow('stop','Compare termination clauses · Standard · <b>stopped</b>')}</div></div>`;
+ const answer=running?'':`<p>The main difference is termination for convenience: only the Beta agreement permits it, and it requires 60 days notice. The Gamma agreement leaves data-loss liability uncapped, which is the highest-risk exposure.</p>${partial?'<p>This comparison is incomplete because one subagent reached its step limit; verify the survival clauses before relying on it.</p>':''}${failed?'<p>I could not complete the liability-cap comparison, so that part is omitted rather than guessed.</p>':''}${cancelled?'<p>Stopped when you cancelled the answer. No delegated work continued.</p>':''}`;
+ const body=um(F12_Q)+`<div class="am">${running?who('',null,true):who('Thought for 18 seconds',false)}${activity}${answer}${running?'':abar()}</div>`;
+ const chats=CHATS0.slice();chats[0]='Vendor agreement risk comparison';
+ const side={org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),library:{on:null},active:'a'};
+ const main=`<div class="main">${matterTopbar(MATTERS[0].n,'Vendor agreement risk comparison')}<div class="view"><div style="flex:1;width:100%;display:flex;justify-content:center;overflow:hidden"><div class="thread">${body}</div></div>${composer({streaming:running})}</div></div>`;
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',side)}${main}</div>`;
+}
+
 /* ===== Revision 26 (F17): usage, activity, audit, and quota admission ===== */
 function usageSettingsBody(state){
  const loading=state==='settings-usage-loading';
@@ -2529,7 +2572,7 @@ const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
  ['Shell',['shell-personal','shell-team','organization-switcher-open','user-menu-open','recent-menu','sidebar-collapsed','mobile-sheet-open','recent-load-failed']],
- ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage','chat-web-search-running','chat-web-search-activity','chat-web-search-expanded','chat-web-search-error','chat-web-page-reading','chat-web-page-read','chat-quota-warning','chat-quota-blocked']],
+ ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage','chat-subagents-running','chat-subagents-parallel','chat-subagents-completed','chat-subagents-expanded','chat-subagents-partial','chat-subagents-failed','chat-subagents-cancelled','chat-subagents-history','chat-web-search-running','chat-web-search-activity','chat-web-search-expanded','chat-web-search-error','chat-web-page-reading','chat-web-page-read','chat-quota-warning','chat-quota-blocked']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
  ['Workflows',['workflows-catalog-populated','workflows-catalog-empty','workflow-detail-readonly','workflow-detail-editor','workflow-new','workflow-share-dialog']],
@@ -2569,6 +2612,7 @@ function screen(st){
  if(st==='chat-quick-actions') return chatQuickActions();
  if(st==='quick-actions-manage'){const h=chatQuickActions();return h.slice(0,-6)+quickActionsManage()+'</div>';}
  if(/^chat-memory-approval-(add|update)$/.test(st)) return f9MemoryScreen(st);
+ if(/^chat-subagents-/.test(st)) return f12SubagentScreen(st);
  if(/^chat-web-/.test(st)) return f11WebScreen(st);
  if(st==='chat-quota-warning') return f17QuotaChat(false);
  if(st==='chat-quota-blocked') return f17QuotaChat(true);

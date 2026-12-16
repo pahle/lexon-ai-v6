@@ -12,6 +12,8 @@ import {
   OperationStatusSchema,
   RunErrorCodeSchema,
   RunStatusSchema,
+  SubagentMessageActivityDataSchema,
+  SubagentStreamDataSchema,
 } from './ai-run.js';
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
 import { QuotaAdmissionSchema } from './usage-audit.js';
@@ -84,6 +86,7 @@ const assistantMessageSchema = z.strictObject({
     )
     .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
+  subagentActivity: z.array(SubagentMessageActivityDataSchema).optional(),
   createdAt: timestamp,
 });
 
@@ -402,6 +405,11 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     id: opaqueId,
     data: ChatWorkflowAppliedDataSchema,
   }),
+  z.strictObject({
+    type: z.literal('data-subagent'),
+    id: opaqueId,
+    data: SubagentStreamDataSchema,
+  }),
 ]);
 
 export const ChatSnapshotMetadataSchema = z
@@ -573,6 +581,16 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       partType: z.literal('data-workflow-applied'),
       id: opaqueId,
       data: ChatWorkflowAppliedDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-subagent'),
+      id: opaqueId,
+      data: SubagentStreamDataSchema,
       final: z.boolean(),
     }),
   ]),

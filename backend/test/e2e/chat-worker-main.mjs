@@ -461,6 +461,111 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      // F12 subagent acceptance markers: only the parent/child model output is
+      // scripted. `delegate_subagent` admission, child execution, scoped and
+      // typed refusals, budget exhaustion, cancellation cascade, persistence,
+      // SSE projection, and parent continuation all remain production code.
+      const f12Parent = prompt.match(
+        /^\[f12-subagents:(parallel|scope-limit|cancel|budget)\]\s+([\s\S]+)$/u,
+      );
+      if (f12Parent && count === 1) {
+        const parentTask = f12Parent[2].trim();
+        const childTask = (suffix) =>
+          `${parentTask} — delegated aspect ${suffix}`;
+        const heldChildTask = (suffix) =>
+          `${parentTask} [runtime-proof:hold] — delegated aspect ${suffix}`;
+        const missingDocumentId = '00000000-0000-4000-8000-000000000999';
+        const calls =
+          f12Parent[1] === 'parallel'
+            ? [
+                {
+                  title: 'Compare termination clauses',
+                  task: heldChildTask('termination'),
+                  effort: 'standard',
+                },
+                {
+                  title: 'Compare liability caps',
+                  task: heldChildTask('liability'),
+                  effort: 'standard',
+                },
+              ]
+            : f12Parent[1] === 'scope-limit'
+              ? [
+                  {
+                    title: 'Review unavailable document',
+                    task: childTask('unavailable document'),
+                    effort: 'quick',
+                    documentIds: [missingDocumentId],
+                  },
+                  ...Array.from({ length: 6 }, (_, index) => ({
+                    title: `Delegated aspect ${index + 1}`,
+                    task: childTask(`scope-limit ${index + 1}`),
+                    effort: 'quick',
+                  })),
+                ]
+              : f12Parent[1] === 'cancel'
+                ? [
+                    {
+                      title: 'Compare termination clauses',
+                      task: heldChildTask('cancellation'),
+                      effort: 'standard',
+                    },
+                  ]
+                : [
+                    {
+                      title: 'Compare termination clauses',
+                      task: `${parentTask} [f12-subagent-child:loop]`,
+                      effort: 'quick',
+                    },
+                  ];
+        for (const [index, input] of calls.entries()) {
+          yield {
+            type: 'tool-proposal',
+            toolCallId: `f12-subagent-${index + 1}-${runId}`,
+            toolName: 'delegate_subagent',
+            input,
+          };
+        }
+        yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 8 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 8, outputTokens: 8 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
+      // A budget child keeps choosing the production document-retrieval tool.
+      // The quick delegation budget, not the script, decides when the child
+      // must produce a tool-less partial answer.
+      if (prompt.includes('[f12-subagent-child:loop]') && count <= 10) {
+        yield {
+          type: 'tool-proposal',
+          toolCallId: `f12-child-search-${count}-${runId}`,
+          toolName: 'search_documents',
+          input: { query: `termination aspect ${count}` },
+        };
+        yield { type: 'usage', usage: { inputTokens: 8, outputTokens: 4 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 8, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
       // F9 memory acceptance markers (task 9): the first generation of a
       // propose marker proposes the real approval-gated `propose_memory`
       // write — pause, panel, decision, transactional write and resume all
@@ -722,9 +827,11 @@ function createScriptedGateway() {
                     ? 'Edited answer.'
                     : prompt.includes('[runtime-proof:regenerate]')
                       ? `Sibling answer ${count}.`
-                      : f9RecallAnswer !== undefined
-                        ? f9RecallAnswer
-                        : `Scripted answer: ${prompt.replace(/\[(?:runtime-proof|f5-tools|f9-memory):[^\]]+\]/g, '').trim()}`;
+                      : f12Parent
+                        ? 'Delegated comparison complete: the delegated findings are reconciled in this answer without hiding partial or refused work.'
+                        : f9RecallAnswer !== undefined
+                          ? f9RecallAnswer
+                          : `Scripted answer: ${prompt.replace(/\[(?:runtime-proof|f5-tools|f9-memory|f12-subagents):[^\]]+\]/g, '').trim()}`;
         const parts = [...answer].map((text) => ({ type: 'text', text }));
         if (prompt.includes('[task14:preview]')) {
           for (let index = 0; index < answer.length; index += 24) {

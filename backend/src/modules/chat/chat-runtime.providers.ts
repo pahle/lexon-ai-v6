@@ -32,6 +32,11 @@ import {
 } from '../memory/index.js';
 import { RunService } from './run.service.js';
 import {
+  configureDelegateSubagentTool,
+  createDelegateSubagentTerminalHook,
+  SubagentWebBudgets,
+} from '../subagents/index.js';
+import {
   configureWebresearch,
   TavilySearchProvider,
   createWebresearchAvailability,
@@ -47,6 +52,8 @@ import { StreamHub } from '../../infrastructure/queue/stream-hub.js';
 import { SseConnectionRegistry } from '../../infrastructure/queue/sse-connection-registry.js';
 import { CancelSignals, RunStreams } from '../../infrastructure/queue/index.js';
 import { CancelService } from './cancel.service.js';
+import { cancelRunWithin } from './run-cancellation.js';
+import { RunContinuationService } from './run-continuation.service.js';
 import { ApprovalService } from './approval.service.js';
 import { ChatDeletionService } from './chat-deletion.service.js';
 
@@ -127,6 +134,19 @@ export function chatRuntimeProviders(): Provider[] {
   ];
 }
 
+export function subagentWebBudgetsProvider(
+  config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
+): Provider {
+  return {
+    provide: SubagentWebBudgets,
+    useFactory: () =>
+      new SubagentWebBudgets({
+        url: config.valkey.queueUrl,
+        prefix: config.queuePrefix,
+      }),
+  };
+}
+
 export function chatRunServiceProvider(
   config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
 ): Provider {
@@ -140,6 +160,7 @@ export function chatRunServiceProvider(
       RunAuthorizationService,
       RunRegistry,
       AiCapacityRepository,
+      SubagentWebBudgets,
     ],
     useFactory: (
       database: TenantDatabase,
@@ -149,6 +170,7 @@ export function chatRunServiceProvider(
       authorization: RunAuthorizationService,
       registry: RunRegistry,
       capacity: AiCapacityRepository,
+      subagentBudgets: SubagentWebBudgets,
     ) => {
       const service = new RunService(
         database,
@@ -177,6 +199,10 @@ export function chatRunServiceProvider(
           config.webresearch.tavilyApiKey === undefined
             ? null
             : new TavilySearchProvider(config.webresearch.tavilyApiKey),
+        subagentBudgets,
+      });
+      configureDelegateSubagentTool({
+        startWithin: service.startWithin.bind(service),
       });
       const featureSettings = new FeatureSettingsRepository();
       service.featureAvailability = composeFeatureAvailability([
@@ -279,6 +305,7 @@ export function chatApiProviders(
         RunAuthorizationService,
         RunStreams,
         CancelSignals,
+        RunService,
       ],
       useFactory: (
         database: TenantDatabase,
@@ -287,16 +314,32 @@ export function chatApiProviders(
         authorization: RunAuthorizationService,
         streams: RunStreams,
         signals: CancelSignals,
-      ) =>
-        new CancelService(
+        runService: RunService,
+      ) => {
+        const facts = new RunActorFactsRepository();
+        const service = new CancelService(
           database,
           runs,
           steps,
-          new RunActorFactsRepository(),
+          facts,
           authorization,
           streams,
           signals,
-        ),
+        );
+        service.terminalHook = createDelegateSubagentTerminalHook(
+          new RunContinuationService(),
+          {
+            startWithin: runService.startWithin.bind(runService),
+            facts,
+            authorization,
+            cancelWithin: (tx, input) =>
+              cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
+            database,
+            streams,
+          },
+        );
+        return service;
+      },
     },
     {
       provide: ChatDeletionService,
@@ -346,6 +389,7 @@ export function chatApiProviders(
       useFactory: () =>
         new SseConnectionRegistry(config.valkey.streamsUrl, config.queuePrefix),
     },
+    subagentWebBudgetsProvider(config),
     chatRunServiceProvider(config),
     {
       provide: ChatService,
@@ -455,6 +499,7 @@ export function chatApiProviders(
           config.queuePrefix,
           config.chat.maxConnectionsPerUser,
           revalidation,
+          Math.max(1, config.database.poolMax - 1),
         ),
     },
   ];
