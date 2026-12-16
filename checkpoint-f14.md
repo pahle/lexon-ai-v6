@@ -11,8 +11,8 @@ Completed and locally verified:
 - `/library/:scope/:kind/documents/:documentId` opens the canonical editor, loads the current bytes, and honors `focusEdit`.
 - Library `edit_document` chat cards now deep-link to that route.
 - The versions control is hidden on library routes until a real versions surface exists.
-- Backend integration proof: focused library editor content/audit test PASS 1/1.
-- Frontend focused lane: 4 files / 37 tests PASS.
+- Backend integration proof: focused library editor content/audit test PASS 1/1; broader library editor/decision/audit lane PASS 3 files / 13 tests.
+- Frontend focused lane: 4 files / 37 tests PASS; full frontend suite PASS 160 files / 1,435 tests after correcting the project `openEditor` wire fixture.
 - Backend/frontend typecheck PASS; focused eslint PASS; repository format check PASS.
 
 Real compose proof is now green: `lexon-e2e-f14d25` ran `library edit_document card opens the canonical library editor at the focused revision` 1/1 PASS in 12.7s. The browser clicked the library chat card, reached `/library/personal/files/documents/<documentId>?focusEdit=<editId>`, opened the canonical editor, and observed `Revision target is in view.` The migration rewind chain defect found during self-review is also RED→GREEN: migration `0173` is now unwound before `0172`, and the historical `0058` rewind/replay proof passes 1/1.
