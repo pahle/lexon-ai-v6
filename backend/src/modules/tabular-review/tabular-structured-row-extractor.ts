@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
 import { TenantDatabase } from '../../infrastructure/db/index.js';
-import { DocumentRetrievalService } from '../documents/retrieval/document-retrieval.service.js';
-import { mapProviderError } from '../../infrastructure/ai/provider-errors.js';
+import { DocumentRetrievalService } from '../documents/index.js';
+import { mapProviderError } from '../../infrastructure/ai/index.js';
 import {
   estimateTabularRun,
   TABULAR_OUTPUT_TOKENS_PER_CALL,
@@ -12,6 +12,7 @@ import {
 import {
   buildTabularExtractionPrompt,
   type TabularExtractionCellOutput,
+  type TabularExtractionParsedCellOutput,
 } from './tabular-extraction-plan.js';
 import type { TabularRowExtractor } from './tabular-extraction-worker.js';
 import { TabularReviewRepository } from './tabular-review.repository.js';
@@ -159,6 +160,7 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         if (input.signal.aborted) throw input.signal.reason;
         const mapped = mapProviderError(error);
         if (mapped.retryable)
+          // eslint-disable-next-line preserve-caught-error -- Provider causes may contain untrusted prompt/response detail; retain only the fixed safe symptom.
           throw new Error('Tabular extraction provider unavailable');
         await this.writeGroup(
           input,
@@ -172,29 +174,14 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         );
         continue;
       }
-      let parsed: Record<string, TabularExtractionCellOutput>;
-      try {
-        parsed = built.parseOutput(result.output);
-      } catch {
-        await this.writeGroup(
-          input,
-          group.model,
-          columns.map((column) => column.id),
-          result,
-          {
-            kind: 'error',
-            errorCode: 'AI_INTERNAL',
-          },
-        );
-        continue;
-      }
+      const parsed = built.parseOutputPartial(result.output);
       await this.writeGroup(
         input,
         group.model,
         columns.map((column) => column.id),
         result,
         {
-          kind: 'done',
+          kind: 'partial',
           cells: parsed,
           documentVersionId: snapshot.row.documentVersionId,
         },
@@ -217,8 +204,8 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     outcome:
       | { kind: 'error'; errorCode: string }
       | {
-          kind: 'done';
-          cells: Record<string, TabularExtractionCellOutput>;
+          kind: 'partial';
+          cells: Record<string, TabularExtractionParsedCellOutput>;
           documentVersionId: string;
         },
   ): Promise<void> {
@@ -240,18 +227,26 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
           generation: input.generation,
           usage,
           cells: columnIds.map((columnId, index) => {
-            const done =
-              outcome.kind === 'done' ? outcome.cells[columnId] : undefined;
-            const value: TabularTypedValue | null = done?.value ?? null;
+            const parsedCell =
+              outcome.kind === 'partial' ? outcome.cells[columnId] : undefined;
+            const cellDone = parsedCell?.outcome === 'done';
+            const value: TabularTypedValue | null = cellDone
+              ? parsedCell.value
+              : null;
             return {
               columnId,
-              outcome: outcome.kind,
+              outcome: cellDone ? 'done' : 'error',
               value,
               citations:
-                outcome.kind === 'done' && done
-                  ? citations(done, outcome.documentVersionId)
+                outcome.kind === 'partial' && cellDone
+                  ? citations(parsedCell, outcome.documentVersionId)
                   : [],
-              errorCode: outcome.kind === 'error' ? outcome.errorCode : null,
+              errorCode:
+                outcome.kind === 'error'
+                  ? outcome.errorCode
+                  : cellDone
+                    ? null
+                    : 'AI_INTERNAL',
               modelId,
               inputTokens: result
                 ? integers(usage.inputTokens, count, index)

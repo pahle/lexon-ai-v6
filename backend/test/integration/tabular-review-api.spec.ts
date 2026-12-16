@@ -7,6 +7,7 @@ import {
   TabularRowSchema,
   TabularRunEstimateSchema,
   TabularRunSchema,
+  type TabularCell,
 } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
@@ -1342,6 +1343,221 @@ test('structured extraction writes typed cells, citations, usage, and run comple
       cached_input_tokens: 17,
       cost_usd: '0.000123',
       model_id: 'openai/gpt-6-luna',
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('missing structured output cells are isolated from valid cells in the same call', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const review = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      { name: 'Partial extraction matrix', matterId: scenario.projectId },
+    );
+    const reviewId = review.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: scenario.team.id,
+      projectId: scenario.projectId,
+      uploader: scenario.owner,
+      displayName: 'Partial extraction source.pdf',
+      documentText: 'The fee is IDR 5000000 and termination requires notice.',
+    });
+    const row = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    const firstColumn = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Fee',
+        question: 'What is the fee?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    const secondColumn = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Termination',
+        question: 'What termination notice is required?',
+        outputType: 'text',
+        position: 1,
+      },
+    );
+    expect(firstColumn.status).toBe(201);
+    expect(secondColumn.status).toBe(201);
+    const estimateResponse = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const started = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      { estimateVersion: estimate.version, overwriteManualEdits: false },
+    );
+    const run = TabularRunSchema.parse(started.json);
+    const caller = {
+      call: async () => ({
+        output: {
+          cell_000: {
+            value: 'IDR 5000000',
+            citations: [
+              {
+                chunkIndex: 0,
+                page: null,
+                paragraph: null,
+                excerpt: 'IDR 5000000',
+              },
+            ],
+          },
+        },
+        usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
+        costUsd: '0.000123',
+      }),
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId,
+            runId: run.id,
+            rowId: row.json.id as string,
+            generation: run.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    const cells = Object.fromEntries(
+      detail.json.cells.map((cell: { columnId: string }) => [
+        cell.columnId,
+        cell,
+      ]),
+    ) as Record<string, TabularCell>;
+    const first = cells[firstColumn.json.id as string];
+    const second = cells[secondColumn.json.id as string];
+    expect(first).toMatchObject({
+      status: 'done',
+      value: { type: 'text', text: 'IDR 5000000' },
+    });
+    expect(second).toMatchObject({
+      status: 'error',
+      value: null,
+      citations: [],
+    });
+    const runRow = await world.pools.migrator.query<{
+      status: string;
+      completed_cell_count: number;
+      error_cell_count: number;
+      actual_input_tokens: number;
+      actual_output_tokens: number;
+      actual_cached_input_tokens: number;
+      actual_cost_usd: string;
+    }>(
+      `SELECT status,completed_cell_count,error_cell_count,actual_input_tokens,
+        actual_output_tokens,actual_cached_input_tokens,actual_cost_usd::text
+       FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, reviewId, run.id],
+    );
+    expect(runRow.rows[0]).toEqual({
+      status: 'completed_with_errors',
+      completed_cell_count: 1,
+      error_cell_count: 1,
+      actual_input_tokens: 101,
+      actual_output_tokens: 23,
+      actual_cached_input_tokens: 17,
+      actual_cost_usd: '0.000123',
+    });
+    const tokenRows = await world.pools.migrator.query<{
+      column_id: string;
+      input_tokens: number | null;
+      output_tokens: number | null;
+      cached_input_tokens: number | null;
+      cost_usd: string | null;
+    }>(
+      `SELECT column_id,input_tokens,output_tokens,cached_input_tokens,cost_usd::text
+       FROM app.tabular_cells WHERE org_id=$1 AND review_id=$2 AND row_id=$3`,
+      [scenario.team.id, reviewId, row.json.id],
+    );
+    expect(
+      Object.fromEntries(
+        tokenRows.rows.map((cell) => [
+          cell.column_id,
+          {
+            input: cell.input_tokens,
+            output: cell.output_tokens,
+            cached: cell.cached_input_tokens,
+            cost: cell.cost_usd,
+          },
+        ]),
+      ),
+    ).toEqual({
+      [firstColumn.json.id as string]: {
+        input: 51,
+        output: 12,
+        cached: 9,
+        cost: '0.0000615',
+      },
+      [secondColumn.json.id as string]: {
+        input: 50,
+        output: 11,
+        cached: 8,
+        cost: '0.0000615',
+      },
     });
   } finally {
     await database.close();

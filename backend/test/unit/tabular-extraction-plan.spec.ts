@@ -83,6 +83,64 @@ describe('tabular extraction prompt plan', () => {
     ).toBe('cell_001');
   });
 
+  test('partial parsing isolates missing and malformed cells within one combined output', () => {
+    const columns = [
+      column('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0, 'text'),
+      column('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, 'yes_no'),
+      column('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 2, 'single_select', [
+        'low',
+        'high',
+      ]),
+    ];
+    const built = buildTabularExtractionPrompt({
+      documentLabel: 'contract.pdf',
+      nonce: 'nonce-partial',
+      retrieval: false,
+      chunks: [
+        {
+          documentVersionId: '22222222-2222-4222-8222-222222222222',
+          chunkIndex: 0,
+          text: 'partial output source text',
+          anchor: null,
+          pageNo: 1,
+          ocrLowConfidence: false,
+          searchConfig: 'english',
+        },
+      ],
+      columns,
+    });
+    const parsed = built.parseOutputPartial({
+      cell_000: {
+        value: 'supported answer',
+        citations: [
+          {
+            chunkIndex: 0,
+            page: 1,
+            paragraph: null,
+            excerpt: 'supported answer',
+          },
+        ],
+      },
+      cell_002: { value: 'outside-the-schema', citations: [] },
+    });
+    expect(parsed).toEqual({
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': {
+        outcome: 'done',
+        value: { type: 'text', text: 'supported answer' },
+        citations: [
+          {
+            chunkIndex: 0,
+            page: 1,
+            paragraph: null,
+            excerpt: 'supported answer',
+          },
+        ],
+      },
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb': { outcome: 'error' },
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc': { outcome: 'error' },
+    });
+  });
+
   test('validates and normalizes typed structured output without leaking untrusted prose', async () => {
     const columns = [
       column('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0, 'currency'),

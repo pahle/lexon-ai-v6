@@ -25,6 +25,14 @@ export interface TabularExtractionCellOutput {
   }[];
 }
 
+export type TabularExtractionParsedCellOutput =
+  | {
+      outcome: 'done';
+      value: TabularTypedValue | null;
+      citations: TabularExtractionCellOutput['citations'];
+    }
+  | { outcome: 'error' };
+
 const citationSchema = z.strictObject({
   chunkIndex: z.number().int().min(0).nullable(),
   page: z.number().int().min(1).nullable(),
@@ -191,6 +199,34 @@ export function buildTabularExtractionPrompt(input: {
           return [
             column.id,
             {
+              value: typedValue(column, cell.value),
+              citations: cell.citations,
+            },
+          ];
+        }),
+      );
+    },
+    parseOutputPartial(
+      output: unknown,
+    ): Record<string, TabularExtractionParsedCellOutput> {
+      const source =
+        typeof output === 'object' && output !== null
+          ? (output as Record<string, unknown>)
+          : {};
+      return Object.fromEntries(
+        columns.map((column) => {
+          const key = keyByColumnId.get(column.id)!;
+          const parsed = shape[key]!.safeParse(source[key]);
+          if (!parsed.success)
+            return [column.id, { outcome: 'error' as const }];
+          const cell = parsed.data as {
+            value: unknown;
+            citations: readonly z.infer<typeof citationSchema>[];
+          };
+          return [
+            column.id,
+            {
+              outcome: 'done' as const,
               value: typedValue(column, cell.value),
               citations: cell.citations,
             },
