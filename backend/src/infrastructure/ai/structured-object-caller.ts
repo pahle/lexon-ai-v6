@@ -39,6 +39,8 @@ export interface StructuredObjectModelResult {
     readonly cachedInputTokens?: number | undefined;
   };
   readonly costUsd?: string | undefined;
+  readonly generationId?: string | undefined;
+  readonly provider?: string | undefined;
 }
 
 function usage(value: LanguageModelUsage | undefined) {
@@ -122,6 +124,12 @@ export class GenerateTextTabularModelCaller {
         ...(providerUsage.usage?.costUsd !== undefined
           ? { costUsd: providerUsage.usage.costUsd }
           : {}),
+        ...(providerUsage.generationId !== undefined
+          ? { generationId: providerUsage.generationId }
+          : {}),
+        ...(providerUsage.provider !== undefined
+          ? { provider: providerUsage.provider }
+          : {}),
       };
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error)) throw error;
@@ -131,6 +139,12 @@ export class GenerateTextTabularModelCaller {
         usage: usage(error.usage),
         ...(providerUsage.usage?.costUsd !== undefined
           ? { costUsd: providerUsage.usage.costUsd }
+          : {}),
+        ...(providerUsage.generationId !== undefined
+          ? { generationId: providerUsage.generationId }
+          : {}),
+        ...(providerUsage.provider !== undefined
+          ? { provider: providerUsage.provider }
           : {}),
       };
     }

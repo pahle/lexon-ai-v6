@@ -1255,6 +1255,8 @@ test('structured extraction writes typed cells, citations, usage, and run comple
           },
           usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
           costUsd: '0.000123',
+          generationId: 'gen-tabular-ledger',
+          provider: 'openrouter',
         };
       },
     };
@@ -1352,12 +1354,14 @@ test('structured extraction writes typed cells, citations, usage, and run comple
       reported_output_tokens: number | null;
       cached_input_tokens: number | null;
       cost_usd: string | null;
+      generation_id: string | null;
+      observed_provider: string | null;
       profile_id: string;
       run_id: string;
       step_id: string;
     }>(
       `SELECT outcome,estimated_input_tokens,reserved_input_tokens,reported_input_tokens,
-        reported_output_tokens,cached_input_tokens,cost_usd::text,profile_id,run_id,step_id
+        reported_output_tokens,cached_input_tokens,cost_usd::text,generation_id,observed_provider,profile_id,run_id,step_id
        FROM app.usage_events WHERE org_id=$1 AND run_id=$2`,
       [scenario.team.id, run.id],
     );
@@ -1370,6 +1374,8 @@ test('structured extraction writes typed cells, citations, usage, and run comple
         reported_output_tokens: 23,
         cached_input_tokens: 17,
         cost_usd: '0.000123',
+        generation_id: 'gen-tabular-ledger',
+        observed_provider: 'openrouter',
         profile_id: 'tabular-extraction',
         run_id: run.id,
         step_id: row.json.id,

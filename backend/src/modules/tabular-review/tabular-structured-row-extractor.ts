@@ -46,6 +46,8 @@ export interface TabularStructuredModelResult {
     readonly cachedInputTokens?: number | undefined;
   };
   readonly costUsd?: string | undefined;
+  readonly generationId?: string | undefined;
+  readonly provider?: string | undefined;
 }
 
 export interface TabularStructuredModelCaller {
@@ -400,6 +402,13 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     await this.database.withTenant(
       { orgId: input.orgId, userId: input.userId },
       async (tx) => {
+        if (result?.generationId !== undefined)
+          await this.usageEvents.metadata(tx, attemptId, {
+            generationId: result.generationId,
+            ...(result.provider !== undefined
+              ? { provider: result.provider }
+              : {}),
+          });
         await this.usageEvents.settle(tx, attemptId, {
           outcome,
           ...(result?.usage.inputTokens === undefined
