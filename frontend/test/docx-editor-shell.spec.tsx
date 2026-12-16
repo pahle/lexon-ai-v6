@@ -431,6 +431,53 @@ describe('DocxEditorShell', () => {
     await view.unmount();
   });
 
+  it('groups comment replies inside their parent thread instead of rendering duplicate actions', async () => {
+    const comment = {
+      key: 'comment-1',
+      id: 'comment-1',
+      kind: 'comment',
+      author: 'Rina Kusuma',
+      text: 'Please confirm this language.',
+      resolved: false,
+      replyIds: ['reply-1'],
+    };
+    const reply = {
+      key: 'reply-1',
+      id: 'reply-1',
+      parentId: 'comment-1',
+      kind: 'comment',
+      author: 'Andi Wijaya',
+      text: 'Confirmed.',
+      resolved: false,
+    };
+    vendor.review.items = [comment, reply] as never;
+    const view = await render(
+      <DocxEditorShell
+        client={client()}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('Confirmed.'),
+    );
+    expect(view.container.textContent).toContain(
+      'Please confirm this language.',
+    );
+    expect(view.container.textContent).toContain('Confirmed.');
+    const resolves = [...view.container.querySelectorAll('button')].filter(
+      (button) => button.textContent === 'Resolve',
+    );
+    expect(resolves).toHaveLength(1);
+    const replies = [...view.container.querySelectorAll('article')].filter(
+      (article) => article.textContent?.includes('Please confirm'),
+    );
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.textContent).toContain('Confirmed.');
+    await view.unmount();
+  });
+
   it('creates a comment through the pinned selection draft and can remove a thread', async () => {
     const comment = {
       key: 'comment-1',

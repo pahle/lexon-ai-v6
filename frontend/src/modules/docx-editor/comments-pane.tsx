@@ -16,6 +16,10 @@ import { Button } from '@/components/ui/button';
 
 interface CommentItemLike {
   readonly key: string;
+  readonly id?: string;
+  readonly parentId?: string;
+  readonly parentRevisionId?: string;
+  readonly replyIds?: readonly string[];
   readonly kind: string;
   readonly author?: string;
   readonly text?: string;
@@ -49,9 +53,48 @@ export function CommentsPane() {
     setNewCommentOpen(true);
   });
   useEffect(() => releaseSelectionPin, [releaseSelectionPin]);
-  const comments = review.items.filter(
+  const allComments = review.items.filter(
     (item) => (item as CommentItemLike).kind === 'comment',
   ) as readonly CommentItemLike[];
+  const commentIdentities = new Set(
+    allComments.flatMap((item) =>
+      item.id && item.id !== item.key ? [item.id, item.key] : [item.key],
+    ),
+  );
+  const isReply = (item: CommentItemLike) =>
+    (item.parentId !== undefined && commentIdentities.has(item.parentId)) ||
+    (item.parentRevisionId !== undefined &&
+      review.items.some(
+        (candidate) =>
+          (candidate as CommentItemLike).id === item.parentRevisionId ||
+          (candidate as CommentItemLike).key === item.parentRevisionId,
+      ));
+  const comments = allComments.filter((item) => !isReply(item));
+  const commentByIdentity = new Map(
+    allComments.flatMap((item) =>
+      item.id && item.id !== item.key
+        ? [[item.id, item] as const, [item.key, item] as const]
+        : [[item.key, item] as const],
+    ),
+  );
+  const repliesFor = (thread: CommentItemLike) => {
+    if (thread.replyIds && thread.replyIds.length > 0)
+      return thread.replyIds
+        .map((id) => commentByIdentity.get(id))
+        .filter((item): item is CommentItemLike => item !== undefined);
+    const rootKeys = new Set(
+      thread.id && thread.id !== thread.key
+        ? [thread.id, thread.key]
+        : [thread.key],
+    );
+    return allComments.filter(
+      (item) =>
+        item !== thread &&
+        ((item.parentId !== undefined && rootKeys.has(item.parentId)) ||
+          (item.parentRevisionId !== undefined &&
+            rootKeys.has(item.parentRevisionId))),
+    );
+  };
 
   function submitNewComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,6 +187,17 @@ export function CommentsPane() {
                 ) : null}
               </div>
               {item.text ? <p className="mt-2 text-sm">{item.text}</p> : null}
+              {repliesFor(item).map((reply) => (
+                <div
+                  key={reply.key}
+                  className="border-border mt-2 border-l-2 pl-3 text-sm"
+                >
+                  <div className="text-muted-foreground text-xs">
+                    {reply.author ?? 'Reply'}
+                  </div>
+                  {reply.text ? <p className="mt-1">{reply.text}</p> : null}
+                </div>
+              ))}
               <form
                 className="mt-3 flex gap-2"
                 onSubmit={(event) => submit(event, item.key)}
