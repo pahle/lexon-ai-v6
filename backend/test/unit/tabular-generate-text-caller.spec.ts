@@ -18,6 +18,8 @@ function usage(input = 101, output = 23, cached = 17) {
 function providerMetadata(cost = 0.000123) {
   return {
     openrouter: {
+      id: 'gen-tabular-unit',
+      provider: 'openrouter',
       usage: {
         promptTokens: 101,
         completionTokens: 23,
@@ -60,6 +62,8 @@ describe('generateText tabular model caller', () => {
       output,
       usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
       costUsd: '0.000123',
+      generationId: 'gen-tabular-unit',
+      provider: 'openrouter',
     });
   });
 
@@ -98,6 +102,8 @@ describe('generateText tabular model caller', () => {
       output: malformed,
       usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
       costUsd: '0.000123',
+      generationId: 'gen-tabular-unit',
+      provider: 'openrouter',
     });
   });
 
