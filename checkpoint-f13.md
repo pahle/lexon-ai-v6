@@ -58,3 +58,38 @@ Task 10 SSE streaming implemented and verified at `7db7c21b`: full integration f
 
 Pushed through `153b9a895480a08d21fb10b62a4ff1b626984ad8` (Tasks 1-10 complete per ledger in `.superpowers/sdd/2026-12-16-f13-tabular-review/progress.md`). Task 11 research facts: RunProfile contract in `backend/src/modules/chat/run-contracts.ts` (line 55 contextBudgets, line 68 ContextProvider interface, line 239 profile contexts array). Profiles live in `chat-profiles.ts` — chat + project-chat pattern: identical engine, registry selects by contextBudgets, zero feature branches in core engine. `tabular_chat` must follow: same MODEL openai/gpt-6-luna, add `tabular` context entry + `tabular.read` capability, provider emits bounded nonce-fenced table summary + citation retrieval access only for authorized review IDs (matter/share/ethical-wall via TabularReviewAccessService). Inactive-envelope regression harness: `evals/src/real-evals.ts` + `evals/test/real-eval-budget.spec.ts` — when `tabular.read` capability inactive the 16384-token envelope must stay byte-exact (zero bytes added). RunRegistry in run-registry.ts; PRODUCTION_CHAT_PROFILES in chat-profiles.ts and PRODUCTION_ENGINE_REGISTRATIONS. Plan steps: (1) RED registration test proving no F13 conditionals in core engine, (2) implement profile+provider, (3) RED authorization tests matter/share/wall/document, (4) implement access enforcement, (5) RED bounded context tests byte/token cap nonce-fencing deterministic ordering citation retrieval, (6) implement, (7) RED byte-exact inactive envelope regression, (8) fix registration for zero-byte inactive mode, (9) verify+commit. Then Task 12 XLSX export: ExcelJS streaming worker in document-worker boundary only, static boundary test first (`tabular-review-module.spec.ts` already proves ExcelJS absent from API module — extend pattern), formula sentinel neutralization, encrypted object storage + expiry + download audit. Tasks 13-16 follow plan.
 
+
+## 2026-12-16 Tasks 11-12 complete (pushed acf059e9 + boundary fix)
+
+- Task 11 (tabular-chat run profile/context provider) COMPLETE: frozen
+  `tabular-chat` profile registered data-only through contextBudgets/
+  capabilities; static test proves zero `tabular` strings in step-executor/
+  coordinator/run-service/run-registry; byte-exact inactive envelope proven
+  (composeInstructionsForCapabilities output identical for non-tabular
+  capability sets); TabularContextProvider resolves reviews through
+  tabular_review_chats, enforces the central access service, and emits zero
+  pieces when tabular.read was ineffective at run start (envelope gate same
+  as skills). Integration matrix green: capable/incapable/revoked/unlinked.
+- Task 12 (XLSX export in document-worker only) COMPLETE: boundary scan test
+  proves ExcelJS imports exist only inside modules/tabular-review/export/;
+  streaming writer with row/worksheet/workbook commits; formula sentinel
+  neutralization verified through real xlsx round-trips with zero <f>
+  elements; row/cell/byte bounds; Matrix/Overview shape; LXONDOC1 encrypted
+  object round-trip under org DEK; lifecycle integration green including
+  outsider 404s; document-worker registration as cleanup-work on
+  tabular.export.v1.
+- RLS footgun recorded: tenant sessions without userId evaluate access as
+  'none' — workers must pass full job.ctx (orgId+userId) to withTenant.
+- Encrypted-object footgun recorded: objectId hex-decodes as a UUID; use the
+  export UUID directly, never a prefixed string.
+
+## Honest remaining state (Tasks 13-16 NOT complete)
+
+- Task 13 (F17 usage/quota settlement/audit completeness): usage settlement
+  machinery exists from Tasks 5-7 but the calibration comparison, exact-one-
+  outcome proofs, and audit K1-scan tests are NOT written.
+- Task 14 (F18 lifecycle convergence): zero-orphan deletion/retention/legal-
+  hold proofs NOT written; export object cleanup lane NOT implemented.
+- Task 15 (deterministic/hostile-input evals): NOT started.
+- Task 16 (STOP c gate): NOT started; live-provider calibration still missing
+  (no credential in this environment).
