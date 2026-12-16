@@ -37,8 +37,11 @@ export type {
 export { OpenRouterGenerationClient } from './openrouter-generation-client.js';
 export { mapProviderError } from './provider-errors.js';
 export {
+  createTabularStructuredModelCaller,
+  TABULAR_STRUCTURED_MODEL_CALLER,
   GenerateTextTabularModelCaller,
   type StructuredObjectModelCall,
+  type StructuredObjectModelCaller,
   type StructuredObjectModelResult,
   type StructuredProviderOptions,
 } from './structured-object-caller.js';

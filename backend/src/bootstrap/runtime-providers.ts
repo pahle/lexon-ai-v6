@@ -52,6 +52,7 @@ import { OrganizationDeletionService } from '../modules/lifecycle/organization-d
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
 import { AccountDeletionService } from '../modules/lifecycle/account-deletion.service.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
+import { TabularExtractionWorker } from '../modules/tabular-review/index.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -417,6 +418,7 @@ export function runtimeProviders(
               CancelSignals,
               ChatTitleService,
               OperationExpirySweep,
+              TabularExtractionWorker,
             ]
           : [QueueProducer, OutboxDispatcher];
   if (capacity) tokens.push(AiCapacityRepository);
@@ -451,6 +453,7 @@ export function runtimeProviders(
         | PersonalExportWorker
         | OrganizationDeletionWorker
         | AccountDeletionWorker
+        | TabularExtractionWorker
       )[]
     ) =>
       new RuntimeLifecycle(

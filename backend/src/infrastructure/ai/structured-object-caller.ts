@@ -1,6 +1,9 @@
 import { generateText, NoObjectGeneratedError, Output } from 'ai';
 import type { LanguageModel, LanguageModelUsage } from 'ai';
 import { readProviderUsage } from './provider-stream.js';
+import { ModelAllowlistSchema } from './model-allowlist.js';
+import { createOpenRouterProvider } from './openrouter-provider.js';
+import { validateRealModelPrerequisites } from './real-model-prerequisites.js';
 import type { z } from 'zod';
 
 export interface StructuredObjectModelCall {
@@ -132,4 +135,63 @@ export class GenerateTextTabularModelCaller {
       };
     }
   }
+}
+
+export const TABULAR_STRUCTURED_MODEL_CALLER = Symbol(
+  'TabularStructuredModelCaller',
+);
+
+export interface StructuredObjectModelCaller {
+  call(input: StructuredObjectModelCall): Promise<StructuredObjectModelResult>;
+}
+
+/** Creates the production structured-output caller behind the same allowlist,
+ * ZDR attestation, pinned-route, fallback, collection, and price controls as
+ * the streaming model gateway. Missing credentials remain request-time
+ * failures so an unconfigured AI worker can still boot in its documented
+ * unavailable mode. */
+export function createTabularStructuredModelCaller(options: {
+  readonly allowlist: unknown;
+  readonly key?: string | undefined;
+  readonly attestation?: string | undefined;
+  readonly priceCeiling?:
+    { readonly prompt: number; readonly completion: number } | undefined;
+}): StructuredObjectModelCaller {
+  const allowlist = ModelAllowlistSchema.parse(options.allowlist);
+  return {
+    async call(input) {
+      if (!options.key) throw new Error('OpenRouter API key is required');
+      validateRealModelPrerequisites({
+        LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: options.attestation,
+      });
+      const route = allowlist.models.find(
+        (candidate) => candidate.id === input.model,
+      );
+      if (!route) throw new Error('Requested model is not allowlisted');
+      const provider = createOpenRouterProvider({ apiKey: options.key });
+      const providerOptions: StructuredProviderOptions = {
+        openrouter: {
+          provider: {
+            only: [route.provider],
+            order: [route.provider],
+            allow_fallbacks: false,
+            zdr: true,
+            data_collection: 'deny',
+            ...(options.priceCeiling
+              ? {
+                  max_price: {
+                    prompt: options.priceCeiling.prompt,
+                    completion: options.priceCeiling.completion,
+                  },
+                }
+              : {}),
+          },
+        },
+      };
+      return new GenerateTextTabularModelCaller(
+        (modelId) => provider(modelId),
+        providerOptions,
+      ).call(input);
+    },
+  };
 }

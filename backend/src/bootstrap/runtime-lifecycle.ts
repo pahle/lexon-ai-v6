@@ -18,7 +18,11 @@ import {
   HealthWriter,
   type HealthSnapshot,
 } from '../infrastructure/telemetry/index.js';
-import { JobRegistry, OutboxDispatcher } from '../modules/platform/index.js';
+import {
+  JobRegistry,
+  OutboxDispatcher,
+  parseJobEnvelope,
+} from '../modules/platform/index.js';
 import { OperationExpirySweep, StepExecutor } from '../modules/chat/index.js';
 import {
   DocumentJobRegistry,
@@ -35,6 +39,7 @@ import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
+import { TabularExtractionWorker } from '../modules/tabular-review/index.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
@@ -70,6 +75,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly personalExportWorker?: PersonalExportWorker,
     private readonly organizationDeletionWorker?: OrganizationDeletionWorker,
     private readonly accountDeletionWorker?: AccountDeletionWorker,
+    private readonly tabularExtractionWorker?: TabularExtractionWorker,
   ) {}
   async onModuleInit(): Promise<void> {
     try {
@@ -164,6 +170,22 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
               exhausted: (job) => this.stepExecutor!.exhausted(job),
             });
         }
+        if (this.tabularExtractionWorker)
+          registry.register('tabular.extract.v1', {
+            strategy: 'durable-step',
+            handle: (job, context) => {
+              const parsed = parseJobEnvelope(job);
+              if (parsed.type !== 'tabular.extract.v1')
+                throw new Error('Invalid tabular extraction job');
+              return this.tabularExtractionWorker!.execute(parsed, context);
+            },
+            exhausted: (job) => {
+              const parsed = parseJobEnvelope(job);
+              if (parsed.type !== 'tabular.extract.v1')
+                throw new Error('Invalid tabular extraction job');
+              return this.tabularExtractionWorker!.exhausted(parsed);
+            },
+          });
         if (this.chatCleanupWorker)
           registry.register('chat.cleanup.v1', {
             strategy: 'cleanup-work',
