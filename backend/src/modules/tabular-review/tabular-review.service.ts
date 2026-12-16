@@ -1,3 +1,4 @@
+import { AuditRepository } from '../../infrastructure/db/index.js';
 import {
   TABULAR_REVIEW_COLUMNS_MAX,
   TABULAR_REVIEW_ROWS_MAX,
@@ -208,6 +209,7 @@ export class TabularReviewService {
           throw new IdentityError('NOT_FOUND', 404);
       }
       const record = await this.repository.insertReview(tx, parsed);
+      await this.writeTabularAudit(tx, ctx, 'create', record.id);
       return this.detailInSession(tx, record.id);
     });
   }
@@ -295,6 +297,7 @@ export class TabularReviewService {
       await this.access.requireCapabilityInSession(tx, reviewId, 'delete');
       if (!(await this.repository.softDeleteReview(tx, reviewId)))
         throw new IdentityError('NOT_FOUND', 404);
+      await this.writeTabularAudit(tx, ctx, 'delete', reviewId);
     });
   }
 
@@ -510,6 +513,9 @@ export class TabularReviewService {
       if (outcome === 'conflict') throw conflict();
       const value = await this.repository.cell(tx, reviewId, rowId, columnId);
       if (!value) throw new IdentityError('NOT_FOUND', 404);
+      await this.writeTabularAudit(tx, ctx, 'manual_edit', reviewId, {
+        targetCellCount: 1,
+      });
       this.publish({
         type: 'cell_status',
         reviewId,
@@ -576,6 +582,10 @@ export class TabularReviewService {
             priority: 8,
           },
         );
+      await this.writeTabularAudit(tx, ctx, 'run_start', reviewId, {
+        runId,
+        targetCellCount: estimate.targetCellCount,
+      });
       return run;
     });
   }
@@ -631,6 +641,10 @@ export class TabularReviewService {
         reviewId,
         runId,
         cancelledCellCount,
+      });
+      await this.writeTabularAudit(tx, ctx, 'run_cancel', reviewId, {
+        runId,
+        targetCellCount: cancelledCellCount,
       });
       this.publish({
         type: 'run_status',
@@ -720,4 +734,41 @@ export class TabularReviewService {
       return run;
     });
   }
+
+  /** F17/F13: every mutation writes exactly one schema-validated audit event
+   * inside the same transaction as the mutation itself. Metadata is ids and
+   * counts only — the zod registry makes K1 content unrepresentable. */
+  private async writeTabularAudit(
+    tx: import('../../infrastructure/db/index.js').TenantSession,
+    ctx: TenantRequestContext,
+    action:
+      | 'create'
+      | 'delete'
+      | 'share'
+      | 'run_start'
+      | 'run_cancel'
+      | 'manual_edit'
+      | 'export_request'
+      | 'export_download',
+    reviewId: string,
+    extra: {
+      runId?: string;
+      exportId?: string;
+      targetCellCount?: number;
+      columnCount?: number;
+      rowCount?: number;
+    } = {},
+  ): Promise<void> {
+    await new AuditRepository().append(tx, {
+      version: 1,
+      eventId: crypto.randomUUID(),
+      type: 'tabular.review_action.v1',
+      occurredAt: new Date().toISOString(),
+      outcome: 'success',
+      actorUserId: ctx.userId,
+      orgId: ctx.orgId,
+      metadata: { action, reviewId, ...extra },
+    });
+  }
+
 }
