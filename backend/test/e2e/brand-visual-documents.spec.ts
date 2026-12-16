@@ -563,8 +563,7 @@ async function installDocumentFixtures(
               id: DOCX1,
               displayName: 'Surat kuasa direksi.docx',
               currentVersion: versionRow({
-                mediaType:
-                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                mediaType: 'application/msword',
                 pageCount: null,
                 // F7.1 task 13 / r20: the capture's distinguishing state is
                 // the failed rendition — the panel copy and the retry
