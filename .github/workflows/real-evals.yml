@@ -1,6 +1,15 @@
 name: Manual real evaluations
 on:
   workflow_dispatch:
+    inputs:
+      tabular_calibration_head_sha:
+        description: Exact commit SHA authorized for one live tabular calibration request
+        required: false
+        type: string
+      tabular_calibration_authorization:
+        description: Type AUTHORIZE-TABULAR-CALIBRATION to approve exactly one paid provider request on the exact input SHA
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -31,7 +40,10 @@ jobs:
         run: pnpm --filter @lexon/evals eval:real
 
   tabular-usage-calibration:
-    if: github.ref == 'refs/heads/main' && github.event.repository.fork == false
+    if: >-
+      github.event.repository.fork == false &&
+      inputs.tabular_calibration_head_sha == github.sha &&
+      inputs.tabular_calibration_authorization == 'AUTHORIZE-TABULAR-CALIBRATION'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

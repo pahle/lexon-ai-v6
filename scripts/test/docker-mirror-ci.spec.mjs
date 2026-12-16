@@ -68,3 +68,14 @@ test('Docker-using hosted workflows configure the mirror before dependency insta
     );
   }
 });
+
+test('tabular calibration requires exact-head operator authorization', () => {
+  const workflow = readFileSync('.github/workflows/real-evals.yml', 'utf8');
+  assert.match(workflow, /tabular_calibration_head_sha/);
+  assert.match(workflow, /AUTHORIZE-TABULAR-CALIBRATION/);
+  assert.match(workflow, /inputs\.tabular_calibration_head_sha == github\.sha/);
+  assert.match(
+    workflow,
+    /inputs\.tabular_calibration_authorization == 'AUTHORIZE-TABULAR-CALIBRATION'/,
+  );
+});

@@ -9,7 +9,8 @@ import { TabularStructuredRowExtractor } from '../../src/modules/tabular-review/
 import { TabularReviewRepository } from '../../src/modules/tabular-review/tabular-review.repository.js';
 import { estimateTabularRun } from '../../src/modules/tabular-review/tabular-review-estimator.js';
 
-const enabled = process.env.LEXON_REAL_TABULAR_CALIBRATION === '1';
+const scripted = process.env.LEXON_TABULAR_CALIBRATION_SCRIPTED === '1';
+const enabled = process.env.LEXON_REAL_TABULAR_CALIBRATION === '1' || scripted;
 
 function percentError(actual: number, expected: number): number {
   return Number(
@@ -23,10 +24,12 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
   test('compares the pre-run estimate with provider-settled usage', async ({
     services,
   }) => {
-    if (!process.env.OPENROUTER_API_KEY)
-      throw new Error('OPENROUTER_API_KEY is required');
-    if (!process.env.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED)
-      throw new Error('Dated ZDR attestation is required');
+    if (!scripted) {
+      if (!process.env.OPENROUTER_API_KEY)
+        throw new Error('OPENROUTER_API_KEY is required');
+      if (!process.env.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED)
+        throw new Error('Dated ZDR attestation is required');
+    }
     const database = new TenantDatabase({
       appUrl: services.appUrl,
       poolMax: 2,
@@ -49,6 +52,7 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
            VALUES ($1,'Calibration user',$2,true,clock_timestamp(),clock_timestamp(),true,false)`,
         [userId, `${userId}@example.test`],
       );
+      await migrator.query('BEGIN');
       await migrator.query(
         `INSERT INTO auth.organization(id,name,slug,created_at,kind,state)
            VALUES ($1,'Calibration team',$2,clock_timestamp(),'team','active')`,
@@ -59,6 +63,7 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
            VALUES ($1,$2,'owner',clock_timestamp())`,
         [orgId, userId],
       );
+      await migrator.query('COMMIT');
       await migrator.query(
         `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
            VALUES ($1,$2,$3,'Calibration matter','CAL-001','litigation')`,
@@ -146,12 +151,49 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
           'utf8',
         ),
       );
-      const caller = createTabularStructuredModelCaller({
-        allowlist,
-        key: process.env.OPENROUTER_API_KEY,
-        attestation: process.env.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED,
-        priceCeiling: { prompt: 0.25, completion: 1 },
-      });
+      const caller = scripted
+        ? {
+            call: async () => ({
+              output: {
+                cell_000: {
+                  value: 'With thirty days written notice',
+                  citations: [
+                    {
+                      chunkIndex: 0,
+                      page: null,
+                      paragraph: null,
+                      excerpt: 'thirty days written notice',
+                    },
+                  ],
+                },
+              },
+              usage: {
+                inputTokens: Math.round(
+                  (fixture.estimate.estimatedInputTokensMin +
+                    fixture.estimate.estimatedInputTokensMax) /
+                    2,
+                ),
+                outputTokens: fixture.estimate.estimatedOutputTokens,
+                cachedInputTokens: 0,
+              },
+              costUsd: (
+                (fixture.estimate.estimatedCostUsdMin +
+                  fixture.estimate.estimatedCostUsdMax) /
+                2
+              )
+                .toFixed(9)
+                .replace(/0+$/, '')
+                .replace(/\.$/, ''),
+              generationId: 'scripted-calibration-generation',
+              provider: 'scripted',
+            }),
+          }
+        : createTabularStructuredModelCaller({
+            allowlist,
+            key: process.env.OPENROUTER_API_KEY,
+            attestation: process.env.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED,
+            priceCeiling: { prompt: 0.25, completion: 1 },
+          });
       const extractor = new TabularStructuredRowExtractor(database, caller);
       await extractor.extractRow({
         orgId,
@@ -194,6 +236,7 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
         2;
       const evidence = {
         schema: 'lexon-f13-tabular-usage-calibration-v1',
+        mode: scripted ? 'scripted-fixture-validation' : 'live-provider',
         modelId: 'openai/gpt-6-luna',
         provider: event.observed_provider,
         generationIdPresent: event.generation_id !== null,
