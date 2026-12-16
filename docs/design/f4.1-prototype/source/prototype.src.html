@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Lexon v4.1 Prototype, revision 29</title>
+<title>Lexon v4.1 Prototype, revision 31</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Lexon Inter";src:url(__FONT_INTER__) format("woff2");font-weight:100 900;font-display:block}
@@ -820,6 +820,107 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .quota-block{margin:0 auto 12px;max-width:720px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--redtext) 30%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--redtext) 7%,var(--bg));font-size:13px;line-height:1.45}
 .quota-block b{display:flex;gap:8px;align-items:center;font-weight:600}.quota-block p{margin:5px 0 0;color:var(--mfg)}
 .app.mobile .audit-row{grid-template-columns:1fr;gap:5px}.app.mobile .audit-actor{white-space:normal}.app.mobile .usage-hero{grid-template-columns:1fr}.app.mobile .usage-state{text-align:left}
+
+/* ===== Revision 31 (F13): tabular review matrix, cell drawer, review chat, sharing, and export ===== */
+.tr-page{position:relative;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;overflow:hidden}
+.tr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;min-width:0}
+.tr-title{min-width:0;display:flex;flex-direction:column;gap:5px}
+.tr-title h1{margin:0;font-family:var(--serif);font-size:28px;font-weight:400;line-height:1.12;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--mfg);font-size:12.5px}
+.tr-meta .badge{height:19px;font-size:11.5px}
+.tr-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;flex:none}
+.tr-actions .btn{height:32px;padding:0 10px;font-size:12.5px}
+.tr-runstate{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:var(--muted);color:var(--mfg);font-size:12.5px;line-height:1.35}
+.tr-runstate b{color:var(--fg);font-weight:600}
+.tr-runstate .spin{width:13px;height:13px;border-width:1.5px}
+.tr-runicon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--bg);color:var(--fg);flex:none}
+.tr-runtext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-track{width:150px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--border) 72%,transparent);overflow:hidden;flex:none}
+.tr-fill{height:100%;border-radius:inherit;background:var(--fg)}
+.tr-layout{position:relative;flex:1;min-height:0;display:flex;border:1px solid var(--border);border-radius:12px;background:var(--bg);overflow:hidden}
+.tr-gridscroll{flex:1;min-width:0;overflow:auto;background:var(--bg);scrollbar-color:var(--input) transparent}
+.tr-matrix{min-width:100%}
+.tr-r{display:grid;min-height:45px;border-bottom:1px solid var(--border)}
+.tr-r:last-child{border-bottom:0}
+.tr-r.tr-h{position:sticky;top:0;z-index:7;min-height:43px;background:var(--muted);color:var(--mfg);font-size:11.5px;font-weight:500}
+.tr-c{position:relative;min-width:0;padding:7px 22px 6px 9px;border-left:1px solid var(--border);background:var(--bg);font-size:12.5px;line-height:1.32;overflow:hidden}
+.tr-c:first-child{position:sticky;left:0;z-index:5;border-left:0;background:var(--bg);box-shadow:1px 0 0 var(--border)}
+.tr-h .tr-c{display:flex;flex-direction:column;justify-content:center;padding:5px 8px;background:var(--muted);color:var(--mfg)}
+.tr-h .tr-c:first-child{z-index:8;background:var(--muted)}
+.tr-colname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg);font-size:12px;font-weight:500}
+.tr-coltype{display:block;margin-top:1px;font-size:10.5px;color:var(--mfg)}
+.tr-doc{display:flex;flex-direction:column;gap:1px;min-width:0}
+.tr-doc b{font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-doc small{font-size:10.5px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-cellval{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tr-citebit{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:15px;margin-left:4px;padding:0 4px;border-radius:999px;background:var(--tint);font-size:9.5px;font-weight:600;color:var(--fg);vertical-align:1px}
+.tr-cellstate{position:absolute;right:5px;top:5px;display:inline-flex;color:var(--mfg)}
+.tr-c.done .tr-cellstate{color:var(--success)}
+.tr-c.pending{background:color-mix(in srgb,var(--muted) 34%,var(--bg));color:var(--mfg)}
+.tr-c.running{background:color-mix(in srgb,var(--tint) 45%,var(--bg))}
+.tr-c.running .tr-cellstate{color:var(--fg)}
+.tr-c.error{background:var(--flag);color:var(--redtext)}
+.tr-c.error .tr-cellstate{color:var(--redtext)}
+.tr-c.stale{background:color-mix(in srgb,var(--flag) 72%,var(--bg))}
+.tr-c.stale .tr-cellstate{color:var(--warn)}
+.tr-c.manual{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 34%,transparent)}
+.tr-c.manual:after{content:'Manual';position:absolute;right:5px;bottom:4px;font-size:9px;font-weight:600;letter-spacing:.02em;color:var(--mfg)}
+.tr-c.sel{box-shadow:inset 0 0 0 2px var(--ring);z-index:2}
+.tr-gridfoot{position:sticky;left:0;bottom:0;z-index:6;display:flex;align-items:center;gap:8px;height:28px;padding:0 9px;border-top:1px solid var(--border);background:var(--muted);color:var(--mfg);font-size:11px}
+.tr-drawer,.tr-chat{position:relative;width:364px;flex:none;border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;min-height:0}
+.tr-chat{width:404px}
+.tr-dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:13px 14px;border-bottom:1px solid var(--border)}
+.tr-dhead h2{margin:0;font-size:15px;font-weight:600;line-height:1.3}
+.tr-dhead p{margin:3px 0 0;font-size:12px;color:var(--mfg);line-height:1.4}
+.tr-dbody{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:13px}
+.tr-value{border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--bg)}
+.tr-value small{display:block;color:var(--mfg);font-size:11px;margin-bottom:3px}
+.tr-value b{font-size:18px;font-weight:600}
+.tr-note{border:1px solid var(--border);border-radius:10px;padding:10px 11px;background:var(--muted);font-size:12.5px;line-height:1.45;color:var(--mfg)}
+.tr-note b{color:var(--fg)}
+.tr-citeitem{display:flex;flex-direction:column;gap:7px;border:1px solid var(--border);border-radius:10px;padding:10px 11px;background:var(--bg)}
+.tr-citetop{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500}
+.tr-citetop .cite{flex:none}.tr-citetop span:not(.cite){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-citequote{font-family:var(--doc);font-size:12.5px;line-height:1.55;border-left:2px solid var(--tint);padding-left:9px;color:var(--fg)}
+.tr-verdict{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--success)}
+.tr-verdict.warn{color:var(--warn)}
+.tr-dactions{display:flex;gap:7px;flex-wrap:wrap}
+.tr-chathead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.tr-chathead h2{margin:0;font-size:15px;font-weight:600}
+.tr-chathead p{margin:2px 0 0;font-size:12px;color:var(--mfg)}
+.tr-chatbody{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px;font-size:13.5px;line-height:1.55}
+.tr-chatuser{align-self:flex-end;max-width:88%;background:var(--bubble);border-radius:16px;padding:9px 12px;font-size:13.5px;line-height:1.45}
+.tr-chatanswer{display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:1.6}
+.tr-chatanswer p{margin:0}
+.tr-cellrefs{display:flex;gap:6px;flex-wrap:wrap}
+.tr-cellref{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 7px;border:1px solid var(--border);border-radius:7px;background:var(--muted);font-size:11.5px;font-weight:500}
+.tr-chatcompose{flex:none;border-top:1px solid var(--border);padding:10px;display:flex;flex-direction:column;gap:7px}
+.tr-chatcompose textarea{width:100%;min-height:58px;resize:none;border:1px solid var(--input);border-radius:10px;background:var(--bg);padding:9px 10px;font-size:13px;line-height:1.45;outline:none}
+.tr-chatcompose textarea:focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 18%,transparent)}
+.tr-chatcompose .row{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mfg);font-size:11px}
+.tr-exportcard{position:absolute;right:18px;bottom:18px;z-index:20;width:360px;display:flex;gap:11px;align-items:flex-start;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--pop);box-shadow:var(--shadow)}
+.tr-exportcard .ic{width:36px;height:36px;border-radius:9px;background:var(--muted);display:flex;align-items:center;justify-content:center;flex:none}
+.tr-exportcard b{display:block;font-size:13.5px}.tr-exportcard p{margin:2px 0 8px;font-size:12px;color:var(--mfg);line-height:1.4}
+.tr-estimate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.tr-est{border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--muted)}
+.tr-est small{display:block;color:var(--mfg);font-size:11px}.tr-est b{display:block;margin-top:2px;font-size:16px;font-variant-numeric:tabular-nums}
+.tr-checkrow{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--muted);font-size:13px;line-height:1.45}
+.tr-checkrow input{margin-top:2px}
+.app.mobile .tr-page{padding:8px;gap:8px}
+.app.mobile .tr-head{flex-direction:column;gap:8px}
+.app.mobile .tr-title h1{font-size:23px;white-space:normal}
+.app.mobile .tr-actions{justify-content:flex-start;gap:6px}
+.app.mobile .tr-actions .btn{height:30px;padding:0 8px;font-size:11.5px}
+.app.mobile .tr-runstate{align-items:flex-start;font-size:11.5px;padding:7px 8px}
+.app.mobile .tr-runtext{white-space:normal}
+.app.mobile .tr-track{width:76px;margin-top:5px}
+.app.mobile .tr-c{padding-left:7px;font-size:11.5px}
+.app.mobile .tr-doc b{font-size:11.5px}.app.mobile .tr-doc small{font-size:9.5px}
+.app.mobile .tr-drawer,.app.mobile .tr-chat{position:absolute;inset:0;z-index:12;width:auto;border-left:0}
+.app.mobile .tr-exportcard{left:10px;right:10px;bottom:10px;width:auto}
+.app.mobile .tr-estimate{grid-template-columns:1fr}
+@media (prefers-reduced-motion:reduce){.tr-runstate .spin{animation:none}}
+
 </style>
 <div id="root"></div>
 <script>
@@ -867,7 +968,7 @@ function sidebar(S,c){
   <div style="position:relative"><button class="nb big">${S==='personal'?`<span class="ini" style="background:var(--bg);box-shadow:0 0 0 1px var(--border)"><img src="${MONO}" alt="" style="width:20px;height:20px"></span><span class="two"><span class="a">Personal</span><span class="b">Your private workspace</span></span>`:c.org?`<span class="ini">${c.org.ini}</span><span class="two"><span class="a">${c.org.name}</span><span class="b">${c.org.sub}</span></span>`:`<span class="ini">HN</span><span class="two"><span class="a">Hukum Nusantara</span><span class="b">3 members</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${orgMenu}</div>
   <div style="height:8px"></div>
   <button class="nb ${!c.page&&!c.home?'':''}">${sv('chats')}<span class="t" style="font-weight:500">Assistant</span>${sv('down2',16,'style="color:var(--mfg)"')}</button>
-  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.workflows?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Workflows</span></button>`:''}${c.skills?`<button class="nb">${sv('brain')}<span class="t" style="font-weight:500">Skills</span></button>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
+  <div class="sub"><button class="nb ${c.home?'on':''}"><span class="t">New chat</span><span class="kbd">Ctrl Alt N</span></button><button class="nb ${c.page?'on':''}"><span class="t">Chats</span></button></div>${c.platform?`<button class="nb">${sv('shield')}<span class="t" style="font-weight:500">Platform</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub"><button class="nb ${c.platform==='acct'?'on':''}"><span class="t">Accounts</span></button><button class="nb ${c.platform==='org'?'on':''}"><span class="t">Organizations</span></button></div>`:''}${c.library?libraryNav(c.library):''}${c.workflows?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Workflows</span></button>`:''}${c.tabular?`<button class="nb on">${sv('table')}<span class="t" style="font-weight:500">Reviews</span></button>`:''}${c.skills?`<button class="nb">${sv('brain')}<span class="t" style="font-weight:500">Skills</span></button>`:''}${c.matters?`<button class="nb">${sv('briefcase')}<span class="t" style="font-weight:500">Matters</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${c.matters.names.map((nm,i)=>`<button class="nb ${c.matters.on===i?'on':''}"><span class="t">${nm}</span></button>`).join('')}<button class="nb ${c.matters.on==='all'?'on':''}"><span class="t">All matters</span></button></div>`:''}${c.kit?`<button class="nb">${sv('columns')}<span class="t" style="font-weight:500">Kit</span>${sv('down2',16,'style="color:var(--mfg)"')}</button><div class="sub">${KITPAGES.map(([k,t])=>`<button class="nb ${c.kit===k?'on':''}"><span class="t">${t}</span></button>`).join('')}</div>`:''}
   <div class="glabel">Recent</div>${rec}
   <div style="margin-top:auto;position:relative"><button class="nb big">${c.platform?`<span class="avatar">DP</span><span class="two"><span class="a">Dimas Prasetyo</span><span class="b">Platform administrator</span></span>`:c.user?`<span class="avatar">${c.user.ini}</span><span class="two"><span class="a">${c.user.name}</span><span class="b">${c.user.sub}</span></span>`:`<span class="avatar">AW</span><span class="two"><span class="a">Ayu Wardani</span><span class="b">Senior Associate</span></span>`}<span style="color:var(--mfg)">${sv('chev')}</span></button>${userMenu}</div>
  </aside>`;
@@ -1136,7 +1237,7 @@ function settingsAll(sec,{toast='',failed=false,org=null,user=null,extra='',matt
  const sess=[['monitor','Chrome on macOS','Active now',true],['phone','Safari on iPhone','Signed in 3 days ago',false],['monitor','Edge on Windows','Signed in 9 days ago',false]];
  B.security=`<h3 class="sh">Security</h3><p class="sd">Manage how you sign in and where you are signed in.</p><div class="srow inl"><div><div class="rt">Password</div><div class="rd">Last changed 2 months ago.</div></div><button class="btn outline">Change password</button></div><div class="srow inl"><div><div class="rt">Email</div><div class="rd">ayu@hukum-nusantara.co.id</div></div><button class="btn outline">Change email</button></div><div class="srow inl"><div><div class="rt">Two-step verification <span class="badge">On</span></div><div class="rd">Authenticator app. 8 recovery codes left.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn outline">Recovery codes</button><button class="btn outline">Manage</button></div></div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:20px"><div style="font-weight:600">Where you are signed in</div><button class="btn outline">Sign out other sessions</button></div>${sess.map(([ic,d,m,cur])=>`<div class="srow inl"><div style="display:flex;gap:12px;align-items:center"><span class="dev">${sv(ic,18)}</span><div><div class="rt">${d}${cur?' <span class="badge">This device</span>':''}</div><div class="rd">${m}</div></div></div>${cur?'':'<button class="btn outline">Sign out</button>'}</div>`).join('')}`;
  B.security+=`<div style="padding:20px 0 8px;font-weight:600">Danger zone</div><div class="srow inl"><div><div class="rt" style="color:var(--redtext)">Delete account</div><div class="rd">Immediate and irreversible. Organization work stays with the organization.</div></div><button class="btn danger outline">Delete account</button></div>`;
- const mem=[['AW','Ayu Wardani (you)','ayu@hukum-nusantara.co.id','Owner'],['RP','Rizky Pratama','rizky@hukum-nusantara.co.id','Admin'],['SW','Sari Wibowo','sari@hukum-nusantara.co.id','Member']];
+ const mem=[['AW','Ayu Wardani (you)','ayu@hukum-nusantara.co.id','Owner'],['RP','Rizky Pratama','rizky@kantorhukum.id','Admin'],['SW','Sari Wibowo','sari@kantorhukum.id','Member']];
  B.members=`<div style="display:flex;justify-content:space-between;align-items:center"><h3 class="sh" style="margin:0">Members</h3><button class="btn primary">${sv('plus')}Invite people</button></div><p class="sd">3 members in Hukum Nusantara.</p>${mem.map(([i,n,e,r],k)=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div>${k===0?`<span class="badge">${r}</span>`:`<button class="btn outline sm">${r}${sv('down2',14)}</button><button class="ib" aria-label="More actions for ${n}">${sv('dots')}</button>`}</div>`).join('')}`;
  B.members+=`<div style="display:flex;justify-content:flex-end;padding-top:16px"><button class="btn outline">Leave organization</button></div>`;
  const inv=[['dimas@hukum-nusantara.co.id','Member','Expires 25 Nov 2026',false],['lina@hukum-nusantara.co.id','Admin','Expires 24 Nov 2026',false],['bagus@hukum-nusantara.co.id','Member','Expired 12 Nov 2026',true]];
@@ -1223,9 +1324,9 @@ const PA=[
  {n:'Dimas Prasetyo',e:'dimas@lexon.id',st:'active',tf:true,t:0,la:'Active now',j:'1 Sep 2026',admin:true},
  {n:'Ayu Wardani',e:'ayu@hukum-nusantara.co.id',st:'active',tf:true,t:2,la:'Today',j:'2 Sep 2026'},
  {n:'Putri Anggraini',e:'putri@probono.or.id',st:'active',tf:true,t:1,la:'Today',j:'18 Sep 2026'},
- {n:'Rizky Pratama',e:'rizky@hukum-nusantara.co.id',st:'active',tf:true,t:1,la:'Yesterday',j:'3 Sep 2026'},
+ {n:'Rizky Pratama',e:'rizky@kantorhukum.id',st:'active',tf:true,t:1,la:'Yesterday',j:'3 Sep 2026'},
  {n:'Hendra Gunawan',e:'hendra@gunawanlaw.co.id',st:'active',tf:true,t:1,la:'2 days ago',j:'21 Sep 2026'},
- {n:'Sari Wibowo',e:'sari@hukum-nusantara.co.id',st:'active',tf:false,t:1,la:'3 days ago',j:'10 Sep 2026'},
+ {n:'Sari Wibowo',e:'sari@kantorhukum.id',st:'active',tf:false,t:1,la:'3 days ago',j:'10 Sep 2026'},
  {n:'Maya Lestari',e:'maya.lestari@probono.or.id',st:'active',tf:false,t:1,la:'4 days ago',j:'25 Sep 2026'},
  {n:'Andi Saputra',e:'andi.saputra@gmail.com',st:'active',tf:false,t:0,la:'5 days ago',j:'2 Oct 2026'},
  {n:'Bagus Santoso',e:'bagus@sinarhukum.co.id',st:'unverified',tf:false,t:0,la:'Never',j:'12 Nov 2026'},
@@ -1290,7 +1391,7 @@ function platformOrgsList(kind){
  return dvPage('Organizations','Every team organization on Lexon. Personal workspaces are not listed.',kind==='empty'?'':action,dvCard({tool,table,body,foot}));
 }
 function platformOrgActive(){
- const mem=[['Ayu Wardani','ayu@hukum-nusantara.co.id','Owner','2 Sep 2026'],['Rizky Pratama','rizky@hukum-nusantara.co.id','Admin','3 Sep 2026'],['Sari Wibowo','sari@hukum-nusantara.co.id','Member','10 Sep 2026']];
+ const mem=[['Ayu Wardani','ayu@hukum-nusantara.co.id','Owner','2 Sep 2026'],['Rizky Pratama','rizky@kantorhukum.id','Admin','3 Sep 2026'],['Sari Wibowo','sari@kantorhukum.id','Member','10 Sep 2026']];
  const mcols=[{label:'Member'},{label:'Role',w:'110px'},{label:'Joined',w:'130px',mut:true},{label:'',w:'56px',cls:'w-menu'}];
  const members=dvCard({head:dvCHead('Members','Opening this list is recorded in the audit log.','',{n:3}),table:dvTable({cols:mcols,rows:mem.map(([n,e,r,j])=>({cells:[C.id(n,e,{av:ini(n)}),C.tag(r),j,C.open(n)],m:{lead:`<span class="dv-av">${ini(n)}</span>`,title:n,sub:e,badge:C.tag(r),meta:`Joined ${j}`,menu:false}}))}),foot:dvFoot({count:'3 members',per:50})});
  return `<div class="dv-page">${dvHeader({back:'Organizations',av:'HN',sq:true,title:'Hukum Nusantara',badges:C.badge('Active'),meta:[['hash','hukum-nusantara'],['calendar','Created 2 Sep 2026'],['users','3 members']]})}${dvSplit(dvStats([['users','Members','3'],['shield','Two-step verification','Not required'],['calendar','Created','2 Sep 2026']])+members,dvProps('Details',[['Name','Hukum Nusantara'],['Slug','hukum-nusantara'],['Owner email','ayu@hukum-nusantara.co.id'],['Created','2 Sep 2026'],['Organization ID','3c8e1f6a-2b7d-4a90-8c15-e4d9b0a72f31',true]]))}</div>`;
@@ -2120,7 +2221,7 @@ function workflowNewDialog(){
  return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="wfn-t" data-wf-new style="width:520px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="wfn-t">New workflow</h2><div class="field"><label for="wfs">Scope</label><div style="display:flex;gap:8px" role="radiogroup" aria-label="Scope"><button class="pill" role="radio" aria-checked="true" aria-pressed="true">Personal</button><button class="pill" role="radio" aria-checked="false">Organization</button></div><span class="fhint">Personal workflows are private to you. Organization workflows can be shared with the team.</span></div><div class="field"><label for="wft">Title</label><input id="wft" class="inp" placeholder="e.g. Lease review — retail"></div><div class="field"><label for="wfd">Description <span style="color:var(--mfg);font-weight:400">(optional)</span></label><input id="wfd" class="inp" placeholder="What this workflow does"></div><div class="field"><label for="wfi">Instructions</label><textarea id="wfi" class="inp" rows="7" style="font-family:var(--mono);font-size:13px;min-height:130px;resize:vertical" placeholder="# Workflow title&#10;&#10;Steps the AI should follow…"></textarea><span class="fhint">Markdown supported, up to 16,000 characters.</span></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Create workflow</button></div></div>`;
 }
 function workflowShareDialog(){
- const mem=[['RP','Rizky Pratama','rizky@hukum-nusantara.co.id','Editor'],['SW','Sari Wibowo','sari@hukum-nusantara.co.id','Viewer']];
+ const mem=[['RP','Rizky Pratama','rizky@kantorhukum.id','Editor'],['SW','Sari Wibowo','sari@kantorhukum.id','Viewer']];
  return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="wfs-t" data-wf-share style="width:520px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="wfs-t">Share “PKWT Review — firm positions”</h2><div class="field"><label>Visibility</label><div style="display:flex;flex-direction:column;gap:8px"><button class="vopt" role="radio" aria-checked="false"><b>Private</b><span>Only you and people you share with.</span></button><button class="vopt on" role="radio" aria-checked="true"><b>Organization</b><span>Everyone in Hukum Nusantara can view and run this workflow.</span></button></div></div><div class="ssub">People</div>${mem.map(([i,n,e,r])=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div><button class="btn outline sm">${r}${sv('down2',14)}</button><button class="ib" aria-label="Remove ${n}">${sv('x')}</button></div>`).join('')}<div class="irow" style="margin-top:10px"><input class="inp" placeholder="member@hukum-nusantara.co.id" aria-label="Add member"><button class="btn outline">Viewer${sv('down2',14)}</button><button class="btn primary sm">Add</button></div><p class="fhint" style="margin-top:8px">Only members of Hukum Nusantara can be added.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Save sharing</button></div></div>`;
 }
 
@@ -2526,7 +2627,7 @@ function skillNewDialog(){
  return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="skn-t" data-sk-new style="width:540px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="skn-t">New skill</h2><div class="field"><label>Visibility</label><div style="display:flex;gap:8px" role="radiogroup" aria-label="Visibility"><button class="pill" role="radio" aria-checked="true" aria-pressed="true">Personal</button><button class="pill" role="radio" aria-checked="false">Organization</button></div><span class="fhint">Personal skills are private. Organization skills can be shared and enabled for the team.</span></div><div class="field"><label for="skname">Name</label><input id="skname" class="inp" placeholder="e.g. lease-termination-firm"><span class="fhint">Lowercase letters, numbers, and hyphens. This is the exact name Lexon loads.</span></div><div class="field"><label for="skdesc">Description</label><input id="skdesc" class="inp" placeholder="When should Lexon use this skill?"></div><div class="field"><label for="skbody">SKILL.md</label><textarea id="skbody" class="inp" rows="8" style="font-family:var(--mono);font-size:13px;min-height:150px;resize:vertical" placeholder="# Skill title&#10;&#10;Expertise Lexon should apply…"></textarea><span class="fhint">You can paste a complete SKILL.md with frontmatter. Reference files are added after creation.</span></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Create skill</button></div></div>`;
 }
 function skillShareDialog(){
- const mem=[['RP','Rizky Pratama','rizky@hukum-nusantara.co.id','Editor'],['SW','Sari Wibowo','sari@hukum-nusantara.co.id','Viewer']];
+ const mem=[['RP','Rizky Pratama','rizky@kantorhukum.id','Editor'],['SW','Sari Wibowo','sari@kantorhukum.id','Viewer']];
  return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sks-t" data-sk-share style="width:520px"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="sks-t">Share “Lease termination — firm positions”</h2><div class="field"><label>Visibility</label><div style="display:flex;flex-direction:column;gap:8px"><button class="vopt" role="radio" aria-checked="false"><b>Private</b><span>Only you and people explicitly shared.</span></button><button class="vopt on" role="radio" aria-checked="true"><b>Organization</b><span>Everyone in Hukum Nusantara can view and enable this skill.</span></button></div></div><div class="ssub">People</div>${mem.map(([i,n,e,r])=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div><button class="btn outline sm">${r}${sv('down2',14)}</button><button class="ib" aria-label="Remove ${n}">${sv('x')}</button></div>`).join('')}<div class="irow" style="margin-top:10px"><input class="inp" placeholder="member@hukum-nusantara.co.id" aria-label="Add member"><button class="btn outline">Viewer${sv('down2',14)}</button><button class="btn primary sm">Add</button></div><p class="fhint" style="margin-top:8px">Only members of Hukum Nusantara can be added. Revocation takes effect immediately, including for future tool loads.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">Save sharing</button></div></div>`;
 }
 function matterPinnedSkills(){
@@ -2568,6 +2669,122 @@ function chatSkillActivity(expanded=false){
  return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,active:'a'})}<div class="main">${topbar(title)}${body}</div></div>`;
 }
 
+// ---- Revision 31 (F13): tabular review ----
+Object.assign(I,{
+ play:'<polygon points="7 4 20 12 7 20 7 4"/>',
+ panelright:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+ sheetfile:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8M8 17h5"/>',
+ refresh:'<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>'
+});
+const TR_COLS=[
+ ['Liability cap','currency'],['Notice period','number'],['Termination for convenience','yes_no'],['Governing law','single_select'],['Payment terms','text'],
+ ['Indemnity scope','text'],['Insurance required','yes_no'],['Data protection','multi_select'],['IP ownership','single_select'],['Audit rights','yes_no'],
+ ['Renewal term','text'],['Price adjustment','text'],['Service credits','currency'],['Subcontracting','yes_no'],['Force majeure','text'],
+ ['Confidentiality term','text'],['Dispute forum','single_select'],['Assignment limits','text'],['Warranty period','number'],['Survival clauses','multi_select']
+];
+const TR_DOCS=Array.from({length:50},(_,i)=>`${i%5===0?'Vendor MSA':i%5===1?'Services agreement':i%5===2?'Supply contract':i%5===3?'Lease addendum':'Framework agreement'} ${String(i+1).padStart(2,'0')}.pdf`);
+const TR_VALUES=[
+ ['Cap: 12 months fees','30 days','Yes, 60 days','Indonesia','Net 30','Third-party claims','Yes','PDP + security','Customer','Yes','Annual auto-renew','CPI capped','5% monthly fee','Consent required','Included','5 years','BANI','Written consent','12 months','Liability + IP'],
+ ['Cap: 6 months fees','14 days','No','Singapore','Net 45','Direct loss only','Yes','PDP only','Provider','No','Fixed 2 years','Fixed price','None','Not allowed','Included','3 years','SIAC','Consent not unreasonably withheld','24 months','Confidentiality'],
+ ['Uncapped','7 days','Yes, 30 days','Indonesia','Net 14','Broad indemnity','Not found','PDP + audit','Customer','Yes','No renewal','Annual review','2% monthly fee','Affiliates only','Excluded','2 years','District court','Free assignment','6 months','Data protection'],
+ ['Cap: IDR 2.5B','60 days','No','Indonesia','Net 60','Negligence only','Yes','PDP + breach notice','Joint','Yes','Annual auto-renew','Volume rebate','None','Consent required','Included','5 years','BANI','Change of control carve-out','18 months','Liability + confidentiality']
+];
+const TR_STATUS_ICON={done:'checkc',pending:'clock',error:'alert',stale:'refresh'};
+function trCellFor(r,c,mode){
+ if(mode==='pre') return {st:'pending',text:'Pending',manual:false};
+ let st='done';
+ if(mode==='running'){
+  if((r+c)%31===0)st='running';
+  if((r+c)%41===0)st='error';
+  if(c===18&&r>10)st='pending';
+  if(r===1&&c===2)st='running';
+  if(r===2&&c===4)st='error';
+  if(r===3&&c===1)st='stale';
+  if(r===5&&c===5)st='pending';
+ }else if(mode==='stale'){
+  if(c===2)st='stale';
+  if((r+c)%43===0)st='error';
+ }else{
+  if((r+c)%47===0)st='error';
+  if(c===2&&r%7===0)st='stale';
+ }
+ const manual=(r===4&&c===1)||(r===18&&c===1);
+ if(manual)st='done';
+ const text=st==='pending'?'Pending':st==='running'?'Extracting…':st==='error'?'Extraction failed':st==='stale'?'Stale — re-run needed':TR_VALUES[(r+c)%TR_VALUES.length][c];
+ return {st,text,manual};
+}
+function trMatrix(mode='running'){
+ const template=`220px repeat(20,minmax(148px,148px))`;
+ const width=220+20*148;
+ const head=`<div class="tr-r tr-h" role="row" style="grid-template-columns:${template};width:${width}px"><div class="tr-c" role="columnheader"><span class="tr-colname">Document</span><span class="tr-coltype">50 indexed versions</span></div>${TR_COLS.map(([n,t])=>`<div class="tr-c" role="columnheader"><span class="tr-colname">${n}</span><span class="tr-coltype">${t}</span></div>`).join('')}</div>`;
+ const rows=TR_DOCS.map((doc,r)=>{
+  const cells=TR_COLS.map((col,c)=>{
+   const cell=trCellFor(r,c,mode);
+   const icon=cell.st==='running'?'<span class="spin" aria-hidden="true"></span>':cell.manual?sv('pen',11):sv(TR_STATUS_ICON[cell.st]||'checkc',11);
+   const cite=cell.st==='done'&&(r+c)%3!==0?`<span class="tr-citebit">${(r+c)%2+1}</span>`:'';
+   return `<div class="tr-c ${cell.st} ${cell.manual?'manual':''} ${r===4&&c===1?'sel':''}" role="gridcell" aria-label="${col[0]} in ${doc}: ${cell.st}${cell.manual?', manually edited':''}" title="${cell.st}${cell.manual?' · manually edited':''}"><span class="tr-cellstate" aria-hidden="true">${icon}</span><span class="tr-cellval">${cell.text}${cite}</span></div>`;
+  }).join('');
+  return `<div class="tr-r" role="row" style="grid-template-columns:${template};width:${width}px"><div class="tr-c" role="rowheader"><span class="tr-doc"><b>${doc}</b><small>version ${r%3+1} · indexed</small></span></div>${cells}</div>`;
+ }).join('');
+ return `<div class="tr-gridscroll"><div class="tr-matrix" role="grid" aria-label="Tabular review extraction grid: 50 documents by 20 columns">${head}${rows}<div class="tr-gridfoot" style="width:${width}px">${sv('table',12)}<span>50 rows × 20 columns · 1,000 cells · horizontal scroll keeps the document column pinned</span></div></div></div>`;
+}
+function trHead(mode){
+ const running=mode==='running',pre=mode==='pre';
+ const acts=pre
+  ?`${btn('users','Share')}${btn('download','Export XLSX')}<button class="btn primary">${sv('play',15)}Run review</button>`
+  :running
+   ?`${btn('users','Share')}${btn('download','Export XLSX')}${btn('panelright','Chat')}<button class="btn outline">${sv('stop',14)}Cancel run</button><button class="btn primary">${sv('refresh',14)}Re-run stale/failed</button>`
+   :`${btn('users','Share')}${btn('download','Export XLSX')}${btn('panelright','Chat')}<button class="btn primary">${sv('refresh',14)}Re-run stale/failed</button>`;
+ return `<div class="tr-head"><div class="tr-title"><h1>Vendor agreement risk matrix</h1><div class="tr-meta"><span class="badge">Matter review</span><span class="badge">50 documents</span><span class="badge">20 columns</span><span>Owner: Andi Wijaya</span></div></div><div class="tr-actions">${acts}</div></div>`;
+}
+function trStatus(mode){
+ if(mode==='pre')return `<div class="tr-runstate"><span class="tr-runicon">${sv('clock',14)}</span><span class="tr-runtext"><b>Ready to run.</b> 1,000 cells are pending. The estimate uses one combined structured-output call per document whenever the schema and context fit.</span><span class="tr-track"><span class="tr-fill" style="width:0%"></span></span></div>`;
+ if(mode==='running')return `<div class="tr-runstate" role="status"><span class="spin" aria-hidden="true"></span><span class="tr-runtext"><b>Run 3 in progress.</b> 612 of 1,000 cells complete · 18 errors isolated to their cells · 74 stale after one column edit · 2 manual edits protected.</span><span class="tr-track" aria-hidden="true"><span class="tr-fill" style="width:61%"></span></span><span>61%</span></div>`;
+ if(mode==='stale')return `<div class="tr-runstate"><span class="tr-runicon">${sv('refresh',14)}</span><span class="tr-runtext"><b>Re-run needed.</b> 164 cells are stale or failed after the notice-period question changed. Done cells are not repeated; 2 manual edits stay protected unless you choose otherwise.</span><span class="tr-track"><span class="tr-fill" style="width:82%"></span></span></div>`;
+ return `<div class="tr-runstate"><span class="tr-runicon">${sv('checkc',14)}</span><span class="tr-runtext"><b>Run 3 complete.</b> 976 cells done · 18 errors · 6 stale · 2 manual edits. Every extracted value carries verification status and citations where found.</span><span class="tr-track"><span class="tr-fill" style="width:98%"></span></span><span>98%</span></div>`;
+}
+function trCellDrawer(){
+ return `<aside class="tr-drawer" aria-label="Cell detail"><div class="tr-dhead"><div><h2>Notice period</h2><p>Services agreement 05.pdf · number column · verified citations</p></div><button class="ib" aria-label="Close cell detail">${sv('x')}</button></div><div class="tr-dbody"><div><span class="badge">Done</span> <span class="badge">2 verified citations</span> <span class="badge">Manually edited</span></div><div class="tr-value"><small>Cell value</small><b>30 days</b><p style="margin:5px 0 0;color:var(--mfg);font-size:12px">ISO-normalized from the termination notice clause.</p></div><div class="tr-note"><b>Reviewer note.</b> Confirm whether the renewal notice uses the same period before relying on this value in the comparison.</div><div><h3 style="margin:0 0 7px;font-size:13px">Reasoning</h3><p style="margin:0;color:var(--mfg);font-size:12.5px;line-height:1.5">The clause requires written notice thirty days before termination for convenience. No shorter contractual notice period was found elsewhere in this document.</p></div><div><h3 style="margin:0 0 7px;font-size:13px">Citations</h3><div style="display:flex;flex-direction:column;gap:8px"><div class="tr-citeitem"><div class="tr-citetop"><span class="cite">1</span><span>Services agreement 05.pdf · page 12, paragraph 3</span>${sv('right',13)}</div><div class="tr-citequote">Either party may terminate this agreement for convenience by giving no less than thirty (30) days prior written notice to the other party.</div><div class="tr-verdict">${sv('checkc',13)}Verified citation · exact anchor</div></div><div class="tr-citeitem"><div class="tr-citetop"><span class="cite">2</span><span>Services agreement 05.pdf · page 18, paragraph 1</span>${sv('right',13)}</div><div class="tr-citequote">Notice given under the termination clause is effective when received by the registered address of the counterparty.</div><div class="tr-verdict warn">${sv('alert',13)}Verified · low-confidence OCR on page scan</div></div></div></div><div class="tr-dactions"><button class="btn outline sm">${sv('filetext',14)}Open at citation</button><button class="btn outline sm">${sv('pen',14)}Edit manually</button><button class="btn outline sm">${sv('regen',14)}Retry cell</button></div></div></aside>`;
+}
+function trChatPanel(){
+ return `<aside class="tr-chat" aria-label="Review chat"><div class="tr-chathead"><div><h2>Review chat</h2><p>Grounded in extracted cells and source documents</p></div><button class="ib" aria-label="Close review chat">${sv('x')}</button></div><div class="tr-chatbody"><div class="tr-chatuser">Which contracts lack a liability cap or have notice periods under 30 days?</div><div class="tr-chatanswer"><div class="who"><img src="${MONO}" alt="" style="width:20px;height:20px"><span style="color:var(--mfg);font-size:12px">Thought for 11 seconds</span></div><p><b>6 of 50 contracts need attention.</b> Four lack an explicit liability cap, and two have notice periods shorter than 30 days. The overlap is highest in Services agreement 05 and Supply contract 18.</p><div class="tr-cellrefs"><span class="tr-cellref">${sv('table',12)}Liability cap · 4 matches</span><span class="tr-cellref">${sv('table',12)}Notice period · 2 matches</span></div><p>The source check agrees with the extracted cells: Services agreement 05 has a 30-day notice clause <button class="cite">1</button>, while Supply contract 18 uses seven days <button class="cite">2</button>. Verify the two low-confidence OCR citations before relying on them in advice.</p>${abar()}</div></div><div class="tr-chatcompose"><textarea aria-label="Ask about this review" placeholder="Ask a cross-document question about this review…">Group those six by dispute forum.</textarea><div class="row"><span>Uses this table plus cited documents</span><button class="send" style="width:30px;height:30px" aria-label="Send review question">${sv('arrowup',15)}</button></div></div></aside>`;
+}
+function tabularReviewsList(){
+ const rowsData=[
+  ['Vendor agreement risk matrix','PT Sinar Abadi — vendor diligence','Matter','50 × 20','Running','Today 10:42','Owner'],
+  ['PKWT clause comparison','Standalone · shared within the organization','Standalone · shared','32 × 12','Re-run needed','Yesterday','Editor'],
+  ['Lease termination matrix','Jakarta office lease','Matter','18 × 15','Complete','Monday','Viewer'],
+  ['Distributorship extraction','PT Nusa Retail — distribution review','Matter','44 × 18','Complete','Nov 28','Owner'],
+  ['Loan covenant comparison','Standalone','Standalone','12 × 9','Draft','Nov 21','Owner']
+ ];
+ const cols=[{label:'Review'},{label:'Scope',w:'220px'},{label:'Matrix',w:'88px',mut:true},{label:'Status',w:'126px'},{label:'Updated',w:'112px',mut:true,sort:'down'},{label:'Your role',w:'92px'},{label:'',w:'56px',cls:'w-menu'}];
+ const rows=rowsData.map(([n,sc,kind,m,st,u,role],i)=>({cells:[C.id(n,sc,{av:sv('table',14)}),kind,m,`<span class="badge ${st==='Re-run needed'?'warn':st==='Draft'?'off':''}">${st}</span>`,u,role,C.menu()],m:{lead:`<span class="dv-av">${sv('table',14)}</span>`,title:n,sub:sc,badge:`<span class="badge ${st==='Re-run needed'?'warn':st==='Draft'?'off':''}">${st}</span>`,meta:`${m} · updated ${u} · ${role}`}}));
+ const card=dvCard({tool:dvTool({search:'Search reviews',facets:[dvFacet('Scope'),dvFacet('Status')],right:`<button class="dv-tbtn">${sv('columns',15)}Columns</button>`}),table:dvTable({cols,rows}),foot:dvFoot({count:'5 reviews'})});
+ const page=dvPage('Tabular reviews','Compare indexed documents side by side across citation-backed extraction columns.',btn('plus','New review','primary'),dvTabs([['All',5],['Matter reviews',2],['Shared with me',1]],'All')+card);
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4]),library:'files',workflows:true,skills:true,tabular:true,active:null})}${pmain(page)}</div>`;
+}
+function tabularCostDialog(){
+ return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="trcost" style="width:min(560px,calc(100% - 32px))"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="trcost">Run tabular review?</h2><p>Lexon batches each document into one structured extraction call covering all 20 columns when the schema and context fit. Rows split only when the document or schema requires it.</p><div class="tr-estimate"><div class="tr-est"><small>Documents × columns</small><b>50 × 20</b></div><div class="tr-est"><small>Estimated calls</small><b>≈ 50</b></div><div class="tr-est"><small>Estimated cost</small><b>Rp 128k–190k</b></div></div><div class="tr-checkrow">${sv('wallet',16)}<span><b>Quota check passed.</b><br>This reservation would use about 6% of the organization monthly budget. Actual usage is settled from provider token metadata.</span></div><p style="margin-top:10px">Manual edits are never overwritten without explicit confirmation. You can cancel the run; unfinished cells settle cleanly.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">${sv('play',15)}Run review</button></div></div>`;
+}
+function tabularManualDialog(){
+ return `<div class="overlay"></div><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="trrerun" style="width:min(520px,calc(100% - 32px))"><h2 id="trrerun">Re-run stale and failed cells?</h2><p>164 cells are stale or failed after the notice-period question changed. Done cells are not repeated.</p><div class="tr-checkrow"><input type="checkbox" id="trkeep" checked aria-label="Keep manual edits"><label for="trkeep"><b>Keep 2 manual edits</b><br><span style="color:var(--mfg)">Manually edited cells are preserved. Turn this off only if you want the re-run to overwrite them.</span></label></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">${sv('refresh',15)}Re-run 164 cells</button></div></div>`;
+}
+function tabularShareDialog(){
+ const mem=[['RP','Rizky Pratama','rizky@kantorhukum.id','Editor'],['SW','Sari Wibowo','sari@kantorhukum.id','Viewer']];
+ return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="trshare" style="width:min(540px,calc(100% - 32px))"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="trshare">Share “Vendor agreement risk matrix”</h2><p>Sharing stays inside this organization. Viewers can inspect cells and citations and export XLSX; editors can configure columns and start runs. Cross-organization sharing is not available.</p><div class="irow" style="margin-top:10px"><input class="inp" placeholder="Add organization members by name or email" aria-label="Add organization members by name or email"><button class="btn outline sm" style="height:36px">Viewer${sv('down2',13)}</button><button class="btn primary sm" style="height:36px">${sv('userplus',14)}Share</button></div><div class="ssub">People</div>${mem.map(([i,n,e,r])=>`<div class="mrow"><span class="avatar">${i}</span><div class="two"><span class="a">${n}</span><span class="b">${e}</span></div><button class="btn outline sm">${r}${sv('down2',13)}</button><button class="ib" aria-label="Remove ${n}">${sv('x',14)}</button></div>`).join('')}<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn outline">Done</button></div></div>`;
+}
+function tabularExportCard(){
+ return `<div class="tr-exportcard" role="status"><span class="ic">${sv('sheetfile',18)}</span><div style="flex:1;min-width:0"><b>XLSX export ready</b><p>vendor-agreement-risk-matrix.xlsx · 1.2 MB · download link expires in 14 minutes. Export download is audited.</p><div style="display:flex;gap:7px"><button class="btn primary sm">${sv('download',14)}Download</button><button class="btn outline sm">Dismiss</button></div></div></div>`;
+}
+function tabularScreen(st){
+ const mode=st==='tabular-review-cost-estimate'?'pre':st==='tabular-review-grid-running'?'running':st==='tabular-review-manual-edit-confirm'?'stale':'done';
+ const side=st==='tabular-review-cell-drawer'?trCellDrawer():st==='tabular-review-chat-panel'?trChatPanel():'';
+ const exportCard=st==='tabular-review-export-ready'?tabularExportCard():'';
+ const page=`<div class="tr-page">${trHead(mode)}${trStatus(mode)}<div class="tr-layout">${trMatrix(mode)}${side}</div>${exportCard}</div>`;
+ const main=`<div class="main tr-main">${topbar('Vendor agreement risk matrix',{nopill:true})}<div class="view tr-view">${page}</div></div>`;
+ const extra=st==='tabular-review-cost-estimate'?tabularCostDialog():st==='tabular-review-manual-edit-confirm'?tabularManualDialog():st==='tabular-review-share-dialog'?tabularShareDialog():'';
+ return `<div class="app ${MOB?'mobile':''}">${sidebar('x',{org:KA,user:MU.andi,matters:mnav([0,1,2,3,4],0),library:'files',workflows:true,skills:true,tabular:true,active:null})}${main}${extra}</div>`;
+}
 const GROUPS=[
  ['Auth',['sign-in','sign-in-field-errors','sign-in-form-alert','sign-in-pending','sign-up','forgot-password','forgot-password-sent','reset-password','reset-password-invalid','verify-email','two-factor','accept-invitation','accept-invitation-declined','accept-invitation-unavailable','admin-setup','admin-setup-activate','admin-setup-unavailable','onboarding','onboarding-invitations','onboarding-team']],
  ['Status',['not-found','organizations-not-found','workspace-error','platform-no-access']],
@@ -2575,6 +2792,7 @@ const GROUPS=[
  ['Chat',['chat-new','chat-starter-pill','chat-deep-thinking','chat-thinking','chat-streaming-scroll','chat-reasoning-collapsed','chat-reasoning-open','chat-answer-actions','chat-copied','chat-copy-failed','chat-feedback','chat-edit','chat-branch','chat-stopped','chat-error','chat-reconnecting','chat-composer-running','chat-thread-loading','chat-floating-menu','chat-rename','chat-delete','chat-tool-activity','chat-tool-expanded','chat-tool-running','chat-tool-failed','chat-question','chat-question-multi','chat-question-text','chat-question-select','chat-question-answered','chat-question-dismissed','chat-approval','chat-approval-approved','chat-approval-rejected','chat-approval-expired','chat-citation-verified','chat-citation-unverified','chat-citation-ocr-warning','chat-citations-multiple','chat-search-activity','chat-search-activity-expanded','chat-search-activity-zero-coverage','chat-composer-document-selected','chat-memory-approval-add','chat-memory-approval-update','chat-slash-menu-open','chat-composer-workflow-chip','chat-workflow-applied','chat-quick-actions','quick-actions-manage','chat-subagents-running','chat-subagents-parallel','chat-subagents-completed','chat-subagents-expanded','chat-subagents-partial','chat-subagents-failed','chat-subagents-cancelled','chat-subagents-history','chat-web-search-running','chat-web-search-activity','chat-web-search-expanded','chat-web-search-error','chat-web-page-reading','chat-web-page-read','chat-quota-warning','chat-quota-blocked']],
  ['Chats',['chats-history','chats-search','chats-no-results','chats-empty','chats-loading','chats-load-failed','chats-waiting']],
  ['Library',['library-files','library-templates','library-firm-files','library-folder','library-folder-empty','library-folder-create','library-folder-rename','library-folder-delete','library-move-dialog','library-copy-matter','library-presets','library-search','library-upload-collision','library-bulk-selected','library-drag','library-depth-refused']],
+ ['Reviews',['tabular-reviews-list','tabular-review-cost-estimate','tabular-review-grid-running','tabular-review-cell-drawer','tabular-review-manual-edit-confirm','tabular-review-chat-panel','tabular-review-share-dialog','tabular-review-export-ready']],
  ['Workflows',['workflows-catalog-populated','workflows-catalog-empty','workflow-detail-readonly','workflow-detail-editor','workflow-new','workflow-share-dialog']],
  ['Skills',['skills-catalog-populated','skills-catalog-empty','skill-detail-readonly','skill-detail-editor','skill-new','skill-share-dialog','matter-pinned-skills','chat-skill-picker','chat-composer-skill-chips','chat-skill-activity','chat-skill-reference-expanded']],
  ['Matters',['matters-list','matters-empty','matter-new','matter-owner','matter-viewer','matter-instructions-edit','matter-members','matter-delete','matter-legal-hold','matter-legal-hold-override','matter-chat','matter-chat-readonly','settings-matters','settings-matters-restrict','chat-share','chat-shared-readonly','chats-shared','matter-personal','matter-documents-empty','matter-documents-ready','matter-documents-processing','matter-documents-viewer','document-upload-empty','document-upload-progress','document-upload-refusals','document-upload-duplicate','document-pdf-viewer','document-pdf-low-text','document-versions','document-docx-preview-unavailable','matter-documents-folders','matter-documents-ocr','document-pdf-ocr-running','document-pdf-ocr-low-confidence','document-image-viewer','document-docx-preview','document-preview-preparing','document-delete','document-legal-hold','document-legal-hold-blocked','document-not-found','document-viewer-citation-jump','matter-memory-populated','matter-memory-readonly','matter-memory-empty','matter-memory-disabled']],
@@ -2600,6 +2818,8 @@ function screen(st){
  if(st==='chat-composer-skill-chips') return chatSkillChips();
  if(st==='chat-skill-activity') return chatSkillActivity(false);
  if(st==='chat-skill-reference-expanded') return chatSkillActivity(true);
+ if(st==='tabular-reviews-list') return tabularReviewsList();
+ if(/^tabular-review-/.test(st)) return tabularScreen(st);
  if(st==='workflows-catalog-empty') return workflowsCatalogPage('empty');
  if(st==='workflows-catalog-populated') return workflowsCatalogPage('populated');
  if(st==='workflow-detail-readonly') return workflowDetailPage('readonly');

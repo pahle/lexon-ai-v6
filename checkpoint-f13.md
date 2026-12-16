@@ -2,7 +2,7 @@
 
 Date: 2026-12-16  
 Branch: `f13-tabular-review`  
-Current phase: STOP (a) candidate preparation; product implementation has not begun.
+Current phase: prototype r31 / STOP (b) candidate preparation; product implementation has not begun.
 
 ## Completed
 
@@ -11,6 +11,8 @@ Current phase: STOP (a) candidate preparation; product implementation has not be
 - Produced reproducible content-free Spike S4 evidence under `docs/references/F13-s4-spike/`.
 - Wrote STOP (a) design spec and TDD implementation plan.
 - Initialized `docs/references/F13-acceptance.md`.
+- STOP (a) exact head `e60f3b137401c48c13be5c177384f0bd91d85dea` is green and awaiting human adjudication in PR #359.
+- Added prototype revision 31: eight F13 tabular-review states across desktop/mobile × light/dark, registered as 32 planned visual views. Rendered all 32 variants without runtime errors; structural checks confirm 1,000 cells/50 data rows, internal horizontal scrolling, and no page/dialog overflow.
 
 ## Spike results
 
@@ -28,4 +30,4 @@ Current phase: STOP (a) candidate preparation; product implementation has not be
 
 ## Next action
 
-PR #359 is open. Full CI matrix was green at `2089db31e5b9b423f8d5e11ba818dd93bb9f67bb` after rerun of one unrelated flaky brand-visual shard; final docs-only head CI is being awaited after recording this evidence. Stop for reviewer adjudication after that exact-head run is green. Do not begin product implementation before STOP (a)/(b) approvals.
+Commit and push the r31 prototype packet, wait for exact-head CI, and post PR evidence. STOP (a) remains pending human adjudication at exact head `e60f3b137401c48c13be5c177384f0bd91d85dea`; its final evidence is in PR comment https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7764104867. STOP (b) is only ready for review after the r31 commit is green; it is not granted. Do not begin product implementation before STOP (a) approval, and do not implement frontend product UI before STOP (b) approval.

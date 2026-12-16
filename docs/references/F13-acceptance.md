@@ -4,13 +4,13 @@ This ledger records exact-head evidence for the STOP sequence. Do not claim a ga
 
 ## Gate record
 
-| Gate                                | Status         | Exact head       | Evidence                                                                                                                                                     | Adjudication    |
-| ----------------------------------- | -------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| STOP (a) — Spike S4 + spec/plan     | pending review | TBD after commit | `docs/references/F13-s4-spike/`; `docs/superpowers/specs/2026-12-16-f13-tabular-review-design.md`; `docs/superpowers/plans/2026-12-16-f13-tabular-review.md` | not yet granted |
-| STOP (b) — prototype r31            | not started    | —                | —                                                                                                                                                            | not yet granted |
-| STOP (c) — backend/contracts/evals  | not started    | —                | —                                                                                                                                                            | not yet granted |
-| STOP (d) — E2E/accessibility/visual | not started    | —                | —                                                                                                                                                            | not yet granted |
-| STOP (e) — baseline/final CI/merge  | not started    | —                | —                                                                                                                                                            | not yet granted |
+| Gate                                | Status                                  | Exact head                                 | Evidence                                                                                                                                                     | Adjudication    |
+| ----------------------------------- | --------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| STOP (a) — Spike S4 + spec/plan     | pending review                          | `e60f3b137401c48c13be5c177384f0bd91d85dea` | `docs/references/F13-s4-spike/`; `docs/superpowers/specs/2026-12-16-f13-tabular-review-design.md`; `docs/superpowers/plans/2026-12-16-f13-tabular-review.md` | not yet granted |
+| STOP (b) — prototype r31            | drawn; pending exact-head CI and review | TBD after r31 commit                       | prototype r31 in `docs/design/f4.1-prototype/`; 32 planned views in `docs/references/F4.1-visual/index.json`; render/structural validation completed locally | not yet granted |
+| STOP (c) — backend/contracts/evals  | not started                             | —                                          | —                                                                                                                                                            | not yet granted |
+| STOP (d) — E2E/accessibility/visual | not started                             | —                                          | —                                                                                                                                                            | not yet granted |
+| STOP (e) — baseline/final CI/merge  | not started                             | —                                          | —                                                                                                                                                            | not yet granted |
 
 ## STOP (a) evidence summary
 
@@ -43,3 +43,17 @@ Full CI matrix for commit `2089db31e5b9b423f8d5e11ba818dd93bb9f67bb` completed g
 | visual-assemble   | skipped (no visual baseline work) | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153251689057 |
 
 The initial compose shard 1 attempt failed in pre-existing `brand-visual-workflows` axe capture (`document-title` in `workflows-catalog-empty-mobile-dark`) while shards 2/3, unit-integration, OSV, and SBOM were green. The failed shard was rerun without code changes and passed; no F13 files are implicated by the failure.
+
+## STOP (b) r31 local prototype evidence before adjudication
+
+This is design-artifact evidence only; it is not gate approval.
+
+| Check                  | Result                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Eight r31 states drawn | pass: list, cost estimate, running grid, cell drawer, manual/stale confirmation, chat panel, share dialog, export ready |
+| Matrix realism         | pass: 50 data rows × 20 columns / 1,000 grid cells in each grid state                                                   |
+| Responsive coverage    | pass: all 32 desktop/mobile × light/dark variants rendered without runtime errors                                       |
+| Layout structure       | pass: internal horizontal grid overflow; no page-level horizontal overflow; dialogs fit mobile width                    |
+| Impeccable detector    | pass: zero diagnostics on changed files                                                                                 |
+
+No product capture PNGs were fabricated; all 32 product visual views remain `planned`.

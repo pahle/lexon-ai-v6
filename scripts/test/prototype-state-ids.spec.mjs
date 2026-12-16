@@ -45,7 +45,7 @@ function prototypeReadmeIds() {
   return section[1]
     .split('\n')
     .filter((line) =>
-      /^\| (Auth|Status|Shell|Chat|Chats|Matters|Settings|Platform|Indicator|Skills) /.test(
+      /^\| (Auth|Status|Shell|Chat|Chats|Matters|Settings|Platform|Indicator|Skills|Reviews) /.test(
         line,
       ),
     )
@@ -147,5 +147,40 @@ test('revision 28 draws the F21 skills states, all pending capture adjudication'
     expectedPending.filter((id) => !(approval.images ?? {})[id]),
     [],
     'every r28 state completes the lifecycle as a governed approved baseline',
+  );
+});
+
+test('revision 31 draws the F13 tabular review states as planned captures', () => {
+  const ids = [
+    'tabular-reviews-list',
+    'tabular-review-cost-estimate',
+    'tabular-review-grid-running',
+    'tabular-review-cell-drawer',
+    'tabular-review-manual-edit-confirm',
+    'tabular-review-chat-panel',
+    'tabular-review-share-dialog',
+    'tabular-review-export-ready',
+  ];
+  const source = new Set(prototypeSourceIds());
+  assert.deepEqual(
+    ids.filter((id) => !source.has(id)),
+    [],
+    'prototype revision 31 must draw every F13 tabular review state',
+  );
+  const index = JSON.parse(
+    readFileSync(
+      resolve(root, 'docs/references/F4.1-visual/index.json'),
+      'utf8',
+    ),
+  );
+  const expectedPlanned = ids.flatMap((id) =>
+    ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
+      (variant) => `${id}-${variant}`,
+    ),
+  );
+  assert.deepEqual(
+    expectedPlanned.filter((id) => !(index.planned ?? []).includes(id)),
+    [],
+    'every r31 state enters the visual index as planned before implementation',
   );
 });
