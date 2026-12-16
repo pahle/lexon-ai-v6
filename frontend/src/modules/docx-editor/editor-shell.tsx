@@ -256,6 +256,10 @@ export function DocxEditorShell({
         lockRef.current = null;
         return;
       }
+      if (lockRef.current?.current) {
+        setMode(next);
+        return;
+      }
       void (async () => {
         try {
           const controller = new EditorLockController(client);

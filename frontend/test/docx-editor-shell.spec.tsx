@@ -194,6 +194,46 @@ describe('DocxEditorShell', () => {
     );
   });
 
+  it('reuses the held lease when switching between editing and suggesting', async () => {
+    const api = client({
+      acquireLock: vi
+        .fn()
+        .mockResolvedValueOnce({
+          leaseToken: '55555555-5555-4555-8555-555555555555',
+          holderUserId: 'user',
+          acquiredAt: '',
+          heartbeatAt: '',
+          expiresAt: '',
+        })
+        .mockRejectedValueOnce(
+          Object.assign(new Error('already locked'), { status: 409 }),
+        ),
+    });
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const click = async (label: string) => {
+      const button = [...view.container.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent === label,
+      )!;
+      await act(async () => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+    };
+    await click('Editing');
+    await settleUntil(() => vendor.rootProps?.mode === 'edit');
+    await click('Suggesting');
+    await settleUntil(() => vendor.rootProps?.mode === 'suggesting');
+    expect(api.acquireLock).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('keeps edit controls disabled for viewers and another holder', async () => {
     const api = client({
       openEditor: vi.fn(async () =>
