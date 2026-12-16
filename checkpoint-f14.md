@@ -619,7 +619,6 @@ The refreshed direct document capture again completed all F14 captures and then 
 
 Acceptance matrix was updated locally with the corrected evidence. Next: commit/push this acceptance/checkpoint documentation if appropriate, monitor exact-head CI for `8c2ab33c`, triage failures without weakening semantics, then present the packet for owner adjudication. STOP (d) remains unapproved.
 
-
 ## 2026-12-16 deep-link browser proof / CI triage
 
 Deep-link gap fixed and browser-proven: chat `edit_document` cards now navigate to `/matters/:id/documents/:documentId?focusEdit=:editId`; the document route forwards `focusEditId`; the canonical shell waits for the durable edit row/review handler and activates the matching live EigenPal revision key. Real compose Linux Chromium proof passed 1/1 in 12.6s, including `focusEdit` URL and accessible `Revision target is in view.` confirmation. Commits: `c6e1baeb fix(f14): deep link chat edit cards to revisions`, `7f0ea99a test(f14): stream browser asset credential scans`.
@@ -629,7 +628,6 @@ Exact-head CI triage for superseded `75486264` produced two reproducible finding
 Library caveat: project-scope deep links are proven. Library edit cards still navigate to the library collection because the product has no library document editor route; do not claim library jump-to-canvas support.
 
 Next: push these commits, monitor the new exact-head CI, and post/update reviewer evidence. STOP (d) remains blocked on owner adjudication of visual/governance and the eval input-envelope defect.
-
 
 ## 2026-12-16 eval input-envelope root fix
 
