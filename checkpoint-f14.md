@@ -15,7 +15,9 @@ Completed and locally verified:
 - Frontend focused lane: 4 files / 37 tests PASS.
 - Backend/frontend typecheck PASS; focused eslint PASS; repository format check PASS.
 
-Do not claim completion yet: a real compose browser proof from a library-scope `edit_document` chat card into the canonical editor is still required. The exact-head CI failure for `b1d9914b` was only this checkpoint file failing Prettier; it is now formatted.
+Real compose proof is now green: `lexon-e2e-f14d25` ran `library edit_document card opens the canonical library editor at the focused revision` 1/1 PASS in 12.7s. The browser clicked the library chat card, reached `/library/personal/files/documents/<documentId>?focusEdit=<editId>`, opened the canonical editor, and observed `Revision target is in view.` The migration rewind chain defect found during self-review is also RED→GREEN: migration `0173` is now unwound before `0172`, and the historical `0058` rewind/replay proof passes 1/1.
+
+Do not claim STOP (d) completion yet: exact-head CI for the newest pushed head and owner visual/design adjudication remain outstanding. The exact-head CI failure for `b1d9914b` was only this checkpoint file failing Prettier; it is now formatted.
 
 Updated: 2026-12-15
 Branch/worktree: `f14-stop-c-backend` in `/private/tmp/lexon-f14`
