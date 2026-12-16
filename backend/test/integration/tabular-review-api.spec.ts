@@ -252,6 +252,7 @@ async function startSingleCellRun(
   return {
     reviewId,
     rowId: row.json.id as string,
+    documentVersionId: version.versionId,
     run: TabularRunSchema.parse(started.json),
   };
 }
@@ -1310,7 +1311,7 @@ test('structured extraction writes typed cells, citations, usage, and run comple
         citations: [
           expect.objectContaining({
             excerpt: 'thirty days written notice',
-            verificationState: 'pending',
+            verificationState: 'verified',
           }),
         ],
       }),
@@ -2136,6 +2137,163 @@ test('nonretryable provider auth failure settles safe cell errors without raw pr
       actual_input_tokens: 0,
       actual_cost_usd: '0',
     });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('extraction citations persist F8 verified unverified low-confidence and anchor-mismatch states', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Citation verification matrix',
+      documentChunks: [
+        'The agreement may be terminated with thirty days written notice.',
+        'low confidence evidence appears in the scan.',
+      ],
+    });
+    await world.pools.migrator.query(
+      `UPDATE app.document_chunks
+       SET anchor=$3::jsonb,page_no=2
+       WHERE org_id=$1 AND document_version_id=$2 AND chunk_index=0`,
+      [
+        scenario.team.id,
+        fixture.documentVersionId,
+        JSON.stringify({
+          pageStart: 2,
+          pageEnd: 2,
+          paragraphStart: 3,
+          paragraphEnd: 3,
+        }),
+      ],
+    );
+    await world.pools.migrator.query(
+      `UPDATE app.document_chunks
+       SET anchor=$3::jsonb,page_no=4,ocr_low_confidence=true
+       WHERE org_id=$1 AND document_version_id=$2 AND chunk_index=1`,
+      [
+        scenario.team.id,
+        fixture.documentVersionId,
+        JSON.stringify({
+          pageStart: 4,
+          pageEnd: 4,
+          paragraphStart: 1,
+          paragraphEnd: 1,
+        }),
+      ],
+    );
+    const caller = {
+      call: async () => ({
+        output: {
+          cell_000: {
+            value: 'With thirty days written notice',
+            citations: [
+              {
+                chunkIndex: 0,
+                page: 2,
+                paragraph: 3,
+                excerpt: 'thirty days written notice',
+              },
+              {
+                chunkIndex: 0,
+                page: 1,
+                paragraph: 3,
+                excerpt: 'agreement may be terminated',
+              },
+              {
+                chunkIndex: 0,
+                page: 2,
+                paragraph: 3,
+                excerpt: 'not present verbatim',
+              },
+              {
+                chunkIndex: 1,
+                page: 4,
+                paragraph: 1,
+                excerpt: 'low confidence evidence',
+              },
+            ],
+          },
+        },
+        usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
+        costUsd: '0.000123',
+      }),
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(detail.json.cells).toHaveLength(1);
+    expect(detail.json.cells[0].verificationState).toBe('unverified');
+    expect(detail.json.cells[0].citations).toEqual([
+      expect.objectContaining({
+        excerpt: 'thirty days written notice',
+        verificationState: 'verified',
+      }),
+      expect.objectContaining({
+        excerpt: 'agreement may be terminated',
+        verificationState: 'unverified',
+      }),
+      expect.objectContaining({
+        excerpt: 'not present verbatim',
+        verificationState: 'unverified',
+      }),
+      expect.objectContaining({
+        excerpt: 'low confidence evidence',
+        verificationState: 'low_confidence',
+      }),
+    ]);
   } finally {
     await database.close();
     await world.app.close();

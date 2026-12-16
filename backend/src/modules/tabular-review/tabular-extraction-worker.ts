@@ -91,6 +91,7 @@ export class TabularExtractionWorker {
           outcome: 'error' as const,
           value: null,
           citations: [],
+          verificationState: 'not_applicable' as const,
           errorCode: 'AI_PROVIDER_UNAVAILABLE',
           modelId: null,
           inputTokens: null,

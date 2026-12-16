@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
-import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  TenantDatabase,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
 import { DocumentRetrievalService } from '../documents/index.js';
+import { verifyCitationReference } from '../chat/index.js';
 import { mapProviderError } from '../../infrastructure/ai/index.js';
 import {
   estimateTabularRun,
@@ -107,18 +111,94 @@ function costShare(total: string | undefined, count: number): string | null {
   return value.toFixed(9).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-function citations(
+function anchorRange(
+  anchor: Record<string, unknown> | null,
+  start: string,
+  end: string,
+): { start: number; end: number } | null {
+  const low = anchor?.[start];
+  const high = anchor?.[end];
+  return typeof low === 'number' && typeof high === 'number'
+    ? { start: low, end: high }
+    : null;
+}
+
+function anchorConsistent(
+  citation: TabularExtractionCellOutput['citations'][number],
+  anchor: Record<string, unknown> | null,
+): boolean {
+  if (citation.page !== null) {
+    const pages = anchorRange(anchor, 'pageStart', 'pageEnd');
+    if (!pages || citation.page < pages.start || citation.page > pages.end)
+      return false;
+  }
+  if (citation.paragraph !== null) {
+    const paragraphs = anchorRange(anchor, 'paragraphStart', 'paragraphEnd');
+    if (
+      !paragraphs ||
+      citation.paragraph < paragraphs.start ||
+      citation.paragraph > paragraphs.end
+    )
+      return false;
+  }
+  return true;
+}
+
+/** Verifies every model-supplied citation through the shared F8 server-side
+ * verifier inside the tenant transaction. Missing chunk references, failed
+ * quote matches, and page/paragraph claims the chunk anchor cannot corroborate
+ * all fail closed as unverified; low-confidence OCR evidence is never reported
+ * as fully verified. */
+async function verifiedCitations(
+  tx: TenantSession,
   cell: TabularExtractionCellOutput,
   documentVersionId: string,
-): TabularCell['citations'] {
-  return cell.citations.map((citation) => ({
-    id: randomUUID(),
-    documentVersionId,
-    page: citation.page,
-    paragraph: citation.paragraph,
-    excerpt: citation.excerpt,
-    verificationState: 'pending' as const,
-  }));
+): Promise<{
+  citations: TabularCell['citations'];
+  verificationState: TabularCell['verificationState'];
+}> {
+  // Verification reads run sequentially: one tenant transaction uses one pg
+  // client, and overlapping queries on it are deprecated/unsafe.
+  const citations: TabularCell['citations'] = [];
+  for (const citation of cell.citations) {
+    const verification =
+      citation.chunkIndex === null
+        ? null
+        : await verifyCitationReference(tx, {
+            documentVersionId,
+            chunkIndex: citation.chunkIndex,
+            quote: citation.excerpt,
+            position: 0,
+          });
+    const matched =
+      verification !== null &&
+      verification.status === 'verified' &&
+      anchorConsistent(citation, verification.anchor);
+    const verificationState: TabularCell['verificationState'] = !matched
+      ? 'unverified'
+      : verification.ocrLowConfidence
+        ? 'low_confidence'
+        : 'verified';
+    citations.push({
+      id: randomUUID(),
+      documentVersionId,
+      page: citation.page,
+      paragraph: citation.paragraph,
+      excerpt: citation.excerpt,
+      verificationState,
+    });
+  }
+  if (citations.length === 0)
+    return { citations, verificationState: 'not_applicable' };
+  if (citations.some((citation) => citation.verificationState === 'unverified'))
+    return { citations, verificationState: 'unverified' };
+  if (
+    citations.some(
+      (citation) => citation.verificationState === 'low_confidence',
+    )
+  )
+    return { citations, verificationState: 'low_confidence' };
+  return { citations, verificationState: 'verified' };
 }
 
 /** Executes the row-local extraction groups planned by the estimator. Model
@@ -338,48 +418,60 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     };
     await this.database.withTenant(
       { orgId: input.orgId, userId: input.userId },
-      (tx) =>
-        this.repository.completeExtractionGroup(tx, {
+      async (tx) => {
+        const cells = [];
+        for (const [index, columnId] of columnIds.entries()) {
+          const parsedCell =
+            outcome.kind === 'partial' ? outcome.cells[columnId] : undefined;
+          const cellDone = parsedCell?.outcome === 'done';
+          const value: TabularTypedValue | null = cellDone
+            ? parsedCell.value
+            : null;
+          const citationResult =
+            outcome.kind === 'partial' && cellDone
+              ? await verifiedCitations(
+                  tx,
+                  parsedCell,
+                  outcome.documentVersionId,
+                )
+              : {
+                  citations: [] as TabularCell['citations'],
+                  verificationState: 'not_applicable' as const,
+                };
+          cells.push({
+            columnId,
+            outcome: (cellDone ? 'done' : 'error') as 'done' | 'error',
+            value,
+            citations: citationResult.citations,
+            verificationState: citationResult.verificationState,
+            errorCode:
+              outcome.kind === 'error'
+                ? outcome.errorCode
+                : cellDone
+                  ? null
+                  : 'AI_INTERNAL',
+            modelId,
+            inputTokens: result
+              ? integers(usage.inputTokens, count, index)
+              : null,
+            outputTokens: result
+              ? integers(usage.outputTokens, count, index)
+              : null,
+            cachedInputTokens: result
+              ? integers(usage.cachedInputTokens, count, index)
+              : null,
+            costUsd: costShare(result?.costUsd, count),
+          });
+        }
+        return this.repository.completeExtractionGroup(tx, {
           reviewId: input.reviewId,
           runId: input.runId,
           rowId: input.rowId,
           generation: input.generation,
           usage,
-          cells: columnIds.map((columnId, index) => {
-            const parsedCell =
-              outcome.kind === 'partial' ? outcome.cells[columnId] : undefined;
-            const cellDone = parsedCell?.outcome === 'done';
-            const value: TabularTypedValue | null = cellDone
-              ? parsedCell.value
-              : null;
-            return {
-              columnId,
-              outcome: cellDone ? 'done' : 'error',
-              value,
-              citations:
-                outcome.kind === 'partial' && cellDone
-                  ? citations(parsedCell, outcome.documentVersionId)
-                  : [],
-              errorCode:
-                outcome.kind === 'error'
-                  ? outcome.errorCode
-                  : cellDone
-                    ? null
-                    : 'AI_INTERNAL',
-              modelId,
-              inputTokens: result
-                ? integers(usage.inputTokens, count, index)
-                : null,
-              outputTokens: result
-                ? integers(usage.outputTokens, count, index)
-                : null,
-              cachedInputTokens: result
-                ? integers(usage.cachedInputTokens, count, index)
-                : null,
-              costUsd: costShare(result?.costUsd, count),
-            };
-          }),
-        }),
+          cells,
+        });
+      },
     );
   }
 }

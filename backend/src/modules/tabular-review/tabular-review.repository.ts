@@ -829,6 +829,7 @@ export class TabularReviewRepository {
         outcome: 'done' | 'error';
         value: TabularTypedValue | null;
         citations: TabularCell['citations'];
+        verificationState: TabularCell['verificationState'];
         errorCode: string | null;
         modelId: string | null;
         inputTokens: number | null;
@@ -861,7 +862,7 @@ export class TabularReviewRepository {
       const updated = await client.query(
         `UPDATE app.tabular_cells
          SET status=$5,value_json=$6::jsonb,citations_json=$7::jsonb,
-           verification_state=CASE WHEN $5='done' AND jsonb_array_length($7::jsonb)>0 THEN 'pending' ELSE 'not_applicable' END,
+           verification_state=$15,
            model_id=$8,input_tokens=$9,output_tokens=$10,cached_input_tokens=$11,
            cost_usd=$12,error_code=$13,version=version+1,updated_at=clock_timestamp()
          WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4
@@ -881,6 +882,7 @@ export class TabularReviewRepository {
           cell.costUsd,
           cell.errorCode,
           input.runId,
+          cell.verificationState,
         ],
       );
       transitionedCells += updated.rowCount ?? 0;

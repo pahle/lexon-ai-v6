@@ -18,6 +18,8 @@ export { assembleModelInput, fitModelContext } from './model-input.js';
 export { ApprovalService } from './approval.service.js';
 export { CancelService } from './cancel.service.js';
 export { cancelRunWithin } from './run-cancellation.js';
+export { verifyCitationReference } from './citation-persistence.js';
+
 export { StepCoordinator } from './step-coordinator.js';
 export type { RunTerminalHook } from './step-coordinator.js';
 export { RunContinuationService } from './run-continuation.service.js';
