@@ -1,0 +1,366 @@
+{
+  "threshold": 1.5,
+  "over": 0,
+  "results": [
+    {
+      "id": "document-docx-editor-readonly",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-readonly",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-readonly-d.png"
+    },
+    {
+      "id": "document-docx-editor-readonly",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-readonly",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-readonly-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-readonly",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-readonly",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-readonly-m.png"
+    },
+    {
+      "id": "document-docx-editor-readonly",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-readonly",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-readonly-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-editing",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-editing",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-editing-d.png"
+    },
+    {
+      "id": "document-docx-editor-editing",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-editing",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-editing-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-editing",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-editing",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-editing-m.png"
+    },
+    {
+      "id": "document-docx-editor-editing",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-editing",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-editing-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-suggesting",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-suggesting",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-suggesting-d.png"
+    },
+    {
+      "id": "document-docx-editor-suggesting",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-suggesting",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-suggesting-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-suggesting",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-suggesting",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-suggesting-m.png"
+    },
+    {
+      "id": "document-docx-editor-suggesting",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-suggesting",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-suggesting-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-locked-by-other",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-locked-by-other",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-locked-by-other-d.png"
+    },
+    {
+      "id": "document-docx-editor-locked-by-other",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-locked-by-other",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-locked-by-other-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-locked-by-other",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-locked-by-other",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-locked-by-other-m.png"
+    },
+    {
+      "id": "document-docx-editor-locked-by-other",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-locked-by-other",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-locked-by-other-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-conflict",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-conflict",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-conflict-d.png"
+    },
+    {
+      "id": "document-docx-editor-conflict",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-conflict",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-conflict-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-conflict",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-conflict",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-conflict-m.png"
+    },
+    {
+      "id": "document-docx-editor-conflict",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-conflict",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-conflict-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-comments",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-comments",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-comments-d.png"
+    },
+    {
+      "id": "document-docx-editor-comments",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-comments",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-comments-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-comments",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-comments",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-comments-m.png"
+    },
+    {
+      "id": "document-docx-editor-comments",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-comments",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-comments-m-dark.png"
+    },
+    {
+      "id": "document-docx-editor-ai-edits",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-docx-editor-ai-edits",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-ai-edits-d.png"
+    },
+    {
+      "id": "document-docx-editor-ai-edits",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-docx-editor-ai-edits",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-ai-edits-d-dark.png"
+    },
+    {
+      "id": "document-docx-editor-ai-edits",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-docx-editor-ai-edits",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-ai-edits-m.png"
+    },
+    {
+      "id": "document-docx-editor-ai-edits",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-docx-editor-ai-edits",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-docx-editor-ai-edits-m-dark.png"
+    },
+    {
+      "id": "document-versions-manage",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "document-versions-manage",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-versions-manage-d.png"
+    },
+    {
+      "id": "document-versions-manage",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "document-versions-manage",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-versions-manage-d-dark.png"
+    },
+    {
+      "id": "document-versions-manage",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "document-versions-manage",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-versions-manage-m.png"
+    },
+    {
+      "id": "document-versions-manage",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "document-versions-manage",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "document-versions-manage-m-dark.png"
+    },
+    {
+      "id": "chat-document-edit-approval",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "chat-document-edit-approval",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-approval-d.png"
+    },
+    {
+      "id": "chat-document-edit-approval",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "chat-document-edit-approval",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-approval-d-dark.png"
+    },
+    {
+      "id": "chat-document-edit-approval",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "chat-document-edit-approval",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-approval-m.png"
+    },
+    {
+      "id": "chat-document-edit-approval",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "chat-document-edit-approval",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-approval-m-dark.png"
+    },
+    {
+      "id": "chat-document-edit-card",
+      "variant": "d",
+      "key": "desktop-light",
+      "prototypeState": "chat-document-edit-card",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-card-d.png"
+    },
+    {
+      "id": "chat-document-edit-card",
+      "variant": "d-dark",
+      "key": "desktop-dark",
+      "prototypeState": "chat-document-edit-card",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-card-d-dark.png"
+    },
+    {
+      "id": "chat-document-edit-card",
+      "variant": "m",
+      "key": "mobile-light",
+      "prototypeState": "chat-document-edit-card",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-card-m.png"
+    },
+    {
+      "id": "chat-document-edit-card",
+      "variant": "m-dark",
+      "key": "mobile-dark",
+      "prototypeState": "chat-document-edit-card",
+      "percent": 0,
+      "status": "PASS",
+      "sheet": "chat-document-edit-card-m-dark.png"
+    }
+  ]
+}

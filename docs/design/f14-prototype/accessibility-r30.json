@@ -1,0 +1,2727 @@
+{
+  "criterion": "WCAG 2.2 AA",
+  "contrast": {
+    "pass": true,
+    "minimumRatio": 4.5,
+    "samples": [
+      {
+        "selector": ".edseg button",
+        "text": "Viewing",
+        "ratio": 5.19,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Editing",
+        "ratio": 17.8,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Suggesting",
+        "ratio": 5.19,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "All markup",
+        "ratio": 17.8,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Export",
+        "ratio": 17.8,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Versions",
+        "ratio": 17.8,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Save version",
+        "ratio": 6.65,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edsave",
+        "text": "Draft autosaved 09:41",
+        "ratio": 5.7,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edlock",
+        "text": "You hold the lock",
+        "ratio": 5.52,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edpage",
+        "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di bawah ini s",
+        "ratio": 15.92,
+        "state": "document-docx-editor-editing",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Viewing",
+        "ratio": 5.19,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Editing",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Suggesting",
+        "ratio": 5.19,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "All markup",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Export",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Versions",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Save version",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject all",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Accept all",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject edit",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Accept edit",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edsave",
+        "text": "Draft autosaved 09:41",
+        "ratio": 5.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edlock",
+        "text": "You hold the lock",
+        "ratio": 5.52,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edcard h3",
+        "text": "Tighten seller warranty",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edcard h3",
+        "text": "Payment schedule cross-reference",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edreason",
+        "text": "Aligns the warranty wording with the approved term sheet.",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edreason",
+        "text": "Accepted as one atomic revision batch. Duplicate decisions are idempoten",
+        "ratio": 17.8,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edmeta",
+        "text": "Pending Lexon AI · run 7f42…91",
+        "ratio": 5.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edmeta",
+        "text": "Accepted Andi Wijaya · 09:31",
+        "ratio": 5.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edjump",
+        "text": "Jump to revision",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".edpage",
+        "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di bawah ini s",
+        "ratio": 15.92,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Rename",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Restore",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Rename",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Delete",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Restore",
+        "ratio": 5.7,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".edbanner",
+        "text": "Preview never moves the current version. Restoring writes a new immutabl",
+        "ratio": 16.08,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".dv-chead",
+        "text": "Versions 5 Immutable saves, AI proposals, restores, and conflict branche",
+        "ratio": 17.8,
+        "state": "document-versions-manage",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject Esc",
+        "ratio": 5.7,
+        "state": "chat-document-edit-approval",
+        "theme": "light"
+      },
+      {
+        "selector": ".btn",
+        "text": "Approve edit Ctrl ↵",
+        "ratio": 6.65,
+        "state": "chat-document-edit-approval",
+        "theme": "light"
+      },
+      {
+        "selector": ".dock",
+        "text": "Lexon wants to edit Perjanjian Jual Beli Tanah.docx Document Perjanjian ",
+        "ratio": 17.8,
+        "state": "chat-document-edit-approval",
+        "theme": "light"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Viewing",
+        "ratio": 6.21,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Editing",
+        "ratio": 16.7,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Suggesting",
+        "ratio": 6.21,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "All markup",
+        "ratio": 16.7,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Export",
+        "ratio": 16.7,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Versions",
+        "ratio": 16.7,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Save version",
+        "ratio": 6.65,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edsave",
+        "text": "Draft autosaved 09:41",
+        "ratio": 7.31,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edlock",
+        "text": "You hold the lock",
+        "ratio": 5.01,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edpage",
+        "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di bawah ini s",
+        "ratio": 15.92,
+        "state": "document-docx-editor-editing",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Viewing",
+        "ratio": 6.21,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Editing",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edseg button",
+        "text": "Suggesting",
+        "ratio": 6.21,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "All markup",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Export",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Versions",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Save version",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject all",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Accept all",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject edit",
+        "ratio": 16.7,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Accept edit",
+        "ratio": 6.65,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edsave",
+        "text": "Draft autosaved 09:41",
+        "ratio": 7.31,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edlock",
+        "text": "You hold the lock",
+        "ratio": 5.01,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edcard h3",
+        "text": "Tighten seller warranty",
+        "ratio": 15.68,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edcard h3",
+        "text": "Payment schedule cross-reference",
+        "ratio": 15.68,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edreason",
+        "text": "Aligns the warranty wording with the approved term sheet.",
+        "ratio": 15.68,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edreason",
+        "text": "Accepted as one atomic revision batch. Duplicate decisions are idempoten",
+        "ratio": 15.68,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edmeta",
+        "text": "Pending Lexon AI · run 7f42…91",
+        "ratio": 6.86,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edmeta",
+        "text": "Accepted Andi Wijaya · 09:31",
+        "ratio": 6.86,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edjump",
+        "text": "Jump to revision",
+        "ratio": 5.72,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edpage",
+        "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di bawah ini s",
+        "ratio": 15.92,
+        "state": "document-docx-editor-ai-edits",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Rename",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Restore",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Rename",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Delete",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Preview",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Restore",
+        "ratio": 7.31,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".edbanner",
+        "text": "Preview never moves the current version. Restoring writes a new immutabl",
+        "ratio": 15.19,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".dv-chead",
+        "text": "Versions 5 Immutable saves, AI proposals, restores, and conflict branche",
+        "ratio": 16.7,
+        "state": "document-versions-manage",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Reject Esc",
+        "ratio": 7.31,
+        "state": "chat-document-edit-approval",
+        "theme": "dark"
+      },
+      {
+        "selector": ".btn",
+        "text": "Approve edit Ctrl ↵",
+        "ratio": 6.65,
+        "state": "chat-document-edit-approval",
+        "theme": "dark"
+      },
+      {
+        "selector": ".dock",
+        "text": "Lexon wants to edit Perjanjian Jual Beli Tanah.docx Document Perjanjian ",
+        "ratio": 16.7,
+        "state": "chat-document-edit-approval",
+        "theme": "dark"
+      }
+    ],
+    "failures": []
+  },
+  "focusOrder": {
+    "pass": true,
+    "runs": [
+      {
+        "state": "document-docx-editor-ai-edits",
+        "viewport": "desktop",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "KA Kantor Hukum Adil 6 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Matters",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Merger PT Nusantara Logistik",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Sengketa merek “Kopi Senja”",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "PHK karyawan PT Maju Jaya",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence Bank Rakyat Mandiri",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All matters",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Syarat sah perjanjian (Pasal 1320)",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Wanprestasi remedies and damages",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Data transfer under UU PDP Article 56",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "View all chats",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "AW Andi Wijaya Associate",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 207.5,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 76,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 76,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 89.5,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "div",
+            "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di baw",
+            "visible": true,
+            "ringed": true,
+            "width": 832,
+            "height": 781
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          }
+        ]
+      },
+      {
+        "state": "chat-document-edit-approval",
+        "viewport": "desktop",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "HN Hukum Nusantara 3 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Redline perjanjian jual beli tanah",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Wanprestasi remedies and damages",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Data transfer under UU PDP Article 56",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "View all chats",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "AW Ayu Wardani Senior Associate",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject Esc",
+            "visible": true,
+            "ringed": true,
+            "width": 99.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit Ctrl ↵",
+            "visible": true,
+            "ringed": true,
+            "width": 152.3,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 800,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "HN Hukum Nusantara 3 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Redline perjanjian jual beli tanah",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "state": "document-docx-editor-ai-edits",
+        "viewport": "desktop",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "KA Kantor Hukum Adil 6 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Matters",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Merger PT Nusantara Logistik",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Sengketa merek “Kopi Senja”",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "PHK karyawan PT Maju Jaya",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence Bank Rakyat Mandiri",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All matters",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Syarat sah perjanjian (Pasal 1320)",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Wanprestasi remedies and damages",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Data transfer under UU PDP Article 56",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "View all chats",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "AW Andi Wijaya Associate",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 207.5,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 76,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 76,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 89.5,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "div",
+            "text": "PERJANJIAN JUAL BELI TANAH Para pihak yang bertandatangan di baw",
+            "visible": true,
+            "ringed": true,
+            "width": 832,
+            "height": 781
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          }
+        ]
+      },
+      {
+        "state": "chat-document-edit-approval",
+        "viewport": "desktop",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "HN Hukum Nusantara 3 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Redline perjanjian jual beli tanah",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Wanprestasi remedies and damages",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Data transfer under UU PDP Article 56",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "View all chats",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "AW Ayu Wardani Senior Associate",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject Esc",
+            "visible": true,
+            "ringed": true,
+            "width": 99.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit Ctrl ↵",
+            "visible": true,
+            "ringed": true,
+            "width": 152.3,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 800,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "HN Hukum Nusantara 3 members",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 48
+          },
+          {
+            "tag": "button",
+            "text": "Assistant",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "New chat Ctrl Alt N",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chats",
+            "visible": true,
+            "ringed": true,
+            "width": 214,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Redline perjanjian jual beli tanah",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Due diligence checklist for PT acquisition",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "PKWT vs PKWTT after the Job Creation Law",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Force majeure clause, supply agreement",
+            "visible": true,
+            "ringed": true,
+            "width": 240,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "state": "document-docx-editor-ai-edits",
+        "viewport": "mobile",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 16,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 130,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept all",
+            "visible": true,
+            "ringed": true,
+            "width": 81.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Jump to revision",
+            "visible": true,
+            "ringed": true,
+            "width": 119.8,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Reject edit",
+            "visible": true,
+            "ringed": true,
+            "width": 87.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept edit",
+            "visible": true,
+            "ringed": true,
+            "width": 91,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 16,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 130,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept all",
+            "visible": true,
+            "ringed": true,
+            "width": 81.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Jump to revision",
+            "visible": true,
+            "ringed": true,
+            "width": 119.8,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Reject edit",
+            "visible": true,
+            "ringed": true,
+            "width": 87.5,
+            "height": 30
+          }
+        ]
+      },
+      {
+        "state": "chat-document-edit-approval",
+        "viewport": "mobile",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 330,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 330,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          }
+        ]
+      },
+      {
+        "state": "document-docx-editor-ai-edits",
+        "viewport": "mobile",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 16,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 130,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept all",
+            "visible": true,
+            "ringed": true,
+            "width": 81.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Jump to revision",
+            "visible": true,
+            "ringed": true,
+            "width": 119.8,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Reject edit",
+            "visible": true,
+            "ringed": true,
+            "width": 87.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept edit",
+            "visible": true,
+            "ringed": true,
+            "width": 91,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 16,
+            "height": 28
+          },
+          {
+            "tag": "a",
+            "text": "PT Sinar Abadi — wanprestasi",
+            "visible": true,
+            "ringed": true,
+            "width": 130,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Download document",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Row actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Viewing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Editing",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Suggesting",
+            "visible": true,
+            "ringed": true,
+            "width": 121.3,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "All markup",
+            "visible": true,
+            "ringed": true,
+            "width": 107.5,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Export",
+            "visible": true,
+            "ringed": true,
+            "width": 81.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Versions",
+            "visible": true,
+            "ringed": true,
+            "width": 95.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Save version",
+            "visible": true,
+            "ringed": true,
+            "width": 99.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Reject all",
+            "visible": true,
+            "ringed": true,
+            "width": 78.1,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Accept all",
+            "visible": true,
+            "ringed": true,
+            "width": 81.6,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Jump to revision",
+            "visible": true,
+            "ringed": true,
+            "width": 119.8,
+            "height": 24
+          },
+          {
+            "tag": "button",
+            "text": "Reject edit",
+            "visible": true,
+            "ringed": true,
+            "width": 87.5,
+            "height": 30
+          }
+        ]
+      },
+      {
+        "state": "chat-document-edit-approval",
+        "viewport": "mobile",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 330,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "visible": true,
+            "ringed": true,
+            "width": 330,
+            "height": 56
+          },
+          {
+            "tag": "button",
+            "text": "Deep thinking",
+            "visible": true,
+            "ringed": true,
+            "width": 129.9,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Send message",
+            "visible": true,
+            "ringed": true,
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "text": "Toggle sidebar",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "New chat",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Chat actions",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Copy",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Edit message",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Thought for 5 seconds",
+            "visible": true,
+            "ringed": true,
+            "width": 168.2,
+            "height": 24.5
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 60.7,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Approve edit",
+            "visible": true,
+            "ringed": true,
+            "width": 99.4,
+            "height": 30
+          }
+        ]
+      }
+    ]
+  },
+  "targetSize": {
+    "pass": true,
+    "minimumCssPixels": 24,
+    "runs": [
+      {
+        "viewport": "desktop",
+        "theme": "light",
+        "pass": true,
+        "failures": [],
+        "measured": 12
+      },
+      {
+        "viewport": "desktop",
+        "theme": "dark",
+        "pass": true,
+        "failures": [],
+        "measured": 12
+      },
+      {
+        "viewport": "mobile",
+        "theme": "light",
+        "pass": true,
+        "failures": [],
+        "measured": 12
+      },
+      {
+        "viewport": "mobile",
+        "theme": "dark",
+        "pass": true,
+        "failures": [],
+        "measured": 12
+      }
+    ]
+  },
+  "nonColorStatus": {
+    "pass": true,
+    "evidence": [
+      "lock state includes the visible text Locked by Rina Kusuma plus a lock icon",
+      "conflict state includes the visible text Version conflict plus explicit Reload latest and Create branch actions",
+      "AI edit cards include visible Pending or Accepted text in addition to color",
+      "save state is exposed in text through a role=status aria-live=polite element"
+    ]
+  },
+  "reducedMotion": {
+    "pass": true,
+    "normal": "edblink",
+    "reduced": "none"
+  }
+}
