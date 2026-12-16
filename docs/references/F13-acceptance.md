@@ -25,3 +25,21 @@ This ledger records exact-head evidence for the STOP sequence. Do not claim a ga
 ## Known limitation requiring adjudication
 
 The spike environment had no live provider credential. Cost accuracy was proven through a deterministic AI SDK `LanguageModelV4` emulator at the provider boundary, not through real provider-settled `usage_events`. The implementation plan makes live-provider calibration a blocking STOP (c) task. Reviewers must decide whether this limitation is acceptable for STOP (a).
+
+## Exact-head CI evidence before adjudication
+
+Full CI matrix for commit `2089db31e5b9b423f8d5e11ba818dd93bb9f67bb` completed green on 2026-12-16 after rerun of one flaky brand-visual axe shard. Final workflow run conclusion: success.
+
+| Check             | Result                            | Evidence                                                                       |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------------ |
+| changes           | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153241735163 |
+| unit-integration  | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153241681197 |
+| compose-e2e (1/3) | success on rerun                  | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153241678119 |
+| compose-e2e (2/3) | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153241679961 |
+| compose-e2e (3/3) | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153241763110 |
+| merge-e2e         | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153251687028 |
+| osv-scanner       | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203592/job/153226814116 |
+| sbom              | success                           | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203592/job/153226814512 |
+| visual-assemble   | skipped (no visual baseline work) | https://github.com/pahle/lexon-ai-v6/actions/runs/49740203591/job/153251689057 |
+
+The initial compose shard 1 attempt failed in pre-existing `brand-visual-workflows` axe capture (`document-title` in `workflows-catalog-empty-mobile-dark`) while shards 2/3, unit-integration, OSV, and SBOM were green. The failed shard was rerun without code changes and passed; no F13 files are implicated by the failure.

@@ -28,4 +28,4 @@ Current phase: STOP (a) candidate preparation; product implementation has not be
 
 ## Next action
 
-Validate formatting and repository checks, commit/push this STOP (a) packet, open/update the PR, wait for exact-head CI, then stop for reviewer adjudication. Do not begin product implementation before STOP (a)/(b) approvals.
+PR #359 is open. Full CI matrix was green at `2089db31e5b9b423f8d5e11ba818dd93bb9f67bb` after rerun of one unrelated flaky brand-visual shard; final docs-only head CI is being awaited after recording this evidence. Stop for reviewer adjudication after that exact-head run is green. Do not begin product implementation before STOP (a)/(b) approvals.
