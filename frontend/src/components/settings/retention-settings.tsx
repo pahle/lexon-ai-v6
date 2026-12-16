@@ -52,7 +52,7 @@ const date = (value: string) =>
   }).format(new Date(value));
 const shortId = (value: string) => `${value.slice(0, 4)}…${value.slice(-2)}`;
 const resourceDescription = (item: {
-  resourceType: 'chat' | 'document' | 'ai_run_artifacts';
+  resourceType: 'chat' | 'document' | 'tabular_review' | 'ai_run_artifacts';
   resourceId: string;
   documentVersionCount: number | null;
 }) => {
@@ -60,6 +60,7 @@ const resourceDescription = (item: {
   if (item.resourceType === 'document')
     return `Document ${id}${item.documentVersionCount === null ? '' : ` · ${item.documentVersionCount} ${item.documentVersionCount === 1 ? 'version' : 'versions'}`}`;
   if (item.resourceType === 'chat') return `Chat ${id}`;
+  if (item.resourceType === 'tabular_review') return `Tabular review ${id}`;
   return `AI run artifacts ${id}`;
 };
 
