@@ -17,7 +17,11 @@ import {
 describe('composeChatInstructionsText', () => {
   it('composes the web-capable variant byte-identical to the frozen v7 text', () => {
     expect(
-      composeChatInstructionsText({ webResearch: true, skills: true }),
+      composeChatInstructionsText({
+        webResearch: true,
+        skills: true,
+        editorWrite: true,
+      }),
     ).toBe(CHAT_INSTRUCTIONS.text);
   });
 
@@ -83,6 +87,7 @@ describe('composeInstructionsForCapabilities', () => {
       'chat.ask',
       'webresearch.read',
       'skills.read',
+      'editor.write',
     ]);
     expect(composed?.text).toBe(CHAT_INSTRUCTIONS.text);
     expect(composed?.version).toBe('chat.instructions.v7');
@@ -108,5 +113,31 @@ describe('composeInstructionsForCapabilities', () => {
 
   it('passes through an absent instructions object', () => {
     expect(composeInstructionsForCapabilities(undefined, [])).toBeUndefined();
+  });
+});
+
+describe('F14 editor instruction envelope', () => {
+  it('keeps the inactive variant byte-identical when editor.write is absent', () => {
+    expect(composeChatInstructionsText({ webResearch: false })).toBe(
+      composeChatInstructionsText({ webResearch: false, editorWrite: false }),
+    );
+  });
+
+  it('adds a bounded editor section only when editor.write is effective', () => {
+    const inactive = composeChatInstructionsText({
+      webResearch: false,
+      editorWrite: false,
+    });
+    const active = composeChatInstructionsText({
+      webResearch: false,
+      editorWrite: true,
+    });
+    expect(active).toContain('Document editing');
+    expect(active).toContain('edit_document');
+    expect(active).toContain('Never silently overwrite');
+    expect(inactive).not.toContain('edit_document');
+    expect(
+      Buffer.byteLength(active) - Buffer.byteLength(inactive),
+    ).toBeLessThan(2_048);
   });
 });

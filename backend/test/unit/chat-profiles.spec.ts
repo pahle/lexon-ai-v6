@@ -42,6 +42,7 @@ describe('production chat profiles', () => {
       'workflows.read',
       'webresearch.read',
       'skills.read',
+      'editor.write',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and
@@ -79,6 +80,37 @@ describe('production chat profiles', () => {
     expect(input.schemas ?? {}).toEqual({});
     for (const toolId of ['ask_user', 'deadline_calculator', 'rename_chat'])
       expect(input.schemas ?? {}).not.toHaveProperty(toolId);
+  });
+
+  it('keeps the pre-F14 tool-schema envelope byte-stable when editor.write is inactive', () => {
+    const registry = createProductionRunRegistry();
+    const inactiveCapabilities = CHAT_PROFILES.chat.capabilities.filter(
+      (capability) => capability !== 'editor.write',
+    );
+    const inactive = permittedToolSchemas(registry, inactiveCapabilities);
+    expect(Object.keys(inactive)).toEqual([
+      'ask_user',
+      'deadline_calculator',
+      'search_documents',
+      'read_chunk',
+      'rename_chat',
+      'propose_memory',
+      'list_workflows',
+      'read_workflow',
+      'web_search',
+      'read_webpage',
+      'load_skill',
+      'read_skill_reference',
+    ]);
+    expect(JSON.stringify(inactive)).not.toContain('edit_document');
+    const active = permittedToolSchemas(
+      registry,
+      CHAT_PROFILES.chat.capabilities,
+    );
+    expect(Object.keys(active)).toContain('edit_document');
+    expect(Buffer.byteLength(JSON.stringify(active))).toBeGreaterThan(
+      Buffer.byteLength(JSON.stringify(inactive)),
+    );
   });
 
   it('assembles the selected effort and versioned trusted instructions', () => {

@@ -297,15 +297,15 @@ test('account deletion physically deletes personal export ciphertext and rows be
     await pools.migrator.query(
       `INSERT INTO app.personal_export_jobs
         (id,user_id,storage_org_id,status,object_key,file_count,byte_count,completed_at,expires_at)
-       VALUES($1,$2,$3,'completed',$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
+       VALUES($1,$2,$3,'completed',$4,1,10,now(),now()+interval '15 minutes')`,
       [personalExportId, userId, personalOrg, personalKey],
     );
     await pools.migrator.query(
       `INSERT INTO app.audit_export_jobs
         (export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot,object_key,row_count,byte_count,completed_at,expires_at)
        VALUES
-        ($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes'),
-        ($5,'organization',$3,$2,$3,'completed','{}'::jsonb,$6,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
+        ($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,now(),now()+interval '15 minutes'),
+        ($5,'organization',$3,$2,$3,'completed','{}'::jsonb,$6,1,10,now(),now()+interval '15 minutes')`,
       [
         auditExportId,
         userId,
@@ -418,7 +418,7 @@ test('account deletion waits for active personal exports before deleting their c
     await pools.migrator.query(
       `UPDATE app.personal_export_jobs
        SET status='completed',object_key=$2,file_count=1,byte_count=10,
-         completed_at=clock_timestamp(),expires_at=clock_timestamp()+interval '15 minutes'
+         completed_at=now(),expires_at=now()+interval '15 minutes'
        WHERE id=$1`,
       [exportId, objectKey],
     );

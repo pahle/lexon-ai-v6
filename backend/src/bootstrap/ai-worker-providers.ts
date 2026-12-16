@@ -35,7 +35,10 @@ import {
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
-import { chatRunServiceProvider } from '../modules/chat/chat-runtime.providers.js';
+import {
+  chatRunServiceProvider,
+  editorPortProvider,
+} from '../modules/chat/chat-runtime.providers.js';
 import {
   createWebresearchAvailability,
   FeatureSettingsRepository,
@@ -78,6 +81,7 @@ export function aiWorkerProviders(
       useFactory: (sweep: RetentionSweepService, logger: PinoLogger) =>
         new RetentionSweepWorker(sweep, logger),
     },
+    editorPortProvider(config),
     chatRunServiceProvider(config),
     {
       provide: ChatTitleService,

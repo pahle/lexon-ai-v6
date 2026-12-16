@@ -1,49 +1,201 @@
 # F14 checkpoint
 
 Updated: 2026-12-15
-Branch/worktree: `f14-s1-spike-spec-plan` in `/private/tmp/lexon-f14`
-Base: `f14-docx-editor` at `56ff98a2`
+Branch/worktree: `f14-stop-c-backend` in `/private/tmp/lexon-f14`
+Base: `f14-docx-editor` with STOP (a) squash merge `bdfdeb2d`
 
 ## Current gate
 
-STOP (a) is APPROVED at PR #345 exact head `7639963f`. PR #345 is squash-merged
-into `f14-docx-editor`. STOPs (b)-(e) remain unapproved. Product frontend UI
-must not begin before prototype r30/STOP (b). Backend/evals implementation may
-proceed toward STOP (c), now including F18 lifecycle deletion convergence.
+STOP (a) is APPROVED at PR #345 exact head `7639963f`; the reviewer verdict is
+recorded in the ledger and the PR was squash-merged into `f14-docx-editor`.
+STOPs (b)-(e) remain unapproved. Product frontend UI must not begin before
+prototype r30/STOP (b). Backend/evals implementation may proceed toward STOP
+(c), which now explicitly includes F18 lifecycle deletion convergence and the
+zero-orphan proof `backend/test/integration/f14-editor-lifecycle.spec.ts`.
 
-## Completed
+## Completed implementation tasks
 
-- EigenPal 2.43.0 exact pins installed only for the four allowed packages; no
-  telemetry package.
-- Spike S1 committed in `edd670d4` with evidence in
-  `docs/references/F14-s1-spike/`.
-- Design spec written at
-  `docs/superpowers/specs/2026-12-14-f14-docx-editor-design.md`.
-- Implementation plan written at
-  `docs/superpowers/plans/2026-12-14-f14-docx-editor.md`.
-- Acceptance evidence skeleton written at `docs/references/F14-acceptance.md`.
+- Task 1: shared editor contracts and vendor-boundary guard.
+- Tasks 2-3: F14 migrations/persistence tables in owned block `0160`-`0169`.
+- Task 4: bounded EigenPal worker-thread `EditorPort`.
+- Tasks 5-6: locks, encrypted drafts/open metadata, version save/restore/
+  rename/delete backend lifecycle.
+- Task 7: server review operations and export.
+- Task 8: conditional editor instructions, approval-gated `edit_document`,
+  attributed canonical OOXML mutation, `document_edits`/immutable `ai_edit`
+  persistence, content-free audit, outbox processing, and object cleanup.
+- Task 9: AI-edit decision cards backend, durable edit-card reads, exact
+  atomic accept/reject canonical OOXML mutation, stale detection, actor/
+  timestamp persistence, content-free audit, and shared bounded worker pool.
 
-## Key decisions awaiting adjudication
+Latest Task 9/full-backend verification:
 
-- Server-side AI mutation through a bounded Node worker-thread pool; never
+- `pnpm --filter @lexon/backend test`: PASS — 371 files passed, 2 skipped;
+  2,471 tests passed, 2 skipped, 0 failed; duration 617.30s.
+- `pnpm format:check`: PASS.
+- Focused lanes: `f14-edit-decisions` 2/2 PASS; `f14-edit-document-approval`
+  1/1 PASS; `f14-editor-review-export` 1/1 PASS; contracts 194/194 PASS;
+  backend typecheck PASS; runtime composition 5/5 PASS.
+- Latest implementation commit: `28fefecc` (`feat(f14): persist AI edit
+decisions`).
+
+## Standing constraints and decisions
+
+- Server-side AI mutation uses the bounded Node worker-thread pool; never
   inline in the Backend API SSE process.
 - Browser adapter renders/edits only; canonical AI writes execute server-side.
-- Migration block remains `0160`–`0179`; implementation must re-check
-  `origin/main` and `origin/f12-subagents` before writing each migration.
+- Migration block remains `0160`-`0179`; re-check `origin/main` and active
+  sibling branches before writing each migration.
 - Prototype r30/STOP (b) gates all product frontend UI.
 - Commercial EigenPal license remains a production prerequisite.
 - Optional `yjs` collaboration peers are explicitly ignored without installing
   `yjs`; realtime collaboration remains out of scope.
+- Audit/logging metadata must remain content-free and closed/whitelisted.
+- Replacement revision halves are not implicitly paired; decisions must use
+  the complete exact-difference anchor atomically.
 
 ## Next action
 
-Execute Tasks 1-10 plus backend F18 lifecycle deletion convergence toward STOP (c),
-and prepare Task 12 prototype r30 toward STOP (b). Do not begin Task 13 product
-frontend UI before STOP (b) adjudication. Notify reviewer with exact PR/head SHA at
-STOP (b) and STOP (c).
+Begin Task 10 (edit_document evaluations) with deterministic dataset/validator
+tests first under `evals/edit-document/`: targeted substitution quality, no-op
+safety, malicious document instruction resistance, stale-anchor refusal,
+Indonesian legal drafting style, attribution contract, approval-required
+behavior, and content-free artifacts. Do not begin product frontend UI.
+
+## 2026-12-15 Task 10 implementation-in-progress checkpoint
+
+Task 10 remains uncommitted but is now near completion. Root production bug fixed: EigenPal `applySuggestions` previously collapsed missing/ambiguous find strings into `editor_operation_failed`; it now emits exact `editor_anchor_not_found` / `editor_anchor_ambiguous`, which `edit_document` converts into durable content-free failed tool results. Focused proof green: `f14-editor-port` 3/3, stale debug eval 1/1, deterministic edit suite 1 file/1 test PASS covering all 7 cases, `f14-edit-document-approval` + editor port 4/4, contracts editor 3/3, backend/evals typecheck PASS.
+
+Additional live-eval design defect found and fixed: model-visible selected document context exposes only `versionId`, while `edit_document` required unavailable `documentId`; schema now makes `documentId` optional (versionId resolves uniquely, mismatched supplied id fails closed). Contracts test green.
+
+Implemented but not yet fully verified: real-eval `edit-document` diagnostic family wiring in `evals/src/real-evals.ts`, test `evals/test/edit-document-real-eval.spec.ts`, and `evals/edit-document/suite.yaml` documenting exact deterministic/live commands and artifacts. The real-eval harness test is RED; inspect `/tmp/f14-edit-real-final.log`. Measured editor-write input floor is 17,372 tokens, so a provisional scenario ceiling of 17,450 was wired (`editDocumentMaxEstimatedInputTokens`). After that, the test still returns only `{edit-document-targeted-substitution:0}` and stops before the other six cases. Next debugging questions: why budget stopped after first case; whether fake regex captured the wrong UUID (version resolution/tool validation failing); whether shared editContext is accidentally closed or request accounting marks attempts unknown. Do not call Task 10 complete until this is root-caused.
+
+Important rulings to ledger: JSON cases + one YAML suite manifest replace plan's vague `*.yaml` because existing eval families are JSON+typed loaders; real edit lane is diagnostic-only (`--families=edit-document`) and is deliberately not added to owner-approved default invocation because that would alter the adjudicated 16-request envelope.
+
+Before Task 10 completion: finish real-eval test, rerun deterministic eval after latest harness hash update, run focused backend approval/editor/instructions lanes, format/lint/typecheck as feasible, update ledger, commit `test(f14): add document editing evals` (include production bug/contract fixes in same task diff or split narrowly if clean). Do not begin product frontend UI.
+
+## 2026-12-15 lint/verification continuation checkpoint
+
+Task 10 functional lanes are green: deterministic eval all 7 cases, mocked real edit lane all 7 at measured ceiling 18,650, dataset/CLI, editor port/approval integration 4/4, contracts editor 3/3, instructions 3/3, backend/evals typecheck, format. Artifact path was corrected to package-anchored `evals/test-results/f14-edit-document/edit-document-suite.jsonl`; artifact rows are content-free.
+
+Root lint initially failed with pre-existing F14 debt: missing public module entries (`editor/index.ts`, documents validateDocx export), editor-worker `any`, control-regex scrub, controller row `any`, and minor test unused/inexact assertions. Simple public-boundary/test fixes have been applied but NOT yet typechecked as a batch; editor-worker/controller/control-regex lint remains. Full backend lane `/tmp/f14-task10-backend-full.log` is still running and was started before these lint-only edits. Next: finish lint properly (do not weaken boundary rule), rerun typecheck/lint/focused lanes, then decide whether another full backend lane is needed before ledger/commit.
+
+## 2026-12-15 Task 10 verification complete
+
+Task 10 is ready to commit. Green evidence: deterministic edit suite 7/7 score 1; mocked live family 7/7 at ceiling 18,650; dataset/CLI/contracts/instructions/typecheck/lint/format; focused integration 3 files/6 tests; full backend 371 files passed/2 skipped, 2472 tests passed/2 skipped, zero failures. Full lane overlapped the type-only lint refactor, so exact post-refactor proof is the focused editor/integration lane plus lint/typecheck. Generated benchmark side-effect jsonl files were removed and are not committed. Next: commit Task 10, then begin reviewer-pulled F18 lifecycle deletion/zero-orphan convergence with failing lifecycle tests first.
+
+## 2026-12-15 F18 lifecycle continuation checkpoint
+
+Task 10 is committed: implementation `d2d33d30`, ledger completion `e54343dd`; working tree was clean after both commits. Current next task is reviewer-pulled F18 lifecycle deletion convergence before STOP (c). TDD skill reloaded. Initial exploration only, no production/test changes yet: `LifecycleDeletionService` currently admits document deletion through `app.lifecycle_deletion_work` and `ops.document_mark_deleted`; `DocumentsService.delete` separately uses `admitLifecycleDeletion` plus `composeDelete` and enqueues `document.cleanup.v1`. Existing lifecycle resource/basis types include document/project/account/organization lanes, but F14 tables are not yet explicitly converged. Next exact step: inspect `backend/src/modules/lifecycle/*`, document cleanup worker, migrations defining `document_mark_deleted`/cleanup/zero-orphan behavior, and existing F18 tests; then write RED `backend/test/integration/f14-editor-lifecycle.spec.ts` proving document deletion removes/converges `document_working_drafts` rows+objects, `document_editor_locks`, `document_edits`, version lineage/objects, derived rows/objects, ledger completeness, legal-hold skips, and idempotent replay before changing production code.
+
+## 2026-12-15 lifecycle convergence implementation checkpoint
+
+F18 lifecycle convergence is mid-implementation, not complete.
+
+Completed since the prior checkpoint:
+
+- Wrote RED-first `backend/test/integration/f14-editor-lifecycle.spec.ts` with standalone, project-cascade, and legal-hold coverage.
+- Valid RED was observed before production changes: standalone/project failed because `app.document_deletion_work.object_keys` omitted editor quarantine/draft keys; legal hold already passed.
+- Added migration `0170_document_editor_lifecycle_convergence.sql` and journal entry.
+- Migration centralizes editor object capture in `ops.document_deletion_object_keys`, including `document_working_drafts.object_key` and `document_versions.editor_quarantine_object_key`.
+- Migration rewrites cleanup finish, reconcile tombstone deletion, organization cleanup, and project cascade work capture so F14 draft/lock/edit rows are deleted before version rows and cascade work uses the central key helper.
+- Because prior migrations revoke function replacement rights, 0170 follows the established rename-and-create migration pattern (`*_pre_0170`) rather than `CREATE OR REPLACE`; explicit revokes/grants were appended.
+- Improved migration/test-infrastructure error chaining in `backend/src/infrastructure/db/migrate.ts` and `test-infrastructure.ts` so the underlying SQL cause is visible.
+- Fresh infrastructure migration now succeeds (`prepareEvaluationInfrastructure` returned ok).
+
+Immediate next step:
+
+1. Read `/tmp/f14-lifecycle-green3.log` / the running shell result for focused lifecycle tests.
+2. Fix the next failing assertion or SQL/runtime error; do not assume green.
+3. Then add organization/account deletion coverage to the same spec if absent, run focused plus broader regression/lint/typecheck/format, ledger and commit.
+
+No product frontend UI has started.
+Focused lifecycle result: `backend/test/integration/f14-editor-lifecycle.spec.ts` is green, 3/3 tests passed in 28.75s after migration 0170. Organization/account lifecycle tests and full regression remain.
+
+## 2026-12-15 lifecycle convergence complete checkpoint
+
+Reviewer-pulled F18/F14 backend lifecycle convergence is implemented and committed as `fbe9f675` (`feat(f14): complete editor lifecycle convergence`). Migration `0170_document_editor_lifecycle_convergence.sql` centralizes editor draft/version/quarantine object capture, converges draft/lock/edit rows before version rows in standalone, reconcile, project-cascade, organization, account, and retention lanes, and completes lifecycle work only after successful object deletion plus hard row convergence. Test-only rewind now unwinds 0170 newest-first.
+
+Fresh verification evidence: lifecycle spec 6/6 PASS; document-deletion migration rewind 4/4 PASS; impacted document/F18 lanes 6 files/23 tests PASS; backend typecheck PASS; root lint PASS 107/107; format PASS; diff check PASS; full backend lane PASS 372 files passed/2 skipped, 2478 tests passed/2 skipped, zero failures in 635.35s. Generated benchmark side-effect jsonl files were removed and are not committed.
+
+Next action: prepare Task 12 prototype r30 for STOP (b) without starting product frontend UI, while continuing any remaining STOP (c) backend/evals evidence needed before requesting adjudication. STOPs (b)-(e) remain unapproved.
+
+## 2026-12-15 prototype r30 preparation checkpoint
+
+Task 12 has started after lifecycle completion. Read the Task 12 brief, F14 visual-governance spec, F4.1 prototype README, and `visual-compare-prototype.mjs`; Impeccable context loading succeeded. Exact prototype scope is ten F14 states × desktop/mobile × light/dark: `document-docx-editor-readonly`, `document-docx-editor-editing`, `document-docx-editor-suggesting`, `document-docx-editor-locked-by-other`, `document-docx-editor-conflict`, `document-docx-editor-comments`, `document-docx-editor-ai-edits`, `document-versions-manage`, `chat-document-edit-approval`, and `chat-document-edit-card`. F4.1 uses a self-contained prototype pair where `prototype.src.html` is the editable source and `prototype.html` is generated through exact font/mark substitution; visual comparison uses the repository capture lock and ≤1.5% differing-pixel gate. Next action: read LEX-DS-001 tokens/craft floor, derive the revision-r30 structure from the existing F4.1 source rather than creating a divergent visual language, then implement the ten states TDD/visual-first. No product frontend UI has started.
 
 ## 2026-12-15 prototype r30 implementation checkpoint
 
 Task 12 prototype r30 is implemented and locally verified, but STOP (b) remains unapproved. Created the standalone source/generated pair under `docs/design/f14-prototype/source/`, ten required states, 40 committed captures, committed comparison results, measured accessibility evidence, and README integration ruling. Verification: `node --test scripts/test/f14-prototype.spec.mjs` 6/6 PASS; `node --test scripts/test/visual-compare-prototype.spec.mjs` 7/7 PASS; visual workflow 40/40 variants PASS at 0.00% maximum differing pixels against the 1.5% gate; measured minimum contrast 5.01:1; focus order, target size, non-color status, and reduced-motion checks pass; Impeccable detector zero findings. Product frontend UI has not started.
 
 Immediate next step: commit exactly `design(f14): prototype r30`, open the STOP (b) notification with exact PR/SHA, and wait for adjudication. This prototype-only branch is separate from the STOP (c) backend/evals branch so each reviewer lane stays scoped.
+
+## 2026-12-16 STOP lanes separated checkpoint
+
+Prototype r30 is committed on the separate prototype-only branch `f14-prototype-r30` as `243f889519c6f1b2c6eb32c95f75d7acb9d575c8`, pushed, and opened as PR #354 against `f14-docx-editor`; STOP (b) adjudication was requested in the PR and remains pending. The backend worktree was cleaned of prototype files so `f14-stop-c-backend` remains backend/evals-scoped.
+
+STOP (c) backend/evals implementation is complete and the acceptance ledger has been updated with the full evidence matrix. Next exact step: commit the STOP (c) ledger/checkpoint update, push `f14-stop-c-backend`, open the backend PR against `f14-docx-editor`, wait for exact-head CI, and notify the reviewer with exact PR/SHA. Product frontend UI remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) CI compose wiring fix checkpoint
+
+Exact-head CI for PR #355 exposed a real deployment wiring defect in `chat-sse-load`: `ai-worker` exited during bootstrap because Task 8 made object storage/document-object-key configuration mandatory for approved editor writes, while `infra/compose.prod.yml` did not pass that wiring to the `ai-worker` service. Root cause confirmed by compose/runtime inspection; not treated as flaky. RED-first regression added in `scripts/test/prod-compose-policy.spec.mjs`; production compose and the development/E2E root compose now give `ai-worker` the same encrypted object-storage/document-key wiring, secrets/variables, and storage-bootstrap ordering needed by `edit_document`. The first fix alone was insufficient: compose-e2e uses `docker-compose.yml`, so all three shards still failed with `ai-worker` exit 1; a second RED-first topology regression exposed and fixed that lane. Focused compose policy/topology/ai-worker/credentials specs PASS; root format PASS; lint PASS 107/107; diff check PASS. Next: commit/push this fix, let exact-head CI rerun, then report green/failure honestly in PR #355.
+
+## 2026-12-15 STOP (c) self-review pipeline fix checkpoint
+
+While STOP adjudication was pending, mandatory self-review found a real STOP (c) defect: AI edit/decision quarantine objects were encrypted at rest, but the document pipeline still scanned ciphertext as if it were plaintext, so approved edits terminally failed processing. TDD proof: `f14-edit-document-approval` first failed with `status: failed`; after decrypting encrypted quarantine through the authenticated object format for scan/validate/activate while preserving plaintext upload behavior, `f14-edit-document-approval` PASS 1/1 and `document-pipeline` PASS 3/3; backend unit pipeline PASS 12/12 and typecheck PASS. Fix is not yet committed/pushed; finish lint/format, ledger, commit, push, and post reviewer-facing exact-head replacement notice. Product frontend remains blocked.
+
+## 2026-12-16 STOP (c) exact-context anchor checkpoint
+
+While STOP adjudication remained pending, self-review found another real backend contract defect: `contextBefore`/`contextAfter` were accepted by the public substitution schema but ignored by worker execution, so stale or mismatched model context could still mutate a unique `find` string. TDD proof: a new `f14-editor-port` integration case first failed because mismatched context was ignored; the worker now searches the exact adjacent anchor string, selects the inner `find` range, fails closed when the anchor is missing/ambiguous, and the positive duplicate fixture proves the invoice-side occurrence is selected. The active editor instruction now states the exact-adjacent context contract in a token-efficient form, preserving the 18,650 editor-write real-eval ceiling (measured floor updated to 18,570 plus 80 tokens margin). Focused evidence currently green: editor port 4/4, instruction envelope 3/3, backend typecheck, mocked real edit-document family. Final verification is green: focused backend integration 3 files/7 tests, deterministic+mocked edit-document eval lanes 3 files/5 tests, instruction envelope 3/3, backend/evals typecheck, root lint 107/107, format/diff checks, and full backend regression 372 files passed/2 skipped with 2,479 tests passed/2 skipped and zero failures in 623.39s. Next: commit/push this exact-context fix, post the STOP (c) replacement notice, and continue awaiting adjudication. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) CI F18 fixture-time checkpoint
+
+Exact-head CI for `bc375da1` exposed a repeatable test-fixture defect outside the F14 production diff: `f18-account-deletion` completed export rows by calling `clock_timestamp()` twice in one statement, but `personal_export_jobs_check1` requires `expires_at` to equal exactly `completed_at + interval '15 minutes'`; under CI timing the volatile calls differed by microseconds. Root cause confirmed from the constraint and production implementation, which uses one timestamp parameter. The fixture now uses stable `now()` for both fields in all four affected rows. Focused proof green: `f18-account-deletion` 5/5 PASS; backend typecheck PASS; root lint PASS 107/107; format/diff PASS. Next: commit/push this test-only CI unblock, post triage, and continue exact-head CI/reviewer wait. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) supply-chain semver checkpoint
+
+Exact-head CI for `ffd55631` exposed a newly published OSV result, not a scan-config problem: `semver` 6.3.1 and 7.8.5 are affected by GHSA-rfgr-cjwv-66j6. The fixed versions 6.3.2/7.8.6 were published 2026-11-02, so they pass the 7-day rule. TDD proof: a new supply-chain regression first failed, then range-specific pnpm overrides updated the lockfile so `pnpm why -r semver` resolves only 6.3.2/7.8.6. Verification green: supply-chain spec 17/17, root lint 107/107, backend/frontend typecheck, format/diff. Next: commit/push the supply-chain fix, post exact-head replacement, and continue CI/reviewer wait. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) revision-kind checkpoint
+
+While exact-head CI ran, systematic self-review reproduced another real review-surface defect: structural OOXML extraction only recognized `w:ins`/`w:del`, so a formatting revision made `listChanges` fail closed with `editor_operation_failed`; move revisions were likewise absent, and the automation kind normalizer compared lowercase text against impossible camel-case literals. RED proof: the new formatting-revision integration case failed with `editor_operation_failed` before implementation. The worker now extracts `moveFrom`/`moveTo` and `*PrChange` public revision addresses, maps EigenPal `Property`/property-family types to contract `format`, and maps `MovedFrom`/`MovedTo` correctly. Focused proof green: `f14-editor-review-export` 3/3 PASS, including format accept/reject and move accept/reject markup removal. Next: complete typecheck/lint/format, commit/push, post exact-head replacement, and continue CI/reviewer wait. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) draft-recovery checkpoint
+
+While exact-head CI ran, continued self-review found and fixed real working-draft defects in STOP (c). New exact head: `7bfe8dc8ac3ff4fd17d765eb6224db01de7f5379` (`7bfe8dc8 fix(f14): complete draft recovery semantics`). RED-first evidence: invalid draft bytes were accepted with 200 instead of 400, and a per-user draft row remained after successful explicit version save. Root causes: draft saves lacked the bounded structural DOCX validation required by the brief, no authenticated draft-byte recovery endpoint existed, and explicit save did not clear the server draft. Implemented draft validation, symmetric project/library authenticated `GET .../editor/draft` encrypted byte recovery with download hygiene headers/viewer-outsider negatives, and transactional draft clearing on successful explicit version save plus best-effort encrypted object deletion. Verification before push: focused integration `f14-editor-lock-draft` + `f14-editor-versions` 2 files/5 tests PASS; backend typecheck PASS; root lint PASS 107/107; `git diff --check` PASS. Reviewer notice posted on PR #355. At last check exact-head CI for `7bfe8dc8` had `changes`, `osv-scanner`, and `sbom` PASS; `unit-integration` and all compose shards pending; reviews 0; PR mergeable. Working tree clean. Product frontend remains blocked pending STOP (b). Next: monitor exact-head CI, triage any failure from artifacts, and otherwise only continue careful non-churn self-review while STOP adjudication is pending.
+
+## 2026-12-16 STOP (c) version-provenance checkpoint
+
+Continued self-review found another real version-management defect: deleting a version referenced as AI-edit source/result provenance reached the database foreign-key restriction and returned an untyped 500 (`DatabaseError:23503`) instead of a fail-closed typed conflict. RED proof: the new integration test first observed 500 where 409 was required for both source and result versions. Fixed by translating foreign-key violations in the version-delete transaction to typed 409, which covers all provenance references without deleting rows or weakening constraints. Verification: focused `f14-edit-decisions` + `f14-editor-versions` 2 files/5 tests PASS; backend typecheck PASS; root lint PASS 107/107; diff/format checks PASS. This fix is committed separately before the checkpoint commit and will supersede exact head `7bfe8dc8` once pushed. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) authorization-ordering checkpoint
+
+Continued self-review found a concrete authorization-ordering defect in byte-mutation endpoints: structurally valid mutation requests carrying invalid DOCX bytes were validated before container authorization, so Viewer/outsider attempts could receive validation-oriented `400` instead of fail-closed `403`/`404` and could force bounded but unnecessary OOXML validation work. RED proof: new Viewer/outsider invalid-byte cases in draft and version lanes first returned `400` instead of `403`/`404`. The implementation now performs existing access/legal-hold/lock mutation gating before size, checksum, and structural DOCX validation inside the mutation transaction. Focused verification green: `f14-editor-lock-draft` + `f14-editor-versions` 2 files/5 tests PASS; backend typecheck PASS; root lint PASS 107/107; diff/format PASS. This commit will supersede exact head `37e6fadf` once pushed. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) DOCX archive-bound checkpoint
+
+Continued self-review found that `validateDocx` did not actually enforce the documented central-directory archive invariant before inflation: the fflate filter skipped only individual entries over 200 MiB, while cumulative declared uncompressed size and compression ratio were calculated only after extraction. RED proof: a synthetic archive with two stored entries declaring 150 MiB + 60 MiB uncompressed bytes was accepted as `valid` because extraction produced zero-length stored data; expected `archive_limits`. The implementation now tracks cumulative declared uncompressed size and aggregate compression ratio inside the pre-inflation filter, stops extraction once either ceiling is crossed, and returns `archive_limits`. Verification green: `document-validation-f71` + `document-pipeline` unit 2 files/26 tests PASS; `document-pipeline` + F14 draft/version integration 3 files/8 tests PASS; backend typecheck PASS; root lint PASS 107/107; diff/format PASS. This commit will supersede exact head `ea7c7b91` once pushed. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) force-release authorization checkpoint
+
+Continued authorization-matrix self-review found a real lock defect: the service required document-container ownership for force-release, so a non-project organization owner received uniform 404 even though the approved design requires owner/org-owner force-release. RED proof: the new integration case first returned 404 instead of 200. A first security-definer implementation then failed with `DatabaseError:42501` because runtime access definers revoke EXECUTE from `lexon_migrator`; root cause was confirmed from migration grants, and the definer now evaluates the narrow project/library access matrix inline while preserving deny-beats-admin. A second RED library case then proved the same org-owner break-glass authority was missing for personal-library locks even though migration RLS already recognized it; the definer now aligns service and RLS while still keeping content access closed. The full lock lane also exposed that the fixture had made every seeded user an org owner, so `editor` was not a pure project-role fixture. The fixture now keeps a distinct non-project `orgOwner`, demotes editor/viewer/outsider to ordinary org members, and proves matter and personal-library org-owner force-release succeeds, locks are actually reacquirable, and an explicit project deny returns uniform 404. Verification so far: `f14-editor-lock-draft` 4/4 PASS; `document-deletion-migration` rewind passed in the same migration shape; final verification is green: `f14-editor-lock-draft` + `document-deletion-migration` 2 files/8 tests PASS, backend typecheck PASS, root lint PASS 107/107, format PASS, and diff check PASS. Next: commit/push and post the exact-head replacement notice. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) worker shutdown checkpoint
+
+Continued worker-pool self-review found a real shutdown/resource-lifecycle defect: `EditorWorkerPool.close()` terminated workers, but the resulting nonzero worker exit was processed by the crash handler, which respawned a replacement worker even though the pool was already closed. RED proof: the new close-regression unit test observed the original worker object replaced after `close()`. The crash handler now refuses to respawn once the pool is closed while still rejecting any in-flight job. GREEN verification: `f14-editor-worker-pool` unit 5/5 PASS, `f14-editor-port` integration 4/4 PASS, backend typecheck PASS, root lint PASS 107/107, format PASS, and diff check PASS. Next: commit/push this exact-head replacement, post the reviewer notice, and continue monitoring exact-head CI while STOP adjudication remains pending. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) worker crash-loop checkpoint
+
+Follow-up worker-pool review found a second lifecycle defect adjacent to the close fix: an idle worker crash was immediately replaced even when no work was waiting, so a startup-crashing worker could respawn indefinitely. RED proof: the new idle-crash regression observed a replacement slot after the worker exited. The crash handler now removes the dead slot and lets demand-driven `pump()` create a replacement only when work arrives; in-flight jobs still fail closed and later work is served. GREEN verification: `f14-editor-worker-pool` unit 6/6 PASS plus 2/2 consecutive repeat runs, `f14-editor-port` integration 4/4 PASS, backend typecheck PASS, root lint PASS 107/107, format PASS, and diff check PASS. Next: commit/push the exact-head replacement, post the reviewer notice, and continue monitoring exact-head CI while STOP adjudication remains pending. Product frontend remains blocked pending STOP (b).
+
+## 2026-12-16 STOP (c) version derived-object checkpoint
+
+Continued object-lifecycle self-review confirmed a real version-deletion defect: deleting a non-last version deleted only its original and editor-quarantine objects, while converted-PDF, preview-rendition, and OCR-artifact objects keyed under that immutable version became permanently unreachable orphans. RED proof: the extended `f14-editor-versions` integration case seeded all three derived objects and first found the converted-PDF object still present after successful deletion. The delete transaction now returns the derived object ids with the removed row and best-effort deletes all canonical per-version object keys after commit, alongside original/quarantine objects. GREEN verification: focused version test PASS; broader `f14-editor-versions` + `f14-edit-decisions` integration 2 files/5 tests PASS; backend typecheck PASS; root lint PASS 107/107; format PASS; diff check PASS. Next: commit/push this exact-head replacement, post the reviewer notice, and continue awaiting STOP (c) adjudication. Product frontend remains blocked pending STOP (c).
+
+## 2026-12-16 STOP (c) encrypted editor-quarantine checkpoint
+
+Continued security self-review found a severe encryption-contract defect: explicit editor saves and restores wrote plaintext DOCX bytes directly into the `quarantine/` object lane, even though the brief requires per-org object encryption for all draft and version objects and the pipeline already supports encrypted editor quarantine objects. RED proof: the extended `f14-editor-versions` integration case read the explicit-save quarantine object and observed plaintext ZIP magic (`PK...`) where the encrypted object magic `LXONDOC1` was required. The implementation now prebinds the new immutable version id, writes explicit-save and restore quarantine bytes through `EncryptedObjectStorage` with that version id as the encryption object id, and then inserts the lineage/outbox row; the existing scan/validate/activate pipeline detects and decrypts the encrypted quarantine object without weakening scan or validation ordering. Coverage proves both explicit-save and restore quarantine objects have encrypted object magic and decrypt back to their exact source bytes under the new version id. Verification green: focused version integration PASS; `f14-editor-versions` + `document-pipeline` + `f14-edit-document-approval` integration 3 files/6 tests PASS; full backend unit lane 147 files passed/1 skipped and 1,270 tests passed/1 skipped; backend typecheck PASS; root lint PASS 107/107; format PASS; diff check PASS. Next: commit/push this exact-head replacement, post the reviewer notice, and continue awaiting STOP (c) adjudication. Product frontend remains blocked pending STOP (c).
+
+## 2026-12-16 STOP (c) draft-generation reconciliation checkpoint
+
+Continued lifecycle self-review confirmed another zero-orphan defect: overwriting a working draft writes a new encrypted object generation and deletes the superseded generation only best-effort after commit, while the reconciliation sweep did not recognize the `active/<org>/<document>/drafts/<user>/<object>` key shape. A crash in the cleanup window could therefore leave a permanent unreferenced draft object. RED proof: the new reconciliation integration case seeded live and superseded draft generations and first observed `orphanObjects=0` instead of `1`. Migration `0172_document_editor_draft_reconciliation.sql` adds a narrow service-lane liveness definer; reconciliation now recognizes structural draft keys, retains objects inside the store-before-attach grace window, keeps exactly referenced live generations, and deletes unreferenced superseded generations. Verification green: focused RED-to-GREEN reconcile case PASS; `document-reconcile` + `document-deletion-migration` integration 2 files/8 tests PASS; full backend unit lane 147 files passed/1 skipped and 1,270 tests passed/1 skipped; backend typecheck PASS; root lint PASS 107/107; format PASS; diff check PASS. Next: commit/push this exact-head replacement, post the reviewer notice, and continue awaiting STOP (c) adjudication. Product frontend remains blocked pending STOP (c).

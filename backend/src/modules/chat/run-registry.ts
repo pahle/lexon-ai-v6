@@ -7,6 +7,7 @@ import type {
 } from './run-contracts.js';
 import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
+import { editDocumentTool } from './edit-document-tool.js';
 import { WORKFLOW_TOOLS } from './workflow-tools.js';
 import {
   createWebResearchTools,
@@ -26,6 +27,7 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
     contexts: Object.freeze([]),
     tools: [
       ...CHAT_TOOLS,
+      editDocumentTool,
       ...WORKFLOW_TOOLS,
       ...createWebResearchTools(webresearchDeps()),
       ...createSkillsTools({}),

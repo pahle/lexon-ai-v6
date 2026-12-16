@@ -92,9 +92,9 @@ off the parent event loop without a new runtime or dependency.
   bundle assets. Outbound requests: 0; failed outbound
   requests: 0; page errors: 0.
 - Isolation measurement (8000 generated paragraphs):
-  direct server API completed in 168.19 ms inside
+  direct server API completed in 180.22 ms inside
   the calling process; worker-thread execution completed in
-  515.21 ms including thread startup and
+  578.9 ms including thread startup and
   returned 98993 saved bytes. The measured
   single-task event-loop probes stayed below the 10 ms timer resolution for both
   paths on this run, so the measurement does not prove starvation; it proves the

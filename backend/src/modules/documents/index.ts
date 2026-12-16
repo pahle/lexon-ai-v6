@@ -72,3 +72,4 @@ export {
   type DocumentContextRead,
   type DocumentRetrievalMatch,
 } from './retrieval/document-retrieval.service.js';
+export { validateDocx } from './pipeline/validate-stage.js';

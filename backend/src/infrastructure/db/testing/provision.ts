@@ -1444,9 +1444,210 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+/** F14 editor migrations sit after the historical document chain. The
+ * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
+ * rewinding 0058 must first unwind these later migrations exactly; replay
+ * then applies both the historical chain and the editor migrations forward. */
+export async function revertEditorMigrations0160To0172ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const when = (tag: string) => {
+      const migration = journal.entries.find((entry) => entry.tag === tag);
+      if (!migration) throw new Error(`Migration ${tag} journal entry missing`);
+      return migration.when;
+    };
+    const remove = async (tag: string) => {
+      const removed = await client.query(
+        'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+        [when(tag)],
+      );
+      if ((removed.rowCount ?? 0) !== 1)
+        throw new Error(`Expected to remove the ${tag} migration journal row`);
+    };
+    await client.query('BEGIN');
+
+    // 0172 is self-contained: drop the draft reconciliation definer before
+    // the working-draft table it classifies is rewound.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_editor_draft_object_live(text,text,text,text)',
+    );
+    await remove('0172_document_editor_draft_reconciliation');
+
+    // 0171 is self-contained: drop the force-release definer before the lock
+    // table/access definers it depends on are rewound.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_editor_force_release_lock(uuid,uuid,text,text,uuid,uuid)',
+    );
+    await remove('0171_document_editor_force_release');
+
+    // 0170 layered lifecycle deletion convergence by renaming the prior
+    // definers. Reverse newest-first exactly so the 0160-0169 table/column
+    // rewind cannot strand references to editor tables or columns.
+    for (const pair of [
+      [
+        'ops.document_deletion_object_keys(uuid,uuid)',
+        'ops.document_deletion_object_keys_pre_0170(uuid,uuid)',
+        'document_deletion_object_keys',
+      ],
+      [
+        'ops.document_cleanup_finish(uuid,uuid)',
+        'ops.document_cleanup_finish_pre_0170(uuid,uuid)',
+        'document_cleanup_finish',
+      ],
+      [
+        'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+        'ops.document_reconcile_delete_tombstone_pre_0170(uuid,uuid)',
+        'document_reconcile_delete_tombstone',
+      ],
+      [
+        'ops.organization_deletion_cleanup(uuid)',
+        'ops.organization_deletion_cleanup_pre_0170(uuid)',
+        'organization_deletion_cleanup',
+      ],
+      [
+        'ops.project_delete(uuid,uuid,uuid,integer,text)',
+        'ops.project_delete_pre_0170(uuid,uuid,uuid,integer,text)',
+        'project_delete',
+      ],
+    ] as const) {
+      await client.query(`DROP FUNCTION IF EXISTS ${pair[0]}`);
+      await client.query(`ALTER FUNCTION ${pair[1]} RENAME TO ${pair[2]}`);
+    }
+    for (const signature of [
+      'ops.document_cleanup_finish(uuid,uuid)',
+      'ops.document_reconcile_delete_tombstone(uuid,uuid)',
+      'ops.organization_deletion_cleanup(uuid)',
+      'ops.project_delete(uuid,uuid,uuid,integer,text)',
+    ])
+      await client.query(`GRANT EXECUTE ON FUNCTION ${signature} TO lexon_app`);
+    await remove('0170_document_editor_lifecycle_convergence');
+
+    // 0169: constraint-helper execution grant is removed by dropping the function in 0163 rewind.
+    await remove('0169_document_editor_anchor_execute');
+
+    // 0168: exact-current-user attribution definer.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_current_user_display_name(uuid,uuid)',
+    );
+    await remove('0168_document_editor_actor_name');
+
+    // 0167: lifecycle write policies and grants.
+    for (const policy of [
+      'document_versions_project_access_update',
+      'document_versions_library_access_update',
+      'document_versions_project_access_delete',
+      'document_versions_library_access_delete',
+    ])
+      await client.query(
+        `DROP POLICY IF EXISTS ${policy} ON app.document_versions`,
+      );
+    await client.query(
+      'REVOKE UPDATE,DELETE ON app.document_versions FROM lexon_app',
+    );
+    await remove('0167_document_editor_version_lifecycle');
+
+    // 0166: quarantine fallback definers and temporary object-key column.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_quarantine_key(uuid,uuid,uuid)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.document_processing_quarantine_key_pre_0166(uuid,uuid,uuid) RENAME TO document_processing_quarantine_key',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_processing_record_activation(uuid,uuid,uuid,text)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.document_processing_record_activation_pre_0166(uuid,uuid,uuid,text) RENAME TO document_processing_record_activation',
+    );
+    await client.query(
+      'DROP INDEX IF EXISTS app.document_versions_editor_quarantine_key',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP COLUMN IF EXISTS editor_quarantine_object_key',
+    );
+    await remove('0166_document_editor_version_quarantine');
+
+    // 0165 replaced exactly one lock delete policy; restore the 0162 body.
+    await client.query(
+      'DROP POLICY IF EXISTS document_editor_locks_delete ON app.document_editor_locks',
+    );
+    await replayMigrationStatement(
+      client,
+      '0162_document_editor_locks.sql',
+      /CREATE POLICY document_editor_locks_delete\s/,
+    );
+    await remove('0165_document_editor_lock_expiry');
+
+    // 0164 layered the audit validator by rename; reverse that layering.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0164(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0164_document_editor_audit');
+
+    // 0163/0162/0161 introduce self-contained editor tables plus one shared
+    // access definer. Drop newest-first so their version/document FKs vanish
+    // before the lineage columns they reference.
+    await client.query('DROP TABLE IF EXISTS app.document_edits CASCADE');
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_editor_revision_anchor_valid(jsonb)',
+    );
+    await remove('0163_document_edits');
+    await client.query(
+      'DROP TABLE IF EXISTS app.document_editor_locks CASCADE',
+    );
+    await remove('0162_document_editor_locks');
+    await client.query(
+      'DROP TABLE IF EXISTS app.document_working_drafts CASCADE',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_document_access(uuid,uuid,uuid)',
+    );
+    await remove('0161_document_working_drafts');
+
+    // 0160 lineage metadata.
+    await client.query('DROP INDEX IF EXISTS app.document_versions_parent');
+    await client.query(
+      'DROP INDEX IF EXISTS app.document_versions_document_created',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP CONSTRAINT IF EXISTS document_versions_parent_fk',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP CONSTRAINT IF EXISTS document_versions_branch_label_shape',
+    );
+    await client.query(
+      'ALTER TABLE app.document_versions DROP CONSTRAINT IF EXISTS document_versions_origin_check',
+    );
+    for (const column of ['branch_label', 'parent_version_id', 'origin'])
+      await client.query(
+        `ALTER TABLE app.document_versions DROP COLUMN IF EXISTS ${column}`,
+      );
+    await remove('0160_document_editor_versions');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertEditorMigrations0160To0172ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

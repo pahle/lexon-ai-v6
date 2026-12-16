@@ -17,7 +17,10 @@ import { QueueModule } from '../../infrastructure/queue/index.js';
 import { HealthController } from '../../modules/platform/health.controller.js';
 import { DiagnosticController } from '../../modules/platform/diagnostic.controller.js';
 import { chatRuntimeProviders } from '../../modules/chat/chat-runtime.providers.js';
-import { chatApiProviders } from '../../modules/chat/chat-runtime.providers.js';
+import {
+  chatApiProviders,
+  EDITOR_PORT,
+} from '../../modules/chat/chat-runtime.providers.js';
 import { ChatController } from '../../modules/chat/chat.controller.js';
 import { ChatSharesController } from '../../modules/chat/chat-shares.controller.js';
 import { ChatSharesService } from '../../modules/chat/chat-shares.service.js';
@@ -83,6 +86,14 @@ import {
   ProjectFoldersController,
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
+import { EditorController } from '../../modules/editor/editor.controller.js';
+import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
+import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
+import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
+import { EditorVersionsService } from '../../modules/editor/editor-versions.service.js';
+import { EditorExportService } from '../../modules/editor/editor-export.service.js';
+import { EditorEditsService } from '../../modules/editor/editor-edits.service.js';
+import { EigenpalEditorPort } from '../../modules/editor/editor-port.js';
 import {
   LegalHoldController,
   LegalHoldService,
@@ -265,6 +276,72 @@ export class ApiRootModule {
                   new FoldersService(database, new FolderRepository()),
               },
               {
+                provide: EditorLocksService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new EditorLocksService(database),
+              },
+              {
+                provide: EditorDraftsService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new EditorDraftsService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                  ),
+              },
+              {
+                provide: EditorVersionsService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new EditorVersionsService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                  ),
+              },
+              {
+                provide: EditorExportService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new EditorExportService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
+                provide: EditorEditsService,
+                inject: [TenantDatabase, StoragePort, EDITOR_PORT],
+                useFactory: (
+                  database: TenantDatabase,
+                  storage: StoragePort,
+                  editor: EigenpalEditorPort,
+                ) =>
+                  new EditorEditsService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                    storage,
+                    editor,
+                  ),
+              },
+              {
                 provide: DocumentsService,
                 inject: [
                   TenantDatabase,
@@ -339,6 +416,8 @@ export class ApiRootModule {
               ChatSharesController,
               UploadSessionsController,
               LibraryUploadSessionsController,
+              EditorController,
+              LibraryEditorController,
               DocumentsController,
               ProjectFolderDeleteController,
               ProjectDocumentsBulkDeleteController,

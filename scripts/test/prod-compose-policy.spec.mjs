@@ -236,6 +236,32 @@ test('secret-consuming services use *_FILE variables and never plaintext secrets
   assert.deepEqual(prod.services['libreoffice-sandbox'].secrets ?? [], []);
 });
 
+test('ai-worker receives encrypted object storage wiring for approved editor writes', () => {
+  const service = prod.services['ai-worker'];
+  const environment = service.environment ?? {};
+  assert.equal(environment.S3_ENDPOINT, 'http://seaweedfs:8333');
+  assert.equal(environment.S3_ACCESS_KEY_FILE, '/run/secrets/s3_access_key');
+  assert.equal(environment.S3_SECRET_KEY_FILE, '/run/secrets/s3_secret_key');
+  assert.equal(
+    environment.DOCUMENT_OBJECT_KEK_FILE,
+    '/run/secrets/document_object_kek',
+  );
+  assert.equal(environment.DOCUMENT_OBJECT_KEK_KID, 'prod-v1');
+  const secretNames = (service.secrets ?? []).map((secret) =>
+    typeof secret === 'string' ? secret : secret.source,
+  );
+  for (const secret of [
+    's3_access_key',
+    's3_secret_key',
+    'document_object_kek',
+  ])
+    assert.ok(secretNames.includes(secret), `ai-worker consumes ${secret}`);
+  assert.equal(
+    service.depends_on?.['storage-bootstrap']?.condition,
+    'service_completed_successfully',
+  );
+});
+
 test('resource profile matches LEX-ARC-001 section 5.3', () => {
   const expected = {
     postgres: ['4g', 2],

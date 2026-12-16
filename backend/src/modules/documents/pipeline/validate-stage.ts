@@ -104,13 +104,29 @@ export async function validateDocx(
   // ratio are enforced on the declared sizes, then inflation itself is
   // bounded by fflate consuming the already-resident bytes.
   let entries: Record<string, Uint8Array>;
+  let declaredUncompressed = 0;
+  let archiveLimited = false;
   try {
     entries = unzipSync(bytes, {
-      filter: (file) => file.originalSize <= DOCX_UNCOMPRESSED_LIMIT,
+      filter: (file) => {
+        if (archiveLimited) return false;
+        const nextUncompressed = declaredUncompressed + file.originalSize;
+        if (
+          file.originalSize > DOCX_UNCOMPRESSED_LIMIT ||
+          nextUncompressed > DOCX_UNCOMPRESSED_LIMIT ||
+          nextUncompressed / Math.max(bytes.length, 1) > DOCX_RATIO_LIMIT
+        ) {
+          archiveLimited = true;
+          return false;
+        }
+        declaredUncompressed = nextUncompressed;
+        return true;
+      },
     });
   } catch {
     return 'invalid_docx';
   }
+  if (archiveLimited) return 'archive_limits';
   const names = Object.keys(entries);
   if (names.length === 0 || names.length > DOCX_ENTRY_LIMIT)
     return 'archive_limits';

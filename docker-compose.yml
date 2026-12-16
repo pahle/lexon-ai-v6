@@ -357,12 +357,15 @@ services:
       <<: *backend-build
       target: ai-worker
     environment:
-      <<: *runtime-env
+      <<: [*runtime-env, *storage-env, *document-keys-env]
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${LEXON_OPENROUTER_ZDR_ONLY_VERIFIED:-}
       LEXON_OTEL_COLLECTOR_URL: ${LEXON_OTEL_COLLECTOR_URL:-}
     networks: [core, egress]
-    depends_on: *runtime-dependencies
+    depends_on:
+      <<: *runtime-dependencies
+      storage-bootstrap:
+        condition: service_completed_successfully
     healthcheck: *worker-health
   document-worker:
     <<: *runtime

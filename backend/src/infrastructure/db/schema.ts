@@ -1013,6 +1013,10 @@ export const documentVersions = app.table(
     processingClaimToken: uuid('processing_claim_token'),
     nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
     createdByUserId: uuid('created_by_user_id').notNull(),
+    origin: text('origin').notNull().default('upload'),
+    parentVersionId: uuid('parent_version_id'),
+    branchLabel: text('branch_label'),
+    editorQuarantineObjectKey: text('editor_quarantine_object_key'),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
     processedAt: timestamp('processed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -1029,6 +1033,114 @@ export const documentVersions = app.table(
       name: 'document_versions_document_fk',
       columns: [table.orgId, table.documentId],
       foreignColumns: [documents.orgId, documents.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_versions_parent_fk',
+      columns: [table.orgId, table.parentVersionId],
+      foreignColumns: [table.orgId, table.id],
+    }),
+  ],
+);
+
+export const documentWorkingDrafts = app.table(
+  'document_working_drafts',
+  {
+    orgId: uuid('org_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    baseVersionId: uuid('base_version_id').notNull(),
+    objectKey: text('object_key').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
+    sha256: bytea('sha256').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.documentId, table.userId] }),
+    index('document_working_drafts_document').on(
+      table.orgId,
+      table.documentId,
+      table.updatedAt,
+    ),
+    foreignKey({
+      name: 'document_working_drafts_document_fk',
+      columns: [table.orgId, table.documentId],
+      foreignColumns: [documents.orgId, documents.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_working_drafts_base_version_fk',
+      columns: [table.orgId, table.baseVersionId],
+      foreignColumns: [documentVersions.orgId, documentVersions.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+export const documentEditorLocks = app.table(
+  'document_editor_locks',
+  {
+    orgId: uuid('org_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    holderUserId: uuid('holder_user_id').notNull(),
+    leaseToken: uuid('lease_token').notNull(),
+    acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull(),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.documentId] }),
+    index('document_editor_locks_expiry').on(table.orgId, table.expiresAt),
+    foreignKey({
+      name: 'document_editor_locks_document_fk',
+      columns: [table.orgId, table.documentId],
+      foreignColumns: [documents.orgId, documents.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const documentEdits = app.table(
+  'document_edits',
+  {
+    orgId: uuid('org_id').notNull(),
+    id: uuid().notNull(),
+    documentId: uuid('document_id').notNull(),
+    sourceVersionId: uuid('source_version_id').notNull(),
+    resultVersionId: uuid('result_version_id'),
+    runId: uuid('run_id').notNull(),
+    revisionAnchor: jsonb('revision_anchor').notNull(),
+    status: text('status').notNull().default('pending'),
+    reasonSummary: text('reason_summary'),
+    decidedByUserId: uuid('decided_by_user_id'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.id] }),
+    index('document_edits_document_status').on(
+      table.orgId,
+      table.documentId,
+      table.status,
+      table.createdAt,
+    ),
+    index('document_edits_run').on(table.orgId, table.runId, table.createdAt),
+    foreignKey({
+      name: 'document_edits_document_fk',
+      columns: [table.orgId, table.documentId],
+      foreignColumns: [documents.orgId, documents.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_edits_source_version_fk',
+      columns: [table.orgId, table.sourceVersionId],
+      foreignColumns: [documentVersions.orgId, documentVersions.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'document_edits_result_version_fk',
+      columns: [table.orgId, table.resultVersionId],
+      foreignColumns: [documentVersions.orgId, documentVersions.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'document_edits_run_fk',
+      columns: [table.orgId, table.runId],
+      foreignColumns: [aiRuns.orgId, aiRuns.id],
     }).onDelete('cascade'),
   ],
 );

@@ -876,6 +876,97 @@
       "when": 1793808001131,
       "tag": "0132_account_deletion_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1793808001160,
+      "tag": "0160_document_editor_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1793808001161,
+      "tag": "0161_document_working_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1793808001162,
+      "tag": "0162_document_editor_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1793808001163,
+      "tag": "0163_document_edits",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1793808001164,
+      "tag": "0164_document_editor_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1793808001165,
+      "tag": "0165_document_editor_lock_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1793808001166,
+      "tag": "0166_document_editor_version_quarantine",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1793808001167,
+      "tag": "0167_document_editor_version_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1793808001168,
+      "tag": "0168_document_editor_actor_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1793808001169,
+      "tag": "0169_document_editor_anchor_execute",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1793808001170,
+      "tag": "0170_document_editor_lifecycle_convergence",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1793808001171,
+      "tag": "0171_document_editor_force_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1793808001172,
+      "tag": "0172_document_editor_draft_reconciliation",
+      "breakpoints": true
     }
   ]
 }
