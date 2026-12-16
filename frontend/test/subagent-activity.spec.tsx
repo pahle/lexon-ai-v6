@@ -140,6 +140,22 @@ it('renders completed rows collapsed and expands the first row through a semanti
   await view.unmount();
 });
 
+it('renders a persisted terminal activity summary in the expanded progress detail', async () => {
+  const summarized = {
+    ...canonical(1, { title: 'Compare termination clauses' }),
+    activitySummary: 'Searched documents, read 9 chunks, wrote the brief',
+  } as SubagentMessageActivityData;
+  const view = await render(
+    <SubagentActivityGroup activities={[summarized]} />,
+  );
+  await click(view.container.querySelector('[data-subagent-row]')!);
+  const detail = view.container.querySelector('[data-subagent-detail]');
+  expect(detail?.textContent).toContain(
+    'Searched documents, read 9 chunks, wrote the brief',
+  );
+  await view.unmount();
+});
+
 it('renders a partial brief with the exact approved incomplete copy and Markdown brief', async () => {
   const partial = canonical(1, {
     title: 'Compare termination clauses',

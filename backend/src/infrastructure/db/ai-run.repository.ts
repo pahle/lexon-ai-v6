@@ -514,9 +514,22 @@ export class AiRunRepository {
       activity: string | null;
     }>(
       `SELECT d.delegation_id,d.parent_operation_id,d.child_run_id,d.title,d.effort,
-              d.status,d.step_count,child.model_id AS model,
+              d.status,
+              CASE
+                WHEN d.status='running' AND child.next_sequence IS NOT NULL
+                  THEN GREATEST(d.step_count,child.next_sequence-1)
+                ELSE d.step_count
+              END AS step_count,
+              child.model_id AS model,
               CASE d.status
-                WHEN 'running' THEN 'Starting'
+                WHEN 'running' THEN CASE
+                  WHEN activity_tools.has_document_search THEN 'Searching documents…'
+                  WHEN activity_tools.has_document_read THEN 'Reading documents…'
+                  WHEN activity_tools.has_web_search THEN 'Searching the web…'
+                  WHEN activity_tools.has_web_read THEN 'Reading a page…'
+                  WHEN child.next_sequence IS NOT NULL AND child.next_sequence<=2 THEN 'Starting'
+                  ELSE NULL
+                END
                 WHEN 'completed' THEN 'Completed'
                 WHEN 'incomplete' THEN 'Stopped at its limit'
                 WHEN 'failed' THEN 'Couldn''t finish'
@@ -527,6 +540,29 @@ export class AiRunRepository {
        FROM app.ai_delegations d
        LEFT JOIN app.ai_runs child
          ON child.org_id=d.org_id AND child.id=d.child_run_id
+       LEFT JOIN LATERAL (
+         SELECT
+           bool_or(operation.tool_name='search_documents') AS has_document_search,
+           bool_or(operation.tool_name='read_chunk') AS has_document_read,
+           bool_or(operation.tool_name='web_search') AS has_web_search,
+           bool_or(operation.tool_name='read_webpage') AS has_web_read
+         FROM app.ai_operations operation
+         JOIN app.ai_steps operation_step
+           ON operation_step.org_id=operation.org_id
+          AND operation_step.run_id=operation.run_id
+          AND operation_step.id=operation.step_id
+         WHERE operation.org_id=d.org_id AND operation.run_id=d.child_run_id
+           AND operation_step.sequence=(
+             SELECT max(latest_step.sequence)
+             FROM app.ai_operations latest_operation
+             JOIN app.ai_steps latest_step
+               ON latest_step.org_id=latest_operation.org_id
+              AND latest_step.run_id=latest_operation.run_id
+              AND latest_step.id=latest_operation.step_id
+             WHERE latest_operation.org_id=d.org_id
+               AND latest_operation.run_id=d.child_run_id
+           )
+       ) activity_tools ON d.status='running'
        WHERE d.org_id=$1 AND d.parent_run_id=$2
        ORDER BY d.created_at,d.delegation_id`,
       [scope.orgId, runId],

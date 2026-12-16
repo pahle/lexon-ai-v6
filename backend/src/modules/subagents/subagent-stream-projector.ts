@@ -21,6 +21,7 @@ function activityFor(events: readonly RunStreamEvent[], stepCount: number) {
     toolNames.has('search_documents')
   )
     return 'Searching documents…' as const;
+  if (toolNames.has('read_chunk')) return 'Reading documents…' as const;
   if (
     events.some((event) => event.type === 'data-web-search') ||
     toolNames.has('web_search')

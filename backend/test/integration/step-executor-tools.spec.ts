@@ -1322,7 +1322,12 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
       status: 'completed',
       step_count: 1,
       task: 'Compare the termination clauses in the accessible agreements and report material differences.',
-      activity: { v: 1, label: 'Completed', outcomeSummary: null },
+      activity: {
+        v: 1,
+        label: 'Completed',
+        outcomeSummary: null,
+        activitySummary: 'Wrote the brief',
+      },
       brief: 'Done',
       document_ids: null,
     });
@@ -1359,6 +1364,7 @@ test('admitting delegate_subagent starts one depth-one child atomically and leav
         activity: 'Completed',
         stepCount: 1,
         outcomeSummary: null,
+        activitySummary: 'Wrote the brief',
         task: 'Compare the termination clauses in the accessible agreements and report material differences.',
         brief: 'Done',
         documentIds: null,
@@ -1968,6 +1974,18 @@ test('a scoped delegated child searches only its validated document set end to e
              to_tsvector('app.lexon_indonesian'::regconfig,$3),'{}'::jsonb,1,false)`,
           [tenant.orgId, versionId, text],
         );
+        for (const [chunkIndex, neighborText] of [
+          [1, 'neutral adjacent passage'],
+          [2, 'second neutral adjacent passage'],
+        ] as const) {
+          await client.query(
+            `INSERT INTO app.document_chunks
+               (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+             VALUES ($1,$2,$3,$4,'lexon_indonesian',
+               to_tsvector('app.lexon_indonesian'::regconfig,$4),'{}'::jsonb,1,false)`,
+            [tenant.orgId, versionId, chunkIndex, neighborText],
+          );
+        }
       }
       return { documentId, versionId };
     };
@@ -1990,6 +2008,7 @@ test('a scoped delegated child searches only its validated document set end to e
     const searchDocuments = productionTools.find(
       (tool) => tool.id === 'search_documents',
     )!;
+    const readChunk = productionTools.find((tool) => tool.id === 'read_chunk')!;
     const h = await setup(
       ai,
       [
@@ -2010,11 +2029,23 @@ test('a scoped delegated child searches only its validated document set end to e
             input: { query: 'zqxsharedterm' },
           },
         ]),
+        toolScript([
+          {
+            toolName: 'read_chunk',
+            input: {
+              chunkRef: {
+                documentVersionId: scoped.versionId,
+                chunkIndex: 1,
+              },
+              includeNeighbors: true,
+            },
+          },
+        ]),
         doneScript,
         doneScript,
       ],
       {
-        tools: [createDelegateSubagentTool(), searchDocuments],
+        tools: [createDelegateSubagentTool(), searchDocuments, readChunk],
         profile: parentProfile,
         profiles: [
           parentProfile,
@@ -2048,6 +2079,25 @@ test('a scoped delegated child searches only its validated document set end to e
       },
     );
 
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Scoped subagent fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+
     await h.executor.execute(
       job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
       abort(),
@@ -2064,10 +2114,26 @@ test('a scoped delegated child searches only its validated document set end to e
     });
     expect(delegation?.child_run_id).toEqual(expect.any(String));
     const childRunId = delegation!.child_run_id;
+    const activeSnapshot = async () => {
+      const snapshot = await ai.database.withTenant(h.tenant, (tx) =>
+        h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
+      );
+      const part = snapshot?.snapshot.parts.find(
+        (candidate) => candidate.type === 'data-subagent',
+      );
+      if (part?.type !== 'data-subagent')
+        throw new Error('Authorized active subagent snapshot part missing');
+      return part.data;
+    };
     await h.executor.execute(
       job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
       abort(),
     );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Searching documents…',
+      stepCount: 1,
+    });
     await h.executor.execute(
       job(childRunId, h.tenant, 2, 2, 'run.advance.v1'),
       abort(),
@@ -2112,8 +2178,113 @@ test('a scoped delegated child searches only its validated document set end to e
         }),
       ]),
     );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Searching documents…',
+      stepCount: 2,
+    });
+
+    await h.executor.execute(
+      job(childRunId, h.tenant, 3, 3, 'run.advance.v1'),
+      abort(),
+    );
+    const readingProgress = streamEvents.filter(
+      (event) =>
+        event.type === 'data-subagent' &&
+        event.runId === h.runId &&
+        event.data.status === 'running',
+    );
+    expect(readingProgress).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            activity: 'Reading documents…',
+            stepCount: 3,
+          }),
+        }),
+      ]),
+    );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Reading documents…',
+      stepCount: 3,
+    });
     expect(JSON.stringify(progress)).not.toContain('zqxsharedterm');
     expect(JSON.stringify(progress)).not.toContain('scoped clause alpha');
+    expect(JSON.stringify(readingProgress)).not.toContain('zqxsharedterm');
+    expect(JSON.stringify(readingProgress)).not.toContain(
+      'scoped clause alpha',
+    );
+
+    for (const sequence of [4, 5, 6]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      if (!next) break;
+      const payload = next.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(
+      await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId)),
+    ).toMatchObject({
+      status: 'completed',
+    });
+    const readOperation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        status: string;
+        result: { status?: string; neighbors?: { after?: unknown } } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='read_chunk'`,
+        [h.tenant.orgId, childRunId],
+      );
+      return rows.rows[0];
+    });
+    expect(readOperation).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'ok',
+        neighbors: { before: expect.anything(), after: expect.anything() },
+      },
+    });
+
+    const parentContinuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(parentContinuation).toMatchObject({ type: 'run.advance.v1' });
+    const continuationPayload = parentContinuation!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        h.runId,
+        h.tenant,
+        continuationPayload.sequence,
+        continuationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    expect(await runFor(ai, h)).toMatchObject({ status: 'completed' });
+    const terminalActivity = await pools.migrator.query<{
+      activity: { activitySummary?: string | null };
+    }>(`SELECT activity FROM app.message_subagent_activity WHERE org_id=$1`, [
+      h.tenant.orgId,
+    ]);
+    expect(terminalActivity.rows).toHaveLength(1);
+    expect(terminalActivity.rows[0]?.activity.activitySummary).toBe(
+      'Searched documents, read 3 chunks, wrote the brief',
+    );
   } finally {
     await ai.close();
   }

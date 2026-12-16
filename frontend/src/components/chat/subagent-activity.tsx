@@ -190,6 +190,9 @@ function SubagentDetail({
   readonly id: string;
 }) {
   const canonical = isCanonical(activity);
+  const activityDetail = canonical
+    ? (activity.activitySummary ?? activity.activity)
+    : activity.activity;
   return (
     <div
       id={id}
@@ -207,8 +210,8 @@ function SubagentDetail({
             label="Effort"
             value={`${effortLabels[activity.effort]} · ${stepCeilings[activity.effort]} step ceiling`}
           />
-          {activity.activity ? (
-            <Field label="Activity" value={activity.activity} />
+          {activityDetail ? (
+            <Field label="Activity" value={activityDetail} />
           ) : null}
           <Field
             label={isActive(activity) ? 'Progress' : 'Finished'}

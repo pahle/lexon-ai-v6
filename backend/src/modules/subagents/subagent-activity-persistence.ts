@@ -10,6 +10,54 @@ function cappedCodePoints(value: string, maximum: number): string {
   return points.length <= maximum ? value : points.slice(0, maximum).join('');
 }
 
+export interface SubagentActivityOperation {
+  readonly toolName: string;
+  readonly status: string;
+  readonly resultStatus: string | null;
+  readonly hasBeforeNeighbor: boolean;
+  readonly hasAfterNeighbor: boolean;
+}
+
+function plural(count: number, singular: string): string {
+  return `${count} ${singular}${count === 1 ? '' : 's'}`;
+}
+
+export function deriveSubagentActivitySummary(
+  operations: readonly SubagentActivityOperation[],
+  brief: string,
+): string | null {
+  let searchedDocuments = false;
+  let searchedWeb = false;
+  let chunks = 0;
+  let pages = 0;
+  for (const operation of operations) {
+    if (operation.status !== 'succeeded') continue;
+    if (operation.toolName === 'search_documents') searchedDocuments = true;
+    else if (
+      operation.toolName === 'read_chunk' &&
+      operation.resultStatus === 'ok'
+    ) {
+      chunks +=
+        1 +
+        (operation.hasBeforeNeighbor ? 1 : 0) +
+        (operation.hasAfterNeighbor ? 1 : 0);
+    } else if (operation.toolName === 'web_search') searchedWeb = true;
+    else if (operation.toolName === 'read_webpage') {
+      if (operation.resultStatus === 'ok') pages += 1;
+    }
+  }
+  const segments: string[] = [];
+  if (searchedDocuments) segments.push('searched documents');
+  if (chunks > 0) segments.push(`read ${plural(chunks, 'chunk')}`);
+  if (searchedWeb) segments.push('searched the web');
+  if (pages > 0) segments.push(`read ${plural(pages, 'page')}`);
+  if (brief.trim()) segments.push('wrote the brief');
+  if (segments.length === 0) return null;
+  const sentence = segments.join(', ');
+  const summary = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  return summary.length <= 500 ? summary : null;
+}
+
 function activityLabel(status: string): string | null {
   switch (status) {
     case 'completed':
@@ -76,6 +124,43 @@ export async function persistMessageSubagentActivity(
     [ctx.orgId, parentRun.id],
   );
   if (rows.rows.length === 0) return;
+  const childRunIds = [
+    ...new Set(
+      rows.rows
+        .map((row) => row.child_run_id)
+        .filter((runId): runId is string => runId !== null),
+    ),
+  ];
+  const operationsByRun = new Map<string, SubagentActivityOperation[]>();
+  if (childRunIds.length > 0) {
+    const operationRows = await client.query<{
+      run_id: string;
+      tool_name: string;
+      status: string;
+      result_status: string | null;
+      has_before_neighbor: boolean;
+      has_after_neighbor: boolean;
+    }>(
+      `SELECT run_id,tool_name,status,result->>'status' AS result_status,
+              COALESCE((result->'neighbors') ? 'before',false) AS has_before_neighbor,
+              COALESCE((result->'neighbors') ? 'after',false) AS has_after_neighbor
+       FROM app.ai_operations
+       WHERE org_id=$1 AND run_id=ANY($2::uuid[])
+       ORDER BY created_at,id`,
+      [ctx.orgId, childRunIds],
+    );
+    for (const operation of operationRows.rows) {
+      const list = operationsByRun.get(operation.run_id) ?? [];
+      list.push({
+        toolName: operation.tool_name,
+        status: operation.status,
+        resultStatus: operation.result_status,
+        hasBeforeNeighbor: operation.has_before_neighbor,
+        hasAfterNeighbor: operation.has_after_neighbor,
+      });
+      operationsByRun.set(operation.run_id, list);
+    }
+  }
   const existing = await client.query<{ next: number | null }>(
     `SELECT COALESCE(max(activity_seq),0)+1 AS next
      FROM app.message_subagent_activity
@@ -114,6 +199,12 @@ export async function persistMessageSubagentActivity(
           v: 1,
           label: activityLabel(row.status),
           outcomeSummary: null,
+          activitySummary: deriveSubagentActivitySummary(
+            row.child_run_id
+              ? (operationsByRun.get(row.child_run_id) ?? [])
+              : [],
+            brief,
+          ),
         }),
         brief,
         row.document_ids === null ? null : JSON.stringify(row.document_ids),

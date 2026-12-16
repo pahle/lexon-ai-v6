@@ -190,6 +190,7 @@ function canonicalSubagent(
       | 'Stopped';
     stepCount: number;
     outcomeSummary: string | null;
+    activitySummary?: string | null;
     brief?: string;
   },
 ) {
@@ -207,6 +208,7 @@ function canonicalSubagent(
     stepCount: options.stepCount,
     durationMs: 8_400,
     outcomeSummary: options.outcomeSummary,
+    activitySummary: options.activitySummary ?? null,
     task: subagentTask,
     brief: options.brief ?? '',
     documentIds: null,
@@ -245,6 +247,7 @@ function subagentTerminalActivities(state: string) {
     activity: 'Completed',
     stepCount: 14,
     outcomeSummary: 'Completed in 14 steps',
+    activitySummary: 'Searched documents, read 9 chunks, wrote the brief',
     brief: subagentBrief,
   });
   const second = canonicalSubagent(2, {
@@ -253,6 +256,7 @@ function subagentTerminalActivities(state: string) {
     activity: 'Completed',
     stepCount: 11,
     outcomeSummary: 'Completed in 11 steps',
+    activitySummary: 'Searched documents, read 5 chunks, wrote the brief',
     brief:
       '**Liability:** the Gamma agreement excludes consequential loss but leaves data loss uncapped; that is the highest-risk difference.',
   });
@@ -270,6 +274,7 @@ function subagentTerminalActivities(state: string) {
         activity: 'Stopped at its limit',
         stepCount: 20,
         outcomeSummary: 'Stopped at the step limit after 20 steps',
+        activitySummary: 'Searched documents, read 9 chunks, wrote the brief',
         brief: `${subagentBrief}\n\n**Incomplete:** the survival clauses in the third agreement were not fully compared before the limit.`,
       }),
     ];

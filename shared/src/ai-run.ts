@@ -267,6 +267,7 @@ export const SubagentMessageActivityDataSchema = z.strictObject({
   stepCount: z.number().int().nonnegative().safe(),
   durationMs: z.number().int().nonnegative().safe().nullable(),
   outcomeSummary: z.string().max(500).nullable(),
+  activitySummary: z.string().max(500).nullable().optional(),
   task: z.string().max(4000),
   brief: z.string().max(12_000),
   documentIds: z.array(z.uuid()).max(32).nullable(),

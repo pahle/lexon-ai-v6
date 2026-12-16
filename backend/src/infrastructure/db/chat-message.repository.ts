@@ -262,6 +262,7 @@ export function treeSql(
         'stepCount',msub.step_count,
         'durationMs',msub.duration_ms,
         'outcomeSummary',msub.activity->>'outcomeSummary',
+        'activitySummary',msub.activity->>'activitySummary',
         'task',msub.task,
         'brief',msub.brief,
         'documentIds',msub.document_ids
