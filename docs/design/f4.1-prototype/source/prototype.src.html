@@ -907,7 +907,10 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .tr-est{border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--muted)}
 .tr-est small{display:block;color:var(--mfg);font-size:11px}.tr-est b{display:block;margin-top:2px;font-size:16px;font-variant-numeric:tabular-nums}
 .tr-checkrow{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--muted);font-size:13px;line-height:1.45}
-.tr-checkrow input{margin-top:2px}
+input.tr-cb{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:18px;height:18px;margin:2px 0 0;border:1.5px solid var(--input);border-radius:5px;background:var(--bg);display:inline-grid;place-items:center;flex:none;cursor:pointer}
+input.tr-cb:checked{background:var(--redtext);border-color:var(--redtext)}
+input.tr-cb:checked:after{content:'';width:9px;height:5px;border-left:2px solid var(--bg);border-bottom:2px solid var(--bg);transform:rotate(-45deg) translateY(-1px)}
+input.tr-cb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .app.mobile .tr-page{padding:8px;gap:8px}
 .app.mobile .tr-head{flex-direction:column;gap:8px}
 .app.mobile .tr-title h1{font-size:23px;white-space:normal}
@@ -2724,11 +2727,12 @@ function trMatrix(mode='running'){
    const cell=trCellFor(r,c,mode);
    const icon=cell.st==='running'?'<span class="spin" aria-hidden="true"></span>':cell.manual?sv('pen',11):sv(TR_STATUS_ICON[cell.st]||'checkc',11);
    const cite=cell.st==='done'&&(r+c)%3!==0?`<span class="tr-citebit">${(r+c)%2+1}</span>`:'';
-   return `<div class="tr-c ${cell.st} ${cell.manual?'manual':''} ${r===4&&c===1?'sel':''}" role="gridcell"${r===4&&c===1?' aria-selected="true"':''} title="${col[0]} in ${doc}: ${cell.st}${cell.manual?' · manually edited':''}"><span class="sr-only">Status: ${cell.st}${cell.manual?', manually edited':''}. </span><span class="tr-cellstate" aria-hidden="true">${icon}</span><span class="tr-cellval">${cell.text}${cite}</span></div>`;
+   const selected=r===4&&c===(MOB?0:1);
+   return `<div class="tr-c ${cell.st} ${cell.manual?'manual':''} ${selected?'sel':''}" role="gridcell"${selected?' aria-selected="true"':''} title="${col[0]} in ${doc}: ${cell.st}${cell.manual?' · manually edited':''}"><span class="sr-only">Status: ${cell.st}${cell.manual?', manually edited':''}. </span><span class="tr-cellstate" aria-hidden="true">${icon}</span><span class="tr-cellval">${cell.text}${cite}</span></div>`;
   }).join('');
   return `<div class="tr-r" role="row" style="grid-template-columns:${template};width:${width}px"><div class="tr-c" role="rowheader"><span class="tr-doc"><b>${doc}</b><small>version ${r%3+1} · indexed</small></span></div>${cells}</div>`;
  }).join('');
- return `<div class="tr-gridscroll" role="region" aria-label="Scrollable extraction grid" tabindex="0"><div class="tr-matrix" role="grid" aria-label="Tabular review extraction grid: 50 documents by 20 columns">${head}${rows}</div><div class="tr-gridfoot" style="width:${width}px">${sv('table',12)}<span>50 rows × 20 columns · 1,000 cells · horizontal scroll keeps the document column pinned</span></div></div>`;
+ return `<div class="tr-gridscroll" role="region" aria-label="Scrollable extraction grid" tabindex="0"><div class="tr-matrix" role="grid" aria-label="Tabular review extraction grid: 50 documents by 20 columns">${head}${rows}</div><div class="tr-gridfoot" style="width:${width}px">${sv('table',12)}<span>50 rows × 20 columns · 1,000 cells · document column pinned</span></div></div>`;
 }
 function trHead(mode){
  const running=mode==='running',pre=mode==='pre';
@@ -2769,7 +2773,7 @@ function tabularCostDialog(){
  return `<div class="overlay"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="trcost" style="width:min(560px,calc(100% - 32px))"><button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px">${sv('x')}</button><h2 id="trcost">Run tabular review?</h2><p>Lexon batches each document into one structured extraction call covering all 20 columns when the schema and context fit. Rows split only when the document or schema requires it.</p><div class="tr-estimate"><div class="tr-est"><small>Documents × columns</small><b>50 × 20</b></div><div class="tr-est"><small>Estimated calls</small><b>≈ 50</b></div><div class="tr-est"><small>Estimated cost</small><b>Rp 128k–190k</b></div></div><div class="tr-checkrow">${sv('wallet',16)}<span><b>Quota check passed.</b><br>This reservation would use about 6% of the organization monthly budget. Actual usage is settled from provider token metadata.</span></div><p style="margin-top:10px">Manual edits are never overwritten without explicit confirmation. You can cancel the run; unfinished cells settle cleanly.</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">${sv('play',15)}Run review</button></div></div>`;
 }
 function tabularManualDialog(){
- return `<div class="overlay"></div><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="trrerun" style="width:min(520px,calc(100% - 32px))"><h2 id="trrerun">Re-run stale and failed cells?</h2><p>164 cells are stale or failed after the notice-period question changed. Done cells are not repeated.</p><div class="tr-checkrow"><input type="checkbox" id="trkeep" checked aria-label="Keep manual edits"><label for="trkeep"><b>Keep 2 manual edits</b><br><span style="color:var(--mfg)">Manually edited cells are preserved. Turn this off only if you want the re-run to overwrite them.</span></label></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">${sv('refresh',15)}Re-run 164 cells</button></div></div>`;
+ return `<div class="overlay"></div><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="trrerun" style="width:min(520px,calc(100% - 32px))"><h2 id="trrerun">Re-run stale and failed cells?</h2><p>164 cells are stale or failed after the notice-period question changed. Done cells are not repeated.</p><div class="tr-checkrow"><input class="tr-cb" type="checkbox" id="trkeep" checked aria-label="Keep manual edits"><label for="trkeep"><b>Keep 2 manual edits</b><br><span style="color:var(--mfg)">Manually edited cells are preserved. Turn this off only if you want the re-run to overwrite them.</span></label></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn outline">Cancel</button><button class="btn primary">${sv('refresh',15)}Re-run 164 cells</button></div></div>`;
 }
 function tabularShareDialog(){
  const mem=[['RP','Rizky Pratama','rizky@kantorhukum.id','Editor'],['SW','Sari Wibowo','sari@kantorhukum.id','Viewer']];
@@ -2920,5 +2924,13 @@ function render(){
 }
 
 function fit(){const st=document.getElementById('stage');if(!st)return;const app=st.firstElementChild;const W=app.classList.contains('mobile')?390:1440,H=app.classList.contains('mobile')?844:900;if(isShot){st.style.height=H+'px';return;}const z=Math.min(1,st.clientWidth/W);app.style.transform=`scale(${z})`;st.style.height=(H*z)+'px';if(W===390){st.style.width='';}}
+document.addEventListener('keydown',e=>{
+ const sc=e.target instanceof Element?e.target.closest('.tr-gridscroll'):null;
+ if(!sc)return;
+ const step=120,vertical=92,keys={ArrowRight:[step,0],ArrowLeft:[-step,0],ArrowDown:[0,vertical],ArrowUp:[0,-vertical]};
+ if(keys[e.key]){e.preventDefault();sc.scrollBy({left:keys[e.key][0],top:keys[e.key][1],behavior:'instant'});return}
+ if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();sc.scrollBy({top:(e.key==='PageDown'?1:-1)*Math.max(120,sc.clientHeight*.85),behavior:'instant'});return}
+ if(e.key==='Home'||e.key==='End'){e.preventDefault();sc.scrollTo({left:e.key==='Home'?0:sc.scrollWidth,behavior:'instant'})}
+});
 addEventListener('hashchange',render);addEventListener('resize',fit);render();
 </script>

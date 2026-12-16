@@ -23,6 +23,7 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
     );
   assert.ok(section, 'missing §5.9 Tabular review matrix (F13)');
   const body = section[1];
+  const normalizedBody = body.replace(/\s+/g, ' ').toLowerCase();
   for (const required of [
     'prototype revision 31',
     'subject to STOP (b) adjudication',
@@ -35,12 +36,12 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
     'error',
     'stale',
     'manually edited',
-    'full-screen mobile',
+    'fills the matrix viewport',
     'within-organization sharing',
     'XLSX export',
   ])
     assert.ok(
-      body.toLowerCase().includes(required.toLowerCase()),
+      normalizedBody.includes(required.toLowerCase()),
       `missing ${required}`,
     );
 

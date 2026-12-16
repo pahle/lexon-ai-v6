@@ -48,16 +48,17 @@ The initial compose shard 1 attempt failed in pre-existing `brand-visual-workflo
 
 This is design-artifact evidence only; it is not gate approval.
 
-| Check                  | Result                                                                                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Eight r31 states drawn | pass: list, cost estimate, running grid, cell drawer, manual/stale confirmation, chat panel, share dialog, export ready                    |
-| Matrix realism         | pass: 50 data rows × 20 columns / 1,000 grid cells in each grid state                                                                      |
-| Responsive coverage    | pass: all 32 desktop/mobile × light/dark variants rendered without runtime errors                                                          |
-| Layout structure       | pass: internal horizontal grid overflow; no page-level horizontal overflow; dialogs fit mobile width                                       |
-| Impeccable detector    | pass: zero diagnostics on changed files                                                                                                    |
-| Scoped axe audit       | pass: zero violations across all 32 r31 variants when scoped to the rendered `.app` prototype surface after keyboard/accessible-name fixes |
-| Design-system coverage | pass: LEX-DS-001 v3.7 proposal documents the tabular matrix pattern before product implementation                                          |
-| ARIA grid ownership    | pass: grid footer is outside the `role="grid"` ownership tree; selected cell state is programmatic                                         |
+| Check                      | Result                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eight r31 states drawn     | pass: list, cost estimate, running grid, cell drawer, manual/stale confirmation, chat panel, share dialog, export ready                                   |
+| Matrix realism             | pass: 50 data rows × 20 columns / 1,000 grid cells in each grid state                                                                                     |
+| Responsive coverage        | pass: all 32 desktop/mobile × light/dark variants rendered without runtime errors                                                                         |
+| Layout structure           | pass: internal horizontal grid overflow; no page-level horizontal overflow; dialogs fit mobile width                                                      |
+| Impeccable detector        | pass: zero diagnostics on changed files                                                                                                                   |
+| Scoped axe audit           | pass: zero violations across all 32 r31 variants when scoped to the rendered `.app` prototype surface after keyboard/accessible-name fixes                |
+| Design-system coverage     | pass: LEX-DS-001 v3.7 proposal documents the tabular matrix pattern before product implementation                                                         |
+| ARIA grid ownership        | pass: grid footer is outside the `role="grid"` ownership tree; selected cell state is programmatic                                                        |
+| Mobile and keyboard polish | pass: focused scroll-region arrow/Page keys pan the grid; mobile selection stays visible; footer copy fits; manual-edit checkbox uses the Lexon treatment |
 
 No product capture PNGs were fabricated; all 32 product visual views remain `planned`.
 
@@ -65,9 +66,10 @@ No product capture PNGs were fabricated; all 32 product visual views remain `pla
 
 Because every evidence commit changes the exact head, final gate evidence is posted on PR #359 rather than committed retroactively.
 
-| Gate evidence                                                                                 | Exact head                                 | PR comment                                                            |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| STOP (a) final green CI                                                                       | `e60f3b137401c48c13be5c177384f0bd91d85dea` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7764104867 |
-| STOP (b) first r31 packet green CI, later superseded by accessibility/design-system hardening | `9403c86601110bbd098e8f28e7b7203c519f401b` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7766328239 |
+| Gate evidence                                                                                      | Exact head                                 | PR comment                                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| STOP (a) final green CI                                                                            | `e60f3b137401c48c13be5c177384f0bd91d85dea` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7764104867 |
+| STOP (b) first r31 packet green CI, later superseded by accessibility/design-system hardening      | `9403c86601110bbd098e8f28e7b7203c519f401b` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7766328239 |
+| STOP (b) hardened r31 packet green CI, later superseded by pre-adjudication mobile/keyboard polish | `da71a7a2ccd7dd107d1dfaf3b2fcefee79fb6116` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7768314057 |
 
 The current STOP (b) review candidate is the branch head containing the accessibility and LEX-DS-001 v3.7 hardening; its exact-head CI evidence must be posted after that head is pushed and green.

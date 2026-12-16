@@ -221,7 +221,7 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
   );
   assert.match(
     prototypeHtml,
-    /role="gridcell"\$\{r===4&&c===1\?' aria-selected="true"':''\}/,
+    /role="gridcell"\$\{selected\?' aria-selected="true"':''\}/,
     'the selected grid cell state is exposed programmatically',
   );
   assert.match(
@@ -233,5 +233,35 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     prototypeHtml,
     /\.tr-gridscroll:focus-visible\{/,
     'the keyboard-reachable grid scroll region has a visible focus indicator',
+  );
+  assert.match(
+    prototypeHtml,
+    /addEventListener\('keydown'/,
+    'the prototype wires a keyboard handler',
+  );
+  assert.match(
+    prototypeHtml,
+    /closest\('\.tr-gridscroll'\)/,
+    'the keyboard handler targets the two-axis grid scroll region',
+  );
+  assert.match(
+    prototypeHtml,
+    /<input class="tr-cb" type="checkbox" id="trkeep"/,
+    'the manual-edit protection choice uses the design-system checkbox treatment',
+  );
+  assert.match(
+    prototypeHtml,
+    /\.tr-cb\{/,
+    'the manual-edit protection checkbox has an explicit branded style',
+  );
+  assert.match(
+    prototypeHtml,
+    /c===\(MOB\?0:1\)/,
+    'the drawn selected cell stays visible in the first mobile extraction column',
+  );
+  assert.match(
+    prototypeHtml,
+    /document column pinned/,
+    'the grid footer uses concise mobile-compatible copy',
   );
 });

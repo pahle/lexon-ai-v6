@@ -874,11 +874,11 @@ pattern because rows and columns are equally important.
 
 **Cell detail drawer**
 
-- On desktop the drawer docks at the right of the matrix; on mobile it is a
-  full-screen mobile surface over the matrix. It shows document, column,
-  typed value, status badges, reviewer note, concise extraction reasoning,
-  verification state, citations, and actions to open at a citation, edit
-  manually, or retry the cell.
+- On desktop the drawer docks at the right of the matrix; on mobile it fills
+  the matrix viewport as a full-surface panel over the grid. It shows document,
+  column, typed value, status badges, reviewer note, concise extraction
+  reasoning, verification state, citations, and actions to open at a citation,
+  edit manually, or retry the cell.
 - A citation row carries its number pill, document/page/paragraph locator,
   the quoted passage in the document font, and a verification line. OCR or
   verification doubt is explicit text plus an icon; it is never conveyed by
@@ -886,11 +886,11 @@ pattern because rows and columns are equally important.
 
 **Review chat**
 
-- The table-scoped chat is a right-side panel on desktop and a full-screen
-  mobile surface. Its header names the bounded context. Answers use ordinary
-  chat structure plus matching-cell reference chips and citation pills; answer
-  actions remain available. The composer states that it uses this table plus
-  cited documents.
+- The table-scoped chat is a right-side panel on desktop and fills the matrix
+  viewport as a full-surface mobile panel on mobile. Its header names the
+  bounded context. Answers use ordinary chat structure plus matching-cell
+  reference chips and citation pills; answer actions remain available. The
+  composer states that it uses this table plus cited documents.
 
 **Cost, re-run, sharing, and export**
 
