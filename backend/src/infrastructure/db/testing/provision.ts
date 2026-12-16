@@ -1448,7 +1448,7 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
-export async function revertEditorMigrations0160To0171ForUpgradeTest(
+export async function revertEditorMigrations0160To0172ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1474,6 +1474,13 @@ export async function revertEditorMigrations0160To0171ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // 0172 is self-contained: drop the draft reconciliation definer before
+    // the working-draft table it classifies is rewound.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_editor_draft_object_live(text,text,text,text)',
+    );
+    await remove('0172_document_editor_draft_reconciliation');
 
     // 0171 is self-contained: drop the force-release definer before the lock
     // table/access definers it depends on are rewound.
@@ -1640,7 +1647,7 @@ export async function revertEditorMigrations0160To0171ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertEditorMigrations0160To0171ForUpgradeTest(migratorUrl);
+  await revertEditorMigrations0160To0172ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
