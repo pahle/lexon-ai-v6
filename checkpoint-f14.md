@@ -1,5 +1,22 @@
 # F14 checkpoint
 
+## STOP (d) library editor checkpoint — 2026-12-16
+
+Current local product commit: `c95ae6c3 feat(f14): open library documents in canonical editor`.
+
+Completed and locally verified:
+
+- `GET /api/library/:scope/:kind/documents/:documentId/editor/content` now streams canonical decrypted bytes through editor access resolution, first-view audit, and audit transaction visibility. It does not use export semantics.
+- `document.viewed.v1` now carries the required discriminated container tuple; SQL migration `0173_library_document_first_view.sql` validates it.
+- `/library/:scope/:kind/documents/:documentId` opens the canonical editor, loads the current bytes, and honors `focusEdit`.
+- Library `edit_document` chat cards now deep-link to that route.
+- The versions control is hidden on library routes until a real versions surface exists.
+- Backend integration proof: focused library editor content/audit test PASS 1/1.
+- Frontend focused lane: 4 files / 37 tests PASS.
+- Backend/frontend typecheck PASS; focused eslint PASS; repository format check PASS.
+
+Do not claim completion yet: a real compose browser proof from a library-scope `edit_document` chat card into the canonical editor is still required. The exact-head CI failure for `b1d9914b` was only this checkpoint file failing Prettier; it is now formatted.
+
 Updated: 2026-12-15
 Branch/worktree: `f14-stop-c-backend` in `/private/tmp/lexon-f14`
 Base: `f14-docx-editor` with STOP (a) squash merge `bdfdeb2d`
@@ -648,6 +665,7 @@ Self-review found that the first schema fix compacted all advertised tool schema
 Current exact head after `git push`: `c1ea1b12 feat(f14): expose editor document metadata` (confirm with `git log -1 --oneline`).
 
 Completed in this increment:
+
 - `EditorOpenResultSchema` now additively exposes `documentName`, `currentVersionNumber`, and `mediaType`.
 - `EditorDraftsService.open` joins the current version and returns those fields for both project and library containers.
 - RED-first integration assertions were added to `backend/test/integration/f14-editor-lock-draft.spec.ts` for project and library open responses.
@@ -655,11 +673,13 @@ Completed in this increment:
 - Backend and frontend typecheck PASS; focused Prettier PASS.
 
 Important design decision before continuing:
+
 - Do NOT use `editor/export` as a byte-loading shortcut; export audit semantics are wrong.
 - F7 requires `document.viewed.v1` first-view audit. Project editor currently gets bytes through the matter document content route, which performs that audit. Library has no equivalent generalized content/view lane.
 - Therefore the correct next step is a real library authenticated canonical-byte endpoint plus container-aware first-view audit, not an unaudited shortcut.
 
 Next implementation steps:
+
 1. Write RED integration assertions in the library editor test for `GET /api/library/:scope/:kind/documents/:documentId/editor/content`:
    - 200 for owner with exact bytes and safe response headers
    - 404 for outsider/wrong container
