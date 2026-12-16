@@ -117,6 +117,7 @@ export class EditorVersionsService {
       sha256: string;
       sizeBytes: number;
       quarantineKey: string;
+      versionId: string;
       origin: 'user_edit' | 'branch';
       branchLabel?: string;
       auditType: 'document.version.saved.v1' | 'document.version.restored.v1';
@@ -133,7 +134,7 @@ export class EditorVersionsService {
     );
     const row = document.rows[0];
     if (!row) throw notFound();
-    const versionId = randomUUID();
+    const versionId = input.versionId;
     const versionNumber = row.version_count + 1;
     const inserted = await client.query<{ created_at: Date }>(
       `INSERT INTO app.document_versions(
@@ -195,6 +196,7 @@ export class EditorVersionsService {
     input: EditorVersionSaveInput,
     plaintext: Uint8Array,
   ) {
+    const versionId = randomUUID();
     const quarantineKey = `quarantine/${ctx.orgId}/editor/${documentId}/${randomUUID()}`;
     try {
       const result = await this.database.withTenant(
@@ -228,7 +230,16 @@ export class EditorVersionsService {
           if (stale && input.conflictBranch !== true) throw conflict();
           if (stale && input.conflictBranch === true && !input.branchLabel)
             throw badRequest();
-          await this.storage.put(quarantineKey, plaintext);
+          const dek = await this.keys.getOrCreateDek(tx, ctx.orgId);
+          await this.encrypted.writeActive({
+            key: quarantineKey,
+            orgId: ctx.orgId,
+            objectId: versionId,
+            plaintextLength: plaintext.byteLength,
+            plaintext,
+            dekId: dek.dekId,
+            dek: dek.dek,
+          });
           const inserted = await this.insertPipelineVersion(
             tx,
             ctx,
@@ -239,6 +250,7 @@ export class EditorVersionsService {
               sha256: input.sha256,
               sizeBytes: input.sizeBytes,
               quarantineKey,
+              versionId,
               origin: input.conflictBranch === true ? 'branch' : 'user_edit',
               auditType: 'document.version.saved.v1',
               ...(input.branchLabel ? { branchLabel: input.branchLabel } : {}),
@@ -276,6 +288,7 @@ export class EditorVersionsService {
     documentId: string,
     sourceVersionId: string,
   ) {
+    const versionId = randomUUID();
     const quarantineKey = `quarantine/${ctx.orgId}/editor/${documentId}/${randomUUID()}`;
     try {
       const restored = await this.database.withTenant(
@@ -305,7 +318,15 @@ export class EditorVersionsService {
           });
           if (bytes.byteLength !== row.size_bytes)
             throw new Error('Version object malformed');
-          await this.storage.put(quarantineKey, bytes);
+          await this.encrypted.writeActive({
+            key: quarantineKey,
+            orgId: ctx.orgId,
+            objectId: versionId,
+            plaintextLength: bytes.byteLength,
+            plaintext: bytes,
+            dekId: dek.dekId,
+            dek: dek.dek,
+          });
           return {
             bytes,
             sha256: row.sha256,
@@ -327,6 +348,7 @@ export class EditorVersionsService {
               sha256: restored.sha256,
               sizeBytes: restored.sizeBytes,
               quarantineKey,
+              versionId,
               origin: 'user_edit',
               auditType: 'document.version.restored.v1',
             },

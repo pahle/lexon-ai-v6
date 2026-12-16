@@ -20,6 +20,7 @@ import {
   TenantDatabase,
   requireSession,
 } from '../../src/infrastructure/db/index.js';
+import { OBJECT_MAGIC } from '../../src/infrastructure/storage/object-format.js';
 
 const password = 'Editor-api-42!';
 const docxMedia =
@@ -407,6 +408,14 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
         poolMax: 1,
         statementTimeoutMs: 5000,
       });
+      const quarantineStorage = new S3Storage({
+        endpoint: services.s3.endpoint,
+        bucket: services.s3.bucket,
+        region: 'us-east-1',
+        credentials: services.s3.credentials,
+        healthTimeoutMs: 2000,
+      });
+      const encryptedQuarantine = new EncryptedObjectStorage(quarantineStorage);
       try {
         await machineDb.withTenant({ orgId: api.orgId }, async (tx) => {
           const session = requireSession(tx).client;
@@ -414,9 +423,31 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
             `SELECT (ops.document_processing_quarantine_key($1,$2,$3))->>'quarantineKey' AS key`,
             [api.orgId, savedVersionId, claimToken],
           );
-          expect(resolved.rows[0]!.key).toBe(
-            row.rows[0].editor_quarantine_object_key,
+          const quarantineKey = resolved.rows[0]!.key;
+          expect(quarantineKey).toBe(row.rows[0].editor_quarantine_object_key);
+          const stored = await quarantineStorage.get(quarantineKey);
+          expect(Buffer.from(stored.subarray(0, 8)).toString('latin1')).toBe(
+            OBJECT_MAGIC,
           );
+          const kekBase64 =
+            (api.env as Record<string, string | undefined>)
+              .DOCUMENT_OBJECT_KEK ?? Buffer.alloc(32, 9).toString('base64');
+          const keys = createOrganizationKeyProvider({
+            activeKekKid:
+              (api.env as Record<string, string | undefined>)
+                .DOCUMENT_OBJECT_KEK_KID ?? 'test-v1',
+            resolveKek: () => new Uint8Array(Buffer.from(kekBase64, 'base64')),
+          });
+          const dek = await keys.getOrCreateDek(tx, api.orgId);
+          await expect(
+            encryptedQuarantine.readActive({
+              key: quarantineKey,
+              orgId: api.orgId,
+              objectId: savedVersionId,
+              dekId: dek.dekId,
+              dek: dek.dek,
+            }),
+          ).resolves.toEqual(docx);
           const activated = await session.query(
             `SELECT (ops.document_processing_record_activation($1,$2,$3,$4))->>'recorded' AS recorded`,
             [
@@ -430,6 +461,7 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
         });
       } finally {
         await machineDb.close();
+        await quarantineStorage.close();
       }
       const cleared = await db.migrator.query(
         `SELECT editor_quarantine_object_key,object_key FROM app.document_versions
@@ -541,6 +573,60 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     expect(restore.status).toBe(201);
     const restoredId = ((await restore.json()) as { versionId: string })
       .versionId;
+
+    const restorePools = createPlatformPools(services);
+    const restoreStorage = new S3Storage({
+      endpoint: services.s3.endpoint,
+      bucket: services.s3.bucket,
+      region: 'us-east-1',
+      credentials: services.s3.credentials,
+      healthTimeoutMs: 2000,
+    });
+    const encryptedRestore = new EncryptedObjectStorage(restoreStorage);
+    const restoreMachineDb = new TenantDatabase({
+      appUrl: services.appUrl,
+      poolMax: 1,
+      statementTimeoutMs: 5000,
+    });
+    try {
+      const restoreRow = await restorePools.migrator.query(
+        `SELECT editor_quarantine_object_key FROM app.document_versions
+         WHERE org_id=$1 AND id=$2`,
+        [api.orgId, restoredId],
+      );
+      const restoreQuarantineKey = restoreRow.rows[0]
+        .editor_quarantine_object_key as string;
+      expect(restoreQuarantineKey).toMatch(/^quarantine\//u);
+      const restoreStored = await restoreStorage.get(restoreQuarantineKey);
+      expect(Buffer.from(restoreStored.subarray(0, 8)).toString('latin1')).toBe(
+        OBJECT_MAGIC,
+      );
+      await restoreMachineDb.withTenant({ orgId: api.orgId }, async (tx) => {
+        const kekBase64 =
+          (api.env as Record<string, string | undefined>).DOCUMENT_OBJECT_KEK ??
+          Buffer.alloc(32, 9).toString('base64');
+        const keys = createOrganizationKeyProvider({
+          activeKekKid:
+            (api.env as Record<string, string | undefined>)
+              .DOCUMENT_OBJECT_KEK_KID ?? 'test-v1',
+          resolveKek: () => new Uint8Array(Buffer.from(kekBase64, 'base64')),
+        });
+        const dek = await keys.getOrCreateDek(tx, api.orgId);
+        await expect(
+          encryptedRestore.readActive({
+            key: restoreQuarantineKey,
+            orgId: api.orgId,
+            objectId: restoredId,
+            dekId: dek.dekId,
+            dek: dek.dek,
+          }),
+        ).resolves.toEqual(bytes);
+      });
+    } finally {
+      await restoreMachineDb.close();
+      await restoreStorage.close();
+      await restorePools.close();
+    }
 
     const renamed = await fetch(
       `${editorBase}/versions/${baseVersionId}/rename`,
