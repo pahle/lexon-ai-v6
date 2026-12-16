@@ -131,10 +131,6 @@ export class EditorDraftsService {
     input: EditorDraftSaveInput,
     plaintext: Uint8Array,
   ) {
-    if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
-    if (createHash('sha256').update(plaintext).digest('hex') !== input.sha256)
-      throw badRequest();
-    if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
     let supersededKey: string | null = null;
     const objectId = randomUUID();
     const key = `active/${ctx.orgId}/${documentId}/drafts/${ctx.userId}/${objectId}`;
@@ -143,6 +139,13 @@ export class EditorDraftsService {
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
           await this.assertMutable(tx, container, documentId);
+          if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
+          if (
+            createHash('sha256').update(plaintext).digest('hex') !==
+            input.sha256
+          )
+            throw badRequest();
+          if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
           const { client } = requireSession(tx);
           const base = await client.query(
             `SELECT 1 FROM app.document_versions

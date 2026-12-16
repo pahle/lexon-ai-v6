@@ -195,16 +195,19 @@ export class EditorVersionsService {
     input: EditorVersionSaveInput,
     plaintext: Uint8Array,
   ) {
-    if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
-    if (createHash('sha256').update(plaintext).digest('hex') !== input.sha256)
-      throw badRequest();
-    if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
     const quarantineKey = `quarantine/${ctx.orgId}/editor/${documentId}/${randomUUID()}`;
     try {
       const result = await this.database.withTenant(
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
           await this.assertMutable(tx, container, documentId);
+          if (plaintext.byteLength !== input.sizeBytes) throw badRequest();
+          if (
+            createHash('sha256').update(plaintext).digest('hex') !==
+            input.sha256
+          )
+            throw badRequest();
+          if ((await validateDocx(plaintext)) !== 'valid') throw badRequest();
           const { client } = requireSession(tx);
           const document = await client.query<{
             current_version_id: string | null;

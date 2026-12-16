@@ -317,6 +317,24 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       body: Buffer.from(invalid),
     });
     expect(invalidSave.status).toBe(400);
+    const viewerInvalid = await fetch(
+      `${editorBase}/versions?${invalidQuery}`,
+      {
+        method: 'PUT',
+        headers: binaryHeaders(api.viewer.cookieHeaders),
+        body: Buffer.from(invalid),
+      },
+    );
+    expect(viewerInvalid.status).toBe(403);
+    const outsiderInvalid = await fetch(
+      `${editorBase}/versions?${invalidQuery}`,
+      {
+        method: 'PUT',
+        headers: binaryHeaders(api.outsider.cookieHeaders),
+        body: Buffer.from(invalid),
+      },
+    );
+    expect(outsiderInvalid.status).toBe(404);
     const mismatchQuery = new URLSearchParams({
       baseVersionId,
       sha256: '0'.repeat(64),

@@ -374,6 +374,18 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
       body: invalidDraft,
     });
     expect(invalidSave.status).toBe(400);
+    const viewerInvalid = await fetch(`${editorBase}/draft?${invalidQuery}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.viewer.cookieHeaders),
+      body: invalidDraft,
+    });
+    expect(viewerInvalid.status).toBe(403);
+    const outsiderInvalid = await fetch(`${editorBase}/draft?${invalidQuery}`, {
+      method: 'PUT',
+      headers: binaryHeaders(api.outsider.cookieHeaders),
+      body: invalidDraft,
+    });
+    expect(outsiderInvalid.status).toBe(404);
 
     const saved = await fetch(`${editorBase}/draft?${query}`, {
       method: 'PUT',
