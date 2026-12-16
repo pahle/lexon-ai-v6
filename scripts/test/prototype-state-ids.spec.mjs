@@ -249,6 +249,16 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     /<input class="tr-cb" type="checkbox" id="trkeep"/,
     'the manual-edit protection choice uses the design-system checkbox treatment',
   );
+  assert.doesNotMatch(
+    prototypeHtml,
+    /id="trkeep"[^>]*aria-label="Keep manual edits"/,
+    'the manual-edit checkbox accessible name includes its visible label',
+  );
+  assert.match(
+    prototypeHtml,
+    /id="trkeep"[^>]*aria-labelledby="trkeep-title"[^>]*aria-describedby="trkeep-desc"/,
+    'the manual-edit checkbox uses its visible label and description programmatically',
+  );
   assert.match(
     prototypeHtml,
     /\.tr-cb\{/,
