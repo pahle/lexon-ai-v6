@@ -1,5 +1,53 @@
+import { spawn } from 'node:child_process';
 import { test, expect } from '@playwright/test';
 import { descriptor, docker, containerId } from './runtime-support.js';
+
+/** Streams a docker command's stdout while looking for exact secret strings.
+ * The browser bundle is intentionally larger than the small execFile buffer;
+ * the scan keeps only a needle-sized tail, so bundle growth cannot weaken or
+ * break the credential check. */
+async function dockerStdoutContains(
+  args: readonly string[],
+  needles: readonly string[],
+): Promise<boolean> {
+  const boundedNeedles = needles.filter((needle) => needle.length > 0);
+  if (boundedNeedles.length === 0) return false;
+  const tailLength = Math.max(...boundedNeedles.map((needle) => needle.length));
+  return await new Promise((resolve, reject) => {
+    const child = spawn('docker', [...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdoutTail = '';
+    let stderr = '';
+    let found = false;
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error('Timed out scanning docker output'));
+    }, 30_000);
+    child.stdout.on('data', (chunk: Buffer) => {
+      const text = stdoutTail + chunk.toString('utf8');
+      if (boundedNeedles.some((needle) => text.includes(needle))) found = true;
+      stdoutTail = text.slice(-tailLength);
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8').slice(0, 2000);
+    });
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(found);
+      else
+        reject(
+          new Error(
+            `docker exited ${code ?? 'without a code'} while scanning assets: ${stderr}`,
+          ),
+        );
+    });
+  });
+}
 const connectScript = `const {connect}=await import('node:net');const socket=connect({host:process.argv[1],port:Number(process.argv[2])});const timer=setTimeout(()=>{socket.destroy();process.exit(2);},1000);socket.once('connect',()=>{clearTimeout(timer);socket.destroy();process.exit(0);});socket.once('error',()=>{clearTimeout(timer);process.exit(1);});`;
 test('document worker cannot reach controlled off-network IP while core dependencies remain healthy', async () => {
   const project = descriptor().project;
@@ -105,19 +153,15 @@ test('frontend env and browser assets contain no infrastructure credentials or c
       /^(DATABASE_|VALKEY_|S3_|OPENROUTER_|.*API_KEY)/.test(value),
     ),
   ).toBe(false);
-  const assets = await docker([
-    'exec',
-    frontend,
-    'node',
-    '--input-type=module',
-    '-e',
-    "import{readdir,readFile}from'node:fs/promises';const root='frontend/.next/static';async function walk(path){let text='';for(const entry of await readdir(path,{withFileTypes:true})){const name=path+'/'+entry.name;text+=entry.isDirectory()?await walk(name):await readFile(name,'utf8');}return text;}process.stdout.write(await walk(root));",
-  ]);
+  const assetScript =
+    "import{readdir}from'node:fs/promises';import{createReadStream}from'node:fs';import{once}from'node:events';const root='frontend/.next/static';async function walk(path){for(const entry of await readdir(path,{withFileTypes:true})){const name=path+'/'+entry.name;if(entry.isDirectory())await walk(name);else for await(const chunk of createReadStream(name)){if(!process.stdout.write(chunk))await once(process.stdout,'drain');}}}await walk(root);";
+  const assetsContainCredential = await dockerStdoutContains(
+    ['exec', frontend, 'node', '--input-type=module', '-e', assetScript],
+    credentials,
+  );
+  expect(assetsContainCredential).toBe(false);
   expect(
-    credentials.some(
-      (value) =>
-        assets.includes(value) || environment.join('\n').includes(value),
-    ),
+    credentials.some((value) => environment.join('\n').includes(value)),
   ).toBe(false);
   const routes = await docker([
     'exec',
