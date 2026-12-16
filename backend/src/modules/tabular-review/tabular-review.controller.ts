@@ -20,13 +20,52 @@ import { TabularReviewEventsService } from './tabular-review-streams.js';
 import { UuidSchema } from '@lexon/contracts';
 import { currentTenantContext } from '../identity-access/index.js';
 import { TabularReviewService } from './tabular-review.service.js';
+import { TabularExportService } from './export/tabular-export.service.js';
 
 @Controller('tabular-reviews')
 export class TabularReviewController {
   constructor(
     private readonly reviews: TabularReviewService,
     private readonly events: TabularReviewEventsService,
+    private readonly exports: TabularExportService,
   ) {}
+
+  @Post(':reviewId/exports')
+  async requestExport(@Param('reviewId') reviewId: string) {
+    const ctx = currentTenantContext();
+    UuidSchema.parse(reviewId);
+    return this.exports.requestExport(ctx, reviewId);
+  }
+
+  @Get(':reviewId/exports/:exportId')
+  async exportStatus(
+    @Param('reviewId') reviewId: string,
+    @Param('exportId') exportId: string,
+  ) {
+    const ctx = currentTenantContext();
+    UuidSchema.parse(reviewId);
+    UuidSchema.parse(exportId);
+    return this.exports.exportStatus(ctx, reviewId, exportId);
+  }
+
+  @Get(':reviewId/exports/:exportId/download')
+  async downloadExport(
+    @Param('reviewId') reviewId: string,
+    @Param('exportId') exportId: string,
+    @Res() response: Response,
+  ) {
+    const ctx = currentTenantContext();
+    UuidSchema.parse(reviewId);
+    UuidSchema.parse(exportId);
+    const bytes = await this.exports.downloadExport(ctx, reviewId, exportId);
+    response.status(200);
+    response.setHeader(
+      'content-type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    response.setHeader('content-disposition', 'attachment; filename="review-export.xlsx"');
+    response.end(Buffer.from(bytes));
+  }
 
   @Get(':reviewId/events')
   async stream(

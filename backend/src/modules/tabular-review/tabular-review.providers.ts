@@ -1,5 +1,11 @@
 import type { Provider } from '@nestjs/common';
 import { TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  EncryptedObjectStorage,
+  StoragePort,
+  createOrganizationKeyProvider,
+} from '../../infrastructure/storage/index.js';
+import { TabularExportService } from './export/tabular-export.service.js';
 import { SseStreamReader } from '../../infrastructure/queue/index.js';
 import type { RuntimeConfig } from '../../config/runtime-config.js';
 import { TabularReviewAccessService } from './tabular-review-access.service.js';
@@ -63,6 +69,31 @@ export function tabularReviewApiProviders(
         access: TabularReviewAccessService,
         publisher?: ReviewStreamPublisher,
       ) => new TabularReviewService(database, access, undefined, undefined, publisher),
+    },
+    {
+      provide: TabularExportService,
+      inject: [TenantDatabase, TabularReviewAccessService, StoragePort],
+      useFactory: (
+        database: TenantDatabase,
+        access: TabularReviewAccessService,
+        storage: StoragePort,
+      ) =>
+        new TabularExportService(
+          database,
+          access,
+          new EncryptedObjectStorage(storage),
+          // Keys must come from runtime config in production; the undefined-
+          // config path exists only for provider-shape unit tests that never
+          // execute a download, so failing closed there is correct.
+          createOrganizationKeyProvider({
+            activeKekKid: config?.documentObjectKeys.kekKid ?? 'unconfigured',
+            resolveKek: () => {
+              if (!config?.documentObjectKeys)
+                throw new Error('Document object keys are not configured');
+              return config.documentObjectKeys.kek;
+            },
+          }),
+        ),
     },
     ...streaming,
   ];

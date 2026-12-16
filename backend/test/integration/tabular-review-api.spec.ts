@@ -3050,3 +3050,112 @@ test('tabular chat context emits bounded deterministic grid summary only for aut
     await world.pools.close();
   }
 }, 120_000);
+
+test('xlsx export lifecycle encrypts stores and downloads a neutralized workbook', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { EncryptedObjectStorage, createOrganizationKeyProvider } =
+    await import('../../src/infrastructure/storage/index.js');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const kek = new Uint8Array(32).fill(7);
+  const keys = createOrganizationKeyProvider({
+    activeKekKid: 'test-kek',
+    resolveKek: () => kek,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Export lifecycle',
+    });
+    const { TabularExportService } =
+      await import('../../src/modules/tabular-review/export/tabular-export.service.js');
+    const { TabularExportWorker } =
+      await import('../../src/modules/tabular-review/export/tabular-export.worker.js');
+    const { TabularReviewRepository } =
+      await import('../../src/modules/tabular-review/tabular-review.repository.js');
+    const { TabularReviewAccessService } =
+      await import('../../src/modules/tabular-review/tabular-review-access.service.js');
+    const encrypted = new EncryptedObjectStorage(storage);
+    const service = new TabularExportService(
+      database,
+      new TabularReviewAccessService(database),
+      encrypted,
+      keys,
+    );
+    const worker = new TabularExportWorker(
+      database,
+      encrypted,
+      keys,
+      new TabularReviewRepository(),
+    );
+    const ownerCtx = {
+      orgId: scenario.team.id,
+      userId: scenario.owner.userId,
+    } as never;
+
+    const requested = await service.requestExport(ownerCtx, fixture.reviewId);
+    expect(requested.status).toBe('queued');
+
+    // Worker executes the delivery exactly like the document-worker consumer.
+    await worker.executeExport({
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: { reviewId: fixture.reviewId, exportId: requested.id },
+    });
+
+    const status = await service.exportStatus(
+      ownerCtx,
+      fixture.reviewId,
+      requested.id,
+    );
+    expect(status.status).toBe('ready');
+    expect(status.expiresAt).not.toBeNull();
+
+    const bytes = await service.downloadExport(
+      ownerCtx,
+      fixture.reviewId,
+      requested.id,
+    );
+    expect(bytes.length).toBeGreaterThan(100);
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(bytes) as never);
+    expect(workbook.getWorksheet('Matrix')).toBeDefined();
+    expect(workbook.getWorksheet('Overview')).toBeDefined();
+    expect(workbook.getWorksheet('Overview')!.getRow(1).getCell(2).value).toBe(
+      'Export lifecycle',
+    );
+
+    // Authorization: the outsider cannot read status or bytes.
+    const outsiderCtx = {
+      orgId: scenario.team.id,
+      userId: scenario.outsider.userId,
+    } as never;
+    await expect(
+      service.exportStatus(outsiderCtx, fixture.reviewId, requested.id),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      service.downloadExport(outsiderCtx, fixture.reviewId, requested.id),
+    ).rejects.toMatchObject({ status: 404 });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);

@@ -107,6 +107,15 @@ export const JobEnvelopeSchema = z.discriminatedUnion('type', [
       generation: z.number().int().positive().safe(),
     }),
   }),
+  z.strictObject({
+    outboxId: z.uuid(),
+    type: z.literal('tabular.export.v1'),
+    ctx: runContextSchema,
+    payload: z.strictObject({
+      reviewId: z.uuid(),
+      exportId: z.uuid(),
+    }),
+  }),
 ]);
 export type JobEnvelope = Readonly<
   | {
@@ -157,6 +166,15 @@ export type JobEnvelope = Readonly<
       type: 'document.ocr.v1' | 'document.preview.v1';
       ctx: Readonly<{ orgId: string; userId?: string }>;
       payload: Readonly<{ documentVersionId: string }>;
+    }
+  | {
+      outboxId: string;
+      type: 'tabular.export.v1';
+      ctx: Readonly<{ orgId: string; userId: string }>;
+      payload: Readonly<{
+        reviewId: string;
+        exportId: string;
+      }>;
     }
   | {
       outboxId: string;

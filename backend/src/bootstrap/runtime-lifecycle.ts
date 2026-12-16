@@ -38,6 +38,9 @@ import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
+import { createOrganizationKeyProvider, EncryptedObjectStorage } from '../infrastructure/storage/index.js';
+import { TabularExportWorker } from '../modules/tabular-review/export/tabular-export.worker.js';
+import { TabularReviewRepository } from '../modules/tabular-review/tabular-review.repository.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
 import { TabularExtractionWorker } from '../modules/tabular-review/index.js';
 import type { PinoLogger } from 'nestjs-pino';
@@ -115,6 +118,39 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
               strategy: 'cleanup-work',
               handle: (job) => this.documentCleanup!.advance(job),
             });
+          // F13: tabular XLSX export — cleanup-work strategy, conditional
+          // queued→running claim makes duplicate deliveries idempotent.
+          if (this.storage) {
+            const storage = this.storage;
+            const db = this.db;
+            const exportKeys = createOrganizationKeyProvider({
+              activeKekKid:
+                this.config.runtime === 'document-worker'
+                  ? this.config.documentObjectKeys.kekKid
+                  : 'unconfigured',
+              resolveKek: () => {
+                if (this.config.runtime !== 'document-worker')
+                  throw new Error('Document object keys are not configured');
+                return this.config.documentObjectKeys.kek;
+              },
+            });
+            const exporter = new TabularExportWorker(
+              db,
+              new EncryptedObjectStorage(storage),
+              exportKeys,
+              new TabularReviewRepository(),
+            );
+            documents.registerTabularExport({
+              strategy: 'cleanup-work',
+              handle: async (job) => {
+                await exporter.executeExport({
+                  ctx: job.ctx,
+                  payload: job.payload,
+                });
+                return 'complete' as const;
+              },
+            });
+          }
           // F7.1: the OCR orchestrator runs as cleanup-work on the doc-ocr
           // lane — it manages its own capacity gate, state machine, and
           // bounded retry count, needing neither step permits nor a
