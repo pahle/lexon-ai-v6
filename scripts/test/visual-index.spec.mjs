@@ -764,6 +764,16 @@ test('the F4.1 index lists every state in four variants and matches the captures
     [],
     'dedicated F14 states must not enter the central F4.1 index',
   );
+  const supportSource = readFileSync(
+    resolve(root, 'backend/test/e2e/brand-visual-support.ts'),
+    'utf8',
+  );
+  assert.ok(
+    supportSource.includes('retirements.json') &&
+      /assertIndexedArtifact\([\s\S]*retirements/.test(supportSource),
+    'approved central visual retirements must skip comparison through the capture helper',
+  );
+
   for (const state of [
     'sign-in',
     'sign-in-field-errors',

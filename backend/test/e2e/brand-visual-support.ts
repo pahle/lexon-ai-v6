@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
@@ -502,8 +503,17 @@ export async function captureBrandView(
   }
   // An svg-snapshot view has no pixel golden; its caller locks the markup.
   if (!isPixelLocked(view)) return resolve(captureDirectory, view.path);
-  if (mode === 'compare')
-    assertIndexedArtifact(index, id, setDirectory, { mode });
+  if (mode === 'compare') {
+    const retirementsPath = resolve(setDirectory, 'retirements.json');
+    const retirements = existsSync(retirementsPath)
+      ? JSON.parse(await readFile(retirementsPath, 'utf8'))
+      : undefined;
+    const artifact = assertIndexedArtifact(index, id, setDirectory, {
+      mode,
+      ...(retirements ? { retirements } : {}),
+    });
+    if (artifact === null) return resolve(captureDirectory, view.path);
+  }
   await (
     page as unknown as { ensureTooltip?: () => Promise<void> }
   ).ensureTooltip?.();
