@@ -629,3 +629,10 @@ Exact-head CI triage for superseded `75486264` produced two reproducible finding
 Library caveat: project-scope deep links are proven. Library edit cards still navigate to the library collection because the product has no library document editor route; do not claim library jump-to-canvas support.
 
 Next: push these commits, monitor the new exact-head CI, and post/update reviewer evidence. STOP (d) remains blocked on owner adjudication of visual/governance and the eval input-envelope defect.
+
+
+## 2026-12-16 eval input-envelope root fix
+
+The editor real-eval failure is fixed without changing the owner-fixed 18,650 ceiling. Root cause: advertised JSON tool schemas carried transport-redundant draft `$schema` metadata and long UUID regexes duplicating the standard `format:"uuid"` signal. Server-side Zod validation is unchanged and remains the enforcement layer. RED proof: a new schema-transport unit test failed because `$schema` was present and UUID fields still carried `pattern`; the exact real-eval reproduced `AI_BUDGET_EXCEEDED` before model I/O. GREEN proof: focused schema unit test passes, surrounding chat-profile/document-retrieval unit lane 16/16 PASS, backend typecheck PASS, focused eslint PASS, and exact `evals/test/edit-document-real-eval.spec.ts` passes 1/1 locally. Commit: `15f8038f fix(f14): compact advertised tool schemas` (local until pushed).
+
+Remaining owner adjudication is now narrower: central F4.1 visual retirement/replacement and library-scope jump-to-canvas scope. Do not promote baselines or self-approve STOP (d).
