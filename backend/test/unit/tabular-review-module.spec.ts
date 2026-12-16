@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { TabularReviewModule } from '../../src/modules/tabular-review/index.js';
+import {
+  TabularReviewAccessService,
+  TabularReviewModule,
+  tabularReviewApiProviders,
+} from '../../src/modules/tabular-review/index.js';
 
 it('exposes a Nest tabular review module skeleton', () => {
   expect(TabularReviewModule).toBeTypeOf('function');
@@ -17,4 +21,16 @@ it('keeps ExcelJS out of the tabular API module skeleton', () => {
     if (!file.endsWith('.ts')) continue;
     expect(readFileSync(join(directory, file), 'utf8')).not.toMatch(/exceljs/i);
   }
+});
+
+it('registers the central access service for API composition', () => {
+  expect(
+    tabularReviewApiProviders().some(
+      (provider) =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        provider.provide === TabularReviewAccessService,
+    ),
+  ).toBe(true);
 });
