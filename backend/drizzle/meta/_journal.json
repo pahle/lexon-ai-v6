@@ -967,6 +967,13 @@
       "when": 1793808001172,
       "tag": "0172_document_editor_draft_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1793808001173,
+      "tag": "0173_library_document_first_view",
+      "breakpoints": true
     }
   ]
 }

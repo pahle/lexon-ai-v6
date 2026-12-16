@@ -739,10 +739,61 @@ test('the F4.1 index lists every state in four variants and matches the captures
       .filter(([, variants]) => variants.every((id) => planned.has(id)))
       .map(([state]) => state),
   );
-  assert.deepEqual(
-    [...captured].toSorted(),
-    [...states.keys()].filter((state) => !plannedStates.has(state)).toSorted(),
+  const retirements = JSON.parse(
+    readFileSync(resolve(directory, 'retirements.json'), 'utf8'),
   );
+  const retiredIds = new Set(retirements.images.map((image) => image.id));
+  const retiredStates = new Set(
+    [...states]
+      .filter(([, variants]) => variants.every((id) => retiredIds.has(id)))
+      .map(([state]) => state),
+  );
+  // F14 uses the dedicated `F14-visual` set because its approved r30 prototype
+  // is standalone. Those capture calls live in the same browser specs but are
+  // explicitly outside the central F4.1 exact-state invariant; the dedicated
+  // set is checked by scripts/test/f14-visual-index.spec.mjs.
+  const dedicatedF14States = new Set([
+    'document-docx-editor-readonly',
+    'document-docx-editor-editing',
+    'document-docx-editor-suggesting',
+    'document-docx-editor-locked-by-other',
+    'document-docx-editor-conflict',
+    'document-docx-editor-comments',
+    'document-docx-editor-ai-edits',
+    'document-versions-manage',
+    'chat-document-edit-approval',
+    'chat-document-edit-card',
+  ]);
+  assert.deepEqual(
+    [...captured]
+      .filter(
+        (state) => !dedicatedF14States.has(state) && !retiredStates.has(state),
+      )
+      .toSorted(),
+    [...states.keys()]
+      .filter((state) => !plannedStates.has(state) && !retiredStates.has(state))
+      .toSorted(),
+  );
+  assert.deepEqual(
+    [...captured].filter((state) => retiredStates.has(state)),
+    [],
+    'approved retired central states must not be captured again',
+  );
+  assert.deepEqual(
+    [...states.keys()].filter((state) => dedicatedF14States.has(state)),
+    [],
+    'dedicated F14 states must not enter the central F4.1 index',
+  );
+  const supportSource = readFileSync(
+    resolve(root, 'backend/test/e2e/brand-visual-support.ts'),
+    'utf8',
+  );
+  assert.ok(
+    supportSource.includes('retirements.json') &&
+      /assertIndexedArtifact\([\s\S]*retirements/.test(supportSource),
+    'approved central visual retirements must skip comparison through the capture helper',
+  );
+
   for (const state of [
     'sign-in',
     'sign-in-field-errors',

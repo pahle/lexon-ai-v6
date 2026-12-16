@@ -769,26 +769,33 @@ const documentExported = z.strictObject({
     }),
   ),
 });
+// F7.2 container extension: document lifecycle events fire for matter
+// documents and library documents alike. The container is exactly one of the
+// two shapes — a matter projectId XOR the library scope/kind pair — because a
+// document lives in exactly one container universe.
+const libraryContainer = {
+  libraryScope: z.enum(['personal', 'firm']),
+  libraryKind: z.enum(['files', 'templates']),
+};
 const documentViewed = z.strictObject({
   ...documentBase,
   type: z.literal('document.viewed.v1'),
   outcome: z.literal('success'),
   actorUserId: UuidSchema,
   sessionId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    documentId: UuidSchema,
-    documentVersionId: UuidSchema,
-  }),
+  metadata: z.union([
+    z.strictObject({
+      projectId: UuidSchema,
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+    }),
+    z.strictObject({
+      ...libraryContainer,
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+    }),
+  ]),
 });
-// F7.2 container extension: deletion events fire for matter documents and
-// library documents alike. The container is exactly one of the two shapes —
-// a matter projectId XOR the library scope/kind pair — because a document
-// lives in exactly one container universe.
-const libraryContainer = {
-  libraryScope: z.enum(['personal', 'firm']),
-  libraryKind: z.enum(['files', 'templates']),
-};
 const documentDeleted = z.strictObject({
   ...documentBase,
   type: z.literal('document.deleted.v1'),

@@ -28,6 +28,7 @@ import {
   type ChatOperationRecord,
 } from '@/components/chat/chat-runtime';
 import { readDockQuestions } from '@/components/chat/chat-tool-row';
+import { EditDocumentApprovalFields } from '@/components/chat/edit-document-approval';
 import { readMemoryProposal } from '@/components/chat/memory-proposal';
 import { formatPlatformDateTime } from '@/components/platform/platform-format';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -314,6 +315,16 @@ const approvalSummaryText = (
   // r23: "Lexon wants to save a memory" / "Lexon wants to update a memory".
   // The fallback reads as the add variant: a §9-capped frame without input
   // redraws as soon as the tree refetch lands.
+  if (toolName === 'edit_document') {
+    const display = input?.display;
+    const documentName =
+      display !== null && typeof display === 'object' && !Array.isArray(display)
+        ? (display as Record<string, unknown>).documentName
+        : undefined;
+    return typeof documentName === 'string'
+      ? `Lexon wants to edit ${documentName}`
+      : 'Lexon wants to edit a document';
+  }
   if (toolName === 'propose_memory')
     return input?.operation === 'update'
       ? 'Lexon wants to update a memory'
@@ -363,6 +374,7 @@ function ApprovalDock({
     }
   };
   const isMemory = summary.toolName === 'propose_memory';
+  const isDocumentEdit = summary.toolName === 'edit_document';
   return (
     <section
       data-slot="operation-dock"
@@ -399,6 +411,11 @@ function ApprovalDock({
           </div>
         ) : isMemory ? (
           <MemoryApprovalFields input={summary.input} />
+        ) : isDocumentEdit ? (
+          <EditDocumentApprovalFields
+            input={summary.input}
+            display={summary.display}
+          />
         ) : (
           <DescriptorFields input={summary.input} display={summary.display} />
         )}
@@ -411,7 +428,9 @@ function ApprovalDock({
             variant's 10px top padding. */}
         <div className="flex items-center justify-between gap-3 pt-2.5 pr-3 pb-3 pl-4">
           <span className="text-muted-foreground max-md:hidden text-[13px]">
-            {formatExpiry(summary.expiresAt)}
+            {isDocumentEdit && summary.expiresAt
+              ? `${formatExpiry(summary.expiresAt).replace(/^Expires/, 'Approval expires')} · the document text stays hidden from logs`
+              : formatExpiry(summary.expiresAt)}
           </span>
           <span className="ms-auto flex items-center gap-2">
             <button
@@ -431,7 +450,7 @@ function ApprovalDock({
               disabled={sending || !snapshotHash}
               aria-keyshortcuts="Control+Enter"
             >
-              Approve
+              {isDocumentEdit ? 'Approve edit' : 'Approve'}
               <kbd className={kbdClasses}>{isApple ? '⌃↵' : 'Ctrl ↵'}</kbd>
             </button>
           </span>

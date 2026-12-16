@@ -127,6 +127,70 @@ export interface DocumentsApi {
     documentId: string,
     versionId: string,
   ): Promise<void>;
+  openEditor(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.EditorOpenResult>;
+  downloadEditorDraft(
+    projectId: string,
+    documentId: string,
+  ): Promise<Uint8Array>;
+  saveEditorDraft(
+    projectId: string,
+    documentId: string,
+    input: contracts.EditorDraftSaveInput & { bytes: Uint8Array },
+  ): Promise<void>;
+  saveEditorVersion(
+    projectId: string,
+    documentId: string,
+    input: contracts.EditorVersionSaveInput & { bytes: Uint8Array },
+  ): Promise<contracts.EditorVersionCreateResult>;
+  restoreEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<contracts.EditorVersionCreateResult>;
+  renameEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+    input: contracts.EditorVersionRenameInput,
+  ): Promise<void>;
+  deleteEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<void>;
+  acquireEditorLock(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.EditorLock>;
+  heartbeatEditorLock(
+    projectId: string,
+    documentId: string,
+    leaseToken: string,
+  ): Promise<contracts.EditorLock>;
+  releaseEditorLock(
+    projectId: string,
+    documentId: string,
+    leaseToken: string,
+  ): Promise<void>;
+  forceReleaseEditorLock(projectId: string, documentId: string): Promise<void>;
+  listEditorEdits(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.DocumentEditListResult>;
+  decideEditorEdit(
+    projectId: string,
+    documentId: string,
+    editId: string,
+    input: contracts.DocumentEditDecisionInput,
+  ): Promise<contracts.DocumentEditDecisionResult>;
+  editorExportUrl(
+    projectId: string,
+    documentId: string,
+    format: contracts.EditorExportFormat,
+  ): string;
 }
 
 export function createDocumentsClient(
@@ -170,6 +234,47 @@ export function createDocumentsClient(
       schema,
       () => new ChatClientError('AI_INTERNAL', 503),
     );
+  }
+
+  async function bytesRequest(
+    path: string,
+    method: string,
+    bytes?: Uint8Array,
+  ): Promise<Response> {
+    const response = await (options.fetch ?? globalThis.fetch)(base + path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        'content-type':
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+      ...(bytes ? { body: bytes as BodyInit } : {}),
+    });
+    if (!response.ok) throw await chatClientError(response);
+    return response;
+  }
+
+  function editorPath(projectId: string, documentId: string) {
+    return `/projects/${id(projectId)}/documents/${id(documentId)}/editor`;
+  }
+
+  function binaryQuery(input: {
+    baseVersionId: string;
+    sha256: string;
+    sizeBytes: number;
+    conflictBranch?: boolean | undefined;
+    branchLabel?: string | undefined;
+  }) {
+    const params = new URLSearchParams({
+      baseVersionId: input.baseVersionId,
+      sha256: input.sha256,
+      sizeBytes: String(input.sizeBytes),
+    });
+    if (input.conflictBranch === true) params.set('conflictBranch', 'true');
+    if (input.branchLabel !== undefined)
+      params.set('branchLabel', input.branchLabel);
+    return params.toString();
   }
 
   return {
@@ -360,5 +465,108 @@ export function createDocumentsClient(
         contracts.DocumentPreviewRetryInputSchema.parse({}),
       );
     },
+    openEditor: (projectId, documentId) =>
+      call(editorPath(projectId, documentId), contracts.EditorOpenResultSchema),
+    downloadEditorDraft: async (projectId, documentId) => {
+      const response = await bytesRequest(
+        `${editorPath(projectId, documentId)}/draft`,
+        'GET',
+      );
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    saveEditorDraft: async (projectId, documentId, input) => {
+      const parsed = contracts.EditorDraftSaveInputSchema.parse({
+        baseVersionId: input.baseVersionId,
+        sha256: input.sha256,
+        sizeBytes: input.sizeBytes,
+      });
+      await bytesRequest(
+        `${editorPath(projectId, documentId)}/draft?${binaryQuery(parsed)}`,
+        'PUT',
+        input.bytes,
+      );
+    },
+    saveEditorVersion: async (projectId, documentId, input) => {
+      const parsed = contracts.EditorVersionSaveInputSchema.parse({
+        baseVersionId: input.baseVersionId,
+        sha256: input.sha256,
+        sizeBytes: input.sizeBytes,
+        ...(input.conflictBranch === true ? { conflictBranch: true } : {}),
+        ...(input.branchLabel !== undefined
+          ? { branchLabel: input.branchLabel }
+          : {}),
+      });
+      const response = await bytesRequest(
+        `${editorPath(projectId, documentId)}/versions?${binaryQuery(parsed)}`,
+        'PUT',
+        input.bytes,
+      );
+      return contracts.EditorVersionCreateResultSchema.parse(
+        await response.json(),
+      );
+    },
+    acquireEditorLock: (projectId, documentId) =>
+      call(
+        `${editorPath(projectId, documentId)}/lock`,
+        contracts.EditorLockSchema,
+        'POST',
+      ),
+    heartbeatEditorLock: (projectId, documentId, leaseToken) =>
+      call(
+        `${editorPath(projectId, documentId)}/lock/heartbeat`,
+        contracts.EditorLockSchema,
+        'POST',
+        contracts.EditorLockHeartbeatInputSchema.parse({ leaseToken }),
+      ),
+    releaseEditorLock: async (projectId, documentId, leaseToken) => {
+      await call(
+        `${editorPath(projectId, documentId)}/lock/release`,
+        null,
+        'POST',
+        contracts.EditorLockReleaseInputSchema.parse({ leaseToken }),
+      );
+    },
+    forceReleaseEditorLock: async (projectId, documentId) => {
+      await call(
+        `${editorPath(projectId, documentId)}/lock/force-release`,
+        null,
+        'POST',
+      );
+    },
+    restoreEditorVersion: (projectId, documentId, versionId) =>
+      call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}/restore`,
+        contracts.EditorVersionCreateResultSchema,
+        'POST',
+      ),
+    renameEditorVersion: async (projectId, documentId, versionId, input) => {
+      await call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}/rename`,
+        null,
+        'POST',
+        contracts.EditorVersionRenameInputSchema.parse(input),
+      );
+    },
+    deleteEditorVersion: async (projectId, documentId, versionId) => {
+      await call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}`,
+        null,
+        'DELETE',
+      );
+    },
+    listEditorEdits: (projectId, documentId) =>
+      call(
+        `${editorPath(projectId, documentId)}/edits`,
+        contracts.DocumentEditListResultSchema,
+      ),
+    decideEditorEdit: (projectId, documentId, editId, input) =>
+      call(
+        `${editorPath(projectId, documentId)}/edits/${id(editId)}/decision`,
+        contracts.DocumentEditDecisionResultSchema,
+        'POST',
+        contracts.DocumentEditDecisionInputSchema.parse(input),
+      ),
+    editorExportUrl: (projectId, documentId, format) =>
+      `${editorPath(projectId, documentId)}/export?format=${format}`,
   };
 }

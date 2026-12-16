@@ -126,6 +126,58 @@ export interface EditorPort {
   }): Promise<EditorBytes>;
 }
 
+export const EditorLockStateSchema = z.strictObject({
+  holderUserId: uuid,
+  acquiredAt: timestamp,
+  heartbeatAt: timestamp,
+  expiresAt: timestamp,
+});
+export type EditorLockState = z.infer<typeof EditorLockStateSchema>;
+
+export const EditorLockSchema = EditorLockStateSchema.extend({
+  leaseToken: uuid,
+});
+export type EditorLock = z.infer<typeof EditorLockSchema>;
+
+export const EditorDraftStateSchema = z.strictObject({
+  documentId: uuid,
+  baseVersionId: uuid,
+  sha256: sha256Hex,
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(50 * 1024 * 1024),
+  updatedAt: timestamp,
+});
+export type EditorDraftState = z.infer<typeof EditorDraftStateSchema>;
+
+export const EditorOpenResultSchema = z.strictObject({
+  documentId: uuid,
+  documentName: boundedLabel,
+  currentVersionId: uuid,
+  currentVersionNumber: z.number().int().min(1),
+  mediaType: z.string().min(1).max(255),
+  access: z.enum(['owner', 'editor', 'viewer']),
+  lock: EditorLockStateSchema.nullable(),
+  draft: EditorDraftStateSchema.nullable(),
+});
+export type EditorOpenResult = z.infer<typeof EditorOpenResultSchema>;
+
+export const EditorVersionCreateResultSchema = z.strictObject({
+  versionId: uuid,
+  sha256: sha256Hex,
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(50 * 1024 * 1024),
+  createdAt: timestamp,
+});
+export type EditorVersionCreateResult = z.infer<
+  typeof EditorVersionCreateResultSchema
+>;
+
 export const EditorLockAcquireInputSchema = z.strictObject({});
 export type EditorLockAcquireInput = z.infer<
   typeof EditorLockAcquireInputSchema

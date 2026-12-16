@@ -2932,6 +2932,19 @@ export function prepareOperationProposals(
   return { operations, refusals };
 }
 
+function compactAdvertisedSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compactAdvertisedSchema);
+  if (value === null || typeof value !== 'object') return value;
+  const input = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(input)) {
+    if (key === '$schema') continue;
+    if (key === 'pattern' && input.format === 'uuid') continue;
+    output[key] = compactAdvertisedSchema(item);
+  }
+  return output;
+}
+
 export function permittedToolSchemas(
   registry: RunRegistry,
   capabilities: readonly string[],
@@ -2951,6 +2964,11 @@ export function permittedToolSchemas(
       io: 'input',
     }) as import('../../infrastructure/ai/index.js').JsonValue;
   }
+  if (!('edit_document' in schemas)) return schemas;
+  for (const [id, schema] of Object.entries(schemas))
+    schemas[id] = compactAdvertisedSchema(
+      schema,
+    ) as import('../../infrastructure/ai/index.js').JsonValue;
   return schemas;
 }
 

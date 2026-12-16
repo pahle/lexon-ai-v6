@@ -31,6 +31,7 @@ import { EditorDraftsService } from './editor-drafts.service.js';
 import { EditorLocksService } from './editor-locks.service.js';
 import { EditorVersionsService } from './editor-versions.service.js';
 import { EditorExportService } from './editor-export.service.js';
+import { EditorContentService } from './editor-content.service.js';
 import { EditorEditsService } from './editor-edits.service.js';
 
 const scopeSchema = z.enum(['personal', 'firm']);
@@ -72,6 +73,7 @@ export class LibraryEditorController {
     private readonly drafts: EditorDraftsService,
     private readonly versions: EditorVersionsService,
     private readonly exports: EditorExportService,
+    private readonly content: EditorContentService,
     private readonly edits: EditorEditsService,
   ) {}
 
@@ -182,6 +184,34 @@ export class LibraryEditorController {
       input,
       new Uint8Array(Buffer.concat(chunks)),
     );
+  }
+
+  @Get('content')
+  async downloadCanonical(
+    @Param('scope') scope: string,
+    @Param('kind') kind: string,
+    @Param('documentId') documentId: string,
+    @Res() response: Response,
+  ) {
+    const result = await this.content.currentDocx(
+      currentTenantContext(),
+      container(scope, kind),
+      UuidSchema.parse(documentId),
+    );
+    const ascii = result.fileName.replace(/[^ -~]/g, '_').replace(/"/g, '');
+    const encoded = encodeURIComponent(result.fileName).replace(/'/g, '%27');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
+    );
+    response.setHeader('Content-Security-Policy', 'sandbox');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Content-Type', result.mediaType);
+    response.setHeader('Content-Length', String(result.totalLength));
+    response.status(200);
+    await pipeline(result.stream as never, response as never);
   }
 
   @Get('draft')

@@ -26,6 +26,7 @@ import {
   deadlineResultFields,
   type DeadlineField,
 } from '@/components/chat/deadline-format';
+import { DocumentEditToolCard } from '@/components/chat/document-edit-tool-card';
 import { readMemoryProposal } from '@/components/chat/memory-proposal';
 import { cn } from '@/lib/utils';
 
@@ -475,6 +476,10 @@ export function ChatToolRow(props: ChatToolRowProps) {
     return (
       <QuestionDecisionRecord input={input} output={output} status={status} />
     );
+  }
+
+  if (props.toolName === 'edit_document' && output !== undefined) {
+    return <DocumentEditToolCard output={output} />;
   }
 
   const copy = TOOL_COPY[props.toolName];

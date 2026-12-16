@@ -106,6 +106,15 @@ export function assertVisualIndexLists(index) {
 
 export const DEFAULT_VISUAL_SET = 'F4.1-visual';
 
+/** Playwright snapshot name segments for one visual set's pixel baseline.
+ * The Playwright root is docs/references so dedicated feature lanes compare
+ * inside their own governance directory instead of the central F4.1 set. */
+export function visualBaselineSnapshotArgs(visualSet, id) {
+  if (!/^F\d+(\.\d+)?-visual$/.test(visualSet))
+    throw new Error(`Unknown visual set: ${visualSet}`);
+  return [visualSet, 'baseline', `${id}.png`];
+}
+
 /** The directory of a visual set under docs/references (default: F4.1). */
 export function visualSetDirectory(
   set = process.env.LEXON_VISUAL_SET ?? DEFAULT_VISUAL_SET,

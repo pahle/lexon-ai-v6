@@ -327,7 +327,9 @@ browser E2E/Linux captures; (e) final matrix and merge authorization.
   taxonomy migration pattern requires version suffixes.
 - `reason_summary` is stored only after a strict length/character bound and is
   never raw chain-of-thought or document text.
-- `yjs` is not installed. EigenPal collaboration is out of scope, so the optional
-  collaboration peer is explicitly listed in `peerDependencyRules.ignoreMissing`
-  rather than weakening `strictPeerDependencies` or adding a forbidden direct
-  dependency.
+- Realtime collaboration remains out of scope: `y-webrtc` and
+  `@hocuspocus/provider` are not installed. The original spike treated `yjs` as
+  collaboration-only, but the production frontend build proved that EigenPal
+  Pro's document-session/review lane imports `yjs` unconditionally. `yjs` is
+  therefore pinned as a direct frontend editor peer (`13.6.33`); this does not
+  enable or commit the product to CRDT realtime collaboration.

@@ -114,25 +114,50 @@ function containerMetadata(row: DocumentRow) {
       };
 }
 
-async function resolveDocumentId(
+async function resolveDocumentVersion(
   tx: TenantSession,
   input: {
     readonly documentId?: string | undefined;
     readonly versionId: string;
   },
-): Promise<string | null> {
+): Promise<{
+  readonly documentId: string;
+  readonly versionNumber: number;
+} | null> {
   const { client, ctx } = requireSession(tx);
-  const result = await client.query<{ document_id: string }>(
-    `SELECT v.document_id::text
+  const result = await client.query<{
+    document_id: string;
+    version_number: number;
+  }>(
+    `SELECT v.document_id::text,v.version_number
      FROM app.document_versions v
      JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
      WHERE v.org_id=$1 AND v.id=$2 AND d.deleted_at IS NULL`,
     [ctx.orgId, input.versionId],
   );
-  const documentId = result.rows[0]?.document_id;
-  if (!documentId) return null;
-  if (input.documentId && input.documentId !== documentId) return null;
-  return documentId;
+  const row = result.rows[0];
+  if (!row) return null;
+  if (input.documentId && input.documentId !== row.document_id) return null;
+  return { documentId: row.document_id, versionNumber: row.version_number };
+}
+
+/** validateProposal stores server-enriched display metadata inside the hashed
+ * operation args. That metadata is approval chrome, never model input, so
+ * execute strips it before applying the strict tool schema — the same pattern
+ * memory proposals use. */
+function coreInput(rawInput: unknown): unknown {
+  if (
+    rawInput === null ||
+    typeof rawInput !== 'object' ||
+    Array.isArray(rawInput)
+  )
+    return rawInput;
+  const value = rawInput as Record<string, unknown>;
+  return {
+    ...(value.documentId !== undefined ? { documentId: value.documentId } : {}),
+    versionId: value.versionId,
+    substitutions: value.substitutions,
+  };
 }
 
 async function validateProposal(
@@ -141,17 +166,26 @@ async function validateProposal(
 ): Promise<ToolProposalValidationResult> {
   const parsed = EditorSuggestionInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, refusal: 'invalid_input' };
-  const documentId = await resolveDocumentId(context.tenant, parsed.data);
-  if (!documentId) return { ok: false, refusal: 'stale_or_unavailable' };
-  const row = await lockDocument(context.tenant, documentId);
+  const resolved = await resolveDocumentVersion(context.tenant, parsed.data);
+  if (!resolved) return { ok: false, refusal: 'stale_or_unavailable' };
+  const row = await lockDocument(context.tenant, resolved.documentId);
   if (
     !row ||
     (row.access !== 'owner' && row.access !== 'editor') ||
     row.current_version_id !== parsed.data.versionId ||
-    (await hasPendingEdit(context.tenant, documentId))
+    (await hasPendingEdit(context.tenant, resolved.documentId))
   )
     return { ok: false, refusal: 'stale_or_unavailable' };
-  return { ok: true };
+  return {
+    ok: true,
+    enrichedArgs: {
+      ...parsed.data,
+      display: {
+        documentName: row.display_name,
+        targetVersionLabel: `v${resolved.versionNumber} · current when proposed`,
+      },
+    },
+  };
 }
 
 async function execute(
@@ -164,12 +198,13 @@ async function execute(
 ) {
   const deps = dependencies;
   if (!deps) throw new Error('editor_unavailable');
-  const args = EditorSuggestionInputSchema.parse(input);
+  const args = EditorSuggestionInputSchema.parse(coreInput(input));
   const { client, ctx } = requireSession(context.tenant);
   const userId = ctx.userId;
   if (!userId) throw new ToolExecutionRefusalError('editor_access_denied');
-  const documentId = await resolveDocumentId(context.tenant, args);
-  if (!documentId) throw new ToolExecutionRefusalError('editor_stale');
+  const resolved = await resolveDocumentVersion(context.tenant, args);
+  if (!resolved) throw new ToolExecutionRefusalError('editor_stale');
+  const documentId = resolved.documentId;
   const row = await lockDocument(context.tenant, documentId);
   if (!row || (row.access !== 'owner' && row.access !== 'editor'))
     throw new ToolExecutionRefusalError('editor_access_denied');
@@ -322,9 +357,16 @@ async function execute(
     return {
       status: 'pending_decision' as const,
       editId,
+      documentId,
+      documentName: row.display_name,
+      ...containerMetadata(row),
       sourceVersionId: args.versionId,
       resultVersionId,
       revisionCount: applied.revisionAnchor.revisions.length,
+      reasonSummary: summary,
+      revisionAnchor: applied.revisionAnchor,
+      runId: context.runId,
+      createdAt: new Date().toISOString(),
       sha256,
     };
   } catch (error) {

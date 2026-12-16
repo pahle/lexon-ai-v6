@@ -24,6 +24,7 @@ import {
   signInAs,
   sinarId,
 } from './matter-state-fixtures.js';
+import { makeEditorPrototypeVisualDocx } from '../helpers/f14-docx-fixture.js';
 
 const stack = () => descriptor();
 const matterUrl = (id: string) => `${stack().frontendUrl}/matters/${id}`;
@@ -178,7 +179,7 @@ function listPayload(state: string) {
         }),
         documentRow({
           id: DOC2,
-          displayName: 'Akta Pendirian PT Sinar Abadi.docx',
+          displayName: 'Perjanjian Jual Beli Tanah.docx',
           currentVersion: versionRow({
             mediaType:
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -317,8 +318,18 @@ function listPayload(state: string) {
 /** Intercepts the documents API surface with deterministic payloads plus a
  * range-capable content route serving real PDF bytes. Must be installed
  * AFTER the matter fixtures so it wins route order for document paths. */
-async function installDocumentFixtures(page: Page, getState: () => string) {
+async function installDocumentFixtures(
+  page: Page,
+  getState: () => string,
+  getEditorState: () => string = () => 'readonly',
+) {
   const pdf = capturePdf();
+  const editorBytes = () =>
+    Buffer.from(
+      makeEditorPrototypeVisualDocx({
+        redlines: ['suggesting', 'ai-edits'].includes(getEditorState()),
+      }),
+    );
   const lowTextPdf = capturePdf(
     Array.from(
       { length: 14 },
@@ -391,7 +402,11 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
       // Content bytes — range-aware so pdfjs fetches exactly like the
       // production endpoint.
       if (method === 'GET' && /\/content$/.test(path)) {
-        const bytes = contentPdf(path);
+        const editorDocument = path.includes(DOCDOCXREADY);
+        const bytes = editorDocument ? editorBytes() : contentPdf(path);
+        const contentType = editorDocument
+          ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          : 'application/pdf';
         const range = /bytes=(\d+)-(\d*)/.exec(
           request.headers()['range'] ?? '',
         );
@@ -404,7 +419,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
           );
           return route.fulfill({
             status: 206,
-            contentType: 'application/pdf',
+            contentType,
             body: slice,
             headers: {
               'content-range': `bytes ${start}-${start + slice.length - 1}/${bytes.length}`,
@@ -417,7 +432,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
         }
         return route.fulfill({
           status: 200,
-          contentType: 'application/pdf',
+          contentType,
           body: bytes,
           headers: {
             'accept-ranges': 'bytes',
@@ -427,6 +442,110 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
           },
         });
       }
+      // F14 canonical editor fixture. The visual lane still owns only wire
+      // determinism; the browser loads real DOCX bytes into the real EigenPal
+      // surface, with lock/conflict/AI-edit states varied per capture.
+      if (method === 'GET' && /\/editor$/.test(path)) {
+        const locked = getEditorState() === 'locked-by-other';
+        const now = '2026-11-20T08:35:00.000Z';
+        return json(200, {
+          documentId: DOCDOCXREADY,
+          documentName: 'Perjanjian Jual Beli Tanah.docx',
+          currentVersionId: VER2,
+          currentVersionNumber: 2,
+          mediaType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          access: getEditorState() === 'readonly' ? 'viewer' : 'owner',
+          lock: locked
+            ? {
+                holderUserId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+                acquiredAt: now,
+                heartbeatAt: now,
+                expiresAt: '2026-11-20T08:40:00.000Z',
+              }
+            : null,
+          draft: null,
+        });
+      }
+      if (method === 'GET' && /\/editor\/edits$/.test(path)) {
+        const revisionAnchor = {
+          v: 1,
+          partName: '/word/document.xml',
+          revisions: [
+            {
+              kind: 'insert',
+              id: 'f14-capture-insert',
+              author: 'Lexon AI (on behalf of Dewi Lestari)',
+              date: '2026-11-20T08:34:00.000Z',
+              startParagraphId: 'p-1',
+              startOffset: 12,
+              endParagraphId: 'p-1',
+              endOffset: 34,
+            },
+          ],
+        };
+        return json(200, {
+          edits:
+            getEditorState() === 'ai-edits'
+              ? [
+                  {
+                    editId: '99999999-9999-4999-8999-999999999991',
+                    status: 'pending',
+                    reasonSummary: 'Align the payment deadline.',
+                    revisionAnchor,
+                    decidedByUserId: null,
+                    decidedAt: null,
+                    createdAt: '2026-11-20T08:34:00.000Z',
+                    sourceVersionId: VER1,
+                    resultVersionId: VER2,
+                    runId: '99999999-9999-4999-8999-999999999992',
+                  },
+                ]
+              : [],
+        });
+      }
+      if (method === 'POST' && /\/editor\/lock$/.test(path)) {
+        const now = '2026-11-20T08:35:00.000Z';
+        return json(201, {
+          leaseToken: '88888888-8888-4888-8888-888888888888',
+          holderUserId: dewi.userId,
+          acquiredAt: now,
+          heartbeatAt: now,
+          expiresAt: '2026-11-20T08:40:00.000Z',
+        });
+      }
+      if (
+        method === 'POST' &&
+        /\/editor\/lock\/(heartbeat|release)$/.test(path)
+      ) {
+        if (path.endsWith('/release')) return json(200, {});
+        const now = '2026-11-20T08:35:00.000Z';
+        return json(200, {
+          leaseToken: '88888888-8888-4888-8888-888888888888',
+          holderUserId: dewi.userId,
+          acquiredAt: now,
+          heartbeatAt: now,
+          expiresAt: '2026-11-20T08:40:00.000Z',
+        });
+      }
+      if (method === 'PUT' && /\/editor\/draft$/.test(path))
+        return json(200, {});
+      if (method === 'PUT' && /\/editor\/versions$/.test(path)) {
+        if (getEditorState() === 'conflict')
+          return json(409, { error: 'editor_stale' });
+        return json(201, {
+          versionId: VER2,
+          sha256: '0'.repeat(64),
+          sizeBytes: editorBytes().byteLength,
+          createdAt: '2026-11-20T08:36:00.000Z',
+        });
+      }
+      if (method === 'GET' && /\/editor\/export$/.test(path))
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/octet-stream',
+          body: editorBytes(),
+        });
       if (method === 'GET' && /\/versions$/.test(path)) {
         return json(200, {
           items: [versionRow({ versionNumber: 2, id: VER2 }), versionRow({})],
@@ -444,8 +563,7 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
               id: DOCX1,
               displayName: 'Surat kuasa direksi.docx',
               currentVersion: versionRow({
-                mediaType:
-                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                mediaType: 'application/msword',
                 pageCount: null,
                 // F7.1 task 13 / r20: the capture's distinguishing state is
                 // the failed rendition — the panel copy and the retry
@@ -525,8 +643,10 @@ async function installDocumentFixtures(page: Page, getState: () => string) {
             200,
             documentRow({
               id: DOCDOCXREADY,
-              displayName: 'Akta Pendirian PT Sinar Abadi.docx',
+              displayName: 'Perjanjian Jual Beli Tanah.docx',
               currentVersion: versionRow({
+                id: VER2,
+                versionNumber: 2,
                 mediaType:
                   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                 pageCount: 6,
@@ -620,13 +740,17 @@ test('F7 document capture states — card, upload, viewer', async ({
   await adilWorld(page, playwright);
   const dewiId = await signInAs(page, dewi);
   await installAdilMemberCount(page);
-  const env = { state: 'ready' };
+  const env = { state: 'ready', editorState: 'readonly' };
   await installMatterFixtures(page, () => 'matters-list', {
     userIds: () => ({ [dewi.userId]: dewiId }),
     items: () =>
       matterList(env.state === 'matter-documents-viewer' ? 'viewer' : 'owner'),
   });
-  await installDocumentFixtures(page, () => env.state);
+  await installDocumentFixtures(
+    page,
+    () => env.state,
+    () => env.editorState,
+  );
   await gotoWorkspace(page, 'Dewi');
 
   const openMatter = async () => {
@@ -737,33 +861,185 @@ test('F7 document capture states — card, upload, viewer', async ({
     },
   });
 
-  await captureBrandViews(page, 'document-docx-preview', {
-    open: async () => {
-      env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOCDOCXREADY}`);
-      await expect(page.locator('canvas').first()).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(page.locator('[data-rendition-notice]')).toContainText(
-        'Preview rendition — layout may differ slightly from the original Word file',
-      );
-    },
+  const openEditorCapture = async (
+    state: string,
+    prepare?: () => Promise<void>,
+  ) => {
+    env.state = 'ready';
+    env.editorState = state;
+    await page.goto(`${matterUrl(sinarId)}/documents/${DOCDOCXREADY}`);
+    await expect(
+      page.getByRole('button', { name: 'Viewing', exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole('textbox', { name: 'Document content' }),
+    ).toBeAttached({ timeout: 30_000 });
+    await prepare?.();
+  };
+
+  await captureBrandViews(page, 'document-docx-editor-readonly', {
+    visualSet: 'F14-visual',
+    open: () => openEditorCapture('readonly'),
   });
 
-  await captureBrandViews(page, 'document-preview-preparing', {
-    open: async () => {
+  await captureBrandViews(page, 'document-docx-editor-editing', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('editing', async () => {
+        await page
+          .getByRole('button', { name: 'Editing', exact: true })
+          .click();
+        await expect(page.getByText('You hold the lock')).toBeVisible();
+      }),
+  });
+
+  await captureBrandViews(page, 'document-docx-editor-suggesting', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('suggesting', async () => {
+        await page
+          .getByRole('button', { name: 'Suggesting', exact: true })
+          .click();
+        await expect(
+          page.getByRole('button', { name: 'Suggesting', exact: true }),
+        ).toHaveAttribute('aria-pressed', 'true');
+      }),
+  });
+
+  await captureBrandViews(page, 'document-docx-editor-locked-by-other', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('locked-by-other', async () => {
+        await expect(
+          page.getByText('Locked by another editor.', { exact: true }),
+        ).toBeVisible();
+      }),
+  });
+
+  await captureBrandViews(page, 'document-docx-editor-conflict', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('conflict', async () => {
+        await page
+          .getByRole('button', { name: 'Editing', exact: true })
+          .click();
+        await expect(page.getByText('You hold the lock')).toBeVisible();
+        await page.getByRole('button', { name: /save version/i }).click();
+        await expect(
+          page
+            .getByRole('alert')
+            .filter({ hasText: 'A newer version exists.' }),
+        ).toBeVisible({ timeout: 15_000 });
+      }),
+  });
+
+  await captureBrandViews(page, 'document-docx-editor-comments', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('comments', async () => {
+        await page
+          .getByRole('button', { name: 'Editing', exact: true })
+          .click();
+        const surface = page.getByRole('textbox', {
+          name: 'Document content',
+        });
+        await surface.click();
+        await surface.evaluate((element) => {
+          const phrase = 'menjamin dengan itikad baik';
+          const walker = element.ownerDocument.createTreeWalker(
+            element,
+            NodeFilter.SHOW_TEXT,
+          );
+          const nodes: Node[] = [];
+          let node = walker.nextNode();
+          while (node) {
+            nodes.push(node);
+            node = walker.nextNode();
+          }
+          const offsets: number[] = [];
+          let text = '';
+          for (const candidate of nodes) {
+            offsets.push(text.length);
+            text += candidate.textContent ?? '';
+          }
+          const at = text.indexOf(phrase);
+          if (at < 0) throw new Error('comment target phrase not found');
+          const locate = (offset: number) => {
+            for (let index = nodes.length - 1; index >= 0; index -= 1) {
+              const start = offsets[index]!;
+              const current = nodes[index]!;
+              const length = current.textContent?.length ?? 0;
+              if (offset >= start && offset <= start + length)
+                return { node: current, offset: offset - start };
+            }
+            throw new Error('comment target offset not found');
+          };
+          const start = locate(at);
+          const end = locate(at + phrase.length);
+          const range = element.ownerDocument.createRange();
+          range.setStart(start.node, start.offset);
+          range.setEnd(end.node, end.offset);
+          const selection = element.ownerDocument.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        });
+        await page
+          .getByRole('button', { name: 'Add comment', exact: true })
+          .click();
+        await page
+          .getByRole('textbox', { name: 'New comment', exact: true })
+          .fill('Mohon konfirmasi rumusan ini.');
+        await page
+          .getByRole('button', { name: 'Comment', exact: true })
+          .click();
+        await expect(
+          page.getByText('Mohon konfirmasi rumusan ini.'),
+        ).toBeVisible({ timeout: 15_000 });
+        await page
+          .getByRole('textbox', { name: 'Reply', exact: true })
+          .fill('Sudah dicek terhadap term sheet.');
+        await page.getByRole('button', { name: 'Reply', exact: true }).click();
+        await expect(
+          page.getByText('Sudah dicek terhadap term sheet.'),
+        ).toBeVisible({ timeout: 15_000 });
+      }),
+  });
+
+  await captureBrandViews(page, 'document-docx-editor-ai-edits', {
+    visualSet: 'F14-visual',
+    open: () =>
+      openEditorCapture('ai-edits', async () => {
+        await expect(page.locator('[data-document-edit-card]')).toBeVisible({
+          timeout: 15_000,
+        });
+      }),
+  });
+
+  await captureBrandViews(page, 'document-versions-manage', {
+    visualSet: 'F14-visual',
+    open: async (viewport) => {
       env.state = 'ready';
-      await page.goto(`${matterUrl(sinarId)}/documents/${DOCPREPARING}`);
-      await expect(page.locator('[data-preview-preparing]')).toBeVisible();
+      await page.goto(
+        `${matterUrl(sinarId)}/documents/${DOCDOCXREADY}/versions`,
+      );
+      if (viewport === 'mobile') {
+        await expect(
+          page.locator('[data-slot="data-mobile-row"]', { hasText: 'v1' }),
+        ).toBeVisible({ timeout: 15_000 });
+      } else {
+        await expect(
+          page.getByRole('columnheader', { name: 'Version' }),
+        ).toBeVisible({ timeout: 15_000 });
+      }
+      await page
+        .getByRole('button', { name: 'Actions for version 1', exact: true })
+        .click();
       await expect(
-        page.getByText(
-          'Preparing the preview — the document is already ready',
-          {
-            exact: false,
-          },
-        ),
+        page.getByRole('menuitem', { name: 'Restore', exact: true }),
       ).toBeVisible();
-      await expect(page.locator('canvas')).toHaveCount(0);
+    },
+    close: async () => {
+      await page.keyboard.press('Escape');
     },
   });
 

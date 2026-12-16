@@ -371,7 +371,10 @@ test('editor open and drafts are exact, encrypted, optimistic, and mutation-gate
     expect(open.status).toBe(200);
     expect(await open.json()).toEqual({
       documentId: api.documentId,
+      documentName: 'contract.docx',
       currentVersionId: versionId,
+      currentVersionNumber: 1,
+      mediaType: docxMedia,
       access: 'viewer',
       lock: null,
       draft: null,
@@ -622,27 +625,89 @@ test('library editor route uses the existing library container pattern', async (
          VALUES ($1,$2,NULL,'personal','files',$3,$3,'library.docx',NULL,1)`,
         [api.orgId, documentId, api.owner.userId],
       );
+      const objectKey = `active/${api.orgId}/${documentId}/${versionId}/original/${versionId}`;
       await pools.migrator.query(
         `INSERT INTO app.document_versions
-           (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,status,created_by_user_id)
-         VALUES ($1,$2,$3,1,'library.docx',$4,$5,decode($6,'hex'),'uploaded',$3)`,
-        [api.orgId, versionId, documentId, docxMedia, bytes.byteLength, sha],
+           (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,object_key,status,created_by_user_id)
+         VALUES ($1,$2,$3,1,'library.docx',$4,$5,decode($6,'hex'),$7,'ready',$3)`,
+        [
+          api.orgId,
+          versionId,
+          documentId,
+          docxMedia,
+          bytes.byteLength,
+          sha,
+          objectKey,
+        ],
       );
       await pools.migrator.query(
         `UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2`,
         [api.orgId, documentId, versionId],
       );
+      const storage = new S3Storage({
+        endpoint: services.s3.endpoint,
+        bucket: services.s3.bucket,
+        region: 'us-east-1',
+        credentials: services.s3.credentials,
+        healthTimeoutMs: 2000,
+      });
+      const objectDb = new TenantDatabase({
+        appUrl: services.appUrl,
+        poolMax: 1,
+        statementTimeoutMs: 5000,
+      });
+      try {
+        const kekBase64 =
+          (api.env as Record<string, string | undefined>).DOCUMENT_OBJECT_KEK ??
+          Buffer.alloc(32, 9).toString('base64');
+        const keys = createOrganizationKeyProvider({
+          activeKekKid:
+            (api.env as Record<string, string | undefined>)
+              .DOCUMENT_OBJECT_KEK_KID ?? 'test-v1',
+          resolveKek: () => new Uint8Array(Buffer.from(kekBase64, 'base64')),
+        });
+        await objectDb.withTenant(
+          { orgId: api.orgId, userId: api.owner.userId },
+          async (tx) => {
+            const dek = await keys.getOrCreateDek(tx, api.orgId);
+            await new EncryptedObjectStorage(storage).writeActive({
+              key: objectKey,
+              orgId: api.orgId,
+              objectId: versionId,
+              plaintextLength: bytes.byteLength,
+              plaintext: bytes,
+              dekId: dek.dekId,
+              dek: dek.dek,
+            });
+          },
+        );
+      } finally {
+        await objectDb.close();
+        await storage.close();
+      }
     } finally {
       await pools.close();
     }
     const base = `${api.origin}/api/library/personal/files/documents/${documentId}/editor`;
+    const readViewAudit = async <T>(query: string, values: unknown[]) => {
+      const auditPools = createPlatformPools(services);
+      try {
+        const result = await auditPools.migrator.query(query, values);
+        return result as { rows: T[] };
+      } finally {
+        await auditPools.close();
+      }
+    };
     const open = await fetch(base, {
       headers: api.headers(api.owner.cookieHeaders),
     });
     expect(open.status).toBe(200);
     expect(await open.json()).toMatchObject({
       documentId,
+      documentName: 'library.docx',
       currentVersionId: versionId,
+      currentVersionNumber: 1,
+      mediaType: docxMedia,
       access: 'owner',
       lock: null,
       draft: null,
@@ -651,6 +716,61 @@ test('library editor route uses the existing library container pattern', async (
       headers: api.headers(api.outsider.cookieHeaders),
     });
     expect(outsider.status).toBe(404);
+
+    const content = await fetch(`${base}/content`, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(content.status).toBe(200);
+    expect(content.headers.get('content-type')).toContain(docxMedia);
+    expect(content.headers.get('content-security-policy')).toBe('sandbox');
+    expect(content.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(content.headers.get('cross-origin-resource-policy')).toBe(
+      'same-origin',
+    );
+    expect(content.headers.get('cache-control')).toBe('private, no-store');
+    expect(content.headers.get('content-disposition')).toContain(
+      'library.docx',
+    );
+    expect(new Uint8Array(await content.arrayBuffer())).toEqual(bytes);
+    const outsiderContent = await fetch(`${base}/content`, {
+      headers: api.headers(api.outsider.cookieHeaders),
+    });
+    expect(outsiderContent.status).toBe(404);
+    const wrongUniverse = await fetch(
+      `${api.origin}/api/library/firm/files/documents/${documentId}/editor/content`,
+      { headers: api.headers(api.owner.cookieHeaders) },
+    );
+    expect(wrongUniverse.status).toBe(404);
+    const contentAudit = await readViewAudit<{
+      metadata: Record<string, unknown>;
+    }>(
+      `SELECT metadata FROM ops.audit_events
+       WHERE type='document.viewed.v1' AND metadata->>'documentId'=$1`,
+      [documentId],
+    );
+    expect(contentAudit.rows).toHaveLength(1);
+    expect(contentAudit.rows[0]?.metadata).toMatchObject({
+      libraryScope: 'personal',
+      libraryKind: 'files',
+      documentId,
+      documentVersionId: versionId,
+    });
+    expect(contentAudit.rows[0]?.metadata).not.toHaveProperty('projectId');
+    const serializedAudit = JSON.stringify(contentAudit.rows[0]?.metadata);
+    expect(serializedAudit).not.toContain('library.docx');
+    expect(serializedAudit).not.toContain('active/');
+    const repeat = await fetch(`${base}/content`, {
+      headers: api.headers(api.owner.cookieHeaders),
+    });
+    expect(repeat.status).toBe(200);
+    await repeat.arrayBuffer();
+    const repeatAudit = await readViewAudit<{ count: number }>(
+      `SELECT count(*)::int AS count FROM ops.audit_events
+       WHERE type='document.viewed.v1' AND metadata->>'documentId'=$1`,
+      [documentId],
+    );
+    expect(repeatAudit.rows[0]).toMatchObject({ count: 1 });
+
     const lock = await fetch(`${base}/lock`, {
       method: 'POST',
       headers: api.headers(api.owner.cookieHeaders),

@@ -89,6 +89,47 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
       });
     });
 
+    const validation = await fixture.database.withTenant(
+      { orgId, userId },
+      (tx) =>
+        editDocumentTool.validateProposal!(
+          {
+            documentId,
+            versionId: sourceVersionId,
+            substitutions: [
+              {
+                find: 'within 7 days',
+                replace: 'within 30 days',
+                reason: 'Align the payment deadline.',
+              },
+            ],
+          },
+          {
+            actor: { userId } as never,
+            runId: run.id,
+            tenant: tx,
+          },
+        ),
+    );
+    expect(validation).toEqual({
+      ok: true,
+      enrichedArgs: {
+        documentId,
+        versionId: sourceVersionId,
+        substitutions: [
+          {
+            find: 'within 7 days',
+            replace: 'within 30 days',
+            reason: 'Align the payment deadline.',
+          },
+        ],
+        display: {
+          documentName: 'contract.docx',
+          targetVersionLabel: 'v1 · current when proposed',
+        },
+      },
+    });
+
     const executeEdit = (substitutions: unknown, versionId = sourceVersionId) =>
       fixture.database.withTenant({ orgId, userId }, (tx) =>
         editDocumentTool.execute(
@@ -169,6 +210,10 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
               reason: 'Align the payment deadline.',
             },
           ],
+          display: {
+            documentName: 'contract.docx',
+            targetVersionLabel: 'v1 · current when proposed',
+          },
         },
         {
           runId: run.id,
@@ -181,9 +226,22 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     );
     expect(result).toMatchObject({
       status: 'pending_decision',
+      documentId,
+      documentName: 'contract.docx',
+      projectId,
       sourceVersionId,
+      resultVersionId: expect.any(String),
       revisionCount: 2,
+      reasonSummary: 'Align the payment deadline.',
+      runId: run.id,
+      createdAt: expect.any(String),
     });
+    expect(
+      (result as { revisionAnchor?: { revisions?: unknown[] } }).revisionAnchor
+        ?.revisions,
+    ).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toContain('within 7 days');
+    expect(JSON.stringify(result)).not.toContain('within 30 days');
     const editId = (result as { editId: string }).editId;
     const resultVersionId = (result as { resultVersionId: string })
       .resultVersionId;

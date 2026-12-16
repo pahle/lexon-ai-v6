@@ -143,6 +143,10 @@ export function buildVisualBaselineManifest(
 ): VisualBaselineManifest;
 export const DEFAULT_VISUAL_SET: 'F4.1-visual';
 export function visualSetDirectory(set?: string, root?: string): string;
+export function visualBaselineSnapshotArgs(
+  visualSet: string,
+  id: string,
+): [string, string, string];
 export function invalidateRecapturedApproval<
   T extends { status: string; images?: Record<string, { sha256: string }> },
 >(
