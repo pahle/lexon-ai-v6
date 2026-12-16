@@ -24,6 +24,7 @@ import {
 } from './pdf-viewer';
 import type { DocumentAccess } from './documents-card';
 import { DocxEditorShell } from '@/modules/docx-editor/editor-shell';
+import { PreviewPreparing, PreviewUnavailable } from './docx-pending';
 import type { EditorApi } from '@/modules/docx-editor/types';
 
 function bindEditorApi(
@@ -231,6 +232,38 @@ export const DocumentPage: FC<{
                 onReloadLatest={() => void detail.refetch()}
               />
             );
+          }
+          if (current.mediaType === 'application/msword') {
+            const downloadUrl = client.downloadUrl(
+              projectId,
+              documentId,
+              current.versionNumber,
+            );
+            if (current.previewState === 'preparing')
+              return (
+                <PreviewPreparing
+                  projectId={projectId}
+                  displayName={document.displayName}
+                  downloadUrl={downloadUrl}
+                />
+              );
+            if (current.previewState === 'unavailable')
+              return (
+                <PreviewUnavailable
+                  projectId={projectId}
+                  displayName={document.displayName}
+                  downloadUrl={downloadUrl}
+                  {...(canMutate
+                    ? {
+                        onRetry: () => {
+                          void client
+                            .retryPreview(projectId, documentId, current.id)
+                            .then(() => detail.refetch());
+                        },
+                      }
+                    : {})}
+                />
+              );
           }
           // Source selection: the OCR artifact is the best reading copy
           // whenever one exists (lossless plus text layer); otherwise Word
