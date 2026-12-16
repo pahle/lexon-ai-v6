@@ -2932,6 +2932,19 @@ export function prepareOperationProposals(
   return { operations, refusals };
 }
 
+function compactAdvertisedSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compactAdvertisedSchema);
+  if (value === null || typeof value !== 'object') return value;
+  const input = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(input)) {
+    if (key === '$schema') continue;
+    if (key === 'pattern' && input.format === 'uuid') continue;
+    output[key] = compactAdvertisedSchema(item);
+  }
+  return output;
+}
+
 export function permittedToolSchemas(
   registry: RunRegistry,
   capabilities: readonly string[],
@@ -2947,9 +2960,11 @@ export function permittedToolSchemas(
       (tool.kind === 'write' && tool.idempotency.mode !== 'transactional')
     )
       continue;
-    schemas[tool.id] = z.toJSONSchema(tool.inputSchema, {
-      io: 'input',
-    }) as import('../../infrastructure/ai/index.js').JsonValue;
+    schemas[tool.id] = compactAdvertisedSchema(
+      z.toJSONSchema(tool.inputSchema, {
+        io: 'input',
+      }),
+    ) as import('../../infrastructure/ai/index.js').JsonValue;
   }
   return schemas;
 }

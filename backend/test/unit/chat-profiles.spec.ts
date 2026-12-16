@@ -82,6 +82,43 @@ describe('production chat profiles', () => {
       expect(input.schemas ?? {}).not.toHaveProperty(toolId);
   });
 
+  it('omits transport-redundant schema metadata while preserving validation constraints', () => {
+    const registry = createProductionRunRegistry();
+    const schemas = permittedToolSchemas(registry, [
+      'documents.retrieve',
+      'editor.write',
+    ]);
+    const serialized = JSON.stringify(schemas);
+    expect(serialized).not.toContain('$schema');
+
+    const readChunk = schemas.read_chunk as {
+      additionalProperties?: boolean;
+      properties?: {
+        chunkRef?: {
+          properties?: {
+            documentVersionId?: { format?: string; pattern?: string };
+          };
+        };
+      };
+    };
+    const versionId =
+      readChunk.properties?.chunkRef?.properties?.documentVersionId;
+    expect(versionId?.format).toBe('uuid');
+    expect(versionId?.pattern).toBeUndefined();
+    expect(readChunk.additionalProperties).toBe(false);
+
+    const editDocument = schemas.edit_document as {
+      properties?: {
+        versionId?: { format?: string; pattern?: string };
+        substitutions?: { minItems?: number; maxItems?: number };
+      };
+    };
+    expect(editDocument.properties?.versionId?.format).toBe('uuid');
+    expect(editDocument.properties?.versionId?.pattern).toBeUndefined();
+    expect(editDocument.properties?.substitutions?.minItems).toBe(1);
+    expect(editDocument.properties?.substitutions?.maxItems).toBe(20);
+  });
+
   it('keeps the pre-F14 tool-schema envelope byte-stable when editor.write is inactive', () => {
     const registry = createProductionRunRegistry();
     const inactiveCapabilities = CHAT_PROFILES.chat.capabilities.filter(
