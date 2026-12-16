@@ -28,6 +28,7 @@ const vendor = vi.hoisted(() => ({
     value: null,
   },
   commentDraftHandler: null as null | (() => void),
+  reviewOptions: [] as unknown[],
   review: {
     ready: true,
     items: [],
@@ -67,7 +68,10 @@ vi.mock('@docx-editor.dev/react', () => ({
 
 vi.mock('@docx-editor.dev/pro/react', () => ({
   reviewModule: () => ({ name: 'review' }),
-  useReview: () => vendor.review,
+  useReview: (options: unknown) => {
+    vendor.reviewOptions.push(options);
+    return vendor.review;
+  },
 }));
 
 function openWire(overrides: Partial<EditorOpenWire> = {}): EditorOpenWire {
@@ -117,6 +121,7 @@ beforeEach(() => {
   vendor.rootProps = null;
   vi.clearAllMocks();
   vendor.review.items = [];
+  vendor.reviewOptions = [];
 });
 
 describe('DocxEditorShell', () => {
@@ -538,6 +543,57 @@ describe('DocxEditorShell', () => {
       resolve.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(vendor.review.resolve).toHaveBeenCalledWith(comment);
+    await view.unmount();
+  });
+
+  it('pairs replacement revisions and exposes bulk accept and reject decisions', async () => {
+    const first = {
+      key: 'rev-1',
+      kind: 'revision',
+      revisionKind: 'replace',
+      author: 'Lexon AI',
+      text: 'Lampiran A',
+    };
+    const second = {
+      key: 'rev-2',
+      kind: 'revision',
+      revisionKind: 'replace',
+      author: 'Lexon AI',
+      text: 'menjamin dengan itikad baik',
+    };
+    vendor.review.items = [first, second] as never;
+    const view = await render(
+      <DocxEditorShell
+        client={client()}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('Lampiran A'),
+    );
+    expect(vendor.reviewOptions).toContainEqual({ pairReplacements: true });
+
+    const acceptAll = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Accept all',
+    );
+    expect(acceptAll, 'bulk accept control').toBeTruthy();
+    await act(async () => {
+      acceptAll!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.review.accept).toHaveBeenCalledWith(first);
+    expect(vendor.review.accept).toHaveBeenCalledWith(second);
+
+    const rejectAll = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Reject all',
+    );
+    expect(rejectAll, 'bulk reject control').toBeTruthy();
+    await act(async () => {
+      rejectAll!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.review.reject).toHaveBeenCalledWith(first);
+    expect(vendor.review.reject).toHaveBeenCalledWith(second);
     await view.unmount();
   });
 
