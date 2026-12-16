@@ -1764,3 +1764,167 @@ test('exhausted extraction retries settle unfinished row cells as provider error
     await world.pools.close();
   }
 }, 120_000);
+
+test('concurrent duplicate extraction deliveries settle usage once in a multi-row run', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 4,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const review = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      { name: 'Duplicate extraction matrix', matterId: scenario.projectId },
+    );
+    const reviewId = review.json.id as string;
+    const rowIds: string[] = [];
+    for (const [position, label] of [
+      [0, 'Duplicate extraction source A.pdf'],
+      [1, 'Duplicate extraction source B.pdf'],
+    ] as const) {
+      const version = await world.seedDocumentVersion({
+        orgId: scenario.team.id,
+        projectId: scenario.projectId,
+        uploader: scenario.owner,
+        displayName: label,
+        documentText:
+          'The agreement may be terminated with thirty days written notice.',
+      });
+      const row = await world.api(
+        scenario.owner,
+        'POST',
+        `/api/tabular-reviews/${reviewId}/rows`,
+        { documentVersionId: version.versionId, position },
+      );
+      expect(row.status).toBe(201);
+      rowIds.push(row.json.id as string);
+    }
+    const column = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Termination',
+        question: 'How can the agreement be terminated?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    expect(column.status).toBe(201);
+    const estimateResponse = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const started = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      { estimateVersion: estimate.version, overwriteManualEdits: false },
+    );
+    const run = TabularRunSchema.parse(started.json);
+    const caller = {
+      call: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return {
+          output: {
+            cell_000: {
+              value: 'With thirty days written notice',
+              citations: [
+                {
+                  chunkIndex: 0,
+                  page: null,
+                  paragraph: null,
+                  excerpt: 'thirty days written notice',
+                },
+              ],
+            },
+          },
+          usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
+          costUsd: '0.000123',
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const job = {
+      outboxId: randomUUID(),
+      type: 'tabular.extract.v1' as const,
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: {
+        reviewId,
+        runId: run.id,
+        rowId: rowIds[0]!,
+        generation: run.generation,
+      },
+    };
+    await expect(
+      Promise.all([
+        worker.execute(job, {
+          signal: new AbortController().signal,
+          permit,
+        }),
+        worker.execute(job, {
+          signal: new AbortController().signal,
+          permit,
+        }),
+      ]),
+    ).resolves.toEqual([{ kind: 'done' }, { kind: 'done' }]);
+    const runRow = await world.pools.migrator.query<{
+      status: string;
+      completed_cell_count: number;
+      error_cell_count: number;
+      actual_model_calls: number;
+      actual_input_tokens: number;
+      actual_output_tokens: number;
+      actual_cached_input_tokens: number;
+      actual_cost_usd: string;
+    }>(
+      `SELECT status,completed_cell_count,error_cell_count,actual_model_calls,
+        actual_input_tokens,actual_output_tokens,actual_cached_input_tokens,actual_cost_usd::text
+       FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, reviewId, run.id],
+    );
+    expect(runRow.rows[0]).toEqual({
+      status: 'running',
+      completed_cell_count: 1,
+      error_cell_count: 0,
+      actual_model_calls: 1,
+      actual_input_tokens: 101,
+      actual_output_tokens: 23,
+      actual_cached_input_tokens: 17,
+      actual_cost_usd: '0.000123',
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);

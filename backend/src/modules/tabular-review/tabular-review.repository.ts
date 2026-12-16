@@ -856,8 +856,9 @@ export class TabularReviewRepository {
       run.status === 'failed'
     )
       return 'superseded';
+    let transitionedCells = 0;
     for (const cell of input.cells) {
-      await client.query(
+      const updated = await client.query(
         `UPDATE app.tabular_cells
          SET status=$5,value_json=$6::jsonb,citations_json=$7::jsonb,
            verification_state=CASE WHEN $5='done' AND jsonb_array_length($7::jsonb)>0 THEN 'pending' ELSE 'not_applicable' END,
@@ -882,7 +883,9 @@ export class TabularReviewRepository {
           input.runId,
         ],
       );
+      transitionedCells += updated.rowCount ?? 0;
     }
+    if (transitionedCells === 0) return 'applied';
     await client.query(
       `WITH counts AS (
          SELECT
