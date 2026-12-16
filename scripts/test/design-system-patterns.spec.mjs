@@ -26,8 +26,9 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
   const normalizedBody = body.replace(/\s+/g, ' ').toLowerCase();
   for (const required of [
     'prototype revision 31',
-    'subject to STOP (b) adjudication',
+    'approved by the product owner',
     'sticky document column',
+    'Re-run needed',
     'keyboard',
     'not by color alone',
     'pending',

@@ -2,7 +2,7 @@
 
 Date: 2026-12-16  
 Branch: `f13-tabular-review`  
-Current phase: prototype r31 / STOP (b) candidate preparation; product implementation has not begun.
+Current phase: STOP (a) and STOP (b) approved in full; TDD backend/contracts/evals implementation toward STOP (c).
 
 ## Completed
 
@@ -32,4 +32,4 @@ Current phase: prototype r31 / STOP (b) candidate preparation; product implement
 
 ## Next action
 
-Commit and push the r31 sticky-footer regression fix, wait for exact-head CI, and post PR evidence. STOP (a) remains pending human adjudication at exact head `e60f3b137401c48c13be5c177384f0bd91d85dea`; its final evidence is in PR comment https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7764104867. The prior STOP (b) candidate `bfb3ad639b43ed0425ed065dd816df54d0d9c851` went green but is superseded by this footer fix. STOP (b) is only ready for review after the new exact-head run is green; it is not granted. Do not begin product implementation before STOP (a) approval, and do not implement frontend product UI before STOP (b) approval.
+STOP (a) and STOP (b) are approved in full; owner adjudication is recorded in PR comment https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7771732867. Proceed with Tasks 1–16 toward STOP (c): shared contracts, migration 0180 with forced RLS, authorization, review/column/row APIs, run estimation/enqueueing, batch permits/cancellation, extraction worker, citation verification, cell state, SSE, tabular chat context, XLSX export, usage/audit, F18 lifecycle, evals, and exact-head gate evidence. Product frontend implementation remains out of scope until STOP (c).

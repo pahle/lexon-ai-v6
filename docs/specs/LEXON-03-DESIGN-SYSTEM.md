@@ -829,12 +829,13 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
 
 ### 5.9 Tabular review matrix (F13)
 
-**Status:** proposed, subject to STOP (b) adjudication.
+**Status:** approved by the product owner, 2026-12-16.
 
 A tabular review is a workspace matrix for comparing many documents across the
 same typed extraction questions. It is not a general replacement for the data
 views kit: the review list still uses §5.7, while the open review uses this
-pattern because rows and columns are equally important.
+pattern because rows and columns are equally important. In the review list,
+the Status column minimum width must fit `Re-run needed` without truncation.
 
 **Workspace chrome**
 
@@ -926,7 +927,7 @@ pattern because rows and columns are equally important.
 
 | Version | Change |
 |---|---|
-| 3.7 | **Proposed (F13 STOP (b) candidate, 2026-12-16):** the tabular review matrix pattern (§5.9): a sticky-document, two-axis extraction grid with explicit non-color cell states, cell citation drawer, table-scoped chat, pre-run cost estimate, manual-edit/stale re-run confirmation, within-organization sharing, asynchronous XLSX export state, and mobile behavior. Visual target for adjudication: prototype revision 31 `tabular-*` states. Frontmatter version brought into sync with the document table. |
+| 3.7 | **Added (product owner, F13 STOP (b) approval, 2026-12-16):** the tabular review matrix pattern (§5.9): a sticky-document, two-axis extraction grid with explicit non-color cell states, cell citation drawer, table-scoped chat, pre-run cost estimate, manual-edit/stale re-run confirmation, within-organization sharing, asynchronous XLSX export state, and mobile behavior. Visual target for adjudication: prototype revision 31 `tabular-*` states. Frontmatter version brought into sync with the document table. |
 | 3.6 | **Added (product owner, F6 prototype review, 2026-11-25):** the Matters sidebar group with sub-items (§4), the Settings → Matters section (§5.2), and Matters patterns (§5.8): Matters page, matter page with avatar stack and Instructions card, owner-only row menus, read-only chat bar, members and share dialogs with restricted members, and the organization Restrict access dialog. Visual target: prototype revision 18. Header version and date brought up to date (they still showed 3.1) |
 | 3.5 | **Added (product owner, F5 decision 8, 2026-11-24):** two question kinds in the docked question panel: select all that apply (checkbox rows) and text only (one text field), with Next/Send in the footer; prototype revision 17 states `chat-question-select` and `chat-question-text` (§5.3). |
 | 3.4 | **Added (product owner, F5 prototype review, 2026-11-24):** tool activity rows that follow the answer text, the Waiting for you marker, question and approval panels docked above the composer (single and several questions), and decision records in the thread (§5.3). Visual target: `docs/design/f4.1-prototype/` revision 17 |
