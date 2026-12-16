@@ -821,6 +821,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 .quota-block b{display:flex;gap:8px;align-items:center;font-weight:600}.quota-block p{margin:5px 0 0;color:var(--mfg)}
 .app.mobile .audit-row{grid-template-columns:1fr;gap:5px}.app.mobile .audit-actor{white-space:normal}.app.mobile .usage-hero{grid-template-columns:1fr}.app.mobile .usage-state{text-align:left}
 
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
 /* ===== Revision 31 (F13): tabular review matrix, cell drawer, review chat, sharing, and export ===== */
 .tr-page{position:relative;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;overflow:hidden}
 .tr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;min-width:0}
@@ -1298,7 +1299,7 @@ const C={
  menu:(open='')=>`<span style="position:relative;display:inline-flex"><button class="ib" aria-label="Row actions">${sv('dots')}</button>${open}</span>`
 };
 function dvTable({cols,rows,select=false,selected=[],hover=-1}){
- const head=`<thead><tr>${select?`<th class="w-cb">${dvCb(selected.length&&selected.length===rows.length)}</th>`:''}${cols.map(c=>`<th class="${c.num?'num':''} ${c.cls||''}" style="${c.w?`width:${c.w}`:''}" ${c.sort?`aria-sort="${c.sort==='down'?'descending':'ascending'}"`:''}>${c.sort?`<span class="srt">${c.label}${sv(c.sort==='down'?'arrowdown':'arrowup2',14)}</span>`:c.label}</th>`).join('')}</tr></thead>`;
+ const head=`<thead><tr>${select?`<th class="w-cb">${dvCb(selected.length&&selected.length===rows.length)}</th>`:''}${cols.map(c=>`<th scope="col" class="${c.num?'num':''} ${c.cls||''}" style="${c.w?`width:${c.w}`:''}" ${c.sort?`aria-sort="${c.sort==='down'?'descending':'ascending'}"`:''}>${c.sort?`<span class="srt">${c.label}${sv(c.sort==='down'?'arrowdown':'arrowup2',14)}</span>`:c.label||'<span class="sr-only">Row actions</span>'}</th>`).join('')}</tr></thead>`;
  const body=rows.map((r,i)=>`<tr class="${r.cls||''} ${selected.includes(i)?'sel':''} ${hover===i?'hov':''}">${select?`<td class="w-cb">${dvCb(selected.includes(i))}</td>`:''}${r.cells.map((v,j)=>`<td class="${cols[j].num?'num':''} ${cols[j].mut?'mut':''} ${cols[j].cls||''}">${v}</td>`).join('')}</tr>`).join('');
  const mob=`<div class="dv-mlist">${rows.map((r,i)=>`<div class="dv-mrow ${r.cls||''} ${selected.includes(i)?'sel':''}">${select?`<span style="padding-top:8px">${dvCb(selected.includes(i))}</span>`:''}${r.m.lead||''}<span class="t"><b>${r.m.title}</b>${r.m.sub?`<small>${r.m.sub}</small>`:''}${r.m.badge?`<span class="s">${r.m.badge}</span>`:''}${r.m.meta?`<span class="s">${r.m.meta}</span>`:''}</span>${r.m.menu===false?'':`<button class="ib" aria-label="Row actions">${sv('dots')}</button>`}</div>`).join('')}</div>`;
  return `<table class="dv-table">${head}<tbody>${body}</tbody></table>${mob}`;
@@ -2722,11 +2723,11 @@ function trMatrix(mode='running'){
    const cell=trCellFor(r,c,mode);
    const icon=cell.st==='running'?'<span class="spin" aria-hidden="true"></span>':cell.manual?sv('pen',11):sv(TR_STATUS_ICON[cell.st]||'checkc',11);
    const cite=cell.st==='done'&&(r+c)%3!==0?`<span class="tr-citebit">${(r+c)%2+1}</span>`:'';
-   return `<div class="tr-c ${cell.st} ${cell.manual?'manual':''} ${r===4&&c===1?'sel':''}" role="gridcell" aria-label="${col[0]} in ${doc}: ${cell.st}${cell.manual?', manually edited':''}" title="${cell.st}${cell.manual?' · manually edited':''}"><span class="tr-cellstate" aria-hidden="true">${icon}</span><span class="tr-cellval">${cell.text}${cite}</span></div>`;
+   return `<div class="tr-c ${cell.st} ${cell.manual?'manual':''} ${r===4&&c===1?'sel':''}" role="gridcell" title="${col[0]} in ${doc}: ${cell.st}${cell.manual?' · manually edited':''}"><span class="sr-only">Status: ${cell.st}${cell.manual?', manually edited':''}. </span><span class="tr-cellstate" aria-hidden="true">${icon}</span><span class="tr-cellval">${cell.text}${cite}</span></div>`;
   }).join('');
   return `<div class="tr-r" role="row" style="grid-template-columns:${template};width:${width}px"><div class="tr-c" role="rowheader"><span class="tr-doc"><b>${doc}</b><small>version ${r%3+1} · indexed</small></span></div>${cells}</div>`;
  }).join('');
- return `<div class="tr-gridscroll"><div class="tr-matrix" role="grid" aria-label="Tabular review extraction grid: 50 documents by 20 columns">${head}${rows}<div class="tr-gridfoot" style="width:${width}px">${sv('table',12)}<span>50 rows × 20 columns · 1,000 cells · horizontal scroll keeps the document column pinned</span></div></div></div>`;
+ return `<div class="tr-gridscroll" tabindex="0"><div class="tr-matrix" role="grid" aria-label="Tabular review extraction grid: 50 documents by 20 columns">${head}${rows}<div class="tr-gridfoot" style="width:${width}px">${sv('table',12)}<span>50 rows × 20 columns · 1,000 cells · horizontal scroll keeps the document column pinned</span></div></div></div>`;
 }
 function trHead(mode){
  const running=mode==='running',pre=mode==='pre';

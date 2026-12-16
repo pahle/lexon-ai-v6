@@ -60,7 +60,7 @@ and the STOP (a) candidate design
 is reserved for the parallel F14 slice. The 32 views (8 states × desktop/mobile ×
 light/dark) are listed in `docs/references/F4.1-visual/index.json` under
 `planned` until the slice builds them; `PROTOTYPE_REVISION` in
-`scripts/visual-compare-prototype.mjs` names revision 31.
+`scripts/visual-compare-prototype.mjs` names revision 31. `docs/specs/LEXON-03-DESIGN-SYSTEM.md` v3.7 carries the matching proposed design-system amendment for this new matrix pattern.
 
 - **Review list** (`tabular-reviews-list`): the data-views list composes
   matter, standalone, and shared reviews with scope, matrix size, status,

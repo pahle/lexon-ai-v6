@@ -183,4 +183,18 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     [],
     'every r31 state enters the visual index as planned before implementation',
   );
+  const prototypeHtml = readFileSync(
+    resolve(prototypeDirectory, 'source/prototype.html'),
+    'utf8',
+  );
+  assert.match(
+    prototypeHtml,
+    /class="tr-gridscroll" tabindex="0"/,
+    'the two-axis tabular grid scroll region is keyboard reachable',
+  );
+  assert.doesNotMatch(
+    prototypeHtml,
+    /role="gridcell" aria-label=/,
+    'grid cells do not override their visible value with a mismatched accessible name',
+  );
 });

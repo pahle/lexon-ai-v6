@@ -180,7 +180,7 @@ F18 deletion mapping covers review deletion, document deletion/version replaceme
 
 ### Frontend architecture (post-STOP (b) only)
 
-Use the adjudicated r31 prototype. Product implementation uses TanStack Table v9 feature registration plus independent row/column virtualizers. Keep document label sticky, state icons/text in addition to color, stable scroll position during SSE updates, keyboard navigation, focus-managed drawer, assistant-ui chat side panel, share dialog, and export state. No product frontend work is authorized by this spec before STOP (b).
+LEX-DS-001 v3.7 is the proposed design-system amendment for this new matrix pattern and remains subject to the same STOP (b) adjudication. Use the adjudicated r31 prototype. Product implementation uses TanStack Table v9 feature registration plus independent row/column virtualizers. Keep document label sticky, state icons/text in addition to color, stable scroll position during SSE updates, keyboard navigation, focus-managed drawer, assistant-ui chat side panel, share dialog, and export state. No product frontend work is authorized by this spec before STOP (b).
 
 ## Testing and eval strategy
 
