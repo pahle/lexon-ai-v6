@@ -21,6 +21,7 @@ import {
 } from './tabular-extraction-plan.js';
 import type { TabularRowExtractor } from './tabular-extraction-worker.js';
 import { TabularReviewRepository } from './tabular-review.repository.js';
+import type { ReviewStreamPublisher } from './tabular-review-streams.js';
 
 export interface TabularStructuredModelCall {
   readonly model: string;
@@ -210,6 +211,7 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     private readonly caller: TabularStructuredModelCaller,
     private readonly repository = new TabularReviewRepository(),
     private readonly retrieval = new DocumentRetrievalService(),
+    private readonly publisher?: ReviewStreamPublisher,
   ) {}
 
   async extractRow(input: {
@@ -473,5 +475,36 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         });
       },
     );
+    if (this.publisher) {
+      // Frames carry the post-write content versions, so read the settled
+      // cells back before publishing; publication itself is best-effort.
+      const settled = await this.database.withTenant(
+        { orgId: input.orgId, userId: input.userId },
+        async (tx) => {
+          const rows = [];
+          for (const columnId of columnIds) {
+            const value = await this.repository.cell(
+              tx,
+              input.reviewId,
+              input.rowId,
+              columnId,
+            );
+            if (value) rows.push(value);
+          }
+          return rows;
+        },
+      );
+      const occurredAt = new Date().toISOString();
+      for (const cell of settled)
+        void this.publisher.publish(input.reviewId, {
+          type: 'cell_status',
+          reviewId: input.reviewId,
+          rowId: input.rowId,
+          columnId: cell.columnId,
+          status: cell.status,
+          version: cell.version,
+          occurredAt,
+        });
+    }
   }
 }

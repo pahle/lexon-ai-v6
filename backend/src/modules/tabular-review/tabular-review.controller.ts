@@ -8,14 +8,82 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import type {
+  SseFrame,
+  SseSink,
+} from '../../infrastructure/queue/stream-hub.js';
+import { TabularReviewEventsService } from './tabular-review-streams.js';
 import { UuidSchema } from '@lexon/contracts';
 import { currentTenantContext } from '../identity-access/index.js';
 import { TabularReviewService } from './tabular-review.service.js';
 
 @Controller('tabular-reviews')
 export class TabularReviewController {
-  constructor(private readonly reviews: TabularReviewService) {}
+  constructor(
+    private readonly reviews: TabularReviewService,
+    private readonly events: TabularReviewEventsService,
+  ) {}
+
+  @Get(':reviewId/events')
+  async stream(
+    @Param('reviewId') reviewId: string,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    let subscription: { close(): Promise<void> } | undefined;
+    let disconnected = false;
+    let resolveDisconnected!: () => void;
+    const disconnectedPromise = new Promise<void>((resolve) => {
+      resolveDisconnected = resolve;
+    });
+    const sink: SseSink = {
+      write: (frame: SseFrame) => {
+        if (disconnected || response.destroyed) return false;
+        if (!response.headersSent) {
+          response.status(200);
+          response.setHeader(
+            'content-type',
+            'text/event-stream; charset=utf-8',
+          );
+          response.setHeader('cache-control', 'no-cache, no-transform');
+          response.setHeader('x-accel-buffering', 'no');
+        }
+        response.flushHeaders();
+        response.write(
+          frame.data.startsWith(':')
+            ? `${frame.data}\n\n`
+            : `${frame.id ? `id: ${frame.id}\n` : ''}data: ${frame.data}\n\n`,
+        );
+        return !response.writableNeedDrain;
+      },
+      drain: () => Promise.resolve(true),
+      close: async () => {
+        if (!response.writableEnded && !response.destroyed) response.end();
+      },
+    };
+    response.on('close', () => {
+      disconnected = true;
+      resolveDisconnected();
+      void subscription?.close();
+    });
+    try {
+      subscription = await this.events.connect(
+        currentTenantContext(),
+        UuidSchema.parse(reviewId),
+        request.header('last-event-id') ?? undefined,
+        sink,
+      );
+      if (disconnected || response.destroyed || response.writableEnded)
+        await subscription.close();
+      else await disconnectedPromise;
+    } finally {
+      await subscription?.close();
+    }
+  }
 
   @Post() create(@Body() input: unknown) {
     return this.reviews.create(currentTenantContext(), input);

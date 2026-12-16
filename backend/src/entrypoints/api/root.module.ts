@@ -157,7 +157,7 @@ export class ApiRootModule {
               },
               ...workflowsApiProviders(),
               ...skillsApiProviders(),
-              ...tabularReviewApiProviders(),
+              ...tabularReviewApiProviders(config),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],

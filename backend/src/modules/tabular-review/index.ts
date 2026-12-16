@@ -11,3 +11,8 @@ export { TabularReviewRepository } from './tabular-review.repository.js';
 export { TabularReviewController } from './tabular-review.controller.js';
 export { TabularExtractionWorker } from './tabular-extraction-worker.js';
 export { TabularStructuredRowExtractor } from './tabular-structured-row-extractor.js';
+export {
+  ReviewStreamPublisher,
+  TabularReviewEventsService,
+  reviewStreamKey,
+} from './tabular-review-streams.js';

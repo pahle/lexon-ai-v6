@@ -43,6 +43,7 @@ import {
   type ReviewListRecord,
   type ReviewRecord,
 } from './tabular-review.repository.js';
+import type { ReviewStreamPublisher } from './tabular-review-streams.js';
 
 const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
 const badRequest = () => new IdentityError('VALIDATION_ERROR', 400);
@@ -184,7 +185,16 @@ export class TabularReviewService {
     private readonly access: TabularReviewAccessService,
     private readonly repository = new TabularReviewRepository(),
     private readonly outbox = new OutboxRepository(),
+    private readonly publisher?: ReviewStreamPublisher,
   ) {}
+
+  private publish(event: Parameters<ReviewStreamPublisher['publish']>[1] & {
+    reviewId: string;
+  }): void {
+    // Stream publication is fire-and-forget after commit; missed events are
+    // recovered through cursor-gap invalidation and snapshot reconciliation.
+    void this.publisher?.publish(event.reviewId, event);
+  }
 
   async create(ctx: TenantRequestContext, input: unknown) {
     const parsed = TabularReviewCreateInputSchema.parse(input);
@@ -500,6 +510,15 @@ export class TabularReviewService {
       if (outcome === 'conflict') throw conflict();
       const value = await this.repository.cell(tx, reviewId, rowId, columnId);
       if (!value) throw new IdentityError('NOT_FOUND', 404);
+      this.publish({
+        type: 'cell_status',
+        reviewId,
+        rowId,
+        columnId,
+        status: value.status,
+        version: value.version,
+        occurredAt: value.updatedAt,
+      });
       return value;
     });
   }
@@ -608,11 +627,22 @@ export class TabularReviewService {
           runId,
         },
       );
-      return this.repository.markRunCancelled(tx, {
+      const cancelled = await this.repository.markRunCancelled(tx, {
         reviewId,
         runId,
         cancelledCellCount,
       });
+      this.publish({
+        type: 'run_status',
+        reviewId,
+        runId,
+        status: cancelled.status,
+        generation: cancelled.generation,
+        completedCellCount: cancelled.completedCellCount,
+        errorCellCount: cancelled.errorCellCount,
+        occurredAt: new Date().toISOString(),
+      });
+      return cancelled;
     });
   }
 
@@ -667,6 +697,26 @@ export class TabularReviewService {
             priority: 8,
           },
         );
+      this.publish({
+        type: 'run_status',
+        reviewId,
+        runId,
+        status: run.status,
+        generation: run.generation,
+        completedCellCount: run.completedCellCount,
+        errorCellCount: run.errorCellCount,
+        occurredAt: new Date().toISOString(),
+      });
+      this.publish({
+        type: 'run_status',
+        reviewId,
+        runId,
+        status: run.status,
+        generation: run.generation,
+        completedCellCount: run.completedCellCount,
+        errorCellCount: run.errorCellCount,
+        occurredAt: new Date().toISOString(),
+      });
       return run;
     });
   }

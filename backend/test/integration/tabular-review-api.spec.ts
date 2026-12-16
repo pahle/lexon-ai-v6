@@ -172,7 +172,7 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     }
     return { documentId, versionId };
   }
-  return { app, api, signIn, scenario, seedDocumentVersion, pools };
+  return { app, api, signIn, scenario, seedDocumentVersion, pools, origin };
 }
 
 type World = Awaited<ReturnType<typeof boot>>;
@@ -2767,6 +2767,166 @@ test('cell retry starts a scoped run over error cells only and preserves done ce
     );
   } finally {
     await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('review SSE streams live cell events, replays cursors, and invalidates stale cursors', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'SSE matrix',
+    });
+    const streamPath = `/api/tabular-reviews/${fixture.reviewId}/events`;
+    const connect = (
+      actor: { cookieHeaders: Headers },
+      lastEventId?: string,
+    ) => {
+      const headers = new Headers(actor.cookieHeaders);
+      headers.set('accept', 'text/event-stream');
+      if (lastEventId) headers.set('last-event-id', lastEventId);
+      return fetch(
+        `${world.origin}${streamPath}`,
+        { headers },
+      );
+    };
+    // Uniform denial for the outsider before any stream bytes flow.
+    const denied = await connect(scenario.outsider);
+    expect([403, 404]).toContain(denied.status);
+    await denied.body?.cancel();
+
+    const response = await connect(scenario.owner);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const frames: { id?: string; data: string }[] = [];
+    const pump = (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf('\n\n')) !== -1) {
+          const raw = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const idLine = raw
+            .split('\n')
+            .find((line) => line.startsWith('id: '));
+          const dataLine = raw
+            .split('\n')
+            .find((line) => line.startsWith('data: '));
+          if (dataLine)
+            frames.push({
+              ...(idLine ? { id: idLine.slice(4) } : {}),
+              data: dataLine.slice(6),
+            });
+        }
+      }
+    })();
+    const waitFor = async (predicate: () => boolean, label: string) => {
+      const deadline = Date.now() + 8000;
+      while (!predicate()) {
+        if (Date.now() > deadline) throw new Error(`Timed out: ${label}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+
+    // A manual edit publishes a live cell_status frame.
+    const cell = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`,
+    );
+    const edited = await world.api(
+      scenario.owner,
+      'PATCH',
+      `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`,
+      {
+        value: { type: 'text', text: 'Streamed edit' },
+        expectedVersion: cell.json.version,
+      },
+    );
+    expect(edited.status).toBe(200);
+    await waitFor(
+      () =>
+        frames.some((frame) => {
+          if (!frame.data.startsWith('{')) return false;
+          const event = JSON.parse(frame.data) as {
+            type?: string;
+            rowId?: string;
+          };
+          return event.type === 'cell_status' && event.rowId === fixture.rowId;
+        }),
+      'live cell_status frame',
+    );
+    const liveFrame = frames.find((frame) =>
+      frame.data.includes('cell_status'),
+    )!;
+    expect(liveFrame.id).toBeTruthy();
+    const event = JSON.parse(liveFrame.data) as Record<string, unknown>;
+    expect(event.reviewId).toBe(fixture.reviewId);
+    expect(JSON.stringify(event)).not.toContain('Streamed edit');
+    await reader.cancel();
+    await pump.catch(() => undefined);
+
+    // Replay from the live cursor yields no duplicates; replay from a cursor
+    // that never existed yields snapshot invalidation instead of silence.
+    const replay = await connect(scenario.owner, liveFrame.id);
+    expect(replay.status).toBe(200);
+    const replayReader = replay.body!.getReader();
+    const replayFrames: string[] = [];
+    buffer = '';
+    const replayPump = (async () => {
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const { done, value } = await Promise.race([
+          replayReader.read(),
+          new Promise<{ done: boolean; value?: Uint8Array }>((resolve) =>
+            setTimeout(() => resolve({ done: false }), 2500),
+          ),
+        ]);
+        if (done) return;
+        if (!value) continue;
+        buffer += decoder.decode(value, { stream: true });
+        let index;
+        while ((index = buffer.indexOf('\n\n')) !== -1) {
+          const raw = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const dataLine = raw
+            .split('\n')
+            .find((line) => line.startsWith('data: '));
+          if (dataLine) replayFrames.push(dataLine.slice(6));
+        }
+      }
+    })();
+    await replayPump;
+    await replayReader.cancel().catch(() => undefined);
+    expect(
+      replayFrames.filter((data) => data.includes('cell_status')),
+    ).toHaveLength(0);
+
+    const stale = await connect(scenario.owner, '999-999');
+    expect(stale.status).toBe(200);
+    const staleReader = stale.body!.getReader();
+    const staleText = await Promise.race([
+      (async () => {
+        const { value } = await staleReader.read();
+        return decoder.decode(value);
+      })(),
+      new Promise<string>((resolve) => setTimeout(() => resolve(''), 2500)),
+    ]);
+    expect(staleText).toContain('snapshot_invalidated');
+    await staleReader.cancel().catch(() => undefined);
+  } finally {
     await world.app.close();
     await world.pools.close();
   }
