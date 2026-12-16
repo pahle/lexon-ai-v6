@@ -29,3 +29,35 @@ jobs:
           LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${{ vars.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED }}
           LEXON_REAL_EVAL_ALLOCATION_ATTESTED: ${{ vars.LEXON_REAL_EVAL_ALLOCATION_ATTESTED }}
         run: pnpm --filter @lexon/evals eval:real
+
+  tabular-usage-calibration:
+    if: github.ref == 'refs/heads/main' && github.event.repository.fork == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - name: Configure Docker Hub mirror
+        run: node scripts/configure-docker-mirror.mjs
+      - run: pnpm install --frozen-lockfile
+      - name: Run live tabular usage calibration
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${{ vars.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED }}
+          LEXON_REAL_EVAL_ALLOCATION_ATTESTED: ${{ vars.LEXON_REAL_EVAL_ALLOCATION_ATTESTED }}
+          LEXON_REAL_TABULAR_CALIBRATION: '1'
+        working-directory: backend
+        run: pnpm exec vitest run --config vitest.integration.config.ts test/integration/tabular-usage-calibration.spec.ts
+      - name: Upload tabular calibration evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tabular-usage-calibration
+          path: backend/test-results/f13/tabular-usage-calibration.json
+          if-no-files-found: error
