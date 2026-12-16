@@ -1,5 +1,6 @@
 'use client';
 
+import '@docx-editor.dev/react/styles.css';
 import { DocxEditor } from '@docx-editor.dev/react';
 import { reviewModule } from '@docx-editor.dev/pro/react';
 import {
@@ -456,7 +457,11 @@ export function DocxEditorShell({
               <DocxEditor.Content />
             </DocxEditor.Viewport>
           </div>
-          <aside className="border-border w-full overflow-auto border-t p-4 lg:w-[344px] lg:border-t-0 lg:border-l">
+          <aside
+            aria-label="Document review and comments"
+            tabIndex={0}
+            className="border-border w-full overflow-auto border-t p-4 lg:w-[344px] lg:border-t-0 lg:border-l"
+          >
             <div className="flex flex-col gap-6">
               {edits.length > 0 ? (
                 <section

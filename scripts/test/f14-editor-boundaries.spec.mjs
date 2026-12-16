@@ -48,3 +48,14 @@ test('EigenPal package imports are confined to approved adapters and spike evide
   }
   assert.deepEqual(offenders, []);
 });
+
+test('the browser adapter owns the EigenPal editor stylesheet', () => {
+  const shell = readFileSync(
+    join(root, 'frontend/src/modules/docx-editor/editor-shell.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    shell.includes("import '@docx-editor" + ".dev/react/styles.css';"),
+    'editor-shell.tsx must import the React adapter stylesheet; without it EigenPal renders unstyled chrome and native file inputs',
+  );
+});
