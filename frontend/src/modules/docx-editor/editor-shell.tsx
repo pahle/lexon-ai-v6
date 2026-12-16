@@ -28,7 +28,35 @@ import type {
   EditorApi,
   EditorHost,
   EditorOpenWire,
+  ReviewDisplayMode,
 } from './types';
+
+const disabledVendorPopups = {
+  export: false,
+  print: false,
+  contentControlWidget: false,
+  contentControlCheckbox: false,
+  contentControlPicture: false,
+  invalidTextFormField: false,
+  imageInsertError: false,
+  imageProperties: false,
+  imageAltText: false,
+  noteProperties: false,
+  notePreview: false,
+  notesContextMenu: false,
+  pageSetup: false,
+  paragraph: false,
+  watermark: false,
+  bookmark: false,
+  splitCell: false,
+  revisionMarkup: false,
+  compareDocuments: false,
+  textFormField: false,
+  hyperlink: false,
+  contentControl: false,
+  equation: false,
+  contextMenu: false,
+} as const;
 
 async function sha256Hex(bytes: Uint8Array) {
   const digest = await globalThis.crypto.subtle.digest(
@@ -109,6 +137,7 @@ export function DocxEditorShell({
   initialVersionNumber,
   onVersions,
   onVersionSaved,
+  onReloadLatest,
 }: {
   readonly client: EditorApi;
   readonly author: string;
@@ -116,6 +145,7 @@ export function DocxEditorShell({
   readonly initialVersionNumber: number;
   readonly onVersions?: () => void;
   readonly onVersionSaved?: () => void;
+  readonly onReloadLatest?: () => void;
 }) {
   const [open, setOpen] = useState<EditorOpenWire | null>(null);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
@@ -124,6 +154,7 @@ export function DocxEditorShell({
   const [autosaveStatus, setAutosaveStatus] =
     useState<EditorAutosaveStatus | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [markupMode, setMarkupMode] = useState<ReviewDisplayMode>('all-markup');
   const [savingVersion, setSavingVersion] = useState(false);
   const editorRef = useRef<EditorHost | null>(null);
   const lockRef = useRef<EditorLockController | null>(null);
@@ -263,9 +294,25 @@ export function DocxEditorShell({
           locked={lockedByOther}
           onSelect={selectMode}
         />
-        <Button type="button" size="sm" variant="outline">
-          <EyeIcon aria-hidden /> All markup
-        </Button>
+        <label className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+          <EyeIcon className="size-3.5" aria-hidden />
+          <span className="sr-only">Markup display</span>
+          <select
+            aria-label="Markup display"
+            className="border-input bg-background min-h-8 rounded-lg border px-2 text-xs text-foreground"
+            value={markupMode}
+            onChange={(event) => {
+              const next = event.target.value as ReviewDisplayMode;
+              setMarkupMode(next);
+              editorRef.current?.setRevisionDisplayMode?.(next);
+            }}
+          >
+            <option value="all-markup">All markup</option>
+            <option value="simple-markup">Simple markup</option>
+            <option value="proposed">Proposed</option>
+            <option value="original">Original</option>
+          </select>
+        </label>
         <span className="min-w-4 flex-1" />
         <span
           role="status"
@@ -328,6 +375,14 @@ export function DocxEditorShell({
             type="button"
             size="sm"
             variant="outline"
+            onClick={() => onReloadLatest?.()}
+          >
+            Reload latest
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
             onClick={() => void saveVersion(true)}
           >
             Save as conflict branch
@@ -340,6 +395,8 @@ export function DocxEditorShell({
         author={author}
         modules={modules}
         colorMode="system"
+        popups={disabledVendorPopups}
+        reviewDisplayMode={markupMode}
         onReady={(editor) => {
           editorRef.current = editor as unknown as EditorHost;
         }}

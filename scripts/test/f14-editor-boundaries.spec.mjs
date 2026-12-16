@@ -18,6 +18,7 @@ const allowed = [
   /^frontend\/src\/modules\/docx-editor\//u,
   /^backend\/test\/spikes\/f14-s1\//u,
   /^frontend\/test\/spikes\/f14-s1-browser\//u,
+  /^frontend\/test\/docx-editor-[^/]+\.spec\.tsx$/u,
   /^scripts\/f14-s1-spike\//u,
   /^scripts\/test\/f14-s1-spike\.spec\.mjs$/u,
   /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/u,

@@ -69,6 +69,7 @@ export default function DocumentRoute() {
           }
         : {})}
       userId={identity.user.id}
+      authorName={identity.user.name}
       initialPage={page}
       {...(citationAnchor ? { citationAnchor } : {})}
     />

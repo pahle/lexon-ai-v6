@@ -13,6 +13,7 @@ const vendor = vi.hoisted(() => ({
   editor: {
     save: vi.fn(async () => new Uint8Array([7, 7, 7])),
     load: vi.fn(),
+    setRevisionDisplayMode: vi.fn(),
   },
   review: {
     ready: true,
@@ -33,6 +34,9 @@ vi.mock('@docx-editor.dev/react', () => ({
   DocxEditor: {
     Root: (props: Record<string, unknown> & { children?: React.ReactNode }) => {
       vendor.rootProps = props;
+      (props.onReady as ((editor: unknown) => void) | undefined)?.(
+        vendor.editor,
+      );
       return <div data-testid="docx-vendor-root">{props.children}</div>;
     },
     Viewport: ({ children }: { children?: React.ReactNode }) => (
@@ -87,6 +91,7 @@ function client(overrides: Partial<EditorApi> = {}): EditorApi {
 beforeEach(() => {
   vendor.rootProps = null;
   vi.clearAllMocks();
+  vendor.review.items = [];
 });
 
 describe('DocxEditorShell', () => {
@@ -105,6 +110,9 @@ describe('DocxEditorShell', () => {
     expect(vendor.rootProps?.mode).toBe('view');
     expect([...(vendor.rootProps?.document as Uint8Array)]).toEqual([1, 2, 3]);
     expect(vendor.rootProps?.author).toBe('Andi Wijaya');
+    const popups = vendor.rootProps?.popups as Record<string, unknown>;
+    expect(popups, 'automatic vendor popups are explicitly owned').toBeTruthy();
+    expect(Object.values(popups).every((value) => value === false)).toBe(true);
     expect(api.acquireLock).not.toHaveBeenCalled();
     await view.unmount();
   });
@@ -193,6 +201,145 @@ describe('DocxEditorShell', () => {
     await view.unmount();
     expect(api.acquireLock).not.toHaveBeenCalled();
   });
+  it('controls the markup display state explicitly through the editor host', async () => {
+    const api = client();
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    expect(vendor.rootProps?.reviewDisplayMode).toBe('all-markup');
+    const select = view.container.querySelector(
+      'select[aria-label="Markup display"]',
+    )!;
+    await act(async () => {
+      (select as HTMLSelectElement).value = 'simple-markup';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(vendor.editor.setRevisionDisplayMode).toHaveBeenCalledWith(
+      'simple-markup',
+    );
+    await view.unmount();
+  });
+
+  it('surfaces save conflicts and offers a reload-latest recovery action', async () => {
+    const saveVersion = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error('stale base version'), { status: 409 }),
+      )
+      .mockResolvedValue({
+        versionId: '44444444-4444-4444-8444-444444444444',
+        versionNumber: 8,
+        createdAt: '2026-12-16T00:00:00.000Z',
+      });
+    const api = client({ saveVersion });
+    const onReloadLatest = vi.fn();
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+        onReloadLatest={onReloadLatest}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const editing = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Editing',
+    )!;
+    await act(async () => {
+      editing.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settleUntil(() => vendor.rootProps?.mode === 'edit');
+    const save = [...view.container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Save version'),
+    )!;
+    await act(async () => {
+      save.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('newer version exists'),
+    );
+    expect(saveVersion.mock.calls[0]![0].baseVersionId).toBe(
+      '33333333-3333-4333-8333-333333333333',
+    );
+    const reload = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Reload latest',
+    );
+    expect(reload, 'reload-latest recovery action').toBeTruthy();
+    await act(async () => {
+      reload!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onReloadLatest).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('wires revision and comment actions through the EigenPal review hook', async () => {
+    const revision = {
+      key: 'rev-1',
+      kind: 'revision',
+      revisionKind: 'insert',
+      author: 'Lexon AI',
+      text: 'menjamin dengan itikad baik',
+    };
+    const comment = {
+      key: 'comment-1',
+      kind: 'comment',
+      author: 'Rina Kusuma',
+      text: 'Please confirm this language.',
+      resolved: false,
+    };
+    vendor.review.items = [revision, comment] as never;
+    const api = client();
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('Please confirm'),
+    );
+    const accept = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent?.includes('Accept'),
+    )!;
+    await act(async () => {
+      accept.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.review.accept).toHaveBeenCalledWith(revision);
+
+    const input = view.container.querySelector('input[aria-label="Reply"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Confirmed');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input
+        .closest('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(vendor.review.reply).toHaveBeenCalledWith(comment, 'Confirmed');
+
+    const resolve = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Resolve',
+    )!;
+    await act(async () => {
+      resolve.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.review.resolve).toHaveBeenCalledWith(comment);
+    await view.unmount();
+  });
+
   it('exposes DOCX and PDF export actions through the backend export URLs', async () => {
     const api = client();
     const view = await render(

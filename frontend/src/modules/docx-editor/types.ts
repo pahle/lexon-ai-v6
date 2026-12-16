@@ -59,7 +59,11 @@ export interface EditorApi extends EditorLockApi {
 export interface EditorHost {
   save(): Promise<Uint8Array>;
   load(bytes: Uint8Array): void;
+  setRevisionDisplayMode?(mode: ReviewDisplayMode): void;
 }
+
+export type ReviewDisplayMode =
+  'all-markup' | 'simple-markup' | 'proposed' | 'original';
 
 export interface Scheduler {
   setTimeout(callback: () => void, delayMs: number): number;

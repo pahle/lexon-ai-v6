@@ -67,6 +67,7 @@ export const DocumentPage: FC<{
    * role-gated header menu. */
   matter?: { name: string; access: DocumentAccess };
   userId?: string;
+  authorName?: string;
   loadDocument?: (src: string) => Promise<PdfDocumentHandle>;
   initialPage?: number;
   citationAnchor?: {
@@ -84,6 +85,7 @@ export const DocumentPage: FC<{
   documentId,
   matter,
   userId,
+  authorName,
   loadDocument = loadPdfDocument,
   initialPage,
   citationAnchor,
@@ -212,8 +214,9 @@ export const DocumentPage: FC<{
           ) {
             return (
               <DocxEditorShell
+                key={current.id}
                 client={editorClient}
-                author={userId ?? 'Lexon user'}
+                author={authorName ?? userId ?? 'Lexon user'}
                 userId={userId ?? ''}
                 initialVersionNumber={current.versionNumber}
                 onVersions={() =>
@@ -222,6 +225,7 @@ export const DocumentPage: FC<{
                   )
                 }
                 onVersionSaved={() => void detail.refetch()}
+                onReloadLatest={() => void detail.refetch()}
               />
             );
           }

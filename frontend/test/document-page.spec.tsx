@@ -12,10 +12,15 @@ import type { DocumentsApi } from '../src/lib/documents-api';
 import { render, settle, settleUntil } from './render';
 import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
 
+const editorShellProps = vi.hoisted(() => ({
+  current: null as null | Record<string, unknown>,
+}));
+
 vi.mock('@/modules/docx-editor/editor-shell', () => ({
-  DocxEditorShell: () => (
-    <div data-testid="canonical-docx-editor">Canonical DOCX editor</div>
-  ),
+  DocxEditorShell: (props: Record<string, unknown>) => {
+    editorShellProps.current = props;
+    return <div data-testid="canonical-docx-editor">Canonical DOCX editor</div>;
+  },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -164,6 +169,7 @@ it('renders the canonical editor for a ready DOCX instead of the rendition viewe
         client={client}
         projectId={projectId}
         documentId={documentId}
+        authorName="Andi Wijaya"
         loadDocument={fakeLoader()}
       />,
     ),
@@ -174,6 +180,7 @@ it('renders the canonical editor for a ready DOCX instead of the rendition viewe
       null,
   );
   expect(view.container.textContent).toContain('Canonical DOCX editor');
+  expect(editorShellProps.current?.author).toBe('Andi Wijaya');
   await view.unmount();
 });
 
