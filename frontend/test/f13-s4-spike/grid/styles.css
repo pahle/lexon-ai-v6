@@ -1,0 +1,99 @@
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background: #fff;
+  color: #17202a;
+}
+main {
+  padding: 12px;
+}
+h1 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.toolbar {
+  font-size: 11px;
+  color: #5c6570;
+  margin-bottom: 8px;
+}
+.scroll {
+  width: 980px;
+  height: 560px;
+  overflow: auto;
+  border: 1px solid #c8cdd3;
+  position: relative;
+  contain: strict;
+}
+.canvas {
+  position: relative;
+}
+.header-row {
+  position: sticky;
+  top: 0;
+  height: 42px;
+  z-index: 2;
+  background: #eef1f4;
+  border-bottom: 1px solid #b9c0c8;
+}
+.document-header,
+.document-cell {
+  position: sticky;
+  left: 0;
+  width: 160px;
+  height: 100%;
+  padding: 13px 8px;
+  box-sizing: border-box;
+  background: #f7f8f9;
+  border-right: 1px solid #b9c0c8;
+  z-index: 1;
+}
+.header-cell,
+.cell {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  padding: 13px 8px;
+  box-sizing: border-box;
+  border-right: 1px solid #d6dade;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.header-cell {
+  font-weight: 650;
+  background: #eef1f4;
+}
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-bottom: 1px solid #e2e5e8;
+}
+.cell {
+  background: #fff;
+}
+.cell[data-state='running'] {
+  background: #eef5ff;
+}
+.cell[data-state='done'] {
+  background: #eef9f1;
+}
+.cell[data-state='failed'] {
+  background: #fbf1f2;
+  color: #8c1f2f;
+}
+.cell[data-state='manual'] {
+  background: #fff7df;
+}
+.cell[data-state='stale'] {
+  background: #f3eefc;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
