@@ -120,6 +120,27 @@ export class TabularReviewController {
     );
   }
 
+  @Post(':reviewId/runs/estimate')
+  @HttpCode(200)
+  estimateRun(@Param('reviewId') reviewId: string, @Body() input: unknown) {
+    return this.reviews.estimateRun(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      input,
+    );
+  }
+
+  @Post(':reviewId/runs') startRun(
+    @Param('reviewId') reviewId: string,
+    @Body() input: unknown,
+  ) {
+    return this.reviews.startRun(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      input,
+    );
+  }
+
   @Delete(':reviewId/rows/:rowId')
   @HttpCode(204)
   deleteRow(

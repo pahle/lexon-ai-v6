@@ -229,6 +229,13 @@ export type TabularRowReorderInput = z.infer<
   typeof TabularRowReorderInputSchema
 >;
 
+export const TabularRunEstimateInputSchema = z.strictObject({
+  overwriteManualEdits: z.boolean().default(false),
+});
+export type TabularRunEstimateInput = z.infer<
+  typeof TabularRunEstimateInputSchema
+>;
+
 export const TabularRunStartInputSchema = z.strictObject({
   estimateVersion: z.number().int().min(1),
   overwriteManualEdits: z.boolean().default(false),

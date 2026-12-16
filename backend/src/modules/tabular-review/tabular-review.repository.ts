@@ -8,6 +8,8 @@ import type {
   TabularColumn,
   TabularOutputType,
   TabularRow,
+  TabularRun,
+  TabularRunEstimate,
   TabularTypedValue,
 } from '@lexon/contracts';
 
@@ -154,6 +156,51 @@ function cell(row: CellSqlRow): TabularCell {
     manualNote: row.manual_note,
     version: row.version,
     updatedAt: stamp(row.updated_at),
+  };
+}
+
+export interface RunRecord {
+  id: string;
+  reviewId: string;
+  status: TabularRun['status'];
+  generation: number;
+  targetCellCount: number;
+  completedCellCount: number;
+  errorCellCount: number;
+  cancelledCellCount: number;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface EstimationRowRecord {
+  id: string;
+  documentVersionId: string;
+  documentSizeBytes: number;
+}
+
+function runDto(row: {
+  id: string;
+  review_id: string;
+  status: TabularRun['status'];
+  generation: number;
+  target_cell_count: number;
+  completed_cell_count: number;
+  error_cell_count: number;
+  cancelled_cell_count: number;
+  started_at: Date | string | null;
+  completed_at: Date | string | null;
+}): RunRecord {
+  return {
+    id: row.id,
+    reviewId: row.review_id,
+    status: row.status,
+    generation: row.generation,
+    targetCellCount: row.target_cell_count,
+    completedCellCount: row.completed_cell_count,
+    errorCellCount: row.error_cell_count,
+    cancelledCellCount: row.cancelled_cell_count,
+    startedAt: row.started_at ? stamp(row.started_at) : null,
+    completedAt: row.completed_at ? stamp(row.completed_at) : null,
   };
 }
 
@@ -546,5 +593,100 @@ export class TabularReviewRepository {
       [ctx.orgId, reviewId],
     );
     return result.rows.map(cell);
+  }
+
+  async estimationRows(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<EstimationRowRecord[]> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{
+      id: string;
+      document_version_id: string;
+      size_bytes: string | number;
+    }>(
+      `SELECT r.id,r.document_version_id,v.size_bytes
+       FROM app.tabular_rows r
+       JOIN app.document_versions v ON v.org_id=r.org_id AND v.id=r.document_version_id
+       WHERE r.org_id=$1 AND r.review_id=$2 ORDER BY r.position,r.id`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      documentVersionId: row.document_version_id,
+      documentSizeBytes: Number(row.size_bytes),
+    }));
+  }
+
+  async latestRunGeneration(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ generation: number | null }>(
+      'SELECT max(generation) AS generation FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2',
+      [ctx.orgId, reviewId],
+    );
+    return result.rows[0]?.generation ?? 0;
+  }
+
+  async insertRun(
+    tx: TenantSession,
+    input: {
+      id: string;
+      reviewId: string;
+      generation: number;
+      estimate: TabularRunEstimate;
+    },
+  ): Promise<RunRecord> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `INSERT INTO app.tabular_runs
+       (org_id,review_id,id,status,triggered_by_user_id,generation,target_cell_count,
+        estimated_model_calls,estimated_input_tokens_min,estimated_input_tokens_max,
+        estimated_output_tokens,estimated_cost_usd_min,estimated_cost_usd_max)
+       VALUES ($1,$2,$3,'queued',$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.id,
+        ctx.userId,
+        input.generation,
+        input.estimate.targetCellCount,
+        input.estimate.estimatedModelCalls,
+        input.estimate.estimatedInputTokensMin,
+        input.estimate.estimatedInputTokensMax,
+        input.estimate.estimatedOutputTokens,
+        input.estimate.estimatedCostUsdMin,
+        input.estimate.estimatedCostUsdMax,
+      ],
+    );
+    const result = await client.query(
+      `SELECT id,review_id,status,generation,target_cell_count,completed_cell_count,
+        error_cell_count,cancelled_cell_count,started_at,completed_at
+       FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [ctx.orgId, input.reviewId, input.id],
+    );
+    return runDto(result.rows[0]);
+  }
+
+  async markCellsForRun(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      runId: string;
+      overwriteManualEdits: boolean;
+    },
+  ): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.tabular_cells
+       SET status='pending',run_id=$3,error_code=NULL,version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2
+         AND status IN ('pending','error','stale')
+         AND ($4::boolean OR NOT manually_edited)`,
+      [ctx.orgId, input.reviewId, input.runId, input.overwriteManualEdits],
+    );
+    return result.rowCount ?? 0;
   }
 }

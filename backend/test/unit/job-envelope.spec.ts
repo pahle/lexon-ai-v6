@@ -120,3 +120,36 @@ it('accepts document as a job queue without changing the AI queue vocabulary', (
   expect(isJobQueue('ai-batch')).toBe(true);
   expect(isJobQueue('other')).toBe(false);
 });
+
+it('accepts ids-only tabular extraction envelopes and rejects payload expansion', () => {
+  const payload = {
+    reviewId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000020',
+    runId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000021',
+    rowId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000022',
+    generation: 1,
+  };
+  const job = parseJobEnvelope({
+    outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000023',
+    type: 'tabular.extract.v1',
+    ctx: { orgId: valid.ctx.orgId, userId: valid.ctx.userId },
+    payload,
+  });
+  expect(job.payload).toEqual(payload);
+  expect(JSON.stringify(job.payload)).not.toMatch(
+    /question|documentText|extractedText|chunk/,
+  );
+  for (const expanded of [
+    { ...payload, question: 'secret question' },
+    { ...payload, documentText: 'secret document' },
+    { ...payload, generation: 0 },
+    { ...payload, generation: Number.MAX_SAFE_INTEGER + 1 },
+  ])
+    expect(() =>
+      parseJobEnvelope({
+        outboxId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000023',
+        type: 'tabular.extract.v1',
+        ctx: { orgId: valid.ctx.orgId, userId: valid.ctx.userId },
+        payload: expanded,
+      }),
+    ).toThrow(/^Invalid job envelope$/);
+});

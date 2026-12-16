@@ -5,6 +5,8 @@ import {
   TabularReviewDetailSchema,
   TabularReviewListResponseSchema,
   TabularRowSchema,
+  TabularRunEstimateSchema,
+  TabularRunSchema,
 } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
@@ -557,6 +559,180 @@ test('row lifecycle requires exact accessible indexed versions, reorders rows, a
       [reviewId],
     );
     expect(counts.rows).toEqual([{ row_id: secondRow.id, count: '1' }]);
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('run estimate, quota admission, and transactional ai-batch enqueue use ids only', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const { owner, viewer, team, projectId } = await world.scenario();
+    const review = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Run admission matrix',
+      matterId: projectId,
+    });
+    const reviewId = review.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: team.id,
+      projectId,
+      uploader: owner,
+      displayName: 'Run source.pdf',
+    });
+    const row = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: version.versionId,
+        position: 0,
+      },
+    );
+    expect(row.status).toBe(201);
+    const column = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Termination',
+        question: 'How can the agreement be terminated?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    expect(column.status).toBe(201);
+
+    const denied = await world.api(
+      viewer,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      { estimateVersion: 1, overwriteManualEdits: false },
+    );
+    expect(denied.status).toBe(403);
+
+    const estimateResponse = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    expect(estimateResponse.status).toBe(200);
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    expect(estimate).toMatchObject({
+      rowCount: 1,
+      columnCount: 1,
+      targetCellCount: 1,
+      estimatedModelCalls: 1,
+    });
+
+    const staleStart = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: estimate.version + 1,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(staleStart.status).toBe(409);
+    expect(
+      await world.pools.migrator.query(
+        'SELECT count(*) FROM ops.outbox WHERE type=$1',
+        ['tabular.extract.v1'],
+      ),
+    ).toMatchObject({ rows: [{ count: '0' }] });
+
+    const started = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: estimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(started.status).toBe(201);
+    const run = TabularRunSchema.parse(started.json);
+    expect(run).toMatchObject({
+      reviewId,
+      status: 'queued',
+      generation: 1,
+      targetCellCount: 1,
+      completedCellCount: 0,
+      errorCellCount: 0,
+    });
+    const stored = await world.pools.migrator.query<{
+      estimated_model_calls: number;
+      target_cell_count: number;
+      estimated_input_tokens_min: number;
+      estimated_input_tokens_max: number;
+      estimated_output_tokens: number;
+      estimated_cost_usd_min: string;
+      estimated_cost_usd_max: string;
+    }>(
+      `SELECT estimated_model_calls,target_cell_count,estimated_input_tokens_min,
+        estimated_input_tokens_max,estimated_output_tokens,
+        estimated_cost_usd_min,estimated_cost_usd_max
+       FROM app.tabular_runs WHERE id=$1`,
+      [run.id],
+    );
+    expect(stored.rows[0]).toMatchObject({
+      estimated_model_calls: estimate.estimatedModelCalls,
+      target_cell_count: estimate.targetCellCount,
+      estimated_input_tokens_min: estimate.estimatedInputTokensMin,
+      estimated_input_tokens_max: estimate.estimatedInputTokensMax,
+      estimated_output_tokens: estimate.estimatedOutputTokens,
+      estimated_cost_usd_min: String(estimate.estimatedCostUsdMin),
+      estimated_cost_usd_max: String(estimate.estimatedCostUsdMax),
+    });
+    const outbox = await world.pools.migrator.query<{
+      type: string;
+      payload: Record<string, unknown>;
+      queue_name: string;
+      priority: number;
+    }>(
+      `SELECT type,payload,queue_name,priority FROM ops.outbox
+       WHERE type='tabular.extract.v1' ORDER BY created_at,id`,
+    );
+    expect(outbox.rows).toHaveLength(1);
+    expect(outbox.rows[0]).toMatchObject({
+      queue_name: 'ai-batch',
+      priority: 8,
+    });
+    expect(outbox.rows[0]!.payload).toEqual({
+      reviewId,
+      runId: run.id,
+      rowId: row.json.id,
+      generation: 1,
+    });
+    expect(JSON.stringify(outbox.rows[0]!.payload)).not.toMatch(
+      /question|documentText|Termination/,
+    );
+
+    await world.pools.migrator.query(
+      `INSERT INTO app.organization_usage_quotas
+         (org_id,monthly_credit_limit,updated_by_user_id)
+       VALUES ($1,0,$2) ON CONFLICT (org_id) DO UPDATE SET monthly_credit_limit=0`,
+      [team.id, owner.userId],
+    );
+    const blocked = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: estimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.json.error.code).toBe('org_quota_exceeded');
+    const afterBlocked = await world.pools.migrator.query<{ count: string }>(
+      `SELECT count(*) FROM ops.outbox WHERE type='tabular.extract.v1'`,
+    );
+    expect(Number(afterBlocked.rows[0]!.count)).toBe(1);
   } finally {
     await world.app.close();
     await world.pools.close();

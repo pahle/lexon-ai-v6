@@ -5,6 +5,8 @@ import {
   TabularColumnReorderInputSchema,
   TabularColumnUpdateInputSchema,
   TabularReviewCreateInputSchema,
+  TabularRunEstimateInputSchema,
+  TabularRunStartInputSchema,
   TabularReviewListRequestSchema,
   TabularReviewUpdateInputSchema,
   TabularRowAddInputSchema,
@@ -14,6 +16,7 @@ import {
   type TabularReviewDetail,
   type TabularReviewListResponse,
   type TabularReviewStatus,
+  type TabularRun,
   type TabularReviewSummary,
   type TabularRole,
 } from '@lexon/contracts';
@@ -26,6 +29,11 @@ import {
   type TenantRequestContext,
 } from '../identity-access/index.js';
 import { TabularReviewAccessService } from './tabular-review-access.service.js';
+import { estimateTabularRun } from './tabular-review-estimator.js';
+import { tabularExtractionJobId } from './tabular-extraction-job-id.js';
+import { assertRunAdmission } from '../usage/index.js';
+import { OutboxRepository } from '../../infrastructure/db/index.js';
+import { randomUUID } from 'node:crypto';
 import {
   TabularReviewRepository,
   type ReviewListRecord,
@@ -143,6 +151,7 @@ export class TabularReviewService {
     private readonly database: TenantDatabase,
     private readonly access: TabularReviewAccessService,
     private readonly repository = new TabularReviewRepository(),
+    private readonly outbox = new OutboxRepository(),
   ) {}
 
   async create(ctx: TenantRequestContext, input: unknown) {
@@ -385,6 +394,117 @@ export class TabularReviewService {
       await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
       if (!(await this.repository.deleteRow(tx, reviewId, rowId)))
         throw new IdentityError('NOT_FOUND', 404);
+    });
+  }
+
+  private async estimateInSession(
+    tx: TenantSession,
+    reviewId: string,
+    overwriteManualEdits: boolean,
+  ) {
+    const rows = await this.repository.estimationRows(tx, reviewId);
+    const columns = await this.repository.columns(tx, reviewId);
+    const cells = await this.repository.cells(tx, reviewId);
+    return estimateTabularRun({
+      rows,
+      columns: columns.map((column) => ({
+        id: column.id,
+        outputType: column.outputType,
+        question: column.question,
+        ...(column.modelOverride
+          ? { modelOverride: column.modelOverride }
+          : {}),
+      })),
+      cells: cells.map((cell) => ({
+        rowId: cell.rowId,
+        columnId: cell.columnId,
+        status: cell.status,
+        manuallyEdited: cell.manuallyEdited,
+      })),
+      overwriteManualEdits,
+    });
+  }
+
+  async estimateRun(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularRunEstimateInputSchema.parse(input ?? {});
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireReadInSession(tx, reviewId);
+      const estimate = await this.estimateInSession(
+        tx,
+        reviewId,
+        parsed.overwriteManualEdits,
+      );
+      return {
+        version: estimate.version,
+        rowCount: estimate.rowCount,
+        columnCount: estimate.columnCount,
+        targetCellCount: estimate.targetCellCount,
+        estimatedModelCalls: estimate.estimatedModelCalls,
+        estimatedInputTokensMin: estimate.estimatedInputTokensMin,
+        estimatedInputTokensMax: estimate.estimatedInputTokensMax,
+        estimatedOutputTokens: estimate.estimatedOutputTokens,
+        estimatedCostUsdMin: estimate.estimatedCostUsdMin,
+        estimatedCostUsdMax: estimate.estimatedCostUsdMax,
+      };
+    });
+  }
+
+  async startRun(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ): Promise<TabularRun> {
+    const parsed = TabularRunStartInputSchema.parse(input);
+    if (parsed.overwriteManualEdits && !parsed.overwriteConfirmationToken)
+      throw invalid();
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'run');
+      const estimate = await this.estimateInSession(
+        tx,
+        reviewId,
+        parsed.overwriteManualEdits,
+      );
+      if (estimate.targetCellCount === 0) throw invalid();
+      if (estimate.version !== parsed.estimateVersion) throw conflict();
+      await assertRunAdmission(tx, this.database, {
+        orgId: ctx.orgId,
+        userId: ctx.userId,
+      });
+      const runId = randomUUID();
+      const generation =
+        (await this.repository.latestRunGeneration(tx, reviewId)) + 1;
+      const run = await this.repository.insertRun(tx, {
+        id: runId,
+        reviewId,
+        generation,
+        estimate,
+      });
+      const marked = await this.repository.markCellsForRun(tx, {
+        reviewId,
+        runId,
+        overwriteManualEdits: parsed.overwriteManualEdits,
+      });
+      if (marked !== estimate.targetCellCount) throw conflict();
+      const rowIds = [...new Set(estimate.groups.map((group) => group.rowId))];
+      for (const rowId of rowIds)
+        await this.outbox.append(
+          tx,
+          {
+            type: 'tabular.extract.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId },
+            payload: { reviewId, runId, rowId, generation },
+          },
+          {
+            id: tabularExtractionJobId(runId, rowId),
+            queue: 'ai-batch',
+            priority: 8,
+          },
+        );
+      return run;
     });
   }
 }
