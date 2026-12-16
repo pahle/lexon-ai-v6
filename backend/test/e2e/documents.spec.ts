@@ -601,6 +601,52 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
     .toBe('painted');
 });
 
+async function wireVersions(
+  page: Page,
+  matterId: string,
+  documentId: string,
+): Promise<
+  Array<{
+    id: string;
+    versionNumber: number;
+    status: string;
+    originalFileName?: string;
+  }>
+> {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/versions`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { items: never[] }).items;
+}
+
+async function openCanonicalDocx(
+  page: Page,
+  playwright: Parameters<typeof adilWorld>[1],
+  matterName: string,
+  fileName: string,
+  text: string,
+) {
+  await setupDewi(page, playwright);
+  const matter = await createMatter(page, matterName);
+  const docxPath = await fixtureFile(fileName, await minimalDocx(text));
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, docxPath);
+  await commitUpload(page);
+  await waitUploadDone(page, fileName);
+  await page.keyboard.press('Escape');
+  await waitForStatus(page, fileName, /ready/i);
+  const detail = await detailByName(page, matter.id, fileName);
+  const row = page.locator('tr', { hasText: fileName });
+  await row.getByRole('button', { name: /actions for/i }).click();
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  return { matter, detail };
+}
+
 test('DOCX upload opens the canonical editor shell', async ({
   page,
   playwright,
@@ -632,9 +678,17 @@ test('DOCX upload opens the canonical editor shell', async ({
   ).toBeVisible();
   await expect(page.getByLabel('Markup display')).toBeVisible();
   await expect(
+    page.getByRole('textbox', { name: 'Document content' }),
+  ).toBeAttached();
+  await expect(
     page.getByRole('button', { name: /save version/i }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: /docx/i })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'DOCX', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'PDF', exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText(/conversion pending|preview unavailable/i),
   ).toHaveCount(0);
@@ -644,6 +698,141 @@ test('DOCX upload opens the canonical editor shell', async ({
       .analyze()
   ).violations;
   expect(violations).toEqual([]);
+});
+
+test('DOCX editor types, autosaves, saves, and manages immutable versions', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'editor-flow.docx';
+  const { matter, detail } = await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E editor flow',
+    fileName,
+    'Klausul awal perjanjian',
+  );
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await expect(page.getByText('You hold the lock')).toBeVisible();
+  const surface = page.getByRole('textbox', { name: 'Document content' });
+  await expect(surface).toBeAttached({ timeout: 30_000 });
+  await surface.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Browser edit.');
+  await expect(page.getByText(/Saving draft…|Draft autosaved /)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect
+    .poll(
+      async () => {
+        const draft = await page.request.get(
+          `${stack().apiUrl}/api/projects/${matter.id}/documents/${detail.id}/editor/draft`,
+          { headers: { origin: stack().frontendUrl } },
+        );
+        return draft.status();
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(200);
+  await expect(page.getByText(/Draft autosaved /)).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.getByRole('button', { name: /save version/i }).click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 2]);
+
+  await page
+    .getByRole('button', { name: 'Versions', exact: true })
+    .click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/versions$/);
+  await expect(
+    page.getByRole('button', {
+      name: 'Actions for version 1',
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await page
+    .getByRole('button', { name: 'Actions for version 1', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  const renameInput = page.getByLabel('Original file name');
+  await expect(renameInput).toBeVisible();
+  await renameInput.fill('editor-flow-renamed.docx');
+  await page
+    .getByRole('button', { name: 'Rename version', exact: true })
+    .click();
+  await expect(renameInput).toBeHidden({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).find(
+          (version) => version.versionNumber === 1,
+        )?.originalFileName,
+      { timeout: 15_000 },
+    )
+    .toBe('editor-flow-renamed.docx');
+
+  await page
+    .getByRole('button', { name: 'Actions for version 1', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Restore', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Restore version 1?', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Restore version', exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 2, 3]);
+
+  // Version deletion is deliberately impossible while a row is live or has
+  // immutable descendants. Wait for copy-forward v3 to promote, then delete
+  // leaf v2: the destructive flow is honest without weakening lineage rules.
+  await expect
+    .poll(
+      async () => {
+        const current = await detailByName(page, matter.id, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000 },
+    )
+    .toBe('3:ready');
+  await page
+    .getByRole('button', { name: 'Actions for version 2', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Delete version 2?', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Delete version', exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 3]);
 });
 
 test('duplicate name flow: keep both and upload as new version', async ({
