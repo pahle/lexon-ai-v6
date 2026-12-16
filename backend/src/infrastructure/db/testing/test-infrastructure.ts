@@ -292,7 +292,11 @@ async function startInfrastructure(): Promise<{
       },
       release,
     };
-  } catch {
+  } catch (error) {
+    const detail = (
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    ).replaceAll(password, '[redacted]');
+    console.error('Integration infrastructure setup root cause:', detail);
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
