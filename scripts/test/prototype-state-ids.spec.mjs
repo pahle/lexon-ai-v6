@@ -197,4 +197,9 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     /role="gridcell" aria-label=/,
     'grid cells do not override their visible value with a mismatched accessible name',
   );
+  assert.match(
+    prototypeHtml,
+    /\.tr-gridscroll:focus-visible\{/,
+    'the keyboard-reachable grid scroll region has a visible focus indicator',
+  );
 });
