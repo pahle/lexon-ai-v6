@@ -38,7 +38,10 @@ import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { AuditExportWorker } from '../modules/audit/audit-export.worker.js';
 import { PersonalExportWorker } from '../modules/lifecycle/personal-export.worker.js';
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
-import { createOrganizationKeyProvider, EncryptedObjectStorage } from '../infrastructure/storage/index.js';
+import {
+  createOrganizationKeyProvider,
+  EncryptedObjectStorage,
+} from '../infrastructure/storage/index.js';
 import { TabularExportWorker } from '../modules/tabular-review/export/tabular-export.worker.js';
 import { TabularReviewRepository } from '../modules/tabular-review/tabular-review.repository.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';

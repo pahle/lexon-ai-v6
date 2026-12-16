@@ -5,10 +5,7 @@ import {
 } from '../../infrastructure/db/index.js';
 import type { RunActor } from '../identity-access/index.js';
 import type { ContextPiece, ContextProvider } from '../chat/index.js';
-import {
-  TABULAR_CONTEXT_BUDGET,
-  TABULAR_CONTEXT_ID,
-} from '../chat/index.js';
+import { TABULAR_CONTEXT_BUDGET, TABULAR_CONTEXT_ID } from '../chat/index.js';
 import { TabularReviewAccessService } from './tabular-review-access.service.js';
 import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
 
@@ -46,9 +43,7 @@ function cellLine(cell: TabularCell | undefined, label: string): string {
   if (cell.status !== 'done' || cell.value === null)
     return `  ${label}: [${cell.status}]`;
   const suffix =
-    cell.verificationState === 'verified'
-      ? ''
-      : ` (${cell.verificationState})`;
+    cell.verificationState === 'verified' ? '' : ` (${cell.verificationState})`;
   return `  ${label}: ${truncate(valueText(cell.value), VALUE_CAP)}${suffix}`;
 }
 
@@ -215,9 +210,8 @@ export class TabularContextProvider implements ContextProvider {
           kept = kept.slice(0, Math.max(1, Math.floor(kept.length / 2)));
         const text = render(kept);
         if (
-          Buffer.byteLength(
-            JSON.stringify([{ label: 'tabular', text }]),
-          ) > args.budget
+          Buffer.byteLength(JSON.stringify([{ label: 'tabular', text }])) >
+          args.budget
         )
           return [];
         return [{ label: 'tabular', text }];

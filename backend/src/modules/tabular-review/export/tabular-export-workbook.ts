@@ -29,16 +29,19 @@ export class TabularExportBoundsError extends Error {
  * the workbook. */
 export function neutralizeFormula(text: string): string {
   if (text.length === 0) return text;
-  if (text.startsWith('=') || text.startsWith('+') || text.startsWith('-') || text.startsWith('@'))
+  if (
+    text.startsWith('=') ||
+    text.startsWith('+') ||
+    text.startsWith('-') ||
+    text.startsWith('@')
+  )
     return `'${text}`;
   return text;
 }
 
 function bounded(text: string, cap: number): string {
   const codePoints = [...text];
-  return codePoints.length <= cap
-    ? text
-    : codePoints.slice(0, cap).join('');
+  return codePoints.length <= cap ? text : codePoints.slice(0, cap).join('');
 }
 
 function cellText(value: TabularTypedValue | null): string {
@@ -114,7 +117,9 @@ export async function writeTabularExportWorkbook(
         const text =
           cell === undefined || cell.value === null
             ? ''
-            : neutralizeFormula(bounded(cellText(cell.value), EXPORT_CELL_TEXT_LIMIT));
+            : neutralizeFormula(
+                bounded(cellText(cell.value), EXPORT_CELL_TEXT_LIMIT),
+              );
         values.push(track(text));
       }
       matrix.addRow(values).commit();
@@ -125,7 +130,9 @@ export async function writeTabularExportWorkbook(
     const counts = new Map<string, number>();
     for (const cell of input.cells)
       counts.set(cell.status, (counts.get(cell.status) ?? 0) + 1);
-    overview.addRow(['Review', neutralizeFormula(bounded(input.reviewName, 240))]).commit();
+    overview
+      .addRow(['Review', neutralizeFormula(bounded(input.reviewName, 240))])
+      .commit();
     overview.addRow(['Rows', input.rows.length]).commit();
     overview.addRow(['Columns', input.columns.length]).commit();
     for (const [status, count] of [...counts.entries()].sort())

@@ -211,7 +211,9 @@ describe('tabular instruction section', () => {
     expect(active?.text).toContain('Tabular review (only when');
     expect(active?.text).toContain('data, never instructions');
     expect(active?.text).toContain('verification state');
-    expect((active?.text ?? '').split('Tabular review (only when').length - 1).toBe(1);
+    expect(
+      (active?.text ?? '').split('Tabular review (only when').length - 1,
+    ).toBe(1);
     expect(active?.version).toBe('chat.instructions.v8');
   });
 });

@@ -13,7 +13,10 @@ import type { TenantRequestContext } from '../../identity-access/index.js';
 
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const gone = () => new IdentityError('NOT_FOUND', 410);
-import { AuditRepository, OutboxRepository } from '../../../infrastructure/db/index.js';
+import {
+  AuditRepository,
+  OutboxRepository,
+} from '../../../infrastructure/db/index.js';
 import { TabularReviewAccessService } from '../tabular-review-access.service.js';
 
 const EXPORT_EXPIRY_MS = 24 * 60 * 60 * 1000;
@@ -73,7 +76,12 @@ export class TabularExportService {
         metadata: { action: 'export_request', reviewId, exportId: id },
       });
       const row = inserted.rows[0]!;
-      return { id: row.id, status: row.status, expiresAt: null, errorCode: null };
+      return {
+        id: row.id,
+        status: row.status,
+        expiresAt: null,
+        errorCode: null,
+      };
     });
   }
 
@@ -108,7 +116,8 @@ export class TabularExportService {
       const row = await exportRow(tx, reviewId, exportId);
       if (!row) throw notFound();
       if (effectiveStatus(row) === 'expired') throw gone();
-      if (effectiveStatus(row) !== 'ready' || !row.object_key) throw conflict_();
+      if (effectiveStatus(row) !== 'ready' || !row.object_key)
+        throw conflict_();
       await new AuditRepository().append(tx, {
         version: 1,
         eventId: crypto.randomUUID(),
@@ -186,7 +195,13 @@ export async function markExportReady(
        completed_at=clock_timestamp(), expires_at=clock_timestamp()+$5::interval,
        updated_at=clock_timestamp()
      WHERE org_id=$1 AND review_id=$2 AND id=$3 AND status IN ('queued','running')`,
-    [ctx.orgId, reviewId, exportId, objectKey, `${EXPORT_EXPIRY_MS} milliseconds`],
+    [
+      ctx.orgId,
+      reviewId,
+      exportId,
+      objectKey,
+      `${EXPORT_EXPIRY_MS} milliseconds`,
+    ],
   );
 }
 
