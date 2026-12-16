@@ -187,15 +187,47 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     resolve(prototypeDirectory, 'source/prototype.html'),
     'utf8',
   );
+  const scrollRegion = /<div class="tr-gridscroll"([^>]*)>/.exec(prototypeHtml);
+  assert.ok(scrollRegion, 'the two-axis tabular grid scroll region exists');
   assert.match(
-    prototypeHtml,
-    /class="tr-gridscroll" tabindex="0"/,
+    scrollRegion[1],
+    /tabindex="0"/,
     'the two-axis tabular grid scroll region is keyboard reachable',
+  );
+  assert.match(
+    scrollRegion[1],
+    /role="region"/,
+    'the scroll region exposes a landmark role',
+  );
+  assert.match(
+    scrollRegion[1],
+    /aria-label="Scrollable extraction grid"/,
+    'the scroll region has an accessible name',
   );
   assert.doesNotMatch(
     prototypeHtml,
     /role="gridcell" aria-label=/,
     'grid cells do not override their visible value with a mismatched accessible name',
+  );
+  assert.match(
+    prototypeHtml,
+    /<span class="sr-only">Status: /,
+    'grid cells expose their status as screen-reader text',
+  );
+  assert.match(
+    prototypeHtml,
+    /<span class="sr-only">Row actions<\/span>/,
+    'unlabeled row-action table headers are named non-visually',
+  );
+  assert.match(
+    prototypeHtml,
+    /role="gridcell"\$\{r===4&&c===1\?' aria-selected="true"':''\}/,
+    'the selected grid cell state is exposed programmatically',
+  );
+  assert.match(
+    prototypeHtml,
+    /\$\{head\}\$\{rows\}<\/div><div class="tr-gridfoot"/,
+    'the grid footer is a sibling rather than a non-row child of the ARIA grid',
   );
   assert.match(
     prototypeHtml,

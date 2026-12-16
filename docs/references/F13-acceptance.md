@@ -48,15 +48,16 @@ The initial compose shard 1 attempt failed in pre-existing `brand-visual-workflo
 
 This is design-artifact evidence only; it is not gate approval.
 
-| Check                  | Result                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Eight r31 states drawn | pass: list, cost estimate, running grid, cell drawer, manual/stale confirmation, chat panel, share dialog, export ready |
-| Matrix realism         | pass: 50 data rows × 20 columns / 1,000 grid cells in each grid state                                                   |
-| Responsive coverage    | pass: all 32 desktop/mobile × light/dark variants rendered without runtime errors                                       |
-| Layout structure       | pass: internal horizontal grid overflow; no page-level horizontal overflow; dialogs fit mobile width                    |
-| Impeccable detector    | pass: zero diagnostics on changed files                                                                                 |
-| Scoped axe audit       | pass: zero violations across all 32 r31 variants after keyboard/accessible-name fixes                                   |
-| Design-system coverage | pass: LEX-DS-001 v3.7 proposal documents the tabular matrix pattern before product implementation                       |
+| Check                  | Result                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Eight r31 states drawn | pass: list, cost estimate, running grid, cell drawer, manual/stale confirmation, chat panel, share dialog, export ready                    |
+| Matrix realism         | pass: 50 data rows × 20 columns / 1,000 grid cells in each grid state                                                                      |
+| Responsive coverage    | pass: all 32 desktop/mobile × light/dark variants rendered without runtime errors                                                          |
+| Layout structure       | pass: internal horizontal grid overflow; no page-level horizontal overflow; dialogs fit mobile width                                       |
+| Impeccable detector    | pass: zero diagnostics on changed files                                                                                                    |
+| Scoped axe audit       | pass: zero violations across all 32 r31 variants when scoped to the rendered `.app` prototype surface after keyboard/accessible-name fixes |
+| Design-system coverage | pass: LEX-DS-001 v3.7 proposal documents the tabular matrix pattern before product implementation                                          |
+| ARIA grid ownership    | pass: grid footer is outside the `role="grid"` ownership tree; selected cell state is programmatic                                         |
 
 No product capture PNGs were fabricated; all 32 product visual views remain `planned`.
 

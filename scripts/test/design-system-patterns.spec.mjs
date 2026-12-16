@@ -25,6 +25,7 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
   const body = section[1];
   for (const required of [
     'prototype revision 31',
+    'subject to STOP (b) adjudication',
     'sticky document column',
     'keyboard',
     'not by color alone',
@@ -38,7 +39,10 @@ test('LEX-DS-001 documents the F13 tabular review matrix pattern', () => {
     'within-organization sharing',
     'XLSX export',
   ])
-    assert.match(body, new RegExp(required, 'i'), `missing ${required}`);
+    assert.ok(
+      body.toLowerCase().includes(required.toLowerCase()),
+      `missing ${required}`,
+    );
 
   for (const state of [
     'tabular-reviews-list',

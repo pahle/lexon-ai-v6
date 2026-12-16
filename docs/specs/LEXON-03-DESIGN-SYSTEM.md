@@ -829,6 +829,8 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
 
 ### 5.9 Tabular review matrix (F13)
 
+**Status:** proposed, subject to STOP (b) adjudication.
+
 A tabular review is a workspace matrix for comparing many documents across the
 same typed extraction questions. It is not a general replacement for the data
 views kit: the review list still uses §5.7, while the open review uses this
