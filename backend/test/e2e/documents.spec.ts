@@ -772,6 +772,113 @@ async function saveEditorVersionBytes(
   ).toBe(201);
 }
 
+async function libraryDetailByName(
+  page: Page,
+  fileName: string,
+): Promise<WireDocument> {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/library/personal/files/documents?query=${encodeURIComponent(fileName)}`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  const list = (await response.json()) as { items: WireDocument[] };
+  const row = list.items.find((item) => item.displayName === fileName);
+  expect(row, `library document row for ${fileName}`).toBeTruthy();
+  return row!;
+}
+
+/** Upload a real library DOCX through the checksummed upload-session wire and
+ * wait for the real document worker to activate it. The browser proof must not
+ * seed SQL rows directly because the content route under test decrypts the
+ * canonical object produced by the real pipeline. */
+async function uploadCanonicalLibraryDocx(
+  page: Page,
+  playwright: Parameters<typeof adilWorld>[1],
+  fileName: string,
+  text: string,
+) {
+  const { orgId } = await setupDewi(page, playwright);
+  const bytes = await minimalDocx(text);
+  const digestHex = createHash('sha256').update(bytes).digest('hex');
+  const digestBase64 = createHash('sha256').update(bytes).digest('base64');
+  const fileId = randomUUID();
+  const mediaType =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const created = await page.request.post(
+    `${stack().apiUrl}/api/library/personal/files/upload-sessions`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: {
+        files: [
+          {
+            fileId,
+            name: fileName,
+            mediaType,
+            sizeBytes: bytes.length,
+            sha256: digestHex,
+            duplicateAction: 'keep_both',
+          },
+        ],
+      },
+    },
+  );
+  expect(created.status()).toBe(201);
+  const session = (await created.json()) as {
+    id: string;
+    files: Array<{ id: string; uploadUrl?: string }>;
+  };
+  const remote = session.files.find((file) => file.id === fileId);
+  expect(remote?.uploadUrl).toBeTruthy();
+  const put = await page.request.put(remote!.uploadUrl!, {
+    data: bytes,
+    headers: {
+      'content-type': mediaType,
+      'x-amz-checksum-sha256': digestBase64,
+    },
+  });
+  expect(put.status()).toBeGreaterThanOrEqual(200);
+  expect(put.status()).toBeLessThan(300);
+  const completed = await page.request.post(
+    `${stack().apiUrl}/api/library/personal/files/upload-sessions/${session.id}/files/${fileId}/complete`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: {},
+    },
+  );
+  expect(completed.status()).toBe(200);
+  const file = (await completed.json()) as { documentId: string | null };
+  expect(file.documentId).toBeTruthy();
+  await expect
+    .poll(
+      async () => {
+        const detail = await libraryDetailByName(page, fileName);
+        return detail.currentVersion?.status;
+      },
+      { timeout: 180_000, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe('ready');
+  const detail = await libraryDetailByName(page, fileName);
+  expect(detail.id).toBe(file.documentId);
+  return { detail, orgId };
+}
+
+async function libraryWireEdits(page: Page, documentId: string) {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/library/personal/files/documents/${documentId}/editor/edits`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  return (
+    (await response.json()) as {
+      edits: Array<{
+        editId: string;
+        status: string;
+        reasonSummary: string | null;
+      }>;
+    }
+  ).edits;
+}
+
 async function wireEdits(page: Page, matterId: string, documentId: string) {
   const response = await page.request.get(
     `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/editor/edits`,
@@ -1246,6 +1353,75 @@ test('edit_document approval writes an immutable version and the editor decision
       { timeout: 30_000 },
     )
     .toEqual(['accepted']);
+});
+
+test('library edit_document card opens the canonical library editor at the focused revision', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'library-ai-edit-flow.docx';
+  const { detail } = await uploadCanonicalLibraryDocx(
+    page,
+    playwright,
+    fileName,
+    'Payment is due within 7 days after invoice.',
+  );
+  const sourceVersionId = detail.currentVersion!.id;
+
+  await page.goto(`${stack().frontendUrl}/workspace`);
+  const composer = page.getByRole('textbox', { name: 'Message input' });
+  await expect(composer).toBeVisible();
+  await composer.fill(
+    `[f14-edit-document:${detail.id}:${sourceVersionId}] Perbaiki tenggat pembayaran`,
+  );
+  await composer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i);
+
+  const dock = page.locator('[data-slot="operation-dock"]');
+  await expect(dock).toBeVisible({ timeout: 30_000 });
+  await expect(dock).toContainText(
+    'Lexon wants to edit library-ai-edit-flow.docx',
+  );
+  await dock.getByRole('button', { name: /^Approve/ }).click();
+  await expect(dock).toHaveCount(0, { timeout: 20_000 });
+
+  await expect
+    .poll(async () => (await libraryWireEdits(page, detail.id)).length, {
+      timeout: 30_000,
+    })
+    .toBe(1);
+  await expect
+    .poll(
+      async () => {
+        const current = await libraryDetailByName(page, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe('2:ready');
+
+  const chatCard = page.locator('[data-document-edit-card]');
+  await expect(chatCard).toBeVisible({ timeout: 30_000 });
+  await expect(chatCard).toContainText('Document edit ready for review');
+  await chatCard
+    .getByRole('button', { name: 'Open document at revision' })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/library/personal/files/documents/${detail.id}\\?focusEdit=[0-9a-f-]{36}`,
+      'i',
+    ),
+  );
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Revision target is in view.')).toBeVisible({
+    timeout: 15_000,
+  });
+  const card = page.locator('[data-document-edit-card]');
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText('Pending');
 });
 
 test('DOCX editor creates a selection comment and resolves a suggesting-mode revision', async ({
