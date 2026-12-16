@@ -14,7 +14,20 @@ const vendor = vi.hoisted(() => ({
     save: vi.fn(async () => new Uint8Array([7, 7, 7])),
     load: vi.fn(),
     setRevisionDisplayMode: vi.fn(),
+    retainSelection: vi.fn(() => ({ pin: 'selection' })),
+    releaseSelection: vi.fn(),
   },
+  addComment: {
+    execute: vi.fn(() => {
+      vendor.commentDraftHandler?.();
+      return true;
+    }),
+    isActive: false,
+    isEnabled: true,
+    disabledReason: null,
+    value: null,
+  },
+  commentDraftHandler: null as null | (() => void),
   review: {
     ready: true,
     items: [],
@@ -31,6 +44,12 @@ const vendor = vi.hoisted(() => ({
 }));
 
 vi.mock('@docx-editor.dev/react', () => ({
+  useDocxEditor: () => vendor.editor,
+  useEditorCommand: (target: unknown) =>
+    target === 'review.addComment' ? vendor.addComment : null,
+  useCommentDraftRequest: (handler: (() => void) | null | undefined) => {
+    vendor.commentDraftHandler = handler ?? null;
+  },
   DocxEditor: {
     Root: (props: Record<string, unknown> & { children?: React.ReactNode }) => {
       vendor.rootProps = props;
@@ -409,6 +428,69 @@ describe('DocxEditorShell', () => {
       resolve.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(vendor.review.resolve).toHaveBeenCalledWith(comment);
+    await view.unmount();
+  });
+
+  it('creates a comment through the pinned selection draft and can remove a thread', async () => {
+    const comment = {
+      key: 'comment-1',
+      kind: 'comment',
+      author: 'Rina Kusuma',
+      text: 'Please confirm this language.',
+      resolved: false,
+    };
+    vendor.review.items = [comment] as never;
+    vendor.review.comment = vi.fn(() => true);
+    const view = await render(
+      <DocxEditorShell
+        client={client()}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('Please confirm'),
+    );
+    const add = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Add comment',
+    )!;
+    expect(add).toBeTruthy();
+    await act(async () => {
+      add.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.addComment.execute).toHaveBeenCalled();
+    expect(vendor.editor.retainSelection).toHaveBeenCalled();
+    const draft = view.container.querySelector(
+      'textarea[aria-label="New comment"]',
+    )! as HTMLTextAreaElement;
+    expect(draft).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(draft, 'Check this clause against the term sheet.');
+      draft.dispatchEvent(new Event('input', { bubbles: true }));
+      draft
+        .closest('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(vendor.review.comment).toHaveBeenCalledWith(
+      'Check this clause against the term sheet.',
+    );
+    expect(vendor.editor.releaseSelection).toHaveBeenCalledWith({
+      pin: 'selection',
+    });
+
+    const remove = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Delete',
+    )!;
+    await act(async () => {
+      remove.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.review.remove).toHaveBeenCalledWith(comment);
     await view.unmount();
   });
 
