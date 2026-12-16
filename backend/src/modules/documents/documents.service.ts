@@ -768,7 +768,7 @@ export class DocumentsService {
         const sessionId = currentVerifiedIdentity().sessionId;
         await this.documents.recordFirstView(tx, {
           sessionId,
-          projectId: input.projectId,
+          container: { projectId: input.projectId },
           documentId: input.documentId,
           documentVersionId: version.id,
         });

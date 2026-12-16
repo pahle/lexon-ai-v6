@@ -16,7 +16,10 @@ export interface EditorLockWire {
 
 export interface EditorOpenWire {
   readonly documentId: string;
+  readonly documentName: string;
   readonly currentVersionId: string;
+  readonly currentVersionNumber: number;
+  readonly mediaType: string;
   readonly access: 'owner' | 'editor' | 'viewer';
   readonly lock: Omit<EditorLockWire, 'leaseToken'> | null;
   readonly draft: {

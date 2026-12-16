@@ -92,6 +92,7 @@ import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
 import { EditorVersionsService } from '../../modules/editor/editor-versions.service.js';
 import { EditorExportService } from '../../modules/editor/editor-export.service.js';
+import { EditorContentService } from '../../modules/editor/editor-content.service.js';
 import { EditorEditsService } from '../../modules/editor/editor-edits.service.js';
 import { EigenpalEditorPort } from '../../modules/editor/editor-port.js';
 import {
@@ -314,6 +315,19 @@ export class ApiRootModule {
                 inject: [TenantDatabase, StoragePort],
                 useFactory: (database: TenantDatabase, storage: StoragePort) =>
                   new EditorExportService(
+                    database,
+                    new EncryptedObjectStorage(storage),
+                    createOrganizationKeyProvider({
+                      activeKekKid: config.documentObjectKeys.kekKid,
+                      resolveKek: () => config.documentObjectKeys.kek,
+                    }),
+                  ),
+              },
+              {
+                provide: EditorContentService,
+                inject: [TenantDatabase, StoragePort],
+                useFactory: (database: TenantDatabase, storage: StoragePort) =>
+                  new EditorContentService(
                     database,
                     new EncryptedObjectStorage(storage),
                     createOrganizationKeyProvider({

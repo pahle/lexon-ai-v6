@@ -343,21 +343,34 @@ export class DocumentRepository {
     tx: TenantSession,
     input: {
       sessionId: string;
-      projectId: string;
       documentId: string;
       documentVersionId: string;
+      container:
+        | { projectId: string }
+        | {
+            libraryScope: 'personal' | 'firm';
+            libraryKind: 'files' | 'templates';
+          };
     },
   ): Promise<void> {
     const { client, ctx } = requireSession(tx);
+    const projectId =
+      'projectId' in input.container ? input.container.projectId : null;
+    const libraryScope =
+      'libraryScope' in input.container ? input.container.libraryScope : null;
+    const libraryKind =
+      'libraryKind' in input.container ? input.container.libraryKind : null;
     await client.query(
-      'SELECT ops.document_record_first_view($1,$2,$3,$4,$5,$6)',
+      'SELECT ops.document_record_first_view($1,$2,$3,$4,$5,$6,$7,$8)',
       [
         ctx.orgId,
         ctx.userId,
         input.sessionId,
-        input.projectId,
+        projectId,
         input.documentId,
         input.documentVersionId,
+        libraryScope,
+        libraryKind,
       ],
     );
   }

@@ -84,7 +84,11 @@ vi.mock('next-themes', () => ({
 function openWire(overrides: Partial<EditorOpenWire> = {}): EditorOpenWire {
   return {
     documentId: '22222222-2222-4222-8222-222222222222',
+    documentName: 'contract.docx',
     currentVersionId: '33333333-3333-4333-8333-333333333333',
+    currentVersionNumber: 7,
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     access: 'editor',
     lock: null,
     draft: null,
@@ -152,6 +156,24 @@ describe('DocxEditorShell', () => {
     expect(popups, 'automatic vendor popups are explicitly owned').toBeTruthy();
     expect(Object.values(popups).every((value) => value === false)).toBe(true);
     expect(api.acquireLock).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it('omits the versions navigation action when the host route has no versions surface', async () => {
+    const view = await render(
+      <DocxEditorShell
+        client={client()}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    expect(
+      [...view.container.querySelectorAll('button')].some(
+        (button) => button.textContent?.trim() === 'Versions',
+      ),
+    ).toBe(false);
     await view.unmount();
   });
 

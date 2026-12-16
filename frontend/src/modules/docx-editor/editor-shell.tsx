@@ -441,14 +441,16 @@ export function DocxEditorShell({
             <DownloadIcon className="size-3.5" aria-hidden /> PDF
           </a>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => onVersions?.()}
-        >
-          <ClockIcon aria-hidden /> Versions
-        </Button>
+        {onVersions ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onVersions()}
+          >
+            <ClockIcon aria-hidden /> Versions
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="sm"

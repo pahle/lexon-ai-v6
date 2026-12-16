@@ -533,6 +533,36 @@ it('renders a completed edit_document operation as a content-free chat decision 
       `/matters/${matterId}/documents/${documentId}?focusEdit=${editId}`,
     );
 
+    const libraryCard = await mount(
+      memoryTree('I applied the bounded redline for review.', [
+        {
+          ...completedEditDocumentOp(),
+          output: {
+            ...editDocumentOutput,
+            projectId: undefined,
+            libraryScope: 'personal',
+            libraryKind: 'files',
+          },
+        },
+      ]),
+    );
+    try {
+      const libraryJump = [
+        ...libraryCard.container.querySelectorAll('button'),
+      ].find((button) =>
+        button.textContent?.includes('Open document at revision'),
+      )!;
+      routerPush.mockClear();
+      await act(async () => {
+        libraryJump.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(routerPush).toHaveBeenCalledWith(
+        `/library/personal/files/documents/${documentId}?focusEdit=${editId}`,
+      );
+    } finally {
+      await libraryCard.unmount();
+    }
+
     const accept = [...cardElement.querySelectorAll('button')].find(
       (button) => button.textContent === 'Accept edit',
     )!;
