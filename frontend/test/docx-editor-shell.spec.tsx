@@ -6,7 +6,7 @@ import type {
   EditorOpenWire,
   EditorVersionSaveWire,
 } from '../src/modules/docx-editor/types';
-import { render, settleUntil } from './render';
+import { render, settle, settleUntil } from './render';
 
 const vendor = vi.hoisted(() => ({
   rootProps: null as null | Record<string, unknown>,
@@ -424,6 +424,73 @@ describe('DocxEditorShell', () => {
       reload!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onReloadLatest).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('activates a focused edit revision when opened through a chat deep link', async () => {
+    const edit = {
+      editId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      status: 'pending' as const,
+      reasonSummary: 'Align the payment deadline.',
+      revisionAnchor: {
+        v: 1 as const,
+        partName: '/word/document.xml',
+        revisions: [
+          {
+            kind: 'insert' as const,
+            id: '12',
+            author: 'Lexon AI',
+            date: '2026-12-16T09:31:00.000Z',
+            startParagraphId: 'p1',
+            startOffset: 4,
+            endParagraphId: 'p1',
+            endOffset: 24,
+          },
+        ],
+      },
+      decidedByUserId: null,
+      decidedAt: null,
+      createdAt: '2026-12-16T09:31:00.000Z',
+      sourceVersionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      resultVersionId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      runId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    };
+    vendor.review.items = [
+      {
+        key: 'focused-session-revision-key',
+        kind: 'revision',
+        revisionKind: 'insert',
+        item: {
+          addresses: [
+            { id: '12', author: 'Lexon AI', date: '2026-12-16T09:31:00.000Z' },
+          ],
+          ranges: [{ partName: '/word/document.xml' }],
+        },
+      },
+    ];
+    const api = client({
+      listEdits: vi.fn(async () => ({ edits: [edit] })),
+    });
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+        focusEditId={edit.editId}
+      />,
+    );
+    await settleUntil(() =>
+      [...view.container.querySelectorAll('button')].some((button) =>
+        button.textContent?.includes('Open document at revision'),
+      ),
+    );
+    await settle();
+    expect(vendor.review.setActive).toHaveBeenCalledWith(
+      'focused-session-revision-key',
+      expect.objectContaining({ announce: true }),
+    );
+    expect(view.container.textContent).toContain('Revision target is in view.');
     await view.unmount();
   });
 

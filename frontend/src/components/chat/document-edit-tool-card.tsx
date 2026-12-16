@@ -95,8 +95,9 @@ function editorBase(output: EditDocumentOutput) {
 
 function documentPath(output: EditDocumentOutput) {
   const documentId = encodeURIComponent(output.documentId);
+  const focusEdit = encodeURIComponent(output.edit.editId);
   if (output.projectId)
-    return `/matters/${encodeURIComponent(output.projectId)}/documents/${documentId}`;
+    return `/matters/${encodeURIComponent(output.projectId)}/documents/${documentId}?focusEdit=${focusEdit}`;
   if (output.libraryScope && output.libraryKind)
     return `/library/${encodeURIComponent(output.libraryScope)}/${encodeURIComponent(output.libraryKind)}`;
   return null;

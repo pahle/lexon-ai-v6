@@ -74,6 +74,7 @@ export const DocumentPage: FC<{
   matter?: { name: string; access: DocumentAccess };
   userId?: string;
   authorName?: string;
+  focusEditId?: string;
   loadDocument?: (src: string) => Promise<PdfDocumentHandle>;
   initialPage?: number;
   citationAnchor?: {
@@ -92,6 +93,7 @@ export const DocumentPage: FC<{
   matter,
   userId,
   authorName,
+  focusEditId,
   loadDocument = loadPdfDocument,
   initialPage,
   citationAnchor,
@@ -225,6 +227,7 @@ export const DocumentPage: FC<{
                 author={authorName ?? userId ?? 'Lexon user'}
                 userId={userId ?? ''}
                 initialVersionNumber={current.versionNumber}
+                {...(focusEditId ? { focusEditId } : {})}
                 onVersions={() =>
                   router.push(
                     `/matters/${projectId}/documents/${documentId}/versions`,

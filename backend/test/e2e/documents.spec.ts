@@ -1218,21 +1218,24 @@ test('edit_document approval writes an immutable version and the editor decision
     })
     .toBe(1);
 
-  await page.goto(
-    `${stack().frontendUrl}/matters/${matter.id}/documents/${detail.id}`,
-  );
+  const chatCard = page.locator('[data-document-edit-card]');
+  await expect(chatCard).toBeVisible({ timeout: 30_000 });
+  await expect(chatCard).toContainText('Document edit ready for review');
+  await chatCard
+    .getByRole('button', { name: 'Open document at revision' })
+    .click();
+  await expect(page).toHaveURL(/[?&]focusEdit=[0-9a-f-]{36}/i);
   await expect(
     page.getByRole('button', { name: 'Viewing', exact: true }),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Revision target is in view.')).toBeVisible({
+    timeout: 15_000,
+  });
   const card = page.locator('[data-document-edit-card]');
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText('Document edit ready for review');
   await expect(card).toContainText('Pending');
   await expect(card).toContainText('Align the payment deadline.');
-  await card.getByRole('button', { name: 'Open document at revision' }).click();
-  await expect(page.getByText('Revision target is in view.')).toBeVisible({
-    timeout: 10_000,
-  });
   await card.getByRole('button', { name: 'Accept edit', exact: true }).click();
   await expect
     .poll(

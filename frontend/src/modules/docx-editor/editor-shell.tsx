@@ -142,6 +142,7 @@ export function DocxEditorShell({
   onVersions,
   onVersionSaved,
   onReloadLatest,
+  focusEditId,
 }: {
   readonly client: EditorApi;
   readonly author: string;
@@ -150,6 +151,7 @@ export function DocxEditorShell({
   readonly onVersions?: () => void;
   readonly onVersionSaved?: () => void;
   readonly onReloadLatest?: () => void;
+  readonly focusEditId?: string;
 }) {
   const [open, setOpen] = useState<EditorOpenWire | null>(null);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
@@ -168,6 +170,7 @@ export function DocxEditorShell({
     ((anchor: DocumentEditCard['revisionAnchor']) => boolean) | null
   >(null);
   const lockRef = useRef<EditorLockController | null>(null);
+  const focusAttemptedRef = useRef<string | null>(null);
   const baseVersionRef = useRef<string | null>(null);
   const modules = useMemo(() => [reviewModule()], []);
 
@@ -241,6 +244,36 @@ export function DocxEditorShell({
         : 'The revision target could not be found in the open document.',
     );
   }
+
+  useEffect(() => {
+    if (!focusEditId || focusAttemptedRef.current === focusEditId) return;
+    const edit = edits.find((candidate) => candidate.editId === focusEditId);
+    if (!edit) return;
+    focusAttemptedRef.current = focusEditId;
+    let cancelled = false;
+    let timeout: number | null = null;
+    const startedAt = Date.now();
+    const attempt = () => {
+      if (cancelled) return;
+      const revealed = jumpHandlerRef.current?.(edit.revisionAnchor) === true;
+      if (revealed) {
+        setJumpStatus('Revision target is in view.');
+        return;
+      }
+      if (Date.now() - startedAt < 2500) {
+        timeout = window.setTimeout(attempt, 100);
+        return;
+      }
+      setJumpStatus(
+        'The revision target could not be found in the open document.',
+      );
+    };
+    attempt();
+    return () => {
+      cancelled = true;
+      if (timeout !== null) window.clearTimeout(timeout);
+    };
+  }, [edits, focusEditId]);
 
   const autosave = useMemo(
     () =>

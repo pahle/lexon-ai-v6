@@ -170,6 +170,7 @@ it('renders the canonical editor for a ready DOCX instead of the rendition viewe
         projectId={projectId}
         documentId={documentId}
         authorName="Andi Wijaya"
+        focusEditId="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
         loadDocument={fakeLoader()}
       />,
     ),
@@ -181,6 +182,9 @@ it('renders the canonical editor for a ready DOCX instead of the rendition viewe
   );
   expect(view.container.textContent).toContain('Canonical DOCX editor');
   expect(editorShellProps.current?.author).toBe('Andi Wijaya');
+  expect(editorShellProps.current?.focusEditId).toBe(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  );
   await view.unmount();
 });
 

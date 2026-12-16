@@ -530,7 +530,7 @@ it('renders a completed edit_document operation as a content-free chat decision 
       jump.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(routerPush).toHaveBeenCalledWith(
-      `/matters/${matterId}/documents/${documentId}`,
+      `/matters/${matterId}/documents/${documentId}?focusEdit=${editId}`,
     );
 
     const accept = [...cardElement.querySelectorAll('button')].find(
