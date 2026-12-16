@@ -8,6 +8,7 @@ import {
   estimateTabularRun,
   TABULAR_OUTPUT_TOKENS_PER_CALL,
   TABULAR_OUTPUT_TOKENS_PER_CELL,
+  TABULAR_RETRIEVAL_CONTEXT_TOKENS,
 } from './tabular-review-estimator.js';
 import {
   buildTabularExtractionPrompt,
@@ -43,6 +44,55 @@ export interface TabularStructuredModelCaller {
   call(
     input: TabularStructuredModelCall,
   ): Promise<TabularStructuredModelResult>;
+}
+
+const RETRIEVAL_QUESTION_STOPWORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'be',
+  'by',
+  'can',
+  'does',
+  'for',
+  'from',
+  'how',
+  'in',
+  'is',
+  'it',
+  'of',
+  'on',
+  'or',
+  'the',
+  'to',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'with',
+]);
+
+function retrievalQuery(question: string): string {
+  const terms = [
+    ...new Set(
+      question
+        .toLocaleLowerCase('en-US')
+        .replace(/[\p{Punctuation}\p{Symbol}]+/gu, ' ')
+        .split(/\s+/u)
+        .filter(
+          (term) =>
+            term.length > 1 &&
+            !RETRIEVAL_QUESTION_STOPWORDS.has(term) &&
+            !/^\d+$/u.test(term),
+        ),
+    ),
+  ];
+  return terms.length === 0
+    ? question.slice(0, 1000)
+    : terms.join(' OR ').slice(0, 1000);
 }
 
 function integers(total: number, count: number, index: number): number {
@@ -125,22 +175,31 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     const rowGroups = estimate.groups.filter(
       (group) => group.rowId === input.rowId,
     );
-    const context = await this.database.withTenant(ctx, (tx) =>
-      this.retrieval.readContext(tx, {
-        documentVersionId: snapshot.row!.documentVersionId,
-        maxBytes: 131_072,
-      }),
-    );
     for (const group of rowGroups) {
       if (input.signal.aborted) throw input.signal.reason;
       const columns = group.columnIds.map((id) =>
         snapshot.columns.find((column) => column.id === id)!,
       );
+      const chunks =
+        group.contextMode === 'full_document'
+          ? (
+              await this.database.withTenant(ctx, (tx) =>
+                this.retrieval.readContext(tx, {
+                  documentVersionId: snapshot.row!.documentVersionId,
+                  maxBytes: 131_072,
+                }),
+              )
+            ).chunks
+          : await this.retrievalChunks(ctx, {
+              documentId: snapshot.row.documentId,
+              documentVersionId: snapshot.row.documentVersionId,
+              columns,
+            });
       const built = buildTabularExtractionPrompt({
         documentLabel: snapshot.row.documentVersionId,
         nonce: randomUUID(),
         retrieval: group.contextMode === 'retrieval',
-        chunks: context.chunks,
+        chunks,
         columns,
       });
       const maxOutputTokens =
@@ -187,6 +246,66 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         },
       );
     }
+  }
+
+  private async retrievalChunks(
+    ctx: { orgId: string; userId: string },
+    input: {
+      documentId: string;
+      documentVersionId: string;
+      columns: readonly { question: string }[];
+    },
+  ) {
+    return this.database.withTenant(ctx, async (tx) => {
+      const chunks = new Map<
+        string,
+        {
+          documentVersionId: string;
+          chunkIndex: number;
+          text: string;
+          anchor: unknown;
+          pageNo: number | null;
+          ocrLowConfidence: boolean;
+          searchConfig: string;
+        }
+      >();
+      for (const column of input.columns) {
+        const page = await this.retrieval.search(tx, {
+          query: retrievalQuery(column.question),
+          scope: 'document',
+          documentId: input.documentId,
+          limit: 10,
+        });
+        for (const match of page.matches) {
+          if (match.documentVersionId !== input.documentVersionId) continue;
+          const key = `${match.documentVersionId}:${match.chunkIndex}`;
+          if (!chunks.has(key))
+            chunks.set(key, {
+              documentVersionId: match.documentVersionId,
+              chunkIndex: match.chunkIndex,
+              text: match.text,
+              anchor: match.anchor,
+              pageNo: match.pageNo,
+              ocrLowConfidence: match.ocrLowConfidence,
+              searchConfig: match.searchConfig,
+            });
+        }
+      }
+      const selected: (typeof chunks extends Map<string, infer T>
+        ? T
+        : never)[] = [];
+      let tokens = 0;
+      for (const chunk of chunks.values()) {
+        const cost = Math.max(
+          1,
+          Math.ceil(Buffer.byteLength(chunk.text, 'utf8') / 4),
+        );
+        if (tokens + cost > TABULAR_RETRIEVAL_CONTEXT_TOKENS) continue;
+        selected.push(chunk);
+        tokens += cost;
+      }
+      return selected;
+    });
   }
 
   private async writeGroup(

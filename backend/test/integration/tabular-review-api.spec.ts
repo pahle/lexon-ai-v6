@@ -118,6 +118,8 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     withChunk?: boolean;
     displayName?: string;
     documentText?: string;
+    documentChunks?: readonly string[];
+    sizeBytes?: number;
   }) {
     const documentId = randomUUID();
     const versionId = randomUUID();
@@ -139,7 +141,7 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     await pools.migrator.query(
       `INSERT INTO app.document_versions
          (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,object_key,status,page_count,created_by_user_id,activated_at,processed_at)
-       VALUES ($8,$2,$3,1,$4,'application/pdf',128,decode($5,'hex'),$6,$7,1,$1,clock_timestamp(),clock_timestamp())`,
+       VALUES ($8,$2,$3,1,$4,'application/pdf',$9,decode($5,'hex'),$6,$7,1,$1,clock_timestamp(),clock_timestamp())`,
       [
         input.uploader.userId,
         versionId,
@@ -149,23 +151,25 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
         `synthetic/object/${versionId}`,
         input.status ?? 'ready',
         input.orgId,
+        input.sizeBytes ?? 128,
       ],
     );
     await pools.migrator.query(
       'UPDATE app.documents SET current_version_id=$2,version_count=1 WHERE id=$1',
       [documentId, versionId],
     );
-    if (input.withChunk !== false)
-      await pools.migrator.query(
-        `INSERT INTO app.document_chunks
-           (org_id,document_version_id,chunk_index,text,search_vector,anchor)
-         VALUES ($2,$1,0,$3,to_tsvector('english',$3),'{}'::jsonb)`,
-        [
-          versionId,
-          input.orgId,
-          input.documentText ?? 'synthetic indexed text',
-        ],
-      );
+    if (input.withChunk !== false) {
+      const chunks = input.documentChunks ?? [
+        input.documentText ?? 'synthetic indexed text',
+      ];
+      for (const [index, text] of chunks.entries())
+        await pools.migrator.query(
+          `INSERT INTO app.document_chunks
+             (org_id,document_version_id,chunk_index,text,search_vector,anchor)
+           VALUES ($2,$1,$4,$3,to_tsvector('english',$3),'{}'::jsonb)`,
+          [versionId, input.orgId, text, index],
+        );
+    }
     return { documentId, versionId };
   }
   return { app, api, signIn, scenario, seedDocumentVersion, pools };
@@ -181,6 +185,9 @@ async function startSingleCellRun(
     team: Scenario['team'];
     projectId: string;
     name: string;
+    documentText?: string;
+    documentChunks?: readonly string[];
+    sizeBytes?: number;
   },
 ) {
   const review = await world.api(input.owner, 'POST', '/api/tabular-reviews', {
@@ -195,6 +202,13 @@ async function startSingleCellRun(
     projectId: input.projectId,
     uploader: input.owner,
     displayName: `${input.name}.pdf`,
+    ...(input.documentText === undefined
+      ? {}
+      : { documentText: input.documentText }),
+    ...(input.documentChunks === undefined
+      ? {}
+      : { documentChunks: input.documentChunks }),
+    ...(input.sizeBytes === undefined ? {} : { sizeBytes: input.sizeBytes }),
   });
   const row = await world.api(
     input.owner,
@@ -1559,6 +1573,106 @@ test('missing structured output cells are isolated from valid cells in the same 
         cost: '0.0000615',
       },
     });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('oversize documents use F8 retrieval excerpts instead of the full ordered context', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const { TABULAR_FULL_DOCUMENT_TOKEN_LIMIT } =
+      await import('../../src/modules/tabular-review/tabular-review-estimator.js');
+    const irrelevant = 'ordinary unrelated filler prose without the answer';
+    const relevant =
+      'zzq termination clause requires forty five days written notice';
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Retrieval fallback matrix',
+      documentChunks: [irrelevant, relevant],
+      sizeBytes: (TABULAR_FULL_DOCUMENT_TOKEN_LIMIT + 10) * 4,
+    });
+    const calls: {
+      messages: readonly { role: 'user'; content: string }[];
+    }[] = [];
+    const caller = {
+      call: async (input: {
+        messages: readonly { role: 'user'; content: string }[];
+      }) => {
+        calls.push(input);
+        return {
+          output: {
+            cell_000: {
+              value: 'Forty five days written notice',
+              citations: [
+                {
+                  chunkIndex: 1,
+                  page: null,
+                  paragraph: null,
+                  excerpt: 'forty five days written notice',
+                },
+              ],
+            },
+          },
+          usage: { inputTokens: 80, outputTokens: 20, cachedInputTokens: 0 },
+          costUsd: '0.0001',
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    expect(calls).toHaveLength(1);
+    const prompt = calls[0]!.messages[0]!.content;
+    expect(prompt).toContain('Context mode: retrieved excerpts');
+    expect(prompt).toContain(relevant);
+    expect(prompt).not.toContain(irrelevant);
   } finally {
     await database.close();
     await world.app.close();
