@@ -1448,7 +1448,7 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
-export async function revertEditorMigrations0160To0172ForUpgradeTest(
+export async function revertEditorMigrations0160To0173ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1474,6 +1474,20 @@ export async function revertEditorMigrations0160To0172ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // 0173 layered the audit validator and added the container-aware
+    // first-view definer. Reverse that layer before the editor-chain rewind
+    // can reach 0164's validator layering.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.document_record_first_view(uuid,uuid,uuid,uuid,uuid,uuid,text,text)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0173(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0173_library_document_first_view');
 
     // 0172 is self-contained: drop the draft reconciliation definer before
     // the working-draft table it classifies is rewound.
@@ -1647,7 +1661,7 @@ export async function revertEditorMigrations0160To0172ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  await revertEditorMigrations0160To0172ForUpgradeTest(migratorUrl);
+  await revertEditorMigrations0160To0173ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
