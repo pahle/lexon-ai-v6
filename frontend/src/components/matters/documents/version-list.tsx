@@ -4,7 +4,12 @@
 'use client';
 
 import type { FC } from 'react';
-import { DownloadIcon } from 'lucide-react';
+import {
+  DownloadIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  TrashIcon,
+} from 'lucide-react';
 import type { DocumentVersionSummary } from '@lexon/contracts';
 import {
   DataTable,
@@ -19,7 +24,51 @@ export const VersionList: FC<{
   currentVersionId: string | null;
   downloadUrl: (versionNumber: number) => string;
   canDownload: boolean;
-}> = ({ versions, currentVersionId, downloadUrl, canDownload }) => {
+  canManage?: boolean;
+  onRestore?: (version: DocumentVersionSummary) => void;
+  onRename?: (version: DocumentVersionSummary) => void;
+  onDelete?: (version: DocumentVersionSummary) => void;
+}> = ({
+  versions,
+  currentVersionId,
+  downloadUrl,
+  canDownload,
+  canManage = false,
+  onRestore,
+  onRename,
+  onDelete,
+}) => {
+  const rowActions = (row: DocumentVersionSummary) => {
+    const items = [];
+    if (canDownload && row.status === 'ready')
+      items.push({
+        label: 'Download',
+        icon: DownloadIcon,
+        onSelect: () =>
+          window.open(downloadUrl(row.versionNumber), '_blank', 'noopener'),
+      });
+    if (canManage && row.status === 'ready' && row.id !== currentVersionId)
+      items.push({
+        label: 'Restore',
+        icon: RotateCcwIcon,
+        onSelect: () => onRestore?.(row),
+      });
+    if (canManage)
+      items.push({
+        label: 'Rename',
+        icon: PencilIcon,
+        onSelect: () => onRename?.(row),
+      });
+    if (canManage && row.id !== currentVersionId && versions.length > 1)
+      items.push({
+        label: 'Delete',
+        icon: TrashIcon,
+        destructive: true,
+        separatorBefore: true,
+        onSelect: () => onDelete?.(row),
+      });
+    return items;
+  };
   const columns: Array<DataColumn<DocumentVersionSummary>> = [
     {
       key: 'version',
@@ -82,24 +131,15 @@ export const VersionList: FC<{
       header: 'Actions',
       hideHeader: true,
       width: '56px',
-      cell: (row) =>
-        canDownload && row.status === 'ready' ? (
+      cell: (row) => {
+        const items = rowActions(row);
+        return items.length > 0 ? (
           <RowMenu
             label={`Actions for version ${row.versionNumber}`}
-            items={[
-              {
-                label: 'Download',
-                icon: DownloadIcon,
-                onSelect: () =>
-                  window.open(
-                    downloadUrl(row.versionNumber),
-                    '_blank',
-                    'noopener',
-                  ),
-              },
-            ]}
+            items={items}
           />
-        ) : null,
+        ) : null;
+      },
     },
   ];
   const formatSize = (sizeBytes: number) =>
@@ -119,6 +159,9 @@ export const VersionList: FC<{
       footer={
         <div className="border-border text-muted-foreground border-t py-2.5 pl-5 pr-4 text-[13px]">
           {versions.length} {versions.length === 1 ? 'version' : 'versions'}
+          {versions.length === 1
+            ? ' · deletion never removes the last version'
+            : ''}
         </div>
       }
     >
@@ -136,24 +179,15 @@ export const VersionList: FC<{
               reasonCode={row.reasonCode}
             />
           ),
-          trailing:
-            canDownload && row.status === 'ready' ? (
+          trailing: (() => {
+            const items = rowActions(row);
+            return items.length > 0 ? (
               <RowMenu
                 label={`Actions for version ${row.versionNumber}`}
-                items={[
-                  {
-                    label: 'Download',
-                    icon: DownloadIcon,
-                    onSelect: () =>
-                      window.open(
-                        downloadUrl(row.versionNumber),
-                        '_blank',
-                        'noopener',
-                      ),
-                  },
-                ]}
+                items={items}
               />
-            ) : undefined,
+            ) : undefined;
+          })(),
         })}
       />
     </DataTableCard>

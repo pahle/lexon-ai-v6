@@ -145,6 +145,22 @@ export interface DocumentsApi {
     documentId: string,
     input: contracts.EditorVersionSaveInput & { bytes: Uint8Array },
   ): Promise<contracts.EditorVersionCreateResult>;
+  restoreEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<contracts.EditorVersionCreateResult>;
+  renameEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+    input: contracts.EditorVersionRenameInput,
+  ): Promise<void>;
+  deleteEditorVersion(
+    projectId: string,
+    documentId: string,
+    versionId: string,
+  ): Promise<void>;
   acquireEditorLock(
     projectId: string,
     documentId: string,
@@ -507,6 +523,27 @@ export function createDocumentsClient(
         null,
         'POST',
         contracts.EditorLockReleaseInputSchema.parse({ leaseToken }),
+      );
+    },
+    restoreEditorVersion: (projectId, documentId, versionId) =>
+      call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}/restore`,
+        contracts.EditorVersionCreateResultSchema,
+        'POST',
+      ),
+    renameEditorVersion: async (projectId, documentId, versionId, input) => {
+      await call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}/rename`,
+        null,
+        'POST',
+        contracts.EditorVersionRenameInputSchema.parse(input),
+      );
+    },
+    deleteEditorVersion: async (projectId, documentId, versionId) => {
+      await call(
+        `${editorPath(projectId, documentId)}/versions/${id(versionId)}`,
+        null,
+        'DELETE',
       );
     },
     listEditorEdits: (projectId, documentId) =>

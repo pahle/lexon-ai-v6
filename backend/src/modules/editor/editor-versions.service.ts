@@ -55,6 +55,7 @@ export class EditorVersionsService {
     tx: TenantSession,
     container: EditorContainer,
     documentId: string,
+    options: { requireLock?: boolean } = {},
   ) {
     const access = await resolveEditorAccess(tx, container, documentId);
     if (access === 'viewer') throw forbidden();
@@ -71,13 +72,15 @@ export class EditorVersionsService {
       ],
     );
     if (hold.rows[0]) throw legalHold();
-    const lock = await client.query(
-      `SELECT 1 FROM app.document_editor_locks
-       WHERE org_id=$1 AND document_id=$2
-         AND holder_user_id=$3 AND expires_at>clock_timestamp()`,
-      [ctx.orgId, documentId, ctx.userId],
-    );
-    if (!lock.rows[0]) throw conflict();
+    if (options.requireLock !== false) {
+      const lock = await client.query(
+        `SELECT 1 FROM app.document_editor_locks
+         WHERE org_id=$1 AND document_id=$2
+           AND holder_user_id=$3 AND expires_at>clock_timestamp()`,
+        [ctx.orgId, documentId, ctx.userId],
+      );
+      if (!lock.rows[0]) throw conflict();
+    }
     return access;
   }
 
@@ -294,7 +297,9 @@ export class EditorVersionsService {
       const restored = await this.database.withTenant(
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
-          await this.assertMutable(tx, container, documentId);
+          await this.assertMutable(tx, container, documentId, {
+            requireLock: false,
+          });
           const { client } = requireSession(tx);
           const source = await client.query<{
             object_key: string | null;
@@ -337,7 +342,9 @@ export class EditorVersionsService {
       const result = await this.database.withTenant(
         { orgId: ctx.orgId, userId: ctx.userId },
         async (tx) => {
-          await this.assertMutable(tx, container, documentId);
+          await this.assertMutable(tx, container, documentId, {
+            requireLock: false,
+          });
           const inserted = await this.insertPipelineVersion(
             tx,
             ctx,
@@ -378,7 +385,9 @@ export class EditorVersionsService {
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        await this.assertMutable(tx, container, documentId);
+        await this.assertMutable(tx, container, documentId, {
+          requireLock: false,
+        });
         const result = await requireSession(tx).client.query(
           `UPDATE app.document_versions
            SET original_file_name=$4,updated_at=clock_timestamp()
@@ -407,7 +416,9 @@ export class EditorVersionsService {
   ) {
     const deleted = await this.database
       .withTenant({ orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
-        await this.assertMutable(tx, container, documentId);
+        await this.assertMutable(tx, container, documentId, {
+          requireLock: false,
+        });
         const { client } = requireSession(tx);
         await client.query(
           `SELECT 1 FROM app.documents WHERE org_id=$1 AND id=$2 FOR UPDATE`,

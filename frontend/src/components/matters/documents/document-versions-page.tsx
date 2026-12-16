@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { documentHeaderContent } from './document-header';
 import { useDocumentActionDialogs } from './document-action-dialogs';
+import { useVersionActionDialogs } from './version-action-dialogs';
 import { VersionList } from './version-list';
 import type { DocumentAccess } from './documents-card';
 
@@ -47,6 +48,15 @@ export const DocumentVersionsPage: FC<{
     documentId,
     displayName: document?.displayName ?? '',
     onRenamed: () => void detail.refetch(),
+  });
+  const versionDialogs = useVersionActionDialogs({
+    client,
+    projectId,
+    documentId,
+    onChanged: () => {
+      void detail.refetch();
+      void versions.refetch();
+    },
   });
 
   useEffect(() => {
@@ -118,8 +128,13 @@ export const DocumentVersionsPage: FC<{
             client.downloadUrl(projectId, documentId, versionNumber)
           }
           canDownload
+          canManage={access === 'owner' || access === 'editor'}
+          onRestore={versionDialogs.openRestore}
+          onRename={versionDialogs.openRename}
+          onDelete={versionDialogs.openDelete}
         />
         {actionDialogs.dialogs}
+        {versionDialogs.dialogs}
       </div>
     </div>
   );

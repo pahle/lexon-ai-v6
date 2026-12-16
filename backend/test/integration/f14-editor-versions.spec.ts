@@ -232,6 +232,8 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       body: '{}',
     });
     expect(lock.status).toBe(201);
+    const leaseToken = ((await lock.json()) as { leaseToken: string })
+      .leaseToken;
 
     const exportDocx = await fetch(`${editorBase}/export?format=docx`, {
       headers: api.headers(api.viewer.cookieHeaders),
@@ -561,6 +563,17 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     });
     expect(branch.status).toBe(201);
     const branchId = ((await branch.json()) as { versionId: string }).versionId;
+
+    // Version management is independent of the editing lock: restoring,
+    // renaming, and deleting immutable versions must remain possible while
+    // nobody is in an edit session (and therefore must not be blocked by the
+    // edit-session lock requirement that applies to explicit byte saves).
+    const release = await fetch(`${editorBase}/lock/release`, {
+      method: 'POST',
+      headers: api.headers(api.owner.cookieHeaders),
+      body: JSON.stringify({ leaseToken }),
+    });
+    expect(release.status).toBe(200);
 
     const restore = await fetch(
       `${editorBase}/versions/${baseVersionId}/restore`,

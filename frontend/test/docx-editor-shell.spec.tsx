@@ -71,7 +71,8 @@ function client(overrides: Partial<EditorApi> = {}): EditorApi {
     saveDraft: vi.fn(async () => ({ ok: true })),
     saveVersion: vi.fn(async (): Promise<EditorVersionSaveWire> => ({
       versionId: '44444444-4444-4444-8444-444444444444',
-      versionNumber: 8,
+      sha256: 'a'.repeat(64),
+      sizeBytes: 3,
       createdAt: '2026-12-16T00:00:00.000Z',
     })),
     acquireLock: vi.fn(async () => ({
@@ -238,7 +239,8 @@ describe('DocxEditorShell', () => {
       )
       .mockResolvedValue({
         versionId: '44444444-4444-4444-8444-444444444444',
-        versionNumber: 8,
+        sha256: 'a'.repeat(64),
+        sizeBytes: 3,
         createdAt: '2026-12-16T00:00:00.000Z',
       });
     const api = client({ saveVersion });

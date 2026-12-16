@@ -171,6 +171,50 @@ it('renames, retries, and deletes through the mutation routes', async () => {
   ]);
 });
 
+it('restores, renames, and deletes immutable editor versions through exact routes', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json(
+      init?.method === 'POST' && url.endsWith('/restore')
+        ? {
+            versionId,
+            sha256: 'ab'.repeat(32),
+            sizeBytes: 128,
+            createdAt: '2026-12-01T09:00:00.000Z',
+          }
+        : {},
+    );
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.restoreEditorVersion(projectId, documentId, versionId);
+  await client.renameEditorVersion(projectId, documentId, versionId, {
+    originalFileName: 'contract-redline.docx',
+  });
+  await client.deleteEditorVersion(projectId, documentId, versionId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}/restore`,
+      method: 'POST',
+      body: null,
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}/rename`,
+      method: 'POST',
+      body: { originalFileName: 'contract-redline.docx' },
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}`,
+      method: 'DELETE',
+      body: null,
+    },
+  ]);
+});
+
 it('reads matter folder tree levels and creates folders for the move picker', async () => {
   const folderId = '66666666-6666-4666-8666-666666666666';
   const level = {
@@ -379,7 +423,8 @@ it('saves draft and version bytes with metadata in the query string', async () =
     if (url.includes('/editor/versions'))
       return json({
         versionId,
-        versionNumber: 8,
+        sha256: 'a'.repeat(64),
+        sizeBytes: 3,
         createdAt: '2026-12-16T00:00:00.000Z',
       });
     return json({ ok: true });

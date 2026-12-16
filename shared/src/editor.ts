@@ -163,7 +163,12 @@ export type EditorOpenResult = z.infer<typeof EditorOpenResultSchema>;
 
 export const EditorVersionCreateResultSchema = z.strictObject({
   versionId: uuid,
-  versionNumber: z.number().int().min(1),
+  sha256: sha256Hex,
+  sizeBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(50 * 1024 * 1024),
   createdAt: timestamp,
 });
 export type EditorVersionCreateResult = z.infer<

@@ -30,7 +30,8 @@ export interface EditorOpenWire {
 
 export interface EditorVersionSaveWire {
   readonly versionId: string;
-  readonly versionNumber: number;
+  readonly sha256: string;
+  readonly sizeBytes: number;
   readonly createdAt: string;
 }
 
