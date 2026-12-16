@@ -135,8 +135,8 @@ export class EditorWorkerPool {
     slot.current = undefined;
     if (this.closed) return;
     void slot.worker.terminate();
-    slot.worker = this.createWorker();
-    this.listen(slot);
+    const index = this.slots.indexOf(slot);
+    if (index >= 0) this.slots.splice(index, 1);
     this.pump();
   }
 
