@@ -60,7 +60,6 @@ test('F14 product captures use a dedicated pending visual set, not the central F
   assert.deepEqual(index.planned ?? [], []);
   for (const id of ids) {
     const view = index.views[id];
-    const state = id.slice(0, id.lastIndexOf('-', id.lastIndexOf('-') - 1));
     const [viewport, theme] = id.split('-').slice(-2);
     assert.equal(view.path, `review/${id}.png`);
     assert.equal(view.viewport, viewport);
