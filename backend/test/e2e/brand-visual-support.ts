@@ -12,6 +12,7 @@ import {
   isPixelLocked,
   hasSvgSnapshot,
   resolveVisualMode,
+  visualBaselineSnapshotArgs,
   visualSetDirectory,
   DEFAULT_VISUAL_SET,
   type VisualIndex,
@@ -517,12 +518,15 @@ export async function captureBrandView(
   await (
     page as unknown as { ensureTooltip?: () => Promise<void> }
   ).ensureTooltip?.();
-  await expect(page).toHaveScreenshot(['baseline', `${id}.png`], {
-    animations: 'disabled',
-    caret: 'hide',
-    scale: 'css',
-    maxDiffPixelRatio: 0.001,
-  });
+  await expect(page).toHaveScreenshot(
+    visualBaselineSnapshotArgs(visualSet, id),
+    {
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+      maxDiffPixelRatio: 0.001,
+    },
+  );
   return resolve(setDirectory, `baseline/${id}.png`);
 }
 

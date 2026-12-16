@@ -83,7 +83,7 @@ test('an eight-pixel layout displacement fails comparison without changing the b
   await writeFile(fixturePath, baseline);
   try {
     await expect(page).toHaveScreenshot(
-      ['test-fixtures', 'eight-pixel-layout.png'],
+      ['F4.1-visual', 'test-fixtures', 'eight-pixel-layout.png'],
       screenshotOptions,
     );
     const originalHash = sha256(await readFile(fixturePath));
@@ -92,7 +92,7 @@ test('an eight-pixel layout displacement fails comparison without changing the b
     });
     await expect(page)
       .toHaveScreenshot(
-        ['test-fixtures', 'eight-pixel-layout.png'],
+        ['F4.1-visual', 'test-fixtures', 'eight-pixel-layout.png'],
         screenshotOptions,
       )
       .then(

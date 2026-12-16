@@ -96,3 +96,35 @@ test('the product comparison adapter targets the standalone approved r30 pair', 
     'adapter must not use the central F4.1 prototype',
   );
 });
+test('dedicated visual baselines resolve inside their own visual set', async () => {
+  const { visualBaselineSnapshotArgs } = await import('../visual-mode.mjs');
+  assert.deepEqual(visualBaselineSnapshotArgs('F14-visual', 'example'), [
+    'F14-visual',
+    'baseline',
+    'example.png',
+  ]);
+  assert.deepEqual(visualBaselineSnapshotArgs('F4.1-visual', 'example'), [
+    'F4.1-visual',
+    'baseline',
+    'example.png',
+  ]);
+
+  const playwrightConfig = readFileSync(
+    resolve(root, 'playwright.config.ts'),
+    'utf8',
+  );
+  assert.ok(
+    playwrightConfig.includes(
+      "snapshotPathTemplate: '{testDir}/docs/references/{arg}{ext}'",
+    ),
+    'Playwright snapshot roots must be visual-set neutral',
+  );
+  const captureHelper = readFileSync(
+    resolve(root, 'backend/test/e2e/brand-visual-support.ts'),
+    'utf8',
+  );
+  assert.ok(
+    captureHelper.includes('visualBaselineSnapshotArgs(visualSet, id)'),
+    'the capture helper must compare dedicated baselines inside their own visual set',
+  );
+});
