@@ -1,6 +1,7 @@
 import {
   TABULAR_REVIEW_COLUMNS_MAX,
   TABULAR_REVIEW_ROWS_MAX,
+  TabularCellRetryInputSchema,
   TabularColumnCreateInputSchema,
   TabularColumnReorderInputSchema,
   TabularColumnUpdateInputSchema,
@@ -9,10 +10,13 @@ import {
   TabularRunStartInputSchema,
   TabularReviewListRequestSchema,
   TabularReviewUpdateInputSchema,
+  TabularManualEditInputSchema,
   TabularRowAddInputSchema,
   TabularRowReorderInputSchema,
+  type TabularCell,
   type TabularColumn,
   type TabularOutputType,
+  type TabularTypedValue,
   type TabularReviewDetail,
   type TabularReviewListResponse,
   type TabularReviewStatus,
@@ -41,6 +45,34 @@ import {
 } from './tabular-review.repository.js';
 
 const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
+const badRequest = () => new IdentityError('VALIDATION_ERROR', 400);
+
+function validManualValue(
+  column: TabularColumn,
+  value: TabularTypedValue | null,
+): boolean {
+  if (value === null) return true;
+  const options = column.options ?? [];
+  switch (column.outputType) {
+    case 'text':
+      return value.type === 'text';
+    case 'number':
+      return value.type === 'number';
+    case 'currency':
+      return value.type === 'currency';
+    case 'yes_no':
+      return value.type === 'yes_no';
+    case 'single_select':
+      return value.type === 'single_select' && options.includes(value.option);
+    case 'multi_select':
+      return (
+        value.type === 'multi_select' &&
+        value.options.every((option) => options.includes(option))
+      );
+    case 'date':
+      return value.type === 'date';
+  }
+}
 const conflict = () => new IdentityError('CONFLICT', 409);
 
 function encodeCursor(updatedAt: string, id: string): string {
@@ -401,6 +433,7 @@ export class TabularReviewService {
     tx: TenantSession,
     reviewId: string,
     overwriteManualEdits: boolean,
+    scope?: { rowIds?: readonly string[]; columnIds?: readonly string[] },
   ) {
     const rows = await this.repository.estimationRows(tx, reviewId);
     const columns = await this.repository.columns(tx, reviewId);
@@ -422,6 +455,109 @@ export class TabularReviewService {
         manuallyEdited: cell.manuallyEdited,
       })),
       overwriteManualEdits,
+      ...(scope?.rowIds ? { rowIds: scope.rowIds } : {}),
+      ...(scope?.columnIds ? { columnIds: scope.columnIds } : {}),
+    });
+  }
+
+  async cell(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    rowId: string,
+    columnId: string,
+  ): Promise<TabularCell> {
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireReadInSession(tx, reviewId);
+      const value = await this.repository.cell(tx, reviewId, rowId, columnId);
+      if (!value) throw new IdentityError('NOT_FOUND', 404);
+      return value;
+    });
+  }
+
+  async manualEditCell(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    rowId: string,
+    columnId: string,
+    input: unknown,
+  ): Promise<TabularCell> {
+    const parsed = TabularManualEditInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const columns = await this.repository.columns(tx, reviewId);
+      const column = columns.find((value) => value.id === columnId);
+      if (!column) throw new IdentityError('NOT_FOUND', 404);
+      if (!validManualValue(column, parsed.value)) throw badRequest();
+      const outcome = await this.repository.manualEditCell(tx, {
+        reviewId,
+        rowId,
+        columnId,
+        value: parsed.value,
+        note: parsed.note ?? null,
+        expectedVersion: parsed.expectedVersion,
+      });
+      if (outcome === 'missing') throw new IdentityError('NOT_FOUND', 404);
+      if (outcome === 'conflict') throw conflict();
+      const value = await this.repository.cell(tx, reviewId, rowId, columnId);
+      if (!value) throw new IdentityError('NOT_FOUND', 404);
+      return value;
+    });
+  }
+
+  /** Retry is an atomic server-side scoped re-run: it needs no estimate
+   * version handshake because selection and enqueueing happen in one
+   * transaction. Only pending/error/stale/cancelled non-manual cells inside
+   * the requested row/column scope are targeted. */
+  async retryCells(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ): Promise<TabularRun> {
+    const parsed = TabularCellRetryInputSchema.parse(input ?? {});
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'run');
+      const scope = {
+        ...(parsed.rowIds ? { rowIds: parsed.rowIds } : {}),
+        ...(parsed.columnIds ? { columnIds: parsed.columnIds } : {}),
+      };
+      const estimate = await this.estimateInSession(tx, reviewId, false, scope);
+      if (estimate.targetCellCount === 0) throw conflict();
+      await assertRunAdmission(tx, this.database, {
+        orgId: ctx.orgId,
+        userId: ctx.userId,
+      });
+      const runId = randomUUID();
+      const generation =
+        (await this.repository.latestRunGeneration(tx, reviewId)) + 1;
+      const run = await this.repository.insertRun(tx, {
+        id: runId,
+        reviewId,
+        generation,
+        estimate,
+      });
+      const marked = await this.repository.markCellsForRun(tx, {
+        reviewId,
+        runId,
+        overwriteManualEdits: false,
+        ...scope,
+      });
+      if (marked !== estimate.targetCellCount) throw conflict();
+      const rowIds = [...new Set(estimate.groups.map((group) => group.rowId))];
+      for (const rowId of rowIds)
+        await this.outbox.append(
+          tx,
+          {
+            type: 'tabular.extract.v1',
+            ctx: { orgId: ctx.orgId, userId: ctx.userId },
+            payload: { reviewId, runId, rowId, generation },
+          },
+          {
+            id: tabularExtractionJobId(runId, rowId),
+            queue: 'ai-batch',
+            priority: 8,
+          },
+        );
+      return run;
     });
   }
 
@@ -487,7 +623,7 @@ export class TabularReviewService {
   ): Promise<TabularRun> {
     const parsed = TabularRunStartInputSchema.parse(input);
     if (parsed.overwriteManualEdits && !parsed.overwriteConfirmationToken)
-      throw invalid();
+      throw badRequest();
     return this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'run');
       const estimate = await this.estimateInSession(

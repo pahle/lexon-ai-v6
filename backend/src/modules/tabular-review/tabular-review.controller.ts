@@ -154,6 +154,45 @@ export class TabularReviewController {
     );
   }
 
+  @Get(':reviewId/cells/:rowId/:columnId')
+  cell(
+    @Param('reviewId') reviewId: string,
+    @Param('rowId') rowId: string,
+    @Param('columnId') columnId: string,
+  ) {
+    return this.reviews.cell(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      UuidSchema.parse(rowId),
+      UuidSchema.parse(columnId),
+    );
+  }
+
+  @Patch(':reviewId/cells/:rowId/:columnId')
+  manualEditCell(
+    @Param('reviewId') reviewId: string,
+    @Param('rowId') rowId: string,
+    @Param('columnId') columnId: string,
+    @Body() input: unknown,
+  ) {
+    return this.reviews.manualEditCell(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      UuidSchema.parse(rowId),
+      UuidSchema.parse(columnId),
+      input,
+    );
+  }
+
+  @Post(':reviewId/cells/retry')
+  retryCells(@Param('reviewId') reviewId: string, @Body() input: unknown) {
+    return this.reviews.retryCells(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      input,
+    );
+  }
+
   @Delete(':reviewId/rows/:rowId')
   @HttpCode(204)
   deleteRow(

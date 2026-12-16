@@ -252,6 +252,7 @@ async function startSingleCellRun(
   return {
     reviewId,
     rowId: row.json.id as string,
+    columnId: column.json.id as string,
     documentVersionId: version.versionId,
     run: TabularRunSchema.parse(started.json),
   };
@@ -2294,6 +2295,476 @@ test('extraction citations persist F8 verified unverified low-confidence and anc
         verificationState: 'low_confidence',
       }),
     ]);
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('manual cell edit validates typed value, optimistic version, capability, and overwrite re-extraction', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Manual edit matrix',
+    });
+    const editPath = `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`;
+    const before = await world.api(scenario.owner, 'GET', editPath);
+    expect(before.status).toBe(200);
+    expect(before.json.version).toBeGreaterThanOrEqual(1);
+
+    const denied = await world.api(scenario.viewer, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Viewer write' },
+      expectedVersion: before.json.version,
+    });
+    expect([403, 404]).toContain(denied.status);
+
+    const wrongType = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'number', value: 5 },
+      expectedVersion: before.json.version,
+    });
+    expect(wrongType.status).toBe(400);
+
+    const staleVersion = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Manual answer' },
+      expectedVersion: before.json.version + 9,
+    });
+    expect(staleVersion.status).toBe(409);
+
+    const edited = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Manual answer' },
+      expectedVersion: before.json.version,
+      note: 'Reviewed against the signed copy',
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.json).toEqual(
+      expect.objectContaining({
+        status: 'done',
+        manuallyEdited: true,
+        manualNote: 'Reviewed against the signed copy',
+        verificationState: 'not_applicable',
+        citations: [],
+        value: { type: 'text', text: 'Manual answer' },
+        version: before.json.version + 1,
+      }),
+    );
+
+    const conflicted = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Second edit' },
+      expectedVersion: before.json.version,
+    });
+    expect(conflicted.status).toBe(409);
+
+    // A run without overwrite preserves the manual value even though the
+    // cell is a valid extraction target shape.
+    const firstEstimate = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    expect(firstEstimate.json.targetCellCount).toBe(0);
+
+    // Overwrite without the confirmation token is rejected; with the token
+    // the manual done cell becomes an extraction target again.
+    const noTokenEstimate = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/estimate`,
+      { overwriteManualEdits: true },
+    );
+    expect(noTokenEstimate.json.targetCellCount).toBe(1);
+    const noToken = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs`,
+      {
+        estimateVersion: noTokenEstimate.json.version,
+        overwriteManualEdits: true,
+      },
+    );
+    expect(noToken.status).toBe(400);
+    const confirmed = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs`,
+      {
+        estimateVersion: noTokenEstimate.json.version,
+        overwriteManualEdits: true,
+        overwriteConfirmationToken: 'overwrite-confirmed',
+      },
+    );
+    expect(confirmed.status).toBe(201);
+    const rerun = TabularRunSchema.parse(confirmed.json);
+    const caller = {
+      call: async () => ({
+        output: {
+          cell_000: { value: 'Re-extracted answer', citations: [] },
+        },
+        usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0 },
+        costUsd: '0.00001',
+      }),
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: rerun.id,
+            rowId: fixture.rowId,
+            generation: rerun.generation,
+          },
+        },
+        {
+          signal: new AbortController().signal,
+          permit: {
+            orgId: scenario.team.id,
+            slot: 0,
+            leaseMs: 1000,
+            ownerReference: {
+              orgId: scenario.team.id,
+              slot: 0,
+              ownerToken: randomUUID(),
+            },
+            renew: async () => 'renewed' as const,
+            release: async () => true,
+            releaseChecked: async () => 'released' as const,
+          },
+        },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    const after = await world.api(scenario.owner, 'GET', editPath);
+    expect(after.json.value).toEqual({
+      type: 'text',
+      text: 'Re-extracted answer',
+    });
+    expect(after.json.manuallyEdited).toBe(false);
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('manual edit landing during extraction is not overwritten by run completion', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Manual edit race matrix',
+    });
+    const editPath = `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`;
+    const before = await world.api(scenario.owner, 'GET', editPath);
+    let releaseModel!: () => void;
+    const modelGate = new Promise<void>((resolve) => {
+      releaseModel = resolve;
+    });
+    const caller = {
+      call: async () => {
+        await modelGate;
+        return {
+          output: {
+            cell_000: { value: 'Extraction answer', citations: [] },
+          },
+          usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0 },
+          costUsd: '0.00001',
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const execution = worker.execute(
+      {
+        outboxId: randomUUID(),
+        type: 'tabular.extract.v1',
+        ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+        payload: {
+          reviewId: fixture.reviewId,
+          runId: fixture.run.id,
+          rowId: fixture.rowId,
+          generation: fixture.run.generation,
+        },
+      },
+      {
+        signal: new AbortController().signal,
+        permit: {
+          orgId: scenario.team.id,
+          slot: 0,
+          leaseMs: 1000,
+          ownerReference: {
+            orgId: scenario.team.id,
+            slot: 0,
+            ownerToken: randomUUID(),
+          },
+          renew: async () => 'renewed' as const,
+          release: async () => true,
+          releaseChecked: async () => 'released' as const,
+        },
+      },
+    );
+    // The model call is in flight; the user edits the running cell.
+    const edited = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Manual override during run' },
+      expectedVersion: before.json.version,
+    });
+    expect(edited.status).toBe(200);
+    releaseModel();
+    await expect(execution).resolves.toEqual({ kind: 'done' });
+    const after = await world.api(scenario.owner, 'GET', editPath);
+    expect(after.json.value).toEqual({
+      type: 'text',
+      text: 'Manual override during run',
+    });
+    expect(after.json.manuallyEdited).toBe(true);
+    // The run must still reconcile to a terminal state rather than sticking
+    // in running when its extraction write loses the race.
+    const runRow = await world.pools.migrator.query<{ status: string }>(
+      `SELECT status FROM app.tabular_runs
+       WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.run.id],
+    );
+    expect(['completed', 'completed_with_errors']).toContain(
+      runRow.rows[0]?.status,
+    );
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('cell retry starts a scoped run over error cells only and preserves done cells', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const review = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      { name: 'Retry matrix', matterId: scenario.projectId },
+    );
+    const reviewId = review.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: scenario.team.id,
+      projectId: scenario.projectId,
+      uploader: scenario.owner,
+      displayName: 'retry.pdf',
+    });
+    const row = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    const rowId = row.json.id as string;
+    for (const [position, label] of [
+      [0, 'Termination'],
+      [1, 'Governing law'],
+    ] as const) {
+      const created = await world.api(
+        scenario.owner,
+        'POST',
+        `/api/tabular-reviews/${reviewId}/columns`,
+        {
+          label,
+          question: `${label}?`,
+          outputType: 'text',
+          position,
+        },
+      );
+      expect(created.status).toBe(201);
+    }
+    const detail0 = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    const columnIds = detail0.json.columns.map(
+      (column: { id: string }) => column.id,
+    );
+    const estimateResponse = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const started = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs`,
+      {
+        estimateVersion: estimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(started.status).toBe(201);
+    const run = TabularRunSchema.parse(started.json);
+    // First extraction: cell_000 errors (missing), cell_001 completes.
+    const firstCaller = {
+      call: async () => ({
+        output: {
+          cell_001: { value: 'Indonesian law', citations: [] },
+        },
+        usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0 },
+        costUsd: '0.00001',
+      }),
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const workerFor = (caller: unknown) =>
+      new TabularExtractionWorker(
+        database,
+        new TabularStructuredRowExtractor(
+          database,
+          caller as ConstructorParameters<
+            typeof TabularStructuredRowExtractor
+          >[1],
+        ),
+      );
+    await expect(
+      workerFor(firstCaller).execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId,
+            runId: run.id,
+            rowId,
+            generation: run.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    const detail1 = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    const byColumn = new Map<string, TabularCell>(
+      detail1.json.cells.map((cell: TabularCell) => [cell.columnId, cell]),
+    );
+    expect(byColumn.get(columnIds[0])?.status).toBe('error');
+    expect(byColumn.get(columnIds[1])?.status).toBe('done');
+
+    // Retry scoped to the error column only.
+    const retried = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/cells/retry`,
+      { columnIds: [columnIds[0]] },
+    );
+    expect(retried.status).toBe(201);
+    const retryRun = TabularRunSchema.parse(retried.json);
+    expect(retryRun.targetCellCount).toBe(1);
+    const secondCaller = {
+      call: async () => ({
+        output: {
+          cell_000: { value: 'With notice', citations: [] },
+        },
+        usage: { inputTokens: 8, outputTokens: 4, cachedInputTokens: 0 },
+        costUsd: '0.000008',
+      }),
+    };
+    await expect(
+      workerFor(secondCaller).execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId,
+            runId: retryRun.id,
+            rowId,
+            generation: retryRun.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    const detail2 = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    const final = new Map<string, TabularCell>(
+      detail2.json.cells.map((cell: TabularCell) => [cell.columnId, cell]),
+    );
+    expect(final.get(columnIds[0])?.status).toBe('done');
+    expect(final.get(columnIds[0])?.value).toEqual({
+      type: 'text',
+      text: 'With notice',
+    });
+    // The previously done cell is untouched: same version, same value.
+    expect(final.get(columnIds[1])?.value).toEqual({
+      type: 'text',
+      text: 'Indonesian law',
+    });
+    expect(final.get(columnIds[1])?.version).toBe(
+      byColumn.get(columnIds[1])?.version,
+    );
   } finally {
     await database.close();
     await world.app.close();

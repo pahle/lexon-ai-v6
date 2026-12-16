@@ -642,7 +642,7 @@ export class TabularReviewRepository {
     const { client, ctx } = requireSession(tx);
     const result = await client.query(
       `UPDATE app.tabular_cells
-       SET status='cancelled',version=version+1,updated_at=clock_timestamp()
+       SET status='cancelled',updated_at=clock_timestamp()
        WHERE org_id=$1 AND review_id=$2 AND run_id=$3
          AND status IN ('pending','running')`,
       [ctx.orgId, input.reviewId, input.runId],
@@ -735,18 +735,94 @@ export class TabularReviewRepository {
       reviewId: string;
       runId: string;
       overwriteManualEdits: boolean;
+      rowIds?: readonly string[];
+      columnIds?: readonly string[];
     },
   ): Promise<number> {
     const { client, ctx } = requireSession(tx);
     const result = await client.query(
       `UPDATE app.tabular_cells
-       SET status='pending',run_id=$3,error_code=NULL,version=version+1,updated_at=clock_timestamp()
+       SET status='pending',run_id=$3,error_code=NULL,updated_at=clock_timestamp()
        WHERE org_id=$1 AND review_id=$2
-         AND status IN ('pending','error','stale','cancelled')
-         AND ($4::boolean OR NOT manually_edited)`,
-      [ctx.orgId, input.reviewId, input.runId, input.overwriteManualEdits],
+         AND status <> 'running'
+         AND (
+           (manually_edited AND $4::boolean)
+           OR (NOT manually_edited AND status IN ('pending','error','stale','cancelled'))
+         )
+         AND ($5::uuid[] IS NULL OR row_id = ANY($5::uuid[]))
+         AND ($6::uuid[] IS NULL OR column_id = ANY($6::uuid[]))`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.runId,
+        input.overwriteManualEdits,
+        input.rowIds ?? null,
+        input.columnIds ?? null,
+      ],
     );
     return result.rowCount ?? 0;
+  }
+
+  async cell(
+    tx: TenantSession,
+    reviewId: string,
+    rowId: string,
+    columnId: string,
+  ): Promise<TabularCell | null> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT row_id,column_id,status,value_json,citations_json,verification_state,
+         manually_edited,manual_note,version,updated_at
+       FROM app.tabular_cells
+       WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4`,
+      [ctx.orgId, reviewId, rowId, columnId],
+    );
+    return result.rows[0] ? cell(result.rows[0]) : null;
+  }
+
+  /** Last-write-wins manual edit guarded by the optimistic cell version. The
+   * status becomes done even when the same cell is mid-extraction, which makes
+   * the extraction completion's pending/running conditional update skip it. */
+  async manualEditCell(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      rowId: string;
+      columnId: string;
+      value: TabularTypedValue | null;
+      note: string | null;
+      expectedVersion: number;
+    },
+  ): Promise<'applied' | 'conflict' | 'missing'> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.tabular_cells
+       SET status='done',value_json=$5::jsonb,citations_json='[]'::jsonb,
+         verification_state='not_applicable',manually_edited=true,manual_note=$6,
+         manual_updated_by_user_id=$8,manual_updated_at=clock_timestamp(),
+         error_code=NULL,model_id=NULL,input_tokens=NULL,output_tokens=NULL,
+         cached_input_tokens=NULL,cost_usd=NULL,
+         version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4
+         AND version=$7`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.rowId,
+        input.columnId,
+        input.value ? JSON.stringify(input.value) : null,
+        input.note,
+        input.expectedVersion,
+        ctx.userId,
+      ],
+    );
+    if ((result.rowCount ?? 0) === 1) return 'applied';
+    const existing = await client.query(
+      `SELECT 1 FROM app.tabular_cells
+       WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4`,
+      [ctx.orgId, input.reviewId, input.rowId, input.columnId],
+    );
+    return existing.rows.length > 0 ? 'conflict' : 'missing';
   }
 
   async executionSnapshot(
@@ -811,7 +887,7 @@ export class TabularReviewRepository {
     const { client, ctx } = requireSession(tx);
     await client.query(
       `UPDATE app.tabular_cells
-       SET status='running',version=version+1,updated_at=clock_timestamp()
+       SET status='running',updated_at=clock_timestamp()
        WHERE org_id=$1 AND review_id=$2 AND run_id=$3 AND row_id=$4 AND status='pending'`,
       [ctx.orgId, input.reviewId, input.runId, input.rowId],
     );
@@ -864,7 +940,9 @@ export class TabularReviewRepository {
          SET status=$5,value_json=$6::jsonb,citations_json=$7::jsonb,
            verification_state=$15,
            model_id=$8,input_tokens=$9,output_tokens=$10,cached_input_tokens=$11,
-           cost_usd=$12,error_code=$13,version=version+1,updated_at=clock_timestamp()
+           cost_usd=$12,error_code=$13,manually_edited=false,manual_note=NULL,
+           manual_updated_by_user_id=NULL,manual_updated_at=NULL,
+           version=version+1,updated_at=clock_timestamp()
          WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4
            AND run_id=$14 AND status IN ('pending','running')`,
         [
@@ -887,7 +965,20 @@ export class TabularReviewRepository {
       );
       transitionedCells += updated.rowCount ?? 0;
     }
-    if (transitionedCells === 0) return 'applied';
+    // Usage settles only when this delivery transitioned at least one cell —
+    // a duplicate delivery that moved nothing must not double-count. Run
+    // count/status reconciliation is idempotent and always runs, so a race
+    // lost to a manual edit still reconciles the run to a terminal state.
+    const settledUsage =
+      transitionedCells > 0
+        ? input.usage
+        : {
+            modelCalls: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            cachedInputTokens: 0,
+            costUsd: '0',
+          };
     await client.query(
       `WITH counts AS (
          SELECT
@@ -922,11 +1013,11 @@ export class TabularReviewRepository {
         ctx.orgId,
         input.reviewId,
         input.runId,
-        input.usage.modelCalls,
-        input.usage.inputTokens,
-        input.usage.outputTokens,
-        input.usage.cachedInputTokens,
-        input.usage.costUsd,
+        settledUsage.modelCalls,
+        settledUsage.inputTokens,
+        settledUsage.outputTokens,
+        settledUsage.cachedInputTokens,
+        settledUsage.costUsd,
       ],
     );
     return 'applied';

@@ -137,15 +137,26 @@ export function estimateTabularRun(input: {
   columns: readonly TabularEstimatorColumn[];
   cells: readonly TabularEstimatorCell[];
   overwriteManualEdits: boolean;
+  rowIds?: readonly string[];
+  columnIds?: readonly string[];
 }): TabularRunEstimateWithGroups {
   const rowById = new Map(input.rows.map((row) => [row.id, row]));
   const columnById = new Map(
     input.columns.map((column) => [column.id, column]),
   );
+  const scopeRows = input.rowIds ? new Set(input.rowIds) : null;
+  const scopeColumns = input.columnIds ? new Set(input.columnIds) : null;
   const targetKeys = new Set<string>();
   for (const cell of input.cells) {
-    if (!TARGET_STATUSES.has(cell.status)) continue;
-    if (cell.manuallyEdited && !input.overwriteManualEdits) continue;
+    if (scopeRows && !scopeRows.has(cell.rowId)) continue;
+    if (scopeColumns && !scopeColumns.has(cell.columnId)) continue;
+    // Manual cells are preserved unless overwrite is confirmed; with
+    // confirmation every non-running manual cell is a target, including done
+    // ones. Non-manual done cells are never re-extracted.
+    const eligible = cell.manuallyEdited
+      ? input.overwriteManualEdits && cell.status !== 'running'
+      : TARGET_STATUSES.has(cell.status);
+    if (!eligible) continue;
     if (!rowById.has(cell.rowId) || !columnById.has(cell.columnId)) continue;
     targetKeys.add(`${cell.rowId}\0${cell.columnId}`);
   }
