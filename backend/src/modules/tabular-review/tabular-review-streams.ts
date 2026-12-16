@@ -19,6 +19,14 @@ export function reviewStreamKey(prefix: string, reviewId: string): string {
   return `${prefix}:tabular-review:${reviewId}:events`;
 }
 
+const deletionSentinelKey = (streamKey: string) => `${streamKey}:deletion`;
+const PUBLISH_WITHOUT_DELETION_SCRIPT = `
+if redis.call('exists', KEYS[2]) == 1 then
+  return 0
+end
+return redis.call('xadd', KEYS[1], 'MAXLEN', '~', '512', '*', 'event', ARGV[1])
+`;
+
 export class ReviewStreamPublisher {
   readonly #client: Redis;
   readonly #prefix: string;
@@ -43,13 +51,12 @@ export class ReviewStreamPublisher {
     const parsed = TabularReviewStreamEventSchema.parse(event);
     try {
       if (this.#client.status === 'wait') void this.#client.connect();
-      await this.#client.xadd(
-        reviewStreamKey(this.#prefix, reviewId),
-        'MAXLEN',
-        '~',
-        512,
-        '*',
-        'event',
+      const key = reviewStreamKey(this.#prefix, reviewId);
+      await this.#client.eval(
+        PUBLISH_WITHOUT_DELETION_SCRIPT,
+        2,
+        key,
+        deletionSentinelKey(key),
         JSON.stringify(parsed),
       );
     } catch {
@@ -172,5 +179,4 @@ export class TabularReviewEventsService {
       throw error;
     }
   }
-
 }

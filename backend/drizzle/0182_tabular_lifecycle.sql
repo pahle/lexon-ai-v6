@@ -192,9 +192,17 @@ BEGIN
     OR p_queue_prefix IS NULL OR p_queue_prefix !~ '^[a-zA-Z0-9:_-]{1,80}$' THEN
     RAISE EXCEPTION 'invalid tabular deletion capture' USING ERRCODE='22023';
   END IF;
-  SELECT COALESCE(jsonb_agg(e.object_key ORDER BY e.created_at,e.id),'[]'::jsonb) INTO object_keys
-    FROM app.tabular_exports e
-    WHERE e.org_id=p_org AND e.review_id=p_review AND e.object_key IS NOT NULL;
+  PERFORM ops.lifecycle_assert_no_legal_hold(p_org,'tabular_review',p_review);
+  SELECT COALESCE(jsonb_agg(key),'[]'::jsonb) INTO object_keys
+    FROM (
+      SELECT e.object_key AS key
+        FROM app.tabular_exports e
+        WHERE e.org_id=p_org AND e.review_id=p_review AND e.object_key IS NOT NULL
+      UNION
+      SELECT 'active/'||e.org_id::text||'/tabular-exports/'||e.review_id::text||'/'||e.id::text
+        FROM app.tabular_exports e
+        WHERE e.org_id=p_org AND e.review_id=p_review
+    ) captured_keys;
   IF p_include_stream THEN
     stream_keys := jsonb_build_array(p_queue_prefix||':tabular-review:'||p_review::text||':events');
   END IF;
@@ -232,9 +240,14 @@ BEGIN
   IF NOT FOUND THEN RETURN 'not_found'; END IF;
   PERFORM ops.lifecycle_assert_no_legal_hold(input_org_id,'tabular_review',input_review_id);
   PERFORM ops.tabular_review_capture_deletion(input_org_id,input_review_id,context_user,'review_delete',input_queue_prefix,true);
+  DELETE FROM app.tabular_cells WHERE org_id=input_org_id AND review_id=input_review_id;
+  DELETE FROM app.tabular_runs WHERE org_id=input_org_id AND review_id=input_review_id;
   DELETE FROM app.tabular_exports WHERE org_id=input_org_id AND review_id=input_review_id;
-  UPDATE app.tabular_reviews SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
-    WHERE org_id=input_org_id AND id=input_review_id AND deleted_at IS NULL;
+  DELETE FROM app.tabular_review_chats WHERE org_id=input_org_id AND review_id=input_review_id;
+  DELETE FROM app.tabular_review_shares WHERE org_id=input_org_id AND review_id=input_review_id;
+  DELETE FROM app.tabular_columns WHERE org_id=input_org_id AND review_id=input_review_id;
+  DELETE FROM app.tabular_rows WHERE org_id=input_org_id AND review_id=input_review_id;
+  DELETE FROM app.tabular_reviews WHERE org_id=input_org_id AND id=input_review_id;
   RETURN 'deleted';
 END $$;
 REVOKE ALL ON FUNCTION ops.lexon_tabular_review_delete(uuid,uuid,text) FROM PUBLIC,lexon_auth;
@@ -601,9 +614,14 @@ BEGIN
   LOOP
     PERFORM ops.tabular_review_capture_deletion(p_org,review.id,p_actor,
       'organization_delete',p_queue_prefix,true);
-    UPDATE app.tabular_reviews SET deleted_at=p_now,updated_at=p_now
-      WHERE org_id=p_org AND id=review.id;
+    DELETE FROM app.tabular_cells WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_runs WHERE org_id=p_org AND review_id=review.id;
     DELETE FROM app.tabular_exports WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_review_chats WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_review_shares WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_columns WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_rows WHERE org_id=p_org AND review_id=review.id;
+    DELETE FROM app.tabular_reviews WHERE org_id=p_org AND id=review.id;
   END LOOP;
 
   FOR workflow IN SELECT * FROM app.workflows WHERE org_id=p_org ORDER BY id FOR UPDATE

@@ -13,6 +13,7 @@ import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { createTestApi } from '../setup/test-api.js';
 import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
@@ -20,6 +21,7 @@ import { createAuthEnvironment } from '../setup/auth-environment.js';
 import { securityHarness } from '../setup/security-harness.js';
 import { IdentitySessionService } from '../../src/modules/identity-access/identity-session.service.js';
 import { OrganizationSwitchService } from '../../src/modules/organizations/organization-switch.service.js';
+import { ReviewStreamPublisher } from '../../src/modules/tabular-review/tabular-review-streams.js';
 
 // F13 task 4: review/column/row REST surface. Document contents and extraction
 // text in this test are synthetic fixtures; object keys never leave the API.
@@ -3472,8 +3474,32 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
        VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
       [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
     );
+    const crashedExportId = randomUUID();
+    const crashedObjectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${crashedExportId}`;
+    await storage.put(crashedObjectKey, new Uint8Array([5, 6, 7]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id)
+       VALUES ($1,$2,$3,'running',$4)`,
+      [scenario.team.id, reviewId, crashedExportId, scenario.owner.userId],
+    );
+    const expectedObjectKeys = [objectKey, crashedObjectKey].sort();
     const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
-    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+    const publisher = new ReviewStreamPublisher(
+      services.valkey.streamsUrl,
+      services.queuePrefix,
+    );
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await publisher.publish(reviewId, {
+        type: 'snapshot_invalidated',
+        reviewId,
+        reasonCode: 'fixture',
+        occurredAt: new Date().toISOString(),
+      });
+      if ((await redis.exists(streamKey)) === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(await redis.exists(streamKey)).toBe(1);
 
     const hold = await world.api(
       scenario.owner,
@@ -3510,6 +3536,12 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
       `/api/tabular-reviews/${reviewId}`,
     );
     expect(deleted.status).toBe(204);
+    const immediateRelational = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM app.tabular_reviews
+       WHERE org_id=$1 AND id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(immediateRelational.rows[0].count).toBe(0);
 
     const admitted = await world.pools.migrator.query(
       `SELECT status,object_keys,stream_keys FROM app.lifecycle_deletion_work
@@ -3518,7 +3550,9 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
     );
     expect(admitted.rows).toHaveLength(1);
     expect(admitted.rows[0].status).toBe('running');
-    expect(admitted.rows[0].object_keys).toEqual([objectKey]);
+    expect([...admitted.rows[0].object_keys].sort()).toEqual(
+      expectedObjectKeys,
+    );
     expect(admitted.rows[0].stream_keys).toEqual([streamKey]);
     const ledger = await world.pools.migrator.query(
       `SELECT object_keys,stream_keys,cause FROM ops.deletion_ledger
@@ -3526,7 +3560,7 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
       [scenario.team.id, reviewId],
     );
     expect(ledger.rows).toHaveLength(1);
-    expect(ledger.rows[0].object_keys).toEqual([objectKey]);
+    expect([...ledger.rows[0].object_keys].sort()).toEqual(expectedObjectKeys);
     expect(ledger.rows[0].stream_keys).toEqual([streamKey]);
     expect(ledger.rows[0].cause).toBe('review_delete');
     const exportRows = await world.pools.migrator.query(
@@ -3544,6 +3578,18 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
     );
     await cleanup.processDue();
     expect(await storage.head(objectKey)).toBeNull();
+    expect(await storage.head(crashedObjectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+    try {
+      await publisher.publish(reviewId, {
+        type: 'snapshot_invalidated',
+        reviewId,
+        reasonCode: 'late_publication',
+        occurredAt: new Date().toISOString(),
+      });
+    } finally {
+      await publisher.close();
+    }
     expect(await redis.exists(streamKey)).toBe(0);
     const relational = await world.pools.migrator.query(
       `SELECT count(*)::int AS count FROM app.tabular_reviews
@@ -3579,6 +3625,94 @@ test('tabular deletion converges export objects stream keys and legal hold atomi
   } finally {
     redis.disconnect();
     await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('a concurrently committed legal hold wins over project tabular deletion admission', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      { name: 'Legal hold race review', matterId: scenario.projectId },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const blocker = await openBackendClient(services.migratorUrl);
+    const holder = await openBackendClient(services.appUrl);
+    const deleter = await openBackendClient(services.appUrl);
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query(
+        'SELECT id FROM app.tabular_reviews WHERE org_id=$1 AND id=$2 FOR UPDATE',
+        [scenario.team.id, reviewId],
+      );
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT set_config($1,$2,true),set_config($3,$4,true)',
+        ['app.org_id', scenario.team.id, 'app.user_id', scenario.owner.userId],
+      );
+      const holdQuery = holder.query<{ id: string }>(
+        'SELECT ops.legal_hold_set($1,$2,$3,$4,$5) AS id',
+        [
+          scenario.team.id,
+          scenario.owner.userId,
+          'tabular_review',
+          reviewId,
+          'race',
+        ],
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await deleter.query('BEGIN');
+      await deleter.query(
+        'SELECT set_config($1,$2,true),set_config($3,$4,true)',
+        ['app.org_id', scenario.team.id, 'app.user_id', scenario.owner.userId],
+      );
+      const deletionQuery = deleter.query(
+        'SELECT ops.project_delete($1,$2,$3,$4,$5)',
+        [
+          scenario.team.id,
+          scenario.owner.userId,
+          scenario.projectId,
+          1,
+          services.queuePrefix,
+        ],
+      );
+      const deletionAssertion = expect(deletionQuery).rejects.toMatchObject({
+        code: 'LGLH1',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await blocker.query('COMMIT');
+      const hold = await holdQuery;
+      expect(hold.rows[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
+      await holder.query('COMMIT');
+      await deletionAssertion;
+      await deleter.query('ROLLBACK').catch(() => undefined);
+      const survivors = await world.pools.migrator.query(
+        `SELECT
+           (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
+           (SELECT count(*)::int FROM app.lifecycle_deletion_work WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2) AS work_count,
+           (SELECT count(*)::int FROM ops.deletion_ledger WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2) AS ledger_count`,
+        [scenario.team.id, reviewId],
+      );
+      expect(survivors.rows[0]).toEqual({
+        reviews: 1,
+        work_count: 0,
+        ledger_count: 0,
+      });
+    } finally {
+      for (const client of [blocker, holder, deleter]) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        await client.end().catch(() => undefined);
+      }
+    }
+  } finally {
     await world.app.close();
     await world.pools.close();
   }
@@ -4012,6 +4146,12 @@ test('organization deletion initializes and finishes tabular lifecycle convergen
     expect(work.rows[0].basis).toBe('organization_delete');
     expect(work.rows[0].object_keys).toEqual([objectKey]);
     expect(work.rows[0].stream_keys).toEqual([streamKey]);
+    const initializedRelational = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM app.tabular_reviews
+       WHERE org_id=$1 AND id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(initializedRelational.rows[0].count).toBe(0);
     const blocked = await world.pools.migrator.query(
       'SELECT ops.organization_deletion_cleanup($1) AS ready',
       [scenario.team.id],
@@ -4107,11 +4247,11 @@ test('account deletion converges reviews in the personal organization lane', asy
     expect(work.rows[0].stream_keys).toEqual([streamKey]);
     const intermediate = await world.pools.migrator.query(
       `SELECT
-        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2 AND deleted_at IS NOT NULL) AS tombstoned,
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
         (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
       [orgId, reviewId],
     );
-    expect(intermediate.rows[0]).toEqual({ tombstoned: 1, exports: 0 });
+    expect(intermediate.rows[0]).toEqual({ reviews: 0, exports: 0 });
     const { TabularLifecycleCleanupService } =
       await import('../../src/modules/lifecycle/tabular-lifecycle-cleanup.service.js');
     const cleanup = new TabularLifecycleCleanupService(

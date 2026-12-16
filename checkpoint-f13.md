@@ -58,7 +58,6 @@ Task 10 SSE streaming implemented and verified at `7db7c21b`: full integration f
 
 Pushed through `153b9a895480a08d21fb10b62a4ff1b626984ad8` (Tasks 1-10 complete per ledger in `.superpowers/sdd/2026-12-16-f13-tabular-review/progress.md`). Task 11 research facts: RunProfile contract in `backend/src/modules/chat/run-contracts.ts` (line 55 contextBudgets, line 68 ContextProvider interface, line 239 profile contexts array). Profiles live in `chat-profiles.ts` — chat + project-chat pattern: identical engine, registry selects by contextBudgets, zero feature branches in core engine. `tabular_chat` must follow: same MODEL openai/gpt-6-luna, add `tabular` context entry + `tabular.read` capability, provider emits bounded nonce-fenced table summary + citation retrieval access only for authorized review IDs (matter/share/ethical-wall via TabularReviewAccessService). Inactive-envelope regression harness: `evals/src/real-evals.ts` + `evals/test/real-eval-budget.spec.ts` — when `tabular.read` capability inactive the 16384-token envelope must stay byte-exact (zero bytes added). RunRegistry in run-registry.ts; PRODUCTION_CHAT_PROFILES in chat-profiles.ts and PRODUCTION_ENGINE_REGISTRATIONS. Plan steps: (1) RED registration test proving no F13 conditionals in core engine, (2) implement profile+provider, (3) RED authorization tests matter/share/wall/document, (4) implement access enforcement, (5) RED bounded context tests byte/token cap nonce-fencing deterministic ordering citation retrieval, (6) implement, (7) RED byte-exact inactive envelope regression, (8) fix registration for zero-byte inactive mode, (9) verify+commit. Then Task 12 XLSX export: ExcelJS streaming worker in document-worker boundary only, static boundary test first (`tabular-review-module.spec.ts` already proves ExcelJS absent from API module — extend pattern), formula sentinel neutralization, encrypted object storage + expiry + download audit. Tasks 13-16 follow plan.
 
-
 ## 2026-12-16 Tasks 11-12 complete (pushed acf059e9 + boundary fix)
 
 - Task 11 (tabular-chat run profile/context provider) COMPLETE: frozen
@@ -101,7 +100,7 @@ Task 14 lifecycle convergence is implemented and locally evidenced; Tasks 13 and
 Implemented/evidenced in the uncommitted worktree:
 
 - Migration `0182_tabular_lifecycle.sql`: tabular lifecycle capture/admission, legal-hold enforcement including matter ancestry, document/matter/account/org/retention fanout, owner-only share-list definer, activity-aware retention eligibility, export object and stream-key capture, idempotent deletion-work admission, and idempotent ledger append (ledger row only when the work-row insert wins).
-- `TabularLifecycleCleanupService` plus `TabularLifecycleLane`: service-lane converger deletes captured export bytes and Valkey stream keys idempotently, then hard-deletes tabular relational rows and completes work. Wired into document reconciliation with Valkey URL.
+- `TabularLifecycleCleanupService` plus `TabularLifecycleLane`: service-lane converger deletes captured export bytes and Valkey stream keys idempotently, atomically fences deleted stream keys against late publication, and completes work. Direct/account/organization deletion now hard-deletes tabular relational rows immediately after capture; document/project/retention fanout converges through their cascades. Wired into document reconciliation with Valkey URL.
 - Document/folder deletion invokes `ops.tabular_reviews_delete_for_document`; direct review deletion invokes the lifecycle definer and maps `LGLH1` to typed 409.
 - Share list/grant/update/revoke backend endpoints are implemented for standalone reviews with owner/manageShares enforcement and ids-only audit metadata.
 - Usage accounting now records positive estimated/reserved input tokens using the shared estimator and settles through `UsageEventRepository.settle` exact-one/conflict semantics.
@@ -110,11 +109,12 @@ Implemented/evidenced in the uncommitted worktree:
 
 Local evidence:
 
-- Tabular integration suite, normal root invocation: 28/28 pass (`/tmp/f13-full-final-current.txt`).
+- Tabular integration suite, normal root invocation: 29/29 pass (`/tmp/f13-full-stream-final.txt`).
 - Focused ledger-idempotency proof: red 2-vs-1 then green (`/tmp/f13-ledger-idem-red.txt`, `/tmp/f13-ledger-idem-green.txt`).
-- Scratch migration application: `MIGRATION_OK` (`/tmp/f13-migcheck-final.txt`).
-- Pre-existing lifecycle/audit regression set: 5 files, 25/25 pass (`/tmp/f13-preexisting-lifecycle-final.txt`).
-- Deterministic eval: 1/1 pass (`/tmp/f13-tabular-eval-final.txt`).
+- Scratch migration application: `MIGRATION_OK` (`/tmp/f13-migcheck-final-clean.txt`).
+- Pre-existing lifecycle/audit regression set: 5 files, 25/25 pass (`/tmp/f13-preexisting-lifecycle-hardened.txt`).
+- Deterministic eval: 1/1 pass (`/tmp/f13-tabular-eval-final-clean.txt`).
+- Lifecycle hardening red/green proofs: immediate relational convergence, deterministic crashed-export key capture, concurrent legal-hold fail-closed capture, and post-cleanup stream publication fencing (`/tmp/f13-crashed-export-green.txt`, `/tmp/f13-hold-race-clean.txt`, `/tmp/f13-stream-race-green.txt`).
 - Backend lint/typecheck/build pass; eval typecheck passes (`/tmp/f13-backend-lint-postrevert.txt`, `/tmp/f13-backend-type-postrevert.txt`, `/tmp/f13-backend-build-postrevert.txt`, `/tmp/f13-evals-type-final.txt`).
 - `git diff --check` clean; no `.only`/`.skip` in new specs; temporary vitest config removed.
 

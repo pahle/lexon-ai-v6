@@ -79,15 +79,18 @@ The current STOP (b) review candidate is the branch head containing the accessib
 
 The following evidence was produced locally on the uncommitted STOP (c) worktree. It is not exact-head hosted CI evidence and must not be treated as STOP (c) approval.
 
-| Area | Local result | Evidence |
-| --- | --- | --- |
-| Tabular API/integration suite | 28/28 pass | `/tmp/f13-full-final-current.txt` |
-| Migration application | pass | `/tmp/f13-migcheck-final.txt` (`MIGRATION_OK`) |
-| Lifecycle/audit regression slice | 25/25 pass across 5 files | `/tmp/f13-preexisting-lifecycle-final.txt` |
-| Legal hold/direct delete lifecycle | pass, including typed 409 and idempotent byte/key/relational convergence | `/tmp/f13-ledger-idem-green.txt` |
-| Ledger idempotency | red then green; duplicate capture no longer appends duplicate ledger rows | `/tmp/f13-ledger-idem-red.txt`, `/tmp/f13-ledger-idem-green.txt` |
-| Deterministic eval | 1/1 pass | `/tmp/f13-tabular-eval-final.txt` |
-| Backend lint/typecheck/build | pass | `/tmp/f13-backend-lint-postrevert.txt`, `/tmp/f13-backend-type-postrevert.txt`, `/tmp/f13-backend-build-postrevert.txt` |
-| Eval typecheck | pass | `/tmp/f13-evals-type-final.txt` |
+| Area                                       | Local result                                                                                             | Evidence                                                                                                    |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Tabular API/integration suite              | 29/29 pass                                                                                               | `/tmp/f13-full-stream-final.txt`                                                                            |
+| Migration application                      | pass                                                                                                     | `/tmp/f13-migcheck-final-clean.txt` (`MIGRATION_OK`)                                                        |
+| Lifecycle/audit regression slice           | 25/25 pass across 5 files                                                                                | `/tmp/f13-preexisting-lifecycle-hardened.txt`                                                               |
+| Immediate relational lifecycle convergence | pass, including direct/account/organization hard-delete fanout                                           | `/tmp/f13-full-stream-final.txt`                                                                            |
+| Crashed-export object capture              | red then green; deterministic export object keys are captured even when `object_key` was never committed | `/tmp/f13-crashed-export-red.txt`, `/tmp/f13-crashed-export-green.txt`                                      |
+| Concurrent legal-hold race                 | red then green; post-lock capture rejects a concurrently committed hold with `LGLH1`                     | `/tmp/f13-hold-race-red.txt`, `/tmp/f13-hold-race-clean.txt`                                                |
+| Post-cleanup stream publication            | red then green; deletion sentinel prevents late XADD recreation                                          | `/tmp/f13-stream-race-red2.txt`, `/tmp/f13-stream-race-green.txt`                                           |
+| Ledger idempotency                         | red then green; duplicate capture no longer appends duplicate ledger rows                                | `/tmp/f13-ledger-idem-red.txt`, `/tmp/f13-ledger-idem-green.txt`                                            |
+| Deterministic eval                         | 1/1 pass                                                                                                 | `/tmp/f13-tabular-eval-final-clean.txt`                                                                     |
+| Backend lint/typecheck/build               | pass                                                                                                     | `/tmp/f13-backend-lint-stream.txt`, `/tmp/f13-backend-type-stream.txt`, `/tmp/f13-backend-build-stream.txt` |
+| Eval typecheck                             | pass                                                                                                     | `/tmp/f13-evals-type-final2.txt`                                                                            |
 
 STOP (c) remains incomplete: live-provider usage calibration requires an authorized OpenRouter credential, and exact-head hosted CI requires pushing the final commit. Document-version removal also lacks separate evidence because no independent product API currently exposes it; whole-document deletion fanout is covered.
