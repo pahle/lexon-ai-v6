@@ -78,6 +78,7 @@ const editDocumentOutput = {
   status: 'pending_decision',
   editId,
   documentId,
+  documentName: 'contract.docx',
   projectId: matterId,
   sourceVersionId,
   resultVersionId,
@@ -459,6 +460,10 @@ it('renders edit_document approvals as bounded metadata without document content
   const input = {
     documentId: '99999999-9999-4999-8999-999999999999',
     versionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    display: {
+      documentName: 'contract.docx',
+      targetVersionLabel: 'v7 · current when proposed',
+    },
     substitutions: [
       {
         find: 'SECRET WARRANTY TEXT',
@@ -474,7 +479,12 @@ it('renders edit_document approvals as bounded metadata without document content
   ]);
   try {
     const dock = dockOf(view);
-    expect(dock.textContent).toContain('Lexon wants to edit a document');
+    expect(dock.textContent).toContain('Lexon wants to edit contract.docx');
+    expect(dock.textContent).toContain('v7 · current when proposed');
+    expect(dock.textContent).toContain('Approve edit');
+    expect(dock.textContent).toContain(
+      'the document text stays hidden from logs',
+    );
     expect(rowLabels(dock)).toEqual([
       'Document',
       'Target version',
@@ -507,6 +517,7 @@ it('renders a completed edit_document operation as a content-free chat decision 
     const cardElement = card!;
     expect(cardElement.textContent).toContain('Document edit ready for review');
     expect(cardElement.textContent).toContain('Pending');
+    expect(cardElement.textContent).toContain('contract.docx');
     expect(cardElement.textContent).toContain('Align the payment deadline.');
     expect(cardElement.textContent).not.toContain('SECRET WARRANTY TEXT');
     expect(cardElement.textContent).not.toContain('SECRET REPLACEMENT TEXT');

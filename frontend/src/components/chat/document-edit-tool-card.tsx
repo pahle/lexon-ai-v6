@@ -16,6 +16,7 @@ import { parseJsonResponse, requestJson } from '@/lib/request-json';
 interface EditDocumentOutput {
   readonly edit: DocumentEditCard;
   readonly documentId: string;
+  readonly documentName?: string;
   readonly projectId?: string;
   readonly libraryScope?: string;
   readonly libraryKind?: string;
@@ -68,6 +69,9 @@ export function readEditDocumentOutput(
   return {
     edit,
     documentId,
+    ...(typeof record.documentName === 'string'
+      ? { documentName: record.documentName }
+      : {}),
     ...(typeof record.projectId === 'string'
       ? { projectId: record.projectId }
       : {}),
@@ -174,6 +178,7 @@ export const DocumentEditToolCard: FC<{ readonly output: unknown }> = ({
     <DocumentEditDecisionCard
       edit={edit}
       onDecide={decide}
+      {...(parsed.documentName ? { documentName: parsed.documentName } : {})}
       onJump={() => {
         const href = parsed ? documentPath(parsed) : null;
         if (href) router.push(href);

@@ -21,7 +21,8 @@ export const DocumentEditDecisionCard: FC<{
     decision: DocumentEditDecisionInput['decision'],
   ) => Promise<void>;
   readonly onJump: (anchor: EditorRevisionAnchor) => void;
-}> = ({ edit, onDecide, onJump }) => {
+  readonly documentName?: string | undefined;
+}> = ({ edit, onDecide, onJump, documentName }) => {
   const [pendingDecision, setPendingDecision] = useState<
     'accept' | 'reject' | null
   >(null);
@@ -69,6 +70,7 @@ export const DocumentEditDecisionCard: FC<{
         >
           {statusLabel}
         </span>
+        {documentName ? <span>{documentName}</span> : null}
         <span>{plural(edit.revisionAnchor.revisions.length, 'revision')}</span>
       </div>
       {edit.reasonSummary ? (

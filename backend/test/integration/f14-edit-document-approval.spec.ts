@@ -111,7 +111,24 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
           },
         ),
     );
-    expect(validation).toEqual({ ok: true });
+    expect(validation).toEqual({
+      ok: true,
+      enrichedArgs: {
+        documentId,
+        versionId: sourceVersionId,
+        substitutions: [
+          {
+            find: 'within 7 days',
+            replace: 'within 30 days',
+            reason: 'Align the payment deadline.',
+          },
+        ],
+        display: {
+          documentName: 'contract.docx',
+          targetVersionLabel: 'v1 · current when proposed',
+        },
+      },
+    });
 
     const executeEdit = (substitutions: unknown, versionId = sourceVersionId) =>
       fixture.database.withTenant({ orgId, userId }, (tx) =>
@@ -193,6 +210,10 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
               reason: 'Align the payment deadline.',
             },
           ],
+          display: {
+            documentName: 'contract.docx',
+            targetVersionLabel: 'v1 · current when proposed',
+          },
         },
         {
           runId: run.id,
@@ -206,6 +227,7 @@ test('approved edit_document execution writes an attributed immutable ai_edit ve
     expect(result).toMatchObject({
       status: 'pending_decision',
       documentId,
+      documentName: 'contract.docx',
       projectId,
       sourceVersionId,
       resultVersionId: expect.any(String),
