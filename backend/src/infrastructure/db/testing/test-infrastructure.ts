@@ -304,6 +304,7 @@ async function startInfrastructure(): Promise<{
         // Finish releasing every acquired container after startup failure.
       }
     }
+    // eslint-disable-next-line preserve-caught-error -- Infrastructure causes can contain generated credentials or local container details; retain only the sanitized symptom above.
     throw new Error(
       'Integration infrastructure setup failed; check Docker availability, pinned images and migration permissions',
     );
