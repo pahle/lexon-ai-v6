@@ -290,6 +290,7 @@ export class ApiRootModule {
                     }),
                     new EncryptedObjectStorage(storage),
                     port,
+                    config.queuePrefix,
                   ),
               },
               {
@@ -308,7 +309,7 @@ export class ApiRootModule {
                 provide: FolderDeleteService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
-                  new FolderDeleteService(database),
+                  new FolderDeleteService(database, config.queuePrefix),
               },
             ]
           : []),

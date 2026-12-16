@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   TenantDatabase,
+  requireSession,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
 import {
@@ -145,6 +146,7 @@ export class DocumentsService {
     private readonly keys: OrganizationKeyProvider,
     private readonly encrypted: EncryptedObjectStorage,
     private readonly port?: OrganizationAuthPort,
+    private readonly queuePrefix = 'bull',
   ) {}
 
   /** Member-directory display names, resolved OUTSIDE the tenant
@@ -990,6 +992,11 @@ export class DocumentsService {
         });
         let composed: 'deleted' | 'not_found' | 'forbidden';
         try {
+          const { client } = requireSession(tx);
+          await client.query(
+            'SELECT ops.tabular_reviews_delete_for_document($1,$2,$3,$4)',
+            [ctx.orgId, documentId, ctx.userId, this.queuePrefix],
+          );
           composed = await this.documents.composeDelete(tx, { documentId });
         } catch (error) {
           throw legalHoldConflict(error) ?? error;

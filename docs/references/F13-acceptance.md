@@ -74,3 +74,20 @@ Because every evidence commit changes the exact head, final gate evidence is pos
 | STOP (b) polished r31 packet green CI, later superseded by the sticky-footer regression fix        | `bfb3ad639b43ed0425ed065dd816df54d0d9c851` | https://github.com/pahle/lexon-ai-v6/pull/359#issuecomment-7769812070 |
 
 The current STOP (b) review candidate is the branch head containing the accessibility, LEX-DS-001 v3.7, mobile/keyboard, manual-edit naming, and sticky-footer hardening; its exact-head CI evidence must be posted after that head is pushed and green.
+
+## STOP (c) local implementation evidence — not gate approval
+
+The following evidence was produced locally on the uncommitted STOP (c) worktree. It is not exact-head hosted CI evidence and must not be treated as STOP (c) approval.
+
+| Area | Local result | Evidence |
+| --- | --- | --- |
+| Tabular API/integration suite | 28/28 pass | `/tmp/f13-full-final-current.txt` |
+| Migration application | pass | `/tmp/f13-migcheck-final.txt` (`MIGRATION_OK`) |
+| Lifecycle/audit regression slice | 25/25 pass across 5 files | `/tmp/f13-preexisting-lifecycle-final.txt` |
+| Legal hold/direct delete lifecycle | pass, including typed 409 and idempotent byte/key/relational convergence | `/tmp/f13-ledger-idem-green.txt` |
+| Ledger idempotency | red then green; duplicate capture no longer appends duplicate ledger rows | `/tmp/f13-ledger-idem-red.txt`, `/tmp/f13-ledger-idem-green.txt` |
+| Deterministic eval | 1/1 pass | `/tmp/f13-tabular-eval-final.txt` |
+| Backend lint/typecheck/build | pass | `/tmp/f13-backend-lint-postrevert.txt`, `/tmp/f13-backend-type-postrevert.txt`, `/tmp/f13-backend-build-postrevert.txt` |
+| Eval typecheck | pass | `/tmp/f13-evals-type-final.txt` |
+
+STOP (c) remains incomplete: live-provider usage calibration requires an authorized OpenRouter credential, and exact-head hosted CI requires pushing the final commit. Document-version removal also lacks separate evidence because no independent product API currently exposes it; whole-document deletion fanout is covered.

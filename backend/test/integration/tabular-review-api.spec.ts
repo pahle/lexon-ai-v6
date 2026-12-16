@@ -1342,6 +1342,41 @@ test('structured extraction writes typed cells, citations, usage, and run comple
       actual_cached_input_tokens: 17,
       actual_cost_usd: '0.000123',
     });
+    const usageEvents = await world.pools.migrator.query<{
+      outcome: string;
+      estimated_input_tokens: number;
+      reserved_input_tokens: number;
+      reported_input_tokens: number | null;
+      reported_output_tokens: number | null;
+      cached_input_tokens: number | null;
+      cost_usd: string | null;
+      profile_id: string;
+      run_id: string;
+      step_id: string;
+    }>(
+      `SELECT outcome,estimated_input_tokens,reserved_input_tokens,reported_input_tokens,
+        reported_output_tokens,cached_input_tokens,cost_usd::text,profile_id,run_id,step_id
+       FROM app.usage_events WHERE org_id=$1 AND run_id=$2`,
+      [scenario.team.id, run.id],
+    );
+    expect(usageEvents.rows).toEqual([
+      expect.objectContaining({
+        outcome: 'succeeded',
+        estimated_input_tokens: expect.any(Number),
+        reserved_input_tokens: expect.any(Number),
+        reported_input_tokens: 101,
+        reported_output_tokens: 23,
+        cached_input_tokens: 17,
+        cost_usd: '0.000123',
+        profile_id: 'tabular-extraction',
+        run_id: run.id,
+        step_id: row.json.id,
+      }),
+    ]);
+    expect(usageEvents.rows[0]!.estimated_input_tokens).toBeGreaterThan(0);
+    expect(usageEvents.rows[0]!.reserved_input_tokens).toBe(
+      usageEvents.rows[0]!.estimated_input_tokens,
+    );
     const cellRow = await world.pools.migrator.query<{
       input_tokens: number;
       output_tokens: number;
@@ -2017,6 +2052,17 @@ test('retryable provider failure leaves running cells available for a successful
       status: 'running',
       error_code: null,
     });
+    const failureUsage = await world.pools.migrator.query<{
+      outcome: string;
+      reported_input_tokens: number | null;
+    }>(
+      `SELECT outcome,reported_input_tokens FROM app.usage_events
+       WHERE org_id=$1 AND run_id=$2 ORDER BY created_at,attempt_id`,
+      [scenario.team.id, fixture.run.id],
+    );
+    expect(failureUsage.rows).toEqual([
+      { outcome: 'unknown', reported_input_tokens: null },
+    ]);
     await expect(worker.execute(job, context)).resolves.toEqual({
       kind: 'done',
     });
@@ -2037,6 +2083,28 @@ test('retryable provider failure leaves running cells available for a successful
       actual_input_tokens: 101,
       actual_cost_usd: '0.000123',
     });
+    const usageRows = await world.pools.migrator.query<{
+      outcome: string;
+      reported_input_tokens: number | null;
+      cached_input_tokens: number | null;
+    }>(
+      `SELECT outcome,reported_input_tokens,cached_input_tokens
+       FROM app.usage_events
+       WHERE org_id=$1 AND run_id=$2 ORDER BY created_at,attempt_id`,
+      [scenario.team.id, fixture.run.id],
+    );
+    expect(usageRows.rows).toEqual([
+      {
+        outcome: 'unknown',
+        reported_input_tokens: null,
+        cached_input_tokens: null,
+      },
+      {
+        outcome: 'succeeded',
+        reported_input_tokens: 101,
+        cached_input_tokens: 17,
+      },
+    ]);
   } finally {
     await database.close();
     await world.app.close();
@@ -3155,6 +3223,920 @@ test('xlsx export lifecycle encrypts stores and downloads a neutralized workbook
     ).rejects.toMatchObject({ status: 404 });
   } finally {
     await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('tabular action audit covers every mutation with ids/counts-only K1-safe metadata', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const secretValue = `k1-secret-${randomUUID()}`;
+    const secretQuestion = `k1-question-${randomUUID()}`;
+
+    // Standalone share lifecycle: grant, update, revoke are all owner-only and audited.
+    const standalone = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Audit standalone',
+        matterId: null,
+      },
+    );
+    expect(standalone.status).toBe(201);
+    const standaloneId = standalone.json.id as string;
+    const granted = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${standaloneId}/shares`,
+      { userId: scenario.editor.userId, role: 'viewer' },
+    );
+    expect(granted.status).toBe(201);
+    const updated = await world.api(
+      scenario.owner,
+      'PATCH',
+      `/api/tabular-reviews/${standaloneId}/shares/${scenario.editor.userId}`,
+      { role: 'editor' },
+    );
+    expect(updated.status).toBe(200);
+    const editorVisible = await world.api(
+      scenario.editor,
+      'GET',
+      `/api/tabular-reviews/${standaloneId}`,
+    );
+    expect(editorVisible.status).toBe(200);
+    const revoked = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${standaloneId}/shares/${scenario.editor.userId}`,
+    );
+    expect(revoked.status).toBe(204);
+
+    // Matter review: manual edit, run start/cancel, export request/download, delete.
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Audit matter review',
+    });
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    const cell = detail.json.cells.find(
+      (candidate: { rowId: string; columnId: string }) =>
+        candidate.rowId === fixture.rowId &&
+        candidate.columnId === fixture.columnId,
+    );
+    const manual = await world.api(
+      scenario.owner,
+      'PATCH',
+      `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`,
+      {
+        value: { type: 'text', text: secretValue },
+        expectedVersion: cell.version,
+      },
+    );
+    expect(manual.status).toBe(200);
+    const cancelled = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/${fixture.run.id}/cancel`,
+    );
+    expect(cancelled.status).toBe(200);
+
+    const { TabularExportService } =
+      await import('../../src/modules/tabular-review/export/tabular-export.service.js');
+    const { TabularExportWorker } =
+      await import('../../src/modules/tabular-review/export/tabular-export.worker.js');
+    const { TabularReviewRepository } =
+      await import('../../src/modules/tabular-review/tabular-review.repository.js');
+    const { TabularReviewAccessService } =
+      await import('../../src/modules/tabular-review/tabular-review-access.service.js');
+    const { S3Storage } =
+      await import('../../src/infrastructure/storage/s3-storage.js');
+    const { EncryptedObjectStorage, createOrganizationKeyProvider } =
+      await import('../../src/infrastructure/storage/index.js');
+    const storage = new S3Storage({
+      endpoint: services.s3.endpoint,
+      bucket: services.s3.bucket,
+      region: 'us-east-1',
+      credentials: services.s3.credentials,
+      healthTimeoutMs: 2000,
+    });
+    const encrypted = new EncryptedObjectStorage(storage);
+    const keys = createOrganizationKeyProvider({
+      activeKekKid: 'test-kek',
+      resolveKek: () => new Uint8Array(32).fill(7),
+    });
+    const exportService = new TabularExportService(
+      database,
+      new TabularReviewAccessService(database),
+      encrypted,
+      keys,
+    );
+    const exportWorker = new TabularExportWorker(
+      database,
+      encrypted,
+      keys,
+      new TabularReviewRepository(),
+    );
+    const ownerCtx = {
+      orgId: scenario.team.id,
+      userId: scenario.owner.userId,
+    } as never;
+    const requested = await exportService.requestExport(
+      ownerCtx,
+      fixture.reviewId,
+    );
+    await exportWorker.executeExport({
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: { reviewId: fixture.reviewId, exportId: requested.id },
+    });
+    const bytes = await exportService.downloadExport(
+      ownerCtx,
+      fixture.reviewId,
+      requested.id,
+    );
+    expect(bytes.length).toBeGreaterThan(100);
+
+    const deleted = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(deleted.status).toBe(204);
+
+    const audit = await world.pools.migrator.query<{
+      type: string;
+      outcome: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `SELECT type,outcome,metadata FROM ops.audit_events
+       WHERE org_id=$1 AND type='tabular.review_action.v1'
+         AND (metadata->>'reviewId'=$2 OR metadata->>'reviewId'=$3)
+       ORDER BY occurred_at,event_id`,
+      [scenario.team.id, standaloneId, fixture.reviewId],
+    );
+    const actions = audit.rows.map((row) => row.metadata.action);
+    for (const action of [
+      'create',
+      'share',
+      'run_start',
+      'manual_edit',
+      'run_cancel',
+      'export_request',
+      'export_download',
+      'delete',
+    ])
+      expect(actions).toContain(action);
+    for (const row of audit.rows) {
+      expect(row.type).toBe('tabular.review_action.v1');
+      expect(row.outcome).toBe('success');
+      expect(Object.keys(row.metadata).sort()).toEqual(
+        expect.arrayContaining(['action', 'reviewId']),
+      );
+      expect(Object.keys(row.metadata)).toSatisfy((keys: string[]) =>
+        keys.every((key) =>
+          [
+            'action',
+            'reviewId',
+            'runId',
+            'exportId',
+            'targetCellCount',
+            'columnCount',
+            'rowCount',
+          ].includes(key),
+        ),
+      );
+    }
+    const serialized = JSON.stringify(audit.rows.map((row) => row.metadata));
+    expect(serialized).not.toContain(secretValue);
+    expect(serialized).not.toContain(secretQuestion);
+    expect(serialized).not.toContain('termination');
+    expect(serialized).not.toContain('Audit matter review');
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('tabular deletion converges export objects stream keys and legal hold atomically', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { Redis } = await import('ioredis');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Lifecycle standalone',
+        matterId: null,
+      },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const exportId = randomUUID();
+    const objectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${exportId}`;
+    await storage.put(objectKey, new Uint8Array([1, 2, 3, 4]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
+    );
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+
+    const hold = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/organizations/${scenario.team.id}/legal-holds`,
+      { resourceType: 'tabular_review', resourceId: reviewId },
+    );
+    expect(hold.status).toBe(201);
+    const holdId = hold.json.id as string;
+    const blocked = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    expect(blocked.status).toBe(409);
+    expect(blocked.json.error.code).toBe('LEGAL_HOLD_ACTIVE');
+    expect(await storage.head(objectKey)).not.toBeNull();
+    expect(await redis.exists(streamKey)).toBe(1);
+    const surviving = await world.pools.migrator.query(
+      'SELECT deleted_at FROM app.tabular_reviews WHERE org_id=$1 AND id=$2',
+      [scenario.team.id, reviewId],
+    );
+    expect(surviving.rows[0].deleted_at).toBeNull();
+
+    const lifted = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/organizations/${scenario.team.id}/legal-holds/${holdId}`,
+    );
+    expect(lifted.status).toBe(200);
+    const deleted = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${reviewId}`,
+    );
+    expect(deleted.status).toBe(204);
+
+    const admitted = await world.pools.migrator.query(
+      `SELECT status,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(admitted.rows).toHaveLength(1);
+    expect(admitted.rows[0].status).toBe('running');
+    expect(admitted.rows[0].object_keys).toEqual([objectKey]);
+    expect(admitted.rows[0].stream_keys).toEqual([streamKey]);
+    const ledger = await world.pools.migrator.query(
+      `SELECT object_keys,stream_keys,cause FROM ops.deletion_ledger
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(ledger.rows).toHaveLength(1);
+    expect(ledger.rows[0].object_keys).toEqual([objectKey]);
+    expect(ledger.rows[0].stream_keys).toEqual([streamKey]);
+    expect(ledger.rows[0].cause).toBe('review_delete');
+    const exportRows = await world.pools.migrator.query(
+      'SELECT count(*)::int AS count FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2',
+      [scenario.team.id, reviewId],
+    );
+    expect(exportRows.rows[0].count).toBe(0);
+
+    const { TabularLifecycleCleanupService } =
+      await import('../../src/modules/lifecycle/tabular-lifecycle-cleanup.service.js');
+    const cleanup = new TabularLifecycleCleanupService(
+      services.appUrl,
+      storage,
+      redis,
+    );
+    await cleanup.processDue();
+    expect(await storage.head(objectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+    const relational = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM app.tabular_reviews
+       WHERE org_id=$1 AND id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(relational.rows[0].count).toBe(0);
+    const finished = await world.pools.migrator.query(
+      `SELECT status,completed_at FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(finished.rows[0].status).toBe('completed');
+    expect(finished.rows[0].completed_at).not.toBeNull();
+    await cleanup.processDue();
+    const ledgerAfter = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM ops.deletion_ledger
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(ledgerAfter.rows[0].count).toBe(1);
+    await world.pools.migrator.query(
+      `SELECT ops.tabular_review_capture_deletion($1,$2,$3,'review_delete',$4,true)`,
+      [scenario.team.id, reviewId, scenario.owner.userId, services.queuePrefix],
+    );
+    const ledgerAfterRetry = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM ops.deletion_ledger
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(ledgerAfterRetry.rows[0].count).toBe(1);
+    await cleanup.close();
+  } finally {
+    redis.disconnect();
+    await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+async function runTabularCleanup(
+  services: Parameters<typeof boot>[0],
+  storage: { delete(key: string): Promise<void> },
+  redis: { del(...keys: string[]): Promise<unknown> },
+) {
+  const { TabularLifecycleCleanupService } =
+    await import('../../src/modules/lifecycle/tabular-lifecycle-cleanup.service.js');
+  const cleanup = new TabularLifecycleCleanupService(
+    services.appUrl,
+    storage as never,
+    redis as never,
+  );
+  try {
+    await cleanup.processDue();
+  } finally {
+    await cleanup.close();
+  }
+}
+
+test('document deletion converges dependent tabular review artifacts', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { Redis } = await import('ioredis');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Document lifecycle review',
+        matterId: scenario.projectId,
+      },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: scenario.team.id,
+      projectId: scenario.projectId,
+      uploader: scenario.owner,
+      displayName: 'document-lifecycle.pdf',
+    });
+    const row = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    expect(row.status).toBe(201);
+    const exportId = randomUUID();
+    const objectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${exportId}`;
+    await storage.put(objectKey, new Uint8Array([5, 6, 7]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
+    );
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+
+    const deleted = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/projects/${scenario.projectId}/documents/${version.documentId}`,
+    );
+    expect(deleted.status).toBe(204);
+    const relational = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
+        (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
+      [scenario.team.id, reviewId],
+    );
+    expect(relational.rows[0]).toEqual({ reviews: 0, exports: 0 });
+    const work = await world.pools.migrator.query(
+      `SELECT basis,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(work.rows).toHaveLength(1);
+    expect(work.rows[0].basis).toBe('document_delete');
+    expect(work.rows[0].object_keys).toEqual([objectKey]);
+    expect(work.rows[0].stream_keys).toEqual([streamKey]);
+
+    const { DocumentReconcileService } =
+      await import('../../src/modules/documents/document-reconcile.service.js');
+    const reconcile = new DocumentReconcileService(
+      database,
+      storage,
+      { graceMs: 1, leaseMs: 1 },
+      services.appUrl,
+      services.valkey.streamsUrl,
+    );
+    try {
+      const counts = await reconcile.reconcile(new Date());
+      expect(counts.tabularLifecycle).toBe(1);
+    } finally {
+      await reconcile.close();
+    }
+    expect(await storage.head(objectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+  } finally {
+    redis.disconnect();
+    await database.close();
+    await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('matter deletion captures tabular export objects and stream keys before cascade', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { Redis } = await import('ioredis');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Matter lifecycle review',
+        matterId: scenario.projectId,
+      },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const exportId = randomUUID();
+    const objectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${exportId}`;
+    await storage.put(objectKey, new Uint8Array([8, 9]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
+    );
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+
+    const deleted = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/projects/${scenario.projectId}`,
+      { chatCount: 0 },
+    );
+    expect(deleted.status).toBe(204);
+    const relational = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
+        (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
+      [scenario.team.id, reviewId],
+    );
+    expect(relational.rows[0]).toEqual({ reviews: 0, exports: 0 });
+    const work = await world.pools.migrator.query(
+      `SELECT basis,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(work.rows).toHaveLength(1);
+    expect(work.rows[0].basis).toBe('project_cascade');
+    expect(work.rows[0].object_keys).toEqual([objectKey]);
+    expect(work.rows[0].stream_keys).toEqual([streamKey]);
+
+    await runTabularCleanup(services, storage, redis);
+    expect(await storage.head(objectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+  } finally {
+    redis.disconnect();
+    await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('retention sweep holds then converges eligible tabular reviews', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { Redis } = await import('ioredis');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Retention lifecycle review',
+        matterId: scenario.projectId,
+      },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const version = await world.seedDocumentVersion({
+      orgId: scenario.team.id,
+      projectId: scenario.projectId,
+      uploader: scenario.owner,
+      displayName: 'retention-activity.pdf',
+    });
+    const row = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      { documentVersionId: version.versionId, position: 0 },
+    );
+    expect(row.status).toBe(201);
+    const column = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        position: 0,
+        label: 'Activity',
+        question: 'What changed most recently?',
+        outputType: 'text',
+      },
+    );
+    expect(column.status).toBe(201);
+    const exportId = randomUUID();
+    const objectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${exportId}`;
+    await storage.put(objectKey, new Uint8Array([10, 11]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
+    );
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+    await world.pools.migrator.query(
+      `INSERT INTO app.organization_retention_policies
+        (org_id,ai_results_retention_days) VALUES ($1,30)`,
+      [scenario.team.id],
+    );
+    await world.pools.migrator.query(
+      `UPDATE app.tabular_reviews SET updated_at=$3,created_at=$3
+       WHERE org_id=$1 AND id=$2`,
+      [scenario.team.id, reviewId, new Date(Date.now() - 31 * 86_400_000)],
+    );
+
+    const now = new Date();
+    await world.pools.migrator.query(
+      'SELECT ops.retention_sweep_org($1,$2,$3,100)',
+      [scenario.team.id, now, services.queuePrefix],
+    );
+    const activeWarning = await world.pools.migrator.query(
+      `SELECT count(*)::int AS count FROM app.retention_warning_items
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(activeWarning.rows[0]?.count).toBe(0);
+    for (const table of ['rows', 'columns', 'cells'] as const)
+      await world.pools.migrator.query(
+        `UPDATE app.tabular_${table} SET updated_at=$3 WHERE org_id=$1 AND review_id=$2`,
+        [scenario.team.id, reviewId, new Date(Date.now() - 31 * 86_400_000)],
+      );
+    await world.pools.migrator.query(
+      'SELECT ops.retention_sweep_org($1,$2,$3,100)',
+      [scenario.team.id, now, services.queuePrefix],
+    );
+    const warning = await world.pools.migrator.query(
+      `SELECT id,status FROM app.retention_warning_items
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(warning.rows).toHaveLength(1);
+    expect(warning.rows[0].status).toBe('pending');
+
+    const hold = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/organizations/${scenario.team.id}/legal-holds`,
+      { resourceType: 'tabular_review', resourceId: reviewId },
+    );
+    expect(hold.status).toBe(201);
+    const executionTime = new Date(now.getTime() + 8 * 86_400_000);
+    await world.pools.migrator.query(
+      'SELECT ops.retention_sweep_org($1,$2,$3,100)',
+      [scenario.team.id, executionTime, services.queuePrefix],
+    );
+    const held = await world.pools.migrator.query(
+      `SELECT status,held_legal_hold_id FROM app.retention_warning_items
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(held.rows[0].status).toBe('held');
+    expect(held.rows[0].held_legal_hold_id).toBe(hold.json.id);
+    expect(await storage.head(objectKey)).not.toBeNull();
+
+    await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/organizations/${scenario.team.id}/legal-holds/${hold.json.id}`,
+    );
+    await world.pools.migrator.query(
+      'SELECT ops.retention_sweep_org($1,$2,$3,100)',
+      [scenario.team.id, executionTime, services.queuePrefix],
+    );
+    const relational = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
+        (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
+      [scenario.team.id, reviewId],
+    );
+    expect(relational.rows[0]).toEqual({ reviews: 0, exports: 0 });
+    const work = await world.pools.migrator.query(
+      `SELECT basis,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(work.rows).toHaveLength(1);
+    expect(work.rows[0].basis).toBe('ai_results_retention');
+    expect(work.rows[0].object_keys).toEqual([objectKey]);
+    expect(work.rows[0].stream_keys).toEqual([streamKey]);
+
+    await runTabularCleanup(services, storage, redis);
+    expect(await storage.head(objectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+  } finally {
+    redis.disconnect();
+    await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('organization deletion initializes and finishes tabular lifecycle convergence', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { Redis } = await import('ioredis');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  try {
+    const scenario = await world.scenario();
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Organization lifecycle review',
+        matterId: scenario.projectId,
+      },
+    );
+    expect(created.status).toBe(201);
+    const reviewId = created.json.id as string;
+    const exportId = randomUUID();
+    const objectKey = `active/${scenario.team.id}/tabular-exports/${reviewId}/${exportId}`;
+    await storage.put(objectKey, new Uint8Array([12]));
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES ($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [scenario.team.id, reviewId, exportId, scenario.owner.userId, objectKey],
+    );
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+
+    const now = new Date();
+    await world.pools.migrator.query(
+      'SELECT ops.organization_deletion_initialize($1,$2,$3,$4)',
+      [scenario.team.id, scenario.owner.userId, now, services.queuePrefix],
+    );
+    const work = await world.pools.migrator.query(
+      `SELECT status,basis,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [scenario.team.id, reviewId],
+    );
+    expect(work.rows).toHaveLength(1);
+    expect(work.rows[0].basis).toBe('organization_delete');
+    expect(work.rows[0].object_keys).toEqual([objectKey]);
+    expect(work.rows[0].stream_keys).toEqual([streamKey]);
+    const blocked = await world.pools.migrator.query(
+      'SELECT ops.organization_deletion_cleanup($1) AS ready',
+      [scenario.team.id],
+    );
+    expect(blocked.rows[0].ready).toBe(false);
+
+    await runTabularCleanup(services, storage, redis);
+    expect(await storage.head(objectKey)).toBeNull();
+    expect(await redis.exists(streamKey)).toBe(0);
+    const finished = await world.pools.migrator.query(
+      'SELECT ops.organization_deletion_cleanup($1) AS ready',
+      [scenario.team.id],
+    );
+    expect(finished.rows[0].ready).toBe(true);
+    const remaining = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1) AS reviews,
+        (SELECT count(*)::int FROM app.lifecycle_deletion_work WHERE org_id=$1 AND resource_type='tabular_review') AS work`,
+      [scenario.team.id],
+    );
+    expect(remaining.rows[0]).toEqual({ reviews: 0, work: 0 });
+  } finally {
+    redis.disconnect();
+    await storage.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('account deletion converges reviews in the personal organization lane', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const { Redis } = await import('ioredis');
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const actor = await world.signIn('Personal review owner');
+    const personal = await world.pools.migrator.query<{
+      id: string;
+      role: string;
+    }>(
+      `SELECT o.id,m.role FROM auth.organization o
+       JOIN auth.member m ON m.organization_id=o.id AND m.user_id=o.personal_owner_id
+       WHERE o.personal_owner_id=$1`,
+      [actor.userId],
+    );
+    expect(personal.rows).toHaveLength(1);
+    const orgId = personal.rows[0]!.id;
+    const reviewId = randomUUID();
+    const exportId = randomUUID();
+    const objectKey = `active/${orgId}/tabular-exports/${reviewId}/${exportId}`;
+    const streamKey = `${services.queuePrefix}:tabular-review:${reviewId}:events`;
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_reviews(org_id,id,matter_id,created_by_user_id,name)
+       VALUES($1,$2,NULL,$3,'Personal account review')`,
+      [orgId, reviewId, actor.userId],
+    );
+    await world.pools.migrator.query(
+      `INSERT INTO app.tabular_exports
+        (org_id,review_id,id,status,requested_by_user_id,object_key,expires_at,completed_at)
+       VALUES($1,$2,$3,'ready',$4,$5,clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [orgId, reviewId, exportId, actor.userId, objectKey],
+    );
+    await redis.xadd(streamKey, '*', 'event', 'snapshot');
+
+    const { AccountDeletionService } =
+      await import('../../src/modules/lifecycle/account-deletion.service.js');
+    const service = new AccountDeletionService(database, services.queuePrefix);
+    const requested = await service.delete(
+      { orgId, userId: actor.userId, role: personal.rows[0]!.role },
+      { confirmIrreversible: true },
+    );
+    expect(requested.status).toBe('queued');
+    await expect(
+      service.processNext(new Date('2026-12-20T12:00:00.000Z')),
+    ).resolves.toBe(true);
+    const work = await world.pools.migrator.query(
+      `SELECT basis,object_keys,stream_keys FROM app.lifecycle_deletion_work
+       WHERE org_id=$1 AND resource_type='tabular_review' AND resource_id=$2`,
+      [orgId, reviewId],
+    );
+    expect(work.rows).toHaveLength(1);
+    expect(work.rows[0].basis).toBe('organization_delete');
+    expect(work.rows[0].object_keys).toEqual([objectKey]);
+    expect(work.rows[0].stream_keys).toEqual([streamKey]);
+    const intermediate = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2 AND deleted_at IS NOT NULL) AS tombstoned,
+        (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
+      [orgId, reviewId],
+    );
+    expect(intermediate.rows[0]).toEqual({ tombstoned: 1, exports: 0 });
+    const { TabularLifecycleCleanupService } =
+      await import('../../src/modules/lifecycle/tabular-lifecycle-cleanup.service.js');
+    const cleanup = new TabularLifecycleCleanupService(
+      services.appUrl,
+      { delete: async () => undefined },
+      redis,
+    );
+    try {
+      expect(await cleanup.processDue()).toBe(1);
+    } finally {
+      await cleanup.close();
+    }
+    await expect(
+      service.processNext(new Date('2026-12-20T12:01:00.000Z')),
+    ).resolves.toBe(true);
+    const remaining = await world.pools.migrator.query(
+      `SELECT
+        (SELECT count(*)::int FROM app.tabular_reviews WHERE org_id=$1 AND id=$2) AS reviews,
+        (SELECT count(*)::int FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2) AS exports`,
+      [orgId, reviewId],
+    );
+    expect(remaining.rows[0]).toEqual({ reviews: 0, exports: 0 });
+  } finally {
+    redis.disconnect();
+    await database.close().catch(() => undefined);
     await world.app.close();
     await world.pools.close();
   }

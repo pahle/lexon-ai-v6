@@ -93,3 +93,34 @@ Pushed through `153b9a895480a08d21fb10b62a4ff1b626984ad8` (Tasks 1-10 complete p
 - Task 15 (deterministic/hostile-input evals): NOT started.
 - Task 16 (STOP c gate): NOT started; live-provider calibration still missing
   (no credential in this environment).
+
+## 2026-12-17 Tasks 13-15 implementation checkpoint (STOP c still blocked)
+
+Task 14 lifecycle convergence is implemented and locally evidenced; Tasks 13 and 15 have substantial deterministic evidence but STOP (c) is not complete because live-provider calibration and exact-head hosted CI remain unavailable locally.
+
+Implemented/evidenced in the uncommitted worktree:
+
+- Migration `0182_tabular_lifecycle.sql`: tabular lifecycle capture/admission, legal-hold enforcement including matter ancestry, document/matter/account/org/retention fanout, owner-only share-list definer, activity-aware retention eligibility, export object and stream-key capture, idempotent deletion-work admission, and idempotent ledger append (ledger row only when the work-row insert wins).
+- `TabularLifecycleCleanupService` plus `TabularLifecycleLane`: service-lane converger deletes captured export bytes and Valkey stream keys idempotently, then hard-deletes tabular relational rows and completes work. Wired into document reconciliation with Valkey URL.
+- Document/folder deletion invokes `ops.tabular_reviews_delete_for_document`; direct review deletion invokes the lifecycle definer and maps `LGLH1` to typed 409.
+- Share list/grant/update/revoke backend endpoints are implemented for standalone reviews with owner/manageShares enforcement and ids-only audit metadata.
+- Usage accounting now records positive estimated/reserved input tokens using the shared estimator and settles through `UsageEventRepository.settle` exact-one/conflict semantics.
+- Deterministic eval coverage now includes typed extraction, pure citation verification (source accepted/fabricated rejected), hostile instruction fencing, row isolation, splitting, stale/manual targeting, inactive byte-exact envelope, and content-free result schemas.
+- Upgrade-test rewind chain now covers 0180/0181/0182 so older migration rewind/replay tests remain valid.
+
+Local evidence:
+
+- Tabular integration suite, normal root invocation: 28/28 pass (`/tmp/f13-full-final-current.txt`).
+- Focused ledger-idempotency proof: red 2-vs-1 then green (`/tmp/f13-ledger-idem-red.txt`, `/tmp/f13-ledger-idem-green.txt`).
+- Scratch migration application: `MIGRATION_OK` (`/tmp/f13-migcheck-final.txt`).
+- Pre-existing lifecycle/audit regression set: 5 files, 25/25 pass (`/tmp/f13-preexisting-lifecycle-final.txt`).
+- Deterministic eval: 1/1 pass (`/tmp/f13-tabular-eval-final.txt`).
+- Backend lint/typecheck/build pass; eval typecheck passes (`/tmp/f13-backend-lint-postrevert.txt`, `/tmp/f13-backend-type-postrevert.txt`, `/tmp/f13-backend-build-postrevert.txt`, `/tmp/f13-evals-type-final.txt`).
+- `git diff --check` clean; no `.only`/`.skip` in new specs; temporary vitest config removed.
+
+Honest blockers/caveats:
+
+- No OpenRouter credential exists in this environment, so live-provider calibration against provider-reported usage remains unexecuted. Do not mark Task 13 or STOP (c) complete.
+- Nothing has been pushed at this checkpoint, so exact-head hosted CI is absent. Do not mark Task 16 complete.
+- Root `pnpm format:check` still reports pre-existing HEAD formatting drift in files outside this diff (`runtime-lifecycle.ts`, chat index/instructions, export/context/streams files, and this checkpoint). Current changed implementation/test files are formatted; no unrelated formatting rewrite has been bundled.
+- Document-version removal is not separately exposed by the current product API; whole-document deletion fanout is proven. If reviewers interpret version replacement as an independent destructive operation, that evidence remains open.

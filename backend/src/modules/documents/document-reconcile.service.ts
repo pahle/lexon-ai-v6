@@ -1,3 +1,4 @@
+import { Redis } from 'ioredis';
 import type { TenantDatabase } from '../../infrastructure/db/index.js';
 import {
   DocumentReconcileLane,
@@ -5,6 +6,7 @@ import {
   documentProcessJobId,
 } from '../../infrastructure/db/index.js';
 import type { StoragePort } from '../../infrastructure/storage/index.js';
+import { TabularLifecycleCleanupService } from '../lifecycle/index.js';
 
 export interface DocumentReconcileOptions {
   /** Age after which orphaned bytes and dead records are eligible — the
@@ -21,6 +23,7 @@ export interface DocumentReconcileResult {
   requeued: number;
   tombstones: number;
   deletionWork: number;
+  tabularLifecycle: number;
 }
 
 /** Periodic reconciliation sweep (spec §7.7), scheduled locally inside the
@@ -35,12 +38,15 @@ export interface DocumentReconcileResult {
 export class DocumentReconcileService {
   readonly #outbox: OutboxRepository;
   readonly #lane: DocumentReconcileLane;
+  readonly #tabularCleanup?: TabularLifecycleCleanupService;
+  readonly #valkey?: Redis;
 
   constructor(
     private readonly database: TenantDatabase,
     private readonly storage: StoragePort,
     private readonly options: DocumentReconcileOptions,
     appUrl?: string,
+    valkeyUrl?: string,
   ) {
     if (
       !Number.isSafeInteger(options.graceMs) ||
@@ -52,9 +58,23 @@ export class DocumentReconcileService {
       throw new Error('Invalid reconciliation configuration');
     this.#outbox = new OutboxRepository(database);
     this.#lane = new DocumentReconcileLane(appUrl);
+    if (valkeyUrl) {
+      this.#valkey = new Redis(valkeyUrl, {
+        maxRetriesPerRequest: 1,
+        retryStrategy: () => null,
+        lazyConnect: true,
+      });
+      this.#tabularCleanup = new TabularLifecycleCleanupService(
+        appUrl,
+        storage,
+        this.#valkey,
+      );
+    }
   }
 
   async close(): Promise<void> {
+    await this.#tabularCleanup?.close();
+    this.#valkey?.disconnect();
     await this.#lane.close();
   }
 
@@ -66,12 +86,14 @@ export class DocumentReconcileService {
     const requeued = await this.#requeueStuckVersions(leaseBefore);
     const tombstones = await this.#cleanTombstones(graceBefore);
     const deletionWork = await this.#drainDeletionWork(graceBefore);
+    const tabularLifecycle = (await this.#tabularCleanup?.processDue()) ?? 0;
     return {
       orphanObjects,
       missingObjects,
       requeued,
       tombstones,
       deletionWork,
+      tabularLifecycle,
     };
   }
 

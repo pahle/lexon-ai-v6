@@ -10,6 +10,7 @@ import type {
   TabularRow,
   TabularRun,
   TabularRunEstimate,
+  TabularShare,
   TabularTypedValue,
 } from '@lexon/contracts';
 import type { TabularEstimatorCell } from './tabular-review-estimator.js';
@@ -310,16 +311,17 @@ export class TabularReviewRepository {
     return result.rows[0] ? review(result.rows[0]) : null;
   }
 
-  async softDeleteReview(
+  async deleteReview(
     tx: TenantSession,
     reviewId: string,
+    queuePrefix: string,
   ): Promise<boolean> {
     const { client, ctx } = requireSession(tx);
-    const result = await client.query<{ deleted: boolean }>(
-      'SELECT ops.lexon_tabular_review_soft_delete($1,$2) AS deleted',
-      [ctx.orgId, reviewId],
+    const result = await client.query<{ deleted: string }>(
+      'SELECT ops.lexon_tabular_review_delete($1,$2,$3) AS deleted',
+      [ctx.orgId, reviewId, queuePrefix],
     );
-    return result.rows[0]?.deleted === true;
+    return result.rows[0]?.deleted === 'deleted';
   }
 
   async columnCount(tx: TenantSession, reviewId: string): Promise<number> {
@@ -1021,5 +1023,71 @@ export class TabularReviewRepository {
       ],
     );
     return 'applied';
+  }
+
+  async listShares(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<TabularShare[]> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{
+      user_id: string;
+      email: string;
+      name: string | null;
+      role: 'viewer' | 'editor';
+      created_at: Date;
+    }>(
+      `SELECT user_id,email,name,role,created_at
+       FROM ops.lexon_tabular_review_share_list($1,$2)`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      displayName: row.name,
+      role: row.role,
+      createdAt: row.created_at.toISOString(),
+    }));
+  }
+
+  async upsertShare(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      userId: string;
+      role: 'viewer' | 'editor';
+    },
+  ): Promise<'inserted' | 'updated' | 'missing'> {
+    const { client, ctx } = requireSession(tx);
+    const member = await client.query(
+      `SELECT 1 FROM auth.member WHERE organization_id=$1 AND user_id=$2`,
+      [ctx.orgId, input.userId],
+    );
+    if (!member.rows.length) return 'missing';
+    const updated = await client.query(
+      `UPDATE app.tabular_review_shares SET role=$4,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND user_id=$3`,
+      [ctx.orgId, input.reviewId, input.userId, input.role],
+    );
+    if (updated.rowCount === 1) return 'updated';
+    await client.query(
+      `INSERT INTO app.tabular_review_shares (org_id,review_id,user_id,role,granted_by_user_id)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [ctx.orgId, input.reviewId, input.userId, input.role, ctx.userId],
+    );
+    return 'inserted';
+  }
+
+  async deleteShare(
+    tx: TenantSession,
+    reviewId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `DELETE FROM app.tabular_review_shares WHERE org_id=$1 AND review_id=$2 AND user_id=$3`,
+      [ctx.orgId, reviewId, userId],
+    );
+    return result.rowCount === 1;
   }
 }

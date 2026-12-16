@@ -38,6 +38,7 @@ export {
 } from './document-preview-job-id.js';
 export { documentCleanupJobId } from './document-cleanup-job-id.js';
 export { DocumentReconcileLane } from './document-reconcile.lane.js';
+export { TabularLifecycleLane } from './tabular-lifecycle.lane.js';
 export { DocumentOcrBackfillLane } from './document-ocr-backfill.lane.js';
 export { ProcessedJobsRepository } from './processed-jobs.repository.js';
 export { AiRunRepository } from './ai-run.repository.js';

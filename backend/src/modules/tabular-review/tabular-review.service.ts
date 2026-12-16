@@ -11,6 +11,8 @@ import {
   TabularRunStartInputSchema,
   TabularReviewListRequestSchema,
   TabularReviewUpdateInputSchema,
+  TabularShareInputSchema,
+  TabularShareUpdateInputSchema,
   TabularManualEditInputSchema,
   TabularRowAddInputSchema,
   TabularRowReorderInputSchema,
@@ -33,6 +35,7 @@ import {
   IdentityError,
   type TenantRequestContext,
 } from '../identity-access/index.js';
+import { legalHoldConflict } from '../lifecycle/index.js';
 import { TabularReviewAccessService } from './tabular-review-access.service.js';
 import { estimateTabularRun } from './tabular-review-estimator.js';
 import { tabularExtractionJobId } from './tabular-extraction-job-id.js';
@@ -187,11 +190,14 @@ export class TabularReviewService {
     private readonly repository = new TabularReviewRepository(),
     private readonly outbox = new OutboxRepository(),
     private readonly publisher?: ReviewStreamPublisher,
+    private readonly queuePrefix = 'bull',
   ) {}
 
-  private publish(event: Parameters<ReviewStreamPublisher['publish']>[1] & {
-    reviewId: string;
-  }): void {
+  private publish(
+    event: Parameters<ReviewStreamPublisher['publish']>[1] & {
+      reviewId: string;
+    },
+  ): void {
     // Stream publication is fire-and-forget after commit; missed events are
     // recovered through cursor-gap invalidation and snapshot reconciliation.
     void this.publisher?.publish(event.reviewId, event);
@@ -295,8 +301,17 @@ export class TabularReviewService {
   async remove(ctx: TenantRequestContext, reviewId: string): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'delete');
-      if (!(await this.repository.softDeleteReview(tx, reviewId)))
-        throw new IdentityError('NOT_FOUND', 404);
+      let deleted: boolean;
+      try {
+        deleted = await this.repository.deleteReview(
+          tx,
+          reviewId,
+          this.queuePrefix,
+        );
+      } catch (error) {
+        throw legalHoldConflict(error) ?? error;
+      }
+      if (!deleted) throw new IdentityError('NOT_FOUND', 404);
       await this.writeTabularAudit(tx, ctx, 'delete', reviewId);
     });
   }
@@ -439,6 +454,85 @@ export class TabularReviewService {
       await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
       if (!(await this.repository.deleteRow(tx, reviewId, rowId)))
         throw new IdentityError('NOT_FOUND', 404);
+    });
+  }
+
+  async listShares(ctx: TenantRequestContext, reviewId: string) {
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(
+        tx,
+        reviewId,
+        'manageShares',
+      );
+      return this.repository.listShares(tx, reviewId);
+    });
+  }
+
+  async grantShare(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularShareInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      const resolved = await this.access.requireCapabilityInSession(
+        tx,
+        reviewId,
+        'manageShares',
+      );
+      if (resolved.matterId !== null) throw invalid();
+      if (parsed.userId === ctx.userId) throw invalid();
+      const outcome = await this.repository.upsertShare(tx, {
+        reviewId,
+        ...parsed,
+      });
+      if (outcome === 'missing') throw new IdentityError('NOT_FOUND', 404);
+      await this.writeTabularAudit(tx, ctx, 'share', reviewId);
+      return { shares: await this.repository.listShares(tx, reviewId) };
+    });
+  }
+
+  async updateShare(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    userId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularShareUpdateInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      const resolved = await this.access.requireCapabilityInSession(
+        tx,
+        reviewId,
+        'manageShares',
+      );
+      if (resolved.matterId !== null) throw invalid();
+      const outcome = await this.repository.upsertShare(tx, {
+        reviewId,
+        userId,
+        role: parsed.role,
+      });
+      if (outcome === 'missing') throw new IdentityError('NOT_FOUND', 404);
+      if (outcome === 'inserted') throw new IdentityError('NOT_FOUND', 404);
+      await this.writeTabularAudit(tx, ctx, 'share', reviewId);
+      return { shares: await this.repository.listShares(tx, reviewId) };
+    });
+  }
+
+  async revokeShare(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.database.withTenant(ctx, async (tx) => {
+      const resolved = await this.access.requireCapabilityInSession(
+        tx,
+        reviewId,
+        'manageShares',
+      );
+      if (resolved.matterId !== null) throw invalid();
+      if (!(await this.repository.deleteShare(tx, reviewId, userId)))
+        throw new IdentityError('NOT_FOUND', 404);
+      await this.writeTabularAudit(tx, ctx, 'share', reviewId);
     });
   }
 
@@ -711,15 +805,9 @@ export class TabularReviewService {
             priority: 8,
           },
         );
-      this.publish({
-        type: 'run_status',
-        reviewId,
+      await this.writeTabularAudit(tx, ctx, 'run_start', reviewId, {
         runId,
-        status: run.status,
-        generation: run.generation,
-        completedCellCount: run.completedCellCount,
-        errorCellCount: run.errorCellCount,
-        occurredAt: new Date().toISOString(),
+        targetCellCount: estimate.targetCellCount,
       });
       this.publish({
         type: 'run_status',
@@ -770,5 +858,4 @@ export class TabularReviewService {
       metadata: { action, reviewId, ...extra },
     });
   }
-
 }

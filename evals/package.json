@@ -18,6 +18,7 @@
     "format": "prettier --write --ignore-path ../.prettierignore ."
   },
   "dependencies": {
-    "@lexon/backend": "workspace:*"
+    "@lexon/backend": "workspace:*",
+    "zod": "4.6.7"
   }
 }

@@ -39,7 +39,11 @@ export function tabularReviewApiProviders(
         },
         {
           provide: TabularReviewEventsService,
-          inject: [TenantDatabase, TabularReviewAccessService, TABULAR_STREAM_READER],
+          inject: [
+            TenantDatabase,
+            TabularReviewAccessService,
+            TABULAR_STREAM_READER,
+          ],
           useFactory: (
             database: TenantDatabase,
             access: TabularReviewAccessService,
@@ -63,12 +67,24 @@ export function tabularReviewApiProviders(
     },
     {
       provide: TabularReviewService,
-      inject: [TenantDatabase, TabularReviewAccessService, ...(config ? [ReviewStreamPublisher] : [])],
+      inject: [
+        TenantDatabase,
+        TabularReviewAccessService,
+        ...(config ? [ReviewStreamPublisher] : []),
+      ],
       useFactory: (
         database: TenantDatabase,
         access: TabularReviewAccessService,
         publisher?: ReviewStreamPublisher,
-      ) => new TabularReviewService(database, access, undefined, undefined, publisher),
+      ) =>
+        new TabularReviewService(
+          database,
+          access,
+          undefined,
+          undefined,
+          publisher,
+          config?.queuePrefix ?? 'bull',
+        ),
     },
     {
       provide: TabularExportService,

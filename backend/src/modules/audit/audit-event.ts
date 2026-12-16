@@ -1295,7 +1295,7 @@ const legalHoldAudit = z
     actorUserId: UuidSchema,
     metadata: z.strictObject({
       legalHoldId: UuidSchema,
-      resourceType: z.enum(['project', 'document']),
+      resourceType: z.enum(['project', 'document', 'tabular_review']),
       resourceId: UuidSchema,
       action: z.enum(['set', 'lifted', 'override']),
       basisNotePresent: z.boolean(),

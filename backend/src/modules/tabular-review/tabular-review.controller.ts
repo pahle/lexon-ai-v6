@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  SetMetadata,
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -18,9 +19,19 @@ import type {
 } from '../../infrastructure/queue/stream-hub.js';
 import { TabularReviewEventsService } from './tabular-review-streams.js';
 import { UuidSchema } from '@lexon/contracts';
-import { currentTenantContext } from '../identity-access/index.js';
+import {
+  ROUTE_ACCESS,
+  currentTenantContext,
+  type RouteAccess,
+} from '../identity-access/index.js';
 import { TabularReviewService } from './tabular-review.service.js';
 import { TabularExportService } from './export/tabular-export.service.js';
+
+const AllowUserIdBody = () =>
+  SetMetadata(ROUTE_ACCESS, {
+    kind: 'workspace',
+    allowUserIdKey: true,
+  } satisfies RouteAccess);
 
 @Controller('tabular-reviews')
 export class TabularReviewController {
@@ -63,7 +74,10 @@ export class TabularReviewController {
       'content-type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
-    response.setHeader('content-disposition', 'attachment; filename="review-export.xlsx"');
+    response.setHeader(
+      'content-disposition',
+      'attachment; filename="review-export.xlsx"',
+    );
     response.end(Buffer.from(bytes));
   }
 
@@ -122,6 +136,50 @@ export class TabularReviewController {
     } finally {
       await subscription?.close();
     }
+  }
+
+  @Get(':reviewId/shares') listShares(@Param('reviewId') reviewId: string) {
+    return this.reviews.listShares(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+    );
+  }
+
+  @Post(':reviewId/shares') @AllowUserIdBody() grantShare(
+    @Param('reviewId') reviewId: string,
+    @Body() input: unknown,
+  ) {
+    return this.reviews.grantShare(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      input,
+    );
+  }
+
+  @Patch(':reviewId/shares/:userId') updateShare(
+    @Param('reviewId') reviewId: string,
+    @Param('userId') userId: string,
+    @Body() input: unknown,
+  ) {
+    return this.reviews.updateShare(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      UuidSchema.parse(userId),
+      input,
+    );
+  }
+
+  @Delete(':reviewId/shares/:userId')
+  @HttpCode(204)
+  revokeShare(
+    @Param('reviewId') reviewId: string,
+    @Param('userId') userId: string,
+  ) {
+    return this.reviews.revokeShare(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+      UuidSchema.parse(userId),
+    );
   }
 
   @Post() create(@Body() input: unknown) {

@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import type { TabularCell, TabularTypedValue } from '@lexon/contracts';
 import {
+  requireSession,
   TenantDatabase,
   type TenantSession,
+  UsageEventRepository,
 } from '../../infrastructure/db/index.js';
 import { DocumentRetrievalService } from '../documents/index.js';
 import { verifyCitationReference } from '../chat/index.js';
 import { mapProviderError } from '../../infrastructure/ai/index.js';
+import { estimateInputTokens } from '../usage/index.js';
 import {
   estimateTabularRun,
   TABULAR_OUTPUT_TOKENS_PER_CALL,
@@ -206,6 +209,7 @@ async function verifiedCitations(
  * calls happen outside database transactions; terminal cell writes and run
  * usage/count reconciliation happen in one conditional tenant transaction. */
 export class TabularStructuredRowExtractor implements TabularRowExtractor {
+  private readonly usageEvents = new UsageEventRepository();
   constructor(
     private readonly database: TenantDatabase,
     private readonly caller: TabularStructuredModelCaller,
@@ -288,6 +292,23 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         TABULAR_OUTPUT_TOKENS_PER_CALL +
         columns.length * TABULAR_OUTPUT_TOKENS_PER_CELL;
       let result: TabularStructuredModelResult;
+      const inputEstimate = estimateInputTokens({
+        model: group.model,
+        provider: 'openrouter',
+        messages: [
+          { role: 'system' as const, content: built.instructions },
+          ...built.messages,
+        ],
+        schemas: { tabular_extraction: 'typed-cell-v1' },
+        maxOutputTokens,
+        signal: input.signal,
+      }).inputTokens;
+      const usageAttemptId = await this.reserveUsageEvent(
+        input,
+        group,
+        maxOutputTokens,
+        inputEstimate,
+      );
       try {
         result = await this.caller.call({
           model: group.model,
@@ -297,12 +318,19 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
           maxOutputTokens,
           signal: input.signal,
         });
+        await this.settleUsageEvent(input, usageAttemptId, 'succeeded', result);
       } catch (error) {
-        if (input.signal.aborted) throw input.signal.reason;
+        if (input.signal.aborted) {
+          await this.settleUsageEvent(input, usageAttemptId, 'unknown');
+          throw input.signal.reason;
+        }
         const mapped = mapProviderError(error);
-        if (mapped.retryable)
+        if (mapped.retryable) {
+          await this.settleUsageEvent(input, usageAttemptId, 'unknown');
           // eslint-disable-next-line preserve-caught-error -- Provider causes may contain untrusted prompt/response detail; retain only the fixed safe symptom.
           throw new Error('Tabular extraction provider unavailable');
+        }
+        await this.settleUsageEvent(input, usageAttemptId, 'failed');
         await this.writeGroup(
           input,
           group.model,
@@ -328,6 +356,65 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         },
       );
     }
+  }
+
+  private async reserveUsageEvent(
+    input: { orgId: string; userId: string; runId: string; rowId: string },
+    group: { model: string },
+    maxOutputTokens: number,
+    inputEstimate: number,
+  ): Promise<string> {
+    const attemptId = randomUUID();
+    await this.database.withTenant(
+      { orgId: input.orgId, userId: input.userId },
+      async (tx) => {
+        const { client, ctx } = requireSession(tx);
+        await client.query(
+          `INSERT INTO app.usage_events
+             (attempt_id,org_id,actor_user_id,run_id,step_id,model_id,requested_provider,
+              profile_id,resolved_effort,estimated_input_tokens,reserved_input_tokens,
+              reserved_output_tokens,estimator_version,instruction_version,outcome)
+           VALUES ($1,$2,$3,$4,$5,$6,'openrouter','tabular-extraction',NULL,$8,$8,$7,'tabular-v1',NULL,'reserved')`,
+          [
+            attemptId,
+            ctx.orgId,
+            ctx.userId,
+            input.runId,
+            input.rowId,
+            group.model,
+            maxOutputTokens,
+            inputEstimate,
+          ],
+        );
+      },
+    );
+    return attemptId;
+  }
+
+  private async settleUsageEvent(
+    input: { orgId: string; userId: string },
+    attemptId: string,
+    outcome: 'succeeded' | 'failed' | 'unknown',
+    result?: TabularStructuredModelResult,
+  ): Promise<void> {
+    await this.database.withTenant(
+      { orgId: input.orgId, userId: input.userId },
+      async (tx) => {
+        await this.usageEvents.settle(tx, attemptId, {
+          outcome,
+          ...(result?.usage.inputTokens === undefined
+            ? {}
+            : { inputTokens: result.usage.inputTokens }),
+          ...(result?.usage.outputTokens === undefined
+            ? {}
+            : { outputTokens: result.usage.outputTokens }),
+          ...(result?.usage.cachedInputTokens === undefined
+            ? {}
+            : { cachedInputTokens: result.usage.cachedInputTokens }),
+          ...(result?.costUsd === undefined ? {} : { costUsd: result.costUsd }),
+        });
+      },
+    );
   }
 
   private async retrievalChunks(

@@ -1444,9 +1444,91 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertTabularLifecycle0182ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_share_list(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_review_activity_moment(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_review_capture_deletion(uuid,uuid,uuid,text,text,boolean);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_delete(uuid,uuid,text);
+      DROP FUNCTION IF EXISTS ops.tabular_cleanup_pending();
+      DROP FUNCTION IF EXISTS ops.tabular_cleanup_finish(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_reviews_delete_for_document(uuid,uuid,uuid,text);
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0182(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0182_tabular_lifecycle');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertTabularAudit0181ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertTabularLifecycle0182ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0181(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0181_tabular_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertTabularReviewCore0180ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertTabularAudit0181ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP TABLE IF EXISTS app.tabular_cells CASCADE;
+      DROP TABLE IF EXISTS app.tabular_runs CASCADE;
+      DROP TABLE IF EXISTS app.tabular_exports CASCADE;
+      DROP TABLE IF EXISTS app.tabular_review_chats CASCADE;
+      DROP TABLE IF EXISTS app.tabular_review_shares CASCADE;
+      DROP TABLE IF EXISTS app.tabular_columns CASCADE;
+      DROP TABLE IF EXISTS app.tabular_rows CASCADE;
+      DROP TABLE IF EXISTS app.tabular_reviews CASCADE;
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_access(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_access_including_deleted(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_soft_delete(uuid,uuid);
+    `);
+    await removeMigrationRow(client, '0180_tabular_review_core');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertDocumentReconcileConverting0146ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertTabularReviewCore0180ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();

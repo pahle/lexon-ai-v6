@@ -23,3 +23,4 @@ export { OrganizationDeletionWorker } from './organization-deletion.worker.js';
 export { AccountDeletionService } from './account-deletion.service.js';
 export { AccountDeletionWorker } from './account-deletion.worker.js';
 export { AccountDeletionController } from './account-deletion.controller.js';
+export { TabularLifecycleCleanupService } from './tabular-lifecycle-cleanup.service.js';

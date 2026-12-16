@@ -142,6 +142,7 @@ export function runtimeProviders(
           // lease matches the worker claim lease.
           { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
           config.database.appUrl,
+          config.valkey.streamsUrl,
         ),
     });
     if (config.runtime === 'document-worker')

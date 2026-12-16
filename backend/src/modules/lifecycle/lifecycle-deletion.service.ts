@@ -15,7 +15,8 @@ export type LifecycleDeletionBasis =
   | 'account_delete'
   | 'organization_delete'
   | 'retention_sweep'
-  | 'ai_results_retention';
+  | 'ai_results_retention'
+  | 'review_delete';
 export type LifecycleResourceType =
   | 'document'
   | 'chat'
@@ -23,7 +24,8 @@ export type LifecycleResourceType =
   | 'project'
   | 'account'
   | 'organization'
-  | 'ai_run_artifacts';
+  | 'ai_run_artifacts'
+  | 'tabular_review';
 export interface LifecycleDeleteInput {
   readonly documentId: string;
   readonly basis: Extract<
