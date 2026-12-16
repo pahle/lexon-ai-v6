@@ -237,15 +237,11 @@ BEGIN
   LOOP
     UPDATE app.chats SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
       WHERE org_id=chat_row.org_id AND id=chat_row.id;
-    SELECT array_agg(cr.run_id ORDER BY cr.run_id) INTO chat_run_ids
+    SELECT COALESCE(array_agg(cr.run_id ORDER BY cr.run_id),'{}'::uuid[]) INTO chat_run_ids
       FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id AND cr.chat_id=chat_row.id;
-    chat_run_ids:=COALESCE(chat_run_ids,'{}'::uuid[]);
-    SELECT COALESCE(jsonb_agg(p_queue_prefix||':{run-streams}:'||id::text||':events'),'[]'::jsonb)
-      INTO stream_keys FROM unnest(chat_run_ids) AS ids(id);
-    SELECT COALESCE(jsonb_agg(key),'[]'::jsonb) INTO cache_keys FROM (
-      SELECT p_queue_prefix||':{run-streams}:'||id::text||':guard' AS key FROM unnest(chat_run_ids) AS ids(id)
-      UNION ALL SELECT p_queue_prefix||':{run-streams}:'||id::text||':generation' FROM unnest(chat_run_ids) AS ids(id)
-    ) keys;
+    SELECT inventory.run_ids,inventory.stream_keys,inventory.cache_keys
+      INTO chat_run_ids,stream_keys,cache_keys
+      FROM ops.lifecycle_run_key_inventory(chat_row.org_id,chat_run_ids,p_queue_prefix) inventory;
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
         'orgId',p.org_id,'runId',p.run_id,'sequence',p.sequence,
         'expectedVersion',p.expected_version,'stepId',p.step_id,
@@ -270,8 +266,12 @@ BEGIN
     UPDATE app.ai_runs r SET status='cancelling',run_version=run_version+1,updated_at=clock_timestamp()
       WHERE r.org_id=chat_row.org_id AND r.initiating_user_id=chat_row.owner_user_id
         AND r.status IN ('queued','running','awaiting_approval')
-        AND EXISTS (SELECT 1 FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id
-          AND cr.chat_id=chat_row.id AND cr.run_id=r.id AND cr.kind='answer');
+        AND (
+          EXISTS (SELECT 1 FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id
+            AND cr.chat_id=chat_row.id AND cr.run_id=r.id AND cr.kind='answer')
+          OR EXISTS (SELECT 1 FROM app.chat_runs cr WHERE cr.org_id=chat_row.org_id
+            AND cr.chat_id=chat_row.id AND cr.run_id=r.root_run_id AND cr.kind='answer')
+        );
     FOREACH run_id IN ARRAY chat_run_ids LOOP
       PERFORM pg_notify('lexon_chat_deleted',run_id::text);
     END LOOP;

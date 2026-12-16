@@ -27,6 +27,11 @@ import { WebSearchActivityRow } from '@/components/chat/web-search-activity';
 import { WebReadActivityRow } from '@/components/chat/web-read-activity';
 import { SkillActivityRow } from '@/components/chat/skill-activity';
 import {
+  mergeSubagentActivities,
+  SubagentActivityGroup,
+  type SubagentActivityData,
+} from '@/components/chat/subagent-activity';
+import {
   ChatComposerCancel,
   useChatAccess,
   useChatActiveRun,
@@ -163,6 +168,22 @@ const WebReadPart: FC<
   DataMessagePartProps<import('@lexon/contracts').WebReadActivityData>
 > = ({ data }) => <WebReadActivityRow activity={data} />;
 
+/** r29 subagent rows are one group per assistant turn. Live projections repeat
+ * a delegation id as progress advances; the first occurrence renders the merged
+ * group and later occurrences render nothing. */
+const SubagentPart: FC<DataMessagePartProps<SubagentActivityData>> = ({
+  data,
+}) => {
+  const parts = useAuiState((state) => state.message?.parts) as
+    readonly { type: string; name?: string; data?: unknown }[] | undefined;
+  const activities = useMemo(
+    () => mergeSubagentActivities(parts ?? []),
+    [parts],
+  );
+  if (activities[0]?.delegationId !== data.delegationId) return null;
+  return <SubagentActivityGroup activities={activities} />;
+};
+
 /**
  * S9 compact applied-workflow indicator: one row per assistant turn reading
  * "Workflow applied: <first title>" with a "+n" suffix when several
@@ -246,6 +267,7 @@ const messagePartComponents = {
       'skill-load': SkillLoadPart,
       'skill-reference': SkillReferencePart,
       'workflow-applied': WorkflowAppliedPart,
+      subagent: SubagentPart,
     },
   },
 };

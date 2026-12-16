@@ -230,6 +230,25 @@ it('runs the nine memory cases inside the approved real-eval envelope and scores
     },
   });
 
+  // F12 owner envelope note: existing base/chat/memory families must not
+  // advertise or pay for delegation. The harness strips subagents.delegate
+  // from these inherited profiles, so every request remains in the approved
+  // 16,384-token envelope and carries no delegation instruction bytes.
+  for (const request of observed) {
+    const systemText = (request.body.messages ?? [])
+      .filter((message) => message.role === 'system')
+      .map((message) =>
+        typeof message.content === 'string'
+          ? message.content
+          : JSON.stringify(message.content),
+      )
+      .join('\n');
+    expect(systemText).not.toContain('delegate_subagent');
+    expect(systemText).not.toContain('Subagent delegation');
+    expect(systemText).not.toContain('edit_document');
+    expect(systemText).not.toContain('Document editing');
+  }
+
   const expectedMemoryIds = dataset.cases.map((testCase) => testCase.id);
   expect(report.cases.map((item) => item.caseId)).toEqual([
     'complete',

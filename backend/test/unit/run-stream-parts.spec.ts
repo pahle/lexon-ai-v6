@@ -10,6 +10,48 @@ const base = {
   runId: '40000000-0000-4000-8000-000000000001',
 };
 
+describe('subagent stream data contract', () => {
+  it('accepts a bounded delegation progress frame and rejects content-bearing unknown keys', () => {
+    const data = {
+      v: 1 as const,
+      delegationId: '40000000-0000-4000-8000-000000000010',
+      operationId: '40000000-0000-4000-8000-000000000011',
+      childRunId: '40000000-0000-4000-8000-000000000012',
+      parentRunId: base.runId,
+      title: 'Compare termination clauses',
+      effort: 'quick' as const,
+      model: 'openai/gpt-6-luna',
+      status: 'running' as const,
+      activity: 'Searching documents…',
+      stepCount: 2,
+    };
+    expect(
+      RunStreamEventSchema.safeParse({
+        ...base,
+        type: 'data-subagent',
+        id: 'subagent-part',
+        data,
+      }).success,
+    ).toBe(true);
+    expect(
+      RunStreamEventSchema.safeParse({
+        ...base,
+        type: 'data-subagent',
+        id: 'subagent-part',
+        data: { ...data, task: 'RAW CHILD TASK MUST NOT STREAM' },
+      }).success,
+    ).toBe(false);
+    expect(
+      RunStreamEventSchema.safeParse({
+        ...base,
+        type: 'data-subagent',
+        id: 'subagent-part',
+        data: { ...data, brief: 'RAW BRIEF MUST NOT STREAM' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe('encodeStreamParts', () => {
   it('preserves large text as schema-valid UTF-8 bounded parts', () => {
     const parts = encodeStreamParts({

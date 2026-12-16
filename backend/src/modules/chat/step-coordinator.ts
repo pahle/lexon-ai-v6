@@ -31,7 +31,7 @@ const EXHAUSTED_TRANSACTION_TIMEOUT_MS = 5000;
 export interface StepCoordinatorCommit extends StepCommit {
   readonly advancement: 'generation' | 'continuation';
   readonly terminal?: boolean;
-  readonly continuation?: 'advance' | 'resume';
+  readonly continuation?: 'advance' | 'resume' | 'external' | undefined;
   readonly outcome?: 'succeeded' | 'failed' | 'unknown';
   readonly errorCode?:
     | 'AI_BUDGET_EXCEEDED'
@@ -65,6 +65,18 @@ export interface StepCoordinatorCommit extends StepCommit {
   ) => Promise<void>;
 }
 
+export interface RunTerminalEffects {
+  /** Records a run whose cancellation signal must be published only after the
+   * enclosing terminal-state transaction commits. */
+  deferCancelSignal(runId: string): void;
+}
+
+export type RunTerminalHook = (
+  tx: TenantSession,
+  terminalRun: RunRecord,
+  effects?: RunTerminalEffects,
+) => Promise<void>;
+
 export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claim: StepClaim }
   | { readonly kind: 'busy'; readonly retryAtMs: number }
@@ -76,6 +88,13 @@ class RetryFinalization extends Error {}
 
 export class StepCoordinator {
   private readonly audit = new AuditService();
+  /** Generic post-transition terminal extension point. Implementations are
+   * injected by composition; the coordinator has no feature-specific branch. */
+  terminalHook: RunTerminalHook | undefined;
+  /** Composition-owned signal transport used only after cancellation terminal
+   * transactions commit. Database polling remains the bounded fallback when
+   * composition does not provide it. */
+  cancelSignalPublisher: { publish(runId: string): Promise<void> } | undefined;
   constructor(
     private readonly database: TenantDatabase,
     private readonly runs: AiRunRepository,
@@ -205,6 +224,12 @@ export class StepCoordinator {
           commit.transactionTimeoutMs! < 1))
     )
       return 'stale';
+    const deferredCancelSignals = new Set<string>();
+    const terminalEffects = {
+      deferCancelSignal: (runId: string) => {
+        deferredCancelSignals.add(runId);
+      },
+    };
     try {
       const outcome = await this.database.withTenant<'committed' | 'stale'>(
         job.ctx,
@@ -364,6 +389,11 @@ export class StepCoordinator {
                   throw new StaleCommit();
                 await commit.onCompleted(tx, completedRun);
               }
+              if (terminal && this.terminalHook) {
+                const terminalRun = await this.runs.find(tx, claim.runId);
+                if (!terminalRun) throw new StaleCommit();
+                await this.terminalHook(tx, terminalRun, terminalEffects);
+              }
               if (terminal) {
                 const safeCode = budgetExceeded
                   ? 'AI_BUDGET_EXCEEDED'
@@ -385,7 +415,11 @@ export class StepCoordinator {
                   },
                 });
               }
-              if (!terminal && commit.state !== 'awaiting_approval') {
+              if (
+                !terminal &&
+                commit.state !== 'awaiting_approval' &&
+                commit.continuation !== 'external'
+              ) {
                 const nextSequence = claim.sequence + 1;
                 const nextJobId = stepJobId(claim.runId, nextSequence);
                 await this.steps.insertInitial(session, {
@@ -428,6 +462,11 @@ export class StepCoordinator {
           ? { timeoutMs: commit.transactionTimeoutMs }
           : {},
       );
+      if (outcome === 'committed')
+        for (const runId of deferredCancelSignals)
+          await this.cancelSignalPublisher
+            ?.publish(runId)
+            .catch(() => undefined);
       return outcome;
     } catch (error) {
       if (error instanceof StaleCommit) {
@@ -500,6 +539,12 @@ export class StepCoordinator {
       (input.attemptId !== undefined && input.settlement !== undefined)
     )
       return 'stale';
+    const deferredCancelSignals = new Set<string>();
+    const terminalEffects = {
+      deferCancelSignal: (runId: string) => {
+        deferredCancelSignals.add(runId);
+      },
+    };
     try {
       await this.database.withTenant(
         job.ctx,
@@ -625,6 +670,18 @@ export class StepCoordinator {
                   }))
                 )
                   throw new StaleCommit();
+                if (this.terminalHook) {
+                  const terminalRun = await this.runs.find(
+                    session,
+                    claim.runId,
+                  );
+                  if (!terminalRun) throw new StaleCommit();
+                  await this.terminalHook(
+                    session,
+                    terminalRun,
+                    terminalEffects,
+                  );
+                }
                 await appendRunFinishedAudit(
                   this.audit,
                   session,
@@ -701,6 +758,11 @@ export class StepCoordinator {
                 }))
               )
                 throw new StaleCommit();
+              if (this.terminalHook) {
+                const terminalRun = await this.runs.find(session, claim.runId);
+                if (!terminalRun) throw new StaleCommit();
+                await this.terminalHook(session, terminalRun, terminalEffects);
+              }
               await appendRunFinishedAudit(
                 this.audit,
                 session,
@@ -715,6 +777,8 @@ export class StepCoordinator {
         },
         { timeoutMs: CANCELLATION_TRANSACTION_TIMEOUT_MS },
       );
+      for (const runId of deferredCancelSignals)
+        await this.cancelSignalPublisher?.publish(runId).catch(() => undefined);
       return 'committed';
     } catch (error) {
       if (error instanceof RetryFinalization) return 'retry';

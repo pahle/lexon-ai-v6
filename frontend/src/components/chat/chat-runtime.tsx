@@ -262,13 +262,31 @@ export function isTreePollEnabled(options: {
   readonly serverActiveRunId: string | undefined;
   readonly wireRunAttested: boolean;
   readonly status: string;
+  readonly subagentOperationsPending?: boolean;
 }): boolean {
   return Boolean(
     options.onTreeRefresh &&
     (options.serverActiveRunId !== undefined ||
       options.wireRunAttested ||
+      options.subagentOperationsPending === true ||
       options.status === 'submitted' ||
       options.status === 'streaming'),
+  );
+}
+
+/** A terminal parent can still have durable child work in flight: cancellation
+ * marks the parent terminal before a claimed child reaches its step boundary.
+ * The pending delegate operation is the canonical attestation that the child
+ * terminal hook has not completed its operation/activity reconciliation yet. */
+function hasPendingSubagentOperation(tree: ChatTree): boolean {
+  return tree.messages.some(
+    (message) =>
+      message.role === 'assistant' &&
+      message.operations.some(
+        (operation) =>
+          operation.toolName === 'delegate_subagent' &&
+          operation.status === 'pending',
+      ),
   );
 }
 
@@ -850,6 +868,7 @@ function ChatRuntimeSession({
         serverActiveRunId,
         wireRunAttested,
         status: chat.status,
+        subagentOperationsPending: hasPendingSubagentOperation(tree),
       }) || hasOrphanedSubmissions,
     fetchTree: refreshTree,
     // Spec item 16 covers the pre-frame window; the run-46571385772 trace
@@ -1263,6 +1282,14 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
             data: applied,
           }) as ChatUIMessage['parts'][number],
       ),
+      ...(message.subagentActivity ?? []).map(
+        (activity) =>
+          ({
+            type: 'data-subagent',
+            id: activity.delegationId,
+            data: activity,
+          }) as ChatUIMessage['parts'][number],
+      ),
       ...interleaveOpsWithText(message.text, [
         ...(message.searchActivity ?? []).map(
           (activity) =>
@@ -1650,11 +1677,57 @@ function toCanonicalAssistantMessage(
       data: applied,
     }),
   );
+  const canonicalSubagentContent = (canonical.subagentActivity ?? []).map(
+    (activity) => ({
+      type: 'data' as const,
+      name: 'subagent',
+      id: activity.delegationId,
+      data: activity,
+    }),
+  );
+  // Terminal reconciliation can precede a late child terminal hook by a few
+  // seconds. Until that delegation's canonical row exists, the already-seen
+  // live frame is newer than nothing; canonical rows still replace it by id.
+  const canonicalSubagentIds = new Set(
+    (canonical.subagentActivity ?? []).map((activity) => activity.delegationId),
+  );
+  const unreconciledSubagentContent = preservedContent.filter((part) => {
+    if (part.type !== 'data' || part.name !== 'subagent') return false;
+    const delegationId = (part.data as { delegationId?: unknown }).delegationId;
+    return (
+      typeof delegationId === 'string' &&
+      !canonicalSubagentIds.has(delegationId)
+    );
+  });
+  const subagentContent = [
+    ...canonicalSubagentContent,
+    ...unreconciledSubagentContent,
+  ];
+  const searchActivityContent = (canonical.searchActivity ?? []).map(
+    (activity) => ({
+      type: 'data' as const,
+      name: 'search-activity',
+      id: activity.operationId,
+      data: activity,
+    }),
+  );
+  const webActivityContent = (canonical.webActivity ?? []).map((activity) => ({
+    type: 'data' as const,
+    name: 'query' in activity ? 'web-search' : 'web-read',
+    id: activity.operationId,
+    data: activity,
+  }));
   const otherContent = preservedContent.filter(
     (part) =>
       part.type !== 'tool-call' &&
       !(part.type === 'data' && part.name === 'citation') &&
-      !(part.type === 'data' && part.name === 'workflow-applied'),
+      !(part.type === 'data' && part.name === 'workflow-applied') &&
+      !(part.type === 'data' && part.name === 'subagent') &&
+      !(part.type === 'data' && part.name === 'search-activity') &&
+      !(
+        part.type === 'data' &&
+        (part.name === 'web-search' || part.name === 'web-read')
+      ),
   );
   // Records keep the streamed tool parts' positions: the canonical text's
   // paragraph boundaries stand in for the position field the wire lacks.
@@ -1691,11 +1764,14 @@ function toCanonicalAssistantMessage(
           : []),
         ...citationContent,
         ...workflowAppliedContent,
+        ...subagentContent,
         ...interleaveOpsWithText<(typeof operationContent)[number]>(
           canonical.text,
           operationContent,
           opPositions,
         ),
+        ...searchActivityContent,
+        ...webActivityContent,
         ...otherContent,
       ],
       status,

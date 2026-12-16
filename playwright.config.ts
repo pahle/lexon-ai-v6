@@ -86,6 +86,7 @@ export default defineConfig({
         'backend/test/e2e/lifecycle-deletion.spec.ts',
         'backend/test/e2e/workflows.spec.ts',
         'backend/test/e2e/webresearch.spec.ts',
+        'backend/test/e2e/subagents.spec.ts',
       ],
       use: {
         trace: 'off',
@@ -114,6 +115,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-platform-organizations.spec.ts',
         'backend/test/e2e/brand-visual-matters.spec.ts',
         'backend/test/e2e/brand-visual-skills.spec.ts',
+        'backend/test/e2e/brand-visual-subagents.spec.ts',
         'backend/test/e2e/brand-visual-documents.spec.ts',
         'backend/test/e2e/brand-visual-library.spec.ts',
         'backend/test/e2e/brand-visual-library-actions.spec.ts',

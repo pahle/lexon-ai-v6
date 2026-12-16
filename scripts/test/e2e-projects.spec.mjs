@@ -80,6 +80,7 @@ test('brand visual selects the runtime proof overlay and the visual-set snapshot
     'backend/test/e2e/brand-visual-platform-organizations.spec.ts',
     'backend/test/e2e/brand-visual-matters.spec.ts',
     'backend/test/e2e/brand-visual-skills.spec.ts',
+    'backend/test/e2e/brand-visual-subagents.spec.ts',
     'backend/test/e2e/brand-visual-documents.spec.ts',
     'backend/test/e2e/brand-visual-library.spec.ts',
     'backend/test/e2e/brand-visual-library-actions.spec.ts',

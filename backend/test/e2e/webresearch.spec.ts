@@ -164,7 +164,9 @@ test('an enabled run renders the web search pill with sources as external links 
   );
   // The composed answer completes below the pill surface.
   await expect(
-    page.getByText(/Pasal 26 UU PDP mengatur sanksi administratif/),
+    page
+      .locator('[data-role="assistant"] .aui-md')
+      .getByText(/Pasal 26 UU PDP mengatur sanksi administratif/),
   ).toBeVisible({ timeout: 120000 });
 });
 test('the read flow renders both pills and the page-read answer completes', async ({
@@ -186,7 +188,11 @@ test('the read flow renders both pills and the page-read answer completes', asyn
   });
   const readPill = page.locator('[data-web-read-activity]');
   await expect(readPill).toBeVisible({ timeout: 120000 });
-  await expect(page.getByText(/Saya membaca teks lengkapnya/)).toBeVisible({
+  await expect(
+    page
+      .locator('[data-role="assistant"] .aui-md')
+      .getByText(/Saya membaca teks lengkapnya/),
+  ).toBeVisible({
     timeout: 120000,
   });
 });

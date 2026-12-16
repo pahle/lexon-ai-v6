@@ -478,7 +478,13 @@ export async function createAiFixture(services: Services) {
         readonly documentText?: string;
       }>,
     ): Promise<
-      Map<number, Map<string, { chatId: string; documentVersionId?: string }>>
+      Map<
+        number,
+        Map<
+          string,
+          { chatId: string; documentId?: string; documentVersionId?: string }
+        >
+      >
     > {
       const bound = new Map<
         number,
@@ -487,7 +493,7 @@ export async function createAiFixture(services: Services) {
       for (const [index, tenant] of tenants.entries()) {
         const scenariosForTenant = new Map<
           string,
-          { chatId: string; documentVersionId?: string }
+          { chatId: string; documentId?: string; documentVersionId?: string }
         >();
         for (const scenario of scenarios) {
           const projectId =
@@ -547,9 +553,10 @@ export async function createAiFixture(services: Services) {
               scenario.surface === 'project-chat' ? projectId : null,
             ],
           );
+          let documentId: string | undefined;
           let documentVersionId: string | undefined;
           if (scenario.documentText && projectId) {
-            const documentId = randomUUID();
+            documentId = randomUUID();
             documentVersionId = randomUUID();
             await migrator.query(
               `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name)
@@ -601,7 +608,9 @@ export async function createAiFixture(services: Services) {
           }
           scenariosForTenant.set(scenario.scenarioId, {
             chatId,
-            ...(documentVersionId === undefined ? {} : { documentVersionId }),
+            ...(documentVersionId === undefined
+              ? {}
+              : { documentId: documentId!, documentVersionId }),
           });
         }
         bound.set(index, scenariosForTenant);

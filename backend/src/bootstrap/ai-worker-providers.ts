@@ -17,10 +17,16 @@ import {
 import { CancelSignals, RunStreams } from '../infrastructure/queue/index.js';
 import { JobExecutor } from '../modules/platform/index.js';
 import {
+  cancelRunWithin,
+  RunContinuationService,
   RunRegistry,
   StepCoordinator,
   StepExecutor,
 } from '../modules/chat/index.js';
+import {
+  createDelegateSubagentTerminalHook,
+  projectSubagentRunStreams,
+} from '../modules/subagents/index.js';
 import { RunAuthorizationService } from '../modules/identity-access/index.js';
 import {
   AttemptService,
@@ -38,6 +44,7 @@ import { RunService } from '../modules/chat/run.service.js';
 import {
   chatRunServiceProvider,
   editorPortProvider,
+  subagentWebBudgetsProvider,
 } from '../modules/chat/chat-runtime.providers.js';
 import {
   createWebresearchAvailability,
@@ -87,6 +94,7 @@ export function aiWorkerProviders(
         new RetentionSweepWorker(sweep, logger),
     },
     editorPortProvider(config),
+    subagentWebBudgetsProvider(config),
     chatRunServiceProvider(config),
     {
       provide: ChatTitleService,
@@ -245,6 +253,7 @@ export function aiWorkerProviders(
         RunStreams,
         CancelSignals,
         ChatTitleService,
+        RunService,
       ],
       useFactory: (
         db: TenantDatabase,
@@ -257,6 +266,7 @@ export function aiWorkerProviders(
         streams: RunStreams,
         cancelSignals: CancelSignals,
         chatTitles: ChatTitleService,
+        runService: RunService,
       ) => {
         const operations = new AiOperationRepository();
         const coordinator = new StepCoordinator(
@@ -268,6 +278,20 @@ export function aiWorkerProviders(
           new JobExecutor(db),
           undefined,
           operations,
+        );
+        const facts = new RunActorFactsRepository();
+        coordinator.cancelSignalPublisher = cancelSignals;
+        coordinator.terminalHook = createDelegateSubagentTerminalHook(
+          new RunContinuationService(),
+          {
+            startWithin: runService.startWithin.bind(runService),
+            facts,
+            authorization,
+            cancelWithin: (tx, input) =>
+              cancelRunWithin(tx, { runs, steps, facts, authorization }, input),
+            database: db,
+            streams,
+          },
         );
         // F11 S5: the executor re-derives capabilities on every step, so the
         // feature gate must be wired here exactly as run.service wires it at
@@ -298,7 +322,7 @@ export function aiWorkerProviders(
           attempts: new AttemptService(),
           registry,
           gateway,
-          streams,
+          streams: projectSubagentRunStreams(db, streams),
           cancelSignals,
           chatTitles,
           // Unset outside the load harness, so the StepExecutor default

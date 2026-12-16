@@ -73,6 +73,9 @@ interface RunRow {
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
+  parent_run_id: string | null;
+  root_run_id: string | null;
+  depth: number;
 }
 
 function mapRun(row: RunRow): RunRecord {
@@ -107,6 +110,9 @@ function mapRun(row: RunRow): RunRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,
+    parentRunId: row.parent_run_id,
+    rootRunId: row.root_run_id,
+    depth: row.depth === 1 ? 1 : 0,
   };
 }
 
@@ -123,6 +129,16 @@ function assertInput(tx: TenantSession, input: RunInsert): void {
         input.initiatingSessionId == null)) ||
     input.orgId !== ctx.orgId ||
     input.initiatingUserId !== ctx.userId ||
+    (input.depth !== undefined && input.depth !== 0 && input.depth !== 1) ||
+    ((input.depth ?? 0) === 0 &&
+      (input.parentRunId != null || input.rootRunId != null)) ||
+    ((input.depth ?? 0) === 1 &&
+      (!input.parentRunId ||
+        !input.rootRunId ||
+        input.parentRunId !== input.rootRunId ||
+        input.parentRunId === input.id ||
+        !idSchema.safeParse(input.parentRunId).success ||
+        !idSchema.safeParse(input.rootRunId).success)) ||
     !Number.isSafeInteger(input.profileVersion) ||
     input.profileVersion < 1 ||
     !Number.isSafeInteger(input.inputBudgetTokens) ||
@@ -427,6 +443,152 @@ export class AiRunRepository {
         },
       });
     }
+    const webActivityRows = await client.query<{
+      operation_id: string;
+      kind: 'web_search' | 'web_read';
+      payload: Record<string, unknown>;
+    }>(
+      `SELECT mwa.operation_id,mwa.kind,mwa.payload
+       FROM app.message_web_activity mwa
+       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
+       WHERE mwa.org_id=$1 AND m.run_id=$2
+       ORDER BY mwa.activity_seq`,
+      [scope.orgId, runId],
+    );
+    for (const activity of webActivityRows.rows) {
+      parts.push({
+        type:
+          activity.kind === 'web_search'
+            ? ('data-web-search' as const)
+            : ('data-web-read' as const),
+        id: activity.operation_id,
+        data: {
+          operationId: activity.operation_id,
+          ...activity.payload,
+        },
+      });
+    }
+    const workflowRows = await client.query<{
+      workflow_id: string;
+      workflow_title: string;
+      workflow_scope: 'built_in' | 'organization' | 'personal';
+      source: 'attached' | 'tool';
+      operation_id: string | null;
+    }>(
+      `SELECT mwa.workflow_id,mwa.workflow_title,mwa.workflow_scope,mwa.source,mwa.operation_id
+       FROM app.message_workflow_applications mwa
+       JOIN app.chat_messages m ON m.org_id=mwa.org_id AND m.id=mwa.message_id
+       WHERE mwa.org_id=$1 AND m.run_id=$2
+       ORDER BY mwa.created_at,mwa.workflow_id`,
+      [scope.orgId, runId],
+    );
+    for (const [index, applied] of workflowRows.rows.entries()) {
+      parts.push({
+        type: 'data-workflow-applied' as const,
+        id: applied.operation_id ?? `workflow-applied-${index}`,
+        data: {
+          workflowId: applied.workflow_id,
+          title: applied.workflow_title,
+          scope: applied.workflow_scope,
+          source: applied.source,
+          operationId: applied.operation_id,
+        },
+      });
+    }
+    const subagentRows = await client.query<{
+      delegation_id: string;
+      parent_operation_id: string;
+      child_run_id: string | null;
+      title: string;
+      effort: 'quick' | 'standard' | 'deep';
+      status:
+        | 'queued'
+        | 'running'
+        | 'completed'
+        | 'incomplete'
+        | 'failed'
+        | 'cancelled'
+        | 'refused';
+      step_count: number;
+      model: string | null;
+      activity: string | null;
+    }>(
+      `SELECT d.delegation_id,d.parent_operation_id,d.child_run_id,d.title,d.effort,
+              d.status,
+              CASE
+                WHEN d.status='running' AND child.next_sequence IS NOT NULL
+                  THEN GREATEST(d.step_count,child.next_sequence-1)
+                ELSE d.step_count
+              END AS step_count,
+              child.model_id AS model,
+              CASE d.status
+                WHEN 'running' THEN CASE
+                  WHEN activity_tools.has_document_search THEN 'Searching documents…'
+                  WHEN activity_tools.has_document_read THEN 'Reading documents…'
+                  WHEN activity_tools.has_web_search THEN 'Searching the web…'
+                  WHEN activity_tools.has_web_read THEN 'Reading a page…'
+                  WHEN child.next_sequence IS NOT NULL AND child.next_sequence<=2 THEN 'Starting'
+                  ELSE NULL
+                END
+                WHEN 'completed' THEN 'Completed'
+                WHEN 'incomplete' THEN 'Stopped at its limit'
+                WHEN 'failed' THEN 'Couldn''t finish'
+                WHEN 'refused' THEN 'Couldn''t finish'
+                WHEN 'cancelled' THEN 'Stopped'
+                ELSE NULL
+              END AS activity
+       FROM app.ai_delegations d
+       LEFT JOIN app.ai_runs child
+         ON child.org_id=d.org_id AND child.id=d.child_run_id
+       LEFT JOIN LATERAL (
+         SELECT
+           bool_or(operation.tool_name='search_documents') AS has_document_search,
+           bool_or(operation.tool_name='read_chunk') AS has_document_read,
+           bool_or(operation.tool_name='web_search') AS has_web_search,
+           bool_or(operation.tool_name='read_webpage') AS has_web_read
+         FROM app.ai_operations operation
+         JOIN app.ai_steps operation_step
+           ON operation_step.org_id=operation.org_id
+          AND operation_step.run_id=operation.run_id
+          AND operation_step.id=operation.step_id
+         WHERE operation.org_id=d.org_id AND operation.run_id=d.child_run_id
+           AND operation_step.sequence=(
+             SELECT max(latest_step.sequence)
+             FROM app.ai_operations latest_operation
+             JOIN app.ai_steps latest_step
+               ON latest_step.org_id=latest_operation.org_id
+              AND latest_step.run_id=latest_operation.run_id
+              AND latest_step.id=latest_operation.step_id
+             WHERE latest_operation.org_id=d.org_id
+               AND latest_operation.run_id=d.child_run_id
+           )
+       ) activity_tools ON d.status='running'
+       WHERE d.org_id=$1 AND d.parent_run_id=$2
+       ORDER BY d.created_at,d.delegation_id`,
+      [scope.orgId, runId],
+    );
+    for (const subagent of subagentRows.rows) {
+      parts.push({
+        type: 'data-subagent' as const,
+        id: subagent.delegation_id,
+        data: {
+          v: 1 as const,
+          delegationId: subagent.delegation_id,
+          operationId: subagent.parent_operation_id,
+          ...(subagent.child_run_id
+            ? { childRunId: subagent.child_run_id }
+            : {}),
+          parentRunId: row.id,
+          title: subagent.title,
+          effort: subagent.effort,
+          ...(subagent.model ? { model: subagent.model } : {}),
+          status: subagent.status,
+          activity: subagent.activity,
+          stepCount: subagent.step_count,
+          outcomeSummary: null,
+        },
+      });
+    }
     // Ops replay as tool parts in stored order so the client rebuilds the
     // rows identically to the live stream (§9); outcome is the wire status.
     for (const operation of operations) {
@@ -585,8 +747,8 @@ export class AiRunRepository {
     const { client } = requireSession(tx);
     const result = await client.query<RunRow>(
       `INSERT INTO app.ai_runs
-       (id,org_id,initiating_user_id,initiating_session_id,initiating_mfa_verified_at,profile_id,profile_version,resolved_config,model_id,input_text,status,run_version,next_sequence,model_iterations,input_budget_tokens,output_budget_tokens,partial_output)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'queued',1,1,0,$11,$12,'') RETURNING *`,
+       (id,org_id,initiating_user_id,initiating_session_id,initiating_mfa_verified_at,profile_id,profile_version,resolved_config,model_id,input_text,status,run_version,next_sequence,model_iterations,input_budget_tokens,output_budget_tokens,partial_output,parent_run_id,root_run_id,depth)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'queued',1,1,0,$11,$12,'',$13,$14,$15) RETURNING *`,
       [
         input.id,
         input.orgId,
@@ -600,6 +762,9 @@ export class AiRunRepository {
         input.inputText,
         input.inputBudgetTokens,
         input.outputBudgetTokens,
+        input.parentRunId ?? null,
+        input.rootRunId ?? null,
+        input.depth ?? 0,
       ],
     );
     return mapRun(result.rows[0]!);

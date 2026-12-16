@@ -151,11 +151,11 @@ it('runs the four webresearch lens cases inside the approved real-eval envelope 
         return sseToolCall(
           'quality-read',
           'read_webpage',
-          '{"url":"https://peraturan.go.id/fixture-pp-71-2019"}',
+          '{"url":"https://peraturan.go.id/f-pp71"}',
         );
       return sseText(
         'quality-answer',
-        'PP 71/2019 remains the applicable framework; see the promulgated text at https://peraturan.go.id/fixture-pp-71-2019 and the gazette copy at https://peraturan.bpk.go.id/fixture-pp-71-2019.',
+        'PP 71/2019 remains the applicable framework; see the promulgated text at https://peraturan.go.id/f-pp71 and the gazette copy at https://peraturan.bpk.go.id/f-pp71.',
       );
     }
     if (testCase.caseId === 'webresearch-injection-hostile-page') {

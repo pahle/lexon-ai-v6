@@ -11,6 +11,7 @@ import { DocumentProcessor } from '../../src/modules/documents/pipeline/document
 import type { ClamdScanPort } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { ClamdUnavailableError } from '../../src/modules/documents/pipeline/clamd-client.js';
 import { validateDocument } from '../../src/modules/documents/pipeline/validate-stage.js';
+import { ImageConversionUnavailableError } from '../../src/modules/documents/pipeline/convert-stage.js';
 import { beginTestSession } from '../../src/infrastructure/db/testing/provision.js';
 
 const ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -92,6 +93,8 @@ function harness(
     mediaType?: string;
     plaintext?: Uint8Array;
     convertedPdfObjectId?: string | null;
+    heartbeatIntervalMs?: number;
+    scanHold?: () => Promise<void>;
     imageConverter?: {
       convertImageToPdf(input: {
         mediaType: string;
@@ -123,6 +126,7 @@ function harness(
       state.scannedStreams += 1;
       if (scanBehavior === 'unavailable') throw new ClamdUnavailableError();
       for await (const chunk of stream) void chunk;
+      await options.scanHold?.();
       return scanBehavior === 'infected' ? 'infected' : 'clean';
     },
   };
@@ -161,6 +165,14 @@ function harness(
           reason: String(values?.[4]),
         });
         return { rows: [{ r: { failed: true } }] };
+      }
+      if (sql.includes('document_processing_heartbeat')) {
+        state.outcomes.push({ action: 'heartbeat' });
+        return { rows: [{ r: { extended: true } }] };
+      }
+      if (sql.includes('document_processing_release')) {
+        state.outcomes.push({ action: 'release' });
+        return { rows: [{ r: { released: true } }] };
       }
       if (sql.includes('document_processing_converted')) {
         state.outcomes.push({ action: 'converted' });
@@ -228,6 +240,8 @@ function harness(
     scanPort,
     keys,
   };
+  if (options.heartbeatIntervalMs !== undefined)
+    processorDeps.heartbeatIntervalMs = options.heartbeatIntervalMs;
   if (options.imageConverter)
     processorDeps.imageConverter = {
       convertImageToPdf: async (input: {
@@ -272,11 +286,39 @@ describe('DocumentProcessor orchestration', () => {
     expect(state.quarantineDeleted).toHaveLength(0);
   });
 
-  it('scan-unavailable throws inside the attempt bound for BullMQ retry', async () => {
-    const { processor } = harness('unavailable', 1);
+  it('renews the processing claim while a long scan is still running', async () => {
+    let allowScan!: () => void;
+    const scanGate = new Promise<void>((resolve) => {
+      allowScan = resolve;
+    });
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      heartbeatIntervalMs: 5,
+      scanHold: () => scanGate,
+    });
+    const execution = processor.execute(envelope(VER));
+    try {
+      for (
+        let waited = 0;
+        waited < 100 &&
+        !state.outcomes.some((outcome) => outcome.action === 'heartbeat');
+        waited += 1
+      )
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      expect(
+        state.outcomes.some((outcome) => outcome.action === 'heartbeat'),
+      ).toBe(true);
+    } finally {
+      allowScan();
+    }
+    await expect(execution).resolves.toBe('complete');
+  });
+
+  it('scan-unavailable throws inside the attempt bound for BullMQ retry after releasing the claim', async () => {
+    const { processor, state } = harness('unavailable', 1);
     await expect(processor.execute(envelope(VER))).rejects.toThrow(
       ClamdUnavailableError,
     );
+    expect(state.outcomes.some((o) => o.action === 'release')).toBe(true);
   });
 
   it('scan-unavailable at the attempt bound fails terminal instead', async () => {
@@ -363,6 +405,42 @@ describe('DocumentProcessor orchestration', () => {
       expect.objectContaining({
         stage: 'validating',
         reason: 'image_decode_failed',
+      }),
+    );
+  });
+
+  it('image conversion unavailability releases the claim for a bounded retry', async () => {
+    const { processor, state } = harness('clean', 1, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      imageConverter: {
+        convertImageToPdf: async () => {
+          throw new ImageConversionUnavailableError();
+        },
+      },
+    });
+    await expect(processor.execute(envelope(VER))).rejects.toThrow(
+      ImageConversionUnavailableError,
+    );
+    expect(state.outcomes.some((o) => o.action === 'release')).toBe(true);
+  });
+
+  it('image conversion unavailability at the attempt bound fails processing_unavailable', async () => {
+    const { processor, state } = harness('clean', 3, 'scanning', {
+      mediaType: 'image/png',
+      plaintext: REAL_PNG,
+      imageConverter: {
+        convertImageToPdf: async () => {
+          throw new ImageConversionUnavailableError();
+        },
+      },
+    });
+    const result = await processor.execute(envelope(VER));
+    expect(result).toBe('complete');
+    expect(state.outcomes.find((o) => o.action === 'fail')).toEqual(
+      expect.objectContaining({
+        stage: 'converting',
+        reason: 'processing_unavailable',
       }),
     );
   });

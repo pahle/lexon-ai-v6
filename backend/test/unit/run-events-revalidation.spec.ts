@@ -246,6 +246,7 @@ function runStream(
     'test',
     50,
     { assert },
+    2,
   );
   const close = vi.fn(async () => undefined);
   const connect = (runId = randomUUID()) =>
@@ -259,13 +260,45 @@ function runStream(
   return {
     connect,
     close,
+    authorizedChatSnapshot,
     existsForAccessibleChat,
     registry,
     signals,
-    authorizedChatSnapshot,
     deleteSignal: () => onDeleted?.(),
   };
 }
+
+test('20 concurrent identical connects share the in-flight initial precheck only', async () => {
+  const { connect, authorizedChatSnapshot } = runStream(
+    async () => undefined,
+    true,
+  );
+  const runId = randomUUID();
+  await Promise.all(Array.from({ length: 20 }, () => connect(runId)));
+  expect(authorizedChatSnapshot.mock.calls.length).toBe(1);
+});
+
+test('run-stream admission snapshot reads stay bounded across concurrent connects', async () => {
+  const { connect, authorizedChatSnapshot } = runStream(
+    async () => undefined,
+    true,
+  );
+  const original = authorizedChatSnapshot.getMockImplementation()!;
+  let active = 0;
+  let maxActive = 0;
+  authorizedChatSnapshot.mockImplementation(async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await Promise.resolve();
+    try {
+      return await original();
+    } finally {
+      active -= 1;
+    }
+  });
+  await Promise.all(Array.from({ length: 20 }, () => connect()));
+  expect(maxActive).toBeLessThanOrEqual(2);
+});
 
 test('AUTH_UNAVAILABLE during a run-stream authorization check keeps the stream open', async () => {
   const { connect, close } = runStream(async () => {

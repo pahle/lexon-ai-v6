@@ -1677,6 +1677,262 @@
       "prototypeReference": "r14/chat-streaming-scroll-m.png",
       "replaces": []
     },
+    "chat-subagents-cancelled-desktop-dark": {
+      "path": "review/chat-subagents-cancelled-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagent cancelled",
+      "prototypeReference": "r14/chat-subagents-cancelled-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-cancelled-desktop-light": {
+      "path": "review/chat-subagents-cancelled-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagent cancelled",
+      "prototypeReference": "r14/chat-subagents-cancelled-d.png",
+      "replaces": []
+    },
+    "chat-subagents-cancelled-mobile-dark": {
+      "path": "review/chat-subagents-cancelled-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagent cancelled",
+      "prototypeReference": "r14/chat-subagents-cancelled-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-cancelled-mobile-light": {
+      "path": "review/chat-subagents-cancelled-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagent cancelled",
+      "prototypeReference": "r14/chat-subagents-cancelled-m.png",
+      "replaces": []
+    },
+    "chat-subagents-completed-desktop-dark": {
+      "path": "review/chat-subagents-completed-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagents completed",
+      "prototypeReference": "r14/chat-subagents-completed-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-completed-desktop-light": {
+      "path": "review/chat-subagents-completed-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagents completed",
+      "prototypeReference": "r14/chat-subagents-completed-d.png",
+      "replaces": []
+    },
+    "chat-subagents-completed-mobile-dark": {
+      "path": "review/chat-subagents-completed-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagents completed",
+      "prototypeReference": "r14/chat-subagents-completed-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-completed-mobile-light": {
+      "path": "review/chat-subagents-completed-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagents completed",
+      "prototypeReference": "r14/chat-subagents-completed-m.png",
+      "replaces": []
+    },
+    "chat-subagents-expanded-desktop-dark": {
+      "path": "review/chat-subagents-expanded-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagent expanded",
+      "prototypeReference": "r14/chat-subagents-expanded-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-expanded-desktop-light": {
+      "path": "review/chat-subagents-expanded-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagent expanded",
+      "prototypeReference": "r14/chat-subagents-expanded-d.png",
+      "replaces": []
+    },
+    "chat-subagents-expanded-mobile-dark": {
+      "path": "review/chat-subagents-expanded-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagent expanded",
+      "prototypeReference": "r14/chat-subagents-expanded-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-expanded-mobile-light": {
+      "path": "review/chat-subagents-expanded-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagent expanded",
+      "prototypeReference": "r14/chat-subagents-expanded-m.png",
+      "replaces": []
+    },
+    "chat-subagents-failed-desktop-dark": {
+      "path": "review/chat-subagents-failed-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagent failed",
+      "prototypeReference": "r14/chat-subagents-failed-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-failed-desktop-light": {
+      "path": "review/chat-subagents-failed-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagent failed",
+      "prototypeReference": "r14/chat-subagents-failed-d.png",
+      "replaces": []
+    },
+    "chat-subagents-failed-mobile-dark": {
+      "path": "review/chat-subagents-failed-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagent failed",
+      "prototypeReference": "r14/chat-subagents-failed-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-failed-mobile-light": {
+      "path": "review/chat-subagents-failed-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagent failed",
+      "prototypeReference": "r14/chat-subagents-failed-m.png",
+      "replaces": []
+    },
+    "chat-subagents-history-desktop-dark": {
+      "path": "review/chat-subagents-history-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagents history",
+      "prototypeReference": "r14/chat-subagents-history-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-history-desktop-light": {
+      "path": "review/chat-subagents-history-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagents history",
+      "prototypeReference": "r14/chat-subagents-history-d.png",
+      "replaces": []
+    },
+    "chat-subagents-history-mobile-dark": {
+      "path": "review/chat-subagents-history-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagents history",
+      "prototypeReference": "r14/chat-subagents-history-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-history-mobile-light": {
+      "path": "review/chat-subagents-history-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagents history",
+      "prototypeReference": "r14/chat-subagents-history-m.png",
+      "replaces": []
+    },
+    "chat-subagents-parallel-desktop-dark": {
+      "path": "review/chat-subagents-parallel-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagents parallel",
+      "prototypeReference": "r14/chat-subagents-parallel-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-parallel-desktop-light": {
+      "path": "review/chat-subagents-parallel-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagents parallel",
+      "prototypeReference": "r14/chat-subagents-parallel-d.png",
+      "replaces": []
+    },
+    "chat-subagents-parallel-mobile-dark": {
+      "path": "review/chat-subagents-parallel-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagents parallel",
+      "prototypeReference": "r14/chat-subagents-parallel-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-parallel-mobile-light": {
+      "path": "review/chat-subagents-parallel-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagents parallel",
+      "prototypeReference": "r14/chat-subagents-parallel-m.png",
+      "replaces": []
+    },
+    "chat-subagents-partial-desktop-dark": {
+      "path": "review/chat-subagents-partial-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagent partial",
+      "prototypeReference": "r14/chat-subagents-partial-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-partial-desktop-light": {
+      "path": "review/chat-subagents-partial-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagent partial",
+      "prototypeReference": "r14/chat-subagents-partial-d.png",
+      "replaces": []
+    },
+    "chat-subagents-partial-mobile-dark": {
+      "path": "review/chat-subagents-partial-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagent partial",
+      "prototypeReference": "r14/chat-subagents-partial-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-partial-mobile-light": {
+      "path": "review/chat-subagents-partial-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagent partial",
+      "prototypeReference": "r14/chat-subagents-partial-m.png",
+      "replaces": []
+    },
+    "chat-subagents-running-desktop-dark": {
+      "path": "review/chat-subagents-running-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Subagents running",
+      "prototypeReference": "r14/chat-subagents-running-d-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-running-desktop-light": {
+      "path": "review/chat-subagents-running-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Subagents running",
+      "prototypeReference": "r14/chat-subagents-running-d.png",
+      "replaces": []
+    },
+    "chat-subagents-running-mobile-dark": {
+      "path": "review/chat-subagents-running-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Subagents running",
+      "prototypeReference": "r14/chat-subagents-running-m-dark.png",
+      "replaces": []
+    },
+    "chat-subagents-running-mobile-light": {
+      "path": "review/chat-subagents-running-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Subagents running",
+      "prototypeReference": "r14/chat-subagents-running-m.png",
+      "replaces": []
+    },
     "chat-thinking-desktop-dark": {
       "path": "review/chat-thinking-desktop-dark.png",
       "viewport": "desktop",

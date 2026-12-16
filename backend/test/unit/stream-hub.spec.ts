@@ -609,6 +609,118 @@ it.each<[string, Partial<ChatSnapshot>]>([
   },
 );
 
+it('replays a data-subagent snapshot part without content-bearing detail', async () => {
+  const reader = new FakeReader();
+  const delegationId = '55555555-5555-4555-8555-555555555555';
+  const childRunId = '66666666-6666-4666-8666-666666666666';
+  const data = {
+    v: 1 as const,
+    delegationId,
+    operationId,
+    childRunId,
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick' as const,
+    model: 'openai/gpt-6-luna',
+    status: 'running' as const,
+    activity: 'Searching documents…' as const,
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const { hub, sink, frames } = setup(reader);
+  const sub = track(
+    await hub.subscribe(
+      key,
+      undefined,
+      sink,
+      fallback(
+        snapshot({
+          parts: [
+            {
+              type: 'data-subagent',
+              id: delegationId,
+              data,
+            } as never,
+          ],
+        }),
+      ),
+    ),
+  );
+  await flushRecovery();
+
+  const frame = frameData(frames).find(
+    (candidate) =>
+      candidate.type === 'snapshot-part' &&
+      candidate.partType === 'data-subagent',
+  );
+  expect(frame).toMatchObject({
+    type: 'snapshot-part',
+    partType: 'data-subagent',
+    id: delegationId,
+    data,
+    final: true,
+  });
+  expect(JSON.stringify(frame)).not.toContain('RAW CHILD TASK');
+  expect(JSON.stringify(frame)).not.toContain('RAW BRIEF');
+  await sub.close();
+});
+
+it('keeps a schema-maximal data-subagent snapshot frame inside the byte cap', async () => {
+  const reader = new FakeReader();
+  const delegationId = '77777777-7777-4777-8777-777777777777';
+  const childRunId = '88888888-8888-4888-8888-888888888888';
+  const data = {
+    v: 1 as const,
+    delegationId,
+    operationId,
+    childRunId,
+    parentRunId: runId,
+    // BMP characters are the worst UTF-8 case per schema character: three
+    // bytes per character. This is the largest payload the strict contract
+    // can express, not merely a convenient ASCII example.
+    title: '\u4e2d'.repeat(80),
+    effort: 'standard' as const,
+    model: '\u578b'.repeat(160),
+    status: 'incomplete' as const,
+    activity: 'Stopped at its limit' as const,
+    stepCount: Number.MAX_SAFE_INTEGER,
+    startedAt: '2026-12-14T00:00:00.000Z',
+    completedAt: '2026-12-14T00:15:00.000Z',
+    outcomeSummary: '\u6458'.repeat(500),
+  };
+  const { hub, sink, frames } = setup(reader);
+  const sub = track(
+    await hub.subscribe(
+      key,
+      undefined,
+      sink,
+      fallback(
+        snapshot({
+          parts: [
+            {
+              type: 'data-subagent',
+              id: delegationId,
+              data,
+            } as never,
+          ],
+        }),
+      ),
+    ),
+  );
+  await flushRecovery();
+
+  const frame = frameData(frames).find(
+    (candidate) =>
+      candidate.type === 'snapshot-part' &&
+      candidate.partType === 'data-subagent',
+  );
+  expect(frame).toMatchObject({ data, final: true });
+  expect(Buffer.byteLength(JSON.stringify(frame), 'utf8')).toBeLessThanOrEqual(
+    4096,
+  );
+  await sub.close();
+});
+
 it('caps an oversized citation snapshot frame by dropping only the anchor snapshot', async () => {
   const reader = new FakeReader();
   const citationId = `${messageId}:1`;

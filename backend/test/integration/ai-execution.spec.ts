@@ -91,6 +91,7 @@ import {
   StepExecutor,
 } from '../../src/modules/chat/index.js';
 import { ApprovalService } from '../../src/modules/chat/approval.service.js';
+import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
 import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
@@ -699,6 +700,247 @@ test('chat citation markers stream progressively as verified data parts and pers
       },
     ]);
   } finally {
+    await Promise.all([ai.close(), pools.close()]);
+  }
+});
+
+test('real Valkey streams retain an unverified continuation citation through terminal finish', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
+  const migrator = pools.migrator;
+  const runs = new AiRunRepository();
+  const steps = new AiStepRepository();
+  const authority: RunStreamAuthority = {
+    authorizeActive: (claim) =>
+      ai.database.withTenant(
+        { orgId: claim.orgId, userId: claim.userId },
+        (tx) => steps.streamActiveProof(tx, claim),
+      ),
+    authorizeTerminal: (claim) =>
+      ai.database.withTenant(
+        { orgId: claim.orgId, userId: claim.userId },
+        (tx) => steps.streamTerminalProof(tx, claim),
+      ),
+    authorizeCommitted: (claim, events) =>
+      ai.database.withTenant(
+        { orgId: claim.orgId, userId: claim.userId },
+        (tx) => steps.streamCommittedProof(tx, claim, events),
+      ),
+    reconcile: async (entries) =>
+      Promise.all(
+        entries.map(async ({ runId, orgId, userId }) => {
+          const result = await ai.database.withTenant({ orgId, userId }, (tx) =>
+            runs.streamRegistryState(tx, runId, userId),
+          );
+          return result.state === 'terminal'
+            ? { runId, state: 'terminal' as const, claim: result.claim }
+            : { runId, state: result.state };
+        }),
+      ),
+  };
+  const streams = new RunStreams({
+    url: services.valkey.streamsUrl,
+    prefix: services.queuePrefix,
+    authority,
+  });
+  const redis = new Redis(services.valkey.streamsUrl);
+  try {
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const sourceText =
+      'Pemasok wajib membela dan mengganti rugi Pelanggan sesuai perjanjian.';
+    const fabricatedQuote =
+      'this passage was deliberately fabricated and never appears in the source document';
+    const h = await setup(ai, [], {
+      profile: CHAT_PROFILES.chat,
+      tools: CHAT_TOOLS,
+      streams,
+      contexts: [
+        {
+          id: CHAT_HISTORY_CONTEXT_ID,
+          version: 1,
+          collect: async () => [],
+        },
+        {
+          id: 'documents',
+          version: 1,
+          collect: async () => [],
+        },
+      ],
+    });
+    await migrator.query(
+      `INSERT INTO app.documents
+         (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+          uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,NULL,'personal','files',$3,$3,'citation-real-stream.pdf',1)`,
+      [h.tenant.orgId, documentId, h.tenant.userId],
+    );
+    await migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,
+          size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+       VALUES ($1,$2,$3,1,'citation-real-stream.pdf','application/pdf',1024,
+         decode(repeat('cf',32),'hex'),$4,'ready',$5,'ind','not_needed')`,
+      [
+        h.tenant.orgId,
+        versionId,
+        documentId,
+        `active/${versionId}`,
+        h.tenant.userId,
+      ],
+    );
+    await migrator.query(
+      `INSERT INTO app.document_chunks
+         (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+       VALUES ($1,$2,0,$3,'lexon_indonesian',
+         to_tsvector('app.lexon_indonesian'::regconfig,$3),$4::jsonb,7,false)`,
+      [
+        h.tenant.orgId,
+        versionId,
+        sourceText,
+        JSON.stringify({ pageStart: 7, pageEnd: 7 }),
+      ],
+    );
+    const chat = await migrator.query<{ chat_id: string }>(
+      'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+      [h.tenant.orgId, h.runId],
+    );
+    const userMessageId = randomUUID();
+    await migrator.query(
+      `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+       VALUES ($1,$2,$3,NULL,'user','Citation stream prompt','high')`,
+      [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+    );
+    await migrator.query(
+      `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+       VALUES ($1,$2,$3,$4,'assistant',$1)`,
+      [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+    );
+    const executor = new StepExecutor({
+      database: ai.database,
+      runs: h.runs,
+      steps: h.steps,
+      operations: h.operations,
+      facts: new RunActorFactsRepository(),
+      authorization: h.authorization,
+      coordinator: h.coordinator,
+      attempts: h.attemptService,
+      registry: h.registry,
+      gateway: createScriptedModelGateway([
+        {
+          events: [
+            {
+              type: 'tool-proposal',
+              toolCallId: 'real-stream-search',
+              toolName: 'search_documents',
+              input: { query: 'pembelaan mengganti rugi' },
+            },
+            { type: 'usage', usage },
+            {
+              type: 'outcome',
+              outcome: {
+                finishReason: 'tool_calls',
+                attemptOutcome: 'succeeded',
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+        {
+          // The compose browser worker emits continuation text one character
+          // at a time. Keep that shape here: citation marker parsing across
+          // fragmented text deltas is the boundary this regression exercises.
+          events: [
+            ...[
+              ...`The retrieved document passage supports the answer〔cite c="${versionId}:0" q="${fabricatedQuote}"〕.`,
+            ].map((text) => ({ type: 'text' as const, text })),
+            { type: 'usage', usage },
+            success,
+          ],
+        },
+      ]),
+      streams,
+    });
+
+    await executor.execute(job(h.runId, h.tenant, 1, 1, 'run.start.v1'), {
+      signal: new AbortController().signal,
+    });
+    await executor.execute(job(h.runId, h.tenant, 2, 2, 'run.advance.v1'), {
+      signal: new AbortController().signal,
+    });
+    await executor.execute(job(h.runId, h.tenant, 3, 3, 'run.advance.v1'), {
+      signal: new AbortController().signal,
+    });
+
+    const operations = await ai.database.withTenant(h.tenant, (tx) =>
+      h.operations.forRun(tx, { runId: h.runId, throughSequence: 2 }),
+    );
+    const searchResult = operations.find(
+      (operation) => operation.toolName === 'search_documents',
+    )?.result as
+      | {
+          status?: string;
+          matches?: {
+            documentId?: string;
+            chunkRef?: { documentVersionId?: string; chunkIndex?: number };
+          }[];
+        }
+      | null
+      | undefined;
+    expect(searchResult?.status).toBe('ok');
+    expect(searchResult?.matches).toEqual([
+      expect.objectContaining({
+        documentId,
+        chunkRef: { documentVersionId: versionId, chunkIndex: 0 },
+      }),
+    ]);
+
+    const rows = await redis.xrange(
+      `${services.queuePrefix}:{run-streams}:${h.runId}:events`,
+      '-',
+      '+',
+    );
+    const events = rows.map(
+      ([, fields]) => JSON.parse(fields[1]!) as RunStreamEvent,
+    );
+    const citationIndex = events.findIndex(
+      (event) => event.type === 'data-citation',
+    );
+    const finishIndex = events.findIndex((event) => event.type === 'finish');
+    expect(citationIndex).toBeGreaterThanOrEqual(0);
+    expect(finishIndex).toBeGreaterThan(citationIndex);
+    expect(events[citationIndex]).toMatchObject({
+      type: 'data-citation',
+      id: `${h.runId}:1`,
+      data: {
+        status: 'unverified',
+        tier: null,
+        document: {
+          documentId,
+          projectId: null,
+          title: 'citation-real-stream.pdf',
+        },
+      },
+    });
+    const citations = await migrator.query(
+      `SELECT status,tier,document_id,document_title
+       FROM app.message_citations WHERE org_id=$1 AND message_id=$2`,
+      [h.tenant.orgId, h.runId],
+    );
+    expect(citations.rows).toEqual([
+      {
+        status: 'unverified',
+        tier: null,
+        document_id: documentId,
+        document_title: 'citation-real-stream.pdf',
+      },
+    ]);
+  } finally {
+    redis.disconnect();
+    await streams.close();
     await Promise.all([ai.close(), pools.close()]);
   }
 });

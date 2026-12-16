@@ -114,6 +114,55 @@ const idle = {
   ),
 } as ChatDetail;
 
+it('keeps polling while a terminal answer has an unresolved delegate-subagent operation', async () => {
+  // Parent cancellation can terminalize while a claimed child is still
+  // cancelling. The canonical tree then attests no active parent run, but the
+  // still-pending delegate operation is durable evidence that child terminal
+  // reconciliation is incomplete; disarming the poll here strands the UI before
+  // the canonical stopped row exists.
+  const unresolved = {
+    ...idle,
+    messages: idle.messages.map((message) =>
+      message.role === 'assistant'
+        ? {
+            ...message,
+            status: 'cancelled',
+            operations: [
+              {
+                operationId: '55555555-5555-4555-8555-555555555555',
+                kind: 'approval',
+                status: 'pending',
+                approvalRequired: false,
+                snapshotHash:
+                  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                expiresAt: null,
+                decidedAt: null,
+                toolName: 'delegate_subagent',
+              },
+            ],
+          }
+        : message,
+    ),
+  } as ChatDetail;
+  const onTreeRefresh = vi.fn(async () => ({
+    notModified: true as const,
+    etag: 'W/"v1.unresolved"',
+  }));
+  const view = await render(
+    <ChatRuntime
+      actorScope="tenant-1:user-1"
+      chatId={chatId}
+      tree={unresolved}
+      onTreeRefresh={onTreeRefresh}
+    >
+      <ThreadPrimitive.Root />
+    </ChatRuntime>,
+  );
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(onTreeRefresh).toHaveBeenCalledTimes(1);
+  await view.unmount();
+});
+
 let sendNow: (() => void) | undefined;
 function SendControl() {
   const aui = useAui();

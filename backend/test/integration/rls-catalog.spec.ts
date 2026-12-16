@@ -214,6 +214,25 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
         workflow_scope: "'organization'",
         source: "'attached'",
       },
+      // F12: effort/status are enum-like CHECKs; the generic text dummy is
+      // invalid. The composite parent operation references are seeded from
+      // the existing AI fixture chain by the generic inspector.
+      ai_delegations: {
+        effort: "'standard'",
+        status: "'queued'",
+        parent_run_id:
+          '(SELECT run_id FROM app.ai_operations ORDER BY created_at,id LIMIT 1)',
+        root_run_id:
+          '(SELECT run_id FROM app.ai_operations ORDER BY created_at,id LIMIT 1)',
+        parent_operation_id:
+          '(SELECT id FROM app.ai_operations ORDER BY created_at,id LIMIT 1)',
+        child_run_id: 'NULL',
+      },
+      message_subagent_activity: {
+        effort: "'standard'",
+        status: "'queued'",
+        child_run_id: 'NULL',
+      },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

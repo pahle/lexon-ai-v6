@@ -14,6 +14,7 @@ it('keeps production engine registries limited to approved product profiles', ()
   expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles.map(({ id }) => id)).toEqual([
     'chat',
     'project-chat',
+    'subagent',
     'chat-title',
   ]);
   expect(PRODUCTION_ENGINE_REGISTRATIONS.contexts).toEqual([]);
@@ -33,6 +34,7 @@ it('keeps production engine registries limited to approved product profiles', ()
     // not registration, gates model-surface visibility (spec S5).
     'web_search',
     'read_webpage',
+    'delegate_subagent',
     // F21: skills tools register identically — effective-capability gating
     // in the run snapshot decides whether the model surface exposes them.
     'load_skill',

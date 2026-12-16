@@ -56,6 +56,8 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-workflows'),
       // F11 web research captures (T10); fixture-driven, order-free.
       e2e('brand-visual-webresearch'),
+      // F12 subagent captures; fixture-driven, order-free.
+      e2e('brand-visual-subagents'),
       // F18 lifecycle settings captures; pending-capture cost.
       e2e('brand-visual-f18-lifecycle'),
       e2e('organizations'),
@@ -144,6 +146,8 @@ export const E2E_SHARD_PLAN = [
       e2e('chat-copy'),
       e2e('chat-history'),
       e2e('chat-long-stress'),
+      // F12 subagent browser flows; provisioned users, order-free.
+      e2e('subagents'),
       e2e('mobile-sheet'),
       e2e('runtime-health'),
       e2e('api'),

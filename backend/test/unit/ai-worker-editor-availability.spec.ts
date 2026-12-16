@@ -9,10 +9,7 @@ import {
   type TenantDatabase,
 } from '../../src/infrastructure/db/index.js';
 import type { ModelGateway } from '../../src/infrastructure/ai/index.js';
-import type {
-  CancelSignals,
-  RunStreams,
-} from '../../src/infrastructure/queue/index.js';
+import type { CancelSignals } from '../../src/infrastructure/queue/index.js';
 import type { RunAuthorizationService } from '../../src/modules/identity-access/index.js';
 import {
   RunRegistry,
@@ -43,9 +40,20 @@ test('the production ai-worker step executor preserves editor.write for edit_doc
     new RunRegistry(),
     {} as RunAuthorizationService,
     {} as ModelGateway,
-    {} as RunStreams,
+    {
+      publicationDeadlineMs: 250,
+      publish: async () => undefined,
+      publishWithCursor: async () => undefined,
+      finish: async () => undefined,
+      publishCommitted: async () => 'written',
+      recover: async () => undefined,
+      removeKeys: async () => undefined,
+      close: async () => undefined,
+      removeRuns: async () => undefined,
+    } as never,
     {} as CancelSignals,
     {} as ChatTitleService,
+    { startWithin: async () => ({ runId: randomUUID() }) } as never,
   ) as StepExecutor;
   const availability = (
     executor as unknown as {

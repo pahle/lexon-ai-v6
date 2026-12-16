@@ -11,6 +11,7 @@ import {
   AiOperationRepository,
   AiRunRepository,
   AiStepRepository,
+  ChatMessageRepository,
   ChatRepository,
   hashOperationArgs,
   OutboxRepository,
@@ -34,17 +35,32 @@ import {
   RunRegistry,
   StepCoordinator,
   StepExecutor,
+  RunContinuationService,
+  cancelRunWithin,
   type RunProfile,
   type ToolDefinition,
+  type DurableBatchStartInput,
 } from '../../src/modules/chat/index.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
+import { CancelService } from '../../src/modules/chat/cancel.service.js';
 import { createWebResearchTools } from '../../src/modules/webresearch/index.js';
 import { WebSearchActivityDataSchema } from '@lexon/contracts';
 import { ApprovalService } from '../../src/modules/chat/approval.service.js';
 import { OperationExpirySweep } from '../../src/modules/chat/expiry-sweep.js';
 import { stepJobId } from '../../src/modules/chat/step-job-id.js';
+import {
+  configureDelegateSubagentTool,
+  createDelegateSubagentTool,
+  createDelegateSubagentTerminalHook,
+  projectSubagentRunStreams,
+  type SubagentRunStarter,
+} from '../../src/modules/subagents/index.js';
+import { CHAT_PROFILES } from '../../src/modules/chat/chat-profiles.js';
 import { JobExecutor } from '../../src/modules/platform/job-executor.js';
-import { AttemptService } from '../../src/modules/usage/index.js';
+import {
+  AttemptService,
+  OrgQuotaExceededError,
+} from '../../src/modules/usage/index.js';
 
 const model = 'openai/gpt-6-luna';
 const usage = { inputTokens: 20, outputTokens: 3 };
@@ -140,6 +156,7 @@ const questionInput = {
 
 function toolScript(
   calls: readonly { toolName: string; input: unknown; callId?: string }[],
+  eventUsage: typeof usage = usage,
 ): Parameters<typeof createScriptedModelGateway>[0][number] {
   return {
     events: [
@@ -152,14 +169,14 @@ function toolScript(
             input: call.input as never,
           }) satisfies Extract<ModelEvent, { type: 'tool-proposal' }>,
       ),
-      { type: 'usage' as const, usage },
+      { type: 'usage' as const, usage: eventUsage },
       {
         type: 'outcome' as const,
         outcome: {
           finishReason: 'tool_calls' as const,
           attemptOutcome: 'succeeded' as const,
           retryable: false,
-          usage,
+          usage: eventUsage,
         },
       },
     ],
@@ -241,6 +258,7 @@ async function setup(
   scripts: Parameters<typeof createScriptedModelGateway>[0],
   options: {
     profile?: RunProfile;
+    profiles?: readonly RunProfile[];
     tools?: readonly ToolDefinition[];
     gateway?: ModelGateway;
     resourceIds?: readonly string[];
@@ -252,7 +270,7 @@ async function setup(
   const authorization = new RunAuthorizationService();
   const registry = new RunRegistry();
   registry.register({
-    profiles: [options.profile ?? f5Profile],
+    profiles: options.profiles ?? [options.profile ?? f5Profile],
     contexts: [],
     tools: options.tools ?? [],
   });
@@ -318,7 +336,8 @@ async function setup(
     // web started/completion frames are assertable without the full hub.
     ...(options.streamCapture
       ? {
-          streams: {
+          streams: projectSubagentRunStreams(ai.database, {
+            publish: async () => 'written' as const,
             publishWithCursor: async (
               _claim: unknown,
               event: import('@lexon/contracts').RunStreamEvent,
@@ -326,10 +345,19 @@ async function setup(
               options.streamCapture!.push(event);
               return { status: 'written' as const, generation: 1 };
             },
-            publishCommitted: async () => 'written' as const,
+            publishCommitted: async (
+              _claim: unknown,
+              events: readonly import('@lexon/contracts').RunStreamEvent[],
+            ) => {
+              options.streamCapture!.push(...events);
+              return 'written' as const;
+            },
             recover: async () => 'written' as const,
             finish: async () => 'written' as const,
-          } as never,
+            removeKeys: async () => undefined,
+            close: async () => undefined,
+            removeRuns: async () => undefined,
+          } as never),
         }
       : {}),
   });
@@ -386,6 +414,7 @@ async function setup(
     executor,
     authorization,
     registry,
+    runService,
   };
 }
 
@@ -507,6 +536,94 @@ async function advance(
     abort(),
   );
 }
+
+test('durable batch read operations start as one batch and wait without scheduling a successor', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const batchCalls: Array<{
+      runId: string;
+      operationIds: string[];
+      actorUserId: string;
+      tenantOrgId: string;
+      capabilities: readonly string[];
+    }> = [];
+    const durableTool = {
+      id: 'fixture-durable-batch',
+      version: 1,
+      kind: 'read',
+      inputSchema: z.strictObject({ task: z.string() }),
+      pauseKind: null,
+      timeoutMs: 5000,
+      maxResultBytes: 16384,
+      capabilities: ['chat.deadline'],
+      execute: async () => {
+        throw new Error('durable batch tools never execute synchronously');
+      },
+      durableBatch: {
+        maxConcurrent: 4,
+        startBatch: async (input: DurableBatchStartInput) => {
+          const { ctx } = requireSession(input.tenant);
+          batchCalls.push({
+            runId: input.runId,
+            operationIds: input.operations.map((operation) => operation.id),
+            actorUserId: input.actor.userId,
+            tenantOrgId: ctx.orgId,
+            capabilities: input.capabilities,
+          });
+          return 'waiting' as const;
+        },
+      },
+    } as ToolDefinition;
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-durable-batch', input: { task: 'first' } },
+          { toolName: 'fixture-durable-batch', input: { task: 'second' } },
+        ]),
+      ],
+      { tools: [durableTool], profile: f5Profile },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const proposed = await operationsFor(ai, h);
+    expect(proposed).toHaveLength(2);
+    expect(proposed.map((operation) => operation.status)).toEqual([
+      'pending',
+      'pending',
+    ]);
+
+    await advance(ai, h, 2);
+
+    expect(batchCalls).toEqual([
+      {
+        runId: h.runId,
+        operationIds: proposed.map((operation) => operation.id),
+        actorUserId: h.tenant.userId,
+        tenantOrgId: h.tenant.orgId,
+        capabilities: f5Profile.capabilities,
+      },
+    ]);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).toBeNull();
+    // The provider returned waiting without completing the operation rows, so
+    // they remain durable pending receipts for the external completion lane.
+    expect(
+      (await operationsFor(ai, h)).map((operation) => operation.status),
+    ).toEqual(['pending', 'pending']);
+  } finally {
+    await ai.close();
+  }
+});
 
 test('an ask_user proposal pauses the run on a question op with expiry in the same commit', async ({
   services,
@@ -762,6 +879,2077 @@ test('a write tool without validateProposal keeps the schema-only proposal behav
         args: originalArgs,
       }),
     );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('admitting delegate_subagent starts one depth-one child atomically and leaves the parent waiting', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const costedDoneScript = {
+      events: [
+        { type: 'text' as const, text: 'Done' },
+        { type: 'usage' as const, usage, costUsd: '0.0125' as const },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+            costUsd: '0.0125' as const,
+          },
+        },
+      ],
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Compare termination clauses',
+              task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        costedDoneScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+        streamCapture: streamEvents,
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        database: ai.database,
+        streams: {
+          publishCommitted: async (
+            _claim: unknown,
+            events: readonly import('@lexon/contracts').RunStreamEvent[],
+          ) => {
+            streamEvents.push(...events);
+            return 'written' as const;
+          },
+        } as never,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Subagent fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const delegation = await client.query<{
+        delegation_id: string;
+        parent_operation_id: string;
+        status: string;
+        child_run_id: string | null;
+        effort: string;
+        budget_snapshot: Record<string, unknown>;
+      }>(
+        `SELECT delegation_id,parent_operation_id,status,child_run_id,effort,budget_snapshot
+         FROM app.ai_delegations WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      expect(delegation.rows).toHaveLength(1);
+      const childRunId = delegation.rows[0]!.child_run_id;
+      expect(childRunId).not.toBeNull();
+      const child = await h.runs.find(tx, childRunId!);
+      const steps = await client.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM app.ai_steps WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, childRunId],
+      );
+      const jobs = await client.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM ops.outbox
+         WHERE org_id=$1 AND type='run.start.v1' AND payload->>'runId'=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      return {
+        row: delegation.rows[0]!,
+        child,
+        steps: Number(steps.rows[0]?.count),
+        jobs: Number(jobs.rows[0]?.count),
+      };
+    });
+    expect(proof.row).toMatchObject({ status: 'running', effort: 'quick' });
+    expect(proof.row.budget_snapshot).toMatchObject({
+      maxIterations: 10,
+      tokenBudget: 150_000,
+      wallClockMs: 180_000,
+      webSearchBudget: 4,
+      webReadBudget: 6,
+      reasoningEffort: 'low',
+    });
+    expect(proof.child).toMatchObject({
+      parentRunId: h.runId,
+      rootRunId: h.runId,
+      depth: 1,
+      profileId: 'subagent',
+      modelId: model,
+    });
+    const resolved = proof.child!.resolvedConfig as {
+      resourceIds: string[];
+      tokenBudget: number;
+      maxOutputTokens: number;
+      maxIterations?: number;
+      webResearchBudget?: { searches: number; reads: number };
+      profileSnapshot?: { capabilities?: string[] };
+    };
+    expect(resolved.resourceIds).toEqual([]);
+    expect(resolved.tokenBudget).toBe(150_000);
+    expect(resolved.maxOutputTokens).toBe(4_096);
+    expect(resolved.maxIterations).toBe(10);
+    expect(resolved.webResearchBudget).toEqual({ searches: 4, reads: 6 });
+    expect(new Set(resolved.profileSnapshot?.capabilities)).toEqual(
+      new Set(['chat.deadline', 'documents.retrieve']),
+    );
+    expect(proof.steps).toBe(1);
+    expect(proof.jobs).toBe(1);
+    expect(await operationsFor(ai, h)).toMatchObject([
+      { toolName: 'delegate_subagent', status: 'pending' },
+    ]);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+
+    await h.executor.execute(
+      job(proof.child!.id, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    expect(
+      await ai.withTenant(0, (tx) => h.runs.find(tx, proof.child!.id)),
+    ).toMatchObject({ status: 'completed' });
+    const finished = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const delegation = await client.query<{
+        status: string;
+        step_count: number;
+        duration_ms: number | null;
+      }>(
+        `SELECT status,step_count,duration_ms FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      return delegation.rows[0];
+    });
+    expect(finished).toMatchObject({ status: 'completed', step_count: 1 });
+    expect(finished?.duration_ms).toEqual(expect.any(Number));
+    const completedOperations = await operationsFor(ai, h);
+    expect(completedOperations).toHaveLength(1);
+    expect(completedOperations[0]).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'completed',
+        title: 'Compare termination clauses',
+        effort: 'quick',
+      },
+    });
+    const result = completedOperations[0]!.result as {
+      brief: string;
+      status: string;
+    };
+    expect(result.brief).toMatch(/^BEGIN SUBAGENT BRIEF [0-9a-f-]{36}\n/);
+    expect(result.brief).toContain('Done');
+    expect(result.brief).toMatch(/\nEND SUBAGENT BRIEF [0-9a-f-]{36}$/);
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).not.toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).not.toBeNull();
+    const continuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(continuation).toMatchObject({ type: 'run.advance.v1' });
+    const continuationPayload = continuation!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        h.runId,
+        h.tenant,
+        continuationPayload.sequence,
+        continuationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    const continuedRun = await runFor(ai, h);
+    expect(continuedRun).toMatchObject({
+      status: 'completed',
+      finalOutput: 'Done',
+    });
+
+    const auditRows = await pools.migrator.query<{
+      type: string;
+      outcome: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `SELECT type,outcome,metadata FROM ops.audit_events
+       WHERE type IN ('subagent.delegation_started.v1','subagent.delegation_finished.v1')
+         AND metadata->>'parentRunId'=$1
+       ORDER BY type`,
+      [h.runId],
+    );
+    expect(auditRows.rows).toHaveLength(2);
+    const started = auditRows.rows.find(
+      (row) => row.type === 'subagent.delegation_started.v1',
+    );
+    const auditFinished = auditRows.rows.find(
+      (row) => row.type === 'subagent.delegation_finished.v1',
+    );
+    expect(started).toMatchObject({
+      outcome: 'success',
+      metadata: {
+        parentRunId: h.runId,
+        childRunId: proof.child!.id,
+        delegationId: proof.row.delegation_id,
+        effort: 'quick',
+        depth: 1,
+        model,
+        scoped: false,
+        documentCount: 0,
+      },
+    });
+    expect(auditFinished).toMatchObject({
+      outcome: 'success',
+      metadata: {
+        parentRunId: h.runId,
+        childRunId: proof.child!.id,
+        delegationId: proof.row.delegation_id,
+        outcome: 'completed',
+        stepCount: 1,
+      },
+    });
+    expect(auditFinished?.metadata.durationMs).toEqual(expect.any(Number));
+    const serializedAudit = JSON.stringify(auditRows.rows);
+    expect(serializedAudit).not.toContain('Compare termination clauses');
+    expect(serializedAudit).not.toContain('Compare the termination clauses');
+    expect(serializedAudit).not.toContain('Done');
+
+    const forbiddenMetadata = {
+      parentRunId: h.runId,
+      childRunId: proof.child!.id,
+      delegationId: proof.row.delegation_id,
+      effort: 'quick',
+      depth: 1,
+      model,
+      scoped: false,
+      documentCount: 0,
+      title: 'AUDIT_TITLE_SENTINEL',
+    };
+    await expect(
+      pools.app.query(
+        `INSERT INTO ops.audit_events(
+           event_id,version,type,occurred_at,outcome,org_id,actor_user_id,metadata
+         ) VALUES($1,1,'subagent.delegation_started.v1',now(),'success',$2,$3,$4::jsonb)`,
+        [
+          randomUUID(),
+          h.tenant.orgId,
+          h.tenant.userId,
+          JSON.stringify(forbiddenMetadata),
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const usageRows = await pools.migrator.query<{
+      run_id: string;
+      profile_id: string;
+      rows: string;
+      input_tokens: string;
+      output_tokens: string;
+      unsettled: string;
+    }>(
+      `SELECT run_id,profile_id,count(*)::text AS rows,
+              sum(reported_input_tokens)::text AS input_tokens,
+              sum(reported_output_tokens)::text AS output_tokens,
+              count(*) FILTER (WHERE outcome<>'succeeded')::text AS unsettled
+       FROM app.usage_events
+       WHERE org_id=$1 AND run_id=ANY($2::uuid[])
+       GROUP BY run_id,profile_id
+       ORDER BY run_id`,
+      [h.tenant.orgId, [h.runId, proof.child!.id]],
+    );
+    expect(usageRows.rows).toHaveLength(2);
+    expect(usageRows.rows).toEqual(
+      expect.arrayContaining([
+        {
+          run_id: proof.child!.id,
+          profile_id: 'subagent',
+          rows: '1',
+          input_tokens: '20',
+          output_tokens: '3',
+          unsettled: '0',
+        },
+        {
+          run_id: h.runId,
+          profile_id: parentProfile.id,
+          rows: '2',
+          input_tokens: '40',
+          output_tokens: '6',
+          unsettled: '0',
+        },
+      ]),
+    );
+
+    const usageReconciliation = await pools.migrator.query<{
+      attempts: string;
+      usage_rows: string;
+      attributed_rows: string;
+      token_rows: string;
+      cost_rows: string;
+    }>(
+      `SELECT count(*)::text AS attempts,
+              count(ue.attempt_id)::text AS usage_rows,
+              count(*) FILTER (
+                WHERE child.parent_run_id=$3 AND child.root_run_id=$3
+              )::text AS attributed_rows,
+              count(*) FILTER (
+                WHERE ue.reported_input_tokens IS NOT NULL
+                  AND ue.reported_output_tokens IS NOT NULL
+              )::text AS token_rows,
+              count(*) FILTER (WHERE ue.cost_usd IS NOT NULL)::text AS cost_rows
+       FROM app.ai_attempts attempt
+       JOIN app.ai_runs child
+         ON child.org_id=attempt.org_id AND child.id=attempt.run_id
+       LEFT JOIN app.usage_events ue
+         ON ue.org_id=attempt.org_id AND ue.attempt_id=attempt.id
+       WHERE attempt.org_id=$1 AND attempt.run_id=$2`,
+      [h.tenant.orgId, proof.child!.id, h.runId],
+    );
+    expect(usageReconciliation.rows).toEqual([
+      {
+        attempts: '1',
+        usage_rows: '1',
+        attributed_rows: '1',
+        token_rows: '1',
+        cost_rows: '1',
+      },
+    ]);
+
+    const subagentActivity = await pools.migrator.query<{
+      delegation_id: string;
+      operation_id: string;
+      child_run_id: string | null;
+      title: string;
+      effort: string;
+      model: string | null;
+      status: string;
+      step_count: number;
+      duration_ms: number | null;
+      task: string;
+      activity: { v?: number; label?: string; outcomeSummary?: string | null };
+      brief: string;
+      document_ids: unknown;
+    }>(
+      `SELECT delegation_id,operation_id,child_run_id,title,effort,model,status,
+              step_count,duration_ms,task,activity,brief,document_ids
+       FROM app.message_subagent_activity
+       WHERE org_id=$1`,
+      [h.tenant.orgId],
+    );
+    expect(subagentActivity.rows).toHaveLength(1);
+    expect(subagentActivity.rows[0]).toMatchObject({
+      delegation_id: proof.row.delegation_id,
+      operation_id: proof.row.parent_operation_id,
+      child_run_id: proof.child!.id,
+      title: 'Compare termination clauses',
+      effort: 'quick',
+      model,
+      status: 'completed',
+      step_count: 1,
+      task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+      activity: {
+        v: 1,
+        label: 'Completed',
+        outcomeSummary: null,
+        activitySummary: 'Wrote the brief',
+      },
+      brief: 'Done',
+      document_ids: null,
+    });
+    expect(subagentActivity.rows[0]?.duration_ms).toEqual(expect.any(Number));
+
+    const hydrated = await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const tree = await new ChatMessageRepository().tree(
+        tx,
+        chat.rows[0]!.chat_id,
+      );
+      return tree?.messages.find(
+        (message) => message.role === 'assistant' && message.runId === h.runId,
+      );
+    });
+    expect(
+      (hydrated as { subagentActivity?: unknown[] } | undefined)
+        ?.subagentActivity,
+    ).toEqual([
+      expect.objectContaining({
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+        activitySummary: 'Wrote the brief',
+        task: 'Compare the termination clauses in the accessible agreements and report material differences.',
+        brief: 'Done',
+        documentIds: null,
+      }),
+    ]);
+
+    const subagentFrames = streamEvents.filter(
+      (event) => event.type === 'data-subagent',
+    );
+    expect(subagentFrames.length).toBeGreaterThan(0);
+    expect(subagentFrames.at(-1)).toMatchObject({
+      runId: h.runId,
+      type: 'data-subagent',
+      data: {
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+      },
+    });
+    expect(JSON.stringify(subagentFrames)).not.toContain(
+      'Compare the termination clauses in the accessible agreements',
+    );
+    expect(JSON.stringify(subagentFrames)).not.toContain('Done');
+
+    const snapshotResult = await ai.database.withTenant(h.tenant, (tx) =>
+      h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
+    );
+    const subagentSnapshot = snapshotResult?.snapshot.parts.find(
+      (part) => part.type === 'data-subagent',
+    );
+    expect(subagentSnapshot).toMatchObject({
+      type: 'data-subagent',
+      id: proof.row.delegation_id,
+      data: {
+        v: 1,
+        delegationId: proof.row.delegation_id,
+        operationId: proof.row.parent_operation_id,
+        childRunId: proof.child!.id,
+        parentRunId: h.runId,
+        title: 'Compare termination clauses',
+        effort: 'quick',
+        model,
+        status: 'completed',
+        activity: 'Completed',
+        stepCount: 1,
+        outcomeSummary: null,
+      },
+    });
+    expect(JSON.stringify(subagentSnapshot)).not.toContain(
+      'Compare the termination clauses in the accessible agreements',
+    );
+    expect(JSON.stringify(subagentSnapshot)).not.toContain('Done');
+  } finally {
+    await pools.close();
+    await ai.close();
+  }
+});
+
+test('a quota-refused child is typed per delegation without rolling back admitted siblings', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Admitted child',
+              task: 'Research the admitted item and return a concise brief.',
+              effort: 'quick',
+            },
+          },
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Quota child',
+              task: 'Research the quota-refused item and return a concise brief.',
+              effort: 'quick',
+            },
+          },
+        ]),
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+        streamCapture: streamEvents,
+      },
+    );
+    const baseStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: async (tx, actor, input) => {
+        if (input.prompt.includes('quota-refused item'))
+          throw new OrgQuotaExceededError({
+            usageCredits: '100.00',
+            monthlyCreditLimit: '100.00',
+            ratioBasisPoints: 10_000,
+            guidance: 'Raise the monthly credit budget.',
+          });
+        return baseStarter.startWithin(tx, actor, input);
+      },
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        title: string;
+        status: string;
+        child_run_id: string | null;
+      }>(
+        `SELECT title,status,child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 ORDER BY title`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows;
+    });
+    expect(proof).toEqual([
+      {
+        title: 'Admitted child',
+        status: 'running',
+        child_run_id: expect.any(String),
+      },
+      { title: 'Quota child', status: 'refused', child_run_id: null },
+    ]);
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(2);
+    expect(operations[0]).toMatchObject({
+      status: 'pending',
+      args: { title: 'Admitted child' },
+    });
+    expect(operations[1]).toMatchObject({
+      status: 'failed',
+      args: { title: 'Quota child' },
+      result: { refused: 'subagent_quota' },
+    });
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    expect(
+      streamEvents.filter((event) => event.type === 'data-subagent'),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runId: h.runId,
+          data: expect.objectContaining({
+            title: 'Quota child',
+            status: 'refused',
+            activity: "Couldn't finish",
+          }),
+        }),
+      ]),
+    );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a provider-failed child remains failed even when committed partial output exists', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Failure child',
+              task: 'Research a failure child.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        {
+          events: [
+            { type: 'text' as const, text: 'committed partial findings' },
+            {
+              type: 'tool-proposal' as const,
+              toolCallId: 'deadline-call',
+              toolName: 'deadline_calculator',
+              input: {
+                startDate: '2026-01-01',
+                amount: 1,
+                unit: 'calendar_days',
+                countStartDay: false,
+                nonWorkingDayRule: 'none',
+              } as never,
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'tool_calls' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+        {
+          events: [
+            { type: 'text' as const, text: 'uncommitted provider text' },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'error' as const,
+                attemptOutcome: 'failed' as const,
+                retryable: false,
+                safeCode: 'AI_PROVIDER_UNAVAILABLE' as const,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        tools: [createDelegateSubagentTool(), deadlineCalculator()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const childRunId = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0]!.child_run_id;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const childNext = await ai.outboxForRunSequence(0, childRunId, 2);
+    expect(childNext).toMatchObject({ type: 'run.advance.v1' });
+    const childPayload = childNext!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        childRunId,
+        h.tenant,
+        childPayload.sequence,
+        childPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    const childGeneration = await ai.outboxForRunSequence(0, childRunId, 3);
+    expect(childGeneration).toMatchObject({ type: 'run.advance.v1' });
+    const generationPayload = childGeneration!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        childRunId,
+        h.tenant,
+        generationPayload.sequence,
+        generationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, childRunId);
+      const delegation = await client.query<{ status: string }>(
+        `SELECT status FROM app.ai_delegations
+         WHERE org_id=$1 AND child_run_id=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      const operation = await client.query<{
+        status: string;
+        result: { status?: string; brief?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegation: delegation.rows[0],
+        operation: operation.rows[0],
+      };
+    });
+    expect(proof.child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_PROVIDER_UNAVAILABLE',
+    });
+    expect(proof.child?.partialOutput).toContain('committed partial findings');
+    expect(proof.delegation).toMatchObject({ status: 'failed' });
+    expect(proof.operation).toMatchObject({
+      status: 'failed',
+      result: { status: 'failed', errorCode: 'AI_PROVIDER_UNAVAILABLE' },
+    });
+  } finally {
+    await ai.close();
+  }
+});
+
+test('cancelling a parent cascades to its active child and reconciles the delegation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript(
+          Array.from({ length: 5 }, (_, index) => ({
+            toolName: 'delegate_subagent',
+            input: {
+              title: `Cancellation child ${index + 1}`,
+              task: `Research cancellation child ${index + 1}.`,
+              effort: 'quick',
+            },
+          })),
+        ),
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+        streamCapture: streamEvents,
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    const terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+        database: ai.database,
+        streams: {
+          publishCommitted: async (
+            _claim: unknown,
+            events: readonly import('@lexon/contracts').RunStreamEvent[],
+          ) => {
+            streamEvents.push(...events);
+            return 'written' as const;
+          },
+        } as never,
+      },
+    );
+    h.coordinator.terminalHook = terminalHook;
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const before = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL
+         ORDER BY created_at,delegation_id`,
+        [h.tenant.orgId, h.runId],
+      );
+      expect(rows.rows).toHaveLength(4);
+      return rows.rows[0]!;
+    });
+    const cancellation = new CancelService(
+      ai.database,
+      h.runs,
+      h.steps,
+      new RunActorFactsRepository(),
+      h.authorization,
+    );
+    cancellation.terminalHook = terminalHook;
+
+    await actorScope(h.tenant, h.authorization, (actor) =>
+      cancellation.cancel(actor, h.runId),
+    );
+
+    expect(await runFor(ai, h)).toMatchObject({ status: 'cancelled' });
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, before.child_run_id);
+      const delegations = await client.query<{
+        status: string;
+        completed_at: Date | null;
+      }>(
+        `SELECT status,completed_at FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      const operations = await client.query<{
+        status: string;
+        result: { status?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegations: delegations.rows,
+        operations: operations.rows,
+      };
+    });
+    expect(proof.child).toMatchObject({ status: 'cancelled' });
+    expect(proof.delegations).toHaveLength(5);
+    expect(proof.delegations.map((row) => row.status).sort()).toEqual([
+      'cancelled',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+      'cancelled',
+    ]);
+    expect(proof.delegations.every((row) => row.completed_at !== null)).toBe(
+      true,
+    );
+    expect(proof.operations).toHaveLength(5);
+    expect(proof.operations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: 'failed',
+          result: expect.objectContaining({ status: 'cancelled' }),
+        }),
+      ]),
+    );
+    expect(
+      proof.operations.every(
+        (row) => row.status === 'failed' && row.result?.status === 'cancelled',
+      ),
+    ).toBe(true);
+    const cancellationFrames = streamEvents.filter(
+      (event): event is Extract<typeof event, { type: 'data-subagent' }> =>
+        event.type === 'data-subagent' && event.data.status === 'cancelled',
+    );
+    expect(cancellationFrames).toHaveLength(5);
+    expect(
+      cancellationFrames.filter((event) => event.data.childRunId === undefined),
+    ).toHaveLength(1);
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a scoped delegated child searches only its validated document set end to end', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  const pools = createPlatformPools(services);
+  try {
+    const tenant = ai.tenants[0]!;
+    const seedDocument = async (displayName: string, text: string) => {
+      const documentId = randomUUID();
+      const versionId = randomUUID();
+      {
+        const client = pools.migrator;
+        await client.query(
+          `INSERT INTO app.documents
+             (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+              uploaded_by_user_id,display_name,version_count)
+           VALUES ($1,$2,NULL,'personal','files',$3,$3,$4,1)`,
+          [tenant.orgId, documentId, tenant.userId, displayName],
+        );
+        await client.query(
+          `INSERT INTO app.document_versions
+             (org_id,id,document_id,version_number,original_file_name,media_type,
+              size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state)
+           VALUES ($1,$2,$3,1,$4,'application/pdf',1024,
+             decode(repeat('cd',32),'hex'),$5,'ready',$6,'ind','not_needed')`,
+          [
+            tenant.orgId,
+            versionId,
+            documentId,
+            displayName,
+            `active/${versionId}`,
+            tenant.userId,
+          ],
+        );
+        await client.query(
+          `INSERT INTO app.document_chunks
+             (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+           VALUES ($1,$2,0,$3,'lexon_indonesian',
+             to_tsvector('app.lexon_indonesian'::regconfig,$3),'{}'::jsonb,1,false)`,
+          [tenant.orgId, versionId, text],
+        );
+        for (const [chunkIndex, neighborText] of [
+          [1, 'neutral adjacent passage'],
+          [2, 'second neutral adjacent passage'],
+        ] as const) {
+          await client.query(
+            `INSERT INTO app.document_chunks
+               (org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor,page_no,ocr_low_confidence)
+             VALUES ($1,$2,$3,$4,'lexon_indonesian',
+               to_tsvector('app.lexon_indonesian'::regconfig,$4),'{}'::jsonb,1,false)`,
+            [tenant.orgId, versionId, chunkIndex, neighborText],
+          );
+        }
+      }
+      return { documentId, versionId };
+    };
+    const scoped = await seedDocument(
+      'scoped.pdf',
+      'zqxsharedterm scoped clause alpha',
+    );
+    await seedDocument('outside.pdf', 'zqxsharedterm outside clause omega');
+
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const searchDocuments = productionTools.find(
+      (tool) => tool.id === 'search_documents',
+    )!;
+    const readChunk = productionTools.find((tool) => tool.id === 'read_chunk')!;
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Scoped document research',
+              task: 'Search the scoped document set and report what is present.',
+              effort: 'quick',
+              documentIds: [scoped.documentId],
+            },
+          },
+        ]),
+        toolScript([
+          {
+            toolName: 'search_documents',
+            input: { query: 'zqxsharedterm' },
+          },
+        ]),
+        toolScript([
+          {
+            toolName: 'read_chunk',
+            input: {
+              chunkRef: {
+                documentVersionId: scoped.versionId,
+                chunkIndex: 1,
+              },
+              includeNeighbors: true,
+            },
+          },
+        ]),
+        doneScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool(), searchDocuments, readChunk],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+        streamCapture: streamEvents,
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Scoped subagent fixture prompt','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const delegation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0];
+    });
+    expect(delegation?.child_run_id).toEqual(expect.any(String));
+    const childRunId = delegation!.child_run_id;
+    const activeSnapshot = async () => {
+      const snapshot = await ai.database.withTenant(h.tenant, (tx) =>
+        h.runs.authorizedChatSnapshot(tx, h.runId, h.tenant.userId),
+      );
+      const part = snapshot?.snapshot.parts.find(
+        (candidate) => candidate.type === 'data-subagent',
+      );
+      if (part?.type !== 'data-subagent')
+        throw new Error('Authorized active subagent snapshot part missing');
+      return part.data;
+    };
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Searching documents…',
+      stepCount: 1,
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 2, 2, 'run.advance.v1'),
+      abort(),
+    );
+
+    const searchOperation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        status: string;
+        result: {
+          status?: string;
+          matches?: { documentId: string }[];
+          coverage?: { total?: number };
+        } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='search_documents'`,
+        [h.tenant.orgId, childRunId],
+      );
+      return rows.rows[0];
+    });
+    expect(searchOperation).toMatchObject({ status: 'succeeded' });
+    expect(searchOperation?.result?.status).toBe('ok');
+    expect(searchOperation?.result?.matches).toHaveLength(1);
+    expect(searchOperation?.result?.matches?.[0]?.documentId).toBe(
+      scoped.documentId,
+    );
+    expect(searchOperation?.result?.coverage?.total).toBe(1);
+    const progress = streamEvents.filter(
+      (event) =>
+        event.type === 'data-subagent' &&
+        event.runId === h.runId &&
+        event.data.status === 'running',
+    );
+    expect(progress).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            activity: 'Searching documents…',
+            operationId: searchOperation ? expect.any(String) : '',
+          }),
+        }),
+      ]),
+    );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Searching documents…',
+      stepCount: 2,
+    });
+
+    await h.executor.execute(
+      job(childRunId, h.tenant, 3, 3, 'run.advance.v1'),
+      abort(),
+    );
+    const readingProgress = streamEvents.filter(
+      (event) =>
+        event.type === 'data-subagent' &&
+        event.runId === h.runId &&
+        event.data.status === 'running',
+    );
+    expect(readingProgress).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            activity: 'Reading documents…',
+            stepCount: 3,
+          }),
+        }),
+      ]),
+    );
+    expect(await activeSnapshot()).toMatchObject({
+      status: 'running',
+      activity: 'Reading documents…',
+      stepCount: 3,
+    });
+    expect(JSON.stringify(progress)).not.toContain('zqxsharedterm');
+    expect(JSON.stringify(progress)).not.toContain('scoped clause alpha');
+    expect(JSON.stringify(readingProgress)).not.toContain('zqxsharedterm');
+    expect(JSON.stringify(readingProgress)).not.toContain(
+      'scoped clause alpha',
+    );
+
+    for (const sequence of [4, 5, 6]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      if (!next) break;
+      const payload = next.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(
+      await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId)),
+    ).toMatchObject({
+      status: 'completed',
+    });
+    const readOperation = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{
+        status: string;
+        result: { status?: string; neighbors?: { after?: unknown } } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='read_chunk'`,
+        [h.tenant.orgId, childRunId],
+      );
+      return rows.rows[0];
+    });
+    expect(readOperation).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'ok',
+        neighbors: { before: expect.anything(), after: expect.anything() },
+      },
+    });
+
+    const parentContinuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(parentContinuation).toMatchObject({ type: 'run.advance.v1' });
+    const continuationPayload = parentContinuation!.payload as {
+      sequence: number;
+      expectedVersion: number;
+    };
+    await h.executor.execute(
+      job(
+        h.runId,
+        h.tenant,
+        continuationPayload.sequence,
+        continuationPayload.expectedVersion,
+        'run.advance.v1',
+      ),
+      abort(),
+    );
+    expect(await runFor(ai, h)).toMatchObject({ status: 'completed' });
+    const terminalActivity = await pools.migrator.query<{
+      activity: { activitySummary?: string | null };
+    }>(`SELECT activity FROM app.message_subagent_activity WHERE org_id=$1`, [
+      h.tenant.orgId,
+    ]);
+    expect(terminalActivity.rows).toHaveLength(1);
+    expect(terminalActivity.rows[0]?.activity.activitySummary).toBe(
+      'Searched documents, read 3 chunks, wrote the brief',
+    );
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a budget-limited subagent gets exactly one final tool-less partial brief generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+    } satisfies RunProfile;
+    const partialScript = {
+      events: [
+        {
+          type: 'text' as const,
+          text: '## Findings\nPartial finding.\n\n## Gaps\nThe remaining comparison was not finished.\n\nStatus: incomplete',
+        },
+        { type: 'usage' as const, usage },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+          },
+        },
+      ],
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }]),
+        toolScript([
+          {
+            toolName: 'fixture-read',
+            input: { query: 'y' },
+            callId: 'second-read',
+          },
+        ]),
+        partialScript,
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 2,
+          deadlineAt: new Date(Date.now() + 180_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3, 4, 5, 6]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      if (!next) break;
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(captured).toHaveLength(3);
+    expect(captured[0]!.schemas).toBeDefined();
+    expect(captured[1]!.schemas).toBeDefined();
+    expect(captured[2]!.schemas).toBeUndefined();
+    expect(JSON.stringify(captured[2]!.messages)).toContain(
+      'marked incomplete',
+    );
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_ITERATION_LIMIT',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a token-limited subagent spends only its reserved margin on the final partial generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentReasoning = CHAT_PROFILES.subagent.reasoning!;
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+      reasoning: {
+        ...subagentReasoning,
+        runBudgets: { ...subagentReasoning.runBudgets, low: 12_000 },
+      },
+    } satisfies RunProfile;
+    const h = await setup(
+      ai,
+      [
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }], {
+          inputTokens: 1_000,
+          outputTokens: 3_000,
+        }),
+        {
+          events: [
+            {
+              type: 'text' as const,
+              text: '## Findings\nPartial token finding.\n\n## Gaps\nThe remaining synthesis was not finished.\n\nStatus: incomplete',
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'stop' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 10,
+          deadlineAt: new Date(Date.now() + 180_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next!.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+    expect(captured).toHaveLength(2);
+    expect(captured[0]!.schemas).toBeDefined();
+    expect(captured[1]!.schemas).toBeUndefined();
+    expect(captured[1]!.maxOutputTokens).toBeLessThanOrEqual(1024);
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_BUDGET_EXCEEDED',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a wall-clock-limited subagent starts its only generation without tools', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const captured: ModelInput[] = [];
+    const subagentProfile = {
+      ...CHAT_PROFILES.subagent,
+      contextBudgets: {},
+    } satisfies RunProfile;
+    const h = await setup(
+      ai,
+      [
+        {
+          events: [
+            {
+              type: 'text' as const,
+              text: '## Findings\nPartial deadline finding.\n\n## Gaps\nThe deadline stopped the remaining work.\n\nStatus: incomplete',
+            },
+            { type: 'usage' as const, usage },
+            {
+              type: 'outcome' as const,
+              outcome: {
+                finishReason: 'stop' as const,
+                attemptOutcome: 'succeeded' as const,
+                retryable: false,
+                usage,
+              },
+            },
+          ],
+        },
+      ],
+      {
+        profiles: [f5Profile, subagentProfile],
+        tools: [readTool],
+        captured,
+      },
+    );
+    const childRunId = await ai.database.withTenant(h.tenant, async (tx) => {
+      const created = (await actorScope(h.tenant, h.authorization, (actor) =>
+        h.runService.startWithin(tx, actor, {
+          profileId: 'subagent',
+          prompt: 'Research the scoped issue and return a structured brief.',
+          effort: 'low',
+          hierarchy: { parentRunId: h.runId, rootRunId: h.runId, depth: 1 },
+          capabilityLimit: ['chat.deadline'],
+          maxIterations: 10,
+          deadlineAt: new Date(Date.now() - 1_000).toISOString(),
+        }),
+      )) as { runId: string };
+      return created.runId;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    expect(captured).toHaveLength(1);
+    expect(captured[0]!.schemas).toBeUndefined();
+    const child = await ai.withTenant(0, (tx) => h.runs.find(tx, childRunId));
+    expect(child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_BUDGET_EXCEEDED',
+    });
+    expect(child?.partialOutput).toContain('Status: incomplete');
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a budget-limited delegated child returns a typed incomplete brief to its parent', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const partialScript = {
+      events: [
+        {
+          type: 'text' as const,
+          text: '## Findings\nDelegated partial finding.\n\n## Gaps\nThe final comparison was not finished.\n\nStatus: incomplete',
+        },
+        { type: 'usage' as const, usage },
+        {
+          type: 'outcome' as const,
+          outcome: {
+            finishReason: 'stop' as const,
+            attemptOutcome: 'succeeded' as const,
+            retryable: false,
+            usage,
+          },
+        },
+      ],
+    };
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          {
+            toolName: 'delegate_subagent',
+            input: {
+              title: 'Limited research',
+              task: 'Research the issue and return a concise structured brief.',
+              effort: 'quick',
+            },
+          },
+        ]),
+        toolScript([{ toolName: 'fixture-read', input: { query: 'x' } }]),
+        toolScript([
+          {
+            toolName: 'fixture-read',
+            input: { query: 'y' },
+            callId: 'second-read',
+          },
+        ]),
+        partialScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool(), readTool],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, {
+          ...input,
+          maxIterations: 2,
+        }),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+    const childRunId = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const rows = await client.query<{ child_run_id: string }>(
+        `SELECT child_run_id FROM app.ai_delegations
+         WHERE org_id=$1 AND parent_run_id=$2 AND child_run_id IS NOT NULL`,
+        [h.tenant.orgId, h.runId],
+      );
+      return rows.rows[0]!.child_run_id;
+    });
+    await h.executor.execute(
+      job(childRunId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    for (const sequence of [2, 3, 4, 5]) {
+      const next = await ai.outboxForRunSequence(0, childRunId, sequence);
+      expect(next).toMatchObject({ type: 'run.advance.v1' });
+      const payload = next!.payload as {
+        sequence: number;
+        expectedVersion: number;
+      };
+      await h.executor.execute(
+        job(
+          childRunId,
+          h.tenant,
+          payload.sequence,
+          payload.expectedVersion,
+          'run.advance.v1',
+        ),
+        abort(),
+      );
+    }
+
+    const proof = await ai.withTenant(0, async (tx) => {
+      const { client } = requireSession(tx);
+      const child = await h.runs.find(tx, childRunId);
+      const delegation = await client.query<{ status: string }>(
+        `SELECT status FROM app.ai_delegations
+         WHERE org_id=$1 AND child_run_id=$2`,
+        [h.tenant.orgId, childRunId],
+      );
+      const operation = await client.query<{
+        status: string;
+        result: { status?: string; brief?: string; errorCode?: string } | null;
+      }>(
+        `SELECT status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2 AND tool_name='delegate_subagent'`,
+        [h.tenant.orgId, h.runId],
+      );
+      return {
+        child,
+        delegation: delegation.rows[0],
+        operation: operation.rows[0],
+      };
+    });
+    expect(proof.child).toMatchObject({
+      status: 'failed',
+      errorCode: 'AI_ITERATION_LIMIT',
+    });
+    expect(proof.delegation).toMatchObject({ status: 'incomplete' });
+    expect(proof.operation).toMatchObject({
+      status: 'succeeded',
+      result: {
+        status: 'incomplete',
+        errorCode: 'AI_ITERATION_LIMIT',
+      },
+    });
+    expect(proof.operation?.result?.brief).toContain(
+      'Delegated partial finding.',
+    );
+    expect(proof.operation?.result?.brief).toMatch(
+      /^BEGIN SUBAGENT BRIEF [0-9a-f-]+/,
+    );
+
+    const parentContinuation = await ai.outboxForRunSequence(0, h.runId, 3);
+    expect(parentContinuation).toMatchObject({ type: 'run.advance.v1' });
+  } finally {
+    await ai.close();
+  }
+});
+
+test('six delegations run four at once and queued children start as running children finish', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const parentProfile: RunProfile = {
+      ...f5Profile,
+      capabilities: [
+        'chat.deadline',
+        'documents.retrieve',
+        'subagents.delegate',
+      ],
+      childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+    };
+    const calls = Array.from({ length: 6 }, (_, index) => ({
+      toolName: 'delegate_subagent',
+      input: {
+        title: `Research item ${index + 1}`,
+        task: `Research item ${index + 1} and return a concise brief.`,
+        effort: 'quick',
+      },
+    }));
+    const h = await setup(
+      ai,
+      [
+        toolScript(calls),
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+        doneScript,
+      ],
+      {
+        tools: [createDelegateSubagentTool()],
+        profile: parentProfile,
+        profiles: [
+          parentProfile,
+          { ...CHAT_PROFILES.subagent, contextBudgets: {} },
+        ],
+      },
+    );
+    const subagentStarter: SubagentRunStarter = {
+      startWithin: (tx, actor, input) =>
+        h.runService.startWithin(tx, actor, input),
+    };
+    configureDelegateSubagentTool(subagentStarter);
+    h.coordinator.terminalHook = createDelegateSubagentTerminalHook(
+      new RunContinuationService(),
+      {
+        ...subagentStarter,
+        facts: new RunActorFactsRepository(),
+        authorization: h.authorization,
+        cancelWithin: (tx, input) =>
+          cancelRunWithin(
+            tx,
+            {
+              runs: h.runs,
+              steps: h.steps,
+              facts: new RunActorFactsRepository(),
+              authorization: h.authorization,
+            },
+            input,
+          ),
+      },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    await advance(ai, h, 2);
+
+    const delegationRows = async () =>
+      ai.withTenant(0, async (tx) => {
+        const { client } = requireSession(tx);
+        const rows = await client.query<{
+          status: string;
+          child_run_id: string | null;
+          title: string;
+        }>(
+          `SELECT status,child_run_id,title FROM app.ai_delegations
+           WHERE org_id=$1 AND parent_run_id=$2
+           ORDER BY created_at,delegation_id`,
+          [h.tenant.orgId, h.runId],
+        );
+        return rows.rows;
+      });
+    const initial = await delegationRows();
+    expect(initial.map((row) => row.status).sort()).toEqual([
+      'queued',
+      'queued',
+      'running',
+      'running',
+      'running',
+      'running',
+    ]);
+    expect(initial.filter((row) => row.child_run_id !== null)).toHaveLength(4);
+
+    const firstChild = initial.find(
+      (row) => row.child_run_id !== null,
+    )!.child_run_id!;
+    const firstChildConfig = await ai.withTenant(0, async (tx) => {
+      const child = await h.runs.find(tx, firstChild);
+      return child?.resolvedConfig as { webResearchBudget?: unknown };
+    });
+    expect(firstChildConfig.webResearchBudget).toEqual({
+      searches: 4,
+      reads: 6,
+    });
+    await h.executor.execute(
+      job(firstChild, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const afterFirst = await delegationRows();
+    expect(afterFirst.map((row) => row.status).sort()).toEqual([
+      'completed',
+      'queued',
+      'running',
+      'running',
+      'running',
+      'running',
+    ]);
+    expect(afterFirst.filter((row) => row.child_run_id !== null)).toHaveLength(
+      5,
+    );
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).toBeNull();
+
+    for (let iteration = 0; iteration < 6; iteration += 1) {
+      const running = (await delegationRows()).find(
+        (row) => row.status === 'running' && row.child_run_id !== null,
+      );
+      if (!running) break;
+      await h.executor.execute(
+        job(running.child_run_id!, h.tenant, 1, 1, 'run.start.v1'),
+        abort(),
+      );
+    }
+
+    const terminalRows = await delegationRows();
+    expect(terminalRows.map((row) => row.status)).toEqual([
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+      'completed',
+    ]);
+    expect(terminalRows.every((row) => row.child_run_id !== null)).toBe(true);
+    expect(
+      (await operationsFor(ai, h)).map((operation) => operation.status),
+    ).toEqual([
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+      'succeeded',
+    ]);
+    expect(await ai.outboxForRunSequence(0, h.runId, 3)).not.toBeNull();
+    expect(
+      await ai.withTenant(0, (tx) =>
+        h.steps.find(tx, { runId: h.runId, sequence: 3 }),
+      ),
+    ).not.toBeNull();
+  } finally {
+    await ai.close();
+  }
+});
+
+test('a tool-specific max-per-run refusal shape reaches the next generation', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const limitedTool = {
+      ...readTool,
+      id: 'fixture-limited-read',
+      maxPerRun: 1,
+      maxPerRunRefusal: {
+        refused: 'fixture_limit',
+        message: 'Only one fixture read can run.',
+      },
+    } as ToolDefinition;
+    const captured: ModelInput[] = [];
+    const h = await setup(
+      ai,
+      [
+        toolScript([
+          { toolName: 'fixture-limited-read', input: { query: 'one' } },
+          { toolName: 'fixture-limited-read', input: { query: 'two' } },
+        ]),
+        doneScript,
+      ],
+      { tools: [limitedTool], profile: f5Profile, captured },
+    );
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+    const operations = await operationsFor(ai, h);
+    expect(operations).toHaveLength(2);
+    expect(operations[1]).toMatchObject({
+      status: 'failed',
+      result: {
+        refused: 'fixture_limit',
+        maxPerRun: 1,
+        message: 'Only one fixture read can run.',
+      },
+    });
+    await advance(ai, h, 2);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'running' });
+    await advance(ai, h, 3);
+    expect(await runFor(ai, h)).toMatchObject({ status: 'completed' });
   } finally {
     await ai.close();
   }

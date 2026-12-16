@@ -726,6 +726,145 @@ it('maps a second operation on the same run without mixing up toolCallIds', asyn
   );
 });
 
+it('drops malformed or unknown subagent frames while preserving later valid frames', async () => {
+  const valid = {
+    v: 1,
+    delegationId: '77777777-7777-4777-8777-777777777777',
+    operationId,
+    childRunId: '88888888-8888-4888-8888-888888888888',
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick',
+    status: 'running',
+    activity: 'Searching documents…',
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const chunks = await streamChunks([
+    { version: 1, runId, type: 'run-start', messageId: assistantId },
+    {
+      version: 1,
+      runId,
+      type: 'data-subagent',
+      id: valid.delegationId,
+      data: { ...valid, status: 'exploding' },
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-subagent-unknown',
+      id: valid.delegationId,
+      data: valid,
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-subagent',
+      id: valid.delegationId,
+      data: valid,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  const parts = chunks.filter((chunk) => chunk.type === 'data-subagent');
+  expect(parts).toHaveLength(1);
+  expect(parts[0]).toMatchObject({
+    id: valid.delegationId,
+    data: { status: 'running', stepCount: 2 },
+  });
+});
+
+it('replays a data-subagent part from a recovery snapshot exactly once', async () => {
+  const payload = {
+    v: 1,
+    delegationId: '77777777-7777-4777-8777-777777777777',
+    operationId,
+    childRunId: '88888888-8888-4888-8888-888888888888',
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick',
+    status: 'running',
+    activity: 'Searching documents…',
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const chunks = await streamChunks([
+    {
+      version: 1,
+      type: 'snapshot-start',
+      reset: true,
+      snapshot: {
+        runId,
+        messageId: assistantId,
+        attemptId: null,
+        generation: null,
+        revision: 0,
+        eventId: null,
+        status: 'running',
+        errorCode: null,
+        reasoningDurationMs: null,
+      },
+      partCount: 1,
+      operationCount: 0,
+    },
+    {
+      version: 1,
+      type: 'snapshot-part',
+      partIndex: 0,
+      chunkIndex: 0,
+      partType: 'data-subagent',
+      id: payload.delegationId,
+      data: payload,
+      final: true,
+    },
+    { version: 1, type: 'snapshot-end', partCount: 1, operationCount: 0 },
+  ]);
+  expect(chunks.filter((chunk) => chunk.type === 'data-subagent')).toEqual([
+    { type: 'data-subagent', id: payload.delegationId, data: payload },
+  ]);
+});
+
+it('maps a data-subagent stream event to a data part carrying only progress metadata', async () => {
+  const payload = {
+    v: 1,
+    delegationId: '77777777-7777-4777-8777-777777777777',
+    operationId,
+    childRunId: '88888888-8888-4888-8888-888888888888',
+    parentRunId: runId,
+    title: 'Compare termination clauses',
+    effort: 'quick',
+    model: 'openai/gpt-6-luna',
+    status: 'running',
+    activity: 'Searching documents…',
+    stepCount: 2,
+    outcomeSummary: null,
+  };
+  const chunks = await streamChunks([
+    {
+      version: 1,
+      runId,
+      type: 'run-start',
+      messageId: assistantId,
+    },
+    {
+      version: 1,
+      runId,
+      type: 'data-subagent',
+      id: payload.delegationId,
+      data: payload,
+    },
+    { version: 1, runId, type: 'finish', status: 'complete' },
+  ]);
+  const part = chunks.find((chunk) => chunk.type === 'data-subagent');
+  expect(part).toBeDefined();
+  expect(part && 'data' in part ? part.data : null).toMatchObject({
+    delegationId: payload.delegationId,
+    activity: 'Searching documents…',
+    stepCount: 2,
+  });
+  expect(JSON.stringify(part)).not.toContain('RAW CHILD TASK');
+  expect(JSON.stringify(part)).not.toContain('RAW BRIEF');
+});
+
 it('maps a data-web-search stream event to a data part carrying the activity payload', async () => {
   const payload = {
     operationId,

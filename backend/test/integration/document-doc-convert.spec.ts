@@ -605,12 +605,8 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
       const midRow = await versionRow(hangVersionId);
       expect(midRow.status).toBe('converting');
       expect(midRow.reason_code).toBeNull();
-      // Drive the retry as BullMQ would: the claim lease is released for the
-      // next attempt, and the third execution terminates conversion_failed.
-      await api.pools.migrator.query(
-        `UPDATE app.document_versions SET processing_claim_token=NULL WHERE id=$1`,
-        [hangVersionId],
-      );
+      // Drive the retry as BullMQ would. The processor releases its graceful
+      // failure lease itself; no test-only row surgery is part of the retry path.
       await expect(
         processor.execute({
           outboxId: randomUUID(),
@@ -619,10 +615,6 @@ test('DOC conversion end-to-end: convergence, password, kill-timeout retry, macr
           payload: { documentVersionId: hangVersionId },
         }),
       ).rejects.toThrow('conversion_failed');
-      await api.pools.migrator.query(
-        `UPDATE app.document_versions SET processing_claim_token=NULL WHERE id=$1`,
-        [hangVersionId],
-      );
       const finalOutcome = await processor.execute({
         outboxId: randomUUID(),
         type: 'document.process.v1',

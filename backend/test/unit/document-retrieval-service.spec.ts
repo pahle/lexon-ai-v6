@@ -91,16 +91,16 @@ describe('buildDocumentRetrievalQuery', () => {
     const built = buildDocumentRetrievalQuery(input);
     expect(built.sql).toMatch(/^SELECT ops\.document_retrieval_search\(/u);
     expect(built.sql).toContain(
-      "websearch_to_tsquery('pg_catalog.english', $11)",
+      "websearch_to_tsquery('pg_catalog.english', $12)",
     );
     expect(built.sql).toContain(
-      "websearch_to_tsquery('app.lexon_indonesian', $11)",
+      "websearch_to_tsquery('app.lexon_indonesian', $12)",
     );
-    expect(built.sql).toContain('$1,$2,$3,$4,$5,$6,$7,$8,$9,$10');
+    expect(built.sql).toContain('$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11');
     expect(built.sql).not.toContain('WITH scope_versions');
     expect(built.sql).not.toContain('app.document_chunks');
     expect(built.sql).not.toContain('UU No. 13');
-    expect(built.params.slice(0, 10)).toEqual([
+    expect(built.params.slice(0, 11)).toEqual([
       'UU No. 13',
       null,
       null,
@@ -111,6 +111,7 @@ describe('buildDocumentRetrievalQuery', () => {
       'matter',
       true,
       0.5,
+      null,
     ]);
   });
 

@@ -334,9 +334,11 @@ async function sendPrompt(page: Page, prompt: string) {
 async function openCitationPopover(page: Page, ordinal = 1) {
   const pill = page.locator('[data-citation-pill]').nth(ordinal - 1);
   await expect(pill).toBeVisible({ timeout: 30_000 });
-  await pill.click();
   const popover = page.locator('[data-citation-popover]').first();
-  await expect(popover).toBeVisible();
+  await expect(async () => {
+    await pill.click({ timeout: 1000 });
+    await expect(popover).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   return popover;
 }
 

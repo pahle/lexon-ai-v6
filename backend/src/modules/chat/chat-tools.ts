@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   AskUserToolInputSchema,
   DeadlineCalculatorToolInputSchema,
@@ -9,6 +10,7 @@ import {
 import {
   AiRunRepository,
   ChatRepository,
+  requireSession,
   type TenantSession,
 } from '../../infrastructure/db/index.js';
 import { executeDeadlineCalculation } from './deadline-calculator.js';
@@ -133,6 +135,29 @@ function searchActivityShape(input: {
   return input;
 }
 
+const scopedDocumentIdsSchema = z.array(z.uuid()).max(32);
+
+/** Validates the durable delegation row for a depth-one child. Null means an
+ * unscoped child; an array (including empty) is the SQL-enforced document-id
+ * scope for every document retrieval/read in that child. */
+async function subagentDocumentIds(
+  tenant: TenantSession,
+  runId: string,
+): Promise<string[] | undefined> {
+  const run = await runs.find(tenant, runId);
+  if (!run || run.depth !== 1) return undefined;
+  const { client } = requireSession(tenant);
+  const result = await client.query<{ document_ids: unknown }>(
+    `SELECT document_ids FROM app.ai_delegations
+     WHERE org_id=$1 AND child_run_id=$2`,
+    [run.orgId, runId],
+  );
+  const value = result.rows[0]?.document_ids;
+  if (value === null || value === undefined) return undefined;
+  const parsed = scopedDocumentIdsSchema.safeParse(value);
+  return parsed.success ? [...parsed.data] : [];
+}
+
 function retrievalError(category: 'invalid_input' | 'timeout' | 'unavailable') {
   return {
     status: 'error',
@@ -198,8 +223,13 @@ const searchDocumentsTool: ReadToolDefinition = {
     try {
       if (!context.tenant) return retrievalError('unavailable');
       const args = SearchDocumentsToolInputSchema.parse(input);
+      const documentIds = await subagentDocumentIds(
+        context.tenant,
+        context.runId,
+      );
       const page = await documentRetrieval.search(context.tenant, {
         query: args.query,
+        ...(documentIds ? { documentIds } : { documentIds: undefined }),
         ...(args.scope ? { scope: args.scope } : {}),
         ...(args.matterId ? { matterId: args.matterId } : {}),
         ...(args.documentId ? { documentId: args.documentId } : {}),
@@ -243,10 +273,14 @@ const readChunkTool: ReadToolDefinition = {
     try {
       if (!context.tenant) return readChunkError('unavailable');
       const args = ReadChunkToolInputSchema.parse(input);
-      const target = await documentRetrieval.readChunk(
+      const documentIds = await subagentDocumentIds(
         context.tenant,
-        args.chunkRef,
+        context.runId,
       );
+      const target = await documentRetrieval.readChunk(context.tenant, {
+        ...args.chunkRef,
+        ...(documentIds ? { documentIds } : { documentIds: undefined }),
+      });
       // Missing and unauthorized are deliberately indistinguishable, and no
       // neighbor read happens unless the target itself is visible.
       if (!target) return { status: 'not_found' };
@@ -256,12 +290,14 @@ const readChunkTool: ReadToolDefinition = {
           const before = await documentRetrieval.readChunk(context.tenant, {
             documentVersionId: args.chunkRef.documentVersionId,
             chunkIndex: args.chunkRef.chunkIndex - 1,
+            ...(documentIds ? { documentIds } : { documentIds: undefined }),
           });
           if (before) neighbors.before = chunkResult(before);
         }
         const after = await documentRetrieval.readChunk(context.tenant, {
           documentVersionId: args.chunkRef.documentVersionId,
           chunkIndex: args.chunkRef.chunkIndex + 1,
+          ...(documentIds ? { documentIds } : { documentIds: undefined }),
         });
         if (after) neighbors.after = chunkResult(after);
       }

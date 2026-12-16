@@ -61,6 +61,24 @@ interface SnapshotRead {
 }
 
 const snapshotCache = new Map<string, SnapshotRead>();
+const precheckSnapshotReads = new Map<
+  string,
+  Promise<AuthorizedSnapshot | undefined>
+>();
+
+function sharedPrecheckSnapshotRead(
+  key: string,
+  read: () => Promise<AuthorizedSnapshot | undefined>,
+): Promise<AuthorizedSnapshot | undefined> {
+  const existing = precheckSnapshotReads.get(key);
+  if (existing) return existing;
+  const pending = read().finally(() => {
+    if (precheckSnapshotReads.get(key) === pending)
+      precheckSnapshotReads.delete(key);
+  });
+  precheckSnapshotReads.set(key, pending);
+  return pending;
+}
 
 async function sharedSnapshotRead(
   key: string,
@@ -116,6 +134,28 @@ interface RunSseRevalidation {
   assert(identity: VerifiedIdentity, orgId: string): Promise<void>;
 }
 
+class BoundedSemaphore {
+  #active = 0;
+  readonly #queued: Array<() => void> = [];
+
+  constructor(private readonly limit: number) {
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      throw new Error('Invalid semaphore limit');
+  }
+
+  async run<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.#active < this.limit) this.#active += 1;
+    else await new Promise<void>((resolve) => this.#queued.push(resolve));
+    try {
+      return await operation();
+    } finally {
+      const next = this.#queued.shift();
+      if (next) next();
+      else this.#active -= 1;
+    }
+  }
+}
+
 @Injectable()
 export class RunEventsService {
   constructor(
@@ -129,7 +169,10 @@ export class RunEventsService {
     private readonly connectionLimit: number,
     @Inject(RUN_SSE_REVALIDATION)
     private readonly revalidation: RunSseRevalidation,
-  ) {}
+    snapshotAdmissionLimit = 4,
+  ) {
+    this.#snapshotAdmission = new BoundedSemaphore(snapshotAdmissionLimit);
+  }
 
   private readonly chats = new ChatRepository();
 
@@ -141,6 +184,8 @@ export class RunEventsService {
       () => this.revalidation.assert(identity, orgId),
     );
   }
+
+  readonly #snapshotAdmission: BoundedSemaphore;
 
   readonly #local = new Map<
     string,
@@ -382,15 +427,18 @@ export class RunEventsService {
     const orgId = actor.orgId;
     const userId = actor.userId;
     const snapshotKey = `${orgId}|${userId}|${runId}|${identity.channel}|${identity.sessionId}`;
-    const state = await sharedSnapshotRead(snapshotKey, () =>
-      this.database
-        .withTenant(
+    const readSnapshot = async () => {
+      const value = await this.#snapshotAdmission.run(() =>
+        this.database.withTenant(
           { orgId, userId },
           (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
           { timeoutMs: 1000 },
-        )
-        .then((value) => value ?? undefined),
-    );
+        ),
+      );
+      return value ?? undefined;
+    };
+    let state = await sharedPrecheckSnapshotRead(snapshotKey, readSnapshot);
+    if (!state) state = await readSnapshot();
     if (!state) throw new NotFoundException();
     const connectionId = randomUUID();
     let lease: SseConnectionLease | undefined;
@@ -514,16 +562,19 @@ export class RunEventsService {
         throw new NotFoundException();
       }
       unsubscribeCancel = unsubscribe;
-      // The shared snapshot assembly is only a performance reuse. The race
+      // The shared precheck snapshot is only a performance reuse. The race
       // fence remains per socket: after this connection's deletion revocation
       // subscription is active, prove access with a fresh inexpensive read.
       // A deletion or access loss between the shared snapshot and this point
-      // therefore cannot slip through a cache entry assembled before the
-      // subscription existed.
-      const current = await this.database.withTenant(
-        { orgId, userId },
-        (tx) => this.runs.existsForAccessibleChat(tx, runId, userId),
-        { timeoutMs: 1000 },
+      // therefore cannot slip through a precheck assembled before the
+      // subscription existed. The fence is admission-bound as well, so connect
+      // bursts cannot bypass the tenant-pool bound with cheap reads.
+      const current = await this.#snapshotAdmission.run(() =>
+        this.database.withTenant(
+          { orgId, userId },
+          (tx) => this.runs.existsForAccessibleChat(tx, runId, userId),
+          { timeoutMs: 1000 },
+        ),
       );
       if (!current || closed) {
         await close();
@@ -532,10 +583,12 @@ export class RunEventsService {
       const reloadFallback = async () => {
         const refreshed = await sharedSnapshotRead(snapshotKey, async () => {
           await this.#revalidate(identity, orgId);
-          const value = await this.database.withTenant(
-            { orgId, userId },
-            (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-            { timeoutMs: 1000 },
+          const value = await this.#snapshotAdmission.run(() =>
+            this.database.withTenant(
+              { orgId, userId },
+              (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+              { timeoutMs: 1000 },
+            ),
           );
           return value ?? undefined;
         });
@@ -560,14 +613,12 @@ export class RunEventsService {
           }
           if (!drained || closed) return false;
           try {
-            const current = await sharedSnapshotRead(snapshotKey, () =>
-              this.database
-                .withTenant(
-                  { orgId, userId },
-                  (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
-                  { timeoutMs: 1000 },
-                )
-                .then((value) => value ?? undefined),
+            const current = await this.#snapshotAdmission.run(() =>
+              this.database.withTenant(
+                { orgId, userId },
+                (tx) => this.runs.authorizedChatSnapshot(tx, runId, userId),
+                { timeoutMs: 1000 },
+              ),
             );
             if (!current || closed) {
               await close('revoked');
