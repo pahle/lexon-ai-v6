@@ -413,10 +413,15 @@ export class EditorVersionsService {
         const target = await client.query<{
           object_key: string | null;
           editor_quarantine_object_key: string | null;
+          converted_pdf_object_id: string | null;
+          preview_rendition_object_id: string | null;
+          ocr_artifact_object_id: string | null;
         }>(
           `DELETE FROM app.document_versions
            WHERE org_id=$1 AND id=$2 AND document_id=$3
-           RETURNING object_key,editor_quarantine_object_key`,
+           RETURNING object_key,editor_quarantine_object_key,
+             converted_pdf_object_id::text,preview_rendition_object_id::text,
+             ocr_artifact_object_id::text`,
           [ctx.orgId, versionId, documentId],
         );
         if (!target.rows[0]) throw notFound();
@@ -447,9 +452,19 @@ export class EditorVersionsService {
         if ((error as { code?: string }).code === '23503') throw conflict();
         throw error;
       });
+    const derivedKeys = [
+      ['converted-pdf', deleted.converted_pdf_object_id],
+      ['preview-rendition', deleted.preview_rendition_object_id],
+      ['ocr-artifact', deleted.ocr_artifact_object_id],
+    ].map(([kind, objectId]) =>
+      objectId
+        ? `active/${ctx.orgId}/${documentId}/${versionId}/${kind}/${objectId}`
+        : null,
+    );
     for (const key of [
       deleted.object_key,
       deleted.editor_quarantine_object_key,
+      ...derivedKeys,
     ])
       if (key) await this.storage.delete(key).catch(() => {});
     return { ok: true as const };

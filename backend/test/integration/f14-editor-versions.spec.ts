@@ -463,16 +463,41 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
     const secondVersionId = ((await secondSave.json()) as { versionId: string })
       .versionId;
 
+    const secondObjectKey = `active/${api.orgId}/${secondVersionId}`;
+    const derivedIds = {
+      converted: randomUUID(),
+      preview: randomUUID(),
+      ocr: randomUUID(),
+    };
+    const derivedKeys = [
+      `active/${api.orgId}/${api.documentId}/${secondVersionId}/converted-pdf/${derivedIds.converted}`,
+      `active/${api.orgId}/${api.documentId}/${secondVersionId}/preview-rendition/${derivedIds.preview}`,
+      `active/${api.orgId}/${api.documentId}/${secondVersionId}/ocr-artifact/${derivedIds.ocr}`,
+    ];
+    const versionObjectStorage = new S3Storage({
+      endpoint: services.s3.endpoint,
+      bucket: services.s3.bucket,
+      region: 'us-east-1',
+      credentials: services.s3.credentials,
+      healthTimeoutMs: 2000,
+    });
     const currentPools = createPlatformPools(services);
     try {
+      for (const key of [secondObjectKey, ...derivedKeys])
+        await versionObjectStorage.put(key, new Uint8Array([1]));
       await currentPools.migrator.query(
-        `UPDATE app.document_versions SET status='ready',object_key=$4
+        `UPDATE app.document_versions SET status='ready',object_key=$4,
+           converted_pdf_object_id=$5,preview_rendition_object_id=$6,
+           ocr_artifact_object_id=$7
          WHERE org_id=$1 AND id=$2 AND document_id=$3`,
         [
           api.orgId,
           secondVersionId,
           api.documentId,
-          `active/${api.orgId}/${secondVersionId}`,
+          secondObjectKey,
+          derivedIds.converted,
+          derivedIds.preview,
+          derivedIds.ocr,
         ],
       );
       await currentPools.migrator.query(
@@ -481,6 +506,7 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       );
     } finally {
       await currentPools.close();
+      await versionObjectStorage.close();
     }
     const stale = await fetch(`${editorBase}/versions?${query}`, {
       method: 'PUT',
@@ -592,6 +618,19 @@ test('editor versions save, branch, restore, rename, delete, and audit without c
       },
     );
     expect(deletedCurrent.status).toBe(200);
+    const deletedObjectStorage = new S3Storage({
+      endpoint: services.s3.endpoint,
+      bucket: services.s3.bucket,
+      region: 'us-east-1',
+      credentials: services.s3.credentials,
+      healthTimeoutMs: 2000,
+    });
+    try {
+      for (const key of [secondObjectKey, ...derivedKeys])
+        expect(await deletedObjectStorage.head(key), key).toBeNull();
+    } finally {
+      await deletedObjectStorage.close();
+    }
 
     const promotionPools = createPlatformPools(services);
     let remainingIds: string[] = [];
