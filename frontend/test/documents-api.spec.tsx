@@ -423,7 +423,11 @@ it('reads exact matter folder delete counts, confirms cascade delete, bulk-delet
 it('opens the editor and validates the wire metadata', async () => {
   const metadata = {
     documentId,
+    documentName: 'library-ai-edit-flow.docx',
     currentVersionId: versionId,
+    currentVersionNumber: 2,
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     access: 'editor',
     lock: null,
     draft: null,
