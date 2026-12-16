@@ -1928,3 +1928,217 @@ test('concurrent duplicate extraction deliveries settle usage once in a multi-ro
     await world.pools.close();
   }
 }, 120_000);
+
+test('retryable provider failure leaves running cells available for a successful retry', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Retryable provider extraction matrix',
+    });
+    let attempts = 0;
+    const caller = {
+      call: async () => {
+        attempts += 1;
+        if (attempts === 1)
+          throw {
+            statusCode: 503,
+            message: 'K1-private provider response body',
+          };
+        return {
+          output: {
+            cell_000: {
+              value: 'With thirty days written notice',
+              citations: [],
+            },
+          },
+          usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 17 },
+          costUsd: '0.000123',
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const job = {
+      outboxId: randomUUID(),
+      type: 'tabular.extract.v1' as const,
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: {
+        reviewId: fixture.reviewId,
+        runId: fixture.run.id,
+        rowId: fixture.rowId,
+        generation: fixture.run.generation,
+      },
+    };
+    const context = { signal: new AbortController().signal, permit };
+    await expect(worker.execute(job, context)).rejects.toThrow(
+      /^Tabular extraction provider unavailable$/,
+    );
+    const cellAfterFailure = await world.pools.migrator.query<{
+      status: string;
+      error_code: string | null;
+    }>(
+      `SELECT status,error_code FROM app.tabular_cells
+       WHERE org_id=$1 AND review_id=$2 AND row_id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.rowId],
+    );
+    expect(cellAfterFailure.rows[0]).toEqual({
+      status: 'running',
+      error_code: null,
+    });
+    await expect(worker.execute(job, context)).resolves.toEqual({
+      kind: 'done',
+    });
+    expect(attempts).toBe(2);
+    const runRow = await world.pools.migrator.query<{
+      status: string;
+      actual_model_calls: number;
+      actual_input_tokens: number;
+      actual_cost_usd: string;
+    }>(
+      `SELECT status,actual_model_calls,actual_input_tokens,actual_cost_usd::text
+       FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.run.id],
+    );
+    expect(runRow.rows[0]).toEqual({
+      status: 'completed',
+      actual_model_calls: 1,
+      actual_input_tokens: 101,
+      actual_cost_usd: '0.000123',
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('nonretryable provider auth failure settles safe cell errors without raw provider detail', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Provider auth extraction matrix',
+    });
+    const caller = {
+      call: async () => {
+        throw {
+          statusCode: 401,
+          message: 'K1-private provider credential response',
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        { signal: new AbortController().signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(detail.json.cells).toEqual([
+      expect.objectContaining({ status: 'error', value: null, citations: [] }),
+    ]);
+    expect(JSON.stringify(detail.json)).not.toContain('K1-private');
+    const rows = await world.pools.migrator.query<{
+      cell_error: string | null;
+      run_status: string;
+      error_cell_count: number;
+      actual_model_calls: number;
+      actual_input_tokens: number;
+      actual_cost_usd: string;
+    }>(
+      `SELECT c.error_code AS cell_error,r.status AS run_status,r.error_cell_count,
+        r.actual_model_calls,r.actual_input_tokens,r.actual_cost_usd::text
+       FROM app.tabular_cells c
+       JOIN app.tabular_runs r ON r.org_id=c.org_id AND r.review_id=c.review_id AND r.id=$3
+       WHERE c.org_id=$1 AND c.review_id=$2 AND c.row_id=$4`,
+      [scenario.team.id, fixture.reviewId, fixture.run.id, fixture.rowId],
+    );
+    expect(rows.rows[0]).toEqual({
+      cell_error: 'AI_PROVIDER_AUTH',
+      run_status: 'completed_with_errors',
+      error_cell_count: 1,
+      actual_model_calls: 1,
+      actual_input_tokens: 0,
+      actual_cost_usd: '0',
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
