@@ -699,3 +699,9 @@ Do not claim library jump-to-canvas is complete until a real compose browser pro
 Exact-head CI run `49806139789` for `ef24371f42ee5b318dc83ea3a9a992d454737a63` completed. `changes`, `unit-integration`, `compose-e2e (1/3)`, `compose-e2e (2/3)`, and `merge-e2e` PASS. The earlier shard-2 `chat-recovery` timeout did not recur. Shard 3 initially failed before any test because the Microsoft apt repository returned 403 during `playwright install-deps`; rerunning only that failed job executed the suite. Result: 80 passed, 1 failed only on `baseline/document-docx-preview-desktop-light.png` with 24,661 differing pixels (2%). This is the already documented obsolete central F4.1 DOCX-preview baseline requiring owner adjudication. The editor wire fixture correction worked; no new product or test regression is indicated. PR comment: https://github.com/pahle/lexon-ai-v6/pull/356#issuecomment-7773256520.
 
 STOP (d) remains unapproved. Do not promote visual baselines or weaken the central F4.1 lane unilaterally.
+
+## 2026-12-16 owner STOP (d) approval and integration resume
+
+Owner approved F14 STOP (d) in full for exact head `388ab87df268fa6371d24a439aa89ef970abe96b` after pixel inspection of the 40/40 Linux captures. Rulings: intentional product differences approved; persistent rail and mobile document-first order approved; obsolete central F4.1 ready-DOCX assumptions may be retired/updated; library version-management parity is follow-up scope.
+
+Execution resumed. The 40 dedicated F14 captures are being promoted through `scripts/visual-promote-pending.mjs` into `docs/references/F14-visual` using the owner approval record. Next: finish central F4.1 retirement/update, run visual governance verification, commit/push, verify exact-head CI, merge PR #356 into `f14-docx-editor`, integrate `origin/main` if behind, and deliver STOP (e) for final merge authorization.

@@ -56,7 +56,7 @@ test('F14 product captures use a dedicated pending visual set, not the central F
   assert.equal(index.deviceScaleFactor, 1);
   assert.equal(index.format, 'png');
   assert.deepEqual(Object.keys(index.views).toSorted(), ids.toSorted());
-  assert.deepEqual([...(index.pending ?? [])].toSorted(), ids.toSorted());
+  assert.equal(index.pending, undefined);
   assert.deepEqual(index.planned ?? [], []);
   for (const id of ids) {
     const view = index.views[id];
@@ -69,11 +69,13 @@ test('F14 product captures use a dedicated pending visual set, not the central F
     assert.deepEqual(view.replaces, []);
     assert.equal(typeof view.state, 'string');
     assert.ok(view.state.length > 0);
-    assert.ok(isPendingView(index, id), `${state} is pending owner approval`);
+    assert.equal(isPendingView(index, id), false);
   }
 
   const approval = JSON.parse(readFileSync(approvalPath, 'utf8'));
-  assert.deepEqual(approval, { version: 1, status: 'awaiting-owner' });
+  assert.equal(approval.status, 'approved');
+  assert.equal(approval.sourceSha, '388ab87df268fa6371d24a439aa89ef970abe96b');
+  assert.equal(Object.keys(approval.images ?? {}).length, 40);
 });
 
 test('the product comparison adapter targets the standalone approved r30 pair', () => {
