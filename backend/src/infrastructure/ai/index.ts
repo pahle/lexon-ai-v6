@@ -36,3 +36,8 @@ export type {
 } from './provider-sse-observer.js';
 export { OpenRouterGenerationClient } from './openrouter-generation-client.js';
 export { mapProviderError } from './provider-errors.js';
+export {
+  GenerateTextTabularModelCaller,
+  type StructuredObjectModelCall,
+  type StructuredObjectModelResult,
+} from './structured-object-caller.js';
