@@ -450,7 +450,11 @@ async function installDocumentFixtures(
         const now = '2026-11-20T08:35:00.000Z';
         return json(200, {
           documentId: DOCDOCXREADY,
+          documentName: 'Perjanjian Jual Beli Tanah.docx',
           currentVersionId: VER2,
+          currentVersionNumber: 2,
+          mediaType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           access: getEditorState() === 'readonly' ? 'viewer' : 'owner',
           lock: locked
             ? {
