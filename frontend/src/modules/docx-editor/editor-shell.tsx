@@ -284,9 +284,20 @@ export function DocxEditorShell({
                 ? 'Read only'
                 : 'You hold the lock'}
         </span>
-        <Button type="button" size="sm" variant="outline">
-          <DownloadIcon aria-hidden /> Export
-        </Button>
+        <div className="flex items-center gap-1" aria-label="Export document">
+          <a
+            className="border-input hover:bg-muted inline-flex h-[30px] items-center gap-1 rounded-[8px] border px-2.5 text-[13px] font-medium"
+            href={client.exportUrl('docx')}
+          >
+            <DownloadIcon className="size-3.5" aria-hidden /> DOCX
+          </a>
+          <a
+            className="border-input hover:bg-muted inline-flex h-[30px] items-center gap-1 rounded-[8px] border px-2.5 text-[13px] font-medium"
+            href={client.exportUrl('pdf')}
+          >
+            <DownloadIcon className="size-3.5" aria-hidden /> PDF
+          </a>
+        </div>
         <Button
           type="button"
           size="sm"

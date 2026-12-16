@@ -193,4 +193,35 @@ describe('DocxEditorShell', () => {
     await view.unmount();
     expect(api.acquireLock).not.toHaveBeenCalled();
   });
+  it('exposes DOCX and PDF export actions through the backend export URLs', async () => {
+    const api = client();
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() => vendor.rootProps !== null);
+    const links = [...view.container.querySelectorAll('a')].map((link) => ({
+      text: link.textContent,
+      href: link.getAttribute('href'),
+    }));
+    expect(links).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          text: expect.stringContaining('DOCX'),
+          href: '/api/export',
+        }),
+        expect.objectContaining({
+          text: expect.stringContaining('PDF'),
+          href: '/api/export',
+        }),
+      ]),
+    );
+    expect(api.exportUrl).toHaveBeenCalledWith('docx');
+    expect(api.exportUrl).toHaveBeenCalledWith('pdf');
+    await view.unmount();
+  });
 });
