@@ -17,12 +17,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { DocumentEditDecisionCard } from '@/components/chat/document-edit-card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { EditorAutosave, type EditorAutosaveStatus } from './autosave';
 import { CommentsPane } from './comments-pane';
 import { EditorLockController } from './lock-controller';
 import { ReviewPane } from './review-pane';
+import type { DocumentEditCard } from '@lexon/contracts';
 import type {
   DocxEditorMode,
   EditorApi,
@@ -156,6 +158,7 @@ export function DocxEditorShell({
   const [conflict, setConflict] = useState(false);
   const [markupMode, setMarkupMode] = useState<ReviewDisplayMode>('all-markup');
   const [savingVersion, setSavingVersion] = useState(false);
+  const [edits, setEdits] = useState<readonly DocumentEditCard[]>([]);
   const editorRef = useRef<EditorHost | null>(null);
   const lockRef = useRef<EditorLockController | null>(null);
   const baseVersionRef = useRef<string | null>(null);
@@ -182,6 +185,42 @@ export function DocxEditorShell({
       cancelled = true;
     };
   }, [client, initialVersionNumber]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void client
+      .listEdits()
+      .then((result) => {
+        if (active) setEdits(result.edits);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [client, open]);
+
+  async function decideEdit(editId: string, decision: 'accept' | 'reject') {
+    const result = await client.decideEdit(editId, { decision });
+    setEdits((current) =>
+      current.map((edit) =>
+        edit.editId === editId
+          ? {
+              ...edit,
+              status: result.status,
+              decidedAt: result.decidedAt,
+              revisionAnchor: result.revisionAnchor,
+            }
+          : edit,
+      ),
+    );
+    onVersionSaved?.();
+  }
+
+  function jumpToEdit(anchor: DocumentEditCard['revisionAnchor']) {
+    const blockId = anchor.revisions[0]?.startParagraphId;
+    if (blockId) editorRef.current?.scrollToBlock?.(blockId);
+  }
 
   const autosave = useMemo(
     () =>
@@ -415,6 +454,22 @@ export function DocxEditorShell({
           </div>
           <aside className="border-border w-full overflow-auto border-t p-4 lg:w-[344px] lg:border-t-0 lg:border-l">
             <div className="flex flex-col gap-6">
+              {edits.length > 0 ? (
+                <section
+                  aria-label="AI document edits"
+                  className="flex flex-col gap-3"
+                >
+                  <h2 className="text-sm font-medium">AI edits</h2>
+                  {edits.map((edit) => (
+                    <DocumentEditDecisionCard
+                      key={edit.editId}
+                      edit={edit}
+                      onDecide={decideEdit}
+                      onJump={jumpToEdit}
+                    />
+                  ))}
+                </section>
+              ) : null}
               <ReviewPane />
               <CommentsPane />
             </div>

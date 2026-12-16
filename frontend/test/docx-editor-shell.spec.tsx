@@ -84,6 +84,10 @@ function client(overrides: Partial<EditorApi> = {}): EditorApi {
     heartbeatLock: vi.fn(),
     releaseLock: vi.fn(async () => ({})),
     exportUrl: vi.fn(() => '/api/export'),
+    listEdits: vi.fn(async () => ({ edits: [] })),
+    decideEdit: vi.fn(async () => {
+      throw new Error('not used');
+    }),
     ...overrides,
   };
 }
@@ -276,6 +280,72 @@ describe('DocxEditorShell', () => {
       reload!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onReloadLatest).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it('lists AI edit cards and wires decisions to the backend editor endpoint', async () => {
+    const revisionAnchor = {
+      v: 1 as const,
+      partName: '/word/document.xml',
+      revisions: [
+        {
+          kind: 'insert' as const,
+          id: '12',
+          author: 'Lexon AI',
+          date: '2026-12-16T09:31:00.000Z',
+          startParagraphId: 'p1',
+          startOffset: 4,
+          endParagraphId: 'p1',
+          endOffset: 24,
+        },
+      ],
+    };
+    const edit = {
+      editId: '66666666-6666-4666-8666-666666666666',
+      status: 'pending' as const,
+      reasonSummary: 'Align the warranty wording.',
+      revisionAnchor,
+      decidedByUserId: null,
+      decidedAt: null,
+      createdAt: '2026-12-16T09:31:00.000Z',
+      sourceVersionId: '33333333-3333-4333-8333-333333333333',
+      resultVersionId: '44444444-4444-4444-8444-444444444444',
+      runId: '77777777-7777-4777-8777-777777777777',
+    };
+    const api = client({
+      listEdits: vi.fn(async () => ({ edits: [edit] })),
+      decideEdit: vi.fn(async () => ({
+        editId: edit.editId,
+        status: 'accepted' as const,
+        decision: 'accept' as const,
+        decidedAt: '2026-12-16T10:00:00.000Z',
+        revisionAnchor,
+      })),
+    });
+    const view = await render(
+      <DocxEditorShell
+        client={api}
+        author="Andi Wijaya"
+        userId="user"
+        initialVersionNumber={7}
+      />,
+    );
+    await settleUntil(() =>
+      (view.container.textContent ?? '').includes('Align the warranty'),
+    );
+    expect(view.container.textContent).toContain('AI edits');
+    const accept = [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Accept edit',
+    )!;
+    await act(async () => {
+      accept.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await settleUntil(
+      () => (api.decideEdit as ReturnType<typeof vi.fn>).mock.calls.length > 0,
+    );
+    expect(api.decideEdit).toHaveBeenCalledWith(edit.editId, {
+      decision: 'accept',
+    });
     await view.unmount();
   });
 

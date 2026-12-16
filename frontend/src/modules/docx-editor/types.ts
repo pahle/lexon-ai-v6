@@ -1,3 +1,9 @@
+import type {
+  DocumentEditCard,
+  DocumentEditDecisionInput,
+  DocumentEditDecisionResult,
+} from '@lexon/contracts';
+
 export type DocxEditorMode = 'view' | 'edit' | 'suggesting';
 
 export interface EditorLockWire {
@@ -54,12 +60,18 @@ export interface EditorApi extends EditorLockApi {
     readonly branchLabel?: string;
   }): Promise<EditorVersionSaveWire>;
   exportUrl(format: 'docx' | 'pdf'): string;
+  listEdits(): Promise<{ readonly edits: readonly DocumentEditCard[] }>;
+  decideEdit(
+    editId: string,
+    input: DocumentEditDecisionInput,
+  ): Promise<DocumentEditDecisionResult>;
 }
 
 export interface EditorHost {
   save(): Promise<Uint8Array>;
   load(bytes: Uint8Array): void;
   setRevisionDisplayMode?(mode: ReviewDisplayMode): void;
+  scrollToBlock?(blockId: string): void;
 }
 
 export type ReviewDisplayMode =

@@ -56,6 +56,9 @@ function bindEditorApi(
       client.releaseEditorLock(projectId, documentId, leaseToken),
     exportUrl: (format) =>
       client.editorExportUrl(projectId, documentId, format),
+    listEdits: () => client.listEditorEdits(projectId, documentId),
+    decideEdit: (editId, input) =>
+      client.decideEditorEdit(projectId, documentId, editId, input),
   };
 }
 

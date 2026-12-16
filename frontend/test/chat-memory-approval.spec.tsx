@@ -377,6 +377,43 @@ it('Ctrl+Enter approves the memory proposal and Enter alone never does', async (
   }
 });
 
+it('renders edit_document approvals as bounded metadata without document content', async () => {
+  const input = {
+    documentId: '99999999-9999-4999-8999-999999999999',
+    versionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    substitutions: [
+      {
+        find: 'SECRET WARRANTY TEXT',
+        replace: 'SECRET REPLACEMENT TEXT',
+        contextBefore: 'SECRET CONTEXT BEFORE',
+        contextAfter: 'SECRET CONTEXT AFTER',
+        reason: 'Align the warranty wording.',
+      },
+    ],
+  };
+  const view = await mountPaused([
+    memoryOp({ toolName: 'edit_document', input }),
+  ]);
+  try {
+    const dock = dockOf(view);
+    expect(dock.textContent).toContain('Lexon wants to edit a document');
+    expect(rowLabels(dock)).toEqual([
+      'Document',
+      'Target version',
+      'Substitutions',
+      'Reason',
+    ]);
+    expect(dock.textContent).toContain('1 bounded replacement');
+    expect(dock.textContent).toContain('Align the warranty wording.');
+    expect(dock.textContent).not.toContain('SECRET WARRANTY TEXT');
+    expect(dock.textContent).not.toContain('SECRET REPLACEMENT TEXT');
+    expect(dock.textContent).not.toContain('SECRET CONTEXT BEFORE');
+    expect(dock.textContent).not.toContain('SECRET CONTEXT AFTER');
+  } finally {
+    await view.unmount();
+  }
+});
+
 // ---- the compact decision records ----
 
 function recordRow(view: { container: HTMLElement }) {

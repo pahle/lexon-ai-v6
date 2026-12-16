@@ -159,6 +159,16 @@ export interface DocumentsApi {
     documentId: string,
     leaseToken: string,
   ): Promise<void>;
+  listEditorEdits(
+    projectId: string,
+    documentId: string,
+  ): Promise<contracts.DocumentEditListResult>;
+  decideEditorEdit(
+    projectId: string,
+    documentId: string,
+    editId: string,
+    input: contracts.DocumentEditDecisionInput,
+  ): Promise<contracts.DocumentEditDecisionResult>;
   editorExportUrl(
     projectId: string,
     documentId: string,
@@ -499,6 +509,18 @@ export function createDocumentsClient(
         contracts.EditorLockReleaseInputSchema.parse({ leaseToken }),
       );
     },
+    listEditorEdits: (projectId, documentId) =>
+      call(
+        `${editorPath(projectId, documentId)}/edits`,
+        contracts.DocumentEditListResultSchema,
+      ),
+    decideEditorEdit: (projectId, documentId, editId, input) =>
+      call(
+        `${editorPath(projectId, documentId)}/edits/${id(editId)}/decision`,
+        contracts.DocumentEditDecisionResultSchema,
+        'POST',
+        contracts.DocumentEditDecisionInputSchema.parse(input),
+      ),
     editorExportUrl: (projectId, documentId, format) =>
       `${editorPath(projectId, documentId)}/export?format=${format}`,
   };
