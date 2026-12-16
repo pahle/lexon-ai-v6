@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
 
 const root = resolve(import.meta.dirname, '../..');
 const prototypeDirectory = resolve(root, 'docs/design/f4.1-prototype');
@@ -274,4 +276,69 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
     /document column pinned/,
     'the grid footer uses concise mobile-compatible copy',
   );
+});
+
+test('revision 31 keeps the tabular grid footer pinned to the scroll viewport', async () => {
+  const prototype = resolve(prototypeDirectory, 'source/prototype.html');
+  const base = pathToFileURL(prototype).href;
+  const browser = await chromium.launch();
+  try {
+    for (const mobile of [false, true]) {
+      const context = await browser.newContext({
+        viewport: { width: mobile ? 390 : 1440, height: mobile ? 844 : 900 },
+        deviceScaleFactor: 1,
+        reducedMotion: 'reduce',
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto(
+          `${base}?shot=1${mobile ? '&m=1' : ''}#tabular-review-grid-running`,
+        );
+        const metrics = await page.evaluate(() => {
+          const scroll = document.querySelector('.tr-gridscroll');
+          const footer = document.querySelector('.tr-gridfoot');
+          scroll.scrollLeft = Math.min(
+            500,
+            scroll.scrollWidth - scroll.clientWidth,
+          );
+          scroll.scrollTop = 300;
+          const scrollBox = scroll.getBoundingClientRect();
+          const footerBox = footer.getBoundingClientRect();
+          return {
+            scrollLeft: scroll.scrollLeft,
+            scrollWidth: scroll.scrollWidth,
+            clientWidth: scroll.clientWidth,
+            scrollBox: {
+              left: scrollBox.left,
+              right: scrollBox.right,
+              bottom: scrollBox.bottom,
+            },
+            footerBox: {
+              left: footerBox.left,
+              right: footerBox.right,
+              bottom: footerBox.bottom,
+            },
+          };
+        });
+        const label = mobile ? 'mobile' : 'desktop';
+        assert.ok(metrics.scrollLeft > 100, `${label} grid scrolls sideways`);
+        assert.ok(
+          Math.abs(metrics.footerBox.left - metrics.scrollBox.left) < 1.5,
+          `${label} footer stays pinned to the left edge while scrolled: ${JSON.stringify(metrics)}`,
+        );
+        assert.ok(
+          Math.abs(metrics.footerBox.right - metrics.scrollBox.right) < 1.5,
+          `${label} footer spans the scroll viewport rather than the matrix width: ${JSON.stringify(metrics)}`,
+        );
+        assert.ok(
+          Math.abs(metrics.footerBox.bottom - metrics.scrollBox.bottom) < 1.5,
+          `${label} footer stays pinned to the bottom edge: ${JSON.stringify(metrics)}`,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 });
