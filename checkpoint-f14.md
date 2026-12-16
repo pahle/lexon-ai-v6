@@ -603,3 +603,18 @@ Self-review found `jumpToEdit` calling nonexistent optional EigenPal `scrollToBl
 ## 2026-12-16 jump-to-revision browser proof resolved
 
 The stricter browser proof now passes. The product exposes accessible jump feedback, and the real compose AI approval proof clicks `Open document at revision` then observes `Revision target is in view.` within the canonical editor. Result: 1/1 PASS in 10.1s. This proves the backend-supplied `w14:paraId` resolves through EigenPal's documented `scrollToAnchor` path. The earlier `.docx-anchor-highlight` overlay assertion was not a reliable proof target; do not reintroduce it as the primary assertion. Shell lane after the feedback change: 15/15 PASS; frontend typecheck and focused eslint PASS. Commit and push this correction, then monitor exact-head CI.
+
+## 2026-12-16 exact-head visual refresh and revision-activation correction
+
+Two final product correctness fixes are committed and pushed as exact PR head `8c2ab33ca700deffb80f5f1daf2ad21e95f50eb8` (`fix(f14): align editor theme and revision activation`):
+
+- EigenPal `colorMode` now follows Lexon's resolved next-themes theme instead of being hard-coded to the operating-system `system` mode.
+- `jumpToEdit` no longer uses paragraph-only scrolling. It scans live EigenPal review items, matches the durable public OOXML revision tuple (`w:id`, author, date, part) as required by the F14 spec, and activates the resulting session-local review key through `useReview().setActive(..., { announce: true })`.
+
+Verification before commit: focused RED failed, focused GREEN passed, full shell lane 15/15 PASS, frontend typecheck PASS, focused eslint PASS, and the real compose AI approval/revision-navigation proof passed 1/1 in 10.4s against the rebuilt frontend image.
+
+Visual packet hygiene is resolved: the seven editor/version document-state captures (28 variants) were refreshed after exact product head `8c2ab33c`; chat captures were unchanged because the fixes affect only the canonical editor shell. `.cache/f14-visual/review` still has 40/40 captures. The authoritative r30 comparison was regenerated inside the pinned Linux Playwright container: 40/40 sheets, 0 missing, 40/40 over the strict 1.5% threshold. `.cache/f14-visual/PACKET.md` now names `8c2ab33c` and records exact-head adjudication causes. No baselines promoted.
+
+The refreshed direct document capture again completed all F14 captures and then failed only at the pre-existing central F4.1 `document-preview-preparing` assumption; this remains a separate central-governance adjudication item.
+
+Acceptance matrix was updated locally with the corrected evidence. Next: commit/push this acceptance/checkpoint documentation if appropriate, monitor exact-head CI for `8c2ab33c`, triage failures without weakening semantics, then present the packet for owner adjudication. STOP (d) remains unapproved.
