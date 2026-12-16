@@ -595,3 +595,7 @@ The direct Linux-browser compose proof now passes all five focused F14 tests in 
 Two test-alignment defects were corrected, not product semantics: the lock assertion now targets the explanatory r30 banner because the compact pill also exists, and the approval assertion now expects the enriched document name rather than the retired generic “a document” copy. Backend typecheck and focused eslint pass after both edits.
 
 The visual/test lane is committed and pushed as `f104ff20 test(f14): capture browser states against r30`; the small compose-test assertion fix is currently uncommitted and should be committed with the acceptance/checkpoint update, then pushed as the final exact head. Visual packet remains `.cache/f14-visual/PACKET.md`; 40/40 captures, 40/40 comparison sheets, 0 missing, all pending owner adjudication, no baselines promoted.
+
+## 2026-12-16 jump-to-anchor correction and unresolved browser evidence
+
+Self-review found `jumpToEdit` calling nonexistent optional EigenPal `scrollToBlock`. The adapter now uses documented `scrollToAnchor({ paraId })` plus `highlightAnchor`, RED→GREEN in the shell unit lane (15/15 PASS). A stricter real-browser `.docx-anchor-highlight` assertion failed both before and after the correction and was removed rather than silently weakening evidence. Treat jump-to-revision browser behavior as unresolved STOP (d) evidence, not proven. Frontend typecheck and focused eslint pass.

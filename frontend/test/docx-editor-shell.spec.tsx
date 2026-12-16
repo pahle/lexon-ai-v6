@@ -14,6 +14,8 @@ const vendor = vi.hoisted(() => ({
     save: vi.fn(async () => new Uint8Array([7, 7, 7])),
     load: vi.fn(),
     setRevisionDisplayMode: vi.fn(),
+    scrollToAnchor: vi.fn(() => true),
+    highlightAnchor: vi.fn(() => true),
     retainSelection: vi.fn(() => ({ pin: 'selection' })),
     releaseSelection: vi.fn(),
   },
@@ -482,6 +484,21 @@ describe('DocxEditorShell', () => {
     expect(api.decideEdit).toHaveBeenCalledWith(edit.editId, {
       decision: 'accept',
     });
+
+    const jump = [...view.container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Open document at revision'),
+    )!;
+    await act(async () => {
+      jump.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(vendor.editor.scrollToAnchor).toHaveBeenCalledWith(
+      { paraId: 'p1' },
+      expect.objectContaining({ block: 'centerIfNeeded' }),
+    );
+    expect(vendor.editor.highlightAnchor).toHaveBeenCalledWith(
+      { paraId: 'p1' },
+      expect.objectContaining({ timeoutMs: 1500 }),
+    );
     await view.unmount();
   });
 

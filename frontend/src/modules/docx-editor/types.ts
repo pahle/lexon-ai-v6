@@ -69,11 +69,24 @@ export interface EditorApi extends EditorLockApi {
   ): Promise<DocumentEditDecisionResult>;
 }
 
+export interface EditorAnchorTarget {
+  readonly paraId: string;
+}
+
 export interface EditorHost {
   save(): Promise<Uint8Array>;
   load(bytes: Uint8Array): void;
   setRevisionDisplayMode?(mode: ReviewDisplayMode): void;
-  scrollToBlock?(blockId: string): void;
+  scrollToAnchor(
+    anchor: EditorAnchorTarget,
+    options?: {
+      readonly block?: 'start' | 'center' | 'centerIfNeeded' | 'nearest';
+    },
+  ): boolean;
+  highlightAnchor?(
+    anchor: EditorAnchorTarget,
+    options?: { readonly timeoutMs?: number },
+  ): boolean;
 }
 
 export type ReviewDisplayMode =

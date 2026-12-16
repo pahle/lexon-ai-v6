@@ -219,8 +219,11 @@ export function DocxEditorShell({
   }
 
   function jumpToEdit(anchor: DocumentEditCard['revisionAnchor']) {
-    const blockId = anchor.revisions[0]?.startParagraphId;
-    if (blockId) editorRef.current?.scrollToBlock?.(blockId);
+    const paraId = anchor.revisions[0]?.startParagraphId;
+    if (!paraId) return;
+    const target = { paraId };
+    if (editorRef.current?.scrollToAnchor(target, { block: 'centerIfNeeded' }))
+      editorRef.current.highlightAnchor?.(target, { timeoutMs: 1500 });
   }
 
   const autosave = useMemo(
