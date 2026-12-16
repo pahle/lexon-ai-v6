@@ -693,3 +693,9 @@ Next implementation steps:
 5. Keep exact-head CI triage separate. Prior exact run for `7c0ba3e4` was still in progress when this implementation began.
 
 Do not claim library jump-to-canvas is complete until a real compose browser proof opens the canonical editor from a library-scope chat edit card.
+
+## 2026-12-16 exact-head CI adjudication evidence `ef24371f`
+
+Exact-head CI run `49806139789` for `ef24371f42ee5b318dc83ea3a9a992d454737a63` completed. `changes`, `unit-integration`, `compose-e2e (1/3)`, `compose-e2e (2/3)`, and `merge-e2e` PASS. The earlier shard-2 `chat-recovery` timeout did not recur. Shard 3 initially failed before any test because the Microsoft apt repository returned 403 during `playwright install-deps`; rerunning only that failed job executed the suite. Result: 80 passed, 1 failed only on `baseline/document-docx-preview-desktop-light.png` with 24,661 differing pixels (2%). This is the already documented obsolete central F4.1 DOCX-preview baseline requiring owner adjudication. The editor wire fixture correction worked; no new product or test regression is indicated. PR comment: https://github.com/pahle/lexon-ai-v6/pull/356#issuecomment-7773256520.
+
+STOP (d) remains unapproved. Do not promote visual baselines or weaken the central F4.1 lane unilaterally.
