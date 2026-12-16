@@ -327,6 +327,7 @@ export const TabularReviewSummarySchema = z.strictObject({
   matterId: IdSchema.nullable(),
   scope: TabularReviewScopeSchema,
   name: z.string().min(1).max(TABULAR_REVIEW_NAME_MAX_CHARS),
+  version: z.number().int().min(1),
   status: TabularReviewStatusSchema,
   rowCount: z.number().int().min(0).max(TABULAR_REVIEW_ROWS_MAX),
   columnCount: z.number().int().min(0).max(TABULAR_REVIEW_COLUMNS_MAX),
@@ -337,6 +338,25 @@ export const TabularReviewSummarySchema = z.strictObject({
   updatedAt: IsoDateTimeSchema,
 });
 export type TabularReviewSummary = z.infer<typeof TabularReviewSummarySchema>;
+
+export const TabularReviewListRequestSchema = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
+  scope: TabularReviewScopeSchema.optional(),
+  matterId: IdSchema.optional(),
+  q: z.string().max(200).optional(),
+});
+export type TabularReviewListRequest = z.infer<
+  typeof TabularReviewListRequestSchema
+>;
+
+export const TabularReviewListResponseSchema = z.strictObject({
+  items: z.array(TabularReviewSummarySchema),
+  nextCursor: z.string().nullable(),
+});
+export type TabularReviewListResponse = z.infer<
+  typeof TabularReviewListResponseSchema
+>;
 
 export const TabularReviewDetailSchema = TabularReviewSummarySchema.extend({
   createdAt: IsoDateTimeSchema,

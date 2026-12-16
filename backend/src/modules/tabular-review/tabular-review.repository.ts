@@ -1,0 +1,550 @@
+import { randomUUID } from 'node:crypto';
+import {
+  requireSession,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+import type {
+  TabularCell,
+  TabularColumn,
+  TabularOutputType,
+  TabularRow,
+  TabularTypedValue,
+} from '@lexon/contracts';
+
+export interface ReviewRecord {
+  id: string;
+  matterId: string | null;
+  createdByUserId: string;
+  name: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReviewListRecord extends ReviewRecord {
+  role: string;
+  rowCount: number;
+  columnCount: number;
+  activeRunCount: number;
+  staleOrErrorCellCount: number;
+  doneCellCount: number;
+  totalCellCount: number;
+}
+
+export interface DocumentVersionFacts {
+  id: string;
+  displayName: string;
+  projectId: string | null;
+}
+
+type Stamp = Date | string;
+type ReviewSqlRow = {
+  id: string;
+  matter_id: string | null;
+  created_by_user_id: string;
+  name: string;
+  version: number;
+  created_at: Stamp;
+  updated_at: Stamp;
+};
+type ReviewListSqlRow = ReviewSqlRow & {
+  role: string;
+  row_count: string | number;
+  column_count: string | number;
+  active_run_count: string | number;
+  stale_error_cell_count: string | number;
+  done_cell_count: string | number;
+  total_cell_count: string | number;
+};
+type ColumnSqlRow = {
+  id: string;
+  review_id: string;
+  position: number;
+  label: string;
+  question: string;
+  output_type: TabularOutputType;
+  options: string[] | null;
+  model_override: string | null;
+  version: number;
+};
+type TabularRowSqlRow = {
+  id: string;
+  review_id: string;
+  position: number;
+  document_version_id: string;
+  document_label: string;
+  version: number;
+};
+type CellSqlRow = {
+  row_id: string;
+  column_id: string;
+  status: TabularCell['status'];
+  value_json: TabularTypedValue | null;
+  citations_json: TabularCell['citations'];
+  verification_state: TabularCell['verificationState'];
+  manually_edited: boolean;
+  manual_note: string | null;
+  version: number;
+  updated_at: Stamp;
+};
+
+function stamp(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+function review(row: ReviewSqlRow): ReviewRecord {
+  return {
+    id: row.id,
+    matterId: row.matter_id,
+    createdByUserId: row.created_by_user_id,
+    name: row.name,
+    version: row.version,
+    createdAt: stamp(row.created_at),
+    updatedAt: stamp(row.updated_at),
+  };
+}
+
+function listReview(row: ReviewListSqlRow): ReviewListRecord {
+  return {
+    ...review(row),
+    role: row.role,
+    rowCount: Number(row.row_count),
+    columnCount: Number(row.column_count),
+    activeRunCount: Number(row.active_run_count),
+    staleOrErrorCellCount: Number(row.stale_error_cell_count),
+    doneCellCount: Number(row.done_cell_count),
+    totalCellCount: Number(row.total_cell_count),
+  };
+}
+
+function column(row: ColumnSqlRow): TabularColumn {
+  return {
+    id: row.id,
+    reviewId: row.review_id,
+    position: row.position,
+    label: row.label,
+    question: row.question,
+    outputType: row.output_type,
+    options: row.options ?? null,
+    modelOverride: row.model_override,
+    version: row.version,
+  };
+}
+
+function rowDto(row: TabularRowSqlRow): TabularRow {
+  return {
+    id: row.id,
+    reviewId: row.review_id,
+    position: row.position,
+    documentVersionId: row.document_version_id,
+    documentLabel: row.document_label,
+    version: row.version,
+  };
+}
+
+function cell(row: CellSqlRow): TabularCell {
+  return {
+    rowId: row.row_id,
+    columnId: row.column_id,
+    status: row.status,
+    value: row.value_json as TabularTypedValue | null,
+    citations: row.citations_json ?? [],
+    verificationState: row.verification_state,
+    manuallyEdited: row.manually_edited,
+    manualNote: row.manual_note,
+    version: row.version,
+    updatedAt: stamp(row.updated_at),
+  };
+}
+
+export class TabularReviewRepository {
+  async projectAccess(tx: TenantSession, matterId: string): Promise<string> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ access: string }>(
+      'SELECT ops.lexon_project_access($1,$2,$3) AS access',
+      [ctx.orgId, matterId, ctx.userId],
+    );
+    return result.rows[0]?.access ?? 'none';
+  }
+
+  async insertReview(
+    tx: TenantSession,
+    input: { name: string; matterId: string | null },
+  ): Promise<ReviewRecord> {
+    const { client, ctx } = requireSession(tx);
+    const id = randomUUID();
+    await client.query(
+      `INSERT INTO app.tabular_reviews (org_id,id,matter_id,created_by_user_id,name)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [ctx.orgId, id, input.matterId, ctx.userId, input.name],
+    );
+    const result = await client.query(
+      `SELECT id,matter_id,created_by_user_id,name,version,created_at,updated_at
+       FROM app.tabular_reviews WHERE org_id=$1 AND id=$2`,
+      [ctx.orgId, id],
+    );
+    return review(result.rows[0]);
+  }
+
+  async listReviews(
+    tx: TenantSession,
+    input: {
+      limit: number;
+      cursor?: { updatedAt: string; id: string } | undefined;
+      scope?: 'matter' | 'standalone' | undefined;
+      matterId?: string | undefined;
+      q?: string | undefined;
+    },
+  ): Promise<ReviewListRecord[]> {
+    const { client, ctx } = requireSession(tx);
+    const where = ['r.org_id=$1', 'r.deleted_at IS NULL'];
+    const params: unknown[] = [ctx.orgId, ctx.userId];
+    if (input.scope === 'matter') where.push('r.matter_id IS NOT NULL');
+    if (input.scope === 'standalone') where.push('r.matter_id IS NULL');
+    if (input.matterId) {
+      params.push(input.matterId);
+      where.push(`r.matter_id=$${params.length}`);
+    }
+    if (input.q) {
+      params.push(`%${input.q.toLowerCase()}%`);
+      where.push(`lower(r.name) LIKE $${params.length}`);
+    }
+    if (input.cursor) {
+      params.push(input.cursor.updatedAt, input.cursor.id);
+      where.push(
+        `(r.updated_at,r.id) < ($${params.length - 1}::timestamptz,$${params.length}::uuid)`,
+      );
+    }
+    params.push(input.limit);
+    const result = await client.query(
+      `SELECT r.id,r.matter_id,r.created_by_user_id,r.name,r.version,r.created_at,r.updated_at,
+         ops.lexon_tabular_review_access(r.org_id,r.id,$2) AS role,
+         (SELECT count(*) FROM app.tabular_rows tr WHERE tr.org_id=r.org_id AND tr.review_id=r.id) AS row_count,
+         (SELECT count(*) FROM app.tabular_columns tc WHERE tc.org_id=r.org_id AND tc.review_id=r.id) AS column_count,
+         (SELECT count(*) FROM app.tabular_runs run WHERE run.org_id=r.org_id AND run.review_id=r.id AND run.status IN ('queued','running')) AS active_run_count,
+         (SELECT count(*) FROM app.tabular_cells c WHERE c.org_id=r.org_id AND c.review_id=r.id AND c.status IN ('stale','error')) AS stale_error_cell_count,
+         (SELECT count(*) FROM app.tabular_cells c WHERE c.org_id=r.org_id AND c.review_id=r.id AND c.status='done') AS done_cell_count,
+         (SELECT count(*) FROM app.tabular_cells c WHERE c.org_id=r.org_id AND c.review_id=r.id) AS total_cell_count
+       FROM app.tabular_reviews r
+       WHERE ${where.join(' AND ')}
+       ORDER BY r.updated_at DESC,r.id DESC
+       LIMIT $${params.length}`,
+      params,
+    );
+    return result.rows.map(listReview);
+  }
+
+  async reviewById(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<ReviewRecord | null> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT id,matter_id,created_by_user_id,name,version,created_at,updated_at
+       FROM app.tabular_reviews WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows[0] ? review(result.rows[0]) : null;
+  }
+
+  async updateReviewName(
+    tx: TenantSession,
+    input: { reviewId: string; name: string; expectedVersion: number },
+  ): Promise<ReviewRecord | null> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `UPDATE app.tabular_reviews
+       SET name=$3,version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND id=$2 AND version=$4 AND deleted_at IS NULL
+       RETURNING id,matter_id,created_by_user_id,name,version,created_at,updated_at`,
+      [ctx.orgId, input.reviewId, input.name, input.expectedVersion],
+    );
+    return result.rows[0] ? review(result.rows[0]) : null;
+  }
+
+  async softDeleteReview(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ deleted: boolean }>(
+      'SELECT ops.lexon_tabular_review_soft_delete($1,$2) AS deleted',
+      [ctx.orgId, reviewId],
+    );
+    return result.rows[0]?.deleted === true;
+  }
+
+  async columnCount(tx: TenantSession, reviewId: string): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ count: string }>(
+      'SELECT count(*) FROM app.tabular_columns WHERE org_id=$1 AND review_id=$2',
+      [ctx.orgId, reviewId],
+    );
+    return Number(result.rows[0]!.count);
+  }
+
+  async insertColumn(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      label: string;
+      question: string;
+      outputType: TabularOutputType;
+      options?: string[] | undefined;
+      modelOverride?: string | undefined;
+      position: number;
+    },
+  ): Promise<TabularColumn> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `UPDATE app.tabular_columns SET position=position+1
+       WHERE org_id=$1 AND review_id=$2 AND position>=$3`,
+      [ctx.orgId, input.reviewId, input.position],
+    );
+    const result = await client.query(
+      `INSERT INTO app.tabular_columns
+         (org_id,review_id,id,position,label,question,output_type,options,model_override)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id,review_id,position,label,question,output_type,options,model_override,version`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        randomUUID(),
+        input.position,
+        input.label,
+        input.question,
+        input.outputType,
+        input.options ? JSON.stringify(input.options) : null,
+        input.modelOverride ?? null,
+      ],
+    );
+    const created = column(result.rows[0]);
+    await client.query(
+      `INSERT INTO app.tabular_cells (org_id,review_id,row_id,column_id)
+       SELECT r.org_id,r.review_id,r.id,$3
+       FROM app.tabular_rows r
+       WHERE r.org_id=$1 AND r.review_id=$2
+       ON CONFLICT DO NOTHING`,
+      [ctx.orgId, input.reviewId, created.id],
+    );
+    return created;
+  }
+
+  async columns(tx: TenantSession, reviewId: string): Promise<TabularColumn[]> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT id,review_id,position,label,question,output_type,options,model_override,version
+       FROM app.tabular_columns WHERE org_id=$1 AND review_id=$2 ORDER BY position,id`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.map(column);
+  }
+
+  async updateColumn(
+    tx: TenantSession,
+    input: {
+      reviewId: string;
+      columnId: string;
+      expectedVersion: number;
+      label?: string | undefined;
+      question?: string | undefined;
+      outputType?: TabularOutputType | undefined;
+      options?: string[] | null | undefined;
+      modelOverride?: string | null | undefined;
+    },
+  ): Promise<{ column: TabularColumn | null; extractionChanged: boolean }> {
+    const { client, ctx } = requireSession(tx);
+    const existing = await client.query(
+      `SELECT question,output_type,options,model_override FROM app.tabular_columns
+       WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [ctx.orgId, input.reviewId, input.columnId],
+    );
+    if (!existing.rows[0]) return { column: null, extractionChanged: false };
+    const before = existing.rows[0];
+    const result = await client.query(
+      `UPDATE app.tabular_columns SET
+         label=coalesce($4,label),
+         question=coalesce($5,question),
+         output_type=coalesce($6,output_type),
+         options=CASE WHEN $7::boolean THEN $8::jsonb ELSE options END,
+         model_override=CASE WHEN $9::boolean THEN $10 ELSE model_override END,
+         version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND id=$3 AND version=$11
+       RETURNING id,review_id,position,label,question,output_type,options,model_override,version`,
+      [
+        ctx.orgId,
+        input.reviewId,
+        input.columnId,
+        input.label ?? null,
+        input.question ?? null,
+        input.outputType ?? null,
+        input.options !== undefined,
+        input.options === undefined ? null : JSON.stringify(input.options),
+        input.modelOverride !== undefined,
+        input.modelOverride ?? null,
+        input.expectedVersion,
+      ],
+    );
+    const updated = result.rows[0] ? column(result.rows[0]) : null;
+    const after = result.rows[0];
+    const extractionChanged = Boolean(
+      after &&
+      (before.question !== after.question ||
+        before.output_type !== after.output_type ||
+        JSON.stringify(before.options) !== JSON.stringify(after.options) ||
+        before.model_override !== after.model_override),
+    );
+    return { column: updated, extractionChanged };
+  }
+
+  async markColumnCellsStale(
+    tx: TenantSession,
+    reviewId: string,
+    columnId: string,
+  ): Promise<void> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `UPDATE app.tabular_cells SET status='stale',version=version+1,updated_at=clock_timestamp()
+       WHERE org_id=$1 AND review_id=$2 AND column_id=$3
+         AND NOT manually_edited AND status IN ('done','error')`,
+      [ctx.orgId, reviewId, columnId],
+    );
+  }
+
+  async reorderColumns(
+    tx: TenantSession,
+    reviewId: string,
+    columnIds: string[],
+  ): Promise<TabularColumn[]> {
+    const { client, ctx } = requireSession(tx);
+    for (const [position, id] of columnIds.entries())
+      await client.query(
+        'UPDATE app.tabular_columns SET position=$4,version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND review_id=$2 AND id=$3',
+        [ctx.orgId, reviewId, id, position],
+      );
+    return this.columns(tx, reviewId);
+  }
+
+  async deleteColumn(
+    tx: TenantSession,
+    reviewId: string,
+    columnId: string,
+  ): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      'DELETE FROM app.tabular_columns WHERE org_id=$1 AND review_id=$2 AND id=$3',
+      [ctx.orgId, reviewId, columnId],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  async rowCount(tx: TenantSession, reviewId: string): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ count: string }>(
+      'SELECT count(*) FROM app.tabular_rows WHERE org_id=$1 AND review_id=$2',
+      [ctx.orgId, reviewId],
+    );
+    return Number(result.rows[0]!.count);
+  }
+
+  async documentVersion(
+    tx: TenantSession,
+    documentVersionId: string,
+  ): Promise<DocumentVersionFacts | null> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT v.id,d.display_name,d.project_id
+       FROM app.document_versions v
+       JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+       WHERE v.org_id=$1 AND v.id=$2 AND v.status='ready'
+         AND d.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM ops.document_chunk_read(v.id,0))`,
+      [ctx.orgId, documentVersionId],
+    );
+    const row = result.rows[0];
+    return row
+      ? { id: row.id, displayName: row.display_name, projectId: row.project_id }
+      : null;
+  }
+
+  async insertRow(
+    tx: TenantSession,
+    input: { reviewId: string; documentVersionId: string; position: number },
+  ): Promise<TabularRow> {
+    const { client, ctx } = requireSession(tx);
+    await client.query(
+      `UPDATE app.tabular_rows SET position=position+1
+       WHERE org_id=$1 AND review_id=$2 AND position>=$3`,
+      [ctx.orgId, input.reviewId, input.position],
+    );
+    const id = randomUUID();
+    await client.query(
+      `INSERT INTO app.tabular_rows (org_id,review_id,id,position,document_version_id)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [ctx.orgId, input.reviewId, id, input.position, input.documentVersionId],
+    );
+    await client.query(
+      `INSERT INTO app.tabular_cells (org_id,review_id,row_id,column_id)
+       SELECT c.org_id,c.review_id,$3,c.id
+       FROM app.tabular_columns c
+       WHERE c.org_id=$1 AND c.review_id=$2
+       ON CONFLICT DO NOTHING`,
+      [ctx.orgId, input.reviewId, id],
+    );
+    const rows = await this.rows(tx, input.reviewId);
+    return rows.find((row) => row.id === id)!;
+  }
+
+  async rows(tx: TenantSession, reviewId: string): Promise<TabularRow[]> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT r.id,r.review_id,r.position,r.document_version_id,r.version,
+         d.display_name AS document_label
+       FROM app.tabular_rows r
+       JOIN app.document_versions v ON v.org_id=r.org_id AND v.id=r.document_version_id
+       JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
+       WHERE r.org_id=$1 AND r.review_id=$2 ORDER BY r.position,r.id`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.map(rowDto);
+  }
+
+  async reorderRows(
+    tx: TenantSession,
+    reviewId: string,
+    rowIds: string[],
+  ): Promise<TabularRow[]> {
+    const { client, ctx } = requireSession(tx);
+    for (const [position, id] of rowIds.entries())
+      await client.query(
+        'UPDATE app.tabular_rows SET position=$4,version=version+1,updated_at=clock_timestamp() WHERE org_id=$1 AND review_id=$2 AND id=$3',
+        [ctx.orgId, reviewId, id, position],
+      );
+    return this.rows(tx, reviewId);
+  }
+
+  async deleteRow(
+    tx: TenantSession,
+    reviewId: string,
+    rowId: string,
+  ): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      'DELETE FROM app.tabular_rows WHERE org_id=$1 AND review_id=$2 AND id=$3',
+      [ctx.orgId, reviewId, rowId],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  async cells(tx: TenantSession, reviewId: string): Promise<TabularCell[]> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      `SELECT row_id,column_id,status,value_json,citations_json,verification_state,
+         manually_edited,manual_note,version,updated_at
+       FROM app.tabular_cells WHERE org_id=$1 AND review_id=$2
+       ORDER BY row_id,column_id`,
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.map(cell);
+  }
+}

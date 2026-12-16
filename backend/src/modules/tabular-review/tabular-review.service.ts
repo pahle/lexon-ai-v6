@@ -1,0 +1,390 @@
+import {
+  TABULAR_REVIEW_COLUMNS_MAX,
+  TABULAR_REVIEW_ROWS_MAX,
+  TabularColumnCreateInputSchema,
+  TabularColumnReorderInputSchema,
+  TabularColumnUpdateInputSchema,
+  TabularReviewCreateInputSchema,
+  TabularReviewListRequestSchema,
+  TabularReviewUpdateInputSchema,
+  TabularRowAddInputSchema,
+  TabularRowReorderInputSchema,
+  type TabularColumn,
+  type TabularOutputType,
+  type TabularReviewDetail,
+  type TabularReviewListResponse,
+  type TabularReviewStatus,
+  type TabularReviewSummary,
+  type TabularRole,
+} from '@lexon/contracts';
+import {
+  TenantDatabase,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
+import {
+  IdentityError,
+  type TenantRequestContext,
+} from '../identity-access/index.js';
+import { TabularReviewAccessService } from './tabular-review-access.service.js';
+import {
+  TabularReviewRepository,
+  type ReviewListRecord,
+  type ReviewRecord,
+} from './tabular-review.repository.js';
+
+const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
+const conflict = () => new IdentityError('CONFLICT', 409);
+
+function encodeCursor(updatedAt: string, id: string): string {
+  return Buffer.from(JSON.stringify({ updatedAt, id }), 'utf8').toString(
+    'base64url',
+  );
+}
+
+function decodeCursor(cursor: string | undefined) {
+  if (!cursor) return undefined;
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    ) as { updatedAt?: unknown; id?: unknown };
+    if (typeof parsed.updatedAt !== 'string' || typeof parsed.id !== 'string')
+      throw invalid();
+    return { updatedAt: parsed.updatedAt, id: parsed.id };
+  } catch (error) {
+    if (error instanceof IdentityError) throw error;
+    throw invalid();
+  }
+}
+
+function roleCapabilities(role: TabularRole) {
+  return {
+    canEdit: role !== 'viewer',
+    canRun: role !== 'viewer',
+    canManageShares: role === 'owner',
+  };
+}
+
+function deriveStatus(input: {
+  rowCount: number;
+  columnCount: number;
+  activeRunCount: number;
+  staleOrErrorCellCount: number;
+  doneCellCount: number;
+  totalCellCount: number;
+}): TabularReviewStatus {
+  if (input.activeRunCount > 0) return 'running';
+  if (input.staleOrErrorCellCount > 0) return 'rerun_needed';
+  if (
+    input.rowCount > 0 &&
+    input.columnCount > 0 &&
+    input.totalCellCount === input.rowCount * input.columnCount &&
+    input.doneCellCount === input.totalCellCount
+  )
+    return 'complete';
+  return 'draft';
+}
+
+function summary(record: ReviewListRecord): TabularReviewSummary {
+  const role = record.role as TabularRole;
+  return {
+    id: record.id,
+    matterId: record.matterId,
+    scope: record.matterId ? 'matter' : 'standalone',
+    name: record.name,
+    version: record.version,
+    status: deriveStatus(record),
+    rowCount: record.rowCount,
+    columnCount: record.columnCount,
+    role,
+    ...roleCapabilities(role),
+    updatedAt: record.updatedAt,
+  };
+}
+
+function detailSummary(
+  record: ReviewRecord,
+  role: TabularRole,
+  counts: {
+    rowCount: number;
+    columnCount: number;
+    activeRunCount: number;
+    staleOrErrorCellCount: number;
+    doneCellCount: number;
+    totalCellCount: number;
+  },
+): Omit<TabularReviewDetail, 'columns' | 'rows' | 'cells'> {
+  return {
+    id: record.id,
+    matterId: record.matterId,
+    scope: record.matterId ? 'matter' : 'standalone',
+    name: record.name,
+    version: record.version,
+    status: deriveStatus(counts),
+    rowCount: counts.rowCount,
+    columnCount: counts.columnCount,
+    role,
+    ...roleCapabilities(role),
+    updatedAt: record.updatedAt,
+    createdAt: record.createdAt,
+  };
+}
+
+function typedOptionsValid(
+  outputType: TabularOutputType,
+  options: string[] | null | undefined,
+): boolean {
+  if (outputType === 'single_select' || outputType === 'multi_select')
+    return Array.isArray(options) && options.length > 0;
+  return options == null;
+}
+
+export class TabularReviewService {
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly access: TabularReviewAccessService,
+    private readonly repository = new TabularReviewRepository(),
+  ) {}
+
+  async create(ctx: TenantRequestContext, input: unknown) {
+    const parsed = TabularReviewCreateInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      if (parsed.matterId) {
+        const matterAccess = await this.repository.projectAccess(
+          tx,
+          parsed.matterId,
+        );
+        if (matterAccess !== 'owner' && matterAccess !== 'editor')
+          throw new IdentityError('NOT_FOUND', 404);
+      }
+      const record = await this.repository.insertReview(tx, parsed);
+      return this.detailInSession(tx, record.id);
+    });
+  }
+
+  async list(ctx: TenantRequestContext, query: unknown) {
+    const raw = query as Record<string, unknown>;
+    const parsed = TabularReviewListRequestSchema.parse({
+      ...raw,
+      limit:
+        raw.limit === undefined || typeof raw.limit === 'number'
+          ? raw.limit
+          : Number(raw.limit),
+    });
+    return this.database.withTenant(ctx, async (tx) => {
+      const records = await this.repository.listReviews(tx, {
+        limit: parsed.limit + 1,
+        cursor: decodeCursor(parsed.cursor),
+        scope: parsed.scope,
+        matterId: parsed.matterId,
+        q: parsed.q,
+      });
+      const visible = records.slice(0, parsed.limit);
+      const last = visible.at(-1);
+      const response: TabularReviewListResponse = {
+        items: visible.map(summary),
+        nextCursor:
+          records.length > parsed.limit && last
+            ? encodeCursor(last.updatedAt, last.id)
+            : null,
+      };
+      return response;
+    });
+  }
+
+  async detail(ctx: TenantRequestContext, reviewId: string) {
+    return this.database.withTenant(ctx, (tx) =>
+      this.detailInSession(tx, reviewId),
+    );
+  }
+
+  private async detailInSession(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<TabularReviewDetail> {
+    const resolved = await this.access.requireReadInSession(tx, reviewId);
+    const record = await this.repository.reviewById(tx, reviewId);
+    if (!record) throw new IdentityError('NOT_FOUND', 404);
+    const columns = await this.repository.columns(tx, reviewId);
+    const rows = await this.repository.rows(tx, reviewId);
+    const cells = await this.repository.cells(tx, reviewId);
+    const counts = {
+      rowCount: rows.length,
+      columnCount: columns.length,
+      activeRunCount: 0,
+      staleOrErrorCellCount: cells.filter(
+        (cell) => cell.status === 'stale' || cell.status === 'error',
+      ).length,
+      doneCellCount: cells.filter((cell) => cell.status === 'done').length,
+      totalCellCount: cells.length,
+    };
+    return {
+      ...detailSummary(record, resolved.role, counts),
+      columns,
+      rows,
+      cells,
+    };
+  }
+
+  async update(ctx: TenantRequestContext, reviewId: string, input: unknown) {
+    const parsed = TabularReviewUpdateInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const updated = await this.repository.updateReviewName(tx, {
+        reviewId,
+        name: parsed.name,
+        expectedVersion: parsed.expectedVersion,
+      });
+      if (!updated) throw conflict();
+      return this.detailInSession(tx, reviewId);
+    });
+  }
+
+  async remove(ctx: TenantRequestContext, reviewId: string): Promise<void> {
+    await this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'delete');
+      if (!(await this.repository.softDeleteReview(tx, reviewId)))
+        throw new IdentityError('NOT_FOUND', 404);
+    });
+  }
+
+  async createColumn(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularColumnCreateInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const count = await this.repository.columnCount(tx, reviewId);
+      if (count >= TABULAR_REVIEW_COLUMNS_MAX || parsed.position > count)
+        throw invalid();
+      return this.repository.insertColumn(tx, { reviewId, ...parsed });
+    });
+  }
+
+  async updateColumn(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    columnId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularColumnUpdateInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const columns = await this.repository.columns(tx, reviewId);
+      const existing = columns.find((column) => column.id === columnId);
+      if (!existing) throw new IdentityError('NOT_FOUND', 404);
+      const mergedOutputType = parsed.outputType ?? existing.outputType;
+      const mergedOptions =
+        parsed.options !== undefined ? parsed.options : existing.options;
+      if (!typedOptionsValid(mergedOutputType, mergedOptions)) throw invalid();
+      const result = await this.repository.updateColumn(tx, {
+        reviewId,
+        columnId,
+        ...parsed,
+        options: parsed.options,
+      });
+      if (!result.column) throw conflict();
+      if (result.extractionChanged)
+        await this.repository.markColumnCellsStale(tx, reviewId, columnId);
+      return result.column;
+    });
+  }
+
+  async reorderColumns(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ): Promise<TabularColumn[]> {
+    const parsed = TabularColumnReorderInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const columns = await this.repository.columns(tx, reviewId);
+      if (
+        parsed.columnIds.length !== columns.length ||
+        new Set(parsed.columnIds).size !== columns.length ||
+        columns.some((column) => !parsed.columnIds.includes(column.id))
+      )
+        throw invalid();
+      return this.repository.reorderColumns(tx, reviewId, parsed.columnIds);
+    });
+  }
+
+  async deleteColumn(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    columnId: string,
+  ): Promise<void> {
+    await this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      if (!(await this.repository.deleteColumn(tx, reviewId, columnId)))
+        throw new IdentityError('NOT_FOUND', 404);
+    });
+  }
+
+  async addRow(ctx: TenantRequestContext, reviewId: string, input: unknown) {
+    const parsed = TabularRowAddInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      const resolved = await this.access.requireCapabilityInSession(
+        tx,
+        reviewId,
+        'edit',
+      );
+      const count = await this.repository.rowCount(tx, reviewId);
+      if (count >= TABULAR_REVIEW_ROWS_MAX || parsed.position > count)
+        throw invalid();
+      const facts = await this.repository.documentVersion(
+        tx,
+        parsed.documentVersionId,
+      );
+      if (
+        !facts ||
+        (resolved.matterId !== null && facts.projectId !== resolved.matterId)
+      )
+        throw new IdentityError('NOT_FOUND', 404);
+      try {
+        return await this.repository.insertRow(tx, { reviewId, ...parsed });
+      } catch (error) {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === '23505'
+        )
+          throw conflict();
+        throw error;
+      }
+    });
+  }
+
+  async reorderRows(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    input: unknown,
+  ) {
+    const parsed = TabularRowReorderInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      const rows = await this.repository.rows(tx, reviewId);
+      if (
+        parsed.rowIds.length !== rows.length ||
+        new Set(parsed.rowIds).size !== rows.length ||
+        rows.some((row) => !parsed.rowIds.includes(row.id))
+      )
+        throw invalid();
+      return this.repository.reorderRows(tx, reviewId, parsed.rowIds);
+    });
+  }
+
+  async deleteRow(
+    ctx: TenantRequestContext,
+    reviewId: string,
+    rowId: string,
+  ): Promise<void> {
+    await this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      if (!(await this.repository.deleteRow(tx, reviewId, rowId)))
+        throw new IdentityError('NOT_FOUND', 404);
+    });
+  }
+}

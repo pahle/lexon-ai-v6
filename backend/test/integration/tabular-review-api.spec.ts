@@ -1,0 +1,564 @@
+import { randomUUID, createHash } from 'node:crypto';
+import { expect } from 'vitest';
+import {
+  TabularColumnSchema,
+  TabularReviewDetailSchema,
+  TabularReviewListResponseSchema,
+  TabularRowSchema,
+} from '@lexon/contracts';
+import { test } from '../setup/file-services.js';
+import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
+import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { createTestApi } from '../setup/test-api.js';
+import { loadRuntimeConfig } from '../../src/config/runtime-config.js';
+import { createAuthEnvironment } from '../setup/auth-environment.js';
+import { securityHarness } from '../setup/security-harness.js';
+import { IdentitySessionService } from '../../src/modules/identity-access/identity-session.service.js';
+import { OrganizationSwitchService } from '../../src/modules/organizations/organization-switch.service.js';
+
+// F13 task 4: review/column/row REST surface. Document contents and extraction
+// text in this test are synthetic fixtures; object keys never leave the API.
+
+const password = 'Tabular-api-42!';
+
+async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
+  const env = createAuthEnvironment(
+    services,
+    `/tmp/lexon-tabular-${randomUUID()}.json`,
+  );
+  const app = await createTestApi(loadRuntimeConfig('api', env));
+  await app.listen(0, '127.0.0.1');
+  const origin = await app.getUrl();
+  const proof = await createAuthFixture(services, { secret: env.AUTH_SECRET });
+  const organizations = createOrganizationInspector(services);
+  const security = securityHarness(proof);
+  const switching = new OrganizationSwitchService(
+    new IdentitySessionService(proof.integration),
+  );
+  const pools = createPlatformPools(services);
+  async function activate(actor: { cookieHeaders: Headers }, orgId: string) {
+    await security.identity(actor.cookieHeaders, (identity) =>
+      switching.select(identity, orgId),
+    );
+  }
+  async function signIn(name: string) {
+    return proof.signIn({
+      body: { name, email: `${randomUUID()}@example.test`, password },
+    });
+  }
+  function jsonHeaders(actor: { cookieHeaders: Headers }) {
+    const headers = new Headers(actor.cookieHeaders);
+    headers.set('content-type', 'application/json');
+    headers.set('origin', 'http://localhost:3000');
+    return headers;
+  }
+  async function api(
+    actor: { cookieHeaders: Headers },
+    method: string,
+    path: string,
+    body?: unknown,
+  ) {
+    const response = await fetch(`${origin}${path}`, {
+      method,
+      headers: jsonHeaders(actor),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return {
+      status: response.status,
+      json: response.status === 204 ? null : await response.json(),
+    };
+  }
+  async function scenario() {
+    const owner = await signIn('Review owner');
+    const editor = await signIn('Review editor');
+    const viewer = await signIn('Review viewer');
+    const outsider = await signIn('Review outsider');
+    const team = await organizations.seedTeam([
+      owner.userId,
+      editor.userId,
+      viewer.userId,
+      outsider.userId,
+    ]);
+    for (const user of [owner, editor, viewer, outsider])
+      await activate(user, team.id);
+    const created = await api(owner, 'POST', '/api/projects', {
+      name: 'Tabular API matter',
+    });
+    if (created.status !== 201)
+      throw new Error(`Project fixture failed: HTTP ${created.status}`);
+    const projectId = created.json.id as string;
+    for (const [user, role] of [
+      [editor, 'editor'],
+      [viewer, 'viewer'],
+    ] as const) {
+      const added = await api(
+        owner,
+        'POST',
+        `/api/projects/${projectId}/members`,
+        {
+          userId: user.userId,
+          role,
+        },
+      );
+      if (added.status !== 201)
+        throw new Error(`Member fixture failed: HTTP ${added.status}`);
+    }
+    return { owner, editor, viewer, outsider, team, projectId };
+  }
+  async function seedDocumentVersion(input: {
+    orgId: string;
+    projectId?: string | null;
+    uploader: { userId: string };
+    status?: string;
+    withChunk?: boolean;
+    displayName?: string;
+  }) {
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const digest = createHash('sha256')
+      .update(`synthetic-${versionId}`)
+      .digest('hex');
+    await pools.migrator.query(
+      `INSERT INTO app.documents
+         (org_id,id,project_id,uploaded_by_user_id,display_name)
+       VALUES ($5,$2,$3,$1,$4)`,
+      [
+        input.uploader.userId,
+        documentId,
+        input.projectId ?? null,
+        input.displayName ?? `Synthetic ${versionId.slice(0, 8)}.pdf`,
+        input.orgId,
+      ],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions
+         (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,object_key,status,page_count,created_by_user_id,activated_at,processed_at)
+       VALUES ($8,$2,$3,1,$4,'application/pdf',128,decode($5,'hex'),$6,$7,1,$1,clock_timestamp(),clock_timestamp())`,
+      [
+        input.uploader.userId,
+        versionId,
+        documentId,
+        input.displayName ?? `Synthetic ${versionId.slice(0, 8)}.pdf`,
+        digest,
+        `synthetic/object/${versionId}`,
+        input.status ?? 'ready',
+        input.orgId,
+      ],
+    );
+    await pools.migrator.query(
+      'UPDATE app.documents SET current_version_id=$2,version_count=1 WHERE id=$1',
+      [documentId, versionId],
+    );
+    if (input.withChunk !== false)
+      await pools.migrator.query(
+        `INSERT INTO app.document_chunks
+           (org_id,document_version_id,chunk_index,text,search_vector,anchor)
+         VALUES ($2,$1,0,'synthetic indexed text',to_tsvector('english','synthetic indexed text'),'{}'::jsonb)`,
+        [versionId, input.orgId],
+      );
+    return { documentId, versionId };
+  }
+  return { app, api, signIn, scenario, seedDocumentVersion, pools };
+}
+
+test('review CRUD, list filters, pagination, optimistic rename, and uniform denial', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const { owner, editor, viewer, outsider, projectId } =
+      await world.scenario();
+    const matter = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Matter diligence matrix',
+      matterId: projectId,
+    });
+    expect(matter.status).toBe(201);
+    const detail = TabularReviewDetailSchema.parse(matter.json);
+    expect(detail).toMatchObject({
+      scope: 'matter',
+      role: 'owner',
+      version: 1,
+      canEdit: true,
+      canRun: true,
+    });
+
+    const standalone = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Standalone comparator',
+      matterId: null,
+    });
+    expect(standalone.status).toBe(201);
+    const secondMatter = await world.api(
+      owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Second matter matrix',
+        matterId: projectId,
+      },
+    );
+    expect(secondMatter.status).toBe(201);
+
+    const editorList = await world.api(
+      editor,
+      'GET',
+      '/api/tabular-reviews?scope=matter&q=diligence',
+    );
+    expect(editorList.status).toBe(200);
+    const list = TabularReviewListResponseSchema.parse(editorList.json);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ id: detail.id, role: 'editor' });
+
+    const page1 = await world.api(owner, 'GET', '/api/tabular-reviews?limit=1');
+    expect(page1.status).toBe(200);
+    const firstPage = TabularReviewListResponseSchema.parse(page1.json);
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.nextCursor).toBeTruthy();
+    const page2 = await world.api(
+      owner,
+      'GET',
+      `/api/tabular-reviews?limit=1&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
+    );
+    const secondPage = TabularReviewListResponseSchema.parse(page2.json);
+    expect(secondPage.items).toHaveLength(1);
+    expect(secondPage.items[0]!.id).not.toBe(firstPage.items[0]!.id);
+
+    const viewerRead = await world.api(
+      viewer,
+      'GET',
+      `/api/tabular-reviews/${detail.id}`,
+    );
+    expect(viewerRead.status).toBe(200);
+    expect(TabularReviewDetailSchema.parse(viewerRead.json)).toMatchObject({
+      role: 'viewer',
+      canEdit: false,
+      canRun: false,
+    });
+    const viewerRename = await world.api(
+      viewer,
+      'PATCH',
+      `/api/tabular-reviews/${detail.id}`,
+      { name: 'Viewer overwrite', expectedVersion: 1 },
+    );
+    expect(viewerRename.status).toBe(403);
+
+    const renamed = await world.api(
+      owner,
+      'PATCH',
+      `/api/tabular-reviews/${detail.id}`,
+      {
+        name: 'Matter diligence matrix v2',
+        expectedVersion: 1,
+      },
+    );
+    expect(renamed.status).toBe(200);
+    expect(renamed.json.name).toBe('Matter diligence matrix v2');
+    expect(renamed.json.version).toBe(2);
+    const staleRename = await world.api(
+      owner,
+      'PATCH',
+      `/api/tabular-reviews/${detail.id}`,
+      {
+        name: 'Lost update',
+        expectedVersion: 1,
+      },
+    );
+    expect(staleRename.status).toBe(409);
+
+    const missing = await world.api(
+      outsider,
+      'GET',
+      `/api/tabular-reviews/${randomUUID()}`,
+    );
+    const denied = await world.api(
+      outsider,
+      'GET',
+      `/api/tabular-reviews/${detail.id}`,
+    );
+    expect(missing.status).toBe(404);
+    expect(denied.status).toBe(404);
+    const strip = (body: Record<string, unknown>) => {
+      const copy = { ...(body ?? {}) };
+      delete copy.requestId;
+      return copy;
+    };
+    expect(strip(denied.json)).toEqual(strip(missing.json));
+
+    const deleted = await world.api(
+      owner,
+      'DELETE',
+      `/api/tabular-reviews/${detail.id}`,
+    );
+    expect(deleted.status).toBe(204);
+    expect(
+      (await world.api(owner, 'GET', `/api/tabular-reviews/${detail.id}`))
+        .status,
+    ).toBe(404);
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('column lifecycle validates typed options, reorders atomically, and invalidates only non-manual cells in that column', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const { owner, team, projectId } = await world.scenario();
+    const review = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Column matrix',
+      matterId: projectId,
+    });
+    const reviewId = review.json.id as string;
+    const reviewOrgId = team.id;
+    const version = await world.seedDocumentVersion({
+      orgId: reviewOrgId,
+      projectId,
+      uploader: owner,
+      displayName: 'Indexed contract.pdf',
+    });
+    const row = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: version.versionId,
+        position: 0,
+      },
+    );
+    expect(row.status).toBe(201);
+    const rowId = row.json.id as string;
+
+    const first = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Notice period',
+        question: 'What notice period applies?',
+        outputType: 'number',
+        position: 0,
+      },
+    );
+    expect(first.status).toBe(201);
+    const firstColumn = TabularColumnSchema.parse(first.json);
+    const invalid = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Bad choices',
+        question: 'Pick options',
+        outputType: 'multi_select',
+        options: [],
+        position: 1,
+      },
+    );
+    expect(invalid.status).toBe(400);
+    const second = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Data protection',
+        question: 'Which data-protection clauses appear?',
+        outputType: 'multi_select',
+        options: ['PDP', 'security'],
+        position: 1,
+      },
+    );
+    expect(second.status).toBe(201);
+    const secondColumn = TabularColumnSchema.parse(second.json);
+
+    await world.pools.migrator.query(
+      `UPDATE app.tabular_cells SET status='done',manually_edited=false WHERE row_id=$1 AND column_id=$2`,
+      [rowId, firstColumn.id],
+    );
+    await world.pools.migrator.query(
+      `UPDATE app.tabular_cells SET status='done',manually_edited=true,manual_updated_by_user_id=$3,manual_updated_at=clock_timestamp() WHERE row_id=$1 AND column_id=$2`,
+      [rowId, secondColumn.id, owner.userId],
+    );
+    const updated = await world.api(
+      owner,
+      'PATCH',
+      `/api/tabular-reviews/${reviewId}/columns/${firstColumn.id}`,
+      { question: 'What notice or cure period applies?', expectedVersion: 1 },
+    );
+    expect(updated.status).toBe(200);
+    expect(updated.json.version).toBe(2);
+    const states = await world.pools.migrator.query<{
+      column_id: string;
+      status: string;
+      manually_edited: boolean;
+    }>(
+      'SELECT column_id,status,manually_edited FROM app.tabular_cells WHERE row_id=$1 ORDER BY column_id',
+      [rowId],
+    );
+    expect(states.rows).toHaveLength(2);
+    expect(states.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          column_id: firstColumn.id,
+          status: 'stale',
+          manually_edited: false,
+        }),
+        expect.objectContaining({
+          column_id: secondColumn.id,
+          status: 'done',
+          manually_edited: true,
+        }),
+      ]),
+    );
+
+    const reordered = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns/reorder`,
+      {
+        columnIds: [secondColumn.id, firstColumn.id],
+      },
+    );
+    expect(reordered.status).toBe(200);
+    expect(reordered.json.map((column: { id: string }) => column.id)).toEqual([
+      secondColumn.id,
+      firstColumn.id,
+    ]);
+    const removed = await world.api(
+      owner,
+      'DELETE',
+      `/api/tabular-reviews/${reviewId}/columns/${secondColumn.id}`,
+    );
+    expect(removed.status).toBe(204);
+    const remaining = await world.pools.migrator.query<{ count: string }>(
+      'SELECT count(*) FROM app.tabular_cells WHERE column_id=$1',
+      [secondColumn.id],
+    );
+    expect(Number(remaining.rows[0]!.count)).toBe(0);
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('row lifecycle requires exact accessible indexed versions, reorders rows, and removes only that row cells', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const { owner, editor, team, projectId } = await world.scenario();
+    const review = await world.api(owner, 'POST', '/api/tabular-reviews', {
+      name: 'Row matrix',
+      matterId: projectId,
+    });
+    const reviewId = review.json.id as string;
+    const reviewOrgId = team.id;
+    const column = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/columns`,
+      {
+        label: 'Row cascade probe',
+        question: 'Synthetic question?',
+        outputType: 'text',
+        position: 0,
+      },
+    );
+    expect(column.status).toBe(201);
+    const readyA = await world.seedDocumentVersion({
+      orgId: reviewOrgId,
+      projectId,
+      uploader: owner,
+      displayName: 'Ready A.pdf',
+    });
+    const readyB = await world.seedDocumentVersion({
+      orgId: reviewOrgId,
+      projectId,
+      uploader: owner,
+      displayName: 'Ready B.pdf',
+    });
+    const unindexed = await world.seedDocumentVersion({
+      orgId: reviewOrgId,
+      projectId,
+      uploader: owner,
+      status: 'extracting',
+      withChunk: false,
+      displayName: 'Unindexed.pdf',
+    });
+    const rejected = await world.api(
+      editor,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: unindexed.versionId,
+        position: 0,
+      },
+    );
+    expect(rejected.status).toBe(404);
+
+    const first = await world.api(
+      editor,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: readyA.versionId,
+        position: 0,
+      },
+    );
+    expect(first.status).toBe(201);
+    const firstRow = TabularRowSchema.parse(first.json);
+    expect(firstRow.documentLabel).toBe('Ready A.pdf');
+    const second = await world.api(
+      editor,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: readyB.versionId,
+        position: 1,
+      },
+    );
+    expect(second.status).toBe(201);
+    const secondRow = TabularRowSchema.parse(second.json);
+    const duplicate = await world.api(
+      editor,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows`,
+      {
+        documentVersionId: readyA.versionId,
+        position: 2,
+      },
+    );
+    expect(duplicate.status).toBe(409);
+
+    const reordered = await world.api(
+      editor,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/rows/reorder`,
+      {
+        rowIds: [secondRow.id, firstRow.id],
+      },
+    );
+    expect(reordered.status).toBe(200);
+    expect(reordered.json.map((row: { id: string }) => row.id)).toEqual([
+      secondRow.id,
+      firstRow.id,
+    ]);
+    const removed = await world.api(
+      editor,
+      'DELETE',
+      `/api/tabular-reviews/${reviewId}/rows/${firstRow.id}`,
+    );
+    expect(removed.status).toBe(204);
+    const counts = await world.pools.migrator.query<{
+      row_id: string;
+      count: string;
+    }>(
+      'SELECT row_id,count(*) FROM app.tabular_cells WHERE review_id=$1 GROUP BY row_id',
+      [reviewId],
+    );
+    expect(counts.rows).toEqual([{ row_id: secondRow.id, count: '1' }]);
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);

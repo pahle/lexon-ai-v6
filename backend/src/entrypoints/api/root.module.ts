@@ -84,6 +84,10 @@ import {
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import {
+  TabularReviewController,
+  tabularReviewApiProviders,
+} from '../../modules/tabular-review/index.js';
+import {
   LegalHoldController,
   LegalHoldService,
   RetentionPolicyController,
@@ -153,6 +157,7 @@ export class ApiRootModule {
               },
               ...workflowsApiProviders(),
               ...skillsApiProviders(),
+              ...tabularReviewApiProviders(),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],
@@ -331,6 +336,7 @@ export class ApiRootModule {
               FeatureSettingsController,
               MatterMemoryController,
               WorkflowsController,
+              TabularReviewController,
               SkillsController,
               SkillPinsController,
               SkillSharesController,

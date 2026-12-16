@@ -278,6 +278,72 @@ REVOKE ALL ON FUNCTION ops.lexon_tabular_review_access(uuid,uuid,uuid) FROM PUBL
 GRANT EXECUTE ON FUNCTION ops.lexon_tabular_review_access(uuid,uuid,uuid) TO lexon_app;
 --> statement-breakpoint
 
+-- Update WITH CHECK evaluates the post-update row. Soft-deleted rows are
+-- intentionally invisible to the strict three-argument resolver, so the
+-- update policy uses this transition-only resolver to retain the actor's
+-- pre-delete capability while applying the deletion tombstone. It is not a
+-- read oracle: every read policy continues to use the strict resolver, and
+-- tabular_reviews_select separately requires deleted_at IS NULL.
+CREATE FUNCTION ops.lexon_tabular_review_access_including_deleted(input_org_id uuid, input_review_id uuid, input_user_id uuid)
+RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,app,auth,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid;
+  row_matter uuid; row_creator uuid; share_role text;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL
+    OR input_org_id IS DISTINCT FROM context_org
+    OR input_user_id IS DISTINCT FROM context_user
+    OR input_review_id IS NULL THEN RETURN 'none'; END IF;
+  IF NOT ops.lexon_org_member(input_org_id,input_user_id) THEN RETURN 'none'; END IF;
+  SELECT r.matter_id,r.created_by_user_id INTO row_matter,row_creator
+    FROM app.tabular_reviews r
+    WHERE r.org_id=input_org_id AND r.id=input_review_id;
+  IF NOT FOUND THEN RETURN 'none'; END IF;
+  IF row_matter IS NOT NULL THEN
+    RETURN ops.lexon_project_access(input_org_id,row_matter,input_user_id);
+  END IF;
+  IF row_creator=input_user_id THEN RETURN 'owner'; END IF;
+  SELECT sh.role INTO share_role FROM app.tabular_review_shares sh
+    WHERE sh.org_id=input_org_id AND sh.review_id=input_review_id
+      AND sh.user_id=input_user_id;
+  RETURN COALESCE(share_role,'none');
+END $$;
+REVOKE ALL ON FUNCTION ops.lexon_tabular_review_access_including_deleted(uuid,uuid,uuid) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.lexon_tabular_review_access_including_deleted(uuid,uuid,uuid) TO lexon_app;
+--> statement-breakpoint
+
+-- Soft deletion is a narrow definer because PostgreSQL evaluates update
+-- WITH CHECK against the post-update row while capability resolution must
+-- use the pre-delete standing. The function is claims-bound, re-checks the
+-- central strict owner capability before mutating, is idempotent, and
+-- returns only a boolean.
+CREATE FUNCTION ops.lexon_tabular_review_soft_delete(input_org_id uuid, input_review_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,app,auth,ops,pg_temp AS $$
+DECLARE context_org uuid; context_user uuid;
+BEGIN
+  context_org:=NULLIF(current_setting('app.org_id',true),'')::uuid;
+  context_user:=NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF context_org IS NULL OR context_user IS NULL
+    OR input_org_id IS DISTINCT FROM context_org OR input_review_id IS NULL THEN
+    RETURN false;
+  END IF;
+  IF ops.lexon_tabular_review_access(input_org_id,input_review_id,context_user)<>'owner' THEN
+    RETURN false;
+  END IF;
+  UPDATE app.tabular_reviews r
+  SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()
+  WHERE r.org_id=input_org_id AND r.id=input_review_id AND r.deleted_at IS NULL;
+  RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION ops.lexon_tabular_review_soft_delete(uuid,uuid) FROM PUBLIC,lexon_auth;
+GRANT EXECUTE ON FUNCTION ops.lexon_tabular_review_soft_delete(uuid,uuid) TO lexon_app;
+--> statement-breakpoint
+
 CREATE POLICY tabular_reviews_select ON app.tabular_reviews FOR SELECT TO lexon_app
   USING (org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
     AND deleted_at IS NULL
@@ -296,7 +362,7 @@ CREATE POLICY tabular_reviews_update ON app.tabular_reviews FOR UPDATE TO lexon_
     AND ops.lexon_tabular_review_access(org_id,id,
       NULLIF(current_setting('app.user_id',true),'')::uuid) IN ('owner','editor'))
   WITH CHECK (org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
-    AND ops.lexon_tabular_review_access(org_id,id,
+    AND ops.lexon_tabular_review_access_including_deleted(org_id,id,
       NULLIF(current_setting('app.user_id',true),'')::uuid) IN ('owner','editor'));
 CREATE POLICY tabular_reviews_delete ON app.tabular_reviews FOR DELETE TO lexon_app
   USING (org_id=NULLIF(current_setting('app.org_id',true),'')::uuid
