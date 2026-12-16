@@ -618,3 +618,14 @@ Visual packet hygiene is resolved: the seven editor/version document-state captu
 The refreshed direct document capture again completed all F14 captures and then failed only at the pre-existing central F4.1 `document-preview-preparing` assumption; this remains a separate central-governance adjudication item.
 
 Acceptance matrix was updated locally with the corrected evidence. Next: commit/push this acceptance/checkpoint documentation if appropriate, monitor exact-head CI for `8c2ab33c`, triage failures without weakening semantics, then present the packet for owner adjudication. STOP (d) remains unapproved.
+
+
+## 2026-12-16 deep-link browser proof / CI triage
+
+Deep-link gap fixed and browser-proven: chat `edit_document` cards now navigate to `/matters/:id/documents/:documentId?focusEdit=:editId`; the document route forwards `focusEditId`; the canonical shell waits for the durable edit row/review handler and activates the matching live EigenPal revision key. Real compose Linux Chromium proof passed 1/1 in 12.6s, including `focusEdit` URL and accessible `Revision target is in view.` confirmation. Commits: `c6e1baeb fix(f14): deep link chat edit cards to revisions`, `7f0ea99a test(f14): stream browser asset credential scans`.
+
+Exact-head CI triage for superseded `75486264` produced two reproducible findings. (1) `unit-integration` eval failure is not model flakiness: the first editor real-eval generation is estimated at 19,442 tokens against the owner-fixed 18,650 ceiling, fails before any model request with `AI_BUDGET_EXCEEDED`, and local reproduction matches CI exactly. Component evidence: schemas 8,518 bytes (`ask_user` 2,969; `edit_document` 1,038), system instructions 4,787 bytes, plus seeded context. Isolating edit scenarios did not reduce the estimate. This is a pre-existing STOP (c) measurement/envelope defect requiring either semantic input reduction or owner re-adjudication; do not raise the ceiling unilaterally. (2) `compose-e2e (3/3)` central visual failure is the documented obsolete F4.1 DOCX-preview baseline (`document-docx-preview`, with `document-preview-preparing` also conceptually obsolete). This requires the already-listed owner adjudication; do not promote baselines or mark central states planned unilaterally. The topology `stdout maxBuffer` failure was a real test scalability defect exposed by the larger EigenPal bundle and is fixed RED→GREEN by streaming the exact credential scan; focused topology proof passed 1/1.
+
+Library caveat: project-scope deep links are proven. Library edit cards still navigate to the library collection because the product has no library document editor route; do not claim library jump-to-canvas support.
+
+Next: push these commits, monitor the new exact-head CI, and post/update reviewer evidence. STOP (d) remains blocked on owner adjudication of visual/governance and the eval input-envelope defect.
