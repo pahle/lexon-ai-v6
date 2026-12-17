@@ -250,7 +250,25 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
         cell.runId === input.runId &&
         (cell.status === 'pending' || cell.status === 'running'),
     );
-    if (targeted.length === 0) return;
+    if (targeted.length === 0) {
+      await this.database.withTenant(ctx, (tx) =>
+        this.repository.completeExtractionGroup(tx, {
+          reviewId: input.reviewId,
+          runId: input.runId,
+          rowId: input.rowId,
+          generation: input.generation,
+          usage: {
+            modelCalls: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            cachedInputTokens: 0,
+            costUsd: '0',
+          },
+          cells: [],
+        }),
+      );
+      return;
+    }
     const estimate = estimateTabularRun({
       rows: [snapshot.row],
       columns: snapshot.columns.map((column) => ({

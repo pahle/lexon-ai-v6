@@ -45,7 +45,7 @@ import {
 import { TabularExportWorker } from '../modules/tabular-review/export/tabular-export.worker.js';
 import { TabularReviewRepository } from '../modules/tabular-review/tabular-review.repository.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
-import { TabularExtractionWorker } from '../modules/tabular-review/index.js';
+import { TabularExtractionWorker } from '../modules/tabular-review/tabular-extraction-worker.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { StreamHub } from '../infrastructure/queue/stream-hub.js';
 export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {

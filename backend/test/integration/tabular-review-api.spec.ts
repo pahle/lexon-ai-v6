@@ -2544,6 +2544,92 @@ test('manual cell edit validates typed value, optimistic version, capability, an
   }
 }, 120_000);
 
+test('manual edit before extraction snapshot reconciles the run terminally', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Manual edit before extraction matrix',
+    });
+    const editPath = `/api/tabular-reviews/${fixture.reviewId}/cells/${fixture.rowId}/${fixture.columnId}`;
+    const before = await world.api(scenario.owner, 'GET', editPath);
+    const edited = await world.api(scenario.owner, 'PATCH', editPath, {
+      value: { type: 'text', text: 'Manual override before extraction' },
+      expectedVersion: before.json.version,
+    });
+    expect(edited.status).toBe(200);
+    let modelCalls = 0;
+    const caller = {
+      call: async () => {
+        modelCalls += 1;
+        throw new Error('model must not be called for a manual-only row');
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(database, caller),
+    );
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        {
+          signal: new AbortController().signal,
+          permit: {
+            orgId: scenario.team.id,
+            slot: 0,
+            leaseMs: 1000,
+            ownerReference: {
+              orgId: scenario.team.id,
+              slot: 0,
+              ownerToken: randomUUID(),
+            },
+            renew: async () => 'renewed' as const,
+            release: async () => true,
+            releaseChecked: async () => 'released' as const,
+          },
+        },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+    expect(modelCalls).toBe(0);
+    const runRow = await world.pools.migrator.query<{ status: string }>(
+      `SELECT status FROM app.tabular_runs
+       WHERE org_id=$1 AND review_id=$2 AND id=$3`,
+      [scenario.team.id, fixture.reviewId, fixture.run.id],
+    );
+    expect(['completed', 'completed_with_errors']).toContain(
+      runRow.rows[0]?.status,
+    );
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
 test('manual edit landing during extraction is not overwritten by run completion', async ({
   services,
 }) => {

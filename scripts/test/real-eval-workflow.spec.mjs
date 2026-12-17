@@ -42,3 +42,11 @@ test('real workflow output is score-only and PR mock evals remain in the CI test
     ['main'],
   );
 });
+
+test('tabular calibration uses the root Vitest project invocation', () => {
+  assert.match(
+    workflow,
+    /vitest run --config \.\.\/vitest\.config\.ts --project backend-integration test\/integration\/tabular-usage-calibration\.spec\.ts/,
+  );
+  assert.doesNotMatch(workflow, /passWithNoTests/);
+});

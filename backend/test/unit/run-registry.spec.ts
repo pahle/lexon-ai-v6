@@ -273,6 +273,7 @@ describe('run registry', () => {
       expect.arrayContaining([
         expect.objectContaining({ id: 'chat', priority: 1 }),
         expect.objectContaining({ id: 'project-chat', priority: 1 }),
+        expect.objectContaining({ id: 'tabular-chat', priority: 1 }),
         expect.objectContaining({ id: 'subagent', priority: 2 }),
         expect.objectContaining({ id: 'chat-title', priority: 5 }),
       ]),
@@ -289,7 +290,7 @@ describe('run registry', () => {
     expect(byId.get('subagent')?.capabilities).not.toContain(
       'subagents.delegate',
     );
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(4);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(5);
     expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(13);
   });
 });
