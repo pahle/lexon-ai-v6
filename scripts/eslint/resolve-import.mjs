@@ -156,18 +156,7 @@ export function classifyImport({
   const loadHarnessTest =
     /^scripts\/test\/chat-load-.+\.spec\.mjs$/u.test(source) &&
     /^backend\/test\/load\/[^/]+\.mjs$/u.test(target ?? '');
-  const f19SpikeEvidenceRunner =
-    source === 'scripts/f19-s1-spike/run.mjs' &&
-    [
-      'backend/test/spikes/f14-s1/fixture.mjs',
-      'backend/test/spikes/f19-s1/ooxml-fragment.mjs',
-    ].includes(target ?? '');
-  if (
-    target?.startsWith('backend/test/') &&
-    !testSource &&
-    !loadHarnessTest &&
-    !f19SpikeEvidenceRunner
-  )
+  if (target?.startsWith('backend/test/') && !testSource && !loadHarnessTest)
     return deny('test-private');
   if (dbPublic && owner === 'backend' && !inDb && !testSource && !typeOnly) {
     if (
