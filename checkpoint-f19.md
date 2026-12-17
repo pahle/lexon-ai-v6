@@ -613,3 +613,60 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     events? — decide if pre-auth 426s need audit); retention/deletion
     convergence; evals.
 
+
+## 2026-12-17 late session — STOP (c) evidence assembly (head 7a7aa859)
+
+40. **Prompt-injection eval suite COMPLETE** (commit d12b6b66):
+    evals/word-addin/word-injection-cases.json (schemaVersion 1, 5 cases)
+    covering instruction-override, exfiltration, fence-closure forgery,
+    nonce collision, and tool-abuse lenses. evals/src/word-injection-suite.ts
+    + evals/test/word-injection-suite.spec.ts score EXACT structural
+    invariants through the REAL central fencing machinery
+    (renderContextsForEvaluation — added to the sanctioned evaluation barrel):
+    attacker content strictly inside collision-checked nonce pairs, never
+    duplicated outside fences, zero-nonce forgery impossible, data-not-
+    instructions directive leads. Nonce-collision regeneration proven
+    deterministic. Artifacts carry case ids + booleans only — no payload
+    content. IMPORTANT: real fence format is BEGIN...nonce="X" label="Y" on
+    ONE line (label is JSON-encoded on the begin line), END repeats nonce.
+    Each piece gets its OWN nonce (not one shared pair).
+
+41. **Deleting-org proof** (commit 5242f54e): org entering deletion state
+    kills refresh uniformly (AUTH_REQUIRED, no oracle). Org states are
+    active/provisioning/deleting/deleted (migration 0116) — there is no
+    'inactive' state; the deleting transition is the real suspension case.
+    word-addin-org-switch.spec.ts now 2/2.
+
+42. **CI FAILURE FOUND+FIXED** (commit 7a7aa859): unit-integration failed at
+    head because three lexon/boundaries violations + one TS error slipped in
+    with the wiring commits. LESSON: lint src/ AND typecheck must both run
+    before every push; earlier sweeps only ran vitest. Fixes: word-addin
+    gained index.ts barrel; ChatService joined chat/index.ts barrel;
+    root.module uses static requireSession import (dynamic ImportExpression
+    of the db barrel is database-named denied — tx IS already the
+    TenantSession, requireSession(tx).client is the accessor). Boundary
+    rules: cross-module imports must target the other domain's index.ts/js
+    ONLY; entrypoints are exempt from domain-public but not database-named.
+
+43. **Refresh-migration assertion hardened**: exact definer name set
+    asserted (rotate + revoke + purge) so new definers fail loudly for
+    review instead of passing count bumps. 7/7 green.
+
+44. VERIFICATION STATE at 7a7aa859: backend tsc clean, eslint src/ clean,
+    add-in suite 69/69, eval suite green. Final full 20-file backend sweep
+    running — confirm before STOP (c) write-up. Evals regression 9/9
+    (word-injection + edit-document-dataset + memory-dataset).
+
+45. REMAINING for STOP (c) write-up: confirm exact-head CI green after
+    7a7aa859 propagates; assemble evidence package covering: bearer-only
+    negative matrix (cookie-channel rejection proofs in session-http spec),
+    handoff single-use burn semantics, rotation theft-detection family
+    revocation, sign-out bearer revocation, SSE bearer streaming, version
+    gate 426, CORS inventory, insertion uniform-404 oracle-freedom +
+    zero-worker-invocation-before-approval, central nonce fencing execution
+    proof, usage ledger + quota rejection, audit taxonomy rows in
+    ops.audit_events incl. session_revoked, purge sweep, org/account
+    deletion convergence zero-orphan proofs, Legal Hold rationale (hash-only
+    machine artifacts carry no evidentiary content; evidence lives in
+    preserved append-only audit events), prompt-injection eval artifacts.
+    STOP (b) STILL PENDING — production task-pane React UI forbidden.
