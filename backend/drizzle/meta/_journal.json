@@ -1058,6 +1058,13 @@
       "when": 1793950000000,
       "tag": "0204_word_addin_org_deletion_convergence",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1793960000000,
+      "tag": "0205_word_addin_account_deletion_convergence",
+      "breakpoints": true
     }
   ]
 }
