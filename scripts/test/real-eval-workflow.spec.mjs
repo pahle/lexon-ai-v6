@@ -62,3 +62,18 @@ test('tabular calibration dedicated config selects exactly the authorized spec',
   );
   assert.match(config, /globalSetup:/);
 });
+
+test('tabular calibration global setup does not require built contracts before package preparation', () => {
+  const setup = readFileSync(
+    'backend/test/setup/global-infrastructure.ts',
+    'utf8',
+  );
+  assert.doesNotMatch(
+    setup,
+    /^import\s*\{\s*prepareEvaluationInfrastructure\s*\}\s*from\s*['"]\.\.\/\.\.\/src\/evaluation\/index\.js['"];/m,
+  );
+  assert.match(
+    setup,
+    /await import\(['"]\.\.\/\.\.\/src\/evaluation\/index\.js['"]\)/,
+  );
+});
