@@ -124,7 +124,7 @@ export function createApiClient(options: ApiClientOptions): AddinApiClient {
       method,
       credentials: 'omit',
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? null : JSON.stringify(body),
     });
   };
 

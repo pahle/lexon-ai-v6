@@ -30,7 +30,7 @@ describe('dialog messenger transport', () => {
   function fakeUi() {
     return {
       messageParent: vi.fn(),
-      isSetSupported: vi.fn(() => true),
+      isSetSupported: vi.fn((name: string) => name.length > 0),
     };
   }
 
