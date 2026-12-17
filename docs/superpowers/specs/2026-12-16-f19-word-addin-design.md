@@ -57,7 +57,8 @@ Hard boundaries:
    substitution in a worker thread. The resulting DOCX was reduced to a bounded
    flat-OPC package containing exactly the revised paragraph. Evidence: two
    native revision nodes, exact `Lexon AI (on behalf of Spike User)` attribution,
-   two exact anchors, zero external relationships, and 1,200 bytes against a
+   two exact anchors, zero external relationships, and namespace-well-formed
+   output whose exact byte count is recorded in `results.json` against a
    65,536-byte spike budget; the exact duration is recorded in `results.json`.
    Network primitives were hard-failed before loading the worker; completion evidences
    that the mutation path does not require network egress.
@@ -390,7 +391,11 @@ headers/footers, images, content controls, and multi-paragraph structural
 operations are out of scope until separately spiked. Every executable target in
 v1 is exactly one tracked paragraph; smaller arbitrary subranges and
 multi-paragraph replacements are rejected rather than approximated. Invalid or
-unsupported fragments fail before reaching Word. Worker execution remains bounded by the
+unsupported fragments fail before reaching Word. Every fragment must be namespace-well-formed
+XML: namespace prefixes used by extracted document content (for example the
+`w14` paragraph identity attributes EigenPal emits) must be declared in the
+fragment, and validation must parse the fragment rather than trusting string
+assembly. Worker execution remains bounded by the
 editor-port timeout; the spike-scale integration proof must stay below five
 seconds while production latency is observed through content-free metrics.
 

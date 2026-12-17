@@ -19,11 +19,16 @@ text or OOXML payload text.
 
 ## Result summary
 
-- Server OOXML: PASS. One mutated paragraph became a 1,200-byte flat-OPC
-  package with two native revisions (`w:ins`/`w:del`), author
-  `Lexon AI (on behalf of Spike User)`, two exact revision anchors, zero
-  external relationships, and a 65,536-byte budget; the exact end-to-end
-  duration is recorded in `results.json`. Network APIs were hard-failed in the
+- Server OOXML: PASS. One mutated paragraph became a namespace-well-formed
+  flat-OPC package (exact byte count in `results.json`, far under the
+  65,536-byte budget) with two native revisions (`w:ins`/`w:del`), author
+  `Lexon AI (on behalf of Spike User)`, two exact revision anchors, and zero
+  external relationships. Namespace well-formedness is validated, not assumed:
+  an earlier harness revision dropped the `w14` namespace declaration EigenPal
+  emits on revised paragraphs, producing fragments real Word would reject; the
+  harness now carries the source document root's namespace declarations into
+  the fragment and asserts structural XML validity plus declared prefixes.
+  Network APIs were hard-failed in the
   worker lane; successful completion therefore evidences no required network
   egress. Fragment hashes differ across runs because native revision `w:date`
   attributes record actual generation time (verified: three runs produced three

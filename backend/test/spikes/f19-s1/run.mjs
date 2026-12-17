@@ -122,6 +122,7 @@ const evidence = {
     durationMs: Math.round(serverMs),
     sha256: sha256(fragment.ooxml),
     externalRelationships: 0,
+    namespaceWellFormed: true,
     documentTextIncluded: false,
   },
   officeHostPort: {

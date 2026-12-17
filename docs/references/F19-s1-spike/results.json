@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "spike": "F19-S1",
-  "generatedAt": "2026-12-17T15:54:26.172Z",
+  "generatedAt": "2026-12-17T16:43:01.300Z",
   "cleanRoom": true,
   "commercialLicenseGate": "EigenPal production license remains open; spike is development evidence only",
   "serverOoxml": {
@@ -11,11 +11,12 @@
     "author": "Lexon AI (on behalf of Spike User)",
     "revisionCount": 2,
     "revisionAnchorCount": 2,
-    "flatOpcBytes": 1200,
+    "flatOpcBytes": 1343,
     "byteBudget": 65536,
-    "durationMs": 133,
-    "sha256": "181384f1ba1970d6ce03b4e03e93e10c833b87df2fa98c0777834444e48c4a85",
+    "durationMs": 122,
+    "sha256": "1915e23deb89f523a0d543d6ec87fdf0c573b1aedefcfe201be7b05e7e476d96",
     "externalRelationships": 0,
+    "namespaceWellFormed": true,
     "documentTextIncluded": false
   },
   "officeHostPort": {

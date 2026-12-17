@@ -60,7 +60,14 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    distinct hashes, stable structure). Spec/plan language that implied
    deterministic or byte-identical regeneration was corrected to semantic
    idempotency; no security binding depends on byte identity.
-9. Final validation/adjudication is the active step. The authoritative exact
-   head and exact-head CI links are in the latest plain-text STOP (a)
-   adjudication comment on PR #363; do not infer current validity from this
-   checkpoint alone. No product implementation may begin before approval.
+9. A namespace probe then proved a material harness defect: EigenPal emits
+   `w14` paragraph attributes, but the flat-OPC fragment wrapper declared only
+   `w`, producing namespace-malformed fragments real Word would reject. TDD:
+   validation assertion failed RED on `w14`, the builder now carries source
+   namespace declarations into the fragment and validates structure/prefixes,
+   spike GREEN. Spec/plan/README/acceptance updated; byte count moved to
+   `results.json` as the source of truth.
+10. Final validation/adjudication is the active step. The authoritative exact
+    head and exact-head CI links are in the latest plain-text STOP (a)
+    adjudication comment on PR #363; do not infer current validity from this
+    checkpoint alone. No product implementation may begin before approval.
