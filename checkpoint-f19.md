@@ -317,3 +317,24 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: Task 5 dialog/web handoff UX shell (frontend/ dialog page minting
     tickets + postMessage handoff), then Tasks 7-10. STOP (b) still pending.
 
+25. **Task 5 add-in + web sides largely COMPLETE** — commit pending:
+    word-add-in: handoff-message.ts envelope validation (5/5 — strict shape
+    keys exactly state,ticket,type,version; NOTE: browser crypto.getRandomValues
+    not node:crypto — boundary!), handoff-flow.ts state machine (7/7 —
+    single-message consumption, wrong-origin ignored not fatal,
+    ADDIN_HOST_UNSUPPORTED before open, cancellation), callback-redirect.ts
+    (4/4) + dialog-callback.html rewritten minimal (NO office.js, NO
+    taskpane.js — redirect shell only) + webpack entry + extensionAlias
+    (.js->.ts for NodeNext) + handoff-shell-scan.spec.ts static proofs (5/5).
+    Stale assertions fixed: office.js scoped to taskpane only. 62/62 suite.
+    frontend/: handoff-continuation.ts + handoff-plan.ts + dialog-messenger.ts
+    pure modules (13/13 — state fragment->query continuation chain,
+    returnTo composition, exact targetOrigin, DialogOrigin 1.1 required,
+    structural refusal, single-send), handoff-client.tsx + page.tsx at
+    app/word-add-in/handoff (office.js via next/script ONLY this route),
+    COOP unsafe-none pinned in next.config headers as regression guard.
+    REMAINING Task 5: end-to-end dialog flow verification + org-selection
+    continuation edge (deferred: personal org default covers most; note for
+    STOP c evidence). NEXT: Task 7 versioned API + CORS (backend, high
+    value), Task 8 OOXML endpoint, Task 9 word_chat, Task 10 F17/F18.
+
