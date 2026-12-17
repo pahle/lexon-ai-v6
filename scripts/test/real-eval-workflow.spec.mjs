@@ -56,6 +56,9 @@ test('tabular calibration dedicated config selects exactly the authorized spec',
     'backend/vitest.tabular-calibration.config.ts',
     'utf8',
   );
-  assert.match(config, /include:\s*\[\s*['"]test\/integration\/tabular-usage-calibration\.spec\.ts['"]\s*\]/);
+  assert.match(
+    config,
+    /include:\s*\[\s*['"]test\/integration\/tabular-usage-calibration\.spec\.ts['"]\s*\]/,
+  );
   assert.match(config, /globalSetup:/);
 });

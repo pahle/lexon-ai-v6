@@ -180,6 +180,13 @@ describe('AI capacity configuration', () => {
       VALKEY_QUEUE_URL: 'redis://localhost/0',
       VALKEY_STREAMS_URL: 'redis://localhost/0',
       VALKEY_LIMITER_URL: 'redis://localhost/0',
+      S3_ENDPOINT: 'http://localhost:8333',
+      S3_BUCKET: 'test',
+      S3_ACCESS_KEY: 'key',
+      S3_SECRET_KEY: 'secret',
+      S3_REGION: 'us-east-1',
+      DOCUMENT_OBJECT_KEK: Buffer.alloc(32, 3).toString('base64'),
+      DOCUMENT_OBJECT_KEK_KID: 'test-v1',
     };
     expect(loadRuntimeConfig('ai-worker', env).ai.batchOrgPermitSlots).toBe(2);
     expect(
