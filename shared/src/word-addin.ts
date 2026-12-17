@@ -158,3 +158,28 @@ export const wordInsertionInputSchema = z.strictObject({
 });
 export type WordInsertionInput = z.infer<typeof wordInsertionInputSchema>;
 
+/**
+ * F19 POST /api/word-addin/chat (spec §4.4): the typed input adapter for
+ * starting word_chat runs. Idempotency identifiers are client-stable across
+ * retries — a network retry must never duplicate a chat or message. chatId
+ * absence means create; presence means continue. The response carries only
+ * opaque run/chat identity for SSE consumption.
+ */
+export const wordChatRunRequestSchema = z.strictObject({
+  message: z.string().min(1).max(8000),
+  context: wordChatContextSchema,
+  reasoning: wordChatReasoningSchema.optional(),
+  insertionIntent: wordChatInsertionIntentSchema.optional(),
+  chatId: z.uuid().optional(),
+  userMessageId: z.uuid(),
+  requestId: z.uuid(),
+  parentMessageId: z.uuid().nullable().optional(),
+});
+export type WordChatRunRequest = z.infer<typeof wordChatRunRequestSchema>;
+
+export const wordChatRunResponseSchema = z.strictObject({
+  chatId: z.uuid(),
+  runId: z.uuid(),
+});
+export type WordChatRunResponse = z.infer<typeof wordChatRunResponseSchema>;
+

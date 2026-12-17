@@ -94,6 +94,7 @@ import { AddinSessionController } from '../../modules/word-addin/addin-session.c
 import { AddinSessionService } from '../../modules/word-addin/addin-session.service.js';
 import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.service.js';
 import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
+import { AddinChatController } from '../../modules/word-addin/addin-chat.controller.js';
 import { createInsertionOperationsAdapter } from '../../modules/word-addin/addin-insertion-operations.adapter.js';
 import { createInsertionDocumentsAdapter } from '../../modules/word-addin/addin-insertion-documents.adapter.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
@@ -492,6 +493,7 @@ export class ApiRootModule {
               AddinHandoffController,
               AddinSessionController,
               AddinInsertionController,
+              AddinChatController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

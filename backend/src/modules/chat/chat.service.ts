@@ -155,6 +155,21 @@ async function persistAttachedWorkflow(
   });
 }
 
+/** F19 word surface options (spec §4.4): the typed word-addin input adapter
+ * passes these server-side — never part of the strict client schemas, so the
+ * cookie web surface cannot smuggle profile overrides through shared input. */
+export interface WordSurfaceOptions {
+  readonly wordContext?: {
+    readonly selection: string;
+    readonly neighboringContext: string;
+    readonly documentFingerprint: string;
+  };
+}
+
+function wordProfileId(options?: WordSurfaceOptions): 'word_chat' | undefined {
+  return options?.wordContext ? 'word_chat' : undefined;
+}
+
 export class ChatService {
   private readonly chats = new ChatRepository();
   private readonly messages = new ChatMessageRepository();
@@ -227,6 +242,7 @@ export class ChatService {
   async create(
     actor: RunActor,
     input: CreateChatInput,
+    options?: WordSurfaceOptions,
   ): Promise<ChatMutationResult> {
     this.authorization.assertLiveActor(actor);
     return this.database.withTenant(
@@ -286,7 +302,8 @@ export class ChatService {
             // F6 §9: project-bound chats run the project-chat profile so the
             // project context provider is selected. The chat row is already
             // bound, so the capability gate resolves project standing from it.
-            profileId: input.projectId ? 'project-chat' : 'chat',
+            profileId: wordProfileId(options) ??
+              (input.projectId ? 'project-chat' : 'chat'),
             prompt: input.text,
             effort: input.effort,
             resourceIds: [input.chatId],
@@ -295,7 +312,9 @@ export class ChatService {
               : {}),
             ...(input.workflowId ? { workflowId: input.workflowId } : {}),
             ...(input.skillKeys?.length ? { skillKeys: input.skillKeys } : {}),
-            ...(input.skillKeys?.length ? { skillKeys: input.skillKeys } : {}),
+            ...(options?.wordContext
+              ? { wordContext: options.wordContext }
+              : {}),
           });
           const runId = started.runId;
           await this.chats.associateAnswer(tx, input.chatId, runId);
@@ -374,6 +393,7 @@ export class ChatService {
     actor: RunActor,
     chatId: string,
     input: SendMessageInput,
+    options?: WordSurfaceOptions,
   ): Promise<ChatMutationResult> {
     this.authorization.assertLiveActor(actor);
     const outcome = await withAuthRetry(
@@ -436,7 +456,8 @@ export class ChatService {
                 // F6 §9: project-bound chats run the project-chat profile so
                 // the project context provider is selected by contextBudgets
                 // alone.
-                profileId: chat.projectId ? 'project-chat' : 'chat',
+                profileId: wordProfileId(options) ??
+                  (chat.projectId ? 'project-chat' : 'chat'),
                 prompt: input.text,
                 effort: input.effort,
                 resourceIds: [chatId],
@@ -444,6 +465,9 @@ export class ChatService {
                   ? { documentVersionIds: input.documentVersionIds }
                   : {}),
                 ...(input.workflowId ? { workflowId: input.workflowId } : {}),
+                ...(options?.wordContext
+                  ? { wordContext: options.wordContext }
+                  : {}),
               });
               const runId = started.runId;
               await this.chats.associateAnswer(tx, chatId, runId);
