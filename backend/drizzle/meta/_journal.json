@@ -1037,6 +1037,13 @@
       "when": 1793840000000,
       "tag": "0201_word_addin_refresh_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1793850000000,
+      "tag": "0202_word_addin_security_purge",
+      "breakpoints": true
     }
   ]
 }

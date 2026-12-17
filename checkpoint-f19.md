@@ -414,3 +414,29 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     STOP (b) STILL PENDING — no production taskpane UI. STOP (c) NOT READY:
     Tasks 9/10 incomplete — do NOT post until plan requirements verified.
 
+30. **Task 10 purge primitive in flight** — migration
+    0202_word_addin_security_purge.sql: two security-definer functions
+    ops.lexon_addin_purge_expired_handoff_tickets/refresh_grants (fixed
+    search_path, REVOKE ALL from PUBLIC/auth/migrator, EXECUTE only
+    lexon_app) deleting expired+consumed tickets / expired+revoked grants.
+    word-addin-purge.spec.ts (4 tests): definer security catalog proofs,
+    live-row preservation, exact purge counts, runtime DELETE still 42501.
+    NOTE seed pattern: single-source clock_timestamp() in INSERT..SELECT
+    with MAKE_INTERVAL backdating. REMAINING Task 10: quota admission
+    wiring for word_chat runs, usage rows, audit taxonomy scan test,
+    retention/deletion/Legal Hold convergence proofs, sweep-job scheduling
+    wiring (definers exist; caller cadence unwired). REMAINING overall for
+    STOP (c): Task 9 HTTP/engine wiring (see item 29), Task 10 remainder,
+    eval evidence, full-suite verification, evidence package. STOP (b)
+    STILL PENDING — production taskpane UI forbidden. Migration range:
+    0202 now used; recheck origin/main before any further migration.
+
+31. **Task 10 purge primitive COMPLETE** — migration 0202 applied + 4/4
+    tests green: definers security-definer/execute-only (pg has NO PUBLIC
+    role — use behavioral proofs not has_function_privilege('PUBLIC')),
+    expired+consumed tickets purged exactly / live preserved, expired+
+    revoked grants purged exactly / live preserved, runtime DELETE still
+    42501. GOTCHA: new migrations need drizzle/meta/_journal.json entry
+    (idx/when/tag/breakpoints shape) or they silently never apply — no
+    snapshot files needed. Migrations 0200-0202 all registered.
+

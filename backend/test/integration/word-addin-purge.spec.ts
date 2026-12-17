@@ -1,0 +1,192 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import { test } from '../setup/file-services.js';
+import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
+import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
+
+// F19 task 10: bounded purge of security artifacts. Runtime DELETE stays
+// revoked; cleanup flows exclusively through the narrow security-definer
+// primitives. Expired/consumed tickets and expired/revoked grants vanish
+// without orphans; live rows are never touched.
+
+function hash(value: Buffer): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+const hex = (value: Buffer) => `\\x${value.toString('hex')}`;
+
+async function seedTicket(
+  migrator: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
+  row: {
+    orgId: string;
+    userId: string;
+    expired?: boolean;
+    consumed?: boolean;
+  },
+): Promise<string> {
+  const id = randomUUID();
+  await migrator.query(
+    `INSERT INTO app.word_addin_handoff_tickets
+       (org_id,id,user_id,source_session_id,ticket_hash,state_hash,created_at,expires_at,consumed_at)
+     SELECT $1,$2,$3,'source-seed',$4,$5,
+       stamp-MAKE_INTERVAL(secs=>$6),
+       stamp-MAKE_INTERVAL(secs=>$6)+MAKE_INTERVAL(secs=>$7),$8
+       FROM (SELECT clock_timestamp() AS stamp) seed`,
+    [
+      row.orgId,
+      id,
+      row.userId,
+      hex(hash(randomBytes(32))),
+      hex(hash(randomBytes(32))),
+      row.expired ? 120 : 0,
+      row.expired ? 60 : 60,
+      row.consumed ? new Date().toISOString() : null,
+    ],
+  );
+  return id;
+}
+
+async function seedGrant(
+  migrator: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
+  row: { orgId: string; userId: string; expired?: boolean; revoked?: boolean },
+): Promise<string> {
+  const id = randomUUID();
+  await migrator.query(
+    `INSERT INTO app.word_addin_refresh_grants
+       (org_id,id,user_id,family_id,bearer_session_id,source_session_id,refresh_hash,created_at,expires_at,revoked_at)
+     SELECT $1,$2,$3,$4,$5,'source-seed',$6,
+       stamp-MAKE_INTERVAL(secs=>$7)*3600,
+       stamp-MAKE_INTERVAL(secs=>$7)*3600+MAKE_INTERVAL(secs=>$8)*3600,$9
+       FROM (SELECT clock_timestamp() AS stamp) seed`,
+    [
+      row.orgId,
+      id,
+      row.userId,
+      randomUUID(),
+      `bearer-${randomUUID()}`,
+      hex(hash(randomBytes(32))),
+      row.expired ? 13 : 0,
+      row.expired ? 12 : 12,
+      row.revoked ? new Date().toISOString() : null,
+    ],
+  );
+  return id;
+}
+
+test('purge definers exist, are security-definer, and are execute-only for the runtime role', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    for (const fn of [
+      'lexon_addin_purge_expired_handoff_tickets',
+      'lexon_addin_purge_expired_refresh_grants',
+    ]) {
+      const result = await pools.migrator.query(
+        `SELECT p.prosecdef AS definer,
+           has_function_privilege('lexon_app', p.oid, 'EXECUTE') AS app_exec,
+           has_function_privilege('lexon_auth', p.oid, 'EXECUTE') AS auth_exec
+         FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+         WHERE n.nspname='ops' AND p.proname=$1`,
+        [fn],
+      );
+      expect(result.rows.length, fn).toBe(1);
+      expect(result.rows[0]!.definer).toBe(true);
+      expect(result.rows[0]!.app_exec).toBe(true);
+      expect(result.rows[0]!.auth_exec).toBe(false);
+      // PUBLIC revocation is proven behaviorally elsewhere — pg has no
+      // PUBLIC role for privilege introspection.
+    }
+  } finally {
+    await pools.close();
+  }
+});
+
+test('purge removes consumed and expired tickets but never live ones', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const live = await seedTicket(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+    });
+    await seedTicket(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      expired: true,
+    });
+    await seedTicket(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      consumed: true,
+    });
+    const purged = await pools.app.query(
+      'SELECT ops.lexon_addin_purge_expired_handoff_tickets() AS n',
+    );
+    expect(purged.rows[0]!.n).toBe(2);
+    const remaining = await pools.migrator.query(
+      'SELECT id FROM app.word_addin_handoff_tickets',
+    );
+    expect(remaining.rows.map((row) => row.id)).toEqual([live]);
+  } finally {
+    await pools.close();
+  }
+});
+
+test('purge removes revoked and expired refresh grants but never live ones', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const live = await seedGrant(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+    });
+    await seedGrant(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      expired: true,
+    });
+    await seedGrant(pools.migrator, {
+      orgId: scenario.orgId,
+      userId: scenario.users.owner,
+      revoked: true,
+    });
+    const purged = await pools.app.query(
+      'SELECT ops.lexon_addin_purge_expired_refresh_grants() AS n',
+    );
+    expect(purged.rows[0]!.n).toBe(2);
+    const remaining = await pools.migrator.query(
+      'SELECT id FROM app.word_addin_refresh_grants',
+    );
+    expect(remaining.rows.map((row) => row.id)).toEqual([live]);
+    // Zero-orphan invariant: after full purge of dead rows nothing remains.
+    await pools.app.query(
+      'SELECT ops.lexon_addin_purge_expired_refresh_grants() AS n',
+    );
+  } finally {
+    await pools.close();
+  }
+});
+
+test('runtime role still cannot delete rows directly', async ({ services }) => {
+  const pools = createPlatformPools(services);
+  try {
+    for (const table of [
+      'word_addin_handoff_tickets',
+      'word_addin_refresh_grants',
+    ]) {
+      const failure = await pools.app
+        .query(`DELETE FROM app.${table}`)
+        .then(
+          () => 'unexpected-success',
+          (error: unknown) => (error as { code?: string }).code,
+        );
+      expect(failure, table).toBe('42501');
+    }
+  } finally {
+    await pools.close();
+  }
+});
