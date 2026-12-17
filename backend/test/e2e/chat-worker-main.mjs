@@ -116,6 +116,53 @@ async function readTenantChatTree(chatId, tenant) {
   }
 }
 
+async function readRunStreamState(runId, tenant) {
+  if (
+    !tenant ||
+    !uuidPattern.test(tenant.orgId) ||
+    !uuidPattern.test(tenant.userId)
+  )
+    throw new Error('invalid tenant stream-state read');
+  const database = new Client({ connectionString: config.database.appUrl });
+  await database.connect();
+  try {
+    await database.query('BEGIN');
+    await database.query(
+      "SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)",
+      [tenant.orgId, tenant.userId],
+    );
+    const result = await database.query(
+      `SELECT run.status::text AS "runStatus",
+        run.stream_generation::text AS "streamGeneration",
+        run.stream_snapshot_generation::text AS "streamSnapshotGeneration",
+        run.stream_event_id AS "streamEventId",
+        run.stream_attempt_id::text AS "streamAttemptId",
+        run.stream_revision AS "streamRevision",
+        run.stream_resumable AS "streamResumable",
+        octet_length(run.partial_output)::integer AS "partialOutputLength",
+        COALESCE(octet_length(run.final_output), 0)::integer AS "finalOutputLength",
+        (SELECT jsonb_build_object(
+          'streamGeneration', checkpoint.stream_generation::text,
+          'streamEventId', checkpoint.stream_event_id,
+          'streamRevision', checkpoint.stream_revision,
+          'streamResumable', checkpoint.stream_resumable,
+          'textLength', octet_length(checkpoint.text)
+        )
+         FROM app.ai_checkpoints checkpoint
+         WHERE checkpoint.org_id=run.org_id AND checkpoint.run_id=run.id
+         ORDER BY checkpoint.created_at DESC,checkpoint.id DESC
+         LIMIT 1) AS checkpoint
+       FROM app.ai_runs run
+       WHERE run.org_id=$1 AND run.id=$2 AND run.initiating_user_id=$3`,
+      [tenant.orgId, runId, tenant.userId],
+    );
+    await database.query('ROLLBACK');
+    return result.rows[0] ?? null;
+  } finally {
+    await database.end();
+  }
+}
+
 function contentShape(content) {
   if (Array.isArray(content))
     return {
@@ -946,6 +993,10 @@ const control = createServer((socket) => {
         return;
       }
       if (op === 'stream-state') {
+        const tenantProvided = typeof cursor === 'string' && cursor.length > 0;
+        const databaseState = tenantProvided
+          ? await readRunStreamState(runId, JSON.parse(cursor))
+          : undefined;
         const rows = await streamInspector.xrange(
           `${config.queuePrefix}:{run-streams}:${runId}:events`,
           '-',
@@ -972,6 +1023,7 @@ const control = createServer((socket) => {
                   : {}),
               };
             }),
+            ...(tenantProvided ? { database: databaseState } : {}),
           }) + '\n',
         );
         return;
