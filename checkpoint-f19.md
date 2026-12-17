@@ -31,7 +31,11 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    behavior: post-failure target verification, fallback suppression for unknown
    mixed state, restoration after insertion or tracking-activation failure, and
    explicit restore-failure reporting.
-4. Remaining: wait for exact-head CI on the latest pushed commit, post the
-   updated plain-text STOP (a) adjudication request identifying that exact head,
-   and wait for reviewer adjudication. No product implementation may begin
-   before approval.
+4. The handoff design was tightened before adjudication: tickets never travel
+   through URLs/redirects/cookies/storage/logs; the authenticated web handoff
+   uses direct Dialog Origin 1.1 `messageParent` transport with exact target and
+   sender origin validation.
+5. Remaining: validate exact-head CI on the latest pushed commit, update the
+   plain-text STOP (a) adjudication request identifying that exact head, and
+   wait for reviewer adjudication. No product implementation may begin before
+   approval.
