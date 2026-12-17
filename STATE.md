@@ -16,11 +16,11 @@
 - **Track A (`tmux lexon`, SWE-2.1 Max):** **W4 F19 Word Add-in** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f19`, branch `f19-word-addin`, kickoff `/tmp/lexon-f19-start.md`).
   - Brief merged via PR #362 (`056252ac`): `word-add-in/` Office.js + React 19 + Webpack 5 (`@types/office-js@1.0.618`, `webpack@5.113.0`) static bundle served at `LEXON_ADDIN_HOST`, Office Dialog API Bearer login handoff (single-use encrypted ticket + Better Auth `bearer()`), `word_chat` run profile/context/tool providers (byte-exact 16,384 inactive envelope), server-side attributed OOXML suggestions reusing F14 worker-isolated `EigenpalEditorPort` + `insertOoxml` (with documented Office.js fallback), narrow `LEXON_ADDIN_HOST` CORS, F17 usage/quotas/audit, F18 zero-orphan lifecycle + Legal Hold, hermetic CI testing via `OfficeHostPort`.
   - Migration block: **`0200–0219`**. Prototype: **revision 32**.
-  - Status: running Spike S1 (Word add-in interop portion) + brainstorming/spec/plan toward **STOP (a)**.
+  - Status: **STOP (a) APPROVED IN FULL** (PR #363 exact head `51e30475`, 5/5 CI green on first attempt, Spike S1 empirical OOXML namespace-well-formedness + `OfficeHostPort` + Webpack CSP static bundle verified; all 7 adjudication questions approved). Now executing Tasks 1–10 (package/boundary hardening, manifest validation, Task 3 r32 prototype → **STOP (b)**, and backend TDD + migrations `0200–0219` + evals/F17/F18 → **STOP (c)**).
 - **Track B (`tmux lexon2`, SWE-2.1 Max, watchdog PID `70519`):** **W4 F13 Tabular Review** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f13`, branch `f13-tabular-review`, kickoff `/tmp/lexon-f13-start.md`).
   - Brief merged via PR #358 (`409d8311`): Spike S4 (50 docs × 20 cols), aged dependency pins (`@tanstack/react-table@9.3.1`, `@tanstack/react-virtual@3.14.33`, `exceljs@4.4.0` strictly confined to `document-worker` with formula-injection neutralization & size bounds), one-call-per-document structured-output batching + automatic splitting, verified per-cell F8 citations, `review:{id}` SSE streaming, `tabular_chat` run profile + context provider (byte-exact 16,384 inactive envelope), within-org sharing, F17 usage/quotas/audit, F18 zero-orphan deletion convergence + Legal Hold.
   - Migration block: **`0180–0199`**. Prototype: **revision 31**.
-  - Status: **STOP (a) & STOP (b) APPROVED IN FULL** (PR #359 exact head `03432785`). Tasks 1–16 nearly complete; authorized 1 paid OpenRouter calibration check on `2a5bb172`; working toward **STOP (c)** green exact-head CI.
+  - Status: **STOP (a) & STOP (b) APPROVED IN FULL** (PR #359 exact head `03432785`). Owner adjudicated **Option B** (`#issuecomment-7814260682`) after confirming OpenRouter account is on **Standard** plan (DPA Accepted; US/EU regional routing Business-only): landing `doGenerate` binding fix (`faa5efc6`) + global ZDR `azure` route (truthfully removing unverified `region: 'us'` claim until Business/Enterprise upgrade), exact-head CI, and pre-authorized 1× live calibration toward **STOP (c)**.
 - Roadmap remaining after F19∥F13: **0 active slices remaining!** Once F19 & F13 close on `main`, begin full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
 - Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
 - Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
@@ -32,11 +32,11 @@
 
 ## Next actions
 
-1. Adjudicate **STOP (a)** (Spike S1 Word interop + design spec + TDD plan) for **F19 (Word add-in)** (Track A) when delivered.
-2. Adjudicate **STOP (c)** (backend + evals + F18 lifecycle) for **F13 (Tabular Review)** (Track B) when delivered.
+1. Adjudicate **STOP (b)** (prototype r32) & **STOP (c)** (backend + evals + F17/F18) for **F19 (Word add-in)** (Track A) when delivered.
+2. Adjudicate **STOP (c)** (backend + evals + F18 lifecycle + live calibration) for **F13 (Tabular Review)** (Track B) when delivered.
 3. Once both **F19** and **F13** close on `main`, begin full owner-led bug & polish sweep across the entire Lexon workspace.
-3. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`.
-4. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
+4. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production.
+5. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
 ## Open questions for the owner
 
