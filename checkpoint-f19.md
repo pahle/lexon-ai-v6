@@ -124,3 +124,30 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     (createPlatformPools/createProjectScenario/withAppTenant from
     src/infrastructure/db/testing/). STOP (b) comment: PR #363 comment 7815197161.
 
+15. **Task 4 migration TDD iteration** (test run in progress):
+    backend/test/integration/word-addin-handoff-migration.spec.ts written, 8 tests.
+    First run: fixture-shape fixes (createPlatformPools(services), pools.close()).
+    Second run 6/8 pass — TDD caught REAL DEFECT: foundation migration 0000 default
+    privileges auto-grant UPDATE/DELETE to lexon_app on new tables; migration now
+    REVOKEs them explicitly. Second failure was a test-seed bug (ttl=0 violates
+    CHECK); fixed to insert-then-backdate. Third run executing; verify then commit.
+    IMPORTANT: if green, commit migration+spec together. Remaining Task 4 scope
+    after migration tests: shared/src/word-addin.ts Zod contracts, backend module
+    ticket issuance endpoint behind cookie identity (uniform authz failures,
+    no plaintext in logs, rate limit/audit, cross-org minting denial).
+
+16. **Migration 0200 TDD GREEN (8/8 tests pass)** — commit pending:
+    word-addin-handoff-migration.spec.ts fully green. Validated: app-schema
+    placement, org-composite PK, bytea(32) hash uniqueness, ENABLE+FORCE RLS,
+    context-bound select/insert fail-closed, lexon_app privileges exactly
+    [INSERT,SELECT] (default-privilege UPDATE/DELETE leak found by TDD and
+    REVOKEd in migration), definer prosecdef+lexon_migrator-owned+fixed
+    search_path+EXECUTE only lexon_app, concurrent consumption single-winner,
+    wrong/expired/null uniform zero-row failure, TTL CHECK rejects >60s.
+    Run spec: cd backend && npx vitest run --config vitest.integration.config.ts
+    test/integration/word-addin-handoff-migration.spec.ts
+    NEXT: commit this; then Task 4 remainder — shared/src/word-addin.ts Zod
+    contracts + backend issuance endpoint (uniform authz failures, no plaintext
+    logs, rate limit/audit, cross-org denial); then Tasks 5-10 per plan.
+    STOP (b) still pending reviewer: PR #363 comment 7815197161.
+

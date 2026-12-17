@@ -36,6 +36,9 @@ CREATE POLICY word_addin_handoff_tickets_insert ON app.word_addin_handoff_ticket
 CREATE POLICY word_addin_handoff_tickets_internal ON app.word_addin_handoff_tickets FOR ALL TO lexon_migrator
   USING (true) WITH CHECK (true);
 GRANT SELECT,INSERT ON app.word_addin_handoff_tickets TO lexon_app;
+-- Foundation default privileges grant the runtime role full DML on new app
+-- tables; ticket rows must be immutable outside the consumption definer.
+REVOKE UPDATE,DELETE ON app.word_addin_handoff_tickets FROM lexon_app;
 --> statement-breakpoint
 -- Atomic consumption. The exchange is pre-authentication, so no tenant
 -- context exists yet; instead the definer is the only execution path, reuses
