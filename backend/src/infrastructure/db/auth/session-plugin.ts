@@ -93,6 +93,42 @@ export function sessionPlugin(security: SecurityPrimitives) {
           };
         },
       ),
+      lexonSessionBinding: createAuthEndpoint(
+        '/lexon/session/binding',
+        {
+          method: 'POST',
+          metadata: scope,
+          body: z.strictObject({
+            userId: z.uuid(),
+            sessionId: z.uuid(),
+          }),
+        },
+        async (ctx) => {
+          // F19 machine-endpoint read path: the ticket exchange has no request
+          // identity headers, so binding verification reads the source session
+          // row directly by its ticket-bound identifiers. Server scope only.
+          const session = await ctx.context.adapter.findOne<SessionRow>({
+            model: 'session',
+            where: [
+              { field: 'id', value: ctx.body.sessionId },
+              { field: 'userId', value: ctx.body.userId },
+            ],
+          });
+          if (!session) return { session: null };
+          return {
+            session: {
+              id: session.id,
+              userId: session.userId,
+              channel: session.channel,
+              activeOrganizationId: session.activeOrganizationId,
+              expiresAt: session.expiresAt,
+              authenticatedAt: session.authenticatedAt,
+              mfaVerifiedAt: session.mfaVerifiedAt,
+              reauthenticatedAt: session.reauthenticatedAt,
+            },
+          };
+        },
+      ),
       lexonListOwnSessions: createAuthEndpoint(
         '/lexon/session/list',
         {

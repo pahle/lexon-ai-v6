@@ -1612,6 +1612,71 @@ const wordAddinHandoffTicketIssueDenied = z.strictObject({
     reason: z.enum(['channel', 'validation', 'rate_limited']),
   }),
 });
+const wordAddinHandoffTicketExchanged = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_exchanged.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  // Correlation identifiers only — never ticket, state, hash, bearer, or
+  // refresh material (spec §4.2 no-plaintext constraint).
+  metadata: z.strictObject({ ticketId: UuidSchema, familyId: UuidSchema }),
+});
+const wordAddinHandoffTicketExchangeDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_exchange_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'expired',
+      'replay',
+      'binding',
+      'validation',
+      'session',
+      'membership',
+      'rate_limited',
+      'unavailable',
+    ]),
+  }),
+});
+const wordAddinRefreshRotated = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.refresh_rotated.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  metadata: z.strictObject({ familyId: UuidSchema }),
+});
+const wordAddinRefreshDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.refresh_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'expired',
+      'replay',
+      'revoked',
+      'session',
+      'membership',
+      'validation',
+      'rate_limited',
+      'unavailable',
+    ]),
+  }),
+});
+const wordAddinSessionRevoked = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.session_revoked.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  metadata: z.strictObject({ familyId: UuidSchema }),
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1730,6 +1795,11 @@ export const AuditEventSchema = z.union([
   lifecycleDeletionAudit,
   wordAddinHandoffTicketIssued,
   wordAddinHandoffTicketIssueDenied,
+  wordAddinHandoffTicketExchanged,
+  wordAddinHandoffTicketExchangeDenied,
+  wordAddinRefreshRotated,
+  wordAddinRefreshDenied,
+  wordAddinSessionRevoked,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

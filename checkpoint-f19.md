@@ -210,3 +210,28 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     verifies selection/mfa via lexonSecurityFacts+lexonSelectionFacts.
     Bearer sessions already designed as 'Word add-in' device in list().
 
+21. **Task 6 exchange path COMPLETE TDD-green (4/4) + migration 0201 green
+    (7/7)** — commit pending. Key facts:
+    - Migration 0201 word_addin_refresh_grants: org-composite PK, forced RLS,
+      SELECT+INSERT only, rotate definer (old_hash,new_hash) — plaintext never
+      enters DB; reuse of rotated grant revokes whole family; revoke-family
+      definer keyed (org,user,bearer_session). Audit chain extended:
+      handoff_ticket_exchanged/exchange_denied, refresh_rotated/denied,
+      session_revoked — same validator delegation pattern.
+    - lexonSessionBinding server endpoint added to session-plugin.ts (reads
+      source session facts by userId+sessionId, server scope only).
+    - AddinSessionService.exchange: consume in ZERO_ORG context (definer
+      bypasses RLS), timingSafeEqual state check AFTER consumption = STRICT
+      SINGLE-USE: wrong-state presentation burns ticket (anti-probing, test
+      asserts this). issueFromBinding shared core: lexonSessionBinding verify
+      channel/org/expiry + lexonSelectionFacts member/org/2fa + lexonIssueBearer
+      hardened primitive. Refresh grant: 12h cap AND source-expiry cap.
+    - GOTCHA: proof.signIn does NOT fire security evidence hooks — use
+      securityHarness.run('/sign-in/email',...) + responseCookies (pattern
+      from bearer-sessions.spec.ts) else authenticatedAt is null.
+    - AuditService.append (tenant tx) NOT appendAuthAudit for app-db audits.
+    NEXT: refresh() method + spec, signOut, controller wiring
+    (exchange/refresh are PUBLIC machine endpoints — check PublicRoute
+    decorator usage, no TenantGuard), org-switch, client token store.
+    Then Tasks 5,7-10. STOP (b) still pending.
+
