@@ -79,6 +79,34 @@ RunStreams.prototype.publishWithCursor = async function (claim, event) {
   }
 };
 
+const recover = RunStreams.prototype.recover;
+RunStreams.prototype.recover = async function (claim, event) {
+  const started = performance.now();
+  try {
+    const status = await recover.call(this, claim, event);
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status,
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    return status;
+  } catch (error) {
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: 'thrown',
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    throw error;
+  }
+};
+
 async function readTenantChatTree(chatId, tenant) {
   if (
     !tenant ||
