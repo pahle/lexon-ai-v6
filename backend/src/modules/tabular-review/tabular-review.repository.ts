@@ -296,6 +296,25 @@ export class TabularReviewRepository {
     return result.rows[0] ? review(result.rows[0]) : null;
   }
 
+  async lockReview(tx: TenantSession, reviewId: string): Promise<boolean> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query(
+      'SELECT 1 FROM app.tabular_reviews WHERE org_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE',
+      [ctx.orgId, reviewId],
+    );
+    return result.rows.length === 1;
+  }
+
+  async activeRunCount(tx: TenantSession, reviewId: string): Promise<number> {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{ count: string }>(
+      `SELECT count(*) FROM app.tabular_runs
+       WHERE org_id=$1 AND review_id=$2 AND status IN ('queued','running')`,
+      [ctx.orgId, reviewId],
+    );
+    return Number(result.rows[0]!.count);
+  }
+
   async updateReviewName(
     tx: TenantSession,
     input: { reviewId: string; name: string; expectedVersion: number },

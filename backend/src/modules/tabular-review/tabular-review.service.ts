@@ -269,7 +269,7 @@ export class TabularReviewService {
     const counts = {
       rowCount: rows.length,
       columnCount: columns.length,
-      activeRunCount: 0,
+      activeRunCount: await this.repository.activeRunCount(tx, reviewId),
       staleOrErrorCellCount: cells.filter(
         (cell) => cell.status === 'stale' || cell.status === 'error',
       ).length,
@@ -340,6 +340,7 @@ export class TabularReviewService {
     const parsed = TabularColumnUpdateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      await this.requireNoActiveRun(tx, reviewId);
       const columns = await this.repository.columns(tx, reviewId);
       const existing = columns.find((column) => column.id === columnId);
       if (!existing) throw new IdentityError('NOT_FOUND', 404);
@@ -386,6 +387,7 @@ export class TabularReviewService {
   ): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      await this.requireNoActiveRun(tx, reviewId);
       if (!(await this.repository.deleteColumn(tx, reviewId, columnId)))
         throw new IdentityError('NOT_FOUND', 404);
     });
@@ -452,6 +454,7 @@ export class TabularReviewService {
   ): Promise<void> {
     await this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'edit');
+      await this.requireNoActiveRun(tx, reviewId);
       if (!(await this.repository.deleteRow(tx, reviewId, rowId)))
         throw new IdentityError('NOT_FOUND', 404);
     });
@@ -534,6 +537,16 @@ export class TabularReviewService {
         throw new IdentityError('NOT_FOUND', 404);
       await this.writeTabularAudit(tx, ctx, 'share', reviewId);
     });
+  }
+
+  private async requireNoActiveRun(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<void> {
+    if (!(await this.repository.lockReview(tx, reviewId)))
+      throw new IdentityError('NOT_FOUND', 404);
+    if ((await this.repository.activeRunCount(tx, reviewId)) > 0)
+      throw conflict();
   }
 
   private async estimateInSession(
@@ -635,6 +648,7 @@ export class TabularReviewService {
     const parsed = TabularCellRetryInputSchema.parse(input ?? {});
     return this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'run');
+      await this.requireNoActiveRun(tx, reviewId);
       const scope = {
         ...(parsed.rowIds ? { rowIds: parsed.rowIds } : {}),
         ...(parsed.columnIds ? { columnIds: parsed.columnIds } : {}),
@@ -764,6 +778,7 @@ export class TabularReviewService {
       throw badRequest();
     return this.database.withTenant(ctx, async (tx) => {
       await this.access.requireCapabilityInSession(tx, reviewId, 'run');
+      await this.requireNoActiveRun(tx, reviewId);
       const estimate = await this.estimateInSession(
         tx,
         reviewId,

@@ -808,6 +808,20 @@ test('run estimate, quota admission, and transactional ai-batch enqueue use ids 
       /question|documentText|Termination/,
     );
 
+    const cancelled = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/${run.id}/cancel`,
+      {},
+    );
+    expect(cancelled.status).toBe(200);
+    const blockedEstimateResponse = await world.api(
+      owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    expect(blockedEstimateResponse.status).toBe(200);
     await world.pools.migrator.query(
       `INSERT INTO app.organization_usage_quotas
          (org_id,monthly_credit_limit,updated_by_user_id)
@@ -819,7 +833,7 @@ test('run estimate, quota admission, and transactional ai-batch enqueue use ids 
       'POST',
       `/api/tabular-reviews/${reviewId}/runs`,
       {
-        estimateVersion: estimate.version,
+        estimateVersion: blockedEstimateResponse.json.version,
         overwriteManualEdits: false,
       },
     );
@@ -1164,6 +1178,150 @@ test('an active extraction model call is cooperatively aborted by cancellation',
     ]);
   } finally {
     await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('a second run or scoped retry is rejected while a run is active', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Active run exclusivity matrix',
+    });
+    const activeDetail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(activeDetail.status).toBe(200);
+    expect(activeDetail.json.status).toBe('running');
+    const estimateResponse = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/estimate`,
+      { overwriteManualEdits: false },
+    );
+    expect(estimateResponse.status).toBe(200);
+    const estimate = TabularRunEstimateSchema.parse(estimateResponse.json);
+    const overlapping = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs`,
+      {
+        estimateVersion: estimate.version,
+        overwriteManualEdits: false,
+      },
+    );
+    expect(overlapping.status).toBe(409);
+    expect(overlapping.json.error.code).toBe('CONFLICT');
+    const retry = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/cells/retry`,
+      {},
+    );
+    expect(retry.status).toBe(409);
+    expect(retry.json.error.code).toBe('CONFLICT');
+    const runs = await world.pools.migrator.query<{
+      count: string;
+      run_id: string | null;
+    }>(
+      `SELECT
+         (SELECT count(*) FROM app.tabular_runs WHERE org_id=$1 AND review_id=$2) AS count,
+         (SELECT run_id::text FROM app.tabular_cells WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4) AS run_id`,
+      [scenario.team.id, fixture.reviewId, fixture.rowId, fixture.columnId],
+    );
+    expect(runs.rows[0]).toEqual({ count: '1', run_id: fixture.run.id });
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('column updates and row or column deletion are rejected while a run is active', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Active structural mutation matrix',
+    });
+    const updatedColumn = await world.api(
+      scenario.owner,
+      'PATCH',
+      `/api/tabular-reviews/${fixture.reviewId}/columns/${fixture.columnId}`,
+      {
+        question: 'What termination notice period applies?',
+        expectedVersion: 1,
+      },
+    );
+    expect(updatedColumn.status).toBe(409);
+    expect(updatedColumn.json.error.code).toBe('CONFLICT');
+    const removedRow = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${fixture.reviewId}/rows/${fixture.rowId}`,
+    );
+    expect(removedRow.status).toBe(409);
+    expect(removedRow.json.error.code).toBe('CONFLICT');
+    const removedColumn = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${fixture.reviewId}/columns/${fixture.columnId}`,
+    );
+    expect(removedColumn.status).toBe(409);
+    expect(removedColumn.json.error.code).toBe('CONFLICT');
+    const detail = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}`,
+    );
+    expect(detail.status).toBe(200);
+    expect(detail.json.rows).toHaveLength(1);
+    expect(detail.json.columns).toHaveLength(1);
+    expect(detail.json.cells).toHaveLength(1);
+
+    const cancelled = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/${fixture.run.id}/cancel`,
+      {},
+    );
+    expect(cancelled.status).toBe(200);
+    const updateColumnAfterCancel = await world.api(
+      scenario.owner,
+      'PATCH',
+      `/api/tabular-reviews/${fixture.reviewId}/columns/${fixture.columnId}`,
+      {
+        question: 'What termination notice period applies?',
+        expectedVersion: 1,
+      },
+    );
+    expect(updateColumnAfterCancel.status).toBe(200);
+    const deleteRowAfterCancel = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${fixture.reviewId}/rows/${fixture.rowId}`,
+    );
+    expect(deleteRowAfterCancel.status).toBe(204);
+    const deleteColumnAfterCancel = await world.api(
+      scenario.owner,
+      'DELETE',
+      `/api/tabular-reviews/${fixture.reviewId}/columns/${fixture.columnId}`,
+    );
+    expect(deleteColumnAfterCancel.status).toBe(204);
+  } finally {
     await world.app.close();
     await world.pools.close();
   }
@@ -2471,6 +2629,13 @@ test('manual cell edit validates typed value, optimistic version, capability, an
       },
     );
     expect(noToken.status).toBe(400);
+    const cancelledOriginal = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/runs/${fixture.run.id}/cancel`,
+      {},
+    );
+    expect(cancelledOriginal.status).toBe(200);
     const confirmed = await world.api(
       scenario.owner,
       'POST',
