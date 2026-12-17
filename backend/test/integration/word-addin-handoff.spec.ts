@@ -20,11 +20,17 @@ const TARGET_ORIGIN = 'https://addin.lexon.example';
 const sha256hex = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 
-async function setup(services: Parameters<typeof createAuthFixture>[0]) {
-  const proof = await createAuthFixture(services);
-  const audit = createAuditInspector(services);
+async function setup(services: {
+  appUrl?: string;
+  authUrl: string;
+  migratorUrl: string;
+}) {
+  if (!services.appUrl) throw new Error('appUrl required');
+  const urls = { ...services, appUrl: services.appUrl };
+  const proof = await createAuthFixture(urls);
+  const audit = createAuditInspector(urls);
   const database = new TenantDatabase({
-    appUrl: services.appUrl,
+    appUrl: urls.appUrl,
     poolMax: 2,
     statementTimeoutMs: 5000,
   });

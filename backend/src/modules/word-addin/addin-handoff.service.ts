@@ -4,11 +4,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { TenantDatabase, requireSession } from '../../infrastructure/db/index.js';
 import { AuditService } from '../audit/index.js';
-import { IdentityError } from '../identity-access/identity-error.js';
 import {
-  assertVerifiedIdentity,
+  IdentityError,
   type VerifiedIdentity,
-} from '../identity-access/identity.types.js';
+} from '../identity-access/index.js';
 
 const issueInput = z
   .strictObject({ state: z.string().min(43).max(86) })
@@ -20,8 +19,9 @@ const sha256 = (value: string) =>
 
 export interface AddinHandoffConfig {
   /** Server-configured exact add-in origin returned as non-secret bootstrap
-   * metadata; client-supplied target origins are never trusted. */
-  targetOrigin: string;
+   * metadata; client-supplied target origins are never trusted. Null means
+   * the deployment has no add-in host configured and issuance fails closed. */
+  targetOrigin: string | null;
   ticketTtlSeconds?: number;
 }
 
@@ -45,10 +45,11 @@ export class AddinHandoffService {
     identity: VerifiedIdentity,
     input: unknown,
   ): Promise<{ ticket: string; expiresAt: string; targetOrigin: string }> {
-    assertVerifiedIdentity(identity);
     // Uniform failure: the bearer channel is unauthenticated for issuance.
     if (identity.channel !== 'cookie')
       throw new IdentityError('AUTH_REQUIRED', 401);
+    if (!this.config.targetOrigin)
+      throw new IdentityError('AUTH_UNAVAILABLE', 503);
     const parsed = issueInput.safeParse(input);
     if (!parsed.success) throw new IdentityError('VALIDATION_ERROR', 400);
     const ttl = this.config.ticketTtlSeconds ?? 60;
@@ -62,8 +63,9 @@ export class AddinHandoffService {
           id: string;
         }>(
           `INSERT INTO app.word_addin_handoff_tickets
-             (org_id,user_id,source_session_id,ticket_hash,state_hash,expires_at)
-           VALUES ($1,$2,$3,$4,$5,clock_timestamp()+make_interval(secs=>$6))
+             (org_id,user_id,source_session_id,ticket_hash,state_hash,created_at,expires_at)
+           SELECT $1,$2,$3,$4,$5, stamp, stamp+make_interval(secs=>$6)
+             FROM (SELECT clock_timestamp() AS stamp) seed
            RETURNING id,expires_at`,
           [
             orgId,

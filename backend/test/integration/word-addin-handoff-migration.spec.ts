@@ -34,9 +34,10 @@ async function seedTicket(
   await migrator.query(
     `INSERT INTO app.word_addin_handoff_tickets
        (org_id,id,user_id,source_session_id,ticket_hash,state_hash,created_at,expires_at,consumed_at)
-     VALUES ($1,$2,$3,'session-seed',$4,$5,
-       clock_timestamp()-make_interval(secs=>$8),
-       clock_timestamp()-make_interval(secs=>$8)+make_interval(secs=>$6),$7)`,
+     SELECT $1,$2,$3,'session-seed',$4,$5,
+       stamp-make_interval(secs=>$8),
+       stamp-make_interval(secs=>$8)+make_interval(secs=>$6),$7
+       FROM (SELECT clock_timestamp() AS stamp) seed`,
     [
       row.orgId,
       id,
@@ -142,7 +143,7 @@ test('runtime role cannot select or insert outside its bound tenant context', as
                clock_timestamp()+interval '60 seconds')`,
             [scenario.orgId, scenario.users.owner],
           ),
-        ).rejects.toThrow();
+        ).rejects.toMatchObject({ code: '42501' });
       },
     );
   } finally {
@@ -217,8 +218,9 @@ test('consumption is atomic: exactly one concurrent race winner, replay returns 
     const [first, second] = await Promise.all([consume(), consume()]);
     const winners = [first, second].filter((result) => result.rowCount === 1);
     expect(winners).toHaveLength(1);
-    expect(winners[0].rows[0].org_id).toBe(scenario.orgId);
-    expect(winners[0].rows[0].user_id).toBe(scenario.users.owner);
+    const winner = winners[0]!;
+    expect(winner.rows[0]!.org_id).toBe(scenario.orgId);
+    expect(winner.rows[0]!.user_id).toBe(scenario.users.owner);
     // Replay now returns nothing — the ticket is single-use.
     const replay = await consume();
     expect(replay.rowCount).toBe(0);
@@ -274,7 +276,7 @@ test('TTL check constraint rejects tickets living beyond 60 seconds', async ({
            clock_timestamp()+interval '61 seconds')`,
         [scenario.orgId, randomUUID(), scenario.users.owner],
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '23514' });
   } finally {
     await pools.close();
   }

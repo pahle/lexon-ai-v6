@@ -87,6 +87,8 @@ import {
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import { EditorController } from '../../modules/editor/editor.controller.js';
+import { AddinHandoffController } from '../../modules/word-addin/addin-handoff.controller.js';
+import { AddinHandoffService } from '../../modules/word-addin/addin-handoff.service.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
@@ -162,6 +164,14 @@ export class ApiRootModule {
                       ? config.webresearch.tavilyApiKey !== undefined
                       : false,
                   ),
+              },
+              {
+                provide: AddinHandoffService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AddinHandoffService(database, {
+                    targetOrigin: config.auth.addinTargetOrigin,
+                  }),
               },
               ...workflowsApiProviders(),
               ...skillsApiProviders(),
@@ -418,6 +428,7 @@ export class ApiRootModule {
               ProjectsController,
               OrgMembersController,
               OrgProjectsController,
+              AddinHandoffController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

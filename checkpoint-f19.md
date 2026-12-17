@@ -177,3 +177,21 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: controller + word-addin module wiring in api composition,
     rate-limit action 'word-addin-handoff' + enforcement test, then Tasks 5-10.
 
+19. **Task 4 COMPLETE (17/17 integration tests green)** — commit pending:
+    service+controller+module wiring+rate limiting+config all done:
+    AddinHandoffController (@Controller('word-addin') @AccountRoute, POST
+    handoff-tickets), provider in root.module.ts (inject TenantDatabase,
+    targetOrigin from config.auth.addinTargetOrigin), rate action
+    'word-addin-handoff' (20/60/60s) mapped in identity-runtime requestPolicy,
+    LEXON_ADDIN_HOST bare-host config parsing -> exact https origin (null =
+    issuance fails closed 503). TDD caught REAL defect: clock_timestamp()
+    volatility made created/expires pair microseconds apart violating TTL CHECK
+    marginally — fixed by single-sourcing stamp in SELECT-insert in both
+    service and seeds. Lint+typecheck clean. Boundary rule: domain modules
+    import from identity-access/index.js barrel only (assertVerifiedIdentity is
+    module-private). NOT YET DONE: HTTP-boot smoke test of composed endpoint
+    (invitation-http.spec.ts is the harness model); uniform guard-level
+    failures rely on existing TenantGuard coverage.
+    NEXT: Task 6 exchange/refresh backend (migration 0201) or HTTP smoke test;
+    then Tasks 5,7-10. STOP (b) still pending reviewer.
+

@@ -183,7 +183,10 @@ export async function createIdentityRuntime(
             ? 'setup-redemption'
             : path.endsWith('/bearer-sessions') && request.method === 'POST'
               ? 'bearer-issuance'
-              : path.endsWith('/security/reauthenticate')
+              : path.endsWith('/word-addin/handoff-tickets') &&
+                  request.method === 'POST'
+                ? 'word-addin-handoff'
+                : path.endsWith('/security/reauthenticate')
                 ? 'signin'
                 : null;
           if (action) {
