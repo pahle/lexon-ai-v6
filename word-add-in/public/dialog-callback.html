@@ -3,10 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <title>Lexon sign-in</title>
-    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-    <script src="taskpane.js" defer></script>
+    <script src="dialog-callback.js" defer></script>
   </head>
   <body>
-    <p>Completing Lexon sign-in…</p>
+    <p>Continuing to Lexon sign-in…</p>
+    <p id="handoff-error" hidden>
+      The sign-in handoff could not start. Close this dialog and try again
+      from the Lexon task pane.
+    </p>
   </body>
 </html>

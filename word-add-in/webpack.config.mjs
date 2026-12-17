@@ -10,6 +10,7 @@ export default {
   devtool: false,
   entry: {
     taskpane: './src/taskpane/index.tsx',
+    'dialog-callback': './src/dialog/index.ts',
   },
   output: {
     path: resolve(root, 'dist'),
@@ -23,6 +24,11 @@ export default {
   },
   resolve: {
     extensions: ['.tsx', '.ts', '.js'],
+    // TypeScript NodeNext sources import sibling files with .js specifiers
+    // that webpack must map back onto the .ts/.tsx inputs.
+    extensionAlias: {
+      '.js': ['.ts', '.tsx', '.js'],
+    },
   },
   module: {
     rules: [
