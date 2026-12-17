@@ -11,7 +11,7 @@
  * construction.
  */
 import type { TenantDatabase } from '../../infrastructure/db/index.js';
-import { inspectPool } from '../../infrastructure/db/tenant-session.js';
+import { inspectPool } from '../../infrastructure/db/index.js';
 
 export interface AddinPurgeSweepLogger {
   info(event: Record<string, unknown>): void;
