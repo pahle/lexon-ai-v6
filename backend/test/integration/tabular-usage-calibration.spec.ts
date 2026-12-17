@@ -4,7 +4,11 @@ import { describe, expect } from 'vitest';
 import { test } from '../setup/file-services.js';
 import { openBackendClient } from '../../src/infrastructure/db/testing/provision.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
-import { createTabularStructuredModelCaller } from '../../src/infrastructure/ai/index.js';
+import {
+  createTabularStructuredModelCaller,
+  ModelAllowlistSchema,
+} from '../../src/infrastructure/ai/index.js';
+import { preflightOpenRouterPinnedRoute } from '../helpers/openrouter-route-preflight.js';
 import { TabularStructuredRowExtractor } from '../../src/modules/tabular-review/tabular-structured-row-extractor.js';
 import { TabularReviewRepository } from '../../src/modules/tabular-review/tabular-review.repository.js';
 import { estimateTabularRun } from '../../src/modules/tabular-review/tabular-review-estimator.js';
@@ -152,12 +156,24 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
         return { review, column, row, estimate, run };
       });
 
-      const allowlist = JSON.parse(
-        readFileSync(
-          new URL('../../config/model-allowlist.json', import.meta.url),
-          'utf8',
+      const allowlist = ModelAllowlistSchema.parse(
+        JSON.parse(
+          readFileSync(
+            new URL('../../config/model-allowlist.json', import.meta.url),
+            'utf8',
+          ),
         ),
       );
+      if (!scripted) {
+        const route = allowlist.models.find(
+          (candidate) => candidate.id === 'openai/gpt-6-luna',
+        );
+        if (!route) throw new Error('Calibration model is not allowlisted');
+        await preflightOpenRouterPinnedRoute({
+          modelId: route.id,
+          provider: route.provider,
+        });
+      }
       const caller = scripted
         ? {
             call: async () => ({
@@ -229,6 +245,16 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
       );
       const event = usage.rows[0];
       if (!event) throw new Error('Calibration usage event missing');
+      const cells = await migrator.query<{
+        status: string;
+        error_code: string | null;
+      }>(
+        `SELECT status,error_code FROM app.tabular_cells
+           WHERE org_id=$1 AND review_id=$2 AND row_id=$3 AND column_id=$4`,
+        [orgId, fixture.review.id, fixture.row.id, fixture.column.id],
+      );
+      const cell = cells.rows[0];
+      if (!cell) throw new Error('Calibration cell missing');
       const actualInput = event.reported_input_tokens;
       const actualOutput = event.reported_output_tokens;
       const actualCost =
@@ -257,6 +283,8 @@ describe.skipIf(!enabled)('live tabular usage calibration', () => {
         },
         actual: {
           outcome: event.outcome,
+          cellStatus: cell.status,
+          cellErrorCode: cell.error_code,
           inputTokens: actualInput,
           outputTokens: actualOutput,
           cachedInputTokens: event.cached_input_tokens,
