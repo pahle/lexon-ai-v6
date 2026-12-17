@@ -235,3 +235,26 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     decorator usage, no TenantGuard), org-switch, client token store.
     Then Tasks 5,7-10. STOP (b) still pending.
 
+22. **Task 6 rotation/sign-out service layer + 0201 revocation rekeying** —
+    commit pending test verification. KEY DESIGN CHANGE: migration 0201
+    amended in place (feature-branch only, fresh-applied) — revoke definer
+    now keyed (org,user,refresh_hash bytea) NOT bearer_session_id, because
+    bearers rotate every 900s while families outlive them. Service methods:
+    refresh() (rotate-first ordering: rotate atomically, then verify binding,
+    then issue bearer; verification failure revokes family + uniform 401 —
+    replacement secret dies unpersisted), signOut() (idempotent uniform
+    success). REMAINING Task 6 pieces for next window:
+    a) Controller wiring: exchange/refresh are PUBLIC machine endpoints (no
+       TenantGuard identity — check how PublicRoute + rate limiting apply to
+       unauthenticated machine endpoints; sign-out is bearer-authenticated
+       @AccountRoute). Rate-limit actions needed for exchange/refresh.
+    b) Organization switch (fresh dialog handoff per target org; revoke prior
+       family only after successful switch).
+    c) Client token store in word-add-in (bearer memory-only, refresh in
+       per-instance sessionStorage, NEVER shared localStorage).
+    d) HTTP composition proofs for the new endpoints.
+    VERIFICATION HARNESS patterns proven: establishSession() helper in
+    word-addin-refresh.spec.ts is the reusable full-chain fixture
+    (signin->ticket->exchange). Then Tasks 5,7-10 toward STOP (c).
+    STOP (b) still pending reviewer — product task-pane React UI forbidden.
+

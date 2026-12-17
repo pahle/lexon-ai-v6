@@ -211,41 +211,39 @@ test('expired, revoked, unknown, and malformed hashes all fail uniformly empty',
   }
 });
 
-test('family revocation definer is keyed by bearer session and tenant binding', async ({
+test('family revocation definer is keyed by refresh hash and tenant binding', async ({
   services,
 }) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
-    const bearer = `bearer-${randomUUID()}`;
+    const keySecret = randomBytes(32);
     const seeded = await seedGrant(pools.migrator, {
       orgId: scenario.orgId,
       userId: scenario.users.owner,
-      refreshHash: hash(randomBytes(32)),
-      bearerSessionId: bearer,
+      refreshHash: hash(keySecret),
     });
     await seedGrant(pools.migrator, {
       orgId: scenario.orgId,
       userId: scenario.users.owner,
       refreshHash: hash(randomBytes(32)),
-      bearerSessionId: bearer,
       familyId: seeded.familyId,
     });
-    // Wrong bearer session id revokes nothing.
+    // Unknown hash revokes nothing.
     const wrong = await pools.app.query(
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
-      [scenario.orgId, scenario.users.owner, `bearer-${randomUUID()}`],
+      [scenario.orgId, scenario.users.owner, hex(hash(randomBytes(32)))],
     );
     expect(Number(wrong.rows[0].affected)).toBe(0);
     const right = await pools.app.query(
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
-      [scenario.orgId, scenario.users.owner, bearer],
+      [scenario.orgId, scenario.users.owner, hex(hash(keySecret))],
     );
     expect(Number(right.rows[0].affected)).toBe(2);
     // Repeated revocation is idempotent.
     const again = await pools.app.query(
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
-      [scenario.orgId, scenario.users.owner, bearer],
+      [scenario.orgId, scenario.users.owner, hex(hash(keySecret))],
     );
     expect(Number(again.rows[0].affected)).toBe(0);
   } finally {

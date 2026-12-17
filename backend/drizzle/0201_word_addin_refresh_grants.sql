@@ -97,13 +97,16 @@ GRANT EXECUTE ON FUNCTION ops.lexon_addin_rotate_refresh_grant(bytea,bytea) TO l
 -- cleanup. Keyed by the bearer session the family was issued alongside plus
 -- the tenant binding facts, so a caller can never revoke another user's or
 -- organization's family even if a bearer session id were guessable.
-CREATE FUNCTION ops.lexon_addin_revoke_refresh_family(input_org_id uuid, input_user_id uuid, input_bearer_session_id text)
+CREATE FUNCTION ops.lexon_addin_revoke_refresh_family(input_org_id uuid, input_user_id uuid, input_refresh_hash bytea)
 RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,app,ops,pg_temp AS $$
 DECLARE
   affected integer;
 BEGIN
+  -- Keyed by a held refresh secret rather than a bearer session id: bearer
+  -- sessions rotate every 900 seconds while the family outlives them, so the
+  -- bearer keying cannot express sign-out after the first rotation.
   UPDATE app.word_addin_refresh_grants victim
     SET revoked_at=clock_timestamp()
     WHERE victim.org_id=input_org_id
@@ -113,13 +116,13 @@ BEGIN
         SELECT g.family_id FROM app.word_addin_refresh_grants g
           WHERE g.org_id=input_org_id
             AND g.user_id=input_user_id
-            AND g.bearer_session_id=input_bearer_session_id
+            AND g.refresh_hash=input_refresh_hash
       );
   GET DIAGNOSTICS affected=ROW_COUNT;
   RETURN affected;
 END $$;
-REVOKE ALL ON FUNCTION ops.lexon_addin_revoke_refresh_family(uuid,uuid,text) FROM PUBLIC,lexon_auth,lexon_migrator;
-GRANT EXECUTE ON FUNCTION ops.lexon_addin_revoke_refresh_family(uuid,uuid,text) TO lexon_app;
+REVOKE ALL ON FUNCTION ops.lexon_addin_revoke_refresh_family(uuid,uuid,bytea) FROM PUBLIC,lexon_auth,lexon_migrator;
+GRANT EXECUTE ON FUNCTION ops.lexon_addin_revoke_refresh_family(uuid,uuid,bytea) TO lexon_app;
 --> statement-breakpoint
 -- F19 audit admission: exchange, rotation, and revocation event types join
 -- the validator chain. Success events carry binding identifiers only —

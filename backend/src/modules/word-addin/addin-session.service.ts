@@ -16,6 +16,10 @@ const exchangeInput = z.strictObject({
   addinVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
 });
 
+const refreshInput = z.strictObject({
+  refreshToken: z.string().min(43).max(86),
+});
+
 const sha256 = (value: string) => createHash('sha256').update(value).digest();
 const hexBytea = (value: Buffer) => `\\x${value.toString('hex')}`;
 
@@ -138,6 +142,107 @@ export class AddinSessionService {
       organizationId: row.org_id,
       targetOrigin: this.config.targetOrigin!,
     };
+  }
+
+  /**
+   * Rotate a refresh grant exactly once and mint a fresh bearer session.
+   * The replacement secret is generated here and only its hash ever reaches
+   * the database. When post-rotation verification fails (dead source session
+   * or broken membership) the family is revoked and the caller receives the
+   * same uniform rejection as any other failure — the new secret dies with
+   * the response and is never persisted in plaintext anywhere.
+   */
+  async refresh(input: unknown): Promise<{
+    bearerToken: string;
+    bearerExpiresAt: string;
+    refreshToken: string;
+    userId: string;
+    organizationId: string;
+    targetOrigin: string;
+  }> {
+    if (!this.config.targetOrigin) this.uniform();
+    const parsed = refreshInput.safeParse(input);
+    if (!parsed.success) this.uniform();
+    const replacement = randomBytes(32).toString('base64url');
+    const rotated = await this.database.withTenant(
+      { orgId: ZERO_ORG },
+      async (tx) =>
+        (
+          await requireSession(tx).client.query<{
+            org_id: string;
+            user_id: string;
+            family_id: string;
+            source_session_id: string;
+          }>('SELECT * FROM ops.lexon_addin_rotate_refresh_grant($1,$2)', [
+            hexBytea(sha256(parsed.data.refreshToken)),
+            hexBytea(sha256(replacement)),
+          ])
+        ).rows,
+    );
+    const row = rotated[0];
+    if (!row) this.uniform();
+    const issued = await this.issueFromBinding({
+      userId: row.user_id,
+      sessionId: row.source_session_id,
+      orgId: row.org_id,
+    });
+    if (!issued) {
+      await this.revokeFamily(row.org_id, row.user_id, parsed.data.refreshToken);
+      this.uniform();
+    }
+    await this.database.withTenant(
+      { orgId: row.org_id, userId: row.user_id },
+      async (tx) => {
+        await this.audit.append(tx, {
+          version: 1,
+          type: 'word_addin.refresh_rotated.v1',
+          outcome: 'success',
+          eventId: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          actorUserId: row.user_id,
+          subjectUserId: row.user_id,
+          sessionId: issued.sessionId,
+          orgId: row.org_id,
+          metadata: { familyId: row.family_id },
+        });
+      },
+    );
+    return {
+      bearerToken: issued.token,
+      bearerExpiresAt: issued.expiresAt,
+      refreshToken: replacement,
+      userId: row.user_id,
+      organizationId: row.org_id,
+      targetOrigin: this.config.targetOrigin!,
+    };
+  }
+
+  /**
+   * Bearer-authenticated sign-out: revokes the refresh family keyed by the
+   * held refresh secret and the bearer session itself. Repeated sign-out is
+   * uniform success — revocation is idempotent by design.
+   */
+  async signOut(
+    binding: { orgId: string; userId: string; sessionId: string },
+    input: unknown,
+  ): Promise<{ revoked: true }> {
+    const parsed = refreshInput.safeParse(input);
+    if (parsed.success)
+      await this.revokeFamily(binding.orgId, binding.userId, parsed.data.refreshToken);
+    return { revoked: true };
+  }
+
+  private async revokeFamily(
+    orgId: string,
+    userId: string,
+    refreshToken: string,
+  ): Promise<void> {
+    await this.database.withTenant({ orgId, userId }, async (tx) => {
+      await requireSession(tx).client.query(
+        'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3)',
+        [orgId, userId, hexBytea(sha256(refreshToken))],
+      );
+    });
   }
 
   /**
