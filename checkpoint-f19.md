@@ -454,3 +454,16 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     convergence, sweep scheduling; (d) evals; (e) STOP (c) evidence
     package — do NOT post until all plan requirements verified green.
 
+33. **Insertion endpoint surface wired (partial)** — commit pending:
+    addinInsertionPackageRequest/Response contracts in shared, insertion-
+    package POST added to CORS inventory, AddinInsertionController written
+    (bearer-only via AccountRoute+channel check, malformed body -> uniform
+    rejection, service errors collapsed), SafeErrorFilter maps
+    AddinInsertionError (by name — module boundary) to uniform 404
+    addin_insertion_unavailable. STILL UNWIRED: controller not registered in
+    any module — needs operations adapter bridging AddinInsertionService's
+    operation port to real ai-operations repository (load by id -> decision/
+    toolName/args/snapshotHash mapping) + document adapter to real document
+    bytes service + module composition + HTTP test. That adapter work is
+    the next concrete step, then Task 9 run wiring.
+

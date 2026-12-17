@@ -111,3 +111,28 @@ export function nonceFenceUntrusted(nonce: string, content: string): string {
   return `<untrusted-document-content nonce="${nonce}">\n${content}\n</untrusted-document-content nonce="${nonce}">`;
 }
 
+/**
+ * F19 task 9 insertion package endpoint (spec §4.8): bearer-only retrieval
+ * of the worker-generated fragment for an approved operation. The request
+ * carries only opaque references; the response carries the fragment in
+ * flight — never persisted server-side, never byte-identity-stable across
+ * generations. Every failure is the uniform addin_insertion_unavailable.
+ */
+export const addinInsertionPackageRequestSchema = z.strictObject({
+  runId: z.string().min(1).max(128),
+  operationId: z.string().min(1).max(128),
+});
+export type AddinInsertionPackageRequest = z.infer<
+  typeof addinInsertionPackageRequestSchema
+>;
+
+export const addinInsertionPackageResponseSchema = z.strictObject({
+  ooxml: z.string().min(1),
+  bytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  revisionCount: z.number().int().min(1),
+});
+export type AddinInsertionPackageResponse = z.infer<
+  typeof addinInsertionPackageResponseSchema
+>;
+
