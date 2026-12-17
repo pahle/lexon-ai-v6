@@ -6,7 +6,11 @@ export type EditorErrorCode =
   | 'editor_anchor_not_found'
   | 'editor_anchor_ambiguous'
   | 'editor_stale'
-  | 'editor_unsupported_export';
+  | 'editor_unsupported_export'
+  | 'editor_fragment_context_missing'
+  | 'editor_fragment_context_ambiguous'
+  | 'editor_fragment_invalid'
+  | 'editor_fragment_oversized';
 
 export class EditorError extends Error {
   constructor(

@@ -82,6 +82,19 @@ export class EigenpalEditorPort implements EditorPort {
     });
   }
 
+  buildFragment(input: {
+    bytes: EditorBytes;
+    revisionAnchor: EditorRevisionAnchor;
+    maximumBytes?: number;
+  }) {
+    return this.pool.run<import('@lexon/contracts').EditorFragmentResult>({
+      operation: 'buildFragment',
+      bytes: input.bytes,
+      revisionAnchor: input.revisionAnchor,
+      maximumBytes: input.maximumBytes,
+    });
+  }
+
   async export(input: { bytes: EditorBytes; format: EditorExportFormat }) {
     if (input.format !== 'docx')
       throw new EditorError('editor_unsupported_export');

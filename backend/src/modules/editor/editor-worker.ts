@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parentPort } from 'node:worker_threads';
+import { strFromU8, unzipSync } from 'fflate';
+import { XMLValidator } from 'fast-xml-parser';
 import type {
   AutomationBatchResponse,
   AutomationHandle,
@@ -45,6 +47,11 @@ type WorkerJob =
   | (WorkerJobBase & {
       readonly operation: 'save';
       readonly author?: string;
+    })
+  | (WorkerJobBase & {
+      readonly operation: 'buildFragment';
+      readonly revisionAnchor: EditorRevisionAnchor;
+      readonly maximumBytes?: number;
     });
 
 function operationValue(
@@ -474,7 +481,100 @@ async function applySuggestions(
   }
 }
 
+// F19 task 8: attributed flat-OPC fragment extraction (spec §4.7/§4.8).
+// Pure XML derivation inside the worker seam — the document already carries
+// native revisions from applySuggestions; this operation selects the single
+// paragraph carrying the anchor revisions, carries the source root's
+// namespace declarations so extracted w14:* attributes never become
+// undeclared, validates structure before emission, and enforces the byte
+// budget. Fragment bytes never persist; they exist only for the response.
+const XML_PACKAGE_NS = 'http://schemas.microsoft.com/office/2006/xmlPackage';
+const PACKAGE_REL_NS =
+  'http://schemas.openxmlformats.org/package/2006/relationships';
+const OFFICE_REL_NS =
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const FRAGMENT_DEFAULT_MAXIMUM_BYTES = 65536;
+
+function fragmentFailure(code: string): never {
+  throw new Error(code);
+}
+
+function validateFragmentWellFormed(ooxml: string): void {
+  if (XMLValidator.validate(ooxml) !== true)
+    fragmentFailure('editor_fragment_invalid');
+  const declared = new Set(
+    [...ooxml.matchAll(/xmlns:([A-Za-z0-9]+)="[^"]*"/g)].map(
+      (match) => match[1],
+    ),
+  );
+  const used = new Set<string>();
+  for (const match of ooxml.matchAll(/<\/?([A-Za-z0-9]+):[A-Za-z]/g))
+    used.add(match[1]!);
+  for (const match of ooxml.matchAll(/\s([A-Za-z0-9]+):[A-Za-z0-9]+="/g))
+    used.add(match[1]!);
+  used.delete('xml');
+  used.delete('xmlns');
+  for (const prefix of used) {
+    if (!declared.has(prefix)) fragmentFailure('editor_fragment_invalid');
+  }
+}
+
+function buildFragment(job: WorkerJobBase & {
+  readonly operation: 'buildFragment';
+  readonly revisionAnchor: EditorRevisionAnchor;
+  readonly maximumBytes?: number;
+}) {
+  const maximumBytes = job.maximumBytes ?? FRAGMENT_DEFAULT_MAXIMUM_BYTES;
+  const documentXml = strFromU8(
+    unzipSync(job.bytes)['word/document.xml'] ?? new Uint8Array(),
+  );
+  if (!documentXml) fragmentFailure('editor_fragment_context_missing');
+  const anchorIds = new Set(
+    job.revisionAnchor.revisions.map((revision) => revision.id),
+  );
+  const paragraphs =
+    documentXml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) ?? [];
+  const hits = paragraphs.filter((paragraph) => {
+    if (!paragraph.includes('<w:ins') && !paragraph.includes('<w:del'))
+      return false;
+    for (const id of anchorIds) {
+      if (paragraph.includes(`w:id="${id}"`)) return true;
+    }
+    return false;
+  });
+  if (hits.length === 0) fragmentFailure('editor_fragment_context_missing');
+  if (hits.length > 1) fragmentFailure('editor_fragment_context_ambiguous');
+  const fragmentBody = hits[0]!;
+  if (fragmentBody.includes('TargetMode="External"'))
+    fragmentFailure('editor_fragment_invalid');
+  const sourceOpenTag =
+    documentXml.match(/<w:document(?:\s[^>]*)?>/)?.[0] ?? '';
+  const namespaceDeclarations = [
+    ...sourceOpenTag.matchAll(/xmlns(?::[A-Za-z0-9]+)?="[^"]*"/g),
+  ].map((match) => match[0]);
+  if (
+    !namespaceDeclarations.some((declaration) =>
+      declaration.startsWith('xmlns:w='),
+    )
+  )
+    fragmentFailure('editor_fragment_invalid');
+  const revisionCount =
+    (fragmentBody.match(/<w:ins[\s>]/g) ?? []).length +
+    (fragmentBody.match(/<w:del[\s>]/g) ?? []).length;
+  const ooxml = `<pkg:package xmlns:pkg="${XML_PACKAGE_NS}"><pkg:part pkg:name="/_rels/.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml"><pkg:xmlData><Relationships xmlns="${PACKAGE_REL_NS}"><Relationship Id="rId1" Type="${OFFICE_REL_NS}/officeDocument" Target="word/document.xml"/></Relationships></pkg:xmlData></pkg:part><pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"><pkg:xmlData><w:document ${namespaceDeclarations.join(' ')}><w:body>${fragmentBody}<w:sectPr/></w:body></w:document></pkg:xmlData></pkg:part></pkg:package>`;
+  const bytes = Buffer.byteLength(ooxml, 'utf8');
+  if (bytes > maximumBytes) fragmentFailure('editor_fragment_oversized');
+  validateFragmentWellFormed(ooxml);
+  return {
+    ooxml,
+    bytes,
+    sha256: createHash('sha256').update(ooxml, 'utf8').digest('hex'),
+    revisionCount,
+  };
+}
+
 async function execute(job: WorkerJob): Promise<unknown> {
+  if (job.operation === 'buildFragment') return buildFragment(job);
   if (job.operation === 'applySuggestions') return applySuggestions(job);
   if (job.operation === 'listChanges') return listChanges(job);
   if (job.operation === 'resolveChanges') return resolveChanges(job);
@@ -509,9 +609,14 @@ parentPort?.on('message', (message) => {
     .catch((error) => {
       const code =
         error instanceof Error &&
-        ['editor_anchor_not_found', 'editor_anchor_ambiguous'].includes(
-          error.message,
-        )
+        [
+          'editor_anchor_not_found',
+          'editor_anchor_ambiguous',
+          'editor_fragment_context_missing',
+          'editor_fragment_context_ambiguous',
+          'editor_fragment_invalid',
+          'editor_fragment_oversized',
+        ].includes(error.message)
           ? error.message
           : 'editor_operation_failed';
       parentPort?.postMessage({ jobId: job.jobId, ok: false, code });

@@ -355,3 +355,20 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: Task 8 OOXML fragment endpoint (EigenPal server-side generation),
     Task 9 word_chat, Task 10 F17/F18. STOP (b) still pending.
 
+27. **Task 8 core COMPLETE** — buildFragment worker operation (3/3 tests +
+    4/4 f14 regression green): typed EditorFragmentResult contract
+    (ooxml/bytes/sha256/revisionCount), port method, worker extraction ported
+    from proven spike — anchor revision ids select exactly one paragraph
+    (missing->editor_fragment_context_missing, multi-hit->ambiguous via
+    duplicated-paragraph test), namespace declarations carried (w14
+    regression test), XMLValidator + prefix validation, TargetMode=External
+    rejected, 65536 default budget with exact oversized error. Error codes
+    whitelisted through worker+pool chain. NOTE: timer-based responsiveness
+    test was vacuous for fast pure-XML ops — architectural proof stays in
+    f14-editor-port.spec.ts. Network-guard worker proof: worker thread has no
+    egress by construction (existing architecture). REMAINING Task 8: domain
+    module consumption (HTTP endpoint) — part of Task 9/11 wiring. NEXT:
+    Task 9 word_chat through AI Run Engine, Task 10 F17/F18 convergence,
+    then STOP (c) evidence. Budget-conscious: prioritize runnable backend
+    spine + honest checkpoint over breadth.
+
