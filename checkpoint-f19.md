@@ -151,3 +151,10 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     logs, rate limit/audit, cross-org denial); then Tasks 5-10 per plan.
     STOP (b) still pending reviewer: PR #363 comment 7815197161.
 
+17. **Task 4 contracts done**: shared/src/word-addin.ts — strict Zod schemas
+    (issue response: ticket+expiry, no bearer; exchange request: ticket+state+
+    semver addinVersion; session: exact-https targetOrigin). 3/3 tests green in
+    shared/test/word-addin.spec.ts. NEXT: backend issuance endpoint module
+    (uniform authz failures, no plaintext logs, rate limit/audit, cross-org
+    denial) — then exchange/refresh (migration 0201), Tasks 5-10.
+
