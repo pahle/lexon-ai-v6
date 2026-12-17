@@ -105,3 +105,22 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     exact provenance copy, approval-card elements, 32k cap disclosure.
     Next: STOP (b) adjudication pending; backend Tasks 4-10 proceed meanwhile.
 
+14. **Task 4 in progress — handoff ticket backend**:
+    DONE: migration 0200_word_addin_handoff_tickets.sql written + journal entry
+    (range rechecked: 0200-0219 uncontested, main ends at 0173). Design:
+    org-composite PK (org_id,id), sha256 ticket_hash bytea(32) UNIQUE, state_hash,
+    source_session_id, TTL CHECK expires<=created+60s, ENABLE+FORCE RLS,
+    select/insert policies context-bound for lexon_app, NO direct update/delete,
+    atomic consumption via ops.lexon_addin_consume_handoff_ticket(bytea)
+    single-winner UPDATE..RETURNING, EXECUTE only to lexon_app, fixed search_path.
+    TODO next (strict TDD): backend/test/integration/word-addin-handoff.spec.ts —
+    migration catalog/RLS proofs (schema placement, hash uniqueness, forced RLS,
+    fail-closed missing/wrong context, no direct runtime DML beyond insert/select,
+    definer privilege + fixed-search-path inspection, atomic race single-winner,
+    wrong-hash/expired/reuse uniform failure); then shared/src/word-addin.ts Zod
+    contracts, backend module ticket issuance endpoint behind cookie identity,
+    uniform authz failures, no-plaintext-in-logs proof, rate limit/audit.
+    Integration harness pattern: backend/test/integration/document-access-rls.spec.ts
+    (createPlatformPools/createProjectScenario/withAppTenant from
+    src/infrastructure/db/testing/). STOP (b) comment: PR #363 comment 7815197161.
+
