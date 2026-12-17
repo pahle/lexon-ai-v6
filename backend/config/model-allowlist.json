@@ -3,10 +3,9 @@
   "models": [
     {
       "id": "openai/gpt-6-luna",
-      "provider": "azure/us",
-      "region": "us",
+      "provider": "azure",
       "zeroDataRetention": true,
-      "reviewedAt": "2026-11-05T00:00:00.000Z"
+      "reviewedAt": "2026-12-17T00:00:00.000Z"
     }
   ]
 }

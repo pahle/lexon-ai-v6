@@ -2,7 +2,7 @@ import { z } from 'zod';
 const model = z.strictObject({
   id: z.string().trim().min(1),
   provider: z.string().trim().min(1),
-  region: z.string().trim().min(1),
+  region: z.string().trim().min(1).optional(),
   zeroDataRetention: z.literal(true),
   reviewedAt: z.iso.datetime(),
 });

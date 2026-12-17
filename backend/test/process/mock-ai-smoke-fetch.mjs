@@ -30,7 +30,7 @@ globalThis.fetch = async (input, init) => {
     azureOnly:
       Array.isArray(provider.only) &&
       provider.only.length === 1 &&
-      provider.only[0] === 'azure/us',
+      provider.only[0] === 'azure',
     noFallbacks: provider.allow_fallbacks === false,
     zdrOnly: provider.zdr === true,
     denyDataCollection: provider.data_collection === 'deny',
