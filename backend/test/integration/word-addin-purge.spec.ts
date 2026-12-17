@@ -241,3 +241,42 @@ test('the scheduled purge sweep service clears expired artifacts through the def
     await pools.close();
   }
 });
+
+test('organization deletion converges word-addin artifacts to zero orphans', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const orgId = scenario.orgId;
+    const userId = scenario.users.owner;
+    // Live artifacts: unexpired, unconsumed — exactly the rows a purge pass
+    // would never touch. Org deletion must still converge them.
+    await seedTicket(pools.migrator, { orgId, userId });
+    await seedGrant(pools.migrator, { orgId, userId });
+    // The service-lane definer runs without tenant GUCs — the migrator
+    // connection matches that lane exactly.
+    const cleaned = await pools.migrator.query(
+      'SELECT ops.organization_deletion_cleanup($1) AS ready',
+      [orgId],
+    );
+    expect((cleaned as { rows: Array<{ ready: boolean }> }).rows[0]?.ready).toBe(
+      true,
+    );
+    for (const table of [
+      'word_addin_handoff_tickets',
+      'word_addin_refresh_grants',
+    ]) {
+      const remaining = await pools.migrator.query(
+        `SELECT count(*)::text AS n FROM app.${table} WHERE org_id=$1`,
+        [orgId],
+      );
+      expect(
+        (remaining as { rows: Array<{ n: string }> }).rows[0]?.n,
+        `${table} must converge to zero rows`,
+      ).toBe('0');
+    }
+  } finally {
+    await pools.close();
+  }
+});

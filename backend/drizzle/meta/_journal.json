@@ -1051,6 +1051,13 @@
       "when": 1793940000000,
       "tag": "0203_word_addin_insertion_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1793950000000,
+      "tag": "0204_word_addin_org_deletion_convergence",
+      "breakpoints": true
     }
   ]
 }
