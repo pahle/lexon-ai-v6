@@ -588,3 +588,28 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     wall matrix; eval envelope proof; quota/usage proof; audit scan;
     retention convergence; evals.
 
+39. **SSE bearer streaming PROVEN + insertion audit taxonomy COMPLETE** —
+    through latest head: word-addin-sse.spec drives the honest chain
+    (cookie chat+message -> handoff ticket -> exchange -> bearer-only SSE):
+    snapshot frames arrive, Last-Event-ID replay negotiates, foreign 404,
+    versioned anonymous 401. THREE PRODUCTION DEFECTS only full-boot proof
+    caught: (a) IdentityAccessModule.forPolicy never provided
+    AUTH_INTEGRATION at root (Nest same-class dynamic-module dedup defeats
+    re-export — provide directly); (b) word insertion tool exceeded the
+    16KiB registry ceiling for even one max multibyte substitution —
+    ceiling rose to the sanctioned 64KiB word_chat budget per the F11
+    pattern; (c) insertion surface had ZERO audit. Migration 0203 adds the
+    insertion validator chain (journal registration mandatory). Retrieval/
+    denial audit content-free: precise internal reasons behind uniform
+    external rejection, validator rejects documentText variants 23514.
+    Sign-out now emits session_revoked (familyId looked up by refresh_hash
+    BEFORE revocation). GOTCHAS: machine endpoints require the
+    x-lexon-addin-version header — 426 fires BEFORE auth, so anonymous
+    probes must send the version header to test auth rejection;
+    tsconfig.build.json is what the integration harness compiles — type
+    errors there block every boot. REMAINING for STOP (c): inactive-org/
+    ethical-wall matrix; eval envelope 16384-token byte proof; quota/usage
+    proof for word_chat; audit taxonomy scan completeness (version-reject
+    events? — decide if pre-auth 426s need audit); retention/deletion
+    convergence; evals.
+

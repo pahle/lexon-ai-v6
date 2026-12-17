@@ -155,7 +155,7 @@ export class AddinInsertionService {
   }
 
   async retrievePackage(
-    caller: { readonly orgId: string; readonly userId: string },
+    caller: AddinInsertionCaller,
     input: { readonly runId: string; readonly operationId: string },
   ): Promise<{
     readonly ooxml: string;

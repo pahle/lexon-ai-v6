@@ -243,6 +243,35 @@ export class AddinSessionService {
       // Family revocation already landed; a bearer that cannot be found is
       // already dead — either way the sign-out outcome is achieved.
     }
+    // Content-free revocation audit: the family identifier only, never
+    // secret material. Idempotent sign-outs audit identically — the row
+    // records the revocation intent, not whether material remained.
+    if (parsed.success) {
+      const familyId = await this.familyIdFor(
+        binding.orgId,
+        binding.userId,
+        parsed.data.refreshToken,
+      ).catch(() => null);
+      if (familyId)
+        try {
+          await this.database.withTenant(binding, async (tx) => {
+            await this.audit.append(tx, {
+              version: 1,
+              eventId: randomUUID(),
+              occurredAt: new Date().toISOString(),
+              type: 'word_addin.session_revoked.v1',
+              outcome: 'success',
+              actorUserId: binding.userId,
+              subjectUserId: binding.userId,
+              sessionId: binding.sessionId,
+              orgId: binding.orgId,
+              metadata: { familyId },
+            });
+          });
+        } catch {
+          // Audit failure never converts a completed revocation into noise.
+        }
+    }
     return { revoked: true };
   }
 
@@ -256,6 +285,22 @@ export class AddinSessionService {
         'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3)',
         [orgId, userId, hexBytea(sha256(refreshToken))],
       );
+    });
+  }
+
+  private async familyIdFor(
+    orgId: string,
+    userId: string,
+    refreshToken: string,
+  ): Promise<string | null> {
+    return this.database.withTenant({ orgId, userId }, async (tx) => {
+      const row = await requireSession(tx).client.query<{
+        family_id: string;
+      }>(
+        'SELECT family_id FROM app.word_addin_refresh_grants WHERE org_id=$1 AND user_id=$2 AND refresh_hash=$3 LIMIT 1',
+        [orgId, userId, hexBytea(sha256(refreshToken))],
+      );
+      return row.rows[0]?.family_id ?? null;
     });
   }
 
