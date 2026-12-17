@@ -195,3 +195,18 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: Task 6 exchange/refresh backend (migration 0201) or HTTP smoke test;
     then Tasks 5,7-10. STOP (b) still pending reviewer.
 
+20. **Task 4 fully verified incl. HTTP composition proof** — commit pending:
+    word-addin-handoff-http.spec.ts green: NestFactory boot with
+    IdentityAccessModule.forPolicy + controller+service, anonymous=401 safe
+    envelope (SafeErrorFilter needed in test boots! IdentityError is plain
+    Error mapped by filter), cookie user 201 + contract response, bearer=401
+    identical. TOTAL Task 4: 18 integration tests green (8 migration + 5
+    service + 4 rate/config + 1 HTTP). KEY FACT for tests: register
+    app.useGlobalFilters(new SafeErrorFilter({warn:vi.fn()} as never)).
+    NEXT: Task 6 — bearer exchange/refresh/sign-out + migration 0201.
+    lexonIssueBearer lives in backend/src/infrastructure/db/auth/session-plugin.ts
+    (createAuthEndpoint). SessionService.issueBearer pattern at
+    backend/src/modules/identity-access/session.service.ts:23 — cookie-only,
+    verifies selection/mfa via lexonSecurityFacts+lexonSelectionFacts.
+    Bearer sessions already designed as 'Word add-in' device in list().
+
