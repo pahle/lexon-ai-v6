@@ -440,3 +440,17 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     (idx/when/tag/breakpoints shape) or they silently never apply — no
     snapshot files needed. Migrations 0200-0202 all registered.
 
+32. **Session verification sweep GREEN** — 28/28 tests across all 8
+    word-addin integration suites (handoff/exchange/refresh/fragment/
+    insertion/cors/purge/org-switch); backend tsc + eslint clean. Branch
+    pushed through 8104f129. NEXT SESSION PRIORITIES (in order): (a) check
+    STOP (b) adjudication on PR #363 — if approved, taskpane UI work
+    unblocks; (b) Task 9 remainder: run-engine HTTP wiring (bearer surface
+    + SSE reuse), word context provider server-side nonce fencing, word
+    insertion tool canonical operations with snapshotHash, document port
+    adapter to real document service, authorization matrix, eval envelope
+    inactivity proof, insertion controller; (c) Task 10 remainder: quota
+    admission, usage rows, audit scan, retention/deletion/Legal Hold
+    convergence, sweep scheduling; (d) evals; (e) STOP (c) evidence
+    package — do NOT post until all plan requirements verified green.
+
