@@ -108,6 +108,8 @@ describe('Word manifest template rendering', () => {
       join(root, 'public/dialog-callback.html'),
       'utf8',
     );
-    expect(callback).toContain('office.js');
+    // The callback shell is a pure redirect — it must not carry the Office
+    // API surface it never uses.
+    expect(callback).not.toContain('office.js');
   });
 });

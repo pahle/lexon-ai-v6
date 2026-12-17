@@ -28,10 +28,16 @@ describe('static Word add-in bundle constraints', () => {
         expect(attributes).toMatch(/\ssrc=/);
         expect(tag).not.toMatch(/>\s*\S/);
       }
-      expect(html).toContain(
-        'https://appsforoffice.microsoft.com/lib/1/hosted/office.js',
-      );
     }
+    // Office.js is required where Office APIs run — the task pane. The
+    // dialog-callback shell is a pure redirect and deliberately keeps the
+    // smallest possible surface (spec §4.2).
+    expect(taskpaneHtml).toContain(
+      'https://appsforoffice.microsoft.com/lib/1/hosted/office.js',
+    );
+    expect(dialogHtml).not.toContain(
+      'https://appsforoffice.microsoft.com/lib/1/hosted/office.js',
+    );
   });
 
   it('has a parameterized Word task-pane manifest with required host, permissions, and ribbon action', () => {
