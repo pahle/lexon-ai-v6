@@ -182,3 +182,14 @@ Unresolved adjudication items (unchanged in substance, now against the correctiv
 
 1. Fresh exact-head hosted CI on the corrective pushed head is mandatory; `23e0622d...` is superseded.
 2. Live-provider calibration remains unexecuted-in-effect: the single authorized attempt on `6f9e025c...` failed pre-generation because owner-pinned `azure/us` is absent from the current OpenRouter endpoint catalog for `openai/gpt-6-luna`. The owner must either reattest/approve a replacement route (plain `azure` exists and is ZDR-listed) and authorize one new exact-head paid attempt, or adjudicate another calibration path. The harness now preflights the pinned route at zero cost before any spend. No paid request was or will be redispatched without fresh explicit authorization for the final pushed SHA.
+
+## Owner adjudication — calibration route (2026-12-17, Option B)
+
+Account confirmed STANDARD plan; in-region routing is Business/Enterprise-only.
+Reattested posture: global-catalog ZDR route `azure` on `openrouter.ai`, ZDR +
+fallback prohibition enforced, `region: "us"` claim removed as unverifiable on
+this plan. Upgrade path documented: `us.openrouter.ai` + `azure/us` requires
+OpenRouter Business/Enterprise in production. A second independent defect —
+unbound `doGenerate` in the structured-output caller crashing before any
+request — was found and fixed with real-provider capture coverage; it explains
+the first calibration attempt failing before provider metadata existed.

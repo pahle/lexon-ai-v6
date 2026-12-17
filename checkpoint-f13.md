@@ -224,3 +224,46 @@ Pre-existing quota and manual-overwrite tests intentionally started a second run
 Calibration harness hardening (test-only, no paid spend): the calibration spec now schema-parses the model allowlist, requires `openai/gpt-6-luna` to be allowlisted, and in live mode calls `preflightOpenRouterPinnedRoute` — a zero-cost unauthenticated endpoint-catalog check — **before** constructing the provider path, so a missing pinned route fails fast instead of consuming the single authorized paid attempt. The artifact now records safe `cellStatus`/`cellErrorCode` so a post-generation cell failure is distinguishable from a pre-generation route failure. Evidence: preflight unit 4/4 `/tmp/f13-preflight-unit-corrective.txt`; scripted calibration regression 1/1 `/tmp/f13-calibration-scripted-final.txt` with `cellStatus: done`, `cellErrorCode: null`; typecheck `/tmp/f13-final-typecheck.txt`; lint/boundary 107/107 `/tmp/f13-final-lint.txt`; Prettier `/tmp/f13-final-prettier.txt`; `git diff --check` `/tmp/f13-final-diffcheck.txt` all green.
 
 This corrective work invalidates exact head `23e0622d175b76d54012644dcfa67f2a66b1bace` as the final STOP (c) head; a fresh exact-head CI run on the corrective head is mandatory. The calibration route adjudication question (reattest plain `azure` vs another path) remains open and unchanged; no paid request was or will be redispatched without fresh explicit owner authorization for the final pushed SHA.
+
+## Owner adjudication — calibration route (2026-12-17, Option B)
+
+The owner adjudicated the calibration-route STOP-gate decision: the OpenRouter
+account is on the STANDARD plan (DPA accepted); US/EU in-region routing
+(`us.openrouter.ai` / `eu.openrouter.ai`) is Business/Enterprise-only and
+locked for this account. Decision:
+
+1. Land the `doGenerate` receiver-binding fix and its real-provider test.
+2. Do **not** route through `us.openrouter.ai`. Use the global-catalog
+   ZDR-listed route `azure` on `openrouter.ai` with ZDR and fallback
+   prohibition enforced, truthfully removing the unverified `region: "us"`
+   claim. Production deployment note: restoring the `azure/us` region pin
+   requires upgrading OpenRouter to Business/Enterprise and routing through
+   `us.openrouter.ai`, where `azure/us` is the sole endpoint satisfying both
+   ZDR listing and US-region processing for `openai/gpt-6-luna`.
+3. Push, wait for exact-head CI green, dispatch the single scoped
+   live-provider calibration on that exact SHA against global ZDR `azure`,
+   record settled `usage_events` evidence, and present STOP (c).
+
+### Compliance posture change (reattested 2026-12-17)
+
+- `backend/config/model-allowlist.json`: provider `azure/us` → `azure`;
+  the `region` claim is removed rather than made untruthfully. The
+  allowlist schema now treats `region` as optional so a missing claim is
+  explicit rather than silently defaulted.
+- ZDR enforcement unchanged: `zdr: true`, `data_collection: 'deny'`,
+  `allow_fallbacks: false`, `only/order` pinning — all verified by the
+  real-provider capture test.
+- Plain `azure` is ZDR-listed on the global catalog
+  (`safety_retention: false`, verified 2026-12-17).
+
+### Additional defect found and fixed
+
+While preparing the route change, a second independent defect was found in
+the tabular structured-output caller: the provider-metadata proxy invoked
+`doGenerate` unbound, so the real class-based provider crashed before any
+request was constructed. This — not merely route drift — explains why the
+first authorized calibration attempt failed before provider metadata
+existed. Fixed by invoking the method with its receiver; covered by a test
+that captures the outgoing request through the real provider construction
+(injected fetch) and asserts the pinned controls. Mock-based tests never
+caught this because plain-object mocks do not depend on a receiver.
