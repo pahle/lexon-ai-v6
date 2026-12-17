@@ -3322,6 +3322,86 @@ test('xlsx export lifecycle encrypts stores and downloads a neutralized workbook
   }
 }, 120_000);
 
+test('xlsx export worker failure settles the export terminally failed', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { EncryptedObjectStorage, createOrganizationKeyProvider } =
+    await import('../../src/infrastructure/storage/index.js');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const keys = createOrganizationKeyProvider({
+    activeKekKid: 'test-kek',
+    resolveKek: () => new Uint8Array(32).fill(7),
+  });
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Export failure lifecycle',
+    });
+    const { TabularExportService } =
+      await import('../../src/modules/tabular-review/export/tabular-export.service.js');
+    const { TabularExportWorker } =
+      await import('../../src/modules/tabular-review/export/tabular-export.worker.js');
+    const { TabularReviewRepository } =
+      await import('../../src/modules/tabular-review/tabular-review.repository.js');
+    const { TabularReviewAccessService } =
+      await import('../../src/modules/tabular-review/tabular-review-access.service.js');
+    const encrypted = new EncryptedObjectStorage(storage);
+    encrypted.writeActive = async () => {
+      throw new Error('synthetic storage failure');
+    };
+    const service = new TabularExportService(
+      database,
+      new TabularReviewAccessService(database),
+      encrypted,
+      keys,
+    );
+    const worker = new TabularExportWorker(
+      database,
+      encrypted,
+      keys,
+      new TabularReviewRepository(),
+    );
+    const ownerCtx = {
+      orgId: scenario.team.id,
+      userId: scenario.owner.userId,
+    } as never;
+    const requested = await service.requestExport(ownerCtx, fixture.reviewId);
+    await expect(
+      worker.executeExport({
+        ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+        payload: { reviewId: fixture.reviewId, exportId: requested.id },
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.exportStatus(ownerCtx, fixture.reviewId, requested.id),
+    ).resolves.toMatchObject({
+      status: 'failed',
+      errorCode: 'TABULAR_EXPORT_FAILED',
+    });
+  } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
 test('tabular action audit covers every mutation with ids/counts-only K1-safe metadata', async ({
   services,
 }) => {

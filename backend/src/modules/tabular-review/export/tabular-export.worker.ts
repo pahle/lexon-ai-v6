@@ -107,7 +107,6 @@ export class TabularExportWorker {
               ? 'TABULAR_EXPORT_BOUNDS'
               : 'TABULAR_EXPORT_FAILED',
           );
-          if (!(error instanceof TabularExportBoundsError)) throw error;
         }
       },
     );
