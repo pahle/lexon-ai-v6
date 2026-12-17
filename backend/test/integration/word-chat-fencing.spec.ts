@@ -211,6 +211,35 @@ test('word_chat run delivers selection context centrally fenced to the model ass
     // Labels identify the pieces.
     expect(content).toContain('word-selection');
     expect(content).toContain('word-neighboring-context');
+
+    // F19 task 10 usage convergence: the word_chat run records its usage
+    // ledger row exactly like any first-class profile — org/actor/run/step
+    // linkage, the word_chat profile identifier, reservations against the
+    // adjudicated 16,384-token output envelope, and reported utilization.
+    const ledger = await fixture.database.withTenant(tenant, async (tx) => {
+      const { requireSession } = await import(
+        '../../src/infrastructure/db/index.js'
+      );
+      const rows = await requireSession(tx).client.query(
+        `SELECT profile_id,outcome,model_id,reserved_output_tokens::text,
+                reported_input_tokens::text,reported_output_tokens::text,
+                resolved_effort
+         FROM app.usage_events WHERE run_id=$1`,
+        [started.runId],
+      );
+      return rows.rows;
+    });
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({
+      profile_id: 'word_chat',
+      outcome: 'succeeded',
+      resolved_effort: 'high',
+    });
+    expect(Number(ledger[0]!.reserved_output_tokens)).toBeLessThanOrEqual(
+      16_384,
+    );
+    expect(ledger[0]!.reported_input_tokens).toBe('1');
+    expect(ledger[0]!.reported_output_tokens).toBe('4');
   } finally {
     await worker.close?.();
     await fixture.close();
