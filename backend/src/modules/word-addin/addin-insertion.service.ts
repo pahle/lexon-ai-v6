@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { EditorPort, EditorSubstitution } from '@lexon/contracts';
 
 /** Typed uniform rejection for every insertion-package failure mode. */
@@ -51,22 +52,45 @@ function unavailable(): never {
 
 interface WordInsertionArgs {
   readonly documentId: string;
+  readonly documentSha256: string;
+  readonly targetFingerprint: string;
   readonly substitutions: readonly EditorSubstitution[];
 }
+
+const HASH_PATTERN = /^[0-9a-f]{64}$/;
 
 function parseArgs(args: unknown): WordInsertionArgs {
   if (!args || typeof args !== 'object') unavailable();
   const candidate = args as Record<string, unknown>;
   if (
     typeof candidate['documentId'] !== 'string' ||
+    typeof candidate['documentSha256'] !== 'string' ||
+    !HASH_PATTERN.test(candidate['documentSha256']) ||
+    typeof candidate['targetFingerprint'] !== 'string' ||
+    !HASH_PATTERN.test(candidate['targetFingerprint']) ||
     !Array.isArray(candidate['substitutions']) ||
     candidate['substitutions'].length === 0
   )
     unavailable();
   return {
     documentId: candidate['documentId'],
+    documentSha256: candidate['documentSha256'],
+    targetFingerprint: candidate['targetFingerprint'],
     substitutions: candidate['substitutions'] as readonly EditorSubstitution[],
   };
+}
+
+/**
+ * The approved target fingerprint binds the exact target text: sha256 over
+ * the concatenated substitution find strings in order. Recomputed at
+// retrieval — a proposal whose approved text differs fails uniformly.
+ */
+export function insertionTargetFingerprint(
+  substitutions: readonly EditorSubstitution[],
+): string {
+  return createHash('sha256')
+    .update(substitutions.map((substitution) => substitution.find).join('\n'), 'utf8')
+    .digest('hex');
 }
 
 export class AddinInsertionService {
@@ -102,19 +126,35 @@ export class AddinInsertionService {
     )
       unavailable();
     const args = parseArgs(operation.args);
-    const document = await this.dependencies.documents.load(args.documentId);
-    // Snapshot revalidation happens BEFORE any worker invocation — a stale
-    // or vanished document must never reach fragment generation.
-    if (!document || document.snapshotHash !== operation.snapshotHash)
+    // The approved target fingerprint is revalidated before any document or
+    // worker access — a tampered or mismatched proposal fails cheapest-first.
+    if (insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint)
       unavailable();
-    const revised = await this.dependencies.editor.applySuggestions({
-      bytes: document.bytes,
-      author: this.dependencies.author,
-      substitutions: args.substitutions,
-    });
-    return this.dependencies.editor.buildFragment({
-      bytes: revised.bytes,
-      revisionAnchor: revised.revisionAnchor,
-    });
+    const document = await this.dependencies.documents.load(args.documentId);
+    // Document/version freshness: the current bytes must hash exactly to the
+    // approved version facts. Any mutation — anywhere in the document —
+    // makes the reference stale, and a stale or vanished document never
+    // reaches the worker (spec §4.7.4, v1 fail-closed).
+    if (
+      !document ||
+      createHash('sha256').update(document.bytes).digest('hex') !==
+        args.documentSha256
+    )
+      unavailable();
+    // Editor failures (missing/ambiguous anchors, invalid or oversized
+    // fragments) are indistinguishable at the boundary — uniform rejection.
+    try {
+      const revised = await this.dependencies.editor.applySuggestions({
+        bytes: document.bytes,
+        author: this.dependencies.author,
+        substitutions: args.substitutions,
+      });
+      return await this.dependencies.editor.buildFragment({
+        bytes: revised.bytes,
+        revisionAnchor: revised.revisionAnchor,
+      });
+    } catch {
+      unavailable();
+    }
   }
 }

@@ -65,6 +65,13 @@ function approvedOperation(overrides: Record<string, unknown> = {}) {
     toolName: 'word_insertion',
     args: {
       documentId: 'doc-1',
+      // F19 §4.7.1: the approved args bind document/version facts and the
+      // target fingerprint — freshness revalidation compares CURRENT
+      // document state against these facts, never the F5 operation hash.
+      documentSha256: snapshotHashOf(makeEditorFixtureDocx()),
+      targetFingerprint: createHash('sha256')
+        .update('within 7 days', 'utf8')
+        .digest('hex'),
       substitutions: [
         {
           find: 'within 7 days',
@@ -73,7 +80,9 @@ function approvedOperation(overrides: Record<string, unknown> = {}) {
         },
       ],
     },
-    snapshotHash: snapshotHashOf(makeEditorFixtureDocx()),
+    // The F5 snapshot hash is the canonical ARGS hash — it binds the
+    // decision, not document freshness.
+    snapshotHash: 'canonical-args-hash',
     ...overrides,
   };
 }
@@ -105,6 +114,31 @@ test('approved operation with fresh snapshot yields an attributed fragment exact
   }
 });
 
+test('target fingerprint mismatch fails uniformly even on a fresh document', async () => {
+  const { service, editor, operations } = harness(makeEditorFixtureDocx());
+  try {
+    operations.set(
+      'fingerprint',
+      approvedOperation({
+        args: {
+          ...approvedOperation().args,
+          targetFingerprint: createHash('sha256')
+            .update('different text', 'utf8')
+            .digest('hex'),
+        },
+      }),
+    );
+    await expect(
+      service.retrievePackage(CALLER, {
+        runId: 'run-1',
+        operationId: 'fingerprint',
+      }),
+    ).rejects.toMatchObject({ message: 'addin_insertion_unavailable' });
+  } finally {
+    await editor.close();
+  }
+});
+
 test('unapproved, stale, foreign, and absent references fail uniformly', async () => {
   const { service, editor, operations, documents } = harness(
     makeEditorFixtureDocx(),
@@ -115,6 +149,18 @@ test('unapproved, stale, foreign, and absent references fail uniformly', async (
     operations.set('foreign', approvedOperation({ id: 'foreign', orgId: 'org-2' }));
     operations.set('wrongrun', approvedOperation({ id: 'wrongrun', runId: 'run-2' }));
     operations.set('stale', approvedOperation({ id: 'stale' }));
+    operations.set(
+      'fingerprint',
+      approvedOperation({
+        id: 'fingerprint',
+        args: {
+          ...approvedOperation().args,
+          targetFingerprint: createHash('sha256')
+            .update('different text', 'utf8')
+            .digest('hex'),
+        },
+      }),
+    );
     // Stale: document changed after approval — snapshot hash diverges.
     documents.current = zipSync({
       'word/document.xml': strToU8('<w:document xmlns:w="x"/>'),
