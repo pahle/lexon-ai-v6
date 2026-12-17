@@ -1,4 +1,5 @@
 import type { InjectionToken, Provider } from '@nestjs/common';
+import { AddinPurgeSweep } from '../modules/word-addin/addin-purge-sweep.js';
 import { PinoLogger } from 'nestjs-pino';
 import type { RuntimeConfig } from '../config/runtime-config.js';
 import {
@@ -441,6 +442,7 @@ export function runtimeProviders(
         | ChatCleanupWorker
         | ChatTitleService
         | OperationExpirySweep
+        | AddinPurgeSweep
         | DocumentReconcileService
         | DocumentProcessor
         | DocumentCleanupWorker
@@ -485,6 +487,9 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is OperationExpirySweep => x instanceof OperationExpirySweep,
+        ),
+        dependencies.find(
+          (x): x is AddinPurgeSweep => x instanceof AddinPurgeSweep,
         ),
         dependencies.find(
           (x): x is DocumentReconcileService =>

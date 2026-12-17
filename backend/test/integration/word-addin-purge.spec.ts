@@ -190,3 +190,54 @@ test('runtime role still cannot delete rows directly', async ({ services }) => {
     await pools.close();
   }
 });
+
+test('the scheduled purge sweep service clears expired artifacts through the definer boundary', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const orgId = scenario.orgId;
+    const userId = scenario.users.owner;
+    const expiredTicket = await seedTicket(pools.migrator, {
+      orgId,
+      userId,
+      expired: true,
+    });
+    const liveTicket = await seedTicket(pools.migrator, { orgId, userId });
+    const { AddinPurgeSweep } = await import(
+      '../../src/modules/word-addin/addin-purge-sweep.js'
+    );
+    const { TenantDatabase } = await import(
+      '../../src/infrastructure/db/tenant-database.js'
+    );
+    if (!services.appUrl) throw new Error('appUrl required');
+    const database = new TenantDatabase({
+      appUrl: services.appUrl,
+      poolMax: 1,
+      statementTimeoutMs: 10_000,
+    });
+    const events: Array<Record<string, unknown>> = [];
+    const sweep = new AddinPurgeSweep(database, {
+      info: (event) => events.push(event),
+      error: (event) => events.push(event),
+    });
+    await sweep.sweep();
+    const remaining = await pools.migrator.query(
+      'SELECT id FROM app.word_addin_handoff_tickets WHERE org_id=$1',
+      [orgId],
+    );
+    const ids = (remaining as { rows: Array<{ id: string }> }).rows.map(
+      (row) => row.id,
+    );
+    expect(ids).not.toContain(expiredTicket);
+    expect(ids).toContain(liveTicket);
+    const pass = events.find((e) => e.event === 'wordaddin_purge_pass');
+    expect(pass).toBeDefined();
+    expect(pass?.handoffTicketsPurged).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(events)).not.toContain(expiredTicket);
+    await database.close();
+  } finally {
+    await pools.close();
+  }
+});

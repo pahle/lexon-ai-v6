@@ -554,3 +554,25 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     retention/deletion convergence, sweep scheduling wiring); (f) add-in
     API client (typed contracts, credentials omit); (g) evals.
 
+37. **Execution fencing proof + client transport + purge scheduling DONE** —
+    through latest head: (a) word-chat-fencing.spec proves a word_chat run
+    driven through the REAL step executor delivers selection+neighbor
+    centrally nonce-fenced (BEGIN/END share one nonce, pieces inside,
+    labels present); KEY F3 GOTCHA: step rows visible ONLY through the
+    chat_runs binding — fixtures MUST fixture.chat.associateStartedAnswer
+    before worker.execute or claims defer forever (run stuck queued, no
+    steps, silent). (b) add-in API client + fetch SSE reader (69/69 add-in
+    suite): credentials omit enforced at seam, single-flight refresh,
+    rotation persisted before retry, session cleared on failed refresh,
+    Last-Event-ID resume; WHATWG gotcha — controller.error() discards
+    queued chunks, drop fixtures must error asynchronously. (c) Task 10
+    purge sweep WIRED: AddinPurgeSweep service + wordaddin.purge.v1
+    expiry-sweep registration + convergent 5-min BullMQ scheduler +
+    ai-worker provider + lifecycle injection (positional constructor —
+    dependency lookup order must match); inspectPool imports from
+    tenant-session.js not index. REMAINING for STOP (c): SSE backend
+    bearer streaming proof over composed HTTP; authorization matrix
+    (revoked bearer HTTP, inactive org, ethical walls); eval envelope
+    16384-token proof; quota/usage proof for word_chat; audit taxonomy
+    scan; retention/deletion convergence; evals.
+
