@@ -17,6 +17,7 @@ import {
   SafeErrorFilter,
   ValidationFailure,
 } from '../modules/platform/error.filter.js';
+import { createAddinOriginGate } from '../modules/word-addin/addin-origin-gate.js';
 export async function createApi(
   config: ApiConfig,
   options: {
@@ -59,6 +60,15 @@ export async function createApi(
         req.headers['x-request-id'] = id;
         next();
       },
+    );
+    // F19 task 7: narrow route-inventory CORS + add-in version enforcement.
+    // Mounted before routing so preflights never reach controllers.
+    app.use(
+      createAddinOriginGate({
+        addinOrigin: config.auth.addinTargetOrigin,
+        minimumVersion: config.auth.addinMinimumVersion,
+        currentVersion: config.auth.addinMinimumVersion,
+      }),
     );
     app.useLogger(app.get(Logger));
     app.setGlobalPrefix('api');

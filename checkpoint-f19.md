@@ -338,3 +338,20 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     STOP c evidence). NEXT: Task 7 versioned API + CORS (backend, high
     value), Task 8 OOXML endpoint, Task 9 word_chat, Task 10 F17/F18.
 
+26. **Task 7 core COMPLETE** — commit pending: addin-origin-gate.ts middleware
+    (4/4 integration tests): explicit INVENTORY regex list (word-addin
+    exchange/refresh/sign-out, runs events/cancel/operations decision, chats
+    GET list/detail — handoff-tickets cookie-only NOT in it), exact-origin
+    preflight 204 with permitted headers (authorization, content-type,
+    x-lexon-addin-version, last-event-id, x-request-id, x-correlation-id),
+    never credentials, 403 for web/null/subdomain/wrong-route preflights,
+    actual responses carry allow-origin only for exact origin. Version gate:
+    X-Lexon-Addin-Version missing/malformed/below-minimum → typed 426
+    {error:{code:'addin_upgrade_required',minimumVersion}}, deprecation
+    signaled via x-lexon-addin-deprecated header. Wired: LEXON_ADDIN_MIN_VERSION
+    config (default 0.1.0), gate mounted in bootstrap api.ts before routing,
+    shared addinUpgradeRequiredSchema, word-add-in/src/version.ts
+    ADDIN_BUILD_VERSION. NOTE: middleware sees FULL paths incl /api prefix.
+    NEXT: Task 8 OOXML fragment endpoint (EigenPal server-side generation),
+    Task 9 word_chat, Task 10 F17/F18. STOP (b) still pending.
+

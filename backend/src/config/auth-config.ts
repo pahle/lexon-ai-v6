@@ -58,6 +58,12 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9.-]+(:\d+)?$/)
     .optional(),
+  // F19 task 7: minimum compatible add-in client version — inventory routes
+  // reject older clients with the typed upgrade-required failure.
+  LEXON_ADDIN_MIN_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .optional(),
   SMTP_URL: url(['smtp:', 'smtps:']),
   SMTP_FROM: z.email(),
 });
@@ -115,6 +121,7 @@ export function readAuthConfig(env: Record<string, string | undefined>) {
     addinTargetOrigin: value.LEXON_ADDIN_HOST
       ? `https://${value.LEXON_ADDIN_HOST}`
       : null,
+    addinMinimumVersion: value.LEXON_ADDIN_MIN_VERSION ?? '0.1.0',
     rateRules: readAuthRateRules(env.AUTH_RATE_RULES_JSON),
     trustedProxies,
   };

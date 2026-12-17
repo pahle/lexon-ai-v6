@@ -34,3 +34,20 @@ export const addinSessionSchema = z.strictObject({
   targetOrigin: z.string().startsWith('https://'),
 });
 export type AddinSession = z.infer<typeof addinSessionSchema>;
+
+/**
+ * F19 task 7 versioned client enforcement (spec §4.10): inventory routes
+ * reject missing, malformed, or below-minimum client versions with this
+ * typed failure so the task pane renders its upgrade path. The deprecated
+ * state is separately derivable from response headers without server
+ * internals.
+ */
+export const addinUpgradeRequiredSchema = z.strictObject({
+  error: z.strictObject({
+    code: z.literal('addin_upgrade_required'),
+    minimumVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  }),
+});
+export type AddinUpgradeRequired = z.infer<typeof addinUpgradeRequiredSchema>;
+export const ADDIN_VERSION_COMPATIBILITY_VERSION = 1;
+
