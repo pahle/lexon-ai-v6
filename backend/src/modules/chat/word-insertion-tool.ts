@@ -133,7 +133,7 @@ export const wordInsertionTool: TransactionalWriteToolDefinition = {
   timeoutMs: 10_000,
   maxInputBytes: 65_536,
   maxResultBytes: 4_096,
-  capabilities: ['editor.write'],
+  capabilities: ['word.insertion'],
   maxPerRun: 4,
   async validateProposal(args, context) {
     if (!dependencies) return { ok: false, refusal: 'unavailable' };

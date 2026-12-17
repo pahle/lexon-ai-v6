@@ -151,6 +151,7 @@ export const CHAT_PROFILES = Object.freeze({
       'webresearch.read',
       'skills.read',
       'editor.write',
+      'word.insertion',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

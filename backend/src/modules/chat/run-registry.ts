@@ -9,6 +9,7 @@ import type {
 import { PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
 import { CHAT_TOOLS } from './chat-tools.js';
 import { editDocumentTool } from './edit-document-tool.js';
+import { wordInsertionTool } from './word-insertion-tool.js';
 import { WORKFLOW_TOOLS } from './workflow-tools.js';
 import { createDelegateSubagentTool } from '../subagents/index.js';
 import {
@@ -30,6 +31,7 @@ export const PRODUCTION_ENGINE_REGISTRATIONS: EngineRegistrations =
     tools: [
       ...CHAT_TOOLS,
       editDocumentTool,
+      wordInsertionTool,
       ...WORKFLOW_TOOLS,
       ...createWebResearchTools(webresearchDeps()),
       createDelegateSubagentTool(),
