@@ -143,3 +143,20 @@ gh workflow run real-evals.yml --ref f13-tabular-review \
 ```
 
 The ordinary real-evaluation job remains main-only and is skipped on the branch. The calibration job runs exactly one structured extraction group/model call shape, writes only ids/counts/token/cost/calibration facts, and uploads `backend/test-results/f13/tabular-usage-calibration.json`.
+
+## 2026-12-17 STOP (c) whole-branch corrective review
+
+Local corrective commits not yet pushed:
+
+| Commit                                     | Purpose                                                                                                                                                          | Focused evidence                                                                                                                                                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `9babb54786c38b9a5c68acd2faf7d81e95be7813` | reconcile manual-edit-only runs terminally; correct migration journal watermarks and registry governance; use the root Vitest project invocation for calibration | full tabular integration 30/30 `/tmp/f13-tabular-full-final.txt`; manual race `/tmp/f13-manual-before-green.txt`; migration `/tmp/f13-migration-journal.txt`; governance `/tmp/f13-governance-unit.txt` |
+| `b673293cda37d33e471283e73fb4046432b051e6` | stabilize the permit fairness test without weakening the invariant under test                                                                                    | `/tmp/f13-aiq-stabilized.txt`                                                                                                                                                                           |
+| `e47bc0a95196575fea7ea9bdae5df9e2e10f7815` | wire the production AI worker extraction path to the review stream publisher                                                                                     | `/tmp/f13-stream-wiring-green.txt`                                                                                                                                                                      |
+| `4809ccf121bc736888df62839974e2cfd95c8265` | settle export generation failures as terminal failed rows instead of leaving exports permanently running                                                         | `/tmp/f13-export-failure-red.txt`, `/tmp/f13-export-failure-green.txt`, regression `/tmp/f13-export-regression.txt`                                                                                     |
+
+Additional validation after those fixes: tenant guard `/tmp/f13-tenant-guard.txt`, runtime composition, backend typecheck, backend lint including 107/107 governance checks, targeted Prettier, and `git diff --check` are green.
+
+Hosted exact-head status remains unresolved. Run `49916153800` on `2a5bb1724a1939300ad89c14cb1e16bce6b6bf3d` failed before these corrective commits. Its unit failures are addressed locally; compose shard 2 passed 89/91 tests but timed out in two non-tabular chat browser/runtime proofs. Nearby main CI `49947921602` is green, so those two failures cannot honestly be dismissed as global main breakage. A fresh exact-head run on the final pushed commit is mandatory.
+
+Calibration run `49947561040` did **not** consume the authorized paid request: Vitest failed before collecting the calibration file (`No test files found`, with a secondary Vite source-map formatting error). The workflow command has been corrected to the same root project invocation used by normal CI, but live-provider calibration remains unexecuted and requires fresh explicit authorization for the final exact SHA.

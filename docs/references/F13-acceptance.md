@@ -105,3 +105,24 @@ STOP (c) remains incomplete: live-provider usage calibration requires an authori
 | Audit-count validator lockstep          | pass after RED/GREEN fix                                                      | fractional counts rejected; `/tmp/f13-audit-count-red.txt`, `/tmp/f13-audit-count-green.txt`, full migration spec 7/7 |
 | Live-provider calibration               | still unexecuted                                                              | requires explicit owner/reviewer authorization and dispatch for exactly one paid request                              |
 | Exact-head hosted CI                    | pending at the final evidence head                                            | do not treat superseded heads as final evidence                                                                       |
+
+## STOP (c) corrective review update — 2026-12-17
+
+This is implementation evidence only, not gate approval.
+
+| Area                                   | Result                                                                                                         | Evidence                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Manual-edit-before-extraction race     | fixed; an edit that wins before the extraction snapshot now reconciles the run terminally without a model call | `/tmp/f13-manual-before-red.txt`, `/tmp/f13-manual-before-green.txt`                                     |
+| Migration journal/registry governance  | fixed locally                                                                                                  | `/tmp/f13-migration-journal.txt`, `/tmp/f13-governance-unit.txt`                                         |
+| AI/document worker import boundary     | fixed; document worker no longer imports AI infrastructure through the tabular barrel                          | `/tmp/f13-runtime-red.txt`, `/tmp/f13-runtime-green.txt`                                                 |
+| Live extraction stream publication     | fixed; production AI worker now passes the review stream publisher into extraction                             | `/tmp/f13-stream-wiring-red.txt`, `/tmp/f13-stream-wiring-green.txt`                                     |
+| Export terminal failure                | fixed; storage/generation failure settles `failed` rather than rolling back and leaving `running` forever      | `/tmp/f13-export-failure-red.txt`, `/tmp/f13-export-failure-green.txt`, `/tmp/f13-export-regression.txt` |
+| Permit fairness coverage               | stabilized locally; invariant unchanged                                                                        | `/tmp/f13-aiq-stabilized.txt`                                                                            |
+| Tabular integration                    | 30/30 before the additional export regression test; export-focused regression 2/2 after it                     | `/tmp/f13-tabular-full-final.txt`, `/tmp/f13-export-regression.txt`                                      |
+| Backend typecheck/lint/format boundary | green locally after fixes                                                                                      | `/tmp/f13-export-typecheck.txt`, `/tmp/f13-export-lint.txt`, `/tmp/f13-export-prettier.txt`              |
+
+Unresolved adjudication items:
+
+1. Exact-head hosted CI is still absent for the corrective head. The prior exact head `2a5bb1724a1939300ad89c14cb1e16bce6b6bf3d` failed in run `49916153800`; unit failures have been corrected locally, while two non-tabular compose browser/runtime timeouts require fresh rerun evidence rather than dismissal as flakes.
+2. Live-provider calibration remains unexecuted. Run `49947561040` failed before test collection, so no paid request was consumed. The workflow now uses the root Vitest project invocation, but a fresh exact-head authorization and dispatch are mandatory.
+3. SSE saturation/shutdown proofs remain thinner than the rest of the backend evidence; stream replay, stale-cursor invalidation, deletion fencing, and extraction publication wiring are covered, but reviewer adjudication is still required.
