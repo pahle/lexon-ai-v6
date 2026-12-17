@@ -1102,6 +1102,155 @@ it('does not clobber an un-armed submission racing the canonical terminal import
   vi.unstubAllGlobals();
 }, 15000);
 
+it('waits for wire acknowledgement when an armed stream errors before its first frame', async () => {
+  const chatId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const assistantId = '33333333-3333-4333-8333-333333333333';
+  const runId = '44444444-4444-4444-8444-444444444444';
+  let serverTree: ChatTree = {
+    id: chatId,
+    title: 'Runtime proof',
+    messages: [],
+    viewedLeafId: null,
+    createdAt: '2026-11-11T00:00:00.000Z',
+    updatedAt: '2026-11-11T00:00:00.000Z',
+  };
+  let sendPrompt: (() => Promise<void>) | undefined;
+  let treeFetches = 0;
+  let submittedUserId = userId;
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith('/messages') && init?.method === 'POST') {
+      const request = JSON.parse(String(init.body)) as {
+        userMessageId: string;
+        parentMessageId: string | null;
+        text: string;
+        effort: 'high' | 'max';
+      };
+      expect(request).toMatchObject({
+        parentMessageId: null,
+        text: 'recover after stream startup failure',
+      });
+      submittedUserId = request.userMessageId;
+      return Response.json(
+        {
+          chatId,
+          userMessageId: submittedUserId,
+          assistantMessageId: assistantId,
+          runId,
+        },
+        { status: 201 },
+      );
+    }
+    if (path.endsWith('/events')) {
+      return Response.json(
+        { error: { code: 'AI_INTERNAL', message: 'stream startup failed' } },
+        { status: 400 },
+      );
+    }
+    return Response.json(serverTree);
+  });
+  vi.stubGlobal('fetch', fetch);
+  function ComposerProbe() {
+    const aui = useAui();
+    const composer = aui.thread.composer();
+    sendPrompt = async () => {
+      composer.setText('recover after stream startup failure');
+      await composer.send();
+    };
+    return null;
+  }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <ChatRuntime
+        actorScope="tenant-1:user-1"
+        chatId={chatId}
+        tree={{ ...serverTree }}
+        onTreeRefresh={async () => {
+          treeFetches += 1;
+          return { tree: serverTree, notModified: false, etag: null } as never;
+        }}
+      >
+        <ComposerProbe />
+        <RuntimeProofControls />
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Messages>
+            {() => <ProofMessage />}
+          </ThreadPrimitive.Messages>
+        </ThreadPrimitive.Root>
+      </ChatRuntime>,
+    ),
+  );
+  await act(async () => {
+    void sendPrompt!().catch(() => undefined);
+  });
+  await vi.waitFor(
+    () => {
+      expect(
+        fetch.mock.calls.some(([input]) => String(input).endsWith('/events')),
+      ).toBe(true);
+    },
+    { timeout: 2_000 },
+  );
+  await vi.waitFor(
+    () => {
+      expect(
+        container.querySelector('[data-testid="runtime-is-running"]')
+          ?.textContent,
+      ).toBe('false');
+    },
+    { timeout: 2_000 },
+  );
+
+  // The first poll still sees the pre-commit tree. Because the run is armed
+  // but unattested, that tree is stale and must not terminal-reconcile.
+  await vi.waitFor(
+    () => {
+      expect(treeFetches).toBeGreaterThan(0);
+    },
+    { timeout: 2_500 },
+  );
+
+  serverTree = {
+    ...serverTree,
+    messages: [
+      {
+        id: submittedUserId,
+        role: 'user',
+        parentId: null,
+        text: 'recover after stream startup failure',
+        effort: 'high',
+        createdAt: '2026-11-11T00:00:00.000Z',
+      },
+      {
+        id: assistantId,
+        role: 'assistant',
+        parentId: submittedUserId,
+        runId,
+        text: 'Recovered canonical answer',
+        status: 'completed',
+        reasoningSummary: null,
+        reasoningDurationMs: null,
+        feedback: null,
+        operations: [],
+        createdAt: '2026-11-11T00:00:01.000Z',
+      },
+    ],
+    viewedLeafId: assistantId,
+    updatedAt: '2026-11-11T00:00:01.000Z',
+  };
+  await vi.waitFor(
+    () => {
+      expect(container.textContent).toContain('Recovered canonical answer');
+    },
+    { timeout: 3_000 },
+  );
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+}, 10000);
+
 it('keeps server-created regenerate siblings in the public runtime repository without reloading', async () => {
   const chatId = '11111111-1111-4111-8111-111111111111';
   const firstAssistantId = '33333333-3333-4333-8333-333333333333';
