@@ -1,0 +1,278 @@
+# F19 — Word Add-in design
+
+Date: 2026-12-16/17. Status: STOP (a) design for adjudication. No product
+implementation is authorized by this document.
+
+## 1. Purpose and boundaries
+
+F19 delivers a Microsoft Word task-pane add-in that lets an authenticated Lexon
+user ask workspace-grounded questions, run approved Quick Actions/Skills, review
+proposed edits, and insert attributed redlines/comments into the open document.
+It is a new client of the existing backend and AI Run Engine, not a new AI,
+storage, or authorization plane.
+
+Hard boundaries:
+
+- `word-add-in/` is browser/client code. It may import `@lexon/contracts` and
+  approved browser libraries only. Backend, frontend, database, Better Auth
+  server internals, database drivers, and direct object storage access are lint
+  failures.
+- The add-in never receives database credentials, service credentials, cookie
+  `/api/*` authentication, or bypass authorization. All project/matter references
+  use existing membership, organization-state, 2FA, and ethical-wall enforcement.
+- F19 owns migrations 0200-0219 only. Recheck `origin/main` immediately before
+  adding the first migration because neighboring slices own adjacent ranges.
+- EigenPal remains development-only until the separate commercial production
+  license gate is closed. This design uses F14's isolated editor seam precisely
+  so licensing does not leak into a wider architecture.
+- The clean-room rule is unchanged: no third-party legal-AI source and no
+  `brief-generator` branch.
+
+## 2. Research notes
+
+| Source, version/date read                                                                                                                                         | Verified fact                                                                                                                                                                                                                                                                                                          | Design consequence                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Microsoft Learn, `Word.Range.insertOoxml`, WordApi 1.1, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                       | `insertOoxml(ooxml, insertLocation)` exists on ranges/bodies/paragraphs/content controls and accepts Replace/Start/End/Before/After.                                                                                                                                                                                   | Primary insertion path sends a flat-OPC OOXML string and uses `Replace` only after target verification.                                                                                                                                                                                                |
+| Microsoft Learn, manage tracked changes in Word, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/word/manage-tracked-changes` | `Document.changeTrackingMode` supports Off/TrackAll/TrackMineOnly in WordApi 1.4.                                                                                                                                                                                                                                      | Fallback enables `TrackMineOnly` for the insertion operation.                                                                                                                                                                                                                                          |
+| Microsoft Learn, `Word.Range.insertComment`, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                     | `insertComment` is available in WordApi 1.4.                                                                                                                                                                                                                                                                           | Fallback always attaches the Lexon rationale/provenance comment.                                                                                                                                                                                                                                       |
+| Microsoft Learn, Dialog API `displayDialogAsync`/`messageParent`, read 2026-12-17                                                                                 | HTTPS is mandatory. The dialog starts on the add-in domain and may redirect cross-domain. `messageParent` crosses domains only when Dialog Origin 1.1 is supported; cross-origin delivery requires the exact target origin and event args expose `origin` only on supporting clients.                                  | Auth starts on static add-in HTML, redirects to the Lexon web sign-in handoff, returns to the add-in callback, and messages the pane only when exact-origin validation is available. Unsupported DialogOrigin clients fail closed to re-authentication rather than accepting unauthenticated messages. |
+| Microsoft Learn, Office Add-in XML manifest task-pane examples/version overrides, read 2026-12-17                                                                 | Manifest needs stable GUID `Id`, version, provider, locale, display/description/icon/support URLs, AppDomains, Word `Document` host, `SourceLocation`, `ReadWriteDocument`, and a VersionOverrides ribbon `ShowTaskpane` action.                                                                                       | F19 ships a parameterized XML manifest template plus validation; secrets/environment-specific origins are substituted at deployment time, never baked into source.                                                                                                                                     |
+| Better Auth Bearer plugin docs, project pin `better-auth@1.7.14`, read 2026-12-17: `https://better-auth.com/docs/plugins/bearer`                                  | Bearer auth is intended for non-cookie API clients; clients send `Authorization: Bearer`; server-side `getSession` accepts those headers; docs warn careless bearer handling is security-sensitive.                                                                                                                    | The Word add-in uses bearer authentication only; tokens are never cookies. Existing server-side channel validation remains authoritative.                                                                                                                                                              |
+| Better Auth session-management docs, `better-auth@1.7.14`, read 2026-12-17: `https://better-auth.com/docs/concepts/session-management`                            | Sessions are server-side rows with expiration and revocation APIs. Cookie cache can delay revocation; database-backed revocation is the strong path.                                                                                                                                                                   | Sign-out and admin/offboarding revoke server-side sessions. The existing `hardExpiresAt`/channel enforcement is retained; no cookie cache is introduced for add-in sessions.                                                                                                                           |
+| Installed backend source, read 2026-12-17                                                                                                                         | `/api/identity/bearer-sessions` already issues a short-lived bearer session from a verified cookie session through `SessionService.issueBearer`, binds it to the selected active organization and MFA facts, stores a `hardExpiresAt` (default 900 seconds), labels it `bearer`, and fails closed on channel mismatch. | F19 reuses this hardened issuance machinery inside the ticket-exchange service instead of inventing a parallel Better Auth token mechanism.                                                                                                                                                            |
+| Webpack configuration documentation, pin `webpack@5.113.0`, read 2026-12-17: `https://webpack.js.org/configuration/`                                              | Production mode, `devtool: false`, static output files, loader/plugin configuration, and `output.clean` are first-class configuration. Eval devtool modes are opt-in, not required.                                                                                                                                    | Build is deterministic static assets, `devtool: false`; CSP compatibility is tested by scanning emitted HTML/JS. No runtime eval or inline application script is allowed.                                                                                                                              |
+| npm publication metadata checked 2026-12-17                                                                                                                       | `@types/office-js@1.0.618` published 2026-11-21; `webpack@5.113.0` 2026-11-19; `webpack-cli@7.3.3` 2026-12-08; React 19.3.1 line already used by frontend. Newer React 19.3.4 was too new under the seven-day rule.                                                                                                    | Exact pins satisfy the freshness policy; do not upgrade React in this slice.                                                                                                                                                                                                                           |
+
+## 3. Spike S1 result and implications
+
+`node scripts/f19-s1-spike/run.mjs` passes and rewrites
+`docs/references/F19-s1-spike/results.json` without document text.
+
+1. **Server fragment generation.** F14's `EigenpalEditorPort` performed the
+   substitution in a worker thread. The resulting DOCX was reduced to a bounded
+   flat-OPC package containing exactly the revised paragraph. Evidence: two
+   native revision nodes, exact `Lexon AI (on behalf of Spike User)` attribution,
+   two exact anchors, zero external relationships, 1,200 bytes against a
+   65,536-byte spike budget, 145 ms in the recorded local run. Network
+   primitives were hard-failed before loading the worker; completion evidences
+   that the mutation path does not require network egress.
+2. **Host insertion abstraction.** The `OfficeHostPort` spike harness proves:
+   exact target verification before mutation; primary `insertOoxml` with
+   `Replace`; automatic fallback when WordApi 1.1/OOXML insertion is unavailable
+   or rejects the fragment; fallback uses WordApi 1.4 `TrackMineOnly`,
+   `insertText(..., Replace)`, and `insertComment`; stale target and missing
+   fallback APIs fail closed. Real Word validation remains mandatory later
+   because Office.js behavior cannot be fully proven by mocks in CI.
+3. **Static host compatibility.** Webpack 5.113.0 emits external assets only;
+   HTML contains no inline scripts; the bundle contains no `eval`/`new Function`;
+   the files fit the existing F20 `/srv/word-add-in` static host CSP.
+
+The spike post-processed the mutated DOCX outside the worker to prove feasibility.
+Production must move fragment extraction into the isolated editor operation so
+the backend domain receives one typed `buildOoxmlFragment` result and never
+implements OOXML string manipulation outside the editor infrastructure seam.
+
+## 4. Architecture
+
+### 4.1 Workspace/package shape
+
+- `word-add-in/`: React 19 task pane, Office host adapter, manifest template,
+  Webpack static build. It owns no server secrets and imports only
+  `@lexon/contracts` from the repository.
+- `backend/src/modules/word-addin/`: authenticated HTTP application service for
+  handoff tickets, token exchange/refresh/sign-out, insertion package building,
+  and add-in-specific capability metadata. It composes existing identity,
+  authorization, documents, editor, chat/run, and audit ports through public
+  module barrels.
+- `frontend/`: one authenticated web handoff route that completes sign-in,
+  2FA, organization selection, and user consent/status UI, then asks the backend
+  to mint the one-time ticket. It does not mint bearer tokens in browser code.
+- `infra`: F20 static hosting already serves the bundle. F19 adds only narrow
+  deployment manifest substitution and backend CORS allowance for
+  `LEXON_ADDIN_HOST` on explicitly designated add-in endpoints.
+
+### 4.2 Authentication and session flow
+
+Recommended answers to the brief's open questions:
+
+1. Handoff ticket TTL/storage: random 256-bit ticket, SHA-256 hash at rest,
+   single use, 60-second TTL, bound to user ID, source cookie session ID,
+   selected organization ID, client nonce/state, creation IP/user-agent where
+   available, and a monotonically unique database row. Consumption is atomic in
+   one transaction and audit logged. Refresh policy: bearer token 900 seconds
+   (existing `AUTH_BEARER_SECONDS` default), refresh grant maximum absolute
+   lifetime 12 hours, rotation on every refresh, hard-capped by the source web
+   session expiry/revocation and organization membership state.
+2. Context payload: selection-first, never whole-document by default. Version 1
+   cap: selection text 32,000 characters plus bounded neighboring paragraph
+   context to a total serialized context budget of 64 KiB. Larger selections are
+   rejected with a user-correctable error; repository/project retrieval supplies
+   durable matter context rather than uploading entire open documents.
+3. Office.js fallback: automatic only. Users never choose a less faithful mode.
+   The UI labels fallback output as degraded because Office.js tracked edits are
+   authored by the local Office user rather than the server-side
+   `Lexon AI (on behalf of <user>)` string; the required provenance comment is
+   mandatory in that mode.
+
+Flow:
+
+1. The task pane creates a random state/nonce in memory and opens
+   `{{LEXON_ADDIN_ORIGIN}}/dialog-callback.html?mode=start` through
+   `displayDialogAsync`. The static dialog immediately redirects to the web
+   handoff URL on `LEXON_APP_ORIGIN` with state but no token.
+2. The web app uses the normal cookie session. If unauthenticated, the user
+   completes sign-in, 2FA, and organization selection in the dialog. Existing
+   organization policy, disablement, and membership rules apply unchanged.
+3. An authenticated frontend handoff endpoint calls the backend to create the
+   single-use ticket. The backend verifies cookie channel, active organization,
+   membership, 2FA, enabled/not-offboarded user state, and ethical-wall-safe
+   organization context before issuance.
+4. The web handoff redirects back to the add-in dialog callback with the ticket
+   in the URL query. The callback strips the ticket from `location` immediately
+   with `history.replaceState`, then uses `messageParent(ticket, exactAddinOrigin)`.
+5. The task pane accepts the message only when `event.origin` exactly equals
+   `LEXON_APP_ORIGIN` or the static callback origin according to the final
+   redirect design, and only when Dialog Origin 1.1 support is present. Otherwise
+   authentication fails closed. The ticket is never logged or persisted.
+6. The task pane exchanges the ticket at a backend add-in endpoint. The backend
+   atomically consumes it, revalidates user/session/organization/member state,
+   executes the existing bearer issuance logic, creates a refresh grant bound to
+   the same source session and bearer session, audits issuance, and returns only
+   JSON `{ bearerToken, bearerExpiresAt, refreshToken, refreshExpiresAt }` plus
+   capability metadata. Tokens do not appear in URLs after exchange and are never
+   cookies.
+7. Access tokens remain in memory. The refresh token is a random 256-bit opaque
+   secret stored in add-in `localStorage` because Office.js offers no OS keychain;
+   rotation, server-side hashing, binding, short bearer lifetime, CSP, and sign-out
+   revocation bound the risk. If adjudicators prefer weaker persistence for stronger
+   secrecy, the alternative is memory-only refresh with re-authentication every
+   task-pane reload; this is an explicit STOP (a) adjudication question.
+8. Refresh rotates the grant, revalidates source session/member/org state, hard
+   expiry, ethical-wall facts, and enabled state. Reuse of a rotated refresh token
+   revokes the whole add-in session family and is audited as suspicious.
+9. Sign-out calls the add-in sign-out endpoint with the bearer token, revokes the
+   bearer session and refresh family server-side, clears client storage, and uses
+   uniform success response regardless of whether the grant was already absent.
+
+### 4.3 Authorization and tenancy
+
+Every backend add-in endpoint uses existing verified identity resolution. The
+bearer channel must match the stored session channel; `hardExpiresAt` must be in
+the future. Active organization membership must be active, organization state
+must be active, required 2FA facts must still hold, and disabled/offboarded users
+fail closed. Cross-tenant project/document/matter IDs are indistinguishable from
+nonexistent IDs. Error responses are uniform and non-leaking; detailed reasons go
+only to audit/telemetry without client identifiers.
+
+### 4.4 `word_chat` and Quick Actions/Skills
+
+`word_chat` is a new input surface/type that enters the same single AI Run
+Engine. It does not create a separate orchestration path. The request carries:
+
+- bearer-authenticated user/organization/session facts resolved server-side;
+- optional project/matter references as opaque IDs;
+- selection text and bounded neighboring context supplied by the add-in;
+- insertion intent metadata, never raw bearer/session material;
+- client capability bits (OOXML primary availability, fallback availability).
+
+The run engine composes the same tenant-scoped retrieval, ethical-wall filters,
+model routing, tool policy, redaction, and audit behavior as web chat. Quick
+Actions/Skills are server-registered capabilities; the add-in renders only
+server-provided metadata and never embeds privileged tool logic.
+
+### 4.5 Suggestion and insertion pipeline
+
+1. The run produces typed substitution/comment operations with exact target text,
+   adjacent context, and rationale. No model output is inserted directly.
+2. The backend document service retrieves the relevant server-side document bytes
+   through existing authorization. If the open document is not already a
+   repository document, the user must explicitly save/link it first; F19 does not
+   silently upload whole local documents.
+3. A new editor-port operation performs substitution and constructs the flat-OPC
+   fragment inside the F14 isolated worker. It returns fragment bytes/hash,
+   revision anchors, attribution, byte size, and normalized target fingerprint.
+4. The add-in receives only the approved operation payload after explicit user
+   approval. It verifies the current selection/target text through
+   `OfficeHostPort` before mutation. Stale/moved targets fail closed and ask the
+   user to reselect or rerun.
+5. Primary insertion: `insertOoxml(fragment, Replace)`. Fallback:
+   `TrackMineOnly` + replacement text + provenance comment, clearly labeled.
+6. The server does not mark a suggestion applied merely because the run finished;
+   the add-in reports insertion outcome and the backend records audit state.
+   Conflicting local edits produce a retryable conflict, never silent overwrite.
+
+### 4.6 OOXML fragment requirements
+
+The fragment is flat OPC XML, not a binary DOCX part. It contains the minimum
+relationships and `/word/document.xml` needed for the revised paragraph(s), no
+external relationships, no macros, no embedded OLE objects/images in v1, and a
+hard byte budget. Version 1 supports paragraph-local text substitutions and
+comments. Tables, numbering, headers/footers, images, content controls, and
+multi-paragraph structural operations are out of scope until separately spiked.
+Invalid or unsupported fragments fail before reaching Word.
+
+### 4.7 CSP/static bundle and manifest
+
+The existing F20 CSP is intentionally narrow:
+
+- application scripts are same-origin external files;
+- Office.js is the only Microsoft script origin;
+- styles may be inline only because Office/task-pane styling requires it;
+- connect-src is self plus the Lexon app/API origin;
+- frame ancestors are Microsoft Office hosts/SharePoint/self.
+
+Webpack remains `mode: production`, `devtool: false`, no eval devtool, deterministic
+file names acceptable for immutable static hosting, `output.clean`, TypeScript
+loader, and static HTML copy. A CI/static test scans HTML and JS for inline scripts,
+eval/new Function, unexpected external URLs, and secrets-shaped strings.
+
+The XML manifest is parameterized with `LEXON_ADDIN_ORIGIN` and
+`LEXON_APP_ORIGIN`. Validation checks XML well-formedness, stable GUID, HTTPS
+origins after substitution, Document host, ReadWriteDocument, icon URL presence,
+AppDomains, and VersionOverrides ShowTaskpane resources. Manifest values are not
+authentication secrets.
+
+### 4.8 CORS
+
+Only explicitly designated `/api/word-addin/*` endpoints accept the exact
+`LEXON_ADDIN_HOST` origin. No wildcard, no credentials mode, no cookie-bearing
+browser authentication, and no broadening of web-app CORS. Preflight allows only
+required methods/headers (`Authorization`, `Content-Type`, correlation headers).
+All other API behavior remains unchanged.
+
+## 5. Data model proposal
+
+No migration is written in STOP (a). Proposed implementation migrations:
+
+- `0200_word_addin_handoff_tickets`: UUID id, SHA-256 hash uniqueness, user id,
+  source session id, organization id, state hash/nonce, created/expires/consumed
+  timestamps, client metadata, audit correlation.
+- `0201_word_addin_refresh_grants`: UUID id, SHA-256 hash uniqueness, bearer
+  session id, source session id, user id, organization id, generation,
+  created/expires/rotated/revoked timestamps, reuse detection metadata.
+
+Both use tenant-safe cascading/retention consistent with existing identity
+schema and never store raw tokens.
+
+## 6. Failure modes and non-goals
+
+Fail closed for: expired/consumed/replayed tickets; DialogOrigin unsupported or
+origin mismatch; stale selection; invalid OOXML; fragment over budget; unsupported
+host with no fallback; revoked source session; disabled/offboarded user; inactive
+organization/member; ethical-wall denial; cross-tenant IDs; insertion reporting
+mismatch. Responses do not disclose which fact failed.
+
+Non-goals for v1: collaborative co-authoring, whole-document upload of arbitrary
+local files, offline AI, direct database/storage access, user-selectable degraded
+insertion mode, mobile-first layout, macro/OLE/table structural insertion,
+production EigenPal use before license closeout.
+
+## 7. Security/privacy/testability notes
+
+- Tokens are never logged; audit stores hashes/IDs/outcomes only.
+- Spike artifacts contain hashes/counts, not document text.
+- No user content is committed to fixtures beyond synthetic text.
+- Boundary lint mechanically prevents backend/frontend/database imports.
+- Unit tests cover pure decision logic; integration tests cover worker OOXML;
+  browser/Word host validation is a later STOP because Microsoft Word is not
+  available in CI.

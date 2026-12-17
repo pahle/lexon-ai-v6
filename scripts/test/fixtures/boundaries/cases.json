@@ -544,5 +544,35 @@
     "importer": "backend/src/modules/chat/step-executor.ts",
     "code": "import {runCanary} from '../../../test/unit/ai-telemetry.spec.js';",
     "rule": "test-private"
+  },
+  {
+    "name": "word add-in contracts",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '@lexon/contracts';",
+    "rule": null
+  },
+  {
+    "name": "word add-in backend package",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '@lexon/backend';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in frontend relative",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '../../frontend/src/main.js';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in postgres",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import 'pg';",
+    "rule": "database-owner"
+  },
+  {
+    "name": "word add-in drizzle",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import 'drizzle-orm';",
+    "rule": "database-owner"
   }
 ]

@@ -19,7 +19,13 @@ const cases = JSON.parse(
 );
 const root = mkdtempSync(join(tmpdir(), 'lexon-boundaries-'));
 after(() => rmSync(root, { recursive: true, force: true }));
-for (const folder of ['backend', 'frontend', 'shared', 'evals']) {
+for (const folder of [
+  'backend',
+  'frontend',
+  'word-add-in',
+  'shared',
+  'evals',
+]) {
   mkdirSync(join(root, folder, 'src'), { recursive: true });
   writeFileSync(
     join(root, folder, 'package.json'),

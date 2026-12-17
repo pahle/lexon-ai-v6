@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>7d2b5ff6-c67f-4f08-910f-7df514f19001</Id>
+  <Version>0.1.0.0</Version>
+  <ProviderName>Lexon</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Lexon" />
+  <Description DefaultValue="Lexon legal AI assistance inside Microsoft Word." />
+  <IconUrl DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-80.png" />
+  <SupportUrl DefaultValue="{{LEXON_APP_ORIGIN}}/support" />
+  <AppDomains>
+    <AppDomain>{{LEXON_APP_ORIGIN}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document" />
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{LEXON_ADDIN_ORIGIN}}/taskpane.html" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <ExtensionPoints>
+            <ExtensionPoint xsi:type="PrimaryCommandSurface">
+              <OfficeTab id="TabHome">
+                <Group id="Lexon.Group">
+                  <Label resid="Lexon.Group.Label" />
+                  <Icon>
+                    <bt:Image size="16" resid="Lexon.Icon16" />
+                    <bt:Image size="32" resid="Lexon.Icon32" />
+                    <bt:Image size="80" resid="Lexon.Icon80" />
+                  </Icon>
+                  <Control xsi:type="Button" id="Lexon.TaskpaneButton">
+                    <Label resid="Lexon.TaskpaneButton.Label" />
+                    <Supertip>
+                      <Title resid="Lexon.TaskpaneButton.Label" />
+                      <Description resid="Lexon.TaskpaneButton.Tooltip" />
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Lexon.Icon16" />
+                      <bt:Image size="32" resid="Lexon.Icon32" />
+                      <bt:Image size="80" resid="Lexon.Icon80" />
+                    </Icon>
+                    <Action xsi:type="ShowTaskpane">
+                      <TaskpaneId>LexonTaskpane</TaskpaneId>
+                      <SourceLocation resid="Lexon.Taskpane.Url" />
+                    </Action>
+                  </Control>
+                </Group>
+              </OfficeTab>
+            </ExtensionPoint>
+          </ExtensionPoints>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Lexon.Icon16" DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-16.png" />
+        <bt:Image id="Lexon.Icon32" DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-32.png" />
+        <bt:Image id="Lexon.Icon80" DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Lexon.Taskpane.Url" DefaultValue="{{LEXON_ADDIN_ORIGIN}}/taskpane.html" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Lexon.Group.Label" DefaultValue="Lexon" />
+        <bt:String id="Lexon.TaskpaneButton.Label" DefaultValue="Lexon" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Lexon.TaskpaneButton.Tooltip" DefaultValue="Open Lexon legal AI assistance." />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

@@ -1,0 +1,33 @@
+{
+  "name": "@lexon/word-add-in",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.22.1"
+  },
+  "scripts": {
+    "build": "webpack --config webpack.config.mjs --mode production",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && node ../scripts/check-boundaries.mjs",
+    "test": "vitest run --config vitest.config.ts",
+    "test:e2e": "node ../scripts/e2e.mjs --package word-add-in",
+    "dev": "webpack --config webpack.config.mjs --mode development --watch",
+    "format": "prettier --write --ignore-path ../.prettierignore ."
+  },
+  "dependencies": {
+    "@lexon/contracts": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/office-js": "1.0.618",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "copy-webpack-plugin": "14.0.0",
+    "ts-loader": "9.6.2",
+    "webpack": "5.113.0",
+    "webpack-cli": "7.3.3"
+  }
+}

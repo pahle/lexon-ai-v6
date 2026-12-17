@@ -92,7 +92,7 @@ jobs:
       - name: Package gates in dependency order
         if: env.LEXON_RUN_ALL == 'true'
         run: |
-          for package in contracts backend frontend evals; do
+          for package in contracts backend frontend word-add-in evals; do
             pnpm --filter "@lexon/$package" lint
             pnpm --filter "@lexon/$package" build
             pnpm --filter "@lexon/$package" typecheck

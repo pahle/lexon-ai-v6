@@ -6,6 +6,7 @@ import ts from 'typescript';
 const workspace = {
   '@lexon/backend': 'backend',
   '@lexon/frontend': 'frontend',
+  '@lexon/word-add-in': 'word-add-in',
   '@lexon/contracts': 'shared',
   '@lexon/evals': 'evals',
 };
@@ -155,7 +156,18 @@ export function classifyImport({
   const loadHarnessTest =
     /^scripts\/test\/chat-load-.+\.spec\.mjs$/u.test(source) &&
     /^backend\/test\/load\/[^/]+\.mjs$/u.test(target ?? '');
-  if (target?.startsWith('backend/test/') && !testSource && !loadHarnessTest)
+  const f19SpikeEvidenceRunner =
+    source === 'scripts/f19-s1-spike/run.mjs' &&
+    [
+      'backend/test/spikes/f14-s1/fixture.mjs',
+      'backend/test/spikes/f19-s1/ooxml-fragment.mjs',
+    ].includes(target ?? '');
+  if (
+    target?.startsWith('backend/test/') &&
+    !testSource &&
+    !loadHarnessTest &&
+    !f19SpikeEvidenceRunner
+  )
     return deny('test-private');
   if (dbPublic && owner === 'backend' && !inDb && !testSource && !typeOnly) {
     if (
@@ -223,6 +235,12 @@ export function classifyImport({
     (isNodeBuiltin(specifier) || (targetOwner && targetOwner !== 'shared'))
   )
     return deny('shared-browser');
+  if (owner === 'word-add-in') {
+    if (targetOwner && !['word-add-in', 'shared'].includes(targetOwner))
+      return deny('word-add-in-contracts');
+    if (source.startsWith('word-add-in/src/') && isNodeBuiltin(specifier))
+      return deny('word-add-in-contracts');
+  }
   if (owner === 'frontend') {
     if (targetOwner === 'backend') return deny('frontend-backend');
     if (isNodeBuiltin(specifier) || specifier === 'server-only')

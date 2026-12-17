@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "spike": "F19-S1",
+  "generatedAt": "2026-12-17T03:18:26.668Z",
+  "cleanRoom": true,
+  "commercialLicenseGate": "EigenPal production license remains open; spike is development evidence only",
+  "serverOoxml": {
+    "status": "pass",
+    "editorPort": "EigenpalEditorPort",
+    "workerLane": "worker_threads with network APIs hard-failed before editor-worker import",
+    "author": "Lexon AI (on behalf of Spike User)",
+    "revisionCount": 2,
+    "revisionAnchorCount": 2,
+    "flatOpcBytes": 1200,
+    "byteBudget": 65536,
+    "durationMs": 132,
+    "sha256": "97cb05698dd1e3fefb1a7e240656350d0ba9b124515517a0e0792cd00324ad50",
+    "externalRelationships": 0,
+    "documentTextIncluded": false
+  },
+  "officeHostPort": {
+    "status": "pass",
+    "proof": "word-add-in Vitest harness passed primary insertOoxml plus automatic WordApi 1.4 tracked-change/comment fallback, stale-target fail-closed, and unsupported-host fail-closed cases"
+  },
+  "staticBundle": {
+    "status": "pass",
+    "webpack": "5.113.0",
+    "mode": "production",
+    "devtool": false,
+    "files": [
+      "dialog-callback.html",
+      "manifest.xml",
+      "taskpane.html",
+      "taskpane.js",
+      "taskpane.js.LICENSE.txt"
+    ],
+    "taskpaneBytes": 219130,
+    "inlineScriptTags": 0,
+    "evalOccurrences": 0,
+    "csp": "compatible with script-src 'self' https://appsforoffice.microsoft.com because all application scripts are external files and eval is absent"
+  }
+}
