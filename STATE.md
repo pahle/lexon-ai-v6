@@ -1,8 +1,8 @@
 ## Where we are
 
-**F10 + F20 + F17 + F18 + F11 + F21 + F12 shipped on `main` (7 full slices). Active parallel wave: Track A → W3 F14 (DOCX Editor), Track B → W4 F13 (Tabular Review). Both implementers active on `SWE-2.1 Max` and both watchdogs running.**
+**F10 + F20 + F17 + F18 + F11 + F21 + F12 + F14 shipped on `main` (8 full slices). Final active parallel wave: Track A → W4 F19 (Word add-in), Track B → W4 F13 (Tabular Review). Both implementers active on `SWE-2.1 Max` and both watchdogs running.**
 
-- `main` at `409d8311` (PR #358 — F13 Tabular Review brief merged on top of F12 final closeout PR #357 `e3e1066c` and F12 Subagents PR #320 `85061f61`).
+- `main` at `056252ac` (PR #362 — F19 Word Add-in brief merged on top of F14 final closeout PR #361 `37ba5e5e` and F14 DOCX Editor PR #360 `02700679`).
 - Owner standing order (2026-12-14): when a slice closes, automatically research, write + merge the next roadmap slice brief, and kick off the freed track without waiting for pre-approval to start brief creation.
 - Shipped slices on `main`:
   - **F10 Workflows & Quick Actions** (`0eac4a0c`, PR #256)
@@ -12,14 +12,16 @@
   - **F11 Web research** (`437c5f1c`, PR #281 + #314 read-pill fixture fidelity `1e9d0ebd`; stale PR #283 closed)
   - **F21 Skills** (`1eb359f9`, PR #319 + final ledger `8ec36055`, PR #342; migrations `0125–0132`, prototype r28, 680 baselines promoted)
   - **F12 Subagents** (`85061f61`, PR #320 + final closeout `e3e1066c`, PR #357; migrations `0140–0146`, prototype r29, 32 baselines promoted, production SSE FIFO admission semaphore PR #353, post-merge `main` matrix & `chat-sse-load` green)
-- **Track A (`tmux lexon`, SWE-2.1 Max, watchdog PID `87097`):** **W3 F14 DOCX Editor** (worktree `/private/tmp/lexon-f14`, branch `f14-docx-editor`).
-  - Brief merged via PR #344 (`56ff98a2`). Migration block: **`0160–0179`**. Prototype: **revision 30**.
-  - Status: STOP (a) APPROVED (`7639963f`). STOP (b) prototype r30 APPROVED IN FULL (`243f8895`, PR #354 merged). STOP (c) backend + evals + F18 lifecycle APPROVED IN FULL (`352c215b`, PR #355; migrations `0160–0172`). STOP (d) APPROVED IN FULL (`388ab87d`, PR #356 merged, 40 baselines promoted). **STOP (e) MERGE TO MAIN AUTHORIZED IN FULL 2026-12-16** (PR #360 exact head `c5e04c31b9b3cfa1fe67520f70dd741c14a87780`, 0 behind / 14 ahead of `origin/main`, migrations `0160–0173`, all 8 CI checks green). Executing squash-merge to `main`, post-merge `main` matrix verification, and cleanup. Once F14 closes on `main`, immediately auto-research/write/merge **F19 (Word add-in)** brief and kick off Track A!
-- **Track B (`tmux lexon2`, SWE-2.1 Max, watchdog PID `26600`):** **W4 F13 Tabular Review** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f13`, branch `f13-tabular-review`, kickoff `/tmp/lexon-f13-start.md`).
+  - **F14 DOCX Editor** (`02700679`, PR #360 + final closeout `37ba5e5e`, PR #361; migrations `0160–0173`, prototype r30, 40 baselines promoted, both post-merge `main` matrices green, zero `f14-*` remote branches remaining; follow-up: library versions UI parity)
+- **Track A (`tmux lexon`, SWE-2.1 Max):** **W4 F19 Word Add-in** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f19`, branch `f19-word-addin`, kickoff `/tmp/lexon-f19-start.md`).
+  - Brief merged via PR #362 (`056252ac`): `word-add-in/` Office.js + React 19 + Webpack 5 (`@types/office-js@1.0.618`, `webpack@5.113.0`) static bundle served at `LEXON_ADDIN_HOST`, Office Dialog API Bearer login handoff (single-use encrypted ticket + Better Auth `bearer()`), `word_chat` run profile/context/tool providers (byte-exact 16,384 inactive envelope), server-side attributed OOXML suggestions reusing F14 worker-isolated `EigenpalEditorPort` + `insertOoxml` (with documented Office.js fallback), narrow `LEXON_ADDIN_HOST` CORS, F17 usage/quotas/audit, F18 zero-orphan lifecycle + Legal Hold, hermetic CI testing via `OfficeHostPort`.
+  - Migration block: **`0200–0219`**. Prototype: **revision 32**.
+  - Status: running Spike S1 (Word add-in interop portion) + brainstorming/spec/plan toward **STOP (a)**.
+- **Track B (`tmux lexon2`, SWE-2.1 Max, watchdog PID `70519`):** **W4 F13 Tabular Review** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f13`, branch `f13-tabular-review`, kickoff `/tmp/lexon-f13-start.md`).
   - Brief merged via PR #358 (`409d8311`): Spike S4 (50 docs × 20 cols), aged dependency pins (`@tanstack/react-table@9.3.1`, `@tanstack/react-virtual@3.14.33`, `exceljs@4.4.0` strictly confined to `document-worker` with formula-injection neutralization & size bounds), one-call-per-document structured-output batching + automatic splitting, verified per-cell F8 citations, `review:{id}` SSE streaming, `tabular_chat` run profile + context provider (byte-exact 16,384 inactive envelope), within-org sharing, F17 usage/quotas/audit, F18 zero-orphan deletion convergence + Legal Hold.
   - Migration block: **`0180–0199`**. Prototype: **revision 31**.
-  - Status: **STOP (a) (Spike S4 + spec + plan) APPROVED IN FULL & STOP (b) (prototype r31 + LEX-DS-001 v3.7) APPROVED IN FULL 2026-12-16** (PR #359 exact head `03432785eba4437457f0120768c6e216e4b3fef5`, all 8 CI checks green, 8/8 key prototype states pixel-inspected across desktop 1440px + mobile 390px, light & dark). Proceeding with TDD backend + evals + F18 lifecycle (Tasks 1–16, migrations `0180–0199`) toward **STOP (c)**.
-- Roadmap remaining after F14∥F13: **W4 F19 (Word add-in)** on Track A as soon as F14 closes (last active roadmap slice!). Deferred: F15 (Playbooks), F16 (MCP connectors).
+  - Status: **STOP (a) & STOP (b) APPROVED IN FULL** (PR #359 exact head `03432785`). Tasks 1–16 nearly complete; authorized 1 paid OpenRouter calibration check on `2a5bb172`; working toward **STOP (c)** green exact-head CI.
+- Roadmap remaining after F19∥F13: **0 active slices remaining!** Once F19 & F13 close on `main`, begin full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
 - Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
 - Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
 - Operational lessons banked:
@@ -30,8 +32,9 @@
 
 ## Next actions
 
-1. Adjudicate **STOP (e)** (final merge authorization to `main`) for **F14 (DOCX Editor)** (Track A) when delivered; once F14 closes, auto-kickoff **F19 (Word add-in)** on Track A.
+1. Adjudicate **STOP (a)** (Spike S1 Word interop + design spec + TDD plan) for **F19 (Word add-in)** (Track A) when delivered.
 2. Adjudicate **STOP (c)** (backend + evals + F18 lifecycle) for **F13 (Tabular Review)** (Track B) when delivered.
+3. Once both **F19** and **F13** close on `main`, begin full owner-led bug & polish sweep across the entire Lexon workspace.
 3. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`.
 4. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
