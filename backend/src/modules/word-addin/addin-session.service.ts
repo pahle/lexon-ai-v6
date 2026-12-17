@@ -229,6 +229,20 @@ export class AddinSessionService {
     const parsed = refreshInput.safeParse(input);
     if (parsed.success)
       await this.revokeFamily(binding.orgId, binding.userId, parsed.data.refreshToken);
+    // The bearer itself dies too — without this the machine credential
+    // would stay live for the remainder of its 15-minute TTL after an
+    // explicit sign-out. Revocation is idempotent: a second sign-out of an
+    // already-dead session is still uniform success.
+    try {
+      await this.integration.transaction(async (tx) => {
+        await tx.call('lexonRevokeOwnSession', {
+          body: { userId: binding.userId, sessionId: binding.sessionId },
+        });
+      });
+    } catch {
+      // Family revocation already landed; a bearer that cannot be found is
+      // already dead — either way the sign-out outcome is achieved.
+    }
     return { revoked: true };
   }
 

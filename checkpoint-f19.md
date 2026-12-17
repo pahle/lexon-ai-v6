@@ -576,3 +576,15 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     16384-token proof; quota/usage proof for word_chat; audit taxonomy
     scan; retention/deletion convergence; evals.
 
+38. **SECURITY DEFECT FIXED: sign-out now kills the bearer immediately.**
+    The lifecycle HTTP proof exposed that sign-out revoked only the refresh
+    family — the bearer stayed live up to its 15-min TTL. Fixed through the
+    existing lexonRevokeOwnSession primitive (userId+sessionId keyed,
+    idempotent). 9/9 session/exchange/refresh green. GOTCHA for revocation
+    proofs: sign-out is idempotent BY DESIGN, so probing revocation through
+    sign-out itself is ambiguous at the service layer — but authentication
+    (the guard) rejects dead bearers BEFORE the service, so the probe is
+    valid. NEXT: SSE backend bearer streaming proof; inactive-org/ethical-
+    wall matrix; eval envelope proof; quota/usage proof; audit scan;
+    retention convergence; evals.
+

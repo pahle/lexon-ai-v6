@@ -139,6 +139,21 @@ test('composed machine endpoints serve the full session lifecycle over HTTP', as
       body: JSON.stringify({ refreshToken: rotated.refreshToken }),
     });
     expect(deadRefresh.status).toBe(401);
+    // 7. Bearer dead: the revoked bearer fails uniformly on the machine
+    // surface — revocation is effective immediately, not at expiry.
+    const deadBearer = await fetch(`${origin}/api/word-addin/sign-out`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${rotated.bearerToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ refreshToken: rotated.refreshToken }),
+    });
+    expect(deadBearer.status).toBe(401);
+    const deadBearerBody = (await deadBearer.json()) as {
+      error?: { code?: string };
+    };
+    expect(deadBearerBody.error?.code).toBe('AUTH_REQUIRED');
   } finally {
     await app.close();
     await database.close();
