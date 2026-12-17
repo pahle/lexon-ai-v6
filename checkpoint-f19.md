@@ -71,3 +71,14 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     head and exact-head CI links are in the latest plain-text STOP (a)
     adjudication comment on PR #363; do not infer current validity from this
     checkpoint alone. No product implementation may begin before approval.
+
+11. **Task 1 complete — package and boundary hardening** (commit d200a30a):
+    10 new boundary fixtures lock in dynamic-import denial, type-only evasion
+    denial, export-from evasion, deep relative traversal, src builtin denial,
+    and test/config builtin carve-outs for word-add-in;
+    scripts/test/word-add-in-package.spec.mjs (10 tests, auto-run by CI glob)
+    proves exact pins, runtime-dependency allowlist, root vitest inclusion,
+    and CI package-loop coverage. Gates green: lint/typecheck/test/build for
+    @lexon/word-add-in plus both boundary spec files.
+    Next: Task 2 — manifest template + validation incl. runtime-config contract.
+
