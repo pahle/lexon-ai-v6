@@ -475,6 +475,19 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
         streamResumable: true,
       }),
     });
+    await test.info().attach('stream-publication-diagnostics.json', {
+      body: JSON.stringify(
+        {
+          activeRunId,
+          firstCursor,
+          streamState,
+          publicationState,
+        },
+        null,
+        2,
+      ),
+      contentType: 'application/json',
+    });
 
     workerContainerId = await containerId('ai-worker');
     await docker(['kill', '--signal=SIGKILL', workerContainerId]);

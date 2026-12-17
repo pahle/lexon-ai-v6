@@ -42,6 +42,7 @@ const runs = new Map();
 const retryCounts = new Map();
 const inputShapes = new Map();
 const publicationSamples = [];
+const composePublicationDeadlineMs = 2_000;
 let observedRunStreams;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -1148,6 +1149,10 @@ const app = await NestFactory.createApplicationContext(testRoot, {
   abortOnError: false,
 });
 observedRunStreams = app.get(RunStreams, { strict: false });
+if (observedRunStreams)
+  Object.defineProperty(observedRunStreams, 'publicationDeadlineMs', {
+    value: composePublicationDeadlineMs,
+  });
 // F11 T10: replace the (dummy-key) production provider with the fixture
 // corpus and fixture page transport — the boot-time wiring inside the
 // application context runs first, so this override must land after it.
