@@ -4,7 +4,13 @@ import { authenticateApi } from './identity-support.js';
 import { containerId, descriptor, docker } from './runtime-support.js';
 
 async function workerControl(
-  op: 'status' | 'release-prefix' | 'release' | 'expire' | 'stream-state',
+  op:
+    | 'status'
+    | 'release-prefix'
+    | 'release'
+    | 'expire'
+    | 'stream-state'
+    | 'publication-stats',
   runId: string,
   cursor?: string,
 ) {
@@ -28,6 +34,16 @@ async function workerControl(
     remaining?: number;
     count?: number;
     entries?: Array<{ id: string; type?: string; generation?: string }>;
+    publicationDeadlineMs?: number;
+    publications?: Array<{
+      runId?: string;
+      type?: string;
+      status?: string;
+      durationMs?: number;
+      generation?: number;
+      eventId?: string;
+      error?: string;
+    }>;
     database?: {
       runStatus?: string;
       streamGeneration?: string;
@@ -413,15 +429,17 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
         )
         .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
     } catch (failure) {
-      const [receivedFrames, storedRecord, streamState] = await Promise.all([
-        safeSseFrames(page).catch(() => []),
-        page
-          .evaluate((key) => sessionStorage.getItem(key), recoveryKey)
-          .catch(() => null),
-        workerControl('stream-state', activeRunId, streamTenant).catch(
-          () => null,
-        ),
-      ]);
+      const [receivedFrames, storedRecord, streamState, publicationState] =
+        await Promise.all([
+          safeSseFrames(page).catch(() => []),
+          page
+            .evaluate((key) => sessionStorage.getItem(key), recoveryKey)
+            .catch(() => null),
+          workerControl('stream-state', activeRunId, streamTenant).catch(
+            () => null,
+          ),
+          workerControl('publication-stats', activeRunId).catch(() => null),
+        ]);
       throw new Error(
         `No first cursor was stored after the held prefix: ${JSON.stringify({
           activeRunId,
@@ -430,19 +448,24 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
           eventRequests,
           eventResponses,
           streamState,
+          publicationState,
         })}`,
         { cause: failure },
       );
     }
 
-    const streamState = await workerControl(
-      'stream-state',
-      activeRunId,
-      streamTenant,
-    );
+    const [streamState, publicationState] = await Promise.all([
+      workerControl('stream-state', activeRunId, streamTenant),
+      workerControl('publication-stats', activeRunId),
+    ]);
     const streamEventId = firstCursor!.slice(firstCursor!.indexOf(':') + 1);
     expect(
       streamState?.entries?.some(({ type }) => type === 'text-delta'),
+    ).toBe(true);
+    expect(
+      publicationState?.publications?.some(
+        (sample) => sample.type === 'text-delta' && sample.status === 'written',
+      ),
     ).toBe(true);
     expect(streamState?.database).toMatchObject({
       streamEventId,

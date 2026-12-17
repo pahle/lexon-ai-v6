@@ -41,8 +41,42 @@ await streamInspector.connect();
 const runs = new Map();
 const retryCounts = new Map();
 const inputShapes = new Map();
+const publicationSamples = [];
+let observedRunStreams;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const { RunStreams } =
+  await import('../../dist/infrastructure/queue/run-streams.js');
+const publishWithCursor = RunStreams.prototype.publishWithCursor;
+RunStreams.prototype.publishWithCursor = async function (claim, event) {
+  const started = performance.now();
+  try {
+    const result = await publishWithCursor.call(this, claim, event);
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: result.status,
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      generation: result.generation,
+      ...(result.eventId ? { eventId: result.eventId } : {}),
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    return result;
+  } catch (error) {
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: 'thrown',
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    throw error;
+  }
+};
 
 async function readTenantChatTree(chatId, tenant) {
   if (
@@ -939,6 +973,7 @@ const control = createServer((socket) => {
           'release',
           'cursor',
           'stream-state',
+          'publication-stats',
           'trim',
           'shape',
           'database-tree',
@@ -1028,6 +1063,17 @@ const control = createServer((socket) => {
         );
         return;
       }
+      if (op === 'publication-stats') {
+        socket.end(
+          JSON.stringify({
+            publicationDeadlineMs: observedRunStreams?.publicationDeadlineMs,
+            publications: publicationSamples.filter(
+              (sample) => sample.runId === runId,
+            ),
+          }) + '\n',
+        );
+        return;
+      }
       if (op === 'cursor') {
         if (
           typeof cursor !== 'string' ||
@@ -1101,6 +1147,7 @@ const app = await NestFactory.createApplicationContext(testRoot, {
   bufferLogs: true,
   abortOnError: false,
 });
+observedRunStreams = app.get(RunStreams, { strict: false });
 // F11 T10: replace the (dummy-key) production provider with the fixture
 // corpus and fixture page transport — the boot-time wiring inside the
 // application context runs first, so this override must land after it.
