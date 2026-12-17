@@ -2294,6 +2294,129 @@ test('replay buffering accounts for the UTF-8 SSE frame bytes before the replay 
   }
 });
 
+test('a subscriber before the first XADD adopts the first PG checkpoint cursor', async ({
+  services,
+}) => {
+  const redis = new Redis(services.valkey.streamsUrl);
+  const reader = new SseStreamReader(services.valkey.streamsUrl);
+  const hub = new StreamHub(reader, 15_000, 5_000);
+  const key = `${services.queuePrefix}:{run-streams}:${randomUUID()}:events`;
+  const generationKey = key.replace(/:events$/, ':generation');
+  const runId = randomUUID();
+  const attemptId = randomUUID();
+  const frames: SseFrame[] = [];
+  let fallbackGeneration = 0;
+  let snapshotGeneration: number | null = null;
+  let snapshotCursor: string | null = null;
+  let snapshotRevision = 0;
+  let snapshotText = '';
+  const makeSnapshot = (): ChatSnapshot => ({
+    runId,
+    messageId: runId,
+    attemptId: snapshotCursor ? attemptId : null,
+    generation: snapshotGeneration,
+    revision: snapshotRevision,
+    eventId: snapshotCursor,
+    parts: snapshotText
+      ? [{ type: 'text' as const, id: 'answer', text: snapshotText }]
+      : [],
+    operations: [],
+    status: 'running' as const,
+    errorCode: null,
+    reasoningDurationMs: null,
+  });
+  const reload = async () => ({
+    streamGeneration: fallbackGeneration,
+    snapshot: makeSnapshot(),
+    reload,
+  });
+  const fallback = {
+    streamGeneration: 0,
+    snapshot: makeSnapshot(),
+    reload,
+  };
+  let subscription: { close(): Promise<void> } | undefined;
+  try {
+    subscription = await hub.subscribe(
+      key,
+      undefined,
+      {
+        write(frame) {
+          frames.push(frame);
+          return true;
+        },
+        async drain() {
+          return true;
+        },
+        async close() {},
+      },
+      fallback,
+      'snapshot',
+    );
+    await waitFor(() =>
+      frames.some((frame) => frame.data.includes('"type":"snapshot-end"')),
+    );
+    expect(
+      frames.find((frame) => frame.data.includes('"type":"snapshot-end"'))?.id,
+    ).toBeUndefined();
+
+    await redis.set(generationKey, '1');
+    const checkpointedId = await redis.xadd(
+      key,
+      '*',
+      'event',
+      JSON.stringify({
+        version: 1,
+        runId,
+        type: 'text-delta',
+        id: 'answer',
+        delta: 'Answer prefix — ',
+      }),
+      'generation',
+      '1',
+    );
+    if (!checkpointedId)
+      throw new Error('Valkey did not return a checkpoint cursor');
+    fallbackGeneration = 1;
+    snapshotGeneration = 1;
+    snapshotCursor = checkpointedId;
+    snapshotRevision = 1;
+    snapshotText = 'Answer prefix — ';
+
+    await waitFor(() =>
+      frames.some(
+        (frame) =>
+          frame.id === `1:${checkpointedId}` &&
+          frame.data.includes('"type":"snapshot-end"'),
+      ),
+    );
+
+    const suffixId = await redis.xadd(
+      key,
+      '*',
+      'event',
+      JSON.stringify({
+        version: 1,
+        runId,
+        type: 'text-delta',
+        id: 'answer',
+        delta: 'answer suffix.',
+      }),
+      'generation',
+      '1',
+    );
+    if (!suffixId) throw new Error('Valkey did not return a suffix cursor');
+    await waitFor(() => frames.some((frame) => frame.id === `1:${suffixId}`));
+    expect(frames.filter((frame) => frame.id === `1:${suffixId}`)).toHaveLength(
+      1,
+    );
+  } finally {
+    await subscription?.close();
+    await hub.close();
+    redis.disconnect();
+  }
+});
+
 async function waitFor(predicate: () => boolean): Promise<void> {
   const deadline = Date.now() + 3000;
   while (!predicate()) {
