@@ -390,3 +390,27 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     service, eval envelope. Task 10 F17/F18 lifecycle largely covered by
     Task 6 revocation proofs — verify remaining items. Then STOP (c).
 
+29. **Task 9 foundations COMPLETE** — commit pending: shared word_chat
+    contracts (6/6 unit) — wordChatRequestSchema strict (message<=8000,
+    selection/neighboring each <=32000 chars, fingerprint<=128, reasoning
+    enum high|max ONLY — 'deep'/'extended' rejected, insertionIntent
+    targetScope+summary), wordChatContextWithinByteCap 64KiB SERIALIZED cap
+    (binds via multibyte UTF-8 — 32k 2-byte chars/field overflows even when
+    per-field caps pass — exact boundary tested), nonceFenceUntrusted with
+    nonce riding BOTH open+close tags so attacker content with literal
+    fence-shaped text can't forge closure (exactly-2 nonce tags proof).
+    word_chat profile registered in chat-profiles.ts (3/3 unit): declarative
+    clone — identical engine limits/reasoning as chat, zero engine branches,
+    cookie-surface caps (chat.rename/deadline) EXCLUDED, word-selection
+    context budget 65536. REMAINING Task 9: run engine endpoint wiring
+    (bearer auth surface + SSE reuse), word context provider (server-side
+    nonce fencing of selection at assembly), word insertion tool emitting
+    canonical operations with snapshot hash, HTTP controllers, document port
+    adapter (currently test harness), authorization matrix tests, SSE
+    contract tests, eval envelope inactivity proof, insertion endpoint
+    controller wiring (service complete/tested at unit level only). Task 10:
+    partially covered by Task 6 lifecycle proofs (org-switch family
+    revocation, theft detection, sign-out) — verify remainder against plan.
+    STOP (b) STILL PENDING — no production taskpane UI. STOP (c) NOT READY:
+    Tasks 9/10 incomplete — do NOT post until plan requirements verified.
+

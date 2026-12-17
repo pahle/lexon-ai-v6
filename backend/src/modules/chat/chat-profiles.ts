@@ -117,6 +117,51 @@ export const CHAT_PROFILES = Object.freeze({
     maxEstimatedInputTokens: 163_840,
     childBounds: { maxDepth: 1, tokenBudget: 900_000 },
   } satisfies RunProfile),
+  // F19 task 9 (spec §4.7): identical engine/tools/limits to `chat` — the
+  // registry selects purely by profile id and the engine keeps zero word
+  // branches. Differences are declarative only: the untrusted word selection
+  // context entry replaces web-only concerns, cookie-surface capabilities
+  // (rename/deadline — web chat mutations) are absent, and reasoning controls
+  // reuse the existing run-profile enumeration unchanged.
+  word_chat: Object.freeze({
+    id: 'word_chat',
+    version: 1,
+    allowedModels: [MODEL],
+    defaultModel: MODEL,
+    queue: 'ai-interactive',
+    priority: 1,
+    maxIterations: 6,
+    tokenBudget: 360_448,
+    maxOutputTokens: 16_384,
+    maxAttemptsPerStep: 2,
+    contextBudgets: {
+      [CHAT_HISTORY_CONTEXT_ID]: 131_072,
+      [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+      [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
+      // Untrusted nonce-fenced selection + neighboring context — the
+      // adjudicated 64 KiB serialized cap, budgeted explicitly.
+      'word-selection': 65_536,
+    },
+    capabilities: [
+      'chat.ask',
+      'documents.retrieve',
+      'memory.propose',
+      'workflows.read',
+      'webresearch.read',
+      'skills.read',
+      'editor.write',
+    ],
+    instructions: CHAT_INSTRUCTIONS,
+    reasoning: {
+      allowed: ['high', 'max'],
+      default: 'high',
+      outputLimits: { high: 16_384, max: 32_768 },
+      runBudgets: { high: 360_448, max: 393_216 },
+    },
+    maxEstimatedInputTokens: 163_840,
+    childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+  } satisfies RunProfile),
   subagent: Object.freeze({
     id: 'subagent',
     version: 1,

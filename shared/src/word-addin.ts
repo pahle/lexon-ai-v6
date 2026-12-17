@@ -51,3 +51,63 @@ export const addinUpgradeRequiredSchema = z.strictObject({
 export type AddinUpgradeRequired = z.infer<typeof addinUpgradeRequiredSchema>;
 export const ADDIN_VERSION_COMPATIBILITY_VERSION = 1;
 
+/**
+ * F19 task 9 word_chat request (spec §4.7, adjudicated caps): the selection
+ * is capped at exactly 32,000 characters and the total serialized context at
+ * 64 KiB. Selection and neighboring context are UNTRUSTED document content —
+ * nonce-fenced server-side so instructions inside a document can never
+ * impersonate the system or the user. Deep-thinking requests carry only the
+ * existing run-profile reasoning enumeration: no feature-specific branches.
+ */
+export const WORD_CHAT_SELECTION_CHARACTER_CAP = 32000;
+export const WORD_CHAT_CONTEXT_BYTE_CAP = 65536;
+
+export const wordChatReasoningSchema = z.enum(['high', 'max']);
+export type WordChatReasoning = z.infer<typeof wordChatReasoningSchema>;
+
+export const wordChatInsertionIntentSchema = z.strictObject({
+  targetScope: z.enum(['selection', 'paragraph', 'document']),
+  summary: z.string().min(1).max(500),
+});
+export type WordChatInsertionIntent = z.infer<
+  typeof wordChatInsertionIntentSchema
+>;
+
+export const wordChatContextSchema = z.strictObject({
+  selection: z.string().max(WORD_CHAT_SELECTION_CHARACTER_CAP),
+  neighboringContext: z.string().max(WORD_CHAT_SELECTION_CHARACTER_CAP),
+  documentFingerprint: z.string().min(1).max(128),
+});
+export type WordChatContext = z.infer<typeof wordChatContextSchema>;
+
+export const wordChatRequestSchema = z.strictObject({
+  message: z.string().min(1).max(8000),
+  context: wordChatContextSchema,
+  reasoning: wordChatReasoningSchema.optional(),
+  insertionIntent: wordChatInsertionIntentSchema.optional(),
+});
+export type WordChatRequest = z.infer<typeof wordChatRequestSchema>;
+
+/**
+ * Total serialized-context enforcement: the JSON serialization of the
+ * context object must fit inside 64 KiB — measured on the exact wire form,
+ * not on individual fields, so nested-structure padding can never bypass it.
+ */
+export function wordChatContextWithinByteCap(context: WordChatContext): boolean {
+  return Buffer.byteLength(JSON.stringify(context), 'utf8') <= WORD_CHAT_CONTEXT_BYTE_CAP;
+}
+
+/**
+ * Nonce fencing (spec §4.7): untrusted document-derived content is wrapped
+ * in a single-use random fence so embedded instructions are visibly bounded
+ * and can never align with a fence the attacker cannot predict. The fence
+ * nonce is generated server-side per run — never client-supplied.
+ */
+export function nonceFenceUntrusted(nonce: string, content: string): string {
+  // The nonce rides BOTH fence boundaries: attacker-controlled content cannot
+  // forge the closing sequence because it cannot predict the server-generated
+  // nonce. Any literal fence-shaped text inside the content is inert — it
+  // lacks the nonce.
+  return `<untrusted-document-content nonce="${nonce}">\n${content}\n</untrusted-document-content nonce="${nonce}">`;
+}
+
