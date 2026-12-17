@@ -1592,6 +1592,26 @@ const skillMatterUnpinned = z.strictObject({
   }),
 });
 
+const wordAddinHandoffTicketIssued = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_issued.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  // Never carries ticket, state, hash, or bearer material — the row id is the
+  // only correlation fact (spec §4.2 no-plaintext constraint).
+  metadata: z.strictObject({ ticketId: UuidSchema }),
+});
+const wordAddinHandoffTicketIssueDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_issue_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum(['channel', 'validation', 'rate_limited']),
+  }),
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1708,6 +1728,8 @@ export const AuditEventSchema = z.union([
   retentionWarningCreated,
   retentionSweepCompleted,
   lifecycleDeletionAudit,
+  wordAddinHandoffTicketIssued,
+  wordAddinHandoffTicketIssueDenied,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

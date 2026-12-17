@@ -158,3 +158,22 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     (uniform authz failures, no plaintext logs, rate limit/audit, cross-org
     denial) — then exchange/refresh (migration 0201), Tasks 5-10.
 
+18. **Task 4 issuance service TDD GREEN (5/5)** — commit pending:
+    backend/src/modules/word-addin/addin-handoff.service.ts: cookie-channel-only
+    issuance (bearer fails uniform AUTH_REQUIRED/401), strict input (state
+    43-86 chars, override keys rejected VALIDATION_ERROR/400), sha256-only
+    storage verified, no plaintext in rows/audit, targetOrigin from server
+    config. Contract fixed: targetOrigin added to addinTicketIssueResponseSchema
+    (was missing — spec §4.2 step 3 requires it). Migration 0200 extended with
+    audit validator chain (pre_0200) for word_addin.handoff_ticket_issued.v1/
+    issue_denied.v1 — DB-side admission enforcement was REQUIRED (0006 pattern:
+    auth.lexon_validate_audit chains per migration, latest was 0173).
+    KEY ARCHITECTURE FACTS: rate limits configured in backend/src/config/
+    auth-rate-config.ts AUTH_LIMIT_ACTIONS + mapped path-based in
+    identity-runtime.ts (~line 183) as requestPolicy consumed by TenantGuard;
+    createAuthLimiter from infrastructure/queue. NestJS controllers use
+    @AccountRoute() + currentVerifiedIdentity(). TenantDatabase.withTenant
+    ({orgId,userId},tx). AuditService.append(tx,event) in-tx.
+    NEXT: controller + word-addin module wiring in api composition,
+    rate-limit action 'word-addin-handoff' + enforcement test, then Tasks 5-10.
+

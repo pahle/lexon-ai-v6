@@ -10,12 +10,14 @@ describe('F19 word add-in contracts', () => {
     const parsed = addinTicketIssueResponseSchema.parse({
       ticket: 'a'.repeat(43),
       expiresAt: new Date().toISOString(),
+      targetOrigin: 'https://addin.lexon.example',
     });
     expect('bearerToken' in parsed).toBe(false);
     expect(
       addinTicketIssueResponseSchema.safeParse({
         ticket: 'a'.repeat(43),
         expiresAt: new Date().toISOString(),
+        targetOrigin: 'https://addin.lexon.example',
         bearerToken: 'x',
       }).success,
     ).toBe(false);

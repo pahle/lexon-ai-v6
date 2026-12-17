@@ -63,3 +63,66 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION ops.lexon_addin_consume_handoff_ticket(bytea) FROM PUBLIC,lexon_auth,lexon_migrator;
 GRANT EXECUTE ON FUNCTION ops.lexon_addin_consume_handoff_ticket(bytea) TO lexon_app;
+--> statement-breakpoint
+-- F19 audit admission: the two handoff-ticket event types join the validator
+-- chain, mirroring the established extension pattern. The issued event proves
+-- success binding facts with only the row id as correlation — no ticket,
+-- state, hash, or bearer material may appear in metadata by construction.
+ALTER FUNCTION auth.lexon_validate_audit(jsonb) RENAME TO lexon_validate_audit_pre_0200;
+--> statement-breakpoint
+CREATE FUNCTION auth.lexon_validate_audit(event jsonb) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, auth, pg_temp AS $$
+DECLARE
+  field text;
+  metadata jsonb := event->'metadata';
+  allowed_metadata text[];
+  valid boolean := false;
+  uuid_re CONSTANT text := '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+BEGIN
+  IF event->>'type' NOT IN ('word_addin.handoff_ticket_issued.v1','word_addin.handoff_ticket_issue_denied.v1') THEN
+    PERFORM auth.lexon_validate_audit_pre_0200(event);
+    RETURN;
+  END IF;
+
+  IF jsonb_typeof(event) IS DISTINCT FROM 'object'
+    OR NOT (event ?& ARRAY['version','eventId','type','occurredAt','outcome','metadata'])
+    OR event->'version' IS DISTINCT FROM '1'::jsonb
+    OR jsonb_typeof(metadata) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Invalid audit event' USING ERRCODE = '23514';
+  END IF;
+  FOR field IN SELECT jsonb_object_keys(event) LOOP
+    IF NOT (field = ANY(ARRAY['version','eventId','type','occurredAt','outcome','actorUserId','subjectUserId','sessionId','orgId','invitationId','memberId','requestId','metadata'])) THEN
+      RAISE EXCEPTION 'Invalid audit event' USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
+  FOREACH field IN ARRAY ARRAY['eventId','actorUserId','subjectUserId','sessionId','orgId','invitationId','memberId','requestId'] LOOP
+    IF event ? field AND (jsonb_typeof(event->field) IS DISTINCT FROM 'string'
+      OR event->>field !~* uuid_re) THEN
+      RAISE EXCEPTION 'Invalid audit identifier' USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
+  IF jsonb_typeof(event->'occurredAt') IS DISTINCT FROM 'string'
+    OR event->>'occurredAt' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$' THEN
+    RAISE EXCEPTION 'Invalid audit timestamp' USING ERRCODE = '23514';
+  END IF;
+  PERFORM (event->>'occurredAt')::timestamptz;
+
+  IF event->>'type' = 'word_addin.handoff_ticket_issued.v1' THEN
+    allowed_metadata := ARRAY['ticketId'];
+    valid := event->>'outcome'='success'
+      AND event ?& ARRAY['orgId','actorUserId','subjectUserId','sessionId']
+      AND jsonb_typeof(metadata->'ticketId')='string'
+      AND metadata->>'ticketId' ~* uuid_re;
+  ELSE
+    allowed_metadata := ARRAY['reason'];
+    valid := event->>'outcome'='failure'
+      AND jsonb_typeof(metadata->'reason')='string'
+      AND metadata->>'reason' IN ('channel','validation','rate_limited');
+  END IF;
+  IF valid IS DISTINCT FROM true THEN RAISE EXCEPTION 'Invalid audit event' USING ERRCODE = '23514'; END IF;
+  FOR field IN SELECT jsonb_object_keys(metadata) LOOP
+    IF NOT (field = ANY(allowed_metadata)) THEN
+      RAISE EXCEPTION 'Invalid audit metadata' USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
+END $$;

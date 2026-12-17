@@ -8,6 +8,9 @@ import { z } from 'zod';
 export const addinTicketIssueResponseSchema = z.strictObject({
   ticket: z.string().min(43).max(86),
   expiresAt: z.iso.datetime(),
+  // Server-configured exact add-in origin as non-secret bootstrap metadata;
+  // client-supplied target origins are never trusted for messageParent.
+  targetOrigin: z.string().startsWith('https://'),
 });
 export type AddinTicketIssueResponse = z.infer<
   typeof addinTicketIssueResponseSchema
