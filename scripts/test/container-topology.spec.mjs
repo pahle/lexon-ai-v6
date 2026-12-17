@@ -108,6 +108,20 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
         undefined,
       );
     }
+    assert.equal(
+      services['ai-worker'].environment.S3_ENDPOINT,
+      'http://seaweedfs:8333',
+      'ai-worker receives object storage for approved editor writes',
+    );
+    assert.equal(
+      services['ai-worker'].environment.DOCUMENT_OBJECT_KEK,
+      'test-only-DOCUMENT_OBJECT_KEK',
+      'ai-worker receives the document object key for encrypted editor artifacts',
+    );
+    assert.equal(
+      services['ai-worker'].depends_on['storage-bootstrap']?.condition,
+      'service_completed_successfully',
+    );
     for (const name of Object.keys(services.frontend.environment))
       assert.doesNotMatch(name, /DATABASE|VALKEY|S3_|API_KEY/);
     assert.equal(services.postgres.ports, undefined);

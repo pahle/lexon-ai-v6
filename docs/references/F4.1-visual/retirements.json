@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "status": "approved",
+  "ownerApproval": {
+    "date": "2026-12-16",
+    "reference": "Owner adjudication in PR #356: obsolete central F4.1 ready-DOCX assumptions approved for retirement"
+  },
+  "replacementSlice": "F4.1",
+  "images": [
+    {
+      "id": "document-docx-preview-desktop-dark",
+      "baselineSha256": "cee5a6a0ed3c6b5c98a7b2e8daec6ae1c28aa96537567b30763205d9471383ad",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 1440, 900]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-docx-preview-desktop-light",
+      "baselineSha256": "90f36c95323d8a1804a8886d7a98c5f635b741e0c5255c225000def0978d37f4",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 1440, 900]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-docx-preview-mobile-dark",
+      "baselineSha256": "899089a242db3aeb0d7c1ad5acdd7e2690a84e8714a4c16f8a467074dfdfaea7",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 390, 844]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-docx-preview-mobile-light",
+      "baselineSha256": "f832b22b4a675784f01638acab260588d01cfc5b422c9995c96afcc5be9c2141",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 390, 844]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-preview-preparing-desktop-dark",
+      "baselineSha256": "066ba7be2d851491a96685c2745a0d733e4c659f88ed446dcff458767d3f514d",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 1440, 900]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-preview-preparing-desktop-light",
+      "baselineSha256": "3aadf71a2c213b85ae6c6c9a551cfeba7bd907cf9ff8605d31bdd4801417acac",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 1440, 900]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-preview-preparing-mobile-dark",
+      "baselineSha256": "aece212f983bda335b20cca8ccd7a5766ae7a001ab14c145c5c8788ad2031eb0",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 390, 844]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    },
+    {
+      "id": "document-preview-preparing-mobile-light",
+      "baselineSha256": "043711be92923bc8100db7ce59a44541676c066bd92ac5c5f15e1f9885658c9b",
+      "reason": "F14 replaces ready-DOCX preview plumbing with the canonical DOCX editor; this pre-F14 ready-DOCX preview assumption is obsolete.",
+      "diff": "Retired by owner-approved F14 STOP (d) adjudication; canonical editor coverage lives in the dedicated F14 visual set.",
+      "checkedRegions": [
+        {
+          "name": "full capture",
+          "rect": [0, 0, 390, 844]
+        }
+      ],
+      "outsideApprovedRegions": 0
+    }
+  ]
+}

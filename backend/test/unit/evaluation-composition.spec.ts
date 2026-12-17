@@ -26,6 +26,9 @@ it('keeps production engine registries limited to approved product profiles', ()
     'read_chunk',
     'rename_chat',
     'propose_memory',
+    // F14: edit_document registers unconditionally; effective capabilities
+    // decide whether a run exposes the approval-gated write.
+    'edit_document',
     'list_workflows',
     'read_workflow',
     // F11: web research registers unconditionally — the capability seam,

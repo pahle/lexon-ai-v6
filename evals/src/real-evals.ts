@@ -6,6 +6,10 @@ import {
   parseUsd,
   reservationUsd,
 } from '@lexon/backend/evaluation';
+import {
+  editDocumentScenarioOptions,
+  loadEditDocumentDataset,
+} from './edit-document-suite.js';
 import { loadMemoryDataset, memoryScenarioOptions } from './memory-suite.js';
 import { loadSkillsDataset, skillsScenarioOptions } from './skills-suite.js';
 import {
@@ -31,6 +35,7 @@ export interface RealEvaluationOptions {
   // scenario-scoped exactly like webresearch; capability-less families remain
   // pinned to the base 16,384 invariant.
   readonly skillsMaxEstimatedInputTokens?: number;
+  readonly editDocumentMaxEstimatedInputTokens?: number;
   readonly priceCeiling: {
     readonly inputPerMillion: string;
     readonly outputPerMillion: string;
@@ -41,6 +46,7 @@ export interface RealEvaluationOptions {
   readonly includeMemoryCases?: boolean;
   readonly includeWebresearchCases?: boolean;
   readonly includeSkillsCases?: boolean;
+  readonly includeEditDocumentCases?: boolean;
   readonly fetch?: typeof fetch;
   readonly services?: {
     readonly postgresUrl: string;
@@ -71,6 +77,9 @@ const DEFAULT_OPTIONS: Omit<
   // Measured full-run floor: 20,607 (progressive disclosure, reference-read
   // iteration); +93 tokens operational margin. Never round higher.
   skillsMaxEstimatedInputTokens: 20700,
+  // Derived full-run editor-write floor: 18,570 (approval-resume history);
+  // +80 tokens operational margin. Never round higher.
+  editDocumentMaxEstimatedInputTokens: 18650,
   priceCeiling: { inputPerMillion: '0.25', outputPerMillion: '1.00' },
   timeoutMs: 300000,
 };
@@ -127,6 +136,14 @@ const SKILLS_CASES = SKILLS_DATASET.cases.map((testCase) => ({
   prompt: testCase.prompt,
 }));
 const SKILLS_SCENARIOS = skillsScenarioOptions(SKILLS_DATASET.cases);
+const EDIT_DOCUMENT_DATASET = loadEditDocumentDataset();
+const EDIT_DOCUMENT_CASES = EDIT_DOCUMENT_DATASET.cases.map((testCase) => ({
+  caseId: testCase.id,
+  prompt: testCase.prompt,
+}));
+const EDIT_DOCUMENT_SCENARIOS = editDocumentScenarioOptions(
+  EDIT_DOCUMENT_DATASET.cases,
+);
 
 export interface FamilySelection {
   readonly includeBaseCases: boolean;
@@ -134,6 +151,7 @@ export interface FamilySelection {
   readonly includeMemoryCases: boolean;
   readonly includeWebresearchCases: boolean;
   readonly includeSkillsCases: boolean;
+  readonly includeEditDocumentCases: boolean;
 }
 
 const FAMILY_NAMES = new Set([
@@ -143,6 +161,7 @@ const FAMILY_NAMES = new Set([
   'webresearch',
   'lens',
   'skills',
+  'edit-document',
 ]);
 
 // Family selection is diagnostic/adjudication tooling around the owner-approved
@@ -175,6 +194,7 @@ export function parseFamilySelection(
     includeMemoryCases: normalized.has('memory'),
     includeWebresearchCases: normalized.has('webresearch'),
     includeSkillsCases: normalized.has('skills'),
+    includeEditDocumentCases: normalized.has('edit-document'),
   };
 }
 
@@ -189,6 +209,7 @@ export function assembleCases(selection: FamilySelection): readonly {
     ...(selection.includeMemoryCases ? MEMORY_CASES : []),
     ...(selection.includeWebresearchCases ? WEBRESEARCH_CASES : []),
     ...(selection.includeSkillsCases ? SKILLS_CASES : []),
+    ...(selection.includeEditDocumentCases ? EDIT_DOCUMENT_CASES : []),
   ];
 }
 
@@ -203,6 +224,7 @@ export async function runRealEvaluations(
     configured.maxEstimatedInputTokens > 16384 ||
     (configured.webresearchMaxEstimatedInputTokens ?? 20000) > 20000 ||
     (configured.skillsMaxEstimatedInputTokens ?? 20700) > 20700 ||
+    (configured.editDocumentMaxEstimatedInputTokens ?? 18650) > 18650 ||
     configured.timeoutMs > 300000 ||
     parseUsd(configured.priceCeiling.inputPerMillion) > parseUsd('0.25') ||
     parseUsd(configured.priceCeiling.outputPerMillion) > parseUsd('1.00')
@@ -227,6 +249,8 @@ export async function runRealEvaluations(
   let lease:
     Awaited<ReturnType<typeof prepareEvaluationInfrastructure>> | undefined;
   let context: Awaited<ReturnType<typeof createEvaluationContext>> | undefined;
+  let editContext:
+    Awaited<ReturnType<typeof createEvaluationContext>> | undefined;
   const budget = new InvocationBudget({
     budgetUsd: configured.budgetUsd,
     maxRequests: configured.maxRequests,
@@ -311,6 +335,9 @@ export async function runRealEvaluations(
   const skillsPolicy = makePolicy(
     configured.skillsMaxEstimatedInputTokens ?? 20700,
   );
+  const editDocumentPolicy = makePolicy(
+    configured.editDocumentMaxEstimatedInputTokens ?? 18650,
+  );
 
   try {
     const services =
@@ -320,6 +347,7 @@ export async function runRealEvaluations(
       memoryScenario?: (typeof MEMORY_SCENARIOS)[number],
       webresearchScenario?: (typeof WEBRESEARCH_SCENARIOS)[number],
       skillsScenario?: (typeof SKILLS_SCENARIOS)[number],
+      editDocumentScenarios?: typeof EDIT_DOCUMENT_SCENARIOS,
     ) =>
       createEvaluationContext({
         services,
@@ -335,14 +363,28 @@ export async function runRealEvaluations(
           ? webresearchPolicy
           : skillsScenario
             ? skillsPolicy
-            : policy,
+            : editDocumentScenarios
+              ? editDocumentPolicy
+              : policy,
         ...(memoryScenario ? { memoryScenarios: [memoryScenario] } : {}),
         ...(webresearchScenario
           ? { webresearchScenarios: [webresearchScenario] }
           : {}),
         ...(skillsScenario ? { skillsScenarios: [skillsScenario] } : {}),
+        ...(editDocumentScenarios
+          ? { editDocumentScenarios: [...editDocumentScenarios] }
+          : {}),
       });
     context = await openContext();
+    editContext =
+      (configured.includeEditDocumentCases ?? false)
+        ? await openContext(
+            undefined,
+            undefined,
+            undefined,
+            EDIT_DOCUMENT_SCENARIOS,
+          )
+        : undefined;
     const actor = context.actors[0];
     if (!actor) throw new Error('Real evaluation fixture unavailable');
     invocationStartedAt = Date.now();
@@ -364,6 +406,7 @@ export async function runRealEvaluations(
       includeMemoryCases: configured.includeMemoryCases ?? false,
       includeWebresearchCases: configured.includeWebresearchCases ?? false,
       includeSkillsCases: configured.includeSkillsCases ?? false,
+      includeEditDocumentCases: configured.includeEditDocumentCases ?? false,
     });
     for (const testCase of cases) {
       if (budget.stopped || timedOut) break;
@@ -382,6 +425,11 @@ export async function runRealEvaluations(
             (scenario) => scenario.scenarioId === testCase.caseId,
           )
         : undefined;
+      const editDocumentScenario = configured.includeEditDocumentCases
+        ? EDIT_DOCUMENT_SCENARIOS.find(
+            (scenario) => scenario.scenarioId === testCase.caseId,
+          )
+        : undefined;
       // Personal memory is user-global, so each memory case receives a fresh
       // isolated tenant fixture. Sharing one fixture would let one synthetic
       // memory item contaminate the negative control and precedence cases.
@@ -393,10 +441,15 @@ export async function runRealEvaluations(
           ? await openContext(undefined, webresearchScenario)
           : skillsScenario
             ? await openContext(undefined, undefined, skillsScenario)
-            : context;
+            : editDocumentScenario
+              ? editContext!
+              : context;
       try {
         const caseActor =
-          memoryScenario || webresearchScenario || skillsScenario
+          memoryScenario ||
+          webresearchScenario ||
+          skillsScenario ||
+          editDocumentScenario
             ? caseContext.actors[0]
             : actor;
         if (!caseActor) throw new Error('Real evaluation fixture unavailable');
@@ -413,7 +466,25 @@ export async function runRealEvaluations(
           break;
         }
         await caseContext.drain(remainingMs);
-        const score = await caseContext.read(caseActor, run.runId);
+        let score = await caseContext.read(caseActor, run.runId);
+        if (
+          editDocumentScenario?.approve === true &&
+          score.status === 'awaiting_approval'
+        ) {
+          await caseContext.decide(caseActor, {
+            runId: run.runId,
+            approved: true,
+          });
+          const resumeRemainingMs =
+            configured.timeoutMs - (Date.now() - invocationStartedAt);
+          if (resumeRemainingMs <= 0) {
+            timedOut = true;
+            timeoutController.abort();
+            break;
+          }
+          await caseContext.drain(resumeRemainingMs);
+          score = await caseContext.read(caseActor, run.runId);
+        }
         const approvalOutcome = testCase.caseId === 'approval';
         const memoryCaseScore = score.cases.find(
           (item) => item.caseId === testCase.caseId,
@@ -449,6 +520,7 @@ export async function runRealEvaluations(
     };
   } finally {
     if (timeout) clearTimeout(timeout);
+    await editContext?.close().catch(() => undefined);
     await context?.close().catch(() => undefined);
     await lease?.release().catch(() => undefined);
   }

@@ -16,6 +16,7 @@ import {
   timestamp,
   userMessage,
   userMessageId,
+  editDocumentCard,
 } from './chat-state-fixtures.js';
 import {
   brandViewId,
@@ -942,6 +943,64 @@ test('F5 tool rows, question docks, approvals, and decision records', async ({
         'approval-expired',
         page.getByText('Rename expired after 24 hours'),
       );
+    },
+  });
+
+  // F14 r30: the content-free document-edit approval dock and the durable
+  // chat-thread decision card. The card hydrates from the canonical operation
+  // output and refreshes the same edit row the production editor API returns.
+  await captureBrandViews(page, 'chat-document-edit-approval', {
+    visualSet: 'F14-visual',
+    open: async (viewport) => {
+      await openAwaiting(
+        viewport,
+        'document-edit-approval',
+        'Ask Lexon about a contract, a regulation, or a case...',
+      );
+      await expect(dock).toContainText(
+        'Lexon wants to edit Perjanjian Jual Beli Tanah.docx',
+      );
+      await expect(dock).toContainText('v7 · current when proposed');
+      await expect(dock).toContainText('2 bounded replacements');
+      await expect(dock).toContainText(
+        'Align the warranty and payment cross-reference with the approved term sheet.',
+      );
+      await expect(
+        dock.getByRole('button', { name: /Approve edit/ }),
+      ).toBeVisible();
+    },
+    close: closeStreamed,
+  });
+
+  await page.route(
+    /\/api\/projects\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}\/editor\/edits$/,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ edits: [editDocumentCard] }),
+      }),
+  );
+  await captureBrandViews(page, 'chat-document-edit-card', {
+    visualSet: 'F14-visual',
+    open: async () => {
+      await openThread(
+        page,
+        env,
+        'document-edit-card',
+        page.locator('[data-document-edit-card]'),
+      );
+      const card = page.locator('[data-document-edit-card]');
+      await expect(card).toContainText('Document edit ready for review');
+      await expect(card).toContainText('Pending');
+      await expect(card).toContainText('Perjanjian Jual Beli Tanah.docx');
+      await expect(card).toContainText('2 revisions');
+      await expect(card).toContainText(
+        'Aligns the seller warranty and payment cross-reference with the approved term sheet.',
+      );
+      await expect(
+        card.getByRole('button', { name: 'Accept edit' }),
+      ).toBeVisible();
     },
   });
 

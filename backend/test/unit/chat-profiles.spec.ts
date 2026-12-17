@@ -43,6 +43,7 @@ describe('production chat profiles', () => {
       'webresearch.read',
       'subagents.delegate',
       'skills.read',
+      'editor.write',
     ]);
     // Owner ruling (spec §21 deviation 3): chat-title is a background run
     // with nobody to answer or approve, so it keeps no tool capabilities and
@@ -127,6 +128,98 @@ describe('production chat profiles', () => {
     expect(input.schemas ?? {}).toEqual({});
     for (const toolId of ['ask_user', 'deadline_calculator', 'rename_chat'])
       expect(input.schemas ?? {}).not.toHaveProperty(toolId);
+  });
+
+  it('omits transport-redundant schema metadata while preserving validation constraints', () => {
+    const registry = createProductionRunRegistry();
+    const schemas = permittedToolSchemas(registry, [
+      'documents.retrieve',
+      'editor.write',
+    ]);
+    const serialized = JSON.stringify(schemas);
+    expect(serialized).not.toContain('$schema');
+
+    const readChunk = schemas.read_chunk as {
+      additionalProperties?: boolean;
+      properties?: {
+        chunkRef?: {
+          properties?: {
+            documentVersionId?: { format?: string; pattern?: string };
+          };
+        };
+      };
+    };
+    const versionId =
+      readChunk.properties?.chunkRef?.properties?.documentVersionId;
+    expect(versionId?.format).toBe('uuid');
+    expect(versionId?.pattern).toBeUndefined();
+    expect(readChunk.additionalProperties).toBe(false);
+
+    const editDocument = schemas.edit_document as {
+      properties?: {
+        versionId?: { format?: string; pattern?: string };
+        substitutions?: { minItems?: number; maxItems?: number };
+      };
+    };
+    expect(editDocument.properties?.versionId?.format).toBe('uuid');
+    expect(editDocument.properties?.versionId?.pattern).toBeUndefined();
+    expect(editDocument.properties?.substitutions?.minItems).toBe(1);
+    expect(editDocument.properties?.substitutions?.maxItems).toBe(20);
+  });
+
+  it('preserves schema transport bytes when editor.write is inactive', () => {
+    const registry = createProductionRunRegistry();
+    const schemas = permittedToolSchemas(
+      registry,
+      CHAT_PROFILES.chat.capabilities.filter(
+        (capability) => capability !== 'editor.write',
+      ),
+    );
+    const serialized = JSON.stringify(schemas);
+    expect(serialized).toContain('$schema');
+    const readChunk = schemas.read_chunk as {
+      properties?: {
+        chunkRef?: {
+          properties?: {
+            documentVersionId?: { format?: string; pattern?: string };
+          };
+        };
+      };
+    };
+    const versionId =
+      readChunk.properties?.chunkRef?.properties?.documentVersionId;
+    expect(versionId?.format).toBe('uuid');
+    expect(versionId?.pattern).toBeTypeOf('string');
+  });
+
+  it('keeps the editor-inactive tool-schema envelope byte-stable', () => {
+    const registry = createProductionRunRegistry();
+    const inactiveCapabilities = CHAT_PROFILES.chat.capabilities.filter(
+      (capability) => capability !== 'editor.write',
+    );
+    const inactive = permittedToolSchemas(registry, inactiveCapabilities);
+    expect(Object.keys(inactive)).toEqual([
+      'ask_user',
+      'deadline_calculator',
+      'search_documents',
+      'read_chunk',
+      'rename_chat',
+      'propose_memory',
+      'list_workflows',
+      'read_workflow',
+      'web_search',
+      'read_webpage',
+      'delegate_subagent',
+      'load_skill',
+      'read_skill_reference',
+    ]);
+    expect(JSON.stringify(inactive)).not.toContain('edit_document');
+    const active = permittedToolSchemas(
+      registry,
+      CHAT_PROFILES.chat.capabilities,
+    );
+    expect(Object.keys(active)).toContain('edit_document');
+    expect(Object.keys(active)).toHaveLength(Object.keys(inactive).length + 1);
   });
 
   it('assembles the selected effort and versioned trusted instructions', () => {

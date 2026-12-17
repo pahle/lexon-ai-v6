@@ -19,6 +19,7 @@ const storage = {
   DOCUMENT_OBJECT_KEK: Buffer.alloc(32, 3).toString('base64'),
   DOCUMENT_OBJECT_KEK_KID: 'test-v1',
 };
+const aiWorkerBase = { ...base, ...storage };
 
 it('names invalid configuration fields without printing their supplied values', () => {
   const secret = 'PRIVATE_SENTINEL';
@@ -38,8 +39,8 @@ it('requires the application database URL', () => {
   ).toThrow('DATABASE_APP_URL');
 });
 
-it.each(['api', 'document-worker'] as const)(
-  'requires storage only for %s',
+it.each(['api', 'document-worker', 'ai-worker'] as const)(
+  'requires storage for %s',
   (runtime) => {
     expect(() => loadRuntimeConfig(runtime, base)).toThrow('S3_ENDPOINT');
     expect(
@@ -52,19 +53,25 @@ it.each(['api', 'document-worker'] as const)(
   },
 );
 
-it.each(['dispatcher', 'ai-worker'] as const)(
-  'boots %s without storage or model credentials',
-  (runtime) => {
-    const config = loadRuntimeConfig(runtime, base);
-    expect(config.runtime).toBe(runtime);
-    expect(config.valkey).toEqual({
-      queueUrl: base.VALKEY_QUEUE_URL,
-      streamsUrl: base.VALKEY_STREAMS_URL,
-      limiterUrl: base.VALKEY_LIMITER_URL,
-    });
-    expect(config).not.toHaveProperty('storage');
-  },
-);
+it('boots dispatcher without storage or model credentials', () => {
+  const config = loadRuntimeConfig('dispatcher', base);
+  expect(config.runtime).toBe('dispatcher');
+  expect(config.valkey).toEqual({
+    queueUrl: base.VALKEY_QUEUE_URL,
+    streamsUrl: base.VALKEY_STREAMS_URL,
+    limiterUrl: base.VALKEY_LIMITER_URL,
+  });
+  expect(config).not.toHaveProperty('storage');
+});
+
+it('boots ai-worker with object-storage configuration for approved editor writes', () => {
+  const config = loadRuntimeConfig('ai-worker', {
+    ...aiWorkerBase,
+    ...storage,
+  });
+  expect(config.runtime).toBe('ai-worker');
+  expect(config.storage.bucket).toBe('test');
+});
 
 it.each(['0', '-1', 'NaN', 'Infinity', '', '1.5'])(
   'rejects invalid integer timing %j',
@@ -110,8 +117,8 @@ it('sets explicit bounded defaults and a tmpfs-ready health path', () => {
 it('does not validate settings unused by a runtime', () => {
   expect(
     loadRuntimeConfig('ai-worker', {
-      ...base,
-      S3_ENDPOINT: 'bad',
+      ...aiWorkerBase,
+      ...storage,
       DISPATCHER_POLL_MS: 'NaN',
     }).runtime,
   ).toBe('ai-worker');
@@ -119,7 +126,7 @@ it('does not validate settings unused by a runtime', () => {
 
 it('records retention metadata without enabling receipt cleanup', () => {
   expect(
-    loadRuntimeConfig('ai-worker', base).jobs.receiptRetentionSeconds,
+    loadRuntimeConfig('ai-worker', aiWorkerBase).jobs.receiptRetentionSeconds,
   ).toBe(2592000);
   for (const value of ['0', '-1', 'NaN', '1.5'])
     expect(() =>
@@ -153,7 +160,7 @@ it('rejects a malformed telemetry collector URL naming the field, not the value'
   const secret = 'PRIVATE_OTEL_SENTINEL';
   try {
     loadRuntimeConfig('ai-worker', {
-      ...base,
+      ...aiWorkerBase,
       LEXON_OTEL_COLLECTOR_URL: secret,
     });
     expect.unreachable('must reject invalid URL');
@@ -165,16 +172,18 @@ it('rejects a malformed telemetry collector URL naming the field, not the value'
 });
 
 it('reads the optional telemetry collector URL, blank meaning unset', () => {
-  expect(loadRuntimeConfig('ai-worker', base).otelCollectorUrl).toBeUndefined();
+  expect(
+    loadRuntimeConfig('ai-worker', aiWorkerBase).otelCollectorUrl,
+  ).toBeUndefined();
   expect(
     loadRuntimeConfig('ai-worker', {
-      ...base,
+      ...aiWorkerBase,
       LEXON_OTEL_COLLECTOR_URL: '',
     }).otelCollectorUrl,
   ).toBeUndefined();
   expect(
     loadRuntimeConfig('ai-worker', {
-      ...base,
+      ...aiWorkerBase,
       LEXON_OTEL_COLLECTOR_URL: 'http://collector:4318',
     }).otelCollectorUrl,
   ).toBe('http://collector:4318');
@@ -182,7 +191,7 @@ it('reads the optional telemetry collector URL, blank meaning unset', () => {
 
 it('exposes validated provider credentials on the ai-worker ai config', () => {
   const config = loadRuntimeConfig('ai-worker', {
-    ...base,
+    ...aiWorkerBase,
     OPENROUTER_API_KEY: 'test-only-key',
     LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: '2026-11-20',
   });
@@ -192,10 +201,12 @@ it('exposes validated provider credentials on the ai-worker ai config', () => {
 
 it('configures a queue namespace shared by producers and workers', () => {
   expect(
-    loadRuntimeConfig('ai-worker', { ...base, QUEUE_PREFIX: 'lexon_test' })
-      .queuePrefix,
+    loadRuntimeConfig('ai-worker', {
+      ...aiWorkerBase,
+      QUEUE_PREFIX: 'lexon_test',
+    }).queuePrefix,
   ).toBe('lexon_test');
   expect(() =>
-    loadRuntimeConfig('ai-worker', { ...base, QUEUE_PREFIX: '' }),
+    loadRuntimeConfig('ai-worker', { ...aiWorkerBase, QUEUE_PREFIX: '' }),
   ).toThrow('QUEUE_PREFIX');
 });

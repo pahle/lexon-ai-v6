@@ -132,7 +132,27 @@ export class DocumentReconcileService {
       const parts = object.key.split('/');
       if (parts.length !== 6 || parts[0] !== 'active') continue;
       const [, orgId, documentId, versionId, kind, objectId] = parts;
-      if (!orgId || !documentId || !versionId || !objectId) continue;
+      if (!orgId || !documentId || !versionId || !kind || !objectId) continue;
+      if (versionId === 'drafts') {
+        // Draft saves store the new encrypted generation before the row is
+        // atomically repointed. Age protects that store-before-attach race;
+        // once past grace, only the exact row reference keeps the object live.
+        if (object.lastModified >= graceBefore) continue;
+        const live = await this.#lane.draftObjectLive({
+          orgId,
+          documentId,
+          userId: kind,
+          objectKey: object.key,
+        });
+        if (live) continue;
+        try {
+          await this.storage.delete(object.key);
+          deleted += 1;
+        } catch {
+          // Retried by the next pass.
+        }
+        continue;
+      }
       if (
         kind !== 'ocr-artifact' &&
         kind !== 'converted-pdf' &&

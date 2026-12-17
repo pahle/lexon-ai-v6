@@ -50,6 +50,7 @@ export default function DocumentRoute() {
     Number.parseInt(searchParams.get('page') ?? '1', 10) || 1,
   );
   const citationAnchor = parseCitationAnchor(page, searchParams.get('anchor'));
+  const focusEditId = searchParams.get('focusEdit');
   // The breadcrumb chip and the role-gated header menu read the matter's
   // name and the caller's access; the document itself carries neither.
   const matter = useQuery({
@@ -69,6 +70,8 @@ export default function DocumentRoute() {
           }
         : {})}
       userId={identity.user.id}
+      authorName={identity.user.name}
+      {...(focusEditId ? { focusEditId } : {})}
       initialPage={page}
       {...(citationAnchor ? { citationAnchor } : {})}
     />

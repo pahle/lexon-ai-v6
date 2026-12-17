@@ -61,6 +61,7 @@ export const CHAT_PROFILES = Object.freeze({
       'webresearch.read',
       'subagents.delegate',
       'skills.read',
+      'editor.write',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {
@@ -106,6 +107,7 @@ export const CHAT_PROFILES = Object.freeze({
       'webresearch.read',
       'subagents.delegate',
       'skills.read',
+      'editor.write',
     ],
     instructions: CHAT_INSTRUCTIONS,
     reasoning: {

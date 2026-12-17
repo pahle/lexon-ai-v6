@@ -200,6 +200,7 @@ const memoryScenarioIdPattern = /^memory-[a-z0-9][a-z0-9-]{0,60}$/;
 const workflowScenarioIdPattern = /^workflow-[a-z0-9][a-z0-9-]{0,60}$/;
 const webresearchScenarioIdPattern = /^webresearch-[a-z0-9][a-z0-9-]{0,60}$/;
 const subagentScenarioIdPattern = /^subagent-[a-z0-9][a-z0-9-]{0,60}$/;
+const editDocumentScenarioIdPattern = /^edit-document-[a-z0-9][a-z0-9-]{0,70}$/;
 const safeCodes = new Set([
   'AI_RUN_NOT_FOUND',
   'AI_CANCELLED',
@@ -233,7 +234,8 @@ function safeScoreReport(
       memoryScenarioIdPattern.test(report.scenarioId) ||
       workflowScenarioIdPattern.test(report.scenarioId) ||
       webresearchScenarioIdPattern.test(report.scenarioId) ||
-      subagentScenarioIdPattern.test(report.scenarioId)
+      subagentScenarioIdPattern.test(report.scenarioId) ||
+      editDocumentScenarioIdPattern.test(report.scenarioId)
         ? report.scenarioId
         : 'unknown',
     score:
@@ -255,7 +257,8 @@ function safeScoreReport(
           memoryScenarioIdPattern.test(caseId) ||
           workflowScenarioIdPattern.test(caseId) ||
           webresearchScenarioIdPattern.test(caseId) ||
-          subagentScenarioIdPattern.test(caseId),
+          subagentScenarioIdPattern.test(caseId) ||
+          editDocumentScenarioIdPattern.test(caseId),
       )
       .map(({ caseId, score }) => ({ caseId, score })),
   };

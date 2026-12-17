@@ -171,6 +171,72 @@ it('renames, retries, and deletes through the mutation routes', async () => {
   ]);
 });
 
+it('force-releases an editor lock through the exact owner route', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json({ ok: true });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  expect(client.forceReleaseEditorLock).toBeTypeOf('function');
+  await client.forceReleaseEditorLock(projectId, documentId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/lock/force-release`,
+      method: 'POST',
+      body: null,
+    },
+  ]);
+});
+
+it('restores, renames, and deletes immutable editor versions through exact routes', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  stubFetch((url, init) => {
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    });
+    return json(
+      init?.method === 'POST' && url.endsWith('/restore')
+        ? {
+            versionId,
+            sha256: 'ab'.repeat(32),
+            sizeBytes: 128,
+            createdAt: '2026-12-01T09:00:00.000Z',
+          }
+        : {},
+    );
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await client.restoreEditorVersion(projectId, documentId, versionId);
+  await client.renameEditorVersion(projectId, documentId, versionId, {
+    originalFileName: 'contract-redline.docx',
+  });
+  await client.deleteEditorVersion(projectId, documentId, versionId);
+  expect(calls).toEqual([
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}/restore`,
+      method: 'POST',
+      body: null,
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}/rename`,
+      method: 'POST',
+      body: { originalFileName: 'contract-redline.docx' },
+    },
+    {
+      url: `/api/projects/${projectId}/documents/${documentId}/editor/versions/${versionId}`,
+      method: 'DELETE',
+      body: null,
+    },
+  ]);
+});
+
 it('reads matter folder tree levels and creates folders for the move picker', async () => {
   const folderId = '66666666-6666-4666-8666-666666666666';
   const level = {
@@ -352,4 +418,131 @@ it('reads exact matter folder delete counts, confirms cascade delete, bulk-delet
       body: { ids: [folderId], targetFolderId },
     },
   ]);
+});
+
+it('opens the editor and validates the wire metadata', async () => {
+  const metadata = {
+    documentId,
+    documentName: 'library-ai-edit-flow.docx',
+    currentVersionId: versionId,
+    currentVersionNumber: 2,
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    access: 'editor',
+    lock: null,
+    draft: null,
+  };
+  const fetch = stubFetch(() => json(metadata));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(client.openEditor(projectId, documentId)).resolves.toEqual(
+    metadata,
+  );
+  expect(String(fetch.mock.calls[0]![0])).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor`,
+  );
+});
+
+it('saves draft and version bytes with metadata in the query string', async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  stubFetch((url, init) => {
+    calls.push({ url, ...(init ? { init } : {}) });
+    if (url.includes('/editor/versions'))
+      return json({
+        versionId,
+        sha256: 'a'.repeat(64),
+        sizeBytes: 3,
+        createdAt: '2026-12-16T00:00:00.000Z',
+      });
+    return json({ ok: true });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  const bytes = new Uint8Array([1, 2, 3]);
+  const input = {
+    baseVersionId: versionId,
+    sha256: 'a'.repeat(64),
+    sizeBytes: 3,
+    bytes,
+  };
+  await client.saveEditorDraft(projectId, documentId, input);
+  await client.saveEditorVersion(projectId, documentId, {
+    ...input,
+    conflictBranch: true,
+    branchLabel: 'Conflict branch',
+  });
+  expect(calls[0]!.url).toContain('/editor/draft?');
+  expect(calls[0]!.url).toContain(`baseVersionId=${versionId}`);
+  expect(calls[0]!.init?.method).toBe('PUT');
+  expect(calls[0]!.init?.body).toBe(bytes);
+  expect(calls[1]!.url).toContain('conflictBranch=true');
+  expect(calls[1]!.url).toContain('branchLabel=Conflict+branch');
+  expect(calls[1]!.init?.method).toBe('PUT');
+});
+
+it('downloads draft bytes as bytes rather than JSON', async () => {
+  stubFetch(() => new Response(new Uint8Array([9, 8]), { status: 200 }));
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(
+    client.downloadEditorDraft(projectId, documentId),
+  ).resolves.toEqual(new Uint8Array([9, 8]));
+});
+
+it('lists editor edits and posts idempotent edit decisions with validated payloads', async () => {
+  const editId = '66666666-6666-4666-8666-666666666666';
+  const anchor = {
+    v: 1,
+    partName: '/word/document.xml',
+    revisions: [
+      {
+        kind: 'insert',
+        id: '12',
+        author: 'Lexon AI',
+        date: '2026-12-16T09:31:00.000Z',
+        startParagraphId: 'p1',
+        startOffset: 4,
+        endParagraphId: 'p1',
+        endOffset: 24,
+      },
+    ],
+  };
+  const card = {
+    editId,
+    status: 'pending',
+    reasonSummary: 'Align the warranty wording.',
+    revisionAnchor: anchor,
+    decidedByUserId: null,
+    decidedAt: null,
+    createdAt: '2026-12-16T09:31:00.000Z',
+    sourceVersionId: versionId,
+    resultVersionId: '77777777-7777-4777-8777-777777777777',
+    runId: '88888888-8888-4888-8888-888888888888',
+  };
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  stubFetch((url, init) => {
+    calls.push({ url, ...(init ? { init } : {}) });
+    if (url.endsWith('/edits')) return json({ edits: [card] });
+    return json({
+      editId,
+      status: 'accepted',
+      decision: 'accept',
+      decidedAt: '2026-12-16T10:00:00.000Z',
+      revisionAnchor: anchor,
+    });
+  });
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  await expect(client.listEditorEdits(projectId, documentId)).resolves.toEqual({
+    edits: [card],
+  });
+  const result = await client.decideEditorEdit(projectId, documentId, editId, {
+    decision: 'accept',
+  });
+  expect(result.status).toBe('accepted');
+  expect(calls[0]?.url).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor/edits`,
+  );
+  expect(calls[1]?.url).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor/edits/${editId}/decision`,
+  );
+  expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({
+    decision: 'accept',
+  });
 });

@@ -22,6 +22,7 @@ it('selects exactly the listed families', () => {
     includeMemoryCases: true,
     includeWebresearchCases: false,
     includeSkillsCases: false,
+    includeEditDocumentCases: false,
   });
 });
 
@@ -38,6 +39,7 @@ it('supports comma-separated multiple families', () => {
     includeMemoryCases: false,
     includeWebresearchCases: true,
     includeSkillsCases: false,
+    includeEditDocumentCases: false,
   });
 });
 
@@ -69,6 +71,7 @@ it('assembles the full case set when every family is included', () => {
     includeMemoryCases: true,
     includeWebresearchCases: true,
     includeSkillsCases: true,
+    includeEditDocumentCases: false,
   });
   const ids = cases.map((testCase) => testCase.caseId);
   expect(ids).toContain('complete');
@@ -86,6 +89,7 @@ it('omits base cases when the base family is excluded', () => {
     includeMemoryCases: true,
     includeWebresearchCases: false,
     includeSkillsCases: false,
+    includeEditDocumentCases: false,
   });
   const ids = cases.map((testCase) => testCase.caseId);
   expect(ids).not.toContain('complete');
@@ -102,9 +106,38 @@ it('lens-only selection contains exactly the four lens cases', () => {
     includeMemoryCases: false,
     includeWebresearchCases: true,
     includeSkillsCases: false,
+    includeEditDocumentCases: false,
   });
   expect(cases).toHaveLength(4);
   expect(
     cases.every((testCase) => testCase.caseId.startsWith('webresearch-')),
+  ).toBe(true);
+});
+
+it('selects the edit-document family as a bounded diagnostic lane', () => {
+  expect(
+    parseFamilySelection(['node', 'real-evals.js', '--families=edit-document']),
+  ).toEqual({
+    includeBaseCases: false,
+    includeChatCases: false,
+    includeMemoryCases: false,
+    includeWebresearchCases: false,
+    includeSkillsCases: false,
+    includeEditDocumentCases: true,
+  });
+});
+
+it('assembles exactly the seven edit-document cases for the edit lane', () => {
+  const cases = assembleCases({
+    includeBaseCases: false,
+    includeChatCases: false,
+    includeMemoryCases: false,
+    includeWebresearchCases: false,
+    includeSkillsCases: false,
+    includeEditDocumentCases: true,
+  });
+  expect(cases).toHaveLength(7);
+  expect(
+    cases.every((testCase) => testCase.caseId.startsWith('edit-document-')),
   ).toBe(true);
 });

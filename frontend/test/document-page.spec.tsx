@@ -12,6 +12,17 @@ import type { DocumentsApi } from '../src/lib/documents-api';
 import { render, settle, settleUntil } from './render';
 import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
 
+const editorShellProps = vi.hoisted(() => ({
+  current: null as null | Record<string, unknown>,
+}));
+
+vi.mock('@/modules/docx-editor/editor-shell', () => ({
+  DocxEditorShell: (props: Record<string, unknown>) => {
+    editorShellProps.current = props;
+    return <div data-testid="canonical-docx-editor">Canonical DOCX editor</div>;
+  },
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
@@ -113,11 +124,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-it('renders the DOCX preview-unavailable panel with a download action', async () => {
+it('opens the canonical editor even when the auxiliary DOCX rendition failed', async () => {
   const docxVersion = version({
     mediaType:
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
-    // r20: the unavailable panel is the failed-rendition state.
     previewState: 'unavailable' as never,
   });
   const client = clientWith(detail(docxVersion), {
@@ -134,14 +144,47 @@ it('renders the DOCX preview-unavailable panel with a download action', async ()
       />,
     ),
   );
-  await settleUntil(() => /preview/i.test(view.container.textContent ?? ''));
-  expect(view.container.textContent).toContain(
-    'The preview could not be prepared — the conversion service reported an error.',
+  await settleUntil(
+    () =>
+      view.container.querySelector('[data-testid="canonical-docx-editor"]') !==
+      null,
   );
-  const download = [...view.container.querySelectorAll('button, a')].find(
-    (el) => /download/i.test(el.textContent ?? ''),
+  expect(view.container.textContent).toContain('Canonical DOCX editor');
+  await view.unmount();
+});
+
+it('renders the canonical editor for a ready DOCX instead of the rendition viewer', async () => {
+  const docxVersion = version({
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as never,
+    previewState: 'ready' as never,
+  });
+  const client = clientWith(detail(docxVersion), {
+    items: [docxVersion],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        authorName="Andi Wijaya"
+        focusEditId="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        loadDocument={fakeLoader()}
+      />,
+    ),
   );
-  expect(download, 'download action renders').toBeTruthy();
+  await settleUntil(
+    () =>
+      view.container.querySelector('[data-testid="canonical-docx-editor"]') !==
+      null,
+  );
+  expect(view.container.textContent).toContain('Canonical DOCX editor');
+  expect(editorShellProps.current?.author).toBe('Andi Wijaya');
+  expect(editorShellProps.current?.focusEditId).toBe(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  );
   await view.unmount();
 });
 

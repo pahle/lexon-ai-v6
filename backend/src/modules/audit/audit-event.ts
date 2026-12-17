@@ -720,26 +720,168 @@ const documentDownloaded = z.strictObject({
     documentVersionId: UuidSchema,
   }),
 });
+const editorContainerMetadata = z.union([
+  z.strictObject({ projectId: UuidSchema }),
+  z.strictObject({
+    libraryScope: z.enum(['personal', 'firm']),
+    libraryKind: z.enum(['files', 'templates']),
+  }),
+]);
+
+function editorLockAudit(type: string, forced = false) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        ...(forced ? { holderUserId: UuidSchema } : {}),
+      }),
+    ),
+  });
+}
+const documentEditorLockAcquired = editorLockAudit(
+  'document.editor.lock_acquired.v1',
+);
+const documentEditorLockReleased = editorLockAudit(
+  'document.editor.lock_released.v1',
+);
+function editorVersionAudit(
+  type:
+    | 'document.version.saved.v1'
+    | 'document.version.restored.v1'
+    | 'document.version.renamed.v1'
+    | 'document.version.deleted.v1',
+  withHash: boolean,
+) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        documentVersionId: UuidSchema,
+        ...(withHash
+          ? {
+              versionCount: z.number().int().nonnegative().safe(),
+              sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+            }
+          : type === 'document.version.deleted.v1'
+            ? { versionCount: z.number().int().nonnegative().safe() }
+            : {}),
+      }),
+    ),
+  });
+}
+const documentVersionSaved = editorVersionAudit(
+  'document.version.saved.v1',
+  true,
+);
+const documentVersionRestored = editorVersionAudit(
+  'document.version.restored.v1',
+  true,
+);
+const documentVersionRenamed = editorVersionAudit(
+  'document.version.renamed.v1',
+  false,
+);
+const documentVersionDeleted = editorVersionAudit(
+  'document.version.deleted.v1',
+  false,
+);
+const documentEditorLockForceReleased = editorLockAudit(
+  'document.editor.lock_force_released.v1',
+  true,
+);
+const documentAiEditApplied = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.ai_edit.applied.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.intersection(
+    editorContainerMetadata,
+    z.strictObject({
+      documentId: UuidSchema,
+      editId: UuidSchema,
+      runId: UuidSchema,
+      sourceVersionId: UuidSchema,
+      resultVersionId: UuidSchema,
+      revisionCount: z.number().int().nonnegative().safe(),
+    }),
+  ),
+});
+function documentAiEditDecision(
+  type: 'document.ai_edit.accepted.v1' | 'document.ai_edit.rejected.v1',
+) {
+  return z.strictObject({
+    ...documentBase,
+    type: z.literal(type),
+    outcome: z.literal('success'),
+    actorUserId: UuidSchema,
+    metadata: z.intersection(
+      editorContainerMetadata,
+      z.strictObject({
+        documentId: UuidSchema,
+        editId: UuidSchema,
+        resultVersionId: UuidSchema,
+        revisionCount: z.number().int().nonnegative().safe(),
+      }),
+    ),
+  });
+}
+const documentAiEditAccepted = documentAiEditDecision(
+  'document.ai_edit.accepted.v1',
+);
+const documentAiEditRejected = documentAiEditDecision(
+  'document.ai_edit.rejected.v1',
+);
+const documentExported = z.strictObject({
+  ...documentBase,
+  type: z.literal('document.exported.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  metadata: z.intersection(
+    editorContainerMetadata,
+    z.strictObject({
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+      format: z.enum(['docx', 'pdf']),
+    }),
+  ),
+});
+// F7.2 container extension: document lifecycle events fire for matter
+// documents and library documents alike. The container is exactly one of the
+// two shapes — a matter projectId XOR the library scope/kind pair — because a
+// document lives in exactly one container universe.
+const libraryContainer = {
+  libraryScope: z.enum(['personal', 'firm']),
+  libraryKind: z.enum(['files', 'templates']),
+};
 const documentViewed = z.strictObject({
   ...documentBase,
   type: z.literal('document.viewed.v1'),
   outcome: z.literal('success'),
   actorUserId: UuidSchema,
   sessionId: UuidSchema,
-  metadata: z.strictObject({
-    projectId: UuidSchema,
-    documentId: UuidSchema,
-    documentVersionId: UuidSchema,
-  }),
+  metadata: z.union([
+    z.strictObject({
+      projectId: UuidSchema,
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+    }),
+    z.strictObject({
+      ...libraryContainer,
+      documentId: UuidSchema,
+      documentVersionId: UuidSchema,
+    }),
+  ]),
 });
-// F7.2 container extension: deletion events fire for matter documents and
-// library documents alike. The container is exactly one of the two shapes —
-// a matter projectId XOR the library scope/kind pair — because a document
-// lives in exactly one container universe.
-const libraryContainer = {
-  libraryScope: z.enum(['personal', 'firm']),
-  libraryKind: z.enum(['files', 'templates']),
-};
 const documentDeleted = z.strictObject({
   ...documentBase,
   type: z.literal('document.deleted.v1'),
@@ -1532,6 +1674,17 @@ export const AuditEventSchema = z.union([
   documentCopied,
   documentRenamed,
   documentDownloaded,
+  documentEditorLockAcquired,
+  documentEditorLockReleased,
+  documentEditorLockForceReleased,
+  documentVersionSaved,
+  documentVersionRestored,
+  documentVersionRenamed,
+  documentVersionDeleted,
+  documentExported,
+  documentAiEditApplied,
+  documentAiEditAccepted,
+  documentAiEditRejected,
   documentViewed,
   documentDeleted,
   folderDeleted,

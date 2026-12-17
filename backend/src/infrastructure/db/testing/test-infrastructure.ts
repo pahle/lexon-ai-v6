@@ -319,9 +319,9 @@ async function startInfrastructure(): Promise<{
       },
       release,
     };
-  } catch (error) {
+  } catch (cause) {
     const detail = (
-      error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+      cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)
     ).replaceAll(password, '[redacted]');
     console.error('Integration infrastructure setup root cause:', detail);
     for (const cleanup of cleanups.reverse()) {
@@ -334,6 +334,7 @@ async function startInfrastructure(): Promise<{
     // eslint-disable-next-line preserve-caught-error -- Infrastructure causes can contain generated credentials or local container details; retain only the sanitized symptom above.
     throw new Error(
       'Integration infrastructure setup failed; check Docker availability, pinned images and migration permissions',
+      { cause },
     );
   }
 }

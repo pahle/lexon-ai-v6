@@ -283,7 +283,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 16_384,
       resolvedConfig: {
         resolvedEffort: 'high',
-        instructionVersion: 'chat.instructions.v8',
+        instructionVersion: 'chat.instructions.v9',
         maxOutputTokens: 16_384,
       },
     });
@@ -292,7 +292,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
       outputBudgetTokens: 32_768,
       resolvedConfig: {
         resolvedEffort: 'max',
-        instructionVersion: 'chat.instructions.v8',
+        instructionVersion: 'chat.instructions.v9',
         maxOutputTokens: 32_768,
       },
     });
@@ -344,7 +344,7 @@ test('chat profile resolves high and max budgets into immutable run snapshots', 
     });
     expect(ledger).toEqual({
       resolved_effort: 'max',
-      instruction_version: 'chat.instructions.v8',
+      instruction_version: 'chat.instructions.v9',
     });
   } finally {
     await ai.close();
@@ -367,7 +367,9 @@ test('chat instructions compose per run: web section absent when the capability 
     )) as { runId: string };
     service.featureAvailability = {
       isAvailableForUser: async (capability: string) =>
-        capability === 'webresearch.read' || capability === 'skills.read',
+        capability === 'webresearch.read' ||
+        capability === 'skills.read' ||
+        capability === 'editor.write',
     };
     const granted = (await identityScope(tenant, authorization, (actor) =>
       service.start(actor, { profileId: 'chat', prompt: 'Web please.' }),
@@ -388,13 +390,14 @@ test('chat instructions compose per run: web section absent when the capability 
       return snapshot.instructions;
     };
     const deniedInstructions = snapshotInstructions(deniedRun);
-    expect(deniedInstructions?.version).toBe('chat.instructions.v8');
+    expect(deniedInstructions?.version).toBe('chat.instructions.v9');
     expect(deniedInstructions?.text).not.toContain('web_search');
     expect(deniedInstructions?.text).not.toContain('Web research');
+    expect(deniedInstructions?.text).not.toContain('edit_document');
     expect(deniedInstructions?.text).toContain('Memory:');
     expect(deniedInstructions?.text).toContain('Use ask_user');
     const grantedInstructions = snapshotInstructions(grantedRun);
-    expect(grantedInstructions?.version).toBe('chat.instructions.v8');
+    expect(grantedInstructions?.version).toBe('chat.instructions.v9');
     expect(grantedInstructions?.text).toBe(CHAT_INSTRUCTIONS.text);
   } finally {
     await ai.close();

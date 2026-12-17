@@ -159,10 +159,18 @@ describe('AI capacity configuration', () => {
       HEALTH_STALE_MS: '20000',
       DEPENDENCY_TIMEOUT_MS: '2000',
     };
-    expect(loadRuntimeConfig('ai-worker', env)).toHaveProperty(
-      'ai.maxActive',
-      24,
-    );
+    const storage = {
+      S3_ENDPOINT: 'http://localhost:8333',
+      S3_BUCKET: 'test',
+      S3_ACCESS_KEY: 'key',
+      S3_SECRET_KEY: 'secret',
+      S3_REGION: 'us-east-1',
+      DOCUMENT_OBJECT_KEK: Buffer.alloc(32, 3).toString('base64'),
+      DOCUMENT_OBJECT_KEK_KID: 'test-v1',
+    };
+    expect(
+      loadRuntimeConfig('ai-worker', { ...env, ...storage }),
+    ).toHaveProperty('ai.maxActive', 24);
     expect(loadRuntimeConfig('dispatcher', env)).not.toHaveProperty('ai');
   });
 

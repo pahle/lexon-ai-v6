@@ -53,7 +53,7 @@ test('chat browser selects its Compose overlay and browser test project', () => 
   );
 });
 
-test('brand visual selects the runtime proof overlay and the F4.1 snapshot path', () => {
+test('brand visual selects the runtime proof overlay and the visual-set snapshot path', () => {
   assert.ok(E2E_PROJECTS.frontend.includes('brand-visual'));
   const selection = resolveE2ESelection(['--project', 'brand-visual']);
   assert.deepEqual(selection.selectedProjects, ['brand-visual']);
@@ -93,7 +93,7 @@ test('brand visual selects the runtime proof overlay and the F4.1 snapshot path'
   ]);
   assert.equal(
     project.snapshotPathTemplate,
-    '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
+    '{testDir}/docs/references/{arg}{ext}',
   );
   assert.deepEqual(project.use, {
     deviceScaleFactor: 1,
@@ -117,7 +117,7 @@ test('the retired F2.1 and F4 visual projects are gone', () => {
   }
   assert.equal(
     config.snapshotPathTemplate,
-    '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
+    '{testDir}/docs/references/{arg}{ext}',
   );
 });
 

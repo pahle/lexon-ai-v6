@@ -49,6 +49,9 @@ const common = z.object({
   HEALTH_STALE_MS: positive(20000),
   DEPENDENCY_TIMEOUT_MS: positive(2000),
   LEXON_OTEL_COLLECTOR_URL: blankMeansUnset(z.url()),
+  EDITOR_WORKER_POOL_SIZE: positive(1),
+  EDITOR_WORKER_QUEUE_LIMIT: positive(20),
+  EDITOR_WORKER_TIMEOUT_MS: positive(30000),
 });
 const storageSchema = z.object({
   S3_ENDPOINT: url(['http:', 'https:']),
@@ -112,6 +115,11 @@ function readCommon(env: Record<string, string | undefined>) {
       dependencyTimeoutMs: values.DEPENDENCY_TIMEOUT_MS,
     },
     otelCollectorUrl: values.LEXON_OTEL_COLLECTOR_URL,
+    editor: {
+      workerPoolSize: values.EDITOR_WORKER_POOL_SIZE,
+      workerQueueLimit: values.EDITOR_WORKER_QUEUE_LIMIT,
+      workerTimeoutMs: values.EDITOR_WORKER_TIMEOUT_MS,
+    },
     telemetry: readTelemetryConfig(env),
   };
 }
@@ -398,6 +406,8 @@ export type RuntimeConfig =
     })
   | (CommonConfig & {
       runtime: 'ai-worker';
+      storage: ReturnType<typeof readStorage>;
+      documentObjectKeys: ReturnType<typeof readDocumentObjectKeys>;
       ai: AiConfig;
       chat: ChatConfig;
       webresearch: WebresearchConfig;
@@ -440,6 +450,8 @@ export function loadRuntimeConfig(
       return {
         ...config,
         runtime,
+        storage: readStorage(resolvedEnv),
+        documentObjectKeys: readDocumentObjectKeys(resolvedEnv),
         ai: readAiConfig(resolvedEnv),
         chat: readChatConfig(resolvedEnv),
         webresearch: readWebresearchConfig(resolvedEnv),
