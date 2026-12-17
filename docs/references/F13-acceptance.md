@@ -118,7 +118,7 @@ This is implementation evidence only, not gate approval.
 | Live extraction stream publication     | fixed; production AI worker now passes the review stream publisher into extraction                             | `/tmp/f13-stream-wiring-red.txt`, `/tmp/f13-stream-wiring-green.txt`                                     |
 | Export terminal failure                | fixed; storage/generation failure settles `failed` rather than rolling back and leaving `running` forever      | `/tmp/f13-export-failure-red.txt`, `/tmp/f13-export-failure-green.txt`, `/tmp/f13-export-regression.txt` |
 | Permit fairness coverage               | stabilized locally; invariant unchanged                                                                        | `/tmp/f13-aiq-stabilized.txt`                                                                            |
-| Tabular integration                    | 30/30 before the additional export regression test; export-focused regression 2/2 after it                     | `/tmp/f13-tabular-full-final.txt`, `/tmp/f13-export-regression.txt`                                      |
+| Tabular integration                    | 31/31 fresh final local run                                                                                    | `/tmp/f13-final-tabular31.txt`                                                                           |
 | Backend typecheck/lint/format boundary | green locally after fixes                                                                                      | `/tmp/f13-export-typecheck.txt`, `/tmp/f13-export-lint.txt`, `/tmp/f13-export-prettier.txt`              |
 
 Unresolved adjudication items:
