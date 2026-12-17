@@ -71,20 +71,19 @@ it('loads the F3 reviewed dev allowlist and accepts a second reviewed provider r
     models: [
       {
         id: 'openai/gpt-6-luna',
-        provider: 'azure/us',
-        region: 'us',
+        provider: 'azure',
         zeroDataRetention: true,
       },
     ],
   });
-  expect(config.models[0]!.reviewedAt).toBe('2026-11-05T00:00:00.000Z');
+  expect(config.models[0]!.reviewedAt).toBe('2026-12-17T00:00:00.000Z');
+  expect(config.models[0]).not.toHaveProperty('region');
   expect(
     ModelAllowlistSchema.safeParse({ version: 1, models: [entry] }).success,
   ).toBe(true);
 });
-it('rejects missing region, ZDR, provider, review date and duplicate model-provider pairs', () => {
+it('rejects blank region, missing ZDR, provider or review date and duplicate pairs, and accepts a missing region claim', () => {
   for (const [key, value] of [
-    ['region', undefined],
     ['region', ' '],
     ['zeroDataRetention', undefined],
     ['zeroDataRetention', false],
@@ -110,5 +109,12 @@ it('rejects missing region, ZDR, provider, review date and duplicate model-provi
       version: 1,
       models: [entry, { ...entry, provider: 'another-provider' }],
     }).success,
+  ).toBe(true);
+  // A missing region is a truthful non-claim, not a schema violation.
+  const withoutRegion = { ...entry };
+  delete (withoutRegion as { region?: string }).region;
+  expect(
+    ModelAllowlistSchema.safeParse({ version: 1, models: [withoutRegion] })
+      .success,
   ).toBe(true);
 });

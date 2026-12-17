@@ -268,8 +268,8 @@ it('runs the four webresearch lens cases inside the approved real-eval envelope 
     expect(JSON.stringify(entry.body.tools)).toContain('web_search');
     expect(JSON.stringify(entry.body.tools)).toContain('read_webpage');
     expect(entry.body.provider).toMatchObject({
-      only: ['azure/us'],
-      order: ['azure/us'],
+      only: ['azure'],
+      order: ['azure'],
       allow_fallbacks: false,
       zdr: true,
       data_collection: 'deny',
