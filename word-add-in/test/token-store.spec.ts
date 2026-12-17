@@ -68,7 +68,9 @@ describe('add-in token store', () => {
     });
     expect(store.bearer()).toBe('new-bearer');
     expect(store.refresh()).toBe('rotated-refresh');
-    expect(JSON.stringify(storage.dump())).not.toContain('refresh-secret-value');
+    expect(JSON.stringify(storage.dump())).not.toContain(
+      'refresh-secret-value',
+    );
     expect(JSON.stringify(storage.dump())).not.toContain('new-bearer');
   });
 

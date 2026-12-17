@@ -93,8 +93,13 @@ export type WordChatRequest = z.infer<typeof wordChatRequestSchema>;
  * context object must fit inside 64 KiB — measured on the exact wire form,
  * not on individual fields, so nested-structure padding can never bypass it.
  */
-export function wordChatContextWithinByteCap(context: WordChatContext): boolean {
-  return Buffer.byteLength(JSON.stringify(context), 'utf8') <= WORD_CHAT_CONTEXT_BYTE_CAP;
+export function wordChatContextWithinByteCap(
+  context: WordChatContext,
+): boolean {
+  return (
+    Buffer.byteLength(JSON.stringify(context), 'utf8') <=
+    WORD_CHAT_CONTEXT_BYTE_CAP
+  );
 }
 
 /**
@@ -182,4 +187,3 @@ export const wordChatRunResponseSchema = z.strictObject({
   runId: z.uuid(),
 });
 export type WordChatRunResponse = z.infer<typeof wordChatRunResponseSchema>;
-

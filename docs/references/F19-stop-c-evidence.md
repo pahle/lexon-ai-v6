@@ -10,56 +10,56 @@ any fixture, capture, log, or test: all payloads are synthetic canaries.
 
 ## Authentication and session lifecycle
 
-| Requirement | Proof |
-|---|---|
-| Backend handoff ticket issuance | migration `0200` + `word-addin-handoff*.spec.ts` (18 tests): strict single-use, wrong-state presentation burns the ticket, hash-only storage, exact TTL check |
-| Bearer auth | `word-addin-session-http.spec.ts`: cookie channel rejected with identical safe-envelope 401 as anonymous; bearer accepted |
+| Requirement                        | Proof                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Backend handoff ticket issuance    | migration `0200` + `word-addin-handoff*.spec.ts` (18 tests): strict single-use, wrong-state presentation burns the ticket, hash-only storage, exact TTL check                                                                                                                              |
+| Bearer auth                        | `word-addin-session-http.spec.ts`: cookie channel rejected with identical safe-envelope 401 as anonymous; bearer accepted                                                                                                                                                                  |
 | Ticket exchange + rotating refresh | migration `0201` + `word-addin-exchange.spec.ts` / `word-addin-refresh*.spec.ts`: atomic rotation definer, plaintext never enters the database, reuse of a rotated secret revokes the entire family (theft detection proven: the legitimate successor dies too), 12h family cap hard-bound |
-| Explicit sign-out | sign-out revokes BOTH the refresh family and the bearer itself (defect found and fixed in `5705c8c5` — the dead bearer fails uniformly with AUTH_REQUIRED immediately) |
-| Organization switch | `word-addin-org-switch.spec.ts`: fresh dialog handoff per target org, prior family revoked only after successful switch, bearer survives mid-flow cookie-org switching because binding comes from the grant, not the cookie's current org |
-| Deleting organization | same spec: org entering `deleting` state kills refresh with the uniform AUTH_REQUIRED — no oracle |
-| Per-instance refresh storage | `word-add-in` token store: bearer memory-only, rotating refresh grant in per-instance `sessionStorage`, never `localStorage` — concurrent task panes cannot race |
+| Explicit sign-out                  | sign-out revokes BOTH the refresh family and the bearer itself (defect found and fixed in `5705c8c5` — the dead bearer fails uniformly with AUTH_REQUIRED immediately)                                                                                                                     |
+| Organization switch                | `word-addin-org-switch.spec.ts`: fresh dialog handoff per target org, prior family revoked only after successful switch, bearer survives mid-flow cookie-org switching because binding comes from the grant, not the cookie's current org                                                  |
+| Deleting organization              | same spec: org entering `deleting` state kills refresh with the uniform AUTH_REQUIRED — no oracle                                                                                                                                                                                          |
+| Per-instance refresh storage       | `word-add-in` token store: bearer memory-only, rotating refresh grant in per-instance `sessionStorage`, never `localStorage` — concurrent task panes cannot race                                                                                                                           |
 
 ## Transport security
 
-| Requirement | Proof |
-|---|---|
-| Direct Dialog Origin 1.1 ticket transport | frontend `dialog-messenger.ts` + handoff flow tests: single-shot envelope, exact server-supplied target origin, ticket exists only in memory between response and `messageParent` |
-| Validated non-secret runtime configuration | add-in `config` validation tests; runtime-config contract from task 2 |
-| Narrow `LEXON_ADDIN_HOST` CORS | `word-addin-cors.spec.ts`: exact add-in origin only, never credentialed, never the web origin; preflight 204/403 matrix |
-| `X-Lexon-Addin-Version` compatibility | missing/malformed/below-minimum → typed 426 `addin_upgrade_required`; deprecation headers without server internals; version gate fires before auth on machine endpoints |
-| Route-inventory CORS | inventory is exactly: exchange/refresh/sign-out/insertion-package/chat POSTs, run events GET, run cancel POST, operation decision POST, chat read GETs — cookie-oriented web chat mutations never in the inventory |
-| Fetch-based Bearer SSE | `sse-stream.ts`: incremental frame parsing across chunk boundaries, `Last-Event-ID` resume after drops, terminal-frame stops, no reconnect after 4xx; backend proof `word-addin-sse.spec.ts` streams real run events over bearer through the composed HTTP stack |
+| Requirement                                | Proof                                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct Dialog Origin 1.1 ticket transport  | frontend `dialog-messenger.ts` + handoff flow tests: single-shot envelope, exact server-supplied target origin, ticket exists only in memory between response and `messageParent`                                                                                |
+| Validated non-secret runtime configuration | add-in `config` validation tests; runtime-config contract from task 2                                                                                                                                                                                            |
+| Narrow `LEXON_ADDIN_HOST` CORS             | `word-addin-cors.spec.ts`: exact add-in origin only, never credentialed, never the web origin; preflight 204/403 matrix                                                                                                                                          |
+| `X-Lexon-Addin-Version` compatibility      | missing/malformed/below-minimum → typed 426 `addin_upgrade_required`; deprecation headers without server internals; version gate fires before auth on machine endpoints                                                                                          |
+| Route-inventory CORS                       | inventory is exactly: exchange/refresh/sign-out/insertion-package/chat POSTs, run events GET, run cancel POST, operation decision POST, chat read GETs — cookie-oriented web chat mutations never in the inventory                                               |
+| Fetch-based Bearer SSE                     | `sse-stream.ts`: incremental frame parsing across chunk boundaries, `Last-Event-ID` resume after drops, terminal-frame stops, no reconnect after 4xx; backend proof `word-addin-sse.spec.ts` streams real run events over bearer through the composed HTTP stack |
 
 ## Run engine integration
 
-| Requirement | Proof |
-|---|---|
+| Requirement                           | Proof                                                                                                                                                                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `word_chat` zero core-engine branches | profile is a declarative registration in `chat-profiles.ts` (maxIterations 6, tokenBudget 360,448, maxOutputTokens 16,384, explicit 64 KiB word-selection context budget); capabilities enumerate `word.insertion` so the tool never leaks into web chat |
-| Centrally fenced execution | `word-chat-fencing.spec.ts`: word_chat run driven through the REAL step executor — selection + neighboring canaries arrive inside collision-checked nonce fencing, injection payloads inert, `resolvedConfig` persistence exact |
-| Byte-exact inactive envelope | same spec second test: identical chat run assembled twice — with the word provider present in the registry vs absent — byte-identical model messages modulo random nonces, zero word bytes in the inactive assembly |
-| Typed input adapter | `POST /api/word-addin/chat` bearer-only, composes the single chat service/run engine; strict public schemas unchanged (word context travels service-internally) |
+| Centrally fenced execution            | `word-chat-fencing.spec.ts`: word_chat run driven through the REAL step executor — selection + neighboring canaries arrive inside collision-checked nonce fencing, injection payloads inert, `resolvedConfig` persistence exact                          |
+| Byte-exact inactive envelope          | same spec second test: identical chat run assembled twice — with the word provider present in the registry vs absent — byte-identical model messages modulo random nonces, zero word bytes in the inactive assembly                                      |
+| Typed input adapter                   | `POST /api/word-addin/chat` bearer-only, composes the single chat service/run engine; strict public schemas unchanged (word context travels service-internally)                                                                                          |
 
 ## Insertion pipeline
 
-| Requirement | Proof |
-|---|---|
-| F5 snapshot-bound approval before OOXML generation | `word-addin-insertion.spec.ts`: worker NEVER invoked before approval AND freshness revalidation (proxy-counted zero-invocation proof); freshness binds to approved-args facts (document hash + target fingerprint), corrected in `60594922` |
-| Uniform oracle-free failures | absent/foreign/wrong-run/pending/rejected/stale all collapse to one typed rejection; validation-layer 400 distinct and honest; HTTP proof in `word-addin-insertion-http.spec.ts` |
-| Attributed OOXML through F14 worker pool | `word-addin-fragment.spec.ts`: anchor-keyed single-paragraph selection, typed missing/ambiguous/oversized/invalid errors, w14 namespace regression, structural validation before emission, byte-budget enforcement, sha256 pinning, per-caller author resolution |
-| Insertion audit taxonomy | `word-addin-insertion-audit.spec.ts`: real rows in `ops.audit_events` through production sink wiring — retrieval events with operation/run/fragment-byte metadata, denial events with precise internal reasons behind uniform external failures; no substitution or document canaries ever in audit rows |
+| Requirement                                        | Proof                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F5 snapshot-bound approval before OOXML generation | `word-addin-insertion.spec.ts`: worker NEVER invoked before approval AND freshness revalidation (proxy-counted zero-invocation proof); freshness binds to approved-args facts (document hash + target fingerprint), corrected in `60594922`                                                              |
+| Uniform oracle-free failures                       | absent/foreign/wrong-run/pending/rejected/stale all collapse to one typed rejection; validation-layer 400 distinct and honest; HTTP proof in `word-addin-insertion-http.spec.ts`                                                                                                                         |
+| Attributed OOXML through F14 worker pool           | `word-addin-fragment.spec.ts`: anchor-keyed single-paragraph selection, typed missing/ambiguous/oversized/invalid errors, w14 namespace regression, structural validation before emission, byte-budget enforcement, sha256 pinning, per-caller author resolution                                         |
+| Insertion audit taxonomy                           | `word-addin-insertion-audit.spec.ts`: real rows in `ops.audit_events` through production sink wiring — retrieval events with operation/run/fragment-byte metadata, denial events with precise internal reasons behind uniform external failures; no substitution or document canaries ever in audit rows |
 
 ## Enterprise controls convergence
 
-| Requirement | Proof |
-|---|---|
-| F17 usage | fencing spec asserts the `app.usage_events` ledger row: word_chat profile id, model, reserved output ≤ 16,384, reported utilization, outcome |
-| F17 quota | `word-chat-quota.spec.ts`: quota-blocked org cannot start word_chat through the existing admission machinery |
-| F17 audit | extended Postgres validator chain (migrations 0201/0203) accepts only the sanctioned event types; `session_revoked` instrumented on sign-out |
-| F18 retention/purge | migration `0202` security-definer purge primitives; runtime DELETE revoked (42501); `AddinPurgeSweep` wired through the convergent scheduler — expired artifacts vanish, live rows survive |
-| F18 org deletion zero-orphan | migration `0204` chains `ops.organization_deletion_cleanup` — org-scoped add-in artifacts converge; service-lane proof seeds artifacts and verifies zero orphans |
-| F18 account deletion zero-orphan | migration `0205` converges user-scoped machine-credential rows across orgs — tickets/grants are personal machine credentials, not surviving organizational work |
-| Legal Hold rationale | handoff tickets and refresh grants are hash-only inventory artifacts with no evidentiary document content; the evidence is preserved in append-only audit events, which org deletion deliberately retains — convergence is correct by construction |
+| Requirement                      | Proof                                                                                                                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F17 usage                        | fencing spec asserts the `app.usage_events` ledger row: word_chat profile id, model, reserved output ≤ 16,384, reported utilization, outcome                                                                                                       |
+| F17 quota                        | `word-chat-quota.spec.ts`: quota-blocked org cannot start word_chat through the existing admission machinery                                                                                                                                       |
+| F17 audit                        | extended Postgres validator chain (migrations 0201/0203) accepts only the sanctioned event types; `session_revoked` instrumented on sign-out                                                                                                       |
+| F18 retention/purge              | migration `0202` security-definer purge primitives; runtime DELETE revoked (42501); `AddinPurgeSweep` wired through the convergent scheduler — expired artifacts vanish, live rows survive                                                         |
+| F18 org deletion zero-orphan     | migration `0204` chains `ops.organization_deletion_cleanup` — org-scoped add-in artifacts converge; service-lane proof seeds artifacts and verifies zero orphans                                                                                   |
+| F18 account deletion zero-orphan | migration `0205` converges user-scoped machine-credential rows across orgs — tickets/grants are personal machine credentials, not surviving organizational work                                                                                    |
+| Legal Hold rationale             | handoff tickets and refresh grants are hash-only inventory artifacts with no evidentiary document content; the evidence is preserved in append-only audit events, which org deletion deliberately retains — convergence is correct by construction |
 
 ## Negative-test matrix
 

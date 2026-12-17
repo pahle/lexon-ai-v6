@@ -32,7 +32,9 @@ test('organization switch: fresh handoff for target org, prior family revoked on
     poolMax: 3,
     statementTimeoutMs: 5000,
   });
-  const handoff = new AddinHandoffService(database, { targetOrigin: TARGET_ORIGIN });
+  const handoff = new AddinHandoffService(database, {
+    targetOrigin: TARGET_ORIGIN,
+  });
   const sessions = new AddinSessionService(database, proof.integration, {
     targetOrigin: TARGET_ORIGIN,
   });
@@ -41,7 +43,9 @@ test('organization switch: fresh handoff for target org, prior family revoked on
   try {
     const email = `${randomUUID()}@example.test`;
     const password = 'Org-switch-42!';
-    const user = await proof.signIn({ body: { name: 'Switch user', email, password } });
+    const user = await proof.signIn({
+      body: { name: 'Switch user', email, password },
+    });
     const cookie = responseCookies(
       await security.run('/sign-in/email', { email, password }, new Headers()),
     );
@@ -76,7 +80,9 @@ test('organization switch: fresh handoff for target org, prior family revoked on
     expect(sessionB.organizationId).toBe(team.id);
     // 3. Both families live until the switch cleanup — the prior family is
     // not revoked before the target session exists.
-    const probeA = await sessions.refresh({ refreshToken: sessionA.refreshToken });
+    const probeA = await sessions.refresh({
+      refreshToken: sessionA.refreshToken,
+    });
     expect(probeA.organizationId).toBe(sessionA.organizationId);
     // probeA rotation advanced the family; the original secret is rotated out.
     // 4. Cleanup with the prior family binding: revokes the prior family.
@@ -94,7 +100,9 @@ test('organization switch: fresh handoff for target org, prior family revoked on
     expect(deadA).toBeInstanceOf(IdentityError);
     expect((deadA as IdentityError).code).toBe('AUTH_REQUIRED');
     // 5. The target-organization family is untouched.
-    const probeB = await sessions.refresh({ refreshToken: sessionB.refreshToken });
+    const probeB = await sessions.refresh({
+      refreshToken: sessionB.refreshToken,
+    });
     expect(probeB.organizationId).toBe(team.id);
   } finally {
     await database.close();
@@ -114,7 +122,9 @@ test('deleting organization: refresh fails uniformly closed', async ({
     poolMax: 3,
     statementTimeoutMs: 5000,
   });
-  const handoff = new AddinHandoffService(database, { targetOrigin: TARGET_ORIGIN });
+  const handoff = new AddinHandoffService(database, {
+    targetOrigin: TARGET_ORIGIN,
+  });
   const sessions = new AddinSessionService(database, proof.integration, {
     targetOrigin: TARGET_ORIGIN,
   });
@@ -123,7 +133,9 @@ test('deleting organization: refresh fails uniformly closed', async ({
   try {
     const email = `${randomUUID()}@example.test`;
     const password = 'Inactive-org-42!';
-    const user = await proof.signIn({ body: { name: 'Inactive user', email, password } });
+    const user = await proof.signIn({
+      body: { name: 'Inactive user', email, password },
+    });
     const cookie = responseCookies(
       await security.run('/sign-in/email', { email, password }, new Headers()),
     );
@@ -144,13 +156,14 @@ test('deleting organization: refresh fails uniformly closed', async ({
     });
     expect(session.organizationId).toBe(team.id);
     // Sanity: refresh succeeds while the organization is active.
-    const rotated = await sessions.refresh({ refreshToken: session.refreshToken });
+    const rotated = await sessions.refresh({
+      refreshToken: session.refreshToken,
+    });
     expect(rotated.organizationId).toBe(team.id);
     // Move the organization into deletion underneath the live family — direct
     // migrator mutation, exactly what an admin suspension does.
-    const { createPlatformPools } = await import(
-      '../../src/infrastructure/db/testing/platform-console-fixture.js'
-    );
+    const { createPlatformPools } =
+      await import('../../src/infrastructure/db/testing/platform-console-fixture.js');
     const pools = createPlatformPools(services);
     try {
       await pools.migrator.query(

@@ -75,7 +75,9 @@ test('word_addin_handoff_tickets lives in the app schema with org-composite key 
   }
 });
 
-test('ticket_hash is unique and rows never store plaintext', async ({ services }) => {
+test('ticket_hash is unique and rows never store plaintext', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);

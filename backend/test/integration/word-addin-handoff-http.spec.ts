@@ -79,13 +79,18 @@ test('composed handoff endpoint fails unauthenticated callers uniformly and issu
     expect('bearerToken' in parsed).toBe(false);
     // Uniform shape: the unauthenticated failure must not oracle which
     // property failed — the safe envelope carries no internal detail.
-    expect(JSON.stringify(anonymousBody)).not.toMatch(/password|session|cookie/i);
+    expect(JSON.stringify(anonymousBody)).not.toMatch(
+      /password|session|cookie/i,
+    );
     // Bearer-channel callers fail identically to anonymous callers.
     const bearer = await fetch(url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${randomUUID()}${randomUUID()}`.replaceAll('-', ''),
+        authorization: `Bearer ${randomUUID()}${randomUUID()}`.replaceAll(
+          '-',
+          '',
+        ),
       },
       body: JSON.stringify({ state: 'a'.repeat(43) }),
     });

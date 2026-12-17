@@ -302,7 +302,8 @@ export class ChatService {
             // F6 §9: project-bound chats run the project-chat profile so the
             // project context provider is selected. The chat row is already
             // bound, so the capability gate resolves project standing from it.
-            profileId: wordProfileId(options) ??
+            profileId:
+              wordProfileId(options) ??
               (input.projectId ? 'project-chat' : 'chat'),
             prompt: input.text,
             effort: input.effort,
@@ -456,7 +457,8 @@ export class ChatService {
                 // F6 §9: project-bound chats run the project-chat profile so
                 // the project context provider is selected by contextBudgets
                 // alone.
-                profileId: wordProfileId(options) ??
+                profileId:
+                  wordProfileId(options) ??
                   (chat.projectId ? 'project-chat' : 'chat'),
                 prompt: input.text,
                 effort: input.effort,

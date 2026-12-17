@@ -35,9 +35,7 @@ test('the handoff limit exhausts and fails closed without emitting tickets', asy
     },
   });
   try {
-    const accountKey = createHash('sha256')
-      .update(randomUUID())
-      .digest('hex');
+    const accountKey = createHash('sha256').update(randomUUID()).digest('hex');
     for (let attempt = 0; attempt < 2; attempt += 1)
       await limiter.consume({
         action: 'word-addin-handoff',
@@ -74,8 +72,6 @@ test('LEXON_ADDIN_HOST rejects protocol-bearing or path-bearing values', () => {
     'addin.lexon.example/path',
     'addin.lexon.example space',
   ]) {
-    expect(() =>
-      readAuthConfig({ ...base, LEXON_ADDIN_HOST: bad }),
-    ).toThrow();
+    expect(() => readAuthConfig({ ...base, LEXON_ADDIN_HOST: bad })).toThrow();
   }
 });

@@ -102,7 +102,10 @@ export function insertionTargetFingerprint(
   substitutions: readonly EditorSubstitution[],
 ): string {
   return createHash('sha256')
-    .update(substitutions.map((substitution) => substitution.find).join('\n'), 'utf8')
+    .update(
+      substitutions.map((substitution) => substitution.find).join('\n'),
+      'utf8',
+    )
     .digest('hex');
 }
 
@@ -184,7 +187,9 @@ export class AddinInsertionService {
     const args = parseArgs(operation.args);
     // The approved target fingerprint is revalidated before any document or
     // worker access — a tampered or mismatched proposal fails cheapest-first.
-    if (insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint) {
+    if (
+      insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint
+    ) {
       await this.deny(caller, 'unapproved');
       unavailable();
     }

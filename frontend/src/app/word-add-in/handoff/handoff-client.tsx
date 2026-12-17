@@ -2,7 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseHandoffState } from '../../../modules/word-add-in/handoff-continuation';
 import { planHandoff } from '../../../modules/word-add-in/handoff-plan';
-import { createDialogMessenger, type DialogUi } from '../../../modules/word-add-in/dialog-messenger';
+import {
+  createDialogMessenger,
+  type DialogUi,
+} from '../../../modules/word-add-in/dialog-messenger';
 
 /**
  * F19 task 5 web handoff client (spec §4.2): runs inside the Office dialog —
@@ -83,9 +86,7 @@ export function HandoffClient({
           return;
         }
         throw new Error(
-          result === 'unsupported'
-            ? 'unsupported host'
-            : 'delivery refused',
+          result === 'unsupported' ? 'unsupported host' : 'delivery refused',
         );
       } catch {
         setPhase({

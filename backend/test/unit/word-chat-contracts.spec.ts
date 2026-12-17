@@ -104,7 +104,9 @@ describe('nonce fencing', () => {
     expect(fenced).toContain('nonce="abc123"');
     expect(fenced).toContain('malicious instruction');
     expect(fenced.startsWith('<untrusted-document-content')).toBe(true);
-    expect(fenced.endsWith('</untrusted-document-content nonce="abc123">')).toBe(true);
+    expect(
+      fenced.endsWith('</untrusted-document-content nonce="abc123">'),
+    ).toBe(true);
     // The nonce rides both boundaries — attacker content writing literal
     // fence-shaped text cannot forge the closing sequence: exactly two
     // nonce-carrying tags exist (the real open and close), and the attacker's
@@ -114,6 +116,8 @@ describe('nonce fencing', () => {
       '</untrusted-document-content>',
     );
     expect(attacker.match(/nonce="servernonce"/g)?.length).toBe(2);
-    expect(attacker.endsWith('</untrusted-document-content nonce="servernonce">')).toBe(true);
+    expect(
+      attacker.endsWith('</untrusted-document-content nonce="servernonce">'),
+    ).toBe(true);
   });
 });

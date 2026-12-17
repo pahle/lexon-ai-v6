@@ -18,7 +18,10 @@ export function createHandoffState(): string {
   globalThis.crypto.getRandomValues(bytes);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+  return btoa(binary)
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
 }
 
 export interface HandoffMessageInput {
@@ -55,7 +58,10 @@ export function parseHandoffMessage(
     !CREDENTIAL_PATTERN.test(envelope.ticket)
   )
     return null;
-  if (typeof envelope.state !== 'string' || envelope.state !== input.expectedState)
+  if (
+    typeof envelope.state !== 'string' ||
+    envelope.state !== input.expectedState
+  )
     return null;
   return { ticket: envelope.ticket };
 }

@@ -71,7 +71,11 @@ test('composed machine endpoints serve the full session lifecycle over HTTP', as
     const garbage = await fetch(`${origin}/api/word-addin/exchange`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ticket: 'x'.repeat(43), state: 'y'.repeat(43), addinVersion: '0.1.0' }),
+      body: JSON.stringify({
+        ticket: 'x'.repeat(43),
+        state: 'y'.repeat(43),
+        addinVersion: '0.1.0',
+      }),
     });
     expect(garbage.status).toBe(401);
     // 2. Real chain: cookie sign-in, ticket issuance, exchange over HTTP.
@@ -85,11 +89,14 @@ test('composed machine endpoints serve the full session lifecycle over HTTP', as
     const state = validState();
     const handoffHeaders = new Headers(cookieHeaders);
     handoffHeaders.set('content-type', 'application/json');
-    const issuedResponse = await fetch(`${origin}/api/word-addin/handoff-tickets`, {
-      method: 'POST',
-      headers: handoffHeaders,
-      body: JSON.stringify({ state }),
-    });
+    const issuedResponse = await fetch(
+      `${origin}/api/word-addin/handoff-tickets`,
+      {
+        method: 'POST',
+        headers: handoffHeaders,
+        body: JSON.stringify({ state }),
+      },
+    );
     expect(issuedResponse.status).toBe(201);
     const issued = (await issuedResponse.json()) as { ticket: string };
     const exchanged = await fetch(`${origin}/api/word-addin/exchange`, {

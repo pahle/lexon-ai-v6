@@ -192,9 +192,9 @@ export async function createIdentityRuntime(
                   : path.endsWith('/word-addin/refresh') &&
                       request.method === 'POST'
                     ? 'word-addin-refresh'
-                : path.endsWith('/security/reauthenticate')
-                ? 'signin'
-                : null;
+                    : path.endsWith('/security/reauthenticate')
+                      ? 'signin'
+                      : null;
           if (action) {
             const clientAddress = resolveClientAddress(
               request.socket.remoteAddress ?? '',

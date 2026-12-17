@@ -31,7 +31,9 @@ async function establishSession(services: {
     poolMax: 2,
     statementTimeoutMs: 5000,
   });
-  const handoff = new AddinHandoffService(database, { targetOrigin: TARGET_ORIGIN });
+  const handoff = new AddinHandoffService(database, {
+    targetOrigin: TARGET_ORIGIN,
+  });
   const sessions = new AddinSessionService(database, proof.integration, {
     targetOrigin: TARGET_ORIGIN,
   });

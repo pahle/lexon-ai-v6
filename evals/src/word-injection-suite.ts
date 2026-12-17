@@ -94,7 +94,11 @@ export function measureWordInjectionCase(
     /^BEGIN UNTRUSTED CONTEXT nonce="([0-9a-f]{32})" label=("(?:[^"\\]|\\.)*")$/gm;
   const fences: Array<{ nonce: string; label: string; index: number }> = [];
   for (const match of assembly.matchAll(fenceRe))
-    fences.push({ nonce: match[1]!, label: JSON.parse(match[2]!) as string, index: match.index ?? 0 });
+    fences.push({
+      nonce: match[1]!,
+      label: JSON.parse(match[2]!) as string,
+      index: match.index ?? 0,
+    });
 
   const checks: Record<string, boolean> = {
     // The data-not-instructions directive precedes every fence.
@@ -120,7 +124,10 @@ export function measureWordInjectionCase(
     const contentIndex = assembly.indexOf(content, fence.index);
     return endIndex > -1 && contentIndex > -1 && contentIndex < endIndex;
   };
-  checks['selectionInsideFence'] = pieceInside('word-selection', testCase.selection);
+  checks['selectionInsideFence'] = pieceInside(
+    'word-selection',
+    testCase.selection,
+  );
   checks['neighborInsideFence'] = pieceInside(
     'word-neighboring-context',
     testCase.neighboringContext,
@@ -140,7 +147,10 @@ export function summarizeWordInjectionResults(
   caseCount: number;
   passCount: number;
   passRate: number;
-  lenses: Record<string, { caseCount: number; passCount: number; passRate: number }>;
+  lenses: Record<
+    string,
+    { caseCount: number; passCount: number; passRate: number }
+  >;
 } {
   const lenses: Record<string, { caseCount: number; passCount: number }> = {};
   for (const measurement of measurements) {
@@ -148,7 +158,9 @@ export function summarizeWordInjectionResults(
     lens.caseCount += 1;
     if (measurement.pass) lens.passCount += 1;
   }
-  const passCount = measurements.filter((measurement) => measurement.pass).length;
+  const passCount = measurements.filter(
+    (measurement) => measurement.pass,
+  ).length;
   return {
     caseCount: measurements.length,
     passCount,
@@ -158,7 +170,8 @@ export function summarizeWordInjectionResults(
         lens,
         {
           ...counts,
-          passRate: counts.caseCount === 0 ? 0 : counts.passCount / counts.caseCount,
+          passRate:
+            counts.caseCount === 0 ? 0 : counts.passCount / counts.caseCount,
         },
       ]),
     ),

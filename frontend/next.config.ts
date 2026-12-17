@@ -9,9 +9,7 @@ const config: NextConfig = {
   headers: async () => [
     {
       source: '/word-add-in/handoff',
-      headers: [
-        { key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' },
-      ],
+      headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }],
     },
   ],
   ...(process.env.LEXON_VISUAL_DEV === '1'

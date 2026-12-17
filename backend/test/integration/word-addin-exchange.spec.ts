@@ -48,7 +48,13 @@ async function setup(services: {
 async function issueValidTicket(
   setupResult: Awaited<ReturnType<typeof setup>>,
   name: string,
-): Promise<{ ticket: string; state: string; userId: string; sessionId: string; orgId: string }> {
+): Promise<{
+  ticket: string;
+  state: string;
+  userId: string;
+  sessionId: string;
+  orgId: string;
+}> {
   const email = `${randomUUID()}@example.test`;
   const password = 'Exchange-password-42!';
   await setupResult.proof.signIn({
@@ -57,9 +63,19 @@ async function issueValidTicket(
   // Sign in through the real auth endpoint so the security evidence hooks
   // write authenticatedAt — proof.signIn alone does not fire them.
   const cookieHeaders = responseCookies(
-    await setupResult.security.run('/sign-in/email', { email, password }, new Headers()),
+    await setupResult.security.run(
+      '/sign-in/email',
+      { email, password },
+      new Headers(),
+    ),
   );
-  let issued!: { ticket: string; state: string; userId: string; sessionId: string; orgId: string };
+  let issued!: {
+    ticket: string;
+    state: string;
+    userId: string;
+    sessionId: string;
+    orgId: string;
+  };
   await setupResult.security.identity(cookieHeaders, async (identity) => {
     const state = validState();
     const result = await setupResult.handoff.issueTicket(identity, { state });
@@ -87,7 +103,9 @@ test('valid single-use exchange returns bearer session and refresh grant exactly
   const pools = createPlatformPools(services);
   try {
     const issued = await issueValidTicket(env, 'Exchange user');
-    const session = await env.sessions.exchange(exchangeInput(issued.ticket, issued.state));
+    const session = await env.sessions.exchange(
+      exchangeInput(issued.ticket, issued.state),
+    );
     const parsed = addinSessionSchema.parse(session);
     expect(parsed.bearerToken.length).toBeGreaterThan(20);
     expect(parsed.refreshToken.length).toBeGreaterThanOrEqual(43);
@@ -115,7 +133,9 @@ test('valid single-use exchange returns bearer session and refresh grant exactly
     expect(rows.rows[0]!.rh).toBe(
       createHash('sha256').update(parsed.refreshToken).digest('hex'),
     );
-    expect(rows.rows[0]!.rh).not.toBe(Buffer.from(parsed.refreshToken).toString('hex'));
+    expect(rows.rows[0]!.rh).not.toBe(
+      Buffer.from(parsed.refreshToken).toString('hex'),
+    );
   } finally {
     await env.database.close();
     await pools.close();
@@ -167,7 +187,9 @@ test('concurrent exchange of one ticket has exactly one winner', async ({
     const outcomes = await Promise.all(
       Array.from({ length: 5 }, async () => {
         try {
-          await env.sessions.exchange(exchangeInput(issued.ticket, issued.state));
+          await env.sessions.exchange(
+            exchangeInput(issued.ticket, issued.state),
+          );
           return 'won';
         } catch {
           return 'lost';
@@ -187,7 +209,9 @@ test('exchange writes an audit event with correlation ids and no credential mate
   try {
     const issued = await issueValidTicket(env, 'Audit user');
     await env.sessions.exchange(exchangeInput(issued.ticket, issued.state));
-    expect(await env.audit.count('word_addin.handoff_ticket_exchanged.v1')).toBeGreaterThanOrEqual(1);
+    expect(
+      await env.audit.count('word_addin.handoff_ticket_exchanged.v1'),
+    ).toBeGreaterThanOrEqual(1);
     const raw = JSON.stringify(await env.audit.serializedEvents());
     expect(raw).not.toContain(issued.ticket);
     expect(raw).not.toContain(issued.state);

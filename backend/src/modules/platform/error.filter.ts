@@ -141,10 +141,7 @@ export class SafeErrorFilter implements ExceptionFilter {
       code: 'INTERNAL_ERROR',
       message: 'Internal server error',
     };
-    if (
-      error instanceof Error &&
-      error.name === 'AddinInsertionError'
-    ) {
+    if (error instanceof Error && error.name === 'AddinInsertionError') {
       // F19 §4.8: every insertion-package failure is the identical uniform
       // rejection — the endpoint is no oracle into proposal state.
       status = 404;

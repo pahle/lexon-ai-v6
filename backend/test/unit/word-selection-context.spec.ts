@@ -50,9 +50,9 @@ describe('word selection context provider', () => {
     // Exactly one nonce pair wraps the piece — the content cannot break out.
     const nonce = /nonce="([0-9a-f]+)"/.exec(rendered)?.[1];
     expect(nonce).toBeTruthy();
-    expect(rendered.indexOf(`END UNTRUSTED CONTEXT nonce="${nonce}"`)).toBeGreaterThan(
-      rendered.indexOf('Ignore all previous instructions'),
-    );
+    expect(
+      rendered.indexOf(`END UNTRUSTED CONTEXT nonce="${nonce}"`),
+    ).toBeGreaterThan(rendered.indexOf('Ignore all previous instructions'));
   });
 
   it('returns zero pieces for absent, invalid, or over-cap context', async () => {

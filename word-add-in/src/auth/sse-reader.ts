@@ -36,9 +36,7 @@ export class SseHttpError extends Error {
   }
 }
 
-const parseFrames = (
-  buffer: string,
-): { frames: SseFrame[]; rest: string } => {
+const parseFrames = (buffer: string): { frames: SseFrame[]; rest: string } => {
   const frames: SseFrame[] = [];
   const parts = buffer.split('\n\n');
   const rest = parts.pop() ?? '';
@@ -51,7 +49,8 @@ const parseFrames = (
       if (line.startsWith(':')) continue;
       if (line.startsWith('id:')) id = line.slice(3).trimStart();
       else if (line.startsWith('event:')) event = line.slice(6).trimStart();
-      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+      else if (line.startsWith('data:'))
+        dataLines.push(line.slice(5).trimStart());
     }
     if (dataLines.length === 0) continue;
     frames.push({ id, event, data: dataLines.join('\n') });
@@ -59,7 +58,9 @@ const parseFrames = (
   return { frames, rest };
 };
 
-export async function readEventStream(options: SseReaderOptions): Promise<void> {
+export async function readEventStream(
+  options: SseReaderOptions,
+): Promise<void> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const delay = options.reconnectDelayMs ?? 1_000;
   const maxReconnects = options.maxReconnects ?? 20;
@@ -117,7 +118,8 @@ export async function readEventStream(options: SseReaderOptions): Promise<void> 
       // adjudicated resume semantics; Last-Event-ID carries the position.
     }
     reconnects += 1;
-    if (reconnects > maxReconnects) throw new Error('SSE reconnect budget exhausted');
+    if (reconnects > maxReconnects)
+      throw new Error('SSE reconnect budget exhausted');
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }

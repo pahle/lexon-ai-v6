@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { TenantDatabase, requireSession } from '../../infrastructure/db/index.js';
+import {
+  TenantDatabase,
+  requireSession,
+} from '../../infrastructure/db/index.js';
 import { AuditService } from '../audit/index.js';
 import {
   IdentityError,
@@ -12,10 +15,12 @@ import {
 const issueInput = z
   .strictObject({ state: z.string().min(43).max(86) })
   // org/user override attempts are validation failures, never honored input.
-  .refine((value) => !('organizationId' in value || 'orgId' in value || 'userId' in value));
+  .refine(
+    (value) =>
+      !('organizationId' in value || 'orgId' in value || 'userId' in value),
+  );
 
-const sha256 = (value: string) =>
-  createHash('sha256').update(value).digest();
+const sha256 = (value: string) => createHash('sha256').update(value).digest();
 
 export interface AddinHandoffConfig {
   /** Server-configured exact add-in origin returned as non-secret bootstrap

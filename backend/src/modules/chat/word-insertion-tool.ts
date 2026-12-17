@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto';
 import { wordInsertionInputSchema } from '@lexon/contracts';
 import { insertionTargetFingerprint } from '../word-addin/index.js';
-import { requireSession, type TenantSession } from '../../infrastructure/db/index.js';
+import {
+  requireSession,
+  type TenantSession,
+} from '../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,
   OrganizationKeyProvider,
   StoragePort,
 } from '../../infrastructure/storage/index.js';
-import type {
-  TransactionalWriteToolDefinition,
-} from './run-contracts.js';
+import type { TransactionalWriteToolDefinition } from './run-contracts.js';
 
 /**
  * F19 task 9 word_insertion client tool (spec §4.7): an approval-required
@@ -141,10 +142,7 @@ export const wordInsertionTool: TransactionalWriteToolDefinition = {
     // indistinguishable from absence (no oracle, no database error leak).
     if (!/^[0-9a-fA-F-]{36}$/.test(parsed.data.documentId))
       return { ok: false, refusal: 'document_unavailable' };
-    const document = await lockDocument(
-      context.tenant,
-      parsed.data.documentId,
-    );
+    const document = await lockDocument(context.tenant, parsed.data.documentId);
     // Uniform refusal for missing, inaccessible, or read-only access — the
     // proposal surface is no oracle into document existence. Access levels
     // mirror edit_document: owner and editor may write.

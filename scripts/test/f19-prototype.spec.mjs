@@ -43,24 +43,42 @@ test('r32 captures cover all states x 320/360/480 px x light/dark', () => {
 });
 
 test('r32 uses only Lexon design tokens, never ad hoc colors', () => {
-  const style = source.slice(source.indexOf('<style>'), source.indexOf('</style>'));
-  const hexColors = [...style.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+  const style = source.slice(
+    source.indexOf('<style>'),
+    source.indexOf('</style>'),
+  );
+  const hexColors = [...style.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map(
+    (m) => m[0],
+  );
   // Token definitions live in the :root blocks; everything else must be var().
   const tokenBlocksEnd = style.lastIndexOf('color-scheme:dark}');
   const componentCss = style.slice(tokenBlocksEnd);
   const adHoc = [...componentCss.matchAll(/#[0-9a-fA-F]{3,8}\b/g)];
-  assert.deepEqual(adHoc, [], `ad hoc hex colors in component CSS: ${adHoc.map((m) => m[0]).join(',')}`);
+  assert.deepEqual(
+    adHoc,
+    [],
+    `ad hoc hex colors in component CSS: ${adHoc.map((m) => m[0]).join(',')}`,
+  );
   assert.ok(hexColors.length > 0, 'expected token hex definitions');
 });
 
 test('r32 measured accessibility evidence passes WCAG 2.2 AA', () => {
-  const evidence = JSON.parse(readFileSync(`${dir}/accessibility-r32.json`, 'utf8'));
+  const evidence = JSON.parse(
+    readFileSync(`${dir}/accessibility-r32.json`, 'utf8'),
+  );
   assert.equal(evidence.revision, 'r32');
   assert.equal(evidence.contrast.pass, true, 'contrast failures present');
-  assert.ok(evidence.contrast.minimumRatio >= 4.5, `minimum ratio ${evidence.contrast.minimumRatio}`);
+  assert.ok(
+    evidence.contrast.minimumRatio >= 4.5,
+    `minimum ratio ${evidence.contrast.minimumRatio}`,
+  );
   assert.equal(evidence.keyboardFocus.pass, true, 'focus failures present');
   assert.equal(evidence.targetSize.pass, true, 'target size failures present');
-  assert.equal(evidence.ariaNaming.pass, true, 'unnamed interactive elements present');
+  assert.equal(
+    evidence.ariaNaming.pass,
+    true,
+    'unnamed interactive elements present',
+  );
   assert.equal(evidence.reducedMotionCaptured, true);
 });
 

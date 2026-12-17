@@ -138,7 +138,11 @@ test('valid rotation succeeds exactly once, advances the family, and never store
       userId: scenario.users.owner,
       refreshHash: hash(firstSecret),
     });
-    const rotated = await rotate(pools.app, hash(firstSecret), hash(secondSecret));
+    const rotated = await rotate(
+      pools.app,
+      hash(firstSecret),
+      hash(secondSecret),
+    );
     expect(rotated).toHaveLength(1);
     expect(rotated[0]!.family_id).toBe(seeded.familyId);
     expect(String(rotated[0]!.user_id)).toBe(scenario.users.owner);
@@ -155,7 +159,11 @@ test('valid rotation succeeds exactly once, advances the family, and never store
     expect(rows.rows[1]!.rotated).toBe(false);
     expect(rows.rows[1]!.refresh_hash).toEqual(hash(secondSecret));
     // Replay of the original now triggers family revocation.
-    const replay = await rotate(pools.app, hash(firstSecret), hash(randomBytes(32)));
+    const replay = await rotate(
+      pools.app,
+      hash(firstSecret),
+      hash(randomBytes(32)),
+    );
     expect(replay).toHaveLength(0);
     const victim = await pools.migrator.query(
       `SELECT count(*)::int AS live FROM app.word_addin_refresh_grants
@@ -168,7 +176,9 @@ test('valid rotation succeeds exactly once, advances the family, and never store
   }
 });
 
-test('concurrent rotation of one grant has exactly one winner', async ({ services }) => {
+test('concurrent rotation of one grant has exactly one winner', async ({
+  services,
+}) => {
   const pools = createPlatformPools(services);
   try {
     const scenario = await createProjectScenario(pools);
@@ -206,8 +216,12 @@ test('expired, revoked, unknown, and malformed hashes all fail uniformly empty',
       familyHours: 12,
       createdAgoHours: 13,
     });
-    expect(await rotate(pools.app, hash(expiredSecret), hash(randomBytes(32)))).toHaveLength(0);
-    expect(await rotate(pools.app, hash(randomBytes(32)), hash(randomBytes(32)))).toHaveLength(0);
+    expect(
+      await rotate(pools.app, hash(expiredSecret), hash(randomBytes(32))),
+    ).toHaveLength(0);
+    expect(
+      await rotate(pools.app, hash(randomBytes(32)), hash(randomBytes(32))),
+    ).toHaveLength(0);
     const malformed = await pools.app.query(
       'SELECT * FROM ops.lexon_addin_rotate_refresh_grant($1,$2)',
       [hex(randomBytes(16)), hex(randomBytes(32))],

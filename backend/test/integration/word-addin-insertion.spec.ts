@@ -141,10 +141,22 @@ test('unapproved, stale, foreign, and absent references fail uniformly', async (
     makeEditorFixtureDocx(),
   );
   try {
-    operations.set('pending', approvedOperation({ id: 'pending', decision: null }));
-    operations.set('rejected', approvedOperation({ id: 'rejected', decision: 'reject' }));
-    operations.set('foreign', approvedOperation({ id: 'foreign', orgId: 'org-2' }));
-    operations.set('wrongrun', approvedOperation({ id: 'wrongrun', runId: 'run-2' }));
+    operations.set(
+      'pending',
+      approvedOperation({ id: 'pending', decision: null }),
+    );
+    operations.set(
+      'rejected',
+      approvedOperation({ id: 'rejected', decision: 'reject' }),
+    );
+    operations.set(
+      'foreign',
+      approvedOperation({ id: 'foreign', orgId: 'org-2' }),
+    );
+    operations.set(
+      'wrongrun',
+      approvedOperation({ id: 'wrongrun', runId: 'run-2' }),
+    );
     operations.set('stale', approvedOperation({ id: 'stale' }));
     operations.set(
       'fingerprint',

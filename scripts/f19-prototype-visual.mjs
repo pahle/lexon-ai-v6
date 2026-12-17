@@ -12,7 +12,10 @@ const prototype = resolve(
   root,
   'docs/design/f19-word-addin-prototype/source/prototype.html',
 );
-const captureDir = resolve(root, 'docs/design/f19-word-addin-prototype/captures/r32');
+const captureDir = resolve(
+  root,
+  'docs/design/f19-word-addin-prototype/captures/r32',
+);
 const accessibilityPath = resolve(
   root,
   'docs/design/f19-word-addin-prototype/accessibility-r32.json',
@@ -238,7 +241,9 @@ async function ariaNaming(page) {
     const scope = document.querySelector('.pane.on');
     if (!scope) return { unnamed: [], total: 0 };
     const interactive = [
-      ...scope.querySelectorAll('button,a,input,textarea,select,[role="button"],[role="menuitem"],[role="menuitemradio"]'),
+      ...scope.querySelectorAll(
+        'button,a,input,textarea,select,[role="button"],[role="menuitem"],[role="menuitemradio"]',
+      ),
     ];
     const visible = interactive.filter((el) => {
       const rect = el.getBoundingClientRect();
@@ -280,7 +285,12 @@ async function measureAccessibility(browser) {
   // Keyboard traversal on interactive states in both themes.
   for (const theme of ['light', 'dark']) {
     const variant = { width: 360, height: 700, theme };
-    for (const state of ['signed-out', 'chat-selection', 'approval-card', 'org-switcher']) {
+    for (const state of [
+      'signed-out',
+      'chat-selection',
+      'approval-card',
+      'org-switcher',
+    ]) {
       const { context, page } = await openState(browser, state, variant);
       try {
         focus.push({ state, theme, ...(await measureFocus(page)) });
@@ -290,18 +300,30 @@ async function measureAccessibility(browser) {
     }
   }
   const flat = contrast.flatMap((entry) =>
-    entry.rows.map((row) => ({ ...row, state: entry.state, theme: entry.theme })),
+    entry.rows.map((row) => ({
+      ...row,
+      state: entry.state,
+      theme: entry.theme,
+    })),
   );
   const lowContrast = flat.filter((row) => row.ratio < 4.5);
   const targetFailures = targets
     .filter((entry) => !entry.pass)
-    .map((entry) => ({ state: entry.state, theme: entry.theme, failures: entry.failures }));
+    .map((entry) => ({
+      state: entry.state,
+      theme: entry.theme,
+      failures: entry.failures,
+    }));
   const focusFailures = focus
     .filter((entry) => !entry.pass)
     .map((entry) => ({ state: entry.state, theme: entry.theme }));
   const namingFailures = naming
     .filter((entry) => entry.unnamed.length > 0)
-    .map((entry) => ({ state: entry.state, theme: entry.theme, unnamed: entry.unnamed }));
+    .map((entry) => ({
+      state: entry.state,
+      theme: entry.theme,
+      unnamed: entry.unnamed,
+    }));
   return {
     revision: 'r32',
     states: F19_STATES,
@@ -310,13 +332,27 @@ async function measureAccessibility(browser) {
     wcag: '2.2 AA',
     contrast: {
       sampled: flat.length,
-      minimumRatio: flat.length ? Math.min(...flat.map((row) => row.ratio)) : null,
+      minimumRatio: flat.length
+        ? Math.min(...flat.map((row) => row.ratio))
+        : null,
       belowAA: lowContrast,
       pass: lowContrast.length === 0,
     },
-    keyboardFocus: { entries: focus.length, failures: focusFailures, pass: focusFailures.length === 0 },
-    targetSize: { entries: targets.length, failures: targetFailures, pass: targetFailures.length === 0 },
-    ariaNaming: { entries: naming.length, failures: namingFailures, pass: namingFailures.length === 0 },
+    keyboardFocus: {
+      entries: focus.length,
+      failures: focusFailures,
+      pass: focusFailures.length === 0,
+    },
+    targetSize: {
+      entries: targets.length,
+      failures: targetFailures,
+      pass: targetFailures.length === 0,
+    },
+    ariaNaming: {
+      entries: naming.length,
+      failures: namingFailures,
+      pass: namingFailures.length === 0,
+    },
     details: { contrast, focus, targets, naming },
   };
 }

@@ -38,13 +38,13 @@ export interface HandoffFlowDependencies {
 }
 
 export interface HandoffError extends Error {
-  readonly code: 'ADDIN_HOST_UNSUPPORTED' | 'ADDIN_HANDOFF_CANCELLED' | 'ADDIN_HANDOFF_FAILED';
+  readonly code:
+    | 'ADDIN_HOST_UNSUPPORTED'
+    | 'ADDIN_HANDOFF_CANCELLED'
+    | 'ADDIN_HANDOFF_FAILED';
 }
 
-function flowError(
-  code: HandoffError['code'],
-  message: string,
-): HandoffError {
+function flowError(code: HandoffError['code'], message: string): HandoffError {
   return Object.assign(new Error(message), { code });
 }
 

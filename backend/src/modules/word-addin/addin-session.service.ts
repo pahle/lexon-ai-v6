@@ -1,8 +1,16 @@
-import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
+import {
+  randomBytes,
+  randomUUID,
+  createHash,
+  timingSafeEqual,
+} from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthIntegration } from '../../infrastructure/db/index.js';
-import { TenantDatabase, requireSession } from '../../infrastructure/db/index.js';
+import {
+  TenantDatabase,
+  requireSession,
+} from '../../infrastructure/db/index.js';
 import { AuditService } from '../audit/index.js';
 import { IdentityError } from '../identity-access/index.js';
 
@@ -187,7 +195,11 @@ export class AddinSessionService {
       orgId: row.org_id,
     });
     if (!issued) {
-      await this.revokeFamily(row.org_id, row.user_id, parsed.data.refreshToken);
+      await this.revokeFamily(
+        row.org_id,
+        row.user_id,
+        parsed.data.refreshToken,
+      );
       this.uniform();
     }
     await this.database.withTenant(
@@ -228,7 +240,11 @@ export class AddinSessionService {
   ): Promise<{ revoked: true }> {
     const parsed = refreshInput.safeParse(input);
     if (parsed.success)
-      await this.revokeFamily(binding.orgId, binding.userId, parsed.data.refreshToken);
+      await this.revokeFamily(
+        binding.orgId,
+        binding.userId,
+        parsed.data.refreshToken,
+      );
     // The bearer itself dies too — without this the machine credential
     // would stay live for the remainder of its 15-minute TTL after an
     // explicit sign-out. Revocation is idempotent: a second sign-out of an
@@ -351,8 +367,7 @@ export class AddinSessionService {
         ) {
           return null;
         }
-        if (selection.target.require2fa && !source.mfaVerifiedAt)
-          return null;
+        if (selection.target.require2fa && !source.mfaVerifiedAt) return null;
         const now = new Date();
         const expiresAt = new Date(now.getTime() + BEARER_SECONDS * 1000);
         const bearer = await tx.call('lexonIssueAddinBearer', {

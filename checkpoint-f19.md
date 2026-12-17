@@ -230,10 +230,10 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
       securityHarness.run('/sign-in/email',...) + responseCookies (pattern
       from bearer-sessions.spec.ts) else authenticatedAt is null.
     - AuditService.append (tenant tx) NOT appendAuthAudit for app-db audits.
-    NEXT: refresh() method + spec, signOut, controller wiring
-    (exchange/refresh are PUBLIC machine endpoints — check PublicRoute
-    decorator usage, no TenantGuard), org-switch, client token store.
-    Then Tasks 5,7-10. STOP (b) still pending.
+      NEXT: refresh() method + spec, signOut, controller wiring
+      (exchange/refresh are PUBLIC machine endpoints — check PublicRoute
+      decorator usage, no TenantGuard), org-switch, client token store.
+      Then Tasks 5,7-10. STOP (b) still pending.
 
 22. **Task 6 rotation/sign-out service layer + 0201 revocation rekeying** —
     commit pending test verification. KEY DESIGN CHANGE: migration 0201
@@ -245,13 +245,13 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     replacement secret dies unpersisted), signOut() (idempotent uniform
     success). REMAINING Task 6 pieces for next window:
     a) Controller wiring: exchange/refresh are PUBLIC machine endpoints (no
-       TenantGuard identity — check how PublicRoute + rate limiting apply to
-       unauthenticated machine endpoints; sign-out is bearer-authenticated
-       @AccountRoute). Rate-limit actions needed for exchange/refresh.
+    TenantGuard identity — check how PublicRoute + rate limiting apply to
+    unauthenticated machine endpoints; sign-out is bearer-authenticated
+    @AccountRoute). Rate-limit actions needed for exchange/refresh.
     b) Organization switch (fresh dialog handoff per target org; revoke prior
-       family only after successful switch).
+    family only after successful switch).
     c) Client token store in word-add-in (bearer memory-only, refresh in
-       per-instance sessionStorage, NEVER shared localStorage).
+    per-instance sessionStorage, NEVER shared localStorage).
     d) HTTP composition proofs for the new endpoints.
     VERIFICATION HARNESS patterns proven: establishSession() helper in
     word-addin-refresh.spec.ts is the reusable full-chain fixture
@@ -297,7 +297,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: commit; then Task 5 dialog/web handoff UX shell (frontend work in
     frontend/ app — the dialog page that mints tickets), then Tasks 7-10.
 
-24. **Org-switch design defect FOUND+FIXED by TDD, plus token store +
+25. **Org-switch design defect FOUND+FIXED by TDD, plus token store +
     HTTP proofs** — commit pending. CRITICAL CORRECTION: refresh verification
     originally tied to the cookie session's CURRENT active org — but the
     cookie legitimately switches org mid-flow, killing the prior family at
@@ -317,7 +317,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: Task 5 dialog/web handoff UX shell (frontend/ dialog page minting
     tickets + postMessage handoff), then Tasks 7-10. STOP (b) still pending.
 
-25. **Task 5 add-in + web sides largely COMPLETE** — commit pending:
+26. **Task 5 add-in + web sides largely COMPLETE** — commit pending:
     word-add-in: handoff-message.ts envelope validation (5/5 — strict shape
     keys exactly state,ticket,type,version; NOTE: browser crypto.getRandomValues
     not node:crypto — boundary!), handoff-flow.ts state machine (7/7 —
@@ -338,7 +338,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     STOP c evidence). NEXT: Task 7 versioned API + CORS (backend, high
     value), Task 8 OOXML endpoint, Task 9 word_chat, Task 10 F17/F18.
 
-26. **Task 7 core COMPLETE** — commit pending: addin-origin-gate.ts middleware
+27. **Task 7 core COMPLETE** — commit pending: addin-origin-gate.ts middleware
     (4/4 integration tests): explicit INVENTORY regex list (word-addin
     exchange/refresh/sign-out, runs events/cancel/operations decision, chats
     GET list/detail — handoff-tickets cookie-only NOT in it), exact-origin
@@ -355,7 +355,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     NEXT: Task 8 OOXML fragment endpoint (EigenPal server-side generation),
     Task 9 word_chat, Task 10 F17/F18. STOP (b) still pending.
 
-27. **Task 8 core COMPLETE** — buildFragment worker operation (3/3 tests +
+28. **Task 8 core COMPLETE** — buildFragment worker operation (3/3 tests +
     4/4 f14 regression green): typed EditorFragmentResult contract
     (ooxml/bytes/sha256/revisionCount), port method, worker extraction ported
     from proven spike — anchor revision ids select exactly one paragraph
@@ -372,7 +372,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     then STOP (c) evidence. Budget-conscious: prioritize runnable backend
     spine + honest checkpoint over breadth.
 
-28. **Task 9 insertion-package core COMPLETE** — addin-insertion.service.ts
+29. **Task 9 insertion-package core COMPLETE** — addin-insertion.service.ts
     (3/3 tests): uniform AddinInsertionError('addin_insertion_unavailable')
     for absent/foreign-org/wrong-run/pending/rejected/stale/nonexistent — no
     oracle; worker NEVER invoked before approval+snapshot revalidation
@@ -390,7 +390,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     service, eval envelope. Task 10 F17/F18 lifecycle largely covered by
     Task 6 revocation proofs — verify remaining items. Then STOP (c).
 
-29. **Task 9 foundations COMPLETE** — commit pending: shared word_chat
+30. **Task 9 foundations COMPLETE** — commit pending: shared word_chat
     contracts (6/6 unit) — wordChatRequestSchema strict (message<=8000,
     selection/neighboring each <=32000 chars, fingerprint<=128, reasoning
     enum high|max ONLY — 'deep'/'extended' rejected, insertionIntent
@@ -414,7 +414,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     STOP (b) STILL PENDING — no production taskpane UI. STOP (c) NOT READY:
     Tasks 9/10 incomplete — do NOT post until plan requirements verified.
 
-30. **Task 10 purge primitive in flight** — migration
+31. **Task 10 purge primitive in flight** — migration
     0202_word_addin_security_purge.sql: two security-definer functions
     ops.lexon_addin_purge_expired_handoff_tickets/refresh_grants (fixed
     search_path, REVOKE ALL from PUBLIC/auth/migrator, EXECUTE only
@@ -431,30 +431,29 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     STILL PENDING — production taskpane UI forbidden. Migration range:
     0202 now used; recheck origin/main before any further migration.
 
-31. **Task 10 purge primitive COMPLETE** — migration 0202 applied + 4/4
+32. **Task 10 purge primitive COMPLETE** — migration 0202 applied + 4/4
     tests green: definers security-definer/execute-only (pg has NO PUBLIC
     role — use behavioral proofs not has_function_privilege('PUBLIC')),
     expired+consumed tickets purged exactly / live preserved, expired+
-    revoked grants purged exactly / live preserved, runtime DELETE still
-    42501. GOTCHA: new migrations need drizzle/meta/_journal.json entry
+    revoked grants purged exactly / live preserved, runtime DELETE still 42501. GOTCHA: new migrations need drizzle/meta/_journal.json entry
     (idx/when/tag/breakpoints shape) or they silently never apply — no
     snapshot files needed. Migrations 0200-0202 all registered.
 
-32. **Session verification sweep GREEN** — 28/28 tests across all 8
+33. **Session verification sweep GREEN** — 28/28 tests across all 8
     word-addin integration suites (handoff/exchange/refresh/fragment/
     insertion/cors/purge/org-switch); backend tsc + eslint clean. Branch
     pushed through 8104f129. NEXT SESSION PRIORITIES (in order): (a) check
     STOP (b) adjudication on PR #363 — if approved, taskpane UI work
     unblocks; (b) Task 9 remainder: run-engine HTTP wiring (bearer surface
-    + SSE reuse), word context provider server-side nonce fencing, word
-    insertion tool canonical operations with snapshotHash, document port
-    adapter to real document service, authorization matrix, eval envelope
-    inactivity proof, insertion controller; (c) Task 10 remainder: quota
-    admission, usage rows, audit scan, retention/deletion/Legal Hold
-    convergence, sweep scheduling; (d) evals; (e) STOP (c) evidence
-    package — do NOT post until all plan requirements verified green.
+    - SSE reuse), word context provider server-side nonce fencing, word
+      insertion tool canonical operations with snapshotHash, document port
+      adapter to real document service, authorization matrix, eval envelope
+      inactivity proof, insertion controller; (c) Task 10 remainder: quota
+      admission, usage rows, audit scan, retention/deletion/Legal Hold
+      convergence, sweep scheduling; (d) evals; (e) STOP (c) evidence
+      package — do NOT post until all plan requirements verified green.
 
-33. **Insertion endpoint surface wired (partial)** — commit pending:
+34. **Insertion endpoint surface wired (partial)** — commit pending:
     addinInsertionPackageRequest/Response contracts in shared, insertion-
     package POST added to CORS inventory, AddinInsertionController written
     (bearer-only via AccountRoute+channel check, malformed body -> uniform
@@ -467,7 +466,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     bytes service + module composition + HTTP test. That adapter work is
     the next concrete step, then Task 9 run wiring.
 
-34. **Insertion freshness semantics CORRECTED (real defect)** — F5
+35. **Insertion freshness semantics CORRECTED (real defect)** — F5
     snapshotHash is the canonical ARGS hash binding the DECISION, not
     document freshness. Corrected: args now carry documentId +
     documentSha256 + targetFingerprint + substitutions; freshness =
@@ -496,7 +495,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     run wiring, container/ethical-wall access resolution note in
     documents adapter.
 
-35. **word_chat vertical core COMPLETE** — commits through propagation
+36. **word_chat vertical core COMPLETE** — commits through propagation
     wiring: wordInsertionTool (3/3 integration: validation enriches args
     with documentSha256+targetFingerprint+displayName, uniform
     document_unavailable refusals incl. malformed-uuid pre-query failure,
@@ -527,7 +526,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     remainder. Run-start profile selection: controller passes profileId
     'word_chat' explicitly (chat.service line 289 pattern).
 
-36. **word_chat run-start surface COMPLETE** — commits through 9ef7eac7:
+37. **word_chat run-start surface COMPLETE** — commits through 9ef7eac7:
     wordChatRunRequest/Response contracts (client-stable userMessageId+
     requestId idempotency, chatId absent=create/present=continue),
     chat.service create/send extended with INTERNAL WordSurfaceOptions
@@ -554,7 +553,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     retention/deletion convergence, sweep scheduling wiring); (f) add-in
     API client (typed contracts, credentials omit); (g) evals.
 
-37. **Execution fencing proof + client transport + purge scheduling DONE** —
+38. **Execution fencing proof + client transport + purge scheduling DONE** —
     through latest head: (a) word-chat-fencing.spec proves a word_chat run
     driven through the REAL step executor delivers selection+neighbor
     centrally nonce-fenced (BEGIN/END share one nonce, pieces inside,
@@ -576,7 +575,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     16384-token proof; quota/usage proof for word_chat; audit taxonomy
     scan; retention/deletion convergence; evals.
 
-38. **SECURITY DEFECT FIXED: sign-out now kills the bearer immediately.**
+39. **SECURITY DEFECT FIXED: sign-out now kills the bearer immediately.**
     The lifecycle HTTP proof exposed that sign-out revoked only the refresh
     family — the bearer stayed live up to its 15-min TTL. Fixed through the
     existing lexonRevokeOwnSession primitive (userId+sessionId keyed,
@@ -588,7 +587,7 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     wall matrix; eval envelope proof; quota/usage proof; audit scan;
     retention convergence; evals.
 
-39. **SSE bearer streaming PROVEN + insertion audit taxonomy COMPLETE** —
+40. **SSE bearer streaming PROVEN + insertion audit taxonomy COMPLETE** —
     through latest head: word-addin-sse.spec drives the honest chain
     (cookie chat+message -> handoff ticket -> exchange -> bearer-only SSE):
     snapshot frames arrive, Last-Event-ID replay negotiates, foreign 404,
@@ -613,23 +612,22 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     events? — decide if pre-auth 426s need audit); retention/deletion
     convergence; evals.
 
-
 ## 2026-12-17 late session — STOP (c) evidence assembly (head 7a7aa859)
 
 40. **Prompt-injection eval suite COMPLETE** (commit d12b6b66):
     evals/word-addin/word-injection-cases.json (schemaVersion 1, 5 cases)
     covering instruction-override, exfiltration, fence-closure forgery,
     nonce collision, and tool-abuse lenses. evals/src/word-injection-suite.ts
-    + evals/test/word-injection-suite.spec.ts score EXACT structural
-    invariants through the REAL central fencing machinery
-    (renderContextsForEvaluation — added to the sanctioned evaluation barrel):
-    attacker content strictly inside collision-checked nonce pairs, never
-    duplicated outside fences, zero-nonce forgery impossible, data-not-
-    instructions directive leads. Nonce-collision regeneration proven
-    deterministic. Artifacts carry case ids + booleans only — no payload
-    content. IMPORTANT: real fence format is BEGIN...nonce="X" label="Y" on
-    ONE line (label is JSON-encoded on the begin line), END repeats nonce.
-    Each piece gets its OWN nonce (not one shared pair).
+    - evals/test/word-injection-suite.spec.ts score EXACT structural
+      invariants through the REAL central fencing machinery
+      (renderContextsForEvaluation — added to the sanctioned evaluation barrel):
+      attacker content strictly inside collision-checked nonce pairs, never
+      duplicated outside fences, zero-nonce forgery impossible, data-not-
+      instructions directive leads. Nonce-collision regeneration proven
+      deterministic. Artifacts carry case ids + booleans only — no payload
+      content. IMPORTANT: real fence format is BEGIN...nonce="X" label="Y" on
+      ONE line (label is JSON-encoded on the begin line), END repeats nonce.
+      Each piece gets its OWN nonce (not one shared pair).
 
 41. **Deleting-org proof** (commit 5242f54e): org entering deletion state
     kills refresh uniformly (AUTH_REQUIRED, no oracle). Org states are

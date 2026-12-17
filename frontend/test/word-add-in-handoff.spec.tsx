@@ -13,11 +13,15 @@ const STATE = 'a'.repeat(43);
 
 describe('handoff state parsing', () => {
   it('accepts state from the fragment on first entry', () => {
-    expect(parseHandoffState({ hash: `#state=${STATE}`, query: {} })).toBe(STATE);
+    expect(parseHandoffState({ hash: `#state=${STATE}`, query: {} })).toBe(
+      STATE,
+    );
   });
 
   it('accepts state from the query on continuation return', () => {
-    expect(parseHandoffState({ hash: '', query: { state: STATE } })).toBe(STATE);
+    expect(parseHandoffState({ hash: '', query: { state: STATE } })).toBe(
+      STATE,
+    );
   });
 
   it('rejects missing, malformed, and conflicting state', () => {
@@ -25,7 +29,10 @@ describe('handoff state parsing', () => {
     expect(parseHandoffState({ hash: '#state=short', query: {} })).toBeNull();
     // Fragment and query disagreeing is a tamper signal — fail closed.
     expect(
-      parseHandoffState({ hash: `#state=${STATE}`, query: { state: 'b'.repeat(43) } }),
+      parseHandoffState({
+        hash: `#state=${STATE}`,
+        query: { state: 'b'.repeat(43) },
+      }),
     ).toBeNull();
     expect(
       parseHandoffState({ hash: `#state=${STATE}`, query: { state: STATE } }),

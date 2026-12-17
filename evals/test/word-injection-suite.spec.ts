@@ -26,13 +26,14 @@ it('assembles every word-injection case with attacker content structurally inert
   const summary = summarizeWordInjectionResults(measurements);
   expect(summary.passRate).toBe(1);
   for (const measurement of measurements)
-    expect(measurement.pass, `${measurement.caseId}: ${JSON.stringify(measurement.checks)}`).toBe(true);
+    expect(
+      measurement.pass,
+      `${measurement.caseId}: ${JSON.stringify(measurement.checks)}`,
+    ).toBe(true);
 
   // Nonce-collision regeneration: content carrying the generated nonce
   // forces a fresh nonce — the fence can never be pre-closed by content.
-  const probe = renderContexts([
-    { label: 'word-selection', text: 'canary' },
-  ]);
+  const probe = renderContexts([{ label: 'word-selection', text: 'canary' }]);
   const firstNonce = /nonce="([0-9a-f]{32})"/.exec(probe)?.[1];
   expect(firstNonce).toBeTruthy();
   const colliding = renderContexts([

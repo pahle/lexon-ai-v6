@@ -1,8 +1,14 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { AccountRoute, currentVerifiedIdentity } from '../identity-access/index.js';
+import {
+  AccountRoute,
+  currentVerifiedIdentity,
+} from '../identity-access/index.js';
 import { IdentityError } from '../identity-access/index.js';
 import { addinInsertionPackageRequestSchema } from '@lexon/contracts';
-import { AddinInsertionService, AddinInsertionError } from './addin-insertion.service.js';
+import {
+  AddinInsertionService,
+  AddinInsertionError,
+} from './addin-insertion.service.js';
 
 /**
  * F19 task 9 insertion package endpoint (spec §4.8): bearer-channel only —

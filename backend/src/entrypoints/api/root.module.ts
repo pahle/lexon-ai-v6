@@ -261,10 +261,9 @@ export class ApiRootModule {
                         async (tx) => {
                           const row = await requireSession(tx).client.query<{
                             name: string | null;
-                          }>(
-                            'SELECT name FROM auth."user" WHERE id=$1',
-                            [caller.userId],
-                          );
+                          }>('SELECT name FROM auth."user" WHERE id=$1', [
+                            caller.userId,
+                          ]);
                           return row.rows[0]?.name ?? null;
                         },
                       );

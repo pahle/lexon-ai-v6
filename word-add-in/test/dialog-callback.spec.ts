@@ -30,14 +30,23 @@ describe('dialog callback redirect resolution', () => {
   });
 
   it('fails closed on missing, malformed, or query-carried state', () => {
-    expect(resolveHandoffRedirect({ hash: '', webOrigin: WEB_ORIGIN })).toBeNull();
-    expect(resolveHandoffRedirect({ hash: '#', webOrigin: WEB_ORIGIN })).toBeNull();
-    expect(resolveHandoffRedirect({ hash: '#state=short', webOrigin: WEB_ORIGIN })).toBeNull();
+    expect(
+      resolveHandoffRedirect({ hash: '', webOrigin: WEB_ORIGIN }),
+    ).toBeNull();
+    expect(
+      resolveHandoffRedirect({ hash: '#', webOrigin: WEB_ORIGIN }),
+    ).toBeNull();
+    expect(
+      resolveHandoffRedirect({ hash: '#state=short', webOrigin: WEB_ORIGIN }),
+    ).toBeNull();
     expect(
       resolveHandoffRedirect({ hash: '#other=x', webOrigin: WEB_ORIGIN }),
     ).toBeNull();
     expect(
-      resolveHandoffRedirect({ hash: `#state=${'a'.repeat(43)}`, webOrigin: 'not a url' }),
+      resolveHandoffRedirect({
+        hash: `#state=${'a'.repeat(43)}`,
+        webOrigin: 'not a url',
+      }),
     ).toBeNull();
   });
 

@@ -35,7 +35,10 @@ const INVENTORY: readonly InventoryEntry[] = [
   { method: 'POST', pattern: /^\/api\/word-addin\/chat\/?$/ },
   { method: 'GET', pattern: /^\/api\/runs\/[^/]+\/events\/?$/ },
   { method: 'POST', pattern: /^\/api\/runs\/[^/]+\/cancel\/?$/ },
-  { method: 'POST', pattern: /^\/api\/runs\/[^/]+\/operations\/[^/]+\/decision\/?$/ },
+  {
+    method: 'POST',
+    pattern: /^\/api\/runs\/[^/]+\/operations\/[^/]+\/decision\/?$/,
+  },
   { method: 'GET', pattern: /^\/api\/chats\/?$/ },
   { method: 'GET', pattern: /^\/api\/chats\/[^/]+\/?$/ },
 ];
@@ -67,7 +70,10 @@ function inventoryMatch(path: string, method: string): InventoryEntry | null {
   return null;
 }
 
-function writeUpgradeRequired(response: Response, minimumVersion: string): void {
+function writeUpgradeRequired(
+  response: Response,
+  minimumVersion: string,
+): void {
   response
     .status(426)
     .setHeader('content-type', 'application/json')
@@ -136,7 +142,10 @@ export function createAddinOriginGate(config: AddinOriginGateConfig) {
     // without server internals.
     if (compareVersions(version, config.currentVersion) < 0) {
       response.setHeader('x-lexon-addin-deprecated', 'true');
-      response.setHeader('x-lexon-addin-current-version', config.currentVersion);
+      response.setHeader(
+        'x-lexon-addin-current-version',
+        config.currentVersion,
+      );
     }
     next();
   };

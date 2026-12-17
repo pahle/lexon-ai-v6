@@ -56,8 +56,11 @@ function preflight(
     method: 'OPTIONS',
     headers: {
       origin: ADDIN_ORIGIN,
-      'access-control-request-method': headers['access-control-request-method'] ?? 'POST',
-      'access-control-request-headers': headers['access-control-request-headers'] ?? 'authorization,content-type,x-lexon-addin-version',
+      'access-control-request-method':
+        headers['access-control-request-method'] ?? 'POST',
+      'access-control-request-headers':
+        headers['access-control-request-headers'] ??
+        'authorization,content-type,x-lexon-addin-version',
       ...headers,
     },
   });
@@ -73,7 +76,9 @@ test('preflight accepts the exact add-in origin on inventory routes only', async
     // NOT in the inventory and must be rejected even for the exact origin.
     const accepted = await preflight(origin, '/api/word-addin/exchange', {});
     expect(accepted.status).toBe(204);
-    expect(accepted.headers.get('access-control-allow-origin')).toBe(ADDIN_ORIGIN);
+    expect(accepted.headers.get('access-control-allow-origin')).toBe(
+      ADDIN_ORIGIN,
+    );
     expect(accepted.headers.get('access-control-allow-credentials')).toBeNull();
     const allowedHeaders = (
       accepted.headers.get('access-control-allow-headers') ?? ''
@@ -128,7 +133,9 @@ test('preflight rejects web origin, null origin, and subdomain tricks', async ({
   }
 });
 
-test('version header enforcement on machine endpoints', async ({ services }) => {
+test('version header enforcement on machine endpoints', async ({
+  services,
+}) => {
   void services;
   const { server, origin } = await boot();
   try {
@@ -156,7 +163,9 @@ test('version header enforcement on machine endpoints', async ({ services }) => 
     // harness proves the gate did not block it).
     const current = await call('0.1.0');
     expect(current.status).toBe(200);
-    expect(current.headers.get('access-control-allow-origin')).toBe(ADDIN_ORIGIN);
+    expect(current.headers.get('access-control-allow-origin')).toBe(
+      ADDIN_ORIGIN,
+    );
   } finally {
     server.close();
   }

@@ -28,7 +28,9 @@ describe('handoff planning', () => {
       kind: 'error',
       reason: 'state',
     });
-    expect(planHandoff({ bootstrapStatus: 'unavailable', state: STATE })).toEqual({
+    expect(
+      planHandoff({ bootstrapStatus: 'unavailable', state: STATE }),
+    ).toEqual({
       kind: 'error',
       reason: 'unavailable',
     });

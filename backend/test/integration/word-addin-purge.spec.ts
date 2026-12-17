@@ -178,12 +178,10 @@ test('runtime role still cannot delete rows directly', async ({ services }) => {
       'word_addin_handoff_tickets',
       'word_addin_refresh_grants',
     ]) {
-      const failure = await pools.app
-        .query(`DELETE FROM app.${table}`)
-        .then(
-          () => 'unexpected-success',
-          (error: unknown) => (error as { code?: string }).code,
-        );
+      const failure = await pools.app.query(`DELETE FROM app.${table}`).then(
+        () => 'unexpected-success',
+        (error: unknown) => (error as { code?: string }).code,
+      );
       expect(failure, table).toBe('42501');
     }
   } finally {
@@ -205,12 +203,10 @@ test('the scheduled purge sweep service clears expired artifacts through the def
       expired: true,
     });
     const liveTicket = await seedTicket(pools.migrator, { orgId, userId });
-    const { AddinPurgeSweep } = await import(
-      '../../src/modules/word-addin/addin-purge-sweep.js'
-    );
-    const { TenantDatabase } = await import(
-      '../../src/infrastructure/db/index.js'
-    );
+    const { AddinPurgeSweep } =
+      await import('../../src/modules/word-addin/addin-purge-sweep.js');
+    const { TenantDatabase } =
+      await import('../../src/infrastructure/db/index.js');
     if (!services.appUrl) throw new Error('appUrl required');
     const database = new TenantDatabase({
       appUrl: services.appUrl,
@@ -260,9 +256,9 @@ test('organization deletion converges word-addin artifacts to zero orphans', asy
       'SELECT ops.organization_deletion_cleanup($1) AS ready',
       [orgId],
     );
-    expect((cleaned as { rows: Array<{ ready: boolean }> }).rows[0]?.ready).toBe(
-      true,
-    );
+    expect(
+      (cleaned as { rows: Array<{ ready: boolean }> }).rows[0]?.ready,
+    ).toBe(true);
     for (const table of [
       'word_addin_handoff_tickets',
       'word_addin_refresh_grants',

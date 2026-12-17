@@ -59,7 +59,12 @@ test('word-add-in uses the single workspace TypeScript 6 without overriding it',
 });
 
 test('word-add-in depends only on contracts plus runtime UI libraries', () => {
-  const allowedDeps = new Set(['@lexon/contracts', 'react', 'react-dom', 'zod']);
+  const allowedDeps = new Set([
+    '@lexon/contracts',
+    'react',
+    'react-dom',
+    'zod',
+  ]);
   for (const name of Object.keys(pkg.dependencies)) {
     assert.ok(allowedDeps.has(name), `unexpected runtime dependency ${name}`);
   }

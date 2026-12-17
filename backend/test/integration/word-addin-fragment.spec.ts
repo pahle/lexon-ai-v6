@@ -85,7 +85,8 @@ test('buildFragment fails closed with exact typed errors', async () => {
     // carry the anchor revisions.
     const parts = unzipSync(revised.bytes);
     const xml = strFromU8(parts['word/document.xml']!);
-    const paragraph = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)!
+    const paragraph = xml
+      .match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)!
       .find((candidate) => candidate.includes('<w:ins'))!;
     const duplicated = xml.replace(paragraph, paragraph + paragraph);
     const tampered = zipSync({

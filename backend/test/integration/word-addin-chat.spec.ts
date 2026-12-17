@@ -67,7 +67,12 @@ test('word chat endpoint enforces bearer-only access and maps runs exactly', asy
         runId,
       };
     },
-    send: async (_actor: unknown, _chat: unknown, input: unknown, options: unknown) => {
+    send: async (
+      _actor: unknown,
+      _chat: unknown,
+      input: unknown,
+      options: unknown,
+    ) => {
       calls.push({ method: 'send', input, options });
       return {
         chatId,
@@ -149,7 +154,10 @@ test('word chat endpoint enforces bearer-only access and maps runs exactly', asy
     // 1. Cookie and anonymous channels fail uniformly.
     const cookieHeadersIn = new Headers(cookieHeaders);
     cookieHeadersIn.set('content-type', 'application/json');
-    for (const headers of [cookieHeadersIn, new Headers({ 'content-type': 'application/json' })]) {
+    for (const headers of [
+      cookieHeadersIn,
+      new Headers({ 'content-type': 'application/json' }),
+    ]) {
       const response = await fetch(`${origin}/api/word-addin/chat`, {
         method: 'POST',
         headers,
@@ -197,7 +205,9 @@ test('word chat endpoint enforces bearer-only access and maps runs exactly', asy
       documentFingerprint: 'fp',
     });
     // Client schema never carries the context — internal channel only.
-    expect(JSON.stringify(createCall.input)).not.toContain('neighboringContext');
+    expect(JSON.stringify(createCall.input)).not.toContain(
+      'neighboringContext',
+    );
     expect((createCall.input as { effort: string }).effort).toBe('high');
 
     // 4. Send path with chatId + reasoning mapping.

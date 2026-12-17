@@ -17,7 +17,8 @@ import {
 // external rejection. The database validator rejects any content-carrying
 // variant, so the taxonomy cannot silently regress.
 
-const HASH = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+const HASH = (text: string) =>
+  createHash('sha256').update(text, 'utf8').digest('hex');
 
 test('insertion retrieval and denial write content-free audit rows end-to-end', async ({
   services,
@@ -62,7 +63,10 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
           });
         });
       },
-      async denied(c: typeof caller, event: { reason: AddinInsertionDenialReason }) {
+      async denied(
+        c: typeof caller,
+        event: { reason: AddinInsertionDenialReason },
+      ) {
         await database.withTenant(c, async (tx) => {
           await new AuditService().append(tx, {
             version: 1,
@@ -80,7 +84,9 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
     const substitutionCanary = 'SUBSTITUTION-CANARY never in audit';
     const documentCanary = 'DOCUMENT-CANARY never in audit';
     const documentBytes = new TextEncoder().encode(documentCanary);
-    const documentSha256 = createHash('sha256').update(documentBytes).digest('hex');
+    const documentSha256 = createHash('sha256')
+      .update(documentBytes)
+      .digest('hex');
     const substitutions = [
       { find: substitutionCanary, replace: 'replacement', reason: 'fix' },
     ];
@@ -115,12 +121,17 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
           snapshotHash: 'x',
         }),
       },
-      documents: { load: async () => ({ bytes: documentBytes, snapshotHash: 'x' }) },
+      documents: {
+        load: async () => ({ bytes: documentBytes, snapshotHash: 'x' }),
+      },
       authorFor: () => 'Lexon AI (on behalf of Test)',
       audit,
     });
 
-    const fragment = await service.retrievePackage(caller, { runId, operationId });
+    const fragment = await service.retrievePackage(caller, {
+      runId,
+      operationId,
+    });
     expect(fragment.bytes).toBe(512);
 
     // Retrieval row: exact content-free shape.
@@ -129,7 +140,9 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
        WHERE type='word_addin.insertion_package_retrieved.v1' AND org_id=$1`,
       [scenario.orgId],
     );
-    const rows = (retrievedRows as { rows: Array<{ metadata: Record<string, unknown> }> }).rows;
+    const rows = (
+      retrievedRows as { rows: Array<{ metadata: Record<string, unknown> }> }
+    ).rows;
     expect(rows).toHaveLength(1);
     expect(rows[0]!.metadata).toEqual({
       operationId,
@@ -157,38 +170,39 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
        WHERE type='word_addin.insertion_package_denied.v1' AND org_id=$1`,
       [scenario.orgId],
     );
-    const denials = (denialRows as { rows: Array<{ metadata: { reason: string } }> }).rows;
+    const denials = (
+      denialRows as { rows: Array<{ metadata: { reason: string } }> }
+    ).rows;
     expect(denials).toHaveLength(1);
     expect(denials[0]!.metadata.reason).toBe('unapproved');
 
     // Validator negative proof: a content-carrying variant can never land —
     // the database itself rejects metadata outside the exact allowlist.
     const violation = await pools.migrator
-      .query(
-        `SELECT auth.lexon_validate_audit($1::jsonb)`,
-        [
-          JSON.stringify({
-            version: 1,
-            eventId: randomUUID(),
-            type: 'word_addin.insertion_package_retrieved.v1',
-            occurredAt: new Date().toISOString(),
-            outcome: 'success',
-            actorUserId: caller.userId,
-            subjectUserId: caller.userId,
-            sessionId: caller.sessionId,
-            orgId: scenario.orgId,
-            metadata: {
-              operationId,
-              runId,
-              fragmentBytes: 512,
-              documentText: substitutionCanary,
-            },
-          }),
-        ],
-      )
+      .query(`SELECT auth.lexon_validate_audit($1::jsonb)`, [
+        JSON.stringify({
+          version: 1,
+          eventId: randomUUID(),
+          type: 'word_addin.insertion_package_retrieved.v1',
+          occurredAt: new Date().toISOString(),
+          outcome: 'success',
+          actorUserId: caller.userId,
+          subjectUserId: caller.userId,
+          sessionId: caller.sessionId,
+          orgId: scenario.orgId,
+          metadata: {
+            operationId,
+            runId,
+            fragmentBytes: 512,
+            documentText: substitutionCanary,
+          },
+        }),
+      ])
       .then(() => 'accepted')
       .catch((error: unknown) =>
-        error instanceof Error && 'code' in error ? String(error.code) : 'error',
+        error instanceof Error && 'code' in error
+          ? String(error.code)
+          : 'error',
       );
     expect(violation).toBe('23514');
   } finally {

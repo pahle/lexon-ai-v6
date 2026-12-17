@@ -32,7 +32,9 @@ for (const [label, pages] of [
       expect(pages.length).toBeGreaterThan(0);
       for (const page of pages) {
         // External script tags are required; inline script bodies are forbidden.
-        const inlineScripts = page.content.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi);
+        const inlineScripts = page.content.match(
+          /<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi,
+        );
         expect(inlineScripts, `${page.file} carries inline script`).toBeNull();
       }
     });

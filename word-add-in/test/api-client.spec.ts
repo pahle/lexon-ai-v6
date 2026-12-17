@@ -32,15 +32,26 @@ describe('add-in API client transport', () => {
       bearerExpiresAt: new Date(Date.now() + 900_000).toISOString(),
       refreshToken: 'refresh-one',
     });
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(200, { version: 1, chatId: 'c', runId: 'r', userMessageId: 'm', requestId: 'q' }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(200, {
+          version: 1,
+          chatId: 'c',
+          runId: 'r',
+          userMessageId: 'm',
+          requestId: 'q',
+        }),
+      );
     const client = createApiClient({
       baseUrl: 'https://api.lexon.test',
       store,
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
-    await client.request('POST', '/api/word-addin/chat', { version: 1, prompt: 'x' });
+    await client.request('POST', '/api/word-addin/chat', {
+      version: 1,
+      prompt: 'x',
+    });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.lexon.test/api/word-addin/chat');
     expect(init.credentials).toBe('omit');
@@ -76,14 +87,21 @@ describe('add-in API client transport', () => {
     const result = await client.request('POST', '/api/word-addin/anything', {});
     expect(result.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [refreshUrl, refreshInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [refreshUrl, refreshInit] = fetchMock.mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     expect(refreshUrl).toBe('https://api.lexon.test/api/word-addin/refresh');
     expect(JSON.parse(String(refreshInit.body))).toEqual({
       version: 1,
       refreshToken: 'refresh-old',
     });
-    expect((fetchMock.mock.calls[0]![1] as RequestInit).credentials).toBe('omit');
-    const retryHeaders = new Headers((fetchMock.mock.calls[1]![1] as RequestInit).headers);
+    expect((fetchMock.mock.calls[0]![1] as RequestInit).credentials).toBe(
+      'omit',
+    );
+    const retryHeaders = new Headers(
+      (fetchMock.mock.calls[1]![1] as RequestInit).headers,
+    );
     expect(retryHeaders.get('authorization')).toBe('Bearer bearer-new');
     expect(store.refresh()).toBe('refresh-new');
     expect(store.bearer()).toBe('bearer-new');
@@ -96,13 +114,21 @@ describe('add-in API client transport', () => {
       bearerExpiresAt: new Date(Date.now() - 1000).toISOString(),
       refreshToken: 'refresh-old',
     });
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(401, { error: { code: 'AUTH_REQUIRED' } }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(401, { error: { code: 'AUTH_REQUIRED' } }),
+      );
     const client = createApiClient({
       baseUrl: 'https://api.lexon.test',
       store,
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
-    const outcome = await client.request('POST', '/api/word-addin/anything', {});
+    const outcome = await client.request(
+      'POST',
+      '/api/word-addin/anything',
+      {},
+    );
     expect(outcome.status).toBe(401);
     expect(store.bearer()).toBeNull();
     expect(store.refresh()).toBeNull();
@@ -117,9 +143,13 @@ describe('add-in API client transport', () => {
       bearerExpiresAt: new Date(Date.now() + 900_000).toISOString(),
       refreshToken: 'refresh-live',
     });
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(426, { error: { code: 'addin_upgrade_required', minimumVersion: '2.0.0' } }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(426, {
+          error: { code: 'addin_upgrade_required', minimumVersion: '2.0.0' },
+        }),
+      );
     const client = createApiClient({
       baseUrl: 'https://api.lexon.test',
       store,

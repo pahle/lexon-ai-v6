@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandoffFlow } from '../src/auth/handoff-flow.js';
-import { HANDOFF_ENVELOPE_TYPE, HANDOFF_ENVELOPE_VERSION } from '../src/auth/handoff-message.js';
+import {
+  HANDOFF_ENVELOPE_TYPE,
+  HANDOFF_ENVELOPE_VERSION,
+} from '../src/auth/handoff-message.js';
 
 // F19 task 5 task-pane handoff flow proofs: memory-only state, exact-origin
 // single-message consumption, dialog lifecycle, unsupported-host behavior.
@@ -9,15 +12,22 @@ const WEB_ORIGIN = 'https://app.lexon.example';
 const ADDIN_ORIGIN = 'https://addin.lexon.example';
 
 function harness(options: { dialogOriginSupported?: boolean } = {}) {
-  const messages: ((args: { message?: string; origin?: string }) => void)[] = [];
+  const messages: ((args: { message?: string; origin?: string }) => void)[] =
+    [];
   const closed = vi.fn();
   const openedUrls: string[] = [];
   const dialog = {
-    open: vi.fn((url: string, handler: (args: { message?: string; origin?: string }) => void, closeHandler: () => void) => {
-      openedUrls.push(url);
-      messages.push(handler);
-      harnessApi.closeHandler = closeHandler;
-    }),
+    open: vi.fn(
+      (
+        url: string,
+        handler: (args: { message?: string; origin?: string }) => void,
+        closeHandler: () => void,
+      ) => {
+        openedUrls.push(url);
+        messages.push(handler);
+        harnessApi.closeHandler = closeHandler;
+      },
+    ),
     close: closed,
     dialogOriginSupported: options.dialogOriginSupported ?? true,
   };
@@ -31,7 +41,14 @@ function harness(options: { dialogOriginSupported?: boolean } = {}) {
     addinOrigin: ADDIN_ORIGIN,
     exchange: async (input: { ticket: string; state: string }) => {
       exchanged.push(input);
-      return { bearerToken: 'bearer', bearerExpiresAt: 'x', refreshToken: 'r', userId: 'u', organizationId: 'o', targetOrigin: ADDIN_ORIGIN };
+      return {
+        bearerToken: 'bearer',
+        bearerExpiresAt: 'x',
+        refreshToken: 'r',
+        userId: 'u',
+        organizationId: 'o',
+        targetOrigin: ADDIN_ORIGIN,
+      };
     },
   });
   return { flow, dialog, openedUrls, messages, exchanged, closed, harnessApi };
@@ -66,7 +83,10 @@ describe('handoff flow state machine', () => {
     const { flow, messages, exchanged, closed } = harness();
     const sessionPromise = flow.begin();
     const state = flow.pendingState()!;
-    messages[0]!({ message: envelopeFor('t'.repeat(43), state), origin: WEB_ORIGIN });
+    messages[0]!({
+      message: envelopeFor('t'.repeat(43), state),
+      origin: WEB_ORIGIN,
+    });
     const session = await sessionPromise;
     expect(exchanged).toHaveLength(1);
     expect(exchanged[0]!.ticket).toBe('t'.repeat(43));
@@ -78,10 +98,16 @@ describe('handoff flow state machine', () => {
     const { flow, messages, exchanged } = harness();
     const sessionPromise = flow.begin();
     const state = flow.pendingState()!;
-    messages[0]!({ message: envelopeFor('x'.repeat(43), state), origin: 'https://evil.example' });
+    messages[0]!({
+      message: envelopeFor('x'.repeat(43), state),
+      origin: 'https://evil.example',
+    });
     expect(exchanged).toHaveLength(0);
     // The real message still completes the flow.
-    messages[0]!({ message: envelopeFor('t'.repeat(43), state), origin: WEB_ORIGIN });
+    messages[0]!({
+      message: envelopeFor('t'.repeat(43), state),
+      origin: WEB_ORIGIN,
+    });
     await sessionPromise;
     expect(exchanged).toHaveLength(1);
   });
@@ -90,16 +116,26 @@ describe('handoff flow state machine', () => {
     const { flow, messages, exchanged } = harness();
     const sessionPromise = flow.begin();
     const state = flow.pendingState()!;
-    messages[0]!({ message: envelopeFor('t'.repeat(43), state), origin: WEB_ORIGIN });
+    messages[0]!({
+      message: envelopeFor('t'.repeat(43), state),
+      origin: WEB_ORIGIN,
+    });
     await sessionPromise;
-    messages[0]!({ message: envelopeFor('u'.repeat(43), state), origin: WEB_ORIGIN });
+    messages[0]!({
+      message: envelopeFor('u'.repeat(43), state),
+      origin: WEB_ORIGIN,
+    });
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(exchanged).toHaveLength(1);
   });
 
   it('fails without exchanging when Dialog Origin is unsupported', async () => {
-    const { flow, openedUrls, exchanged } = harness({ dialogOriginSupported: false });
-    await expect(flow.begin()).rejects.toMatchObject({ code: 'ADDIN_HOST_UNSUPPORTED' });
+    const { flow, openedUrls, exchanged } = harness({
+      dialogOriginSupported: false,
+    });
+    await expect(flow.begin()).rejects.toMatchObject({
+      code: 'ADDIN_HOST_UNSUPPORTED',
+    });
     expect(openedUrls).toHaveLength(0);
     expect(exchanged).toHaveLength(0);
   });
@@ -108,7 +144,9 @@ describe('handoff flow state machine', () => {
     const { flow, harnessApi, exchanged } = harness();
     const promise = flow.begin();
     harnessApi.closeHandler!();
-    await expect(promise).rejects.toMatchObject({ code: 'ADDIN_HANDOFF_CANCELLED' });
+    await expect(promise).rejects.toMatchObject({
+      code: 'ADDIN_HANDOFF_CANCELLED',
+    });
     expect(exchanged).toHaveLength(0);
   });
 

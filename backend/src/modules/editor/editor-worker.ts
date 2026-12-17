@@ -519,11 +519,13 @@ function validateFragmentWellFormed(ooxml: string): void {
   }
 }
 
-function buildFragment(job: WorkerJobBase & {
-  readonly operation: 'buildFragment';
-  readonly revisionAnchor: EditorRevisionAnchor;
-  readonly maximumBytes?: number;
-}) {
+function buildFragment(
+  job: WorkerJobBase & {
+    readonly operation: 'buildFragment';
+    readonly revisionAnchor: EditorRevisionAnchor;
+    readonly maximumBytes?: number;
+  },
+) {
   const maximumBytes = job.maximumBytes ?? FRAGMENT_DEFAULT_MAXIMUM_BYTES;
   const documentXml = strFromU8(
     unzipSync(job.bytes)['word/document.xml'] ?? new Uint8Array(),

@@ -41,7 +41,8 @@ async function setup(services: {
   return { proof, audit, database, service, security };
 }
 
-const validState = () => Buffer.from(randomUUID()).toString('base64url').padEnd(43, 'a').slice(0, 43);
+const validState = () =>
+  Buffer.from(randomUUID()).toString('base64url').padEnd(43, 'a').slice(0, 43);
 
 test('active cookie user in active organization receives a ticket and expiry, never a bearer token', async ({
   services,

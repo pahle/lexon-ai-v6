@@ -131,7 +131,10 @@ test('insertion-package enforces bearer-only access and uniform failures over HT
       {
         method: 'POST',
         headers: cookieHeadersIn,
-        body: JSON.stringify({ runId: randomUUID(), operationId: randomUUID() }),
+        body: JSON.stringify({
+          runId: randomUUID(),
+          operationId: randomUUID(),
+        }),
       },
     );
     expect(cookieAttempt.status).toBe(401);
@@ -142,7 +145,10 @@ test('insertion-package enforces bearer-only access and uniform failures over HT
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: randomUUID(), operationId: randomUUID() }),
+        body: JSON.stringify({
+          runId: randomUUID(),
+          operationId: randomUUID(),
+        }),
       },
     );
     expect(anonymous.status).toBe(401);

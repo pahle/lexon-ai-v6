@@ -24,13 +24,16 @@ const streamResponse = (chunks: string[], status = 200) => {
 
 describe('fetch-based SSE reader', () => {
   test('sends bearer auth and the version header, and parses frames across chunk boundaries', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      streamResponse([
-        'id: 1\nevent: progress\ndata: {"a":1}\n\nid:',
-        ' 2\nevent: progress\ndata: {"b":2}\n\n',
-      ]),
-    );
-    const frames: Array<{ id: string | null; event: string; data: string }> = [];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        streamResponse([
+          'id: 1\nevent: progress\ndata: {"a":1}\n\nid:',
+          ' 2\nevent: progress\ndata: {"b":2}\n\n',
+        ]),
+      );
+    const frames: Array<{ id: string | null; event: string; data: string }> =
+      [];
     await readEventStream({
       url: 'https://api.lexon.test/api/runs/r1/events',
       bearerToken: 'bearer-x',
@@ -56,14 +59,19 @@ describe('fetch-based SSE reader', () => {
       start(controller) {
         // A real drop delivers committed bytes first — controller.error
         // synchronously would discard the queue per the WHATWG spec.
-        controller.enqueue(encoder.encode('id: 7\nevent: progress\ndata: {}\n\n'));
+        controller.enqueue(
+          encoder.encode('id: 7\nevent: progress\ndata: {}\n\n'),
+        );
         setTimeout(() => controller.error(new Error('dropped')), 5);
       },
     });
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(first, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+        new Response(first, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
       )
       .mockResolvedValueOnce(
         streamResponse(['id: 8\nevent: finish\ndata: {}\n\n']),
@@ -78,13 +86,19 @@ describe('fetch-based SSE reader', () => {
       reconnectDelayMs: 1,
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const secondHeaders = new Headers((fetchMock.mock.calls[1]![1] as RequestInit).headers);
+    const secondHeaders = new Headers(
+      (fetchMock.mock.calls[1]![1] as RequestInit).headers,
+    );
     expect(secondHeaders.get('last-event-id')).toBe('7');
     expect(events).toEqual(['progress', 'finish']);
   });
 
   test('does not reconnect on terminal frames, 4xx failures, or aborts', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(streamResponse(['id: 1\nevent: finish\ndata: {}\n\n']));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        streamResponse(['id: 1\nevent: finish\ndata: {}\n\n']),
+      );
     const events: string[] = [];
     await readEventStream({
       url: 'https://api.lexon.test/api/runs/r1/events',

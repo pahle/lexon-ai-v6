@@ -149,9 +149,8 @@ test('word_chat run delivers selection context centrally fenced to the model ass
     )) as { runId: string };
     // Profile selection proof: the run must carry word_chat, never chat.
     const run = await fixture.database.withTenant(tenant, async (tx) => {
-      const { requireSession } = await import(
-        '../../src/infrastructure/db/index.js'
-      );
+      const { requireSession } =
+        await import('../../src/infrastructure/db/index.js');
       const row = await requireSession(tx).client.query<{
         profile_id: string;
         resolved_config: { wordContext?: unknown };
@@ -217,9 +216,8 @@ test('word_chat run delivers selection context centrally fenced to the model ass
     // linkage, the word_chat profile identifier, reservations against the
     // adjudicated 16,384-token output envelope, and reported utilization.
     const ledger = await fixture.database.withTenant(tenant, async (tx) => {
-      const { requireSession } = await import(
-        '../../src/infrastructure/db/index.js'
-      );
+      const { requireSession } =
+        await import('../../src/infrastructure/db/index.js');
       const rows = await requireSession(tx).client.query(
         `SELECT profile_id,outcome,model_id,reserved_output_tokens::text,
                 reported_input_tokens::text,reported_output_tokens::text,

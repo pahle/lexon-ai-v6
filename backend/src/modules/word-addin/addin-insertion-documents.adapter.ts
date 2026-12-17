@@ -1,4 +1,7 @@
-import { requireSession, type TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  requireSession,
+  type TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,
   OrganizationKeyProvider,

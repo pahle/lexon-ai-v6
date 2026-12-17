@@ -34,13 +34,10 @@ test('a bearer-only connection streams the authorized run event stream with repl
   services,
 }) => {
   const app = await createTestApi(
-    loadRuntimeConfig(
-      'api',
-      {
-        ...createAuthEnvironment(services, '/tmp/lexon-addin-sse-health.json'),
-        LEXON_ADDIN_HOST: 'addin.lexon.example',
-      },
-    ),
+    loadRuntimeConfig('api', {
+      ...createAuthEnvironment(services, '/tmp/lexon-addin-sse-health.json'),
+      LEXON_ADDIN_HOST: 'addin.lexon.example',
+    }),
   );
   try {
     await app.listen(0, '127.0.0.1');
@@ -107,9 +104,7 @@ test('a bearer-only connection streams the authorized run event stream with repl
       signal: AbortSignal.timeout(4_000),
     });
     expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toContain(
-      'text/event-stream',
-    );
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
     const openingFrames = await readUntil(response, 'snapshot-end');
     expect(openingFrames).toContain('"type":"snapshot-start"');
     expect(openingFrames).toContain(`"runId":"${runId}"`);
