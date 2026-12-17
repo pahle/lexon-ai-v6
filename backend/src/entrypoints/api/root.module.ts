@@ -92,6 +92,10 @@ import { AddinHandoffController } from '../../modules/word-addin/addin-handoff.c
 import { AddinHandoffService } from '../../modules/word-addin/addin-handoff.service.js';
 import { AddinSessionController } from '../../modules/word-addin/addin-session.controller.js';
 import { AddinSessionService } from '../../modules/word-addin/addin-session.service.js';
+import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.service.js';
+import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
+import { createInsertionOperationsAdapter } from '../../modules/word-addin/addin-insertion-operations.adapter.js';
+import { createInsertionDocumentsAdapter } from '../../modules/word-addin/addin-insertion-documents.adapter.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
@@ -182,6 +186,52 @@ export class ApiRootModule {
                 useFactory: (database: TenantDatabase, integration: never) =>
                   new AddinSessionService(database, integration, {
                     targetOrigin: config.auth.addinTargetOrigin,
+                  }),
+              },
+              {
+                provide: AddinInsertionService,
+                inject: [TenantDatabase, StoragePort, EDITOR_PORT],
+                useFactory: (
+                  database: TenantDatabase,
+                  storage: StoragePort,
+                  editor: EigenpalEditorPort,
+                ) =>
+                  new AddinInsertionService({
+                    editor,
+                    operations: createInsertionOperationsAdapter({ database }),
+                    documents: createInsertionDocumentsAdapter({
+                      database,
+                      encrypted: new EncryptedObjectStorage(storage),
+                      keys: createOrganizationKeyProvider({
+                        activeKekKid: config.documentObjectKeys.kekKid,
+                        resolveKek: () => config.documentObjectKeys.kek,
+                      }),
+                    }),
+                    // Attribution identifies the acting user by display
+                    // name — the exact adjudicated provenance semantics —
+                    // resolved per caller inside the tenant scope.
+                    authorFor: async (caller: {
+                      orgId: string;
+                      userId: string;
+                    }) => {
+                      const name = await database.withTenant(
+                        { orgId: caller.orgId, userId: caller.userId },
+                        async (tx) => {
+                          const { requireSession: requireTenantSession } =
+                            await import(
+                              '../../infrastructure/db/tenant-session.js'
+                            );
+                          const row = await requireTenantSession(
+                            tx,
+                          ).client.query<{ name: string | null }>(
+                            'SELECT name FROM auth."user" WHERE id=$1',
+                            [caller.userId],
+                          );
+                          return row.rows[0]?.name ?? null;
+                        },
+                      );
+                      return `Lexon AI (on behalf of ${name ?? 'Lexon user'})`;
+                    },
                   }),
               },
               ...workflowsApiProviders(),
@@ -441,6 +491,7 @@ export class ApiRootModule {
               OrgProjectsController,
               AddinHandoffController,
               AddinSessionController,
+              AddinInsertionController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

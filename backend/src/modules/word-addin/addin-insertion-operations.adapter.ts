@@ -10,13 +10,11 @@ import type { AddinInsertionOperationPort } from './addin-insertion.service.js';
  */
 export function createInsertionOperationsAdapter(dependencies: {
   readonly database: TenantDatabase;
-  readonly orgId: string;
-  readonly userId: string;
 }): AddinInsertionOperationPort {
   return {
-    async load(operationId) {
+    async load(caller, operationId) {
       return dependencies.database.withTenant(
-        { orgId: dependencies.orgId, userId: dependencies.userId },
+        { orgId: caller.orgId, userId: caller.userId },
         async (tx) => {
           const result = await requireSession(tx).client.query<{
             id: string;

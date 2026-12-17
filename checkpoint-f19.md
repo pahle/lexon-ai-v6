@@ -467,3 +467,32 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     bytes service + module composition + HTTP test. That adapter work is
     the next concrete step, then Task 9 run wiring.
 
+34. **Insertion freshness semantics CORRECTED (real defect)** — F5
+    snapshotHash is the canonical ARGS hash binding the DECISION, not
+    document freshness. Corrected: args now carry documentId +
+    documentSha256 + targetFingerprint + substitutions; freshness =
+    sha256(currentBytes) === args.documentSha256 (v1 fail-closed: ANY
+    document mutation is stale); fingerprint consistency-checked
+    cheapest-first; editor errors collapse into uniform rejection.
+    insertionTargetFingerprint = sha256(find strings joined by newline).
+    4/4 service tests green incl. fresh-document fingerprint mismatch.
+    Ports restructured: load(caller, id) per-call context (Nest providers
+    are singletons — per-caller construction was a design flaw).
+    authorFor(caller) resolves 'Lexon AI (on behalf of {display name})'
+    per-call. Adapters written: operations (withTenant + requireSession
+    .client.query — TenantSession is a BRAND, query through requireSession
+    (tx).client), documents (canonical encrypted-storage pipeline: tenant-
+    scoped join documents+document_versions, ready+docx+object_key gate,
+    DEK decrypt, stream-to-buffer; deliberately NOT editor canvas path —
+    no first-view audit for insertion). Module composition wired in
+    root.module.ts: AddinInsertionService provider (EDITOR_PORT token from
+    chat-runtime.providers) + controller registered. HTTP proof written:
+    full chain bearer issuance, cookie 401, anonymous 401, 5 malformed/
+    nonexistent payloads -> IDENTICAL 404 {error:{code:
+    addin_insertion_unavailable}}. GOTCHA: auth.user lookup in authorFor
+    wiring is speculative — verify against real schema when happy-path
+    HTTP test lands. REMAINING: word_chat tool emitting word_insertion
+    ops with enriched args (documentSha256+targetFingerprint binding),
+    run wiring, container/ethical-wall access resolution note in
+    documents adapter.
+

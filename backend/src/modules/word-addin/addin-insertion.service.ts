@@ -25,15 +25,26 @@ export class AddinInsertionError extends Error {
  *   oracle into proposal state, organization membership, or staleness.
  */
 
+export interface AddinInsertionCaller {
+  readonly orgId: string;
+  readonly userId: string;
+}
+
 export interface AddinInsertionDocumentPort {
-  load(documentId: string): Promise<{
+  load(
+    caller: AddinInsertionCaller,
+    documentId: string,
+  ): Promise<{
     bytes: Uint8Array;
     snapshotHash: string;
   } | null>;
 }
 
 export interface AddinInsertionOperationPort {
-  load(operationId: string): Promise<{
+  load(
+    caller: AddinInsertionCaller,
+    operationId: string,
+  ): Promise<{
     readonly id: string;
     readonly orgId: string;
     readonly runId: string;
@@ -99,7 +110,9 @@ export class AddinInsertionService {
       readonly editor: EditorPort;
       readonly documents: AddinInsertionDocumentPort;
       readonly operations: AddinInsertionOperationPort;
-      readonly author: string;
+      readonly authorFor: (
+        caller: AddinInsertionCaller,
+      ) => Promise<string> | string;
     },
   ) {}
 
@@ -113,6 +126,7 @@ export class AddinInsertionService {
     readonly revisionCount: number;
   }> {
     const operation = await this.dependencies.operations.load(
+      caller,
       input.operationId,
     );
     // Uniform rejection: absent, foreign-tenant, wrong-run, or unapproved
@@ -130,7 +144,10 @@ export class AddinInsertionService {
     // worker access — a tampered or mismatched proposal fails cheapest-first.
     if (insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint)
       unavailable();
-    const document = await this.dependencies.documents.load(args.documentId);
+    const document = await this.dependencies.documents.load(
+      caller,
+      args.documentId,
+    );
     // Document/version freshness: the current bytes must hash exactly to the
     // approved version facts. Any mutation — anywhere in the document —
     // makes the reference stale, and a stale or vanished document never
@@ -146,7 +163,7 @@ export class AddinInsertionService {
     try {
       const revised = await this.dependencies.editor.applySuggestions({
         bytes: document.bytes,
-        author: this.dependencies.author,
+        author: await this.dependencies.authorFor(caller),
         substitutions: args.substitutions,
       });
       return await this.dependencies.editor.buildFragment({

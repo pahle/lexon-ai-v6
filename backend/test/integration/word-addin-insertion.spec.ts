@@ -35,7 +35,7 @@ function harness(documentBytes: Uint8Array) {
     set current(bytes: Uint8Array) {
       state.current = bytes;
     },
-    load: async (documentId: string) => {
+    load: async (_caller: unknown, documentId: string) => {
       if (documentId !== 'doc-1') return null;
       return {
         bytes: state.current,
@@ -48,9 +48,10 @@ function harness(documentBytes: Uint8Array) {
     editor,
     documents,
     operations: {
-      load: async (operationId: string) => operations.get(operationId) ?? null,
+      load: async (_caller: unknown, operationId: string) =>
+        operations.get(operationId) ?? null,
     } as never,
-    author: AUTHOR,
+    authorFor: () => AUTHOR,
   });
   return { service, editor, documents, operations };
 }
@@ -218,7 +219,7 @@ test('the worker is invoked only after approval and snapshot revalidation', asyn
       operations: {
         load: async () => approvedOperation({ decision: null }),
       } as never,
-      author: AUTHOR,
+      authorFor: () => AUTHOR,
     });
     await expect(
       counting.retrievePackage(CALLER, { runId: 'run-1', operationId: 'op-1' }),
