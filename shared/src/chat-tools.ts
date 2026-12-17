@@ -316,4 +316,8 @@ export type ReadSkillReferenceToolInput = z.infer<
 // available for the acting user. Frozen — extending requires a contract
 // change, not engine branching.
 export const FEATURE_GATED_CAPABILITIES: Readonly<Record<string, true>> =
-  Object.freeze({ 'webresearch.read': true, 'skills.read': true });
+  Object.freeze({
+    'webresearch.read': true,
+    'skills.read': true,
+    'editor.write': true,
+  });

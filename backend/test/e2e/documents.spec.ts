@@ -10,7 +10,12 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from '@playwright/test';
 import { containerId, descriptor, docker } from './runtime-support.js';
 import { gotoWorkspace } from './brand-visual-world.js';
 import {
@@ -311,6 +316,7 @@ type WireDocument = {
   id: string;
   displayName: string;
   currentVersion: {
+    id: string;
     versionNumber: number;
     ocrState: string;
     previewState: string;
@@ -601,7 +607,296 @@ test('mobile viewer defaults to fit-width on the real render path', async ({
     .toBe('painted');
 });
 
-test('DOCX upload shows the conversion-pending viewer state', async ({
+async function wireVersions(
+  page: Page,
+  matterId: string,
+  documentId: string,
+): Promise<
+  Array<{
+    id: string;
+    versionNumber: number;
+    status: string;
+    originalFileName?: string;
+  }>
+> {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/versions`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { items: never[] }).items;
+}
+
+async function workerShape(runId: string) {
+  const worker = await containerId('ai-worker');
+  const output = await docker([
+    'exec',
+    worker,
+    'node',
+    'backend/test/e2e/chat-worker-control.mjs',
+    'shape',
+    runId,
+  ]);
+  return JSON.parse(output) as unknown;
+}
+
+async function openCanonicalDocx(
+  page: Page,
+  playwright: Parameters<typeof adilWorld>[1],
+  matterName: string,
+  fileName: string,
+  text: string,
+  beforeOpen?: (context: {
+    matter: { id: string };
+    detail: { id: string };
+    orgId: string;
+  }) => Promise<void>,
+) {
+  const { orgId } = await setupDewi(page, playwright);
+  const matter = await createMatter(page, matterName);
+  const docxPath = await fixtureFile(fileName, await minimalDocx(text));
+  await openUploadDialog(page, matter.id);
+  await uploadFile(page, docxPath);
+  await commitUpload(page);
+  await waitUploadDone(page, fileName);
+  await page.keyboard.press('Escape');
+  await waitForStatus(page, fileName, /ready/i);
+  const detail = await detailByName(page, matter.id, fileName);
+  await beforeOpen?.({ matter, detail, orgId });
+  const row = page.locator('tr', { hasText: fileName });
+  await row.getByRole('button', { name: /actions for/i }).click();
+  await page.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  return { matter, detail, orgId };
+}
+
+async function addProjectMember(
+  page: Page,
+  matterId: string,
+  userId: string,
+  role: 'viewer' | 'editor' | 'owner',
+) {
+  const response = await page.request.post(
+    `${stack().apiUrl}/api/projects/${matterId}/members`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: { userId, role },
+    },
+  );
+  expect(response.status()).toBeLessThan(300);
+}
+
+async function signInRequest(
+  playwright: Parameters<typeof adilWorld>[1],
+  orgId: string,
+  user: typeof andi,
+) {
+  const request = await playwright.request.newContext();
+  const signIn = await request.post(
+    `${stack().apiUrl}/api/auth/sign-in/email`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: { email: user.email, password: worldPassword },
+    },
+  );
+  expect(signIn.status()).toBe(200);
+  const userId = ((await signIn.json()) as { user: { id: string } }).user.id;
+  const active = await request.post(
+    `${stack().apiUrl}/api/organizations/active`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: { organizationId: orgId },
+    },
+  );
+  expect(active.status()).toBe(200);
+  return { request, userId };
+}
+
+async function acquireEditorLock(
+  request: APIRequestContext,
+  matterId: string,
+  documentId: string,
+) {
+  const response = await request.post(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/editor/lock`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { leaseToken: string }).leaseToken;
+}
+
+async function releaseEditorLock(
+  request: APIRequestContext,
+  matterId: string,
+  documentId: string,
+  leaseToken: string,
+) {
+  const response = await request.post(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/editor/lock/release`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: { leaseToken },
+    },
+  );
+  expect(response.status()).toBe(200);
+}
+
+async function saveEditorVersionBytes(
+  request: APIRequestContext,
+  matterId: string,
+  documentId: string,
+  baseVersionId: string,
+  bytes: Buffer,
+) {
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const query = new URLSearchParams({
+    baseVersionId,
+    sha256: digest,
+    sizeBytes: String(bytes.byteLength),
+  });
+  const response = await request.put(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/editor/versions?${query}`,
+    {
+      headers: {
+        origin: stack().frontendUrl,
+        'content-type': 'application/octet-stream',
+      },
+      data: bytes,
+    },
+  );
+  expect(
+    response.status(),
+    `editor version save: ${await response.text()}`,
+  ).toBe(201);
+}
+
+async function libraryDetailByName(
+  page: Page,
+  fileName: string,
+): Promise<WireDocument> {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/library/personal/files/documents?query=${encodeURIComponent(fileName)}`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  const list = (await response.json()) as { items: WireDocument[] };
+  const row = list.items.find((item) => item.displayName === fileName);
+  expect(row, `library document row for ${fileName}`).toBeTruthy();
+  return row!;
+}
+
+/** Upload a real library DOCX through the checksummed upload-session wire and
+ * wait for the real document worker to activate it. The browser proof must not
+ * seed SQL rows directly because the content route under test decrypts the
+ * canonical object produced by the real pipeline. */
+async function uploadCanonicalLibraryDocx(
+  page: Page,
+  playwright: Parameters<typeof adilWorld>[1],
+  fileName: string,
+  text: string,
+) {
+  const { orgId } = await setupDewi(page, playwright);
+  const bytes = await minimalDocx(text);
+  const digestHex = createHash('sha256').update(bytes).digest('hex');
+  const digestBase64 = createHash('sha256').update(bytes).digest('base64');
+  const fileId = randomUUID();
+  const mediaType =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const created = await page.request.post(
+    `${stack().apiUrl}/api/library/personal/files/upload-sessions`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: {
+        files: [
+          {
+            fileId,
+            name: fileName,
+            mediaType,
+            sizeBytes: bytes.length,
+            sha256: digestHex,
+            duplicateAction: 'keep_both',
+          },
+        ],
+      },
+    },
+  );
+  expect(created.status()).toBe(201);
+  const session = (await created.json()) as {
+    id: string;
+    files: Array<{ id: string; uploadUrl?: string }>;
+  };
+  const remote = session.files.find((file) => file.id === fileId);
+  expect(remote?.uploadUrl).toBeTruthy();
+  const put = await page.request.put(remote!.uploadUrl!, {
+    data: bytes,
+    headers: {
+      'content-type': mediaType,
+      'x-amz-checksum-sha256': digestBase64,
+    },
+  });
+  expect(put.status()).toBeGreaterThanOrEqual(200);
+  expect(put.status()).toBeLessThan(300);
+  const completed = await page.request.post(
+    `${stack().apiUrl}/api/library/personal/files/upload-sessions/${session.id}/files/${fileId}/complete`,
+    {
+      headers: { origin: stack().frontendUrl },
+      data: {},
+    },
+  );
+  expect(completed.status()).toBe(200);
+  const file = (await completed.json()) as { documentId: string | null };
+  expect(file.documentId).toBeTruthy();
+  await expect
+    .poll(
+      async () => {
+        const detail = await libraryDetailByName(page, fileName);
+        return detail.currentVersion?.status;
+      },
+      { timeout: 180_000, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe('ready');
+  const detail = await libraryDetailByName(page, fileName);
+  expect(detail.id).toBe(file.documentId);
+  return { detail, orgId };
+}
+
+async function libraryWireEdits(page: Page, documentId: string) {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/library/personal/files/documents/${documentId}/editor/edits`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  return (
+    (await response.json()) as {
+      edits: Array<{
+        editId: string;
+        status: string;
+        reasonSummary: string | null;
+      }>;
+    }
+  ).edits;
+}
+
+async function wireEdits(page: Page, matterId: string, documentId: string) {
+  const response = await page.request.get(
+    `${stack().apiUrl}/api/projects/${matterId}/documents/${documentId}/editor/edits`,
+    { headers: { origin: stack().frontendUrl } },
+  );
+  expect(response.status()).toBe(200);
+  return (
+    (await response.json()) as {
+      edits: Array<{
+        editId: string;
+        status: string;
+        reasonSummary: string | null;
+      }>;
+    }
+  ).edits;
+}
+
+test('DOCX upload opens the canonical editor shell', async ({
   page,
   playwright,
 }) => {
@@ -621,10 +916,572 @@ test('DOCX upload shows the conversion-pending viewer state', async ({
   const row = page.locator('tr', { hasText: 'surat-kuasa.docx' });
   await row.getByRole('button', { name: /actions for/i }).click();
   await page.getByRole('menuitem', { name: 'Open' }).click();
-  // DOCX has no browser preview — the conversion-pending placeholder and a
-  // download path, never a canvas.
-  await expect(page.locator('canvas')).toHaveCount(0);
-  await expect(page.getByText(/preview|conversion/i).first()).toBeVisible();
+  // F14: a ready DOCX is the canonical browser editor, independent of any
+  // auxiliary rendition. Lexon owns the mode, markup, save, lock, export, and
+  // versions chrome; the legacy conversion-pending placeholder is gone.
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('button', { name: 'Editing', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Markup display')).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: 'Document content' }),
+  ).toBeAttached();
+  await expect(
+    page.getByRole('button', { name: /save version/i }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'DOCX', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'PDF', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/conversion pending|preview unavailable/i),
+  ).toHaveCount(0);
+  const violations = (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+  ).violations;
+  expect(violations).toEqual([]);
+});
+
+test('DOCX editor types, autosaves, saves, and manages immutable versions', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'editor-flow.docx';
+  const { matter, detail } = await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E editor flow',
+    fileName,
+    'Klausul awal perjanjian',
+  );
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await expect(page.getByText('You hold the lock')).toBeVisible();
+  const surface = page.getByRole('textbox', { name: 'Document content' });
+  await expect(surface).toBeAttached({ timeout: 30_000 });
+  await surface.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Browser edit.');
+  await expect(page.getByText(/Saving draft…|Draft autosaved /)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect
+    .poll(
+      async () => {
+        const draft = await page.request.get(
+          `${stack().apiUrl}/api/projects/${matter.id}/documents/${detail.id}/editor/draft`,
+          { headers: { origin: stack().frontendUrl } },
+        );
+        return draft.status();
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(200);
+  await expect(page.getByText(/Draft autosaved /)).toBeVisible({
+    timeout: 20_000,
+  });
+
+  for (const format of ['docx', 'pdf'] as const) {
+    const exported = await page.request.get(
+      `${stack().apiUrl}/api/projects/${matter.id}/documents/${detail.id}/editor/export?format=${format}`,
+      { headers: { origin: stack().frontendUrl } },
+    );
+    expect(exported.status()).toBe(200);
+    const bytes = Buffer.from(await exported.body());
+    if (format === 'docx') expect(bytes.subarray(0, 2).toString()).toBe('PK');
+    else expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  }
+
+  await page.getByRole('button', { name: /save version/i }).click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 2]);
+
+  await page
+    .getByRole('button', { name: 'Versions', exact: true })
+    .click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/versions$/);
+  await expect(
+    page.getByRole('button', {
+      name: 'Actions for version 1',
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await page
+    .getByRole('button', { name: 'Actions for version 1', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  const renameInput = page.getByLabel('Original file name');
+  await expect(renameInput).toBeVisible();
+  await renameInput.fill('editor-flow-renamed.docx');
+  await page
+    .getByRole('button', { name: 'Rename version', exact: true })
+    .click();
+  await expect(renameInput).toBeHidden({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).find(
+          (version) => version.versionNumber === 1,
+        )?.originalFileName,
+      { timeout: 15_000 },
+    )
+    .toBe('editor-flow-renamed.docx');
+
+  await page
+    .getByRole('button', { name: 'Actions for version 1', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Restore', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Restore version 1?', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Restore version', exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 2, 3]);
+
+  // Version deletion is deliberately impossible while a row is live or has
+  // immutable descendants. Wait for copy-forward v3 to promote, then delete
+  // leaf v2: the destructive flow is honest without weakening lineage rules.
+  await expect
+    .poll(
+      async () => {
+        const current = await detailByName(page, matter.id, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000 },
+    )
+    .toBe('3:ready');
+  await page
+    .getByRole('button', { name: 'Actions for version 2', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Delete version 2?', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Delete version', exact: true })
+    .click();
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 3]);
+});
+
+test('DOCX editor surfaces a stale-save conflict and saves a conflict branch', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'conflict-flow.docx';
+  const { matter, detail } = await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E conflict flow',
+    fileName,
+    'Klausul versi pertama',
+  );
+  const baseVersionId = detail.currentVersion!.id;
+  const leaseToken = await acquireEditorLock(
+    page.request,
+    matter.id,
+    detail.id,
+  );
+  await saveEditorVersionBytes(
+    page.request,
+    matter.id,
+    detail.id,
+    baseVersionId,
+    await minimalDocx('Klausul versi kedua yang lebih baru'),
+  );
+  await releaseEditorLock(page.request, matter.id, detail.id, leaseToken);
+  await expect
+    .poll(
+      async () => {
+        const current = await detailByName(page, matter.id, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000 },
+    )
+    .toBe('2:ready');
+
+  // The already-open editor still holds base v1 in memory. Entering edit mode
+  // is legitimate; only the explicit immutable save must fail closed as stale.
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await expect(page.getByText('You hold the lock')).toBeVisible();
+  await page.getByRole('button', { name: /save version/i }).click();
+  const conflictAlert = page
+    .getByRole('alert')
+    .filter({ hasText: 'A newer version exists.' });
+  await expect(conflictAlert).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('button', { name: 'Reload latest', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Save as conflict branch', exact: true })
+    .click();
+  await expect(conflictAlert).toHaveCount(0, { timeout: 20_000 });
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 20_000 },
+    )
+    .toEqual([1, 2, 3]);
+});
+
+test('DOCX editor shows another editor’s lock as read-only', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  let cleanup: (() => Promise<void>) | undefined;
+  await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E lock flow',
+    'lock-flow.docx',
+    'Klausul terkunci',
+    async ({ orgId, matter: lockedMatter, detail: lockedDetail }) => {
+      const session = await signInRequest(playwright, orgId, andi);
+      await addProjectMember(page, lockedMatter.id, session.userId, 'editor');
+      const leaseToken = await acquireEditorLock(
+        session.request,
+        lockedMatter.id,
+        lockedDetail.id,
+      );
+      cleanup = async () => {
+        await releaseEditorLock(
+          session.request,
+          lockedMatter.id,
+          lockedDetail.id,
+          leaseToken,
+        ).catch(() => undefined);
+        await session.request.dispose();
+      };
+    },
+  );
+  try {
+    await expect(
+      page.getByText('Locked by another editor.', { exact: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole('button', { name: 'Save version', exact: true }),
+    ).toBeDisabled();
+    await page.getByRole('button', { name: 'Editing', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Viewing', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('button', { name: 'Editing', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText('You hold the lock')).toHaveCount(0);
+  } finally {
+    await cleanup?.();
+  }
+});
+
+test('edit_document approval writes an immutable version and the editor decision card accepts it', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'ai-edit-flow.docx';
+  const { matter, detail } = await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E AI edit flow',
+    fileName,
+    'Payment is due within 7 days after invoice.',
+  );
+  const sourceVersionId = detail.currentVersion!.id;
+
+  await page.goto(`${stack().frontendUrl}/workspace`);
+  const composer = page.getByRole('textbox', { name: 'Message input' });
+  await expect(composer).toBeVisible();
+  await composer.fill(
+    `[f14-edit-document:${detail.id}:${sourceVersionId}] Perbaiki tenggat pembayaran`,
+  );
+  await composer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i);
+
+  const dock = page.locator('[data-slot="operation-dock"]');
+  try {
+    await expect(dock).toBeVisible({ timeout: 30_000 });
+  } catch (error) {
+    const chatId = page.url().split('/').at(-1)!;
+    const chatResponse = await page.request.get(
+      `${stack().apiUrl}/api/chats/${chatId}`,
+      { headers: { origin: stack().frontendUrl } },
+    );
+    const chat = chatResponse.ok()
+      ? ((await chatResponse.json()) as {
+          messages?: Array<{
+            role?: string;
+            status?: string;
+            runId?: string;
+            operations?: Array<{
+              toolName?: string;
+              status?: string;
+              result?: unknown;
+            }>;
+          }>;
+        })
+      : null;
+    const runId = chat?.messages
+      ?.filter((message) => message.role === 'assistant')
+      .at(-1)?.runId;
+    const shape = runId ? await workerShape(runId).catch(() => null) : null;
+    const evidence = JSON.stringify(
+      {
+        chatStatus: chatResponse.status(),
+        messages: chat?.messages?.map((message) => ({
+          role: message.role,
+          status: message.status,
+          runId: message.runId,
+          operations: message.operations?.map((operation) => ({
+            toolName: operation.toolName,
+            status: operation.status,
+            result: operation.result,
+          })),
+        })),
+        workerInputShape: shape,
+      },
+      null,
+      2,
+    );
+    const evidencePath = test
+      .info()
+      .outputPath('f14-edit-document-run-state.json');
+    await writeFile(evidencePath, evidence);
+    await test.info().attach('f14-edit-document-run-state', {
+      path: evidencePath,
+      contentType: 'application/json',
+    });
+    throw error;
+  }
+  await expect(dock).toContainText('Lexon wants to edit ai-edit-flow.docx');
+  await expect(dock).toContainText('1 bounded replacement');
+  await expect(dock).toContainText('Align the payment deadline.');
+  // The approval chrome is intentionally content-free: neither side of the
+  // substitution may leak into a generic descriptor row.
+  await expect(dock).not.toContainText('within 7 days');
+  await expect(dock).not.toContainText('within 30 days');
+  await dock.getByRole('button', { name: /^Approve/ }).click();
+  await expect(dock).toHaveCount(0, { timeout: 20_000 });
+
+  await expect
+    .poll(
+      async () =>
+        (await wireVersions(page, matter.id, detail.id)).map(
+          (version) => version.versionNumber,
+        ),
+      { timeout: 30_000 },
+    )
+    .toEqual([1, 2]);
+  await expect
+    .poll(
+      async () => {
+        const current = await detailByName(page, matter.id, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000 },
+    )
+    .toBe('2:ready');
+  await expect
+    .poll(async () => (await wireEdits(page, matter.id, detail.id)).length, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+
+  const chatCard = page.locator('[data-document-edit-card]');
+  await expect(chatCard).toBeVisible({ timeout: 30_000 });
+  await expect(chatCard).toContainText('Document edit ready for review');
+  await chatCard
+    .getByRole('button', { name: 'Open document at revision' })
+    .click();
+  await expect(page).toHaveURL(/[?&]focusEdit=[0-9a-f-]{36}/i);
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Revision target is in view.')).toBeVisible({
+    timeout: 15_000,
+  });
+  const card = page.locator('[data-document-edit-card]');
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText('Document edit ready for review');
+  await expect(card).toContainText('Pending');
+  await expect(card).toContainText('Align the payment deadline.');
+  await card.getByRole('button', { name: 'Accept edit', exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await wireEdits(page, matter.id, detail.id)).map(
+          (edit) => edit.status,
+        ),
+      { timeout: 30_000 },
+    )
+    .toEqual(['accepted']);
+});
+
+test('library edit_document card opens the canonical library editor at the focused revision', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  const fileName = 'library-ai-edit-flow.docx';
+  const { detail } = await uploadCanonicalLibraryDocx(
+    page,
+    playwright,
+    fileName,
+    'Payment is due within 7 days after invoice.',
+  );
+  const sourceVersionId = detail.currentVersion!.id;
+
+  await page.goto(`${stack().frontendUrl}/workspace`);
+  const composer = page.getByRole('textbox', { name: 'Message input' });
+  await expect(composer).toBeVisible();
+  await composer.fill(
+    `[f14-edit-document:${detail.id}:${sourceVersionId}] Perbaiki tenggat pembayaran`,
+  );
+  await composer.press('Enter');
+  await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i);
+
+  const dock = page.locator('[data-slot="operation-dock"]');
+  await expect(dock).toBeVisible({ timeout: 30_000 });
+  await expect(dock).toContainText(
+    'Lexon wants to edit library-ai-edit-flow.docx',
+  );
+  await dock.getByRole('button', { name: /^Approve/ }).click();
+  await expect(dock).toHaveCount(0, { timeout: 20_000 });
+
+  await expect
+    .poll(async () => (await libraryWireEdits(page, detail.id)).length, {
+      timeout: 30_000,
+    })
+    .toBe(1);
+  await expect
+    .poll(
+      async () => {
+        const current = await libraryDetailByName(page, fileName);
+        return `${current.currentVersion?.versionNumber}:${current.currentVersion?.status}`;
+      },
+      { timeout: 180_000, intervals: [500, 1_000, 2_000, 4_000] },
+    )
+    .toBe('2:ready');
+
+  const chatCard = page.locator('[data-document-edit-card]');
+  await expect(chatCard).toBeVisible({ timeout: 30_000 });
+  await expect(chatCard).toContainText('Document edit ready for review');
+  await chatCard
+    .getByRole('button', { name: 'Open document at revision' })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/library/personal/files/documents/${detail.id}\\?focusEdit=[0-9a-f-]{36}`,
+      'i',
+    ),
+  );
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Revision target is in view.')).toBeVisible({
+    timeout: 15_000,
+  });
+  const card = page.locator('[data-document-edit-card]');
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText('Pending');
+});
+
+test('DOCX editor creates a selection comment and resolves a suggesting-mode revision', async ({
+  page,
+  playwright,
+}) => {
+  test.setTimeout(300_000);
+  await openCanonicalDocx(
+    page,
+    playwright,
+    'Documents E2E review flow',
+    'review-flow.docx',
+    'Klausul utama perjanjian',
+  );
+  await page.getByRole('button', { name: 'Editing', exact: true }).click();
+  await expect(page.getByText('You hold the lock')).toBeVisible();
+  const surface = page.getByRole('textbox', { name: 'Document content' });
+  await expect(surface).toBeAttached({ timeout: 30_000 });
+
+  // Select the document text through the real editing surface, then use the
+  // canonical command path: retain selection → draft → review.comment.
+  await surface.click();
+  await page.keyboard.press('Control+A');
+  await page.getByRole('button', { name: 'Add comment', exact: true }).click();
+  const newComment = page.getByRole('textbox', {
+    name: 'New comment',
+    exact: true,
+  });
+  await expect(newComment).toBeVisible({ timeout: 10_000 });
+  await newComment.fill('Mohon konfirmasi rumusan ini.');
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(page.getByText('Mohon konfirmasi rumusan ini.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByLabel('Reply', { exact: true }).fill('Sudah sesuai.');
+  await page.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(page.getByText('Sudah sesuai.')).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByRole('button', { name: 'Resolve', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Reopen', exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  // Suggesting mode writes through EigenPal as a real tracked insertion; the
+  // Lexon review rail must expose and resolve that revision through the same
+  // engine rather than mutating OOXML on the client.
+  await page.getByRole('button', { name: 'Suggesting', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Suggesting', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await surface.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Tambahan usulan.');
+  const tracked = page.locator('section[aria-label="Tracked changes"]');
+  await expect(tracked).toContainText('insert', { timeout: 15_000 });
+  await tracked.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(tracked).toContainText('No pending tracked changes.', {
+    timeout: 15_000,
+  });
 });
 
 test('duplicate name flow: keep both and upload as new version', async ({
@@ -685,7 +1542,7 @@ test('duplicate name flow: keep both and upload as new version', async ({
   await expect(rows).toHaveCount(3, { timeout: 15_000 });
 });
 
-test('F7.1 scanned PDF, JPEG photo, DOC, and DOCX preview end-to-end', async ({
+test('F7.1 scanned PDF, JPEG photo, DOC conversion, and DOCX canonical editor end-to-end', async ({
   page,
   playwright,
 }) => {
@@ -798,15 +1655,17 @@ test('F7.1 scanned PDF, JPEG photo, DOC, and DOCX preview end-to-end', async ({
   expect(sha256(await fetchedBytes(legacyDownload))).toBe(sha256(legacyBytes));
   await page.goBack();
 
-  // DOCX preview: the PDF rendition renders behind the fidelity notice; the
-  // rendition bytes are PDF while download remains the original DOCX bytes.
+  // DOCX now opens the canonical editor from its original bytes. The
+  // conversion pipeline still proves the legacy rendition artifact at the
+  // wire boundary, while Download remains the byte-exact original DOCX.
   await openDocumentRow(page, 'akta-pendirian.docx');
-  await expect(page.locator('canvas').first()).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.locator('[data-rendition-notice]')).toContainText(
-    'Preview rendition — layout may differ slightly',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Viewing', exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('textbox', { name: 'Document content' }),
+  ).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator('[data-rendition-notice]')).toHaveCount(0);
   const renditionResponse = await page.request.get(
     `${stack().apiUrl}/api/projects/${matter.id}/documents/${docxDetail.id}/versions/${docxDetail.currentVersion!.versionNumber}/content?source=rendition`,
     { headers: { origin: stack().frontendUrl } },

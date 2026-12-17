@@ -86,6 +86,45 @@ function tiffWithFrames(frameCount: number): Uint8Array {
   return out;
 }
 
+function zipWithDeclaredStoredEntries(
+  entries: Array<{ name: string; data: Uint8Array; declaredSize: number }>,
+): Uint8Array {
+  const chunks: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(entry.data.length, 18);
+    local.writeUInt32LE(entry.declaredSize, 22);
+    local.writeUInt16LE(name.length, 26);
+    chunks.push(local, name, Buffer.from(entry.data));
+    const header = Buffer.alloc(46);
+    header.writeUInt32LE(0x02014b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(20, 6);
+    header.writeUInt16LE(0, 10);
+    header.writeUInt32LE(entry.data.length, 20);
+    header.writeUInt32LE(entry.declaredSize, 24);
+    header.writeUInt16LE(name.length, 28);
+    header.writeUInt32LE(offset, 42);
+    central.push(header, name);
+    offset += local.length + name.length + entry.data.length;
+  }
+  const centralStart = offset;
+  const centralBytes = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(centralStart, 16);
+  return new Uint8Array(Buffer.concat([...chunks, centralBytes, end]));
+}
+
 function oleFixture(input: { streams?: number; streamSize?: number } = {}) {
   const streams = input.streams ?? 1;
   const streamSize = input.streamSize ?? 128;
@@ -325,5 +364,36 @@ describe('F7.1 DOC OLE2 validation', () => {
     malformed[520] = 0x11;
     const result = await validateWithSource('application/msword', malformed);
     expect(result.outcome).toBe('invalid_docx');
+  });
+});
+
+describe('F7.1 DOCX archive validation', () => {
+  it('rejects an archive whose cumulative declared uncompressed size exceeds the ceiling before extraction', async () => {
+    const xml = new TextEncoder().encode(
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>',
+    );
+    const archive = zipWithDeclaredStoredEntries([
+      {
+        name: '[Content_Types].xml',
+        data: xml,
+        declaredSize: xml.length,
+      },
+      {
+        name: 'word/media/first.bin',
+        data: new Uint8Array(),
+        declaredSize: 150 * 1024 * 1024,
+      },
+      {
+        name: 'word/media/second.bin',
+        data: new Uint8Array(),
+        declaredSize: 60 * 1024 * 1024,
+      },
+    ]);
+    const result = await validateDocument({
+      mediaType:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      bytes: archive,
+    });
+    expect(result).toBe('archive_limits');
   });
 });

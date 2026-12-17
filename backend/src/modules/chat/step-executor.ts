@@ -80,6 +80,7 @@ import {
   toolResultsAsMessages,
 } from './tool-executor.js';
 import { DeadlineCalculatorRefusalError } from './deadline-calculator.js';
+import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
   nextMessageCitationSeq,
@@ -1100,9 +1101,16 @@ export class StepExecutor {
               setStepSpanStatus('failed');
               return { kind: 'done' };
             }
-            if (error instanceof DeadlineCalculatorRefusalError) {
-              // The deadline tool's typed refusal lands as the `failed` op
-              // result verbatim — the model reads it on the next generation.
+            const executionRefusal =
+              error instanceof DeadlineCalculatorRefusalError
+                ? error.refusal
+                : error instanceof ToolExecutionRefusalError
+                  ? error.refusal
+                  : undefined;
+            if (executionRefusal) {
+              // Typed domain refusals land as the `failed` op result verbatim —
+              // the model reads them on the next generation while unexpected
+              // infrastructure errors keep the retry/failure semantics below.
               const recorded = await this.options.coordinator.commit(
                 job,
                 claim,
@@ -1119,7 +1127,7 @@ export class StepExecutor {
                       !(await this.options.operations!.complete(
                         tx,
                         operation.id,
-                        { status: 'failed', result: error.refusal },
+                        { status: 'failed', result: executionRefusal },
                       ))
                     )
                       throw new Error('AI operation refusal receipt failed');
@@ -3051,6 +3059,19 @@ export function prepareOperationProposals(
   return { operations, refusals };
 }
 
+function compactAdvertisedSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compactAdvertisedSchema);
+  if (value === null || typeof value !== 'object') return value;
+  const input = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(input)) {
+    if (key === '$schema') continue;
+    if (key === 'pattern' && input.format === 'uuid') continue;
+    output[key] = compactAdvertisedSchema(item);
+  }
+  return output;
+}
+
 export function permittedToolSchemas(
   registry: RunRegistry,
   capabilities: readonly string[],
@@ -3070,6 +3091,11 @@ export function permittedToolSchemas(
       io: 'input',
     }) as import('../../infrastructure/ai/index.js').JsonValue;
   }
+  if (!('edit_document' in schemas)) return schemas;
+  for (const [id, schema] of Object.entries(schemas))
+    schemas[id] = compactAdvertisedSchema(
+      schema,
+    ) as import('../../infrastructure/ai/index.js').JsonValue;
   return schemas;
 }
 

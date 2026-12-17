@@ -462,12 +462,11 @@ it('views a plain digital PDF as the original without a source param', async () 
   expect(call[3], 'no source param for the original').toBeUndefined();
 });
 
-it('views a ready DOCX through the rendition with the fidelity notice', async () => {
+it('views a ready legacy DOC through the rendition with the fidelity notice', async () => {
   const { view, client } = await renderDocumentPage(
     makeDocument(
       version({
-        mediaType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        mediaType: 'application/msword',
         previewState: 'ready',
       }),
     ),
@@ -491,12 +490,11 @@ it('views images through the rendition with single-image chrome', async () => {
   expect(vi.mocked(client.contentUrl).mock.calls[0]![3]).toBe('rendition');
 });
 
-it('shows the preparing panel while the DOCX preview converts', async () => {
+it('shows the preparing panel while the legacy DOC preview converts', async () => {
   const { view } = await renderDocumentPage(
     makeDocument(
       version({
-        mediaType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        mediaType: 'application/msword',
         previewState: 'preparing',
       }),
     ),
@@ -517,8 +515,7 @@ it('shows the preparing panel while the DOCX preview converts', async () => {
 it('shows the unavailable panel with retry for editors, without for viewers', async () => {
   const doc = makeDocument(
     version({
-      mediaType:
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      mediaType: 'application/msword',
       previewState: 'unavailable',
     }),
   );

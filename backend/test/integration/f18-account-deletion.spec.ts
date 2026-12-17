@@ -395,8 +395,8 @@ test('account deletion physically deletes personal export ciphertext and rows be
       `INSERT INTO app.audit_export_jobs
         (export_id,scope,org_id,requester_user_id,requester_org_id,status,filter_snapshot,object_key,row_count,byte_count,completed_at,expires_at)
        VALUES
-        ($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes'),
-        ($5,'organization',$3,$2,$3,'completed','{}'::jsonb,$6,1,10,clock_timestamp(),clock_timestamp()+interval '15 minutes')`,
+        ($1,'personal',NULL,$2,$3,'completed','{}'::jsonb,$4,1,10,now(),now()+interval '15 minutes'),
+        ($5,'organization',$3,$2,$3,'completed','{}'::jsonb,$6,1,10,now(),now()+interval '15 minutes')`,
       [
         auditExportId,
         userId,

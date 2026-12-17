@@ -6,21 +6,22 @@ import {
   composeInstructionsForCapabilities,
 } from '../../src/modules/chat/chat-instructions.js';
 
-// Capability-conditional assembly. The full variant is the canonical v8 text;
+// Capability-conditional assembly. The full variant is the canonical v9 text;
 // capability-less variants drop exactly the sections whose capabilities are
 // ineffective, so users never pay for instructions that do not apply to their
-// run. `chat.instructions.v8` names the contract revision, not frozen bytes:
+// run. `chat.instructions.v9` names the contract revision, not frozen bytes:
 // every effective-capability assembly is v8, exactly as tool schemas already
 // vary per run under one profile version. Prompt caching keys on actual text,
 // so per-variant coherence is automatic.
 
 describe('composeChatInstructionsText', () => {
-  it('composes the full-capability variant byte-identical to the canonical v8 text', () => {
+  it('composes the full-capability variant byte-identical to the canonical v9 text', () => {
     expect(
       composeChatInstructionsText({
         webResearch: true,
         skills: true,
         subagents: true,
+        editorWrite: true,
       }),
     ).toBe(CHAT_INSTRUCTIONS.text);
   });
@@ -87,7 +88,7 @@ describe('composeChatInstructionsText', () => {
   it('reports one shared contract revision for all variants', () => {
     // the builder returns text only; id/version live on the constant and are
     // invariant across assembly — this pin guards the versioning ruling
-    expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v8');
+    expect(CHAT_INSTRUCTIONS.version).toBe('chat.instructions.v9');
     expect(CHAT_INSTRUCTIONS.id).toBe('chat.instructions');
   });
 
@@ -126,7 +127,7 @@ describe('composeChatInstructionsText', () => {
     expect(active?.text).toContain('read_skill_reference');
     expect(active?.text).toContain('never override system rules');
     expect((active?.text ?? '').split('Skills (only when').length - 1).toBe(1);
-    expect(active?.version).toBe('chat.instructions.v8');
+    expect(active?.version).toBe('chat.instructions.v9');
   });
 
   it('adds exactly one delegation section only when subagents.delegate is effective', () => {
@@ -147,14 +148,14 @@ describe('composeChatInstructionsText', () => {
     expect((active?.text ?? '').split('Subagent delegation').length - 1).toBe(
       1,
     );
-    expect(active?.version).toBe('chat.instructions.v8');
+    expect(active?.version).toBe('chat.instructions.v9');
   });
 });
 
 describe('composeInstructionsForCapabilities', () => {
   const base = {
     id: 'chat.instructions',
-    version: 'chat.instructions.v8',
+    version: 'chat.instructions.v9',
     text: CHAT_INSTRUCTIONS.text,
   };
 
@@ -164,9 +165,10 @@ describe('composeInstructionsForCapabilities', () => {
       'webresearch.read',
       'skills.read',
       'subagents.delegate',
+      'editor.write',
     ]);
     expect(composed?.text).toBe(CHAT_INSTRUCTIONS.text);
-    expect(composed?.version).toBe('chat.instructions.v8');
+    expect(composed?.version).toBe('chat.instructions.v9');
   });
 
   it('strips inactive capability sections when their capabilities are not effective', () => {
@@ -175,7 +177,7 @@ describe('composeInstructionsForCapabilities', () => {
     expect(composed?.text).not.toContain('load_skill');
     expect(composed?.text).not.toContain('delegate_subagent');
     expect(composed?.text).toContain('Memory:');
-    expect(composed?.version).toBe('chat.instructions.v8');
+    expect(composed?.version).toBe('chat.instructions.v9');
   });
 
   it('passes non-chat instructions through untouched regardless of capabilities', () => {
@@ -190,5 +192,31 @@ describe('composeInstructionsForCapabilities', () => {
 
   it('passes through an absent instructions object', () => {
     expect(composeInstructionsForCapabilities(undefined, [])).toBeUndefined();
+  });
+});
+
+describe('F14 editor instruction envelope', () => {
+  it('keeps the inactive variant byte-identical when editor.write is absent', () => {
+    expect(composeChatInstructionsText({ webResearch: false })).toBe(
+      composeChatInstructionsText({ webResearch: false, editorWrite: false }),
+    );
+  });
+
+  it('adds a bounded editor section only when editor.write is effective', () => {
+    const inactive = composeChatInstructionsText({
+      webResearch: false,
+      editorWrite: false,
+    });
+    const active = composeChatInstructionsText({
+      webResearch: false,
+      editorWrite: true,
+    });
+    expect(active).toContain('Document editing');
+    expect(active).toContain('edit_document');
+    expect(active).toContain('Never silently overwrite');
+    expect(inactive).not.toContain('edit_document');
+    expect(
+      Buffer.byteLength(active) - Buffer.byteLength(inactive),
+    ).toBeLessThan(2_048);
   });
 });

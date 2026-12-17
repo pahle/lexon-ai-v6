@@ -136,6 +136,27 @@ export class DocumentReconcileLane {
   /** F7.1 task 14: classifies a derived active object by its structural key
    * parts. The SQL definer is the authorization choke point for this
    * cross-tenant sweep; object bytes and keys never enter SQL. */
+  /** F14 draft generations are structural active objects. The sweep passes
+   * the complete key so SQL can prove row liveness exactly; malformed or
+   * unreferenced generations are never treated as live. */
+  async draftObjectLive(input: {
+    orgId: string;
+    documentId: string;
+    userId: string;
+    objectKey: string;
+  }): Promise<boolean> {
+    const client = await this.#connection();
+    const result = await client.query<{
+      document_editor_draft_object_live: boolean;
+    }>('SELECT ops.document_editor_draft_object_live($1,$2,$3,$4)', [
+      input.orgId,
+      input.documentId,
+      input.userId,
+      input.objectKey,
+    ]);
+    return result.rows[0]?.document_editor_draft_object_live ?? false;
+  }
+
   async derivedObjectState(input: {
     orgId: string;
     documentId: string;

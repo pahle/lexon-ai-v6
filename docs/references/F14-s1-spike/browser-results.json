@@ -1,0 +1,129 @@
+{
+  "requests": [
+    "http://127.0.0.1:49783/index.html",
+    "http://127.0.0.1:49783/assets/index-BKJGVD6P.js",
+    "http://127.0.0.1:49783/assets/rolldown-runtime-pP25SEvz.js",
+    "http://127.0.0.1:49783/assets/chunk-7GA3J2HZ-CPMnkjO8.js",
+    "http://127.0.0.1:49783/assets/chunk-RIYSCEFQ-DycTXnQk.js",
+    "http://127.0.0.1:49783/assets/preload-helper-BLdHbfdN.js"
+  ],
+  "outbound": [],
+  "failures": [],
+  "pageErrors": [],
+  "trackedChanges": {
+    "beforeReload": [
+      {
+        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.1",
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.1",
+        "kind": "revision",
+        "revisionKind": "delete",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "date": "2026-12-15T11:40:28Z",
+        "address": {
+          "id": "0",
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T11:40:28Z"
+        },
+        "ranges": [
+          {
+            "partName": "/word/document.xml",
+            "startParagraphId": "/word/document.xml#0.0.1",
+            "startOffset": 15,
+            "endParagraphId": "/word/document.xml#0.0.1",
+            "endOffset": 28
+          }
+        ]
+      },
+      {
+        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.2",
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.2",
+        "kind": "revision",
+        "revisionKind": "insert",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "date": "2026-12-15T11:40:28Z",
+        "address": {
+          "id": "1",
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T11:40:28Z"
+        },
+        "ranges": [
+          {
+            "partName": "/word/document.xml",
+            "startParagraphId": "/word/document.xml#0.0.1",
+            "startOffset": 28,
+            "endParagraphId": "/word/document.xml#0.0.1",
+            "endOffset": 42
+          }
+        ]
+      }
+    ],
+    "afterReload": [
+      {
+        "key": "revision-delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.1",
+        "id": "delete-/word/document.xml\u00000\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.1",
+        "kind": "revision",
+        "revisionKind": "delete",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "date": "2026-12-15T11:40:28Z",
+        "address": {
+          "id": "0",
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T11:40:28Z"
+        },
+        "ranges": [
+          {
+            "partName": "/word/document.xml",
+            "startParagraphId": "/word/document.xml#0.0.1",
+            "startOffset": 15,
+            "endParagraphId": "/word/document.xml#0.0.1",
+            "endOffset": 28
+          }
+        ]
+      },
+      {
+        "key": "revision-insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.2",
+        "id": "insert-/word/document.xml\u00001\u0000Lexon AI (on behalf of Spike User)\u00002026-12-15T11:40:28Z\u0000site-/word/document.xml#0.0.1.2",
+        "kind": "revision",
+        "revisionKind": "insert",
+        "author": "Lexon AI (on behalf of Spike User)",
+        "date": "2026-12-15T11:40:28Z",
+        "address": {
+          "id": "1",
+          "author": "Lexon AI (on behalf of Spike User)",
+          "date": "2026-12-15T11:40:28Z"
+        },
+        "ranges": [
+          {
+            "partName": "/word/document.xml",
+            "startParagraphId": "/word/document.xml#0.0.1",
+            "startOffset": 28,
+            "endParagraphId": "/word/document.xml#0.0.1",
+            "endOffset": 42
+          }
+        ]
+      }
+    ]
+  },
+  "commentActions": {
+    "initialCommentCount": 0,
+    "commentReturned": true,
+    "afterCommentCount": 1,
+    "replyReturned": true,
+    "replyCount": 1,
+    "resolveReturned": true,
+    "resolvedAfterResolve": true,
+    "reopenReturned": true,
+    "resolvedAfterReopen": false,
+    "removeReturned": true,
+    "afterRemoveCommentCount": 0
+  },
+  "reviewActions": {
+    "ready": true,
+    "initialRevisionCount": 2,
+    "acceptReturned": true,
+    "afterAcceptCount": 1,
+    "rejectReturned": true,
+    "afterRejectCount": 0,
+    "savedBytes": 2878
+  }
+}

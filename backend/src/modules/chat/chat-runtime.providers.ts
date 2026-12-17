@@ -22,6 +22,16 @@ import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
+import { createEditorAvailability } from '../editor/index.js';
+import { EigenpalEditorPort } from '../editor/index.js';
+
+export const EDITOR_PORT = Symbol('EDITOR_PORT');
+import { configureEditDocumentTool } from './edit-document-tool.js';
+import {
+  EncryptedObjectStorage,
+  createOrganizationKeyProvider,
+  S3Storage,
+} from '../../infrastructure/storage/index.js';
 import {
   composeFeatureAvailability,
   createSkillsAvailability,
@@ -134,6 +144,20 @@ export function chatRuntimeProviders(): Provider[] {
   ];
 }
 
+export function editorPortProvider(
+  config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
+): Provider {
+  return {
+    provide: EDITOR_PORT,
+    useFactory: () =>
+      new EigenpalEditorPort({
+        size: config.editor.workerPoolSize,
+        queueLimit: config.editor.workerQueueLimit,
+        timeoutMs: config.editor.workerTimeoutMs,
+      }),
+  };
+}
+
 export function subagentWebBudgetsProvider(
   config: Extract<RuntimeConfig, { runtime: 'api' | 'ai-worker' }>,
 ): Provider {
@@ -160,6 +184,7 @@ export function chatRunServiceProvider(
       RunAuthorizationService,
       RunRegistry,
       AiCapacityRepository,
+      EDITOR_PORT,
       SubagentWebBudgets,
     ],
     useFactory: (
@@ -170,8 +195,28 @@ export function chatRunServiceProvider(
       authorization: RunAuthorizationService,
       registry: RunRegistry,
       capacity: AiCapacityRepository,
+      editor: EigenpalEditorPort,
       subagentBudgets: SubagentWebBudgets,
     ) => {
+      const editStorage = new S3Storage({
+        endpoint: config.storage.endpoint,
+        publicEndpoint: config.storage.publicEndpoint,
+        bucket: config.storage.bucket,
+        region: config.storage.region,
+        credentials: {
+          accessKeyId: config.storage.accessKey,
+          secretAccessKey: config.storage.secretKey,
+        },
+      });
+      configureEditDocumentTool({
+        storage: editStorage,
+        encrypted: new EncryptedObjectStorage(editStorage),
+        keys: createOrganizationKeyProvider({
+          activeKekKid: config.documentObjectKeys.kekKid,
+          resolveKek: () => config.documentObjectKeys.kek,
+        }),
+        editor,
+      });
       const service = new RunService(
         database,
         runs,
@@ -214,6 +259,7 @@ export function chatRunServiceProvider(
           },
         }),
         createSkillsAvailability(),
+        createEditorAvailability(),
       ]);
       return service;
     },
@@ -389,6 +435,7 @@ export function chatApiProviders(
       useFactory: () =>
         new SseConnectionRegistry(config.valkey.streamsUrl, config.queuePrefix),
     },
+    editorPortProvider(config),
     subagentWebBudgetsProvider(config),
     chatRunServiceProvider(config),
     {

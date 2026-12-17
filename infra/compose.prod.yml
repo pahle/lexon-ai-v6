@@ -301,9 +301,11 @@ services:
     user: '1000:1000'
     group_add: *secret-reader-groups
     environment:
-      <<: *backend-runtime-env
+      <<: [*backend-runtime-env, *storage-env]
       OPENROUTER_API_KEY_FILE: /run/secrets/openrouter_api_key
       LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${LEXON_OPENROUTER_ZDR_ONLY_VERIFIED:-}
+      DOCUMENT_OBJECT_KEK_FILE: /run/secrets/document_object_kek
+      DOCUMENT_OBJECT_KEK_KID: ${DOCUMENT_OBJECT_KEK_KID:-prod-v1}
       SENTRY_DSN_FILE: /run/secrets/sentry_dsn
       LEXON_OTEL_COLLECTOR_URL: http://otel-collector:4318
       SENTRY_RELAY_URL: http://sentry-relay:3000
@@ -313,6 +315,9 @@ services:
       - valkey_streams_url
       - valkey_limiter_url
       - openrouter_api_key
+      - s3_access_key
+      - s3_secret_key
+      - document_object_kek
       - sentry_dsn
     tmpfs: *backend-tmpfs
     networks: [core, egress]
@@ -321,6 +326,8 @@ services:
     pids_limit: 256
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      storage-bootstrap:
         condition: service_completed_successfully
       valkey:
         condition: service_healthy

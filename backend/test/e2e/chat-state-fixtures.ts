@@ -880,6 +880,103 @@ const renameOperation = (status: OperationStatus, output?: unknown) =>
     ...(output !== undefined ? { output } : {}),
   });
 
+// F14 r30: the edit_document fixture args mirror the real server-enriched
+// shape — bounded substitutions plus nested display metadata stamped by
+// validateProposal. Substitution text stays inside the operation payload; the
+// rendered approval/card expose only bounded counts, reasons, and chrome.
+const editDocumentId = '00000000-0000-4000-8000-000000000601';
+const editSourceVersionId = '00000000-0000-4000-8000-000000000602';
+const editResultVersionId = '00000000-0000-4000-8000-000000000603';
+const editId = '00000000-0000-4000-8000-000000000604';
+const editRevisionAnchor = {
+  v: 1 as const,
+  partName: '/word/document.xml',
+  revisions: [
+    {
+      kind: 'insert' as const,
+      id: '12',
+      author: 'Lexon AI (on behalf of Ayu Lestari)',
+      date: '2026-11-14T03:42:00.000Z',
+      startParagraphId: 'p1',
+      startOffset: 4,
+      endParagraphId: 'p1',
+      endOffset: 24,
+    },
+    {
+      kind: 'insert' as const,
+      id: '13',
+      author: 'Lexon AI (on behalf of Ayu Lestari)',
+      date: '2026-11-14T03:42:00.000Z',
+      startParagraphId: 'p2',
+      startOffset: 8,
+      endParagraphId: 'p2',
+      endOffset: 29,
+    },
+  ],
+};
+const editApprovalReason =
+  'Align the warranty and payment cross-reference with the approved term sheet.';
+const editDocumentInput = {
+  documentId: editDocumentId,
+  versionId: editSourceVersionId,
+  substitutions: [
+    {
+      find: 'dengan ini menjamin',
+      replace: 'menjamin dengan itikad baik',
+      reason: editApprovalReason,
+    },
+    {
+      find: 'lampiran perjanjian ini',
+      replace: 'Lampiran A',
+      reason: editApprovalReason,
+    },
+  ],
+  // validateProposal stamps this bounded chrome metadata into the hashed
+  // server-enriched args; the model never authors it.
+  display: {
+    documentName: 'Perjanjian Jual Beli Tanah.docx',
+    targetVersionLabel: 'v7 · current when proposed',
+  },
+};
+export const editDocumentCard = {
+  editId,
+  status: 'pending' as const,
+  reasonSummary:
+    'Aligns the seller warranty and payment cross-reference with the approved term sheet. Canonical mutation stays server-side; these buttons decide the exact stored revision anchor.',
+  revisionAnchor: editRevisionAnchor,
+  decidedByUserId: null,
+  decidedAt: null,
+  createdAt: '2026-11-14T03:42:00.000Z',
+  sourceVersionId: editSourceVersionId,
+  resultVersionId: editResultVersionId,
+  runId,
+};
+const editDocumentOutput = {
+  status: 'pending_decision' as const,
+  editId,
+  documentId: editDocumentId,
+  documentName: 'Perjanjian Jual Beli Tanah.docx',
+  projectId: memoryMatterId,
+  sourceVersionId: editSourceVersionId,
+  resultVersionId: editResultVersionId,
+  revisionCount: 2,
+  reasonSummary: editDocumentCard.reasonSummary,
+  revisionAnchor: editRevisionAnchor,
+  runId,
+  createdAt: editDocumentCard.createdAt,
+  sha256: 'd'.repeat(64),
+};
+const editDocumentOperation = (status: OperationStatus, output?: unknown) =>
+  f5Operation({
+    operationId: '00000000-0000-4000-8000-000000000205',
+    kind: 'approval',
+    toolName: 'edit_document',
+    approvalRequired: true,
+    status,
+    input: editDocumentInput,
+    ...(output !== undefined ? { output } : {}),
+  });
+
 // F9 r23: the propose_memory fixture args mirror the real T4b server-enriched
 // shape — the model's core input plus the nested `display` object the
 // validateProposal hook stamps into the hash-bound args (spec S4): the scope
@@ -1066,6 +1163,23 @@ export const f5States: Record<string, F5State> = {
     status: 'completed',
     reasoningDurationMs: 2_000,
     operations: [renameOperation('expired', { expired: 'approval' })],
+  },
+  'document-edit-approval': {
+    title: 'Redline perjanjian jual beli tanah',
+    user: 'Bantu rapikan klausul jaminan penjual dan rujukan jadwal pembayaran di Perjanjian Jual Beli Tanah.docx.',
+    text: 'Saya menemukan dua perubahan terbatas yang dapat diterapkan sebagai tracked changes. Saya tidak akan mengubah dokumen sebelum Anda menyetujuinya.',
+    status: 'awaiting_approval',
+    reasoningDurationMs: 5_000,
+    operations: [editDocumentOperation('awaiting_approval')],
+    waiting: true,
+  },
+  'document-edit-card': {
+    title: 'Redline perjanjian jual beli tanah',
+    user: 'Bantu rapikan klausul jaminan penjual dan rujukan jadwal pembayaran di Perjanjian Jual Beli Tanah.docx.',
+    text: 'Saya menemukan dua perubahan terbatas yang dapat diterapkan sebagai tracked changes. Saya tidak akan mengubah dokumen sebelum Anda menyetujuinya.',
+    status: 'completed',
+    reasoningDurationMs: 8_000,
+    operations: [editDocumentOperation('completed', editDocumentOutput)],
   },
   // F9 r23 memory approval states. The add variant is a standalone private
   // chat (the prototype's default shell); the update variant is bound to the
@@ -1578,6 +1692,7 @@ export function validateFixtures() {
     'question-multi',
     'question-nda',
     'approval-pending',
+    'document-edit-approval',
     'memory-approval-add',
     'memory-approval-update',
   ])
@@ -1651,6 +1766,7 @@ export async function installRunStreamFixture(page: Page) {
     'question-multi': f5RunFrames('question-multi'),
     'question-nda': f5RunFrames('question-nda'),
     'approval-pending': f5RunFrames('approval-pending'),
+    'document-edit-approval': f5RunFrames('document-edit-approval'),
     'memory-approval-add': f5RunFrames('memory-approval-add'),
     'memory-approval-update': f5RunFrames('memory-approval-update'),
     'web-search-running': webRunFrames('web-search-running'),

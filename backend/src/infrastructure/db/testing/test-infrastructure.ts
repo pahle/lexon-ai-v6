@@ -292,7 +292,7 @@ async function startInfrastructure(): Promise<{
       },
       release,
     };
-  } catch {
+  } catch (cause) {
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
@@ -302,6 +302,7 @@ async function startInfrastructure(): Promise<{
     }
     throw new Error(
       'Integration infrastructure setup failed; check Docker availability, pinned images and migration permissions',
+      { cause },
     );
   }
 }

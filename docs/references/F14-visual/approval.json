@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "status": "approved",
+  "sourceSha": "388ab87df268fa6371d24a439aa89ef970abe96b",
+  "ownerApproval": {
+    "reference": "Owner adjudication in PR #356: F14 STOP (d) approved in full",
+    "date": "2026-12-16"
+  },
+  "environment": {
+    "os": "Linux (linux/x64)",
+    "browser": "Chromium",
+    "playwright": "1.64.1",
+    "node": "v24",
+    "locale": "en-US",
+    "timezone": "Asia/Jakarta"
+  },
+  "images": {
+    "document-docx-editor-readonly-desktop-light": {
+      "path": "review/document-docx-editor-readonly-desktop-light.png",
+      "sha256": "92501c5bffb9ff4c983e57e187a8397965143448ee82f1852ad20452359bb39e",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-readonly-desktop-dark": {
+      "path": "review/document-docx-editor-readonly-desktop-dark.png",
+      "sha256": "3260c330209b04c5b6b0c0bdb8dc8a66b0078c70693a1032f57befddccfbb515",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-readonly-mobile-light": {
+      "path": "review/document-docx-editor-readonly-mobile-light.png",
+      "sha256": "5af58cd0fe7fd3a217ea6db980a31c6d1d48b0800ee611e4abdf9f6e49bed310",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-readonly-mobile-dark": {
+      "path": "review/document-docx-editor-readonly-mobile-dark.png",
+      "sha256": "ca9c0f8b7e0d845c589528c7c6e44c285ae36b5939f9bfa6822b4208ff3641b9",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-editing-desktop-light": {
+      "path": "review/document-docx-editor-editing-desktop-light.png",
+      "sha256": "8b3cab06d1bfd6307409d51ebb2aeada4b49093eb1e61b680ad3d431ee39784d",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-editing-desktop-dark": {
+      "path": "review/document-docx-editor-editing-desktop-dark.png",
+      "sha256": "b63fad10fa9dc9ae3ca451f3f4047cbcfc12efe3428ac2e1af928ede42615276",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-editing-mobile-light": {
+      "path": "review/document-docx-editor-editing-mobile-light.png",
+      "sha256": "87866cde45054f6c9ac42c386b16f15c487ed5b17195d5c0690c9011f1e29963",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-editing-mobile-dark": {
+      "path": "review/document-docx-editor-editing-mobile-dark.png",
+      "sha256": "38683e107cff62f49036048082f2443f767b87d41533aa36531d9a7d2203bad4",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-suggesting-desktop-light": {
+      "path": "review/document-docx-editor-suggesting-desktop-light.png",
+      "sha256": "e8c4fa993bd86031dbe409dd455bf1f975d86c415605743685cc04f6e1a94de0",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-suggesting-desktop-dark": {
+      "path": "review/document-docx-editor-suggesting-desktop-dark.png",
+      "sha256": "943ea4443536c26602cbb4838f850775b85ea5435b11adf400153f14c609e93a",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-suggesting-mobile-light": {
+      "path": "review/document-docx-editor-suggesting-mobile-light.png",
+      "sha256": "939fd3d06c46e5215b318a731a67d1b30374a69a49e0223f577e60b5cfc82129",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-suggesting-mobile-dark": {
+      "path": "review/document-docx-editor-suggesting-mobile-dark.png",
+      "sha256": "16a080e14b6bca042c5153941694add70ab7b3795a425a13d15b9357c662d5b6",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-approval-desktop-light": {
+      "path": "review/chat-document-edit-approval-desktop-light.png",
+      "sha256": "e36448aa35d8db26d2e62d7a77746843d1cde97c6d3f8aac9c56031ebd484ac7",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-approval-desktop-dark": {
+      "path": "review/chat-document-edit-approval-desktop-dark.png",
+      "sha256": "59e7f9b92d50e5adb89e7e2df0b9cd5520f803f4631533824b518b8090dd0edc",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-approval-mobile-light": {
+      "path": "review/chat-document-edit-approval-mobile-light.png",
+      "sha256": "1cd00502affeca4871ed09c946ac5cb96a5d2decbbac82bc5738bb9bdfeab5a8",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-approval-mobile-dark": {
+      "path": "review/chat-document-edit-approval-mobile-dark.png",
+      "sha256": "9aac726d41ff7574056b9462618cb87e1326381a60f8163464688b9c04332403",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-card-desktop-light": {
+      "path": "review/chat-document-edit-card-desktop-light.png",
+      "sha256": "b6b69f3c6ac0c6458832790e7a58dea6f1f4826dc1bed44a90d7706417f67590",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-card-desktop-dark": {
+      "path": "review/chat-document-edit-card-desktop-dark.png",
+      "sha256": "121a1a1b483db65f5a3d99d6a044e81f372b2a8ca3ee095ac5626800314d95be",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-card-mobile-light": {
+      "path": "review/chat-document-edit-card-mobile-light.png",
+      "sha256": "348a2569dc5b8459b90a4a1264ad085b464b64f7f36efe5b459ff01c6ea9a182",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "chat-document-edit-card-mobile-dark": {
+      "path": "review/chat-document-edit-card-mobile-dark.png",
+      "sha256": "de164f4d2cd7fde93c7ed628189ee49c07e323b54375cf87a90d0d757d3dacfb",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-locked-by-other-desktop-light": {
+      "path": "review/document-docx-editor-locked-by-other-desktop-light.png",
+      "sha256": "c3a668fb068bfb6bdf0418902913c96c4c159f7853991cc02ac198cb522c57cb",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-locked-by-other-desktop-dark": {
+      "path": "review/document-docx-editor-locked-by-other-desktop-dark.png",
+      "sha256": "944e435d39878b72079b25a40c71f416d45811a97a94734093d509d8910173ff",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-locked-by-other-mobile-light": {
+      "path": "review/document-docx-editor-locked-by-other-mobile-light.png",
+      "sha256": "123d828eee33c3ff2fac16d10b7d757e7ec80beceb3a2809e770b28cef91ddc3",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-locked-by-other-mobile-dark": {
+      "path": "review/document-docx-editor-locked-by-other-mobile-dark.png",
+      "sha256": "43659acc70ac90bf940ccdd400d9a69246bc0699d37319314f81b7b9df343974",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-conflict-desktop-light": {
+      "path": "review/document-docx-editor-conflict-desktop-light.png",
+      "sha256": "7febad19085cd7caeda1fc8655d9dade2569a4ac946e8ac592dbe951d439753f",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-conflict-desktop-dark": {
+      "path": "review/document-docx-editor-conflict-desktop-dark.png",
+      "sha256": "0f2a3a0d1cadc2938e02b61dd269001cc42e42900231a383c4f9423611255d2b",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-conflict-mobile-light": {
+      "path": "review/document-docx-editor-conflict-mobile-light.png",
+      "sha256": "0b39cf2fb3f386f2088c7252b9b185196e70d8526002fb8500f74c9a246beb9f",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-conflict-mobile-dark": {
+      "path": "review/document-docx-editor-conflict-mobile-dark.png",
+      "sha256": "41492500398a724bd778f73907078d1d3bd9dd6fe788af3bb8484465fd609fd1",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-comments-desktop-light": {
+      "path": "review/document-docx-editor-comments-desktop-light.png",
+      "sha256": "5059024bed4b29de93e8f339ddab2ba00a9e6f79b9a93d0c83729047d5a67a26",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-comments-desktop-dark": {
+      "path": "review/document-docx-editor-comments-desktop-dark.png",
+      "sha256": "b9a83d0dd433d8d01e4742f97e40f64ac4f437bf2fbbfecdfbc683f8684ab825",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-comments-mobile-light": {
+      "path": "review/document-docx-editor-comments-mobile-light.png",
+      "sha256": "50fa54ef297295c674009f0704fb62777a3bca351df9e90280383db2a6fd4fc8",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-comments-mobile-dark": {
+      "path": "review/document-docx-editor-comments-mobile-dark.png",
+      "sha256": "fcd00122e01555596a123217be7ff36f97fd19542330684b45f8cda60e809115",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-ai-edits-desktop-light": {
+      "path": "review/document-docx-editor-ai-edits-desktop-light.png",
+      "sha256": "ec1f3086d0e087ac88b0e02748a486639b5bb372ca8c29bbbc9bd29c93a26b5e",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-ai-edits-desktop-dark": {
+      "path": "review/document-docx-editor-ai-edits-desktop-dark.png",
+      "sha256": "c8168a2f98a9e20fbfdb3809583d0a7eaad65892a59f210120d383f64d6f74d5",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-ai-edits-mobile-light": {
+      "path": "review/document-docx-editor-ai-edits-mobile-light.png",
+      "sha256": "c687809c6b5d9823a5e65b7fe0b61be5f04c7a959060742bf58357aea1a79f20",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-docx-editor-ai-edits-mobile-dark": {
+      "path": "review/document-docx-editor-ai-edits-mobile-dark.png",
+      "sha256": "5c841b1aced2534a3e5c51742368a27be498ff3c98e2b4715fa33dbe267d41f5",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-versions-manage-desktop-light": {
+      "path": "review/document-versions-manage-desktop-light.png",
+      "sha256": "71232bab32eed43bf5d4f95119ead75b63f35a706f9a23ee63385a8b6e852a17",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-versions-manage-desktop-dark": {
+      "path": "review/document-versions-manage-desktop-dark.png",
+      "sha256": "8f693eb0cede40c9d64ddfe809e3b8ca7a9c5e34e9acd06f50b426381f0c9b82",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "document-versions-manage-mobile-light": {
+      "path": "review/document-versions-manage-mobile-light.png",
+      "sha256": "54457363ee941d2680093936276aad02abe20150e11d1e259de39ead0bf75be5",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    },
+    "document-versions-manage-mobile-dark": {
+      "path": "review/document-versions-manage-mobile-dark.png",
+      "sha256": "ad54450264402c58f612ea3eb9fa415f3ca4d6cbf35b9b6ce3be9dc6a1a1ee36",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    }
+  },
+  "amendments": [
+    {
+      "reference": "Owner adjudication in PR #356: F14 STOP (d) approved in full",
+      "date": "2026-12-16",
+      "sourceSha": "388ab87df268fa6371d24a439aa89ef970abe96b",
+      "viewIds": [
+        "document-docx-editor-readonly-desktop-light",
+        "document-docx-editor-readonly-desktop-dark",
+        "document-docx-editor-readonly-mobile-light",
+        "document-docx-editor-readonly-mobile-dark",
+        "document-docx-editor-editing-desktop-light",
+        "document-docx-editor-editing-desktop-dark",
+        "document-docx-editor-editing-mobile-light",
+        "document-docx-editor-editing-mobile-dark",
+        "document-docx-editor-suggesting-desktop-light",
+        "document-docx-editor-suggesting-desktop-dark",
+        "document-docx-editor-suggesting-mobile-light",
+        "document-docx-editor-suggesting-mobile-dark",
+        "chat-document-edit-approval-desktop-light",
+        "chat-document-edit-approval-desktop-dark",
+        "chat-document-edit-approval-mobile-light",
+        "chat-document-edit-approval-mobile-dark",
+        "chat-document-edit-card-desktop-light",
+        "chat-document-edit-card-desktop-dark",
+        "chat-document-edit-card-mobile-light",
+        "chat-document-edit-card-mobile-dark",
+        "document-docx-editor-readonly-desktop-light",
+        "document-docx-editor-readonly-desktop-dark",
+        "document-docx-editor-readonly-mobile-light",
+        "document-docx-editor-readonly-mobile-dark",
+        "document-docx-editor-editing-desktop-light",
+        "document-docx-editor-editing-desktop-dark",
+        "document-docx-editor-editing-mobile-light",
+        "document-docx-editor-editing-mobile-dark",
+        "document-docx-editor-suggesting-desktop-light",
+        "document-docx-editor-suggesting-desktop-dark",
+        "document-docx-editor-suggesting-mobile-light",
+        "document-docx-editor-suggesting-mobile-dark",
+        "document-docx-editor-locked-by-other-desktop-light",
+        "document-docx-editor-locked-by-other-desktop-dark",
+        "document-docx-editor-locked-by-other-mobile-light",
+        "document-docx-editor-locked-by-other-mobile-dark",
+        "document-docx-editor-conflict-desktop-light",
+        "document-docx-editor-conflict-desktop-dark",
+        "document-docx-editor-conflict-mobile-light",
+        "document-docx-editor-conflict-mobile-dark",
+        "document-docx-editor-readonly-desktop-light",
+        "document-docx-editor-readonly-desktop-dark",
+        "document-docx-editor-readonly-mobile-light",
+        "document-docx-editor-readonly-mobile-dark",
+        "document-docx-editor-editing-desktop-light",
+        "document-docx-editor-editing-desktop-dark",
+        "document-docx-editor-editing-mobile-light",
+        "document-docx-editor-editing-mobile-dark",
+        "document-docx-editor-suggesting-desktop-light",
+        "document-docx-editor-suggesting-desktop-dark",
+        "document-docx-editor-suggesting-mobile-light",
+        "document-docx-editor-suggesting-mobile-dark",
+        "document-docx-editor-locked-by-other-desktop-light",
+        "document-docx-editor-locked-by-other-desktop-dark",
+        "document-docx-editor-locked-by-other-mobile-light",
+        "document-docx-editor-locked-by-other-mobile-dark",
+        "document-docx-editor-conflict-desktop-light",
+        "document-docx-editor-conflict-desktop-dark",
+        "document-docx-editor-conflict-mobile-light",
+        "document-docx-editor-conflict-mobile-dark",
+        "document-docx-editor-comments-desktop-light",
+        "document-docx-editor-comments-desktop-dark",
+        "document-docx-editor-comments-mobile-light",
+        "document-docx-editor-comments-mobile-dark",
+        "document-docx-editor-ai-edits-desktop-light",
+        "document-docx-editor-ai-edits-desktop-dark",
+        "document-docx-editor-ai-edits-mobile-light",
+        "document-docx-editor-ai-edits-mobile-dark",
+        "document-versions-manage-desktop-light",
+        "document-versions-manage-desktop-dark",
+        "document-versions-manage-mobile-light",
+        "document-versions-manage-mobile-dark",
+        "document-docx-editor-readonly-desktop-light",
+        "document-docx-editor-readonly-desktop-dark",
+        "document-docx-editor-readonly-mobile-light",
+        "document-docx-editor-readonly-mobile-dark",
+        "document-docx-editor-editing-desktop-light",
+        "document-docx-editor-editing-desktop-dark",
+        "document-docx-editor-editing-mobile-light",
+        "document-docx-editor-editing-mobile-dark",
+        "document-docx-editor-suggesting-desktop-light",
+        "document-docx-editor-suggesting-desktop-dark",
+        "document-docx-editor-suggesting-mobile-light",
+        "document-docx-editor-suggesting-mobile-dark",
+        "document-docx-editor-locked-by-other-desktop-light",
+        "document-docx-editor-locked-by-other-desktop-dark",
+        "document-docx-editor-locked-by-other-mobile-light",
+        "document-docx-editor-locked-by-other-mobile-dark",
+        "document-docx-editor-conflict-desktop-light",
+        "document-docx-editor-conflict-desktop-dark",
+        "document-docx-editor-conflict-mobile-light",
+        "document-docx-editor-conflict-mobile-dark",
+        "document-docx-editor-comments-desktop-light",
+        "document-docx-editor-comments-desktop-dark",
+        "document-docx-editor-comments-mobile-light",
+        "document-docx-editor-comments-mobile-dark",
+        "document-docx-editor-ai-edits-desktop-light",
+        "document-docx-editor-ai-edits-desktop-dark",
+        "document-docx-editor-ai-edits-mobile-light",
+        "document-docx-editor-ai-edits-mobile-dark",
+        "document-versions-manage-desktop-light",
+        "document-versions-manage-desktop-dark",
+        "document-versions-manage-mobile-light",
+        "document-versions-manage-mobile-dark"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { DocumentDetail, DocumentVersionPage } from '@lexon/contracts';
 import { DocumentVersionsPage } from '../src/components/matters/documents/document-versions-page';
 import type { DocumentsApi } from '../src/lib/documents-api';
-import { render, settleUntil } from './render';
+import { act } from 'react';
+import { render, settle, settleUntil } from './render';
 import { ShellHeaderContext } from '../src/components/shell/shell-header-context';
 
 vi.mock('next/navigation', () => ({
@@ -85,6 +86,14 @@ function clientWith(
         `/api/projects/${p}/documents/${d}/versions/${v}/download`,
     ),
     contentUrl: vi.fn(),
+    restoreEditorVersion: vi.fn(async () => ({
+      versionId: '99999999-9999-4999-8999-999999999999',
+      sha256: 'ab'.repeat(32),
+      sizeBytes: 128,
+      createdAt: '2026-12-01T09:00:00.000Z',
+    })),
+    renameEditorVersion: vi.fn(async () => undefined),
+    deleteEditorVersion: vi.fn(async () => undefined),
   } as unknown as DocumentsApi;
 }
 
@@ -168,4 +177,248 @@ it('deleted or inaccessible documents land on the not-found panel', async () => 
   );
   expect(view.container.textContent).toContain('Back to the matter');
   await view.unmount();
+});
+
+async function openVersionRowMenu(
+  view: Awaited<ReturnType<typeof render>>,
+  versionNumber: number,
+) {
+  const row = [...view.container.querySelectorAll('tr')].find((el) =>
+    el.textContent?.includes(`v${versionNumber}`),
+  );
+  const trigger = row?.querySelector(
+    `button[aria-label="Actions for version ${versionNumber}"]`,
+  ) as HTMLElement | null;
+  expect(trigger, `row menu for v${versionNumber}`).toBeTruthy();
+  await act(async () => trigger!.click());
+  await settle();
+}
+
+function menuItem(label: string) {
+  const item = [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+    el.textContent?.includes(label),
+  ) as HTMLElement | undefined;
+  expect(item, `${label} menu item`).toBeTruthy();
+  return item!;
+}
+
+function button(label: string) {
+  const control = [...document.querySelectorAll('button')].find(
+    (el) => el.textContent?.trim() === label,
+  ) as HTMLElement | undefined;
+  expect(control, `${label} button`).toBeTruthy();
+  return control!;
+}
+
+it('restoring a prior version confirms first, calls the editor restore route, and refreshes the list', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    originalFileName: 'contract-v1.docx',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    originalFileName: 'contract-v2.docx',
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  await act(async () => menuItem('Restore').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('Restore version 1?') === true,
+  );
+  expect(document.body.textContent).toContain(
+    'Restore writes a new immutable child version',
+  );
+  await act(async () => button('Restore version').click());
+  await settleUntil(
+    () => vi.mocked(client.restoreEditorVersion).mock.calls.length === 1,
+  );
+  expect(client.restoreEditorVersion).toHaveBeenCalledWith(
+    projectId,
+    documentId,
+    v1.id,
+  );
+  await settleUntil(() => vi.mocked(client.versions).mock.calls.length > 1);
+  await view.unmount();
+});
+
+it('renaming a version sends only the bounded original file name and refreshes', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    originalFileName: 'contract-v1.docx',
+  });
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  await act(async () => menuItem('Rename').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('Rename version 1') === true,
+  );
+  const input = document.querySelector(
+    '#version-rename-input',
+  ) as HTMLInputElement | null;
+  expect(input?.value).toBe('contract-v1.docx');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input!, 'contract-final.docx');
+    input!.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => button('Rename version').click());
+  await settleUntil(
+    () => vi.mocked(client.renameEditorVersion).mock.calls.length === 1,
+  );
+  expect(client.renameEditorVersion).toHaveBeenCalledWith(
+    projectId,
+    documentId,
+    v1.id,
+    { originalFileName: 'contract-final.docx' },
+  );
+  await settleUntil(() => vi.mocked(client.versions).mock.calls.length > 1);
+  await view.unmount();
+});
+
+it('deleting a version confirms destructively, calls the editor delete route, and surfaces legal-hold refusal', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  });
+  const v2 = version({
+    versionNumber: 2,
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  });
+  const client = clientWith(detail(v2), {
+    items: [v2, v1],
+    pageInfo: { nextCursor: null },
+  });
+  vi.mocked(client.deleteEditorVersion).mockRejectedValue(
+    Object.assign(new Error('legal hold'), { code: 'LEGAL_HOLD_ACTIVE' }),
+  );
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  await act(async () => menuItem('Delete').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('Delete version 1?') === true,
+  );
+  expect(document.body.textContent).toContain('cannot be undone');
+  await act(async () => button('Delete version').click());
+  await settleUntil(
+    () => document.body.textContent?.includes('on legal hold') === true,
+  );
+  expect(client.deleteEditorVersion).toHaveBeenCalledWith(
+    projectId,
+    documentId,
+    v1.id,
+  );
+  await view.unmount();
+});
+
+it('viewers cannot manage versions and the sole remaining version has no delete action', async () => {
+  const v1 = version({
+    versionNumber: 1,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  });
+  const client = clientWith(detail(v1), {
+    items: [v1],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'viewer' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(view, 1);
+  expect(menuItem('Download')).toBeTruthy();
+  for (const label of ['Restore', 'Rename', 'Delete'])
+    expect(
+      [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+        el.textContent?.includes(label),
+      ),
+    ).toBeUndefined();
+  await view.unmount();
+
+  document.body.innerHTML = '';
+  const ownerView = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'PT Sinar Abadi', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    (ownerView.container.textContent ?? '').includes('Uploaded by'),
+  );
+  await openVersionRowMenu(ownerView, 1);
+  expect(menuItem('Rename')).toBeTruthy();
+  expect(
+    [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes('Delete'),
+    ),
+  ).toBeUndefined();
+  expect(ownerView.container.textContent).toContain(
+    'deletion never removes the last version',
+  );
+  await ownerView.unmount();
 });

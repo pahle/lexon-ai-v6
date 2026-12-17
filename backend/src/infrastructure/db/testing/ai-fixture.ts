@@ -617,6 +617,135 @@ export async function createAiFixture(services: Services) {
       }
       return bound;
     },
+    /** F14 evaluation fixture: seeds one project-bound DOCX row family per
+     * edit scenario. Object bytes are written separately by the evaluation
+     * harness because this fixture deliberately owns database rows only. */
+    async seedEditDocumentScenarios(
+      scenarios: ReadonlyArray<{
+        readonly scenarioId: string;
+        readonly documentText: string;
+      }>,
+    ): Promise<
+      Map<
+        number,
+        Map<
+          string,
+          {
+            chatId: string;
+            documentId: string;
+            documentVersionId: string;
+            objectKey: string;
+          }
+        >
+      >
+    > {
+      const bound = new Map<
+        number,
+        Map<
+          string,
+          {
+            chatId: string;
+            documentId: string;
+            documentVersionId: string;
+            objectKey: string;
+          }
+        >
+      >();
+      for (const [index, tenant] of tenants.entries()) {
+        const scenariosForTenant = new Map<
+          string,
+          {
+            chatId: string;
+            documentId: string;
+            documentVersionId: string;
+            objectKey: string;
+          }
+        >();
+        for (const scenario of scenarios) {
+          const projectId = randomUUID();
+          const chatId = randomUUID();
+          const documentId = randomUUID();
+          const documentVersionId = randomUUID();
+          const objectKey = `active/${tenant.orgId}/${documentVersionId}`;
+          await migrator.query(
+            `INSERT INTO app.projects(id,org_id,owner_user_id,name)
+             VALUES ($1,$2,$3,$4)`,
+            [
+              projectId,
+              tenant.orgId,
+              tenant.userId,
+              `Eval ${scenario.scenarioId}`,
+            ],
+          );
+          await migrator.query(
+            `INSERT INTO app.chats(id,org_id,owner_user_id,title,project_id)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [
+              chatId,
+              tenant.orgId,
+              tenant.userId,
+              `eval ${scenario.scenarioId}`,
+              projectId,
+            ],
+          );
+          await migrator.query(
+            `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [
+              tenant.orgId,
+              documentId,
+              projectId,
+              tenant.userId,
+              `eval-${scenario.scenarioId}.docx`,
+            ],
+          );
+          await migrator.query(
+            `INSERT INTO app.document_versions(
+               org_id,id,document_id,version_number,original_file_name,media_type,
+               size_bytes,sha256,object_key,status,page_count,language,
+               created_by_user_id,activated_at,processed_at
+             ) VALUES (
+               $1,$2,$3,1,$4,'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+               $5,decode($6,'hex'),$7,'ready',1,'eng',
+               $8,clock_timestamp(),clock_timestamp()
+             )`,
+            [
+              tenant.orgId,
+              documentVersionId,
+              documentId,
+              `eval-${scenario.scenarioId}.docx`,
+              Buffer.byteLength(scenario.documentText, 'utf8'),
+              '0'.repeat(64),
+              objectKey,
+              tenant.userId,
+            ],
+          );
+          await migrator.query(
+            `UPDATE app.documents
+             SET current_version_id=$3,version_count=1
+             WHERE org_id=$1 AND id=$2`,
+            [tenant.orgId, documentId, documentVersionId],
+          );
+          await migrator.query(
+            `INSERT INTO app.document_chunks(
+               org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor
+             ) VALUES (
+               $1,$2,0,$3,'english',to_tsvector('english',$3),
+               '{"pageStart":1,"pageEnd":1}'::jsonb
+             )`,
+            [tenant.orgId, documentVersionId, scenario.documentText],
+          );
+          scenariosForTenant.set(scenario.scenarioId, {
+            chatId,
+            documentId,
+            documentVersionId,
+            objectKey,
+          });
+        }
+        bound.set(index, scenariosForTenant);
+      }
+      return bound;
+    },
     /** F21 evaluation fixture: seeds custom skills with their references so
      * the catalog, load_skill and read_skill_reference resolve real rows.
      * Returns tenant index → scenarioId → skill name → key binding, the

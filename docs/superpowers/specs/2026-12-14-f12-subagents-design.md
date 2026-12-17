@@ -1,8 +1,8 @@
 # F12 — Subagents design
 
-Date: 2026-12-14  
-Status: STOP (a) proposal for owner adjudication  
-Brief: `docs/briefs/F12-subagents.md`  
+Date: 2026-12-14
+Status: STOP (a) proposal for owner adjudication
+Brief: `docs/briefs/F12-subagents.md`
 Integration branch: `f12-subagents`; draft integration PR #320
 
 ## 1. Intent

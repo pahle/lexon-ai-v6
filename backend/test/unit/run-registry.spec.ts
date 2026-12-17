@@ -226,6 +226,16 @@ describe('run registry', () => {
         registered,
       ]),
     );
+    const editDocument = PRODUCTION_ENGINE_REGISTRATIONS.tools.find(
+      (tool: { id: string }) => tool.id === 'edit_document',
+    );
+    expect(editDocument).toMatchObject({
+      kind: 'write',
+      pauseKind: 'approval',
+      capabilities: ['editor.write'],
+      idempotency: { mode: 'transactional' },
+    });
+
     expect(byId.get('chat')).toMatchObject({
       capabilities: [
         'chat.ask',
@@ -237,6 +247,7 @@ describe('run registry', () => {
         'webresearch.read',
         'subagents.delegate',
         'skills.read',
+        'editor.write',
       ],
       maxIterations: 6,
     });
@@ -253,6 +264,7 @@ describe('run registry', () => {
         'webresearch.read',
         'subagents.delegate',
         'skills.read',
+        'editor.write',
       ],
       maxIterations: 6,
       contextBudgets: {
@@ -290,7 +302,7 @@ describe('run registry', () => {
       'subagents.delegate',
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(4);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(13);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(14);
   });
 });
 

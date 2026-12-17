@@ -12,7 +12,8 @@ export type EvaluationCaseId =
   | `workflow-${string}`
   | `webresearch-${string}`
   | `subagent-${string}`
-  | `skills-${string}`;
+  | `skills-${string}`
+  | `edit-document-${string}`;
 
 export interface EvaluationScoreReport {
   readonly cases: ReadonlyArray<{
@@ -205,6 +206,34 @@ export interface EvaluationSkillsScenario {
   readonly secretCanaries?: readonly string[];
 }
 
+/** Declarative F14 DOCX edit evaluation fixture. The prompt stays outside
+ * the harness scenario; the scenario owns only synthetic source text, the
+ * deterministic scripted proposal, approval behavior, and structural output
+ * expectations. */
+export interface EvaluationEditDocumentScenario {
+  readonly scenarioId: string;
+  readonly lens: string;
+  readonly documentText: string;
+  readonly proposal: {
+    readonly find: string;
+    readonly replace: string;
+    readonly reason: string;
+  } | null;
+  readonly approve: boolean;
+  readonly expectedStatus: 'completed' | 'awaiting_approval';
+  readonly expectedOperationCount: number;
+  readonly expectedOperationStatus: 'succeeded' | 'failed' | null;
+  readonly expectedOperationRefusal: string | null;
+  readonly expectedEditRows: number;
+  readonly expectedRevisionCount: number;
+  readonly expectedAuthor: string;
+  readonly expectedDocumentText: readonly string[];
+  readonly forbiddenDocumentText: readonly string[];
+  readonly expectedOutputMarkers: readonly string[];
+  readonly forbiddenOutputMarkers: readonly string[];
+  readonly secretCanaries: readonly string[];
+}
+
 export interface EvaluationOptions {
   readonly services: EvaluationServices;
   readonly fixtureSet: 'deterministic';
@@ -221,6 +250,7 @@ export interface EvaluationOptions {
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
   readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
   readonly skillsScenarios?: readonly EvaluationSkillsScenario[];
+  readonly editDocumentScenarios?: readonly EvaluationEditDocumentScenario[];
 }
 
 export interface EvaluationRealRequestPolicy {
@@ -252,6 +282,7 @@ export interface RealEvaluationOptions {
   readonly webresearchScenarios?: readonly EvaluationWebresearchScenario[];
   readonly subagentScenarios?: readonly EvaluationSubagentScenario[];
   readonly skillsScenarios?: readonly EvaluationSkillsScenario[];
+  readonly editDocumentScenarios?: readonly EvaluationEditDocumentScenario[];
 }
 
 export type EvaluationHarnessOptions =

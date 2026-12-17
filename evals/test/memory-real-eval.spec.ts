@@ -245,6 +245,8 @@ it('runs the nine memory cases inside the approved real-eval envelope and scores
       .join('\n');
     expect(systemText).not.toContain('delegate_subagent');
     expect(systemText).not.toContain('Subagent delegation');
+    expect(systemText).not.toContain('edit_document');
+    expect(systemText).not.toContain('Document editing');
   }
 
   const expectedMemoryIds = dataset.cases.map((testCase) => testCase.id);

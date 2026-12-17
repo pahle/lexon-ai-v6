@@ -43,12 +43,18 @@ import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
 import {
   chatRunServiceProvider,
+  editorPortProvider,
   subagentWebBudgetsProvider,
 } from '../modules/chat/chat-runtime.providers.js';
 import {
   createWebresearchAvailability,
   FeatureSettingsRepository,
 } from '../modules/webresearch/index.js';
+import {
+  composeFeatureAvailability,
+  createSkillsAvailability,
+} from '../modules/skills/index.js';
+import { createEditorAvailability } from '../modules/editor/index.js';
 import { StepPermitManager } from '../infrastructure/queue/step-permits.js';
 import { queueStepPermitPrefix } from '../infrastructure/queue/queue-producer.js';
 
@@ -87,6 +93,7 @@ export function aiWorkerProviders(
       useFactory: (sweep: RetentionSweepService, logger: PinoLogger) =>
         new RetentionSweepWorker(sweep, logger),
     },
+    editorPortProvider(config),
     subagentWebBudgetsProvider(config),
     chatRunServiceProvider(config),
     {
@@ -292,13 +299,17 @@ export function aiWorkerProviders(
         // step execution. The availability closure is stateless; constructing
         // it here mirrors chat-runtime.providers.ts.
         const featureSettings = new FeatureSettingsRepository();
-        const featureAvailability = createWebresearchAvailability({
-          deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
-          userFeatureEnabled: async (_userId, feature, tx) => {
-            if (tx === undefined) return false;
-            return (await featureSettings.enabled(tx, feature)) === true;
-          },
-        });
+        const featureAvailability = composeFeatureAvailability([
+          createWebresearchAvailability({
+            deploymentConfigured: config.webresearch.tavilyApiKey !== undefined,
+            userFeatureEnabled: async (_userId, feature, tx) => {
+              if (tx === undefined) return false;
+              return (await featureSettings.enabled(tx, feature)) === true;
+            },
+          }),
+          createSkillsAvailability(),
+          createEditorAvailability(),
+        ]);
         return new StepExecutor({
           database: db,
           runs,

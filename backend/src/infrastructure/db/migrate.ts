@@ -17,8 +17,8 @@ export async function migrateDatabase(migratorUrl: string): Promise<void> {
         new URL('../../../drizzle/', import.meta.url),
       ),
     });
-  } catch {
-    throw new Error('Database migration failed');
+  } catch (cause) {
+    throw new Error('Database migration failed', { cause });
   } finally {
     await client.end();
   }

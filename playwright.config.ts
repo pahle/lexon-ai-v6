@@ -3,7 +3,7 @@ export default defineConfig({
   testDir: '.',
   timeout: 45000,
   expect: { timeout: 10000 },
-  snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
+  snapshotPathTemplate: '{testDir}/docs/references/{arg}{ext}',
   workers: 1,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
@@ -126,7 +126,7 @@ export default defineConfig({
         'backend/test/e2e/brand-visual-f17-usage-audit.spec.ts',
         'backend/test/e2e/brand-visual-f18-lifecycle.spec.ts',
       ],
-      snapshotPathTemplate: '{testDir}/docs/references/F4.1-visual/{arg}{ext}',
+      snapshotPathTemplate: '{testDir}/docs/references/{arg}{ext}',
       use: {
         deviceScaleFactor: 1,
         locale: 'en-US',

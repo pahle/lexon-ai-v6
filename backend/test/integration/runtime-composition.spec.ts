@@ -141,13 +141,11 @@ test('document-worker boot imports no AI and opens no TCP listener', async ({
     await rm(directory, { recursive: true, force: true });
   }
 });
-test('AI worker boots without storage or provider secrets and closes its processor', async ({
+test('AI worker boots with object storage and without provider secrets, then closes its processor', async ({
   services,
 }) => {
   const directory = await mkdtemp(join(tmpdir(), 'lexon-ai-root-'));
   const env = runtimeEnvironment(services, join(directory, 'health.json'));
-  for (const key of Object.keys(env))
-    if (key.startsWith('S3_')) delete env[key];
   const app = await createRuntimeContext(
     'ai-worker',
     loadRuntimeConfig('ai-worker', env),

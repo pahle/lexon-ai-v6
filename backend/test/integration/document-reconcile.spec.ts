@@ -404,3 +404,74 @@ test('reconcile sweeps orphaned enrichment objects but retains pointed objects a
     await pools.close();
   }
 });
+
+test('reconcile sweeps superseded editor draft objects but retains the live generation', async ({
+  services,
+}) => {
+  const pools = await seedBase(services);
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const db = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 5000,
+  });
+  try {
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count)
+       VALUES ($1,$2,$3,$4,'draft-host.docx',1)`,
+      [ORG, documentId, PROJECT, USER],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_versions(
+         org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,
+         object_key,status,created_by_user_id)
+       VALUES ($1,$2,$3,1,'draft-host.docx',
+         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+         3,decode($4,'hex'),$5,'ready',$6)`,
+      [
+        ORG,
+        versionId,
+        documentId,
+        'ab'.repeat(32),
+        `active/${ORG}/${documentId}/${versionId}/${randomUUID()}`,
+        USER,
+      ],
+    );
+    const liveKey = `active/${ORG}/${documentId}/drafts/${USER}/${randomUUID()}`;
+    const supersededKey = `active/${ORG}/${documentId}/drafts/${USER}/${randomUUID()}`;
+    await pools.migrator.query(
+      `INSERT INTO app.document_working_drafts(
+         org_id,document_id,user_id,base_version_id,object_key,size_bytes,sha256)
+       VALUES ($1,$2,$3,$4,$5,3,decode($6,'hex'))`,
+      [ORG, documentId, USER, versionId, liveKey, 'ab'.repeat(32)],
+    );
+    await storage.put(liveKey, new Uint8Array([1]));
+    await storage.put(supersededKey, new Uint8Array([2]));
+
+    const reconcile = new DocumentReconcileService(
+      db,
+      storage,
+      { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
+      services.appUrl,
+    );
+    const futureNow = new Date(Date.now() + 25 * 60 * 60 * 1000);
+    const result = await reconcile.reconcile(futureNow);
+
+    expect(result.orphanObjects).toBe(1);
+    expect(await storage.head(supersededKey)).toBeNull();
+    expect(await storage.head(liveKey)).not.toBeNull();
+    await reconcile.close();
+  } finally {
+    await db.close();
+    await storage.close();
+    await pools.close();
+  }
+});

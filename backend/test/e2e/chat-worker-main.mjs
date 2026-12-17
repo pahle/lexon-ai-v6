@@ -461,6 +461,45 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      // F14 document-edit acceptance marker: only the model is scripted.
+      // The prompt carries real fixture ids so the production pause, approval,
+      // canonical worker mutation, immutable version, and decision card all
+      // execute through the ordinary backend/tool path.
+      const f14Edit = prompt.match(
+        /\[f14-edit-document:([0-9a-f-]{36}):([0-9a-f-]{36})\]/u,
+      );
+      if (count === 1 && f14Edit) {
+        yield {
+          type: 'tool-proposal',
+          toolCallId: `f14-edit-document-${runId}`,
+          toolName: 'edit_document',
+          input: {
+            documentId: f14Edit[1],
+            versionId: f14Edit[2],
+            substitutions: [
+              {
+                find: 'within 7 days',
+                replace: 'within 30 days',
+                reason: 'Align the payment deadline.',
+              },
+            ],
+          },
+        };
+        yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 4 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 4, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
       // F12 subagent acceptance markers: only the parent/child model output is
       // scripted. `delegate_subagent` admission, child execution, scoped and
       // typed refusals, budget exhaustion, cancellation cascade, persistence,

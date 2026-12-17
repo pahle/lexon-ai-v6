@@ -193,6 +193,18 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       },
       workflow_shares: { role: "'viewer'" },
       legal_holds: { resource_type: "'document'" },
+      // F14 editor rows are CHECK-fenced: hashes are exactly 32 bytes, lock
+      // expiry is strictly after acquisition, and AI revision anchors are a
+      // closed structural envelope with no document text.
+      document_working_drafts: {
+        sha256: "decode(repeat('ab',32),'hex')",
+      },
+      document_editor_locks: {
+        expires_at: "clock_timestamp()+interval '1 hour'",
+      },
+      document_edits: {
+        revision_anchor: `'{"v":1,"partName":"/word/document.xml","revisions":[{"kind":"insert","id":"1","author":"seed","date":"2026-01-01T00:00:00.000Z","startParagraphId":"p","endParagraphId":"p","startOffset":0,"endOffset":0}]}'::jsonb`,
+      },
       lifecycle_deletion_work: {
         resource_type: "'document'",
         basis: "'document_delete'",
