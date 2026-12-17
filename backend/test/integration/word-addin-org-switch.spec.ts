@@ -101,3 +101,73 @@ test('organization switch: fresh handoff for target org, prior family revoked on
     await organizations.close();
   }
 });
+
+test('deleting organization: refresh fails uniformly closed', async ({
+  services,
+}) => {
+  if (!services.appUrl) throw new Error('appUrl required');
+  const urls = { ...services, appUrl: services.appUrl };
+  const proof = await createAuthFixture(urls);
+  const organizations = createOrganizationInspector(urls);
+  const database = new TenantDatabase({
+    appUrl: urls.appUrl,
+    poolMax: 3,
+    statementTimeoutMs: 5000,
+  });
+  const handoff = new AddinHandoffService(database, { targetOrigin: TARGET_ORIGIN });
+  const sessions = new AddinSessionService(database, proof.integration, {
+    targetOrigin: TARGET_ORIGIN,
+  });
+  const identities = new IdentitySessionService(proof.integration);
+  const security = securityHarness(proof);
+  try {
+    const email = `${randomUUID()}@example.test`;
+    const password = 'Inactive-org-42!';
+    const user = await proof.signIn({ body: { name: 'Inactive user', email, password } });
+    const cookie = responseCookies(
+      await security.run('/sign-in/email', { email, password }, new Headers()),
+    );
+    const team = await organizations.seedTeam([user.userId]);
+    await security.identity(cookie, (identity) =>
+      identities.select(identity, team.id),
+    );
+    // Live family in the team organization.
+    let session!: Awaited<ReturnType<typeof sessions.exchange>>;
+    await security.identity(cookie, async (identity) => {
+      const state = validState();
+      const ticket = await handoff.issueTicket(identity, { state });
+      session = await sessions.exchange({
+        ticket: ticket.ticket,
+        state,
+        addinVersion: '0.1.0',
+      });
+    });
+    expect(session.organizationId).toBe(team.id);
+    // Sanity: refresh succeeds while the organization is active.
+    const rotated = await sessions.refresh({ refreshToken: session.refreshToken });
+    expect(rotated.organizationId).toBe(team.id);
+    // Move the organization into deletion underneath the live family — direct
+    // migrator mutation, exactly what an admin suspension does.
+    const { createPlatformPools } = await import(
+      '../../src/infrastructure/db/testing/platform-console-fixture.js'
+    );
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        "UPDATE auth.organization SET state='deleting' WHERE id=$1",
+        [team.id],
+      );
+    } finally {
+      await pools.close();
+    }
+    // THE PROOF: refresh now fails with the identical uniform rejection —
+    // a deleting organization is indistinguishable from every other dead
+    // binding, and no bearer material ever issues against it.
+    await expect(
+      sessions.refresh({ refreshToken: rotated.refreshToken }),
+    ).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+  } finally {
+    await database.close();
+    await organizations.close();
+  }
+});
