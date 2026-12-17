@@ -195,3 +195,32 @@ Fresh local validation:
 Calibration run `50011053064` on exact head `6f9e025c2e7fed582e2e09b1b9ab872d27c98191` did collect and execute the calibration test, consuming the single authorized live-provider attempt. The artifact `tabular-usage-calibration.json` records `outcome: failed` with no provider, generation id, token usage, or cost; the request failed before generation metadata existed. No second paid request was dispatched.
 
 Offline provider-route diagnosis: the F3 owner-reviewed design pinned `openai/gpt-6-luna` to `azure/us` because that endpoint tag was observed on 2026-11-05. The current unauthenticated OpenRouter endpoint catalog for `openai/gpt-6-luna` exposes `openai/flex`, `google-vertex/global`, `amazon-bedrock/global`, `openai`, `azure`, and `openai/fast`; `azure/us` is absent. Because the structured caller correctly sends `only/order=['azure/us']` with fallback disabled, the fast pre-generation failure is consistent with upstream route drift rather than tabular extraction logic. Changing the pinned compliance route to plain `azure` is not implemented unilaterally; it requires owner review/reattestation. This is a STOP (c) adjudication item, not a silently resolved implementation detail.
+
+## 2026-12-17 active-run lifecycle corrective evidence
+
+Post-adjudication-package review found real non-spend backend lifecycle defects on the green exact head `23e0622d175b76d54012644dcfa67f2a66b1bace`:
+
+1. **Overlapping runs were admitted.** `POST /runs` and `POST /cells/retry` had no active-run exclusivity check. Two concurrent runs on one review could interleave cell writes and reconciliation, violating the run-generation fencing invariant.
+2. **Extraction-changing structural mutations were admitted mid-run.** Column question/schema updates, column deletion, and row deletion proceeded while a run was active, corrupting the active run's target snapshot semantics.
+3. **Review detail hardcoded `activeRunCount: 0`**, so review status never reported `running` even while a run was active.
+
+Design basis: brief and design are silent on overlapping runs; conservative v1 semantics reject overlap with typed 409 because relaxing a restriction later is backward-compatible while adding one later is not. Worker cell selection is `runId`-filtered (`tabular-extraction-worker.ts`), so `addRow`/`reorderRows` during an active run are safe and remain allowed — new row cells have `run_id = null` and are never picked up by the active run.
+
+Implementation: `TabularReviewRepository.lockReview` (`SELECT 1 ... FOR UPDATE` on the review row) plus `activeRunCount`; service `requireNoActiveRun` guard inside the same transaction as start/retry/mutation, called from `startRun`, `retryCells`, `updateColumn`, `deleteColumn`, `deleteRow`; detail now computes the real active count. The review-row lock serializes concurrent start/retry admission so two simultaneous starts cannot both pass the guard.
+
+Red/green evidence:
+
+| Evidence                                                                  | Result                                                                                       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Overlapping start/retry RED                                               | `/tmp/f13-active-run-red.txt` (start 201 vs 409, retry admitted)                             |
+| Structural mutation RED                                                   | `/tmp/f13-active-structure-red.txt` (active column PATCH 200 vs 409)                         |
+| Detail status RED                                                         | `/tmp/f13-detail-active-red.txt` (detail `draft` vs `running`)                               |
+| Focused active-run GREEN                                                  | `/tmp/f13-active-detail-green.txt` 2/2                                                       |
+| Adjusted quota/manual regressions GREEN                                   | `/tmp/f13-active-regression-targeted.txt` 2/2                                                |
+| Full tabular integration GREEN                                            | **33/33** `/tmp/f13-full-active-final.txt`                                                   |
+
+Pre-existing quota and manual-overwrite tests intentionally started a second run while the first was still active; both were adjusted to cancel the initial run first so they continue testing orthogonal quota/overwrite behavior rather than overlap admission.
+
+Calibration harness hardening (test-only, no paid spend): the calibration spec now schema-parses the model allowlist, requires `openai/gpt-6-luna` to be allowlisted, and in live mode calls `preflightOpenRouterPinnedRoute` — a zero-cost unauthenticated endpoint-catalog check — **before** constructing the provider path, so a missing pinned route fails fast instead of consuming the single authorized paid attempt. The artifact now records safe `cellStatus`/`cellErrorCode` so a post-generation cell failure is distinguishable from a pre-generation route failure. Evidence: preflight unit 4/4 `/tmp/f13-preflight-unit-corrective.txt`; scripted calibration regression 1/1 `/tmp/f13-calibration-scripted-final.txt` with `cellStatus: done`, `cellErrorCode: null`; typecheck `/tmp/f13-final-typecheck.txt`; lint/boundary 107/107 `/tmp/f13-final-lint.txt`; Prettier `/tmp/f13-final-prettier.txt`; `git diff --check` `/tmp/f13-final-diffcheck.txt` all green.
+
+This corrective work invalidates exact head `23e0622d175b76d54012644dcfa67f2a66b1bace` as the final STOP (c) head; a fresh exact-head CI run on the corrective head is mandatory. The calibration route adjudication question (reattest plain `azure` vs another path) remains open and unchanged; no paid request was or will be redispatched without fresh explicit owner authorization for the final pushed SHA.
