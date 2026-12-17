@@ -13,7 +13,8 @@
     "test": "vitest run --config vitest.config.ts",
     "test:e2e": "node ../scripts/e2e.mjs --package word-add-in",
     "dev": "webpack --config webpack.config.mjs --mode development --watch",
-    "format": "prettier --write --ignore-path ../.prettierignore ."
+    "format": "prettier --write --ignore-path ../.prettierignore .",
+    "prebuild": "node scripts/render-manifest.mjs --set LEXON_ADDIN_ORIGIN=https://addin.dev.lexon.invalid --set LEXON_APP_ORIGIN=https://app.dev.lexon.invalid > /dev/null"
   },
   "dependencies": {
     "@lexon/contracts": "workspace:*",
@@ -26,6 +27,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "copy-webpack-plugin": "14.0.0",
+    "fast-xml-parser": "5.12.1",
     "ts-loader": "9.6.2",
     "webpack": "5.113.0",
     "webpack-cli": "7.3.3"

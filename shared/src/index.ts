@@ -1,3 +1,4 @@
+export * from './addin.js';
 export * from './identity.js';
 export * from './diagnostic.js';
 export * from './error.js';

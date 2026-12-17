@@ -82,3 +82,15 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     @lexon/word-add-in plus both boundary spec files.
     Next: Task 2 — manifest template + validation incl. runtime-config contract.
 
+12. **Task 2 complete — manifest template + validation** (pending commit):
+    scripts/render-manifest.mjs validates well-formedness, required elements,
+    HTTPS-only substitution, duplicate IDs, icon asset existence, AppDomain
+    wildcard rejection (v1 ships none); shared/src/addin.ts carries the strict
+    runtime-config Zod contract (exact HTTPS origin, no paths/queries/
+    placeholders); word-add-in/src/config/runtime-config.ts fails closed with
+    no-store loading; icons 16/32/80 generated via scripts/generate-addin-icons.mjs
+    (Playwright canvas, brand monogram). Tests-first evidence:
+    word-add-in/test/manifest-validation.spec.ts + runtime-config.spec.ts RED
+    then GREEN; all gates green incl. prebuild template render validation.
+    Next: Task 3 — r32 prototype evidence + STOP (b) adjudication request.
+
