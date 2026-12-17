@@ -26,7 +26,7 @@ text or OOXML payload text.
   in this run. Network APIs were hard-failed in the worker lane; successful
   completion therefore evidences no required network egress.
 - Office host port: PASS. The harness proves primary `insertOoxml(..., Replace)`,
-  automatic fallback to WordApi 1.4 tracked text plus `Range.insertComment`,
+  automatic fallback to WordApi 1.4 tracked text plus `Range.insertComment` on the inserted range with prior change-tracking mode restoration,
   stale-target fail-closed behavior, compatibility-failure fallback, and
   unsupported-host failure. Real Word desktop/web validation remains STOP (c)
   evidence because CI cannot run Microsoft Word.

@@ -33,8 +33,8 @@ Hard boundaries:
 | Source, version/date read                                                                                                                                         | Verified fact                                                                                                                                                                                                                                                                                                          | Design consequence                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Microsoft Learn, `Word.Range.insertOoxml`, WordApi 1.1, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                       | `insertOoxml(ooxml, insertLocation)` exists on ranges/bodies/paragraphs/content controls and accepts Replace/Start/End/Before/After.                                                                                                                                                                                   | Primary insertion path sends a flat-OPC OOXML string and uses `Replace` only after target verification.                                                                                                                                                                                                |
-| Microsoft Learn, manage tracked changes in Word, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/word/manage-tracked-changes` | `Document.changeTrackingMode` supports Off/TrackAll/TrackMineOnly in WordApi 1.4.                                                                                                                                                                                                                                      | Fallback enables `TrackMineOnly` for the insertion operation.                                                                                                                                                                                                                                          |
-| Microsoft Learn, `Word.Range.insertComment`, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                     | `insertComment` is available in WordApi 1.4.                                                                                                                                                                                                                                                                           | Fallback always attaches the Lexon rationale/provenance comment.                                                                                                                                                                                                                                       |
+| Microsoft Learn, manage tracked changes in Word, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/word/manage-tracked-changes` | `Document.changeTrackingMode` supports Off/TrackAll/TrackMineOnly in WordApi 1.4.                                                                                                                                                                                                                                      | Fallback enables `TrackMineOnly` only for the insertion operation and restores the document's prior mode afterward.                                                                                                                                                                                    |
+| Microsoft Learn, `Word.Range.insertComment`, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                     | `insertComment` is available in WordApi 1.4.                                                                                                                                                                                                                                                                           | Fallback always attaches the Lexon rationale/provenance comment to the inserted replacement range.                                                                                                                                                                                                     |
 | Microsoft Learn, Dialog API `displayDialogAsync`/`messageParent`, read 2026-12-17                                                                                 | HTTPS is mandatory. The dialog starts on the add-in domain and may redirect cross-domain. `messageParent` crosses domains only when Dialog Origin 1.1 is supported; cross-origin delivery requires the exact target origin and event args expose `origin` only on supporting clients.                                  | Auth starts on static add-in HTML, redirects to the Lexon web sign-in handoff, returns to the add-in callback, and messages the pane only when exact-origin validation is available. Unsupported DialogOrigin clients fail closed to re-authentication rather than accepting unauthenticated messages. |
 | Microsoft Learn, Office Add-in XML manifest task-pane examples/version overrides, read 2026-12-17                                                                 | Manifest needs stable GUID `Id`, version, provider, locale, display/description/icon/support URLs, AppDomains, Word `Document` host, `SourceLocation`, `ReadWriteDocument`, and a VersionOverrides ribbon `ShowTaskpane` action.                                                                                       | F19 ships a parameterized XML manifest template plus validation; secrets/environment-specific origins are substituted at deployment time, never baked into source.                                                                                                                                     |
 | Better Auth Bearer plugin docs, project pin `better-auth@1.7.14`, read 2026-12-17: `https://better-auth.com/docs/plugins/bearer`                                  | Bearer auth is intended for non-cookie API clients; clients send `Authorization: Bearer`; server-side `getSession` accepts those headers; docs warn careless bearer handling is security-sensitive.                                                                                                                    | The Word add-in uses bearer authentication only; tokens are never cookies. Existing server-side channel validation remains authoritative.                                                                                                                                                              |
@@ -60,8 +60,9 @@ Hard boundaries:
    exact target verification before mutation; primary `insertOoxml` with
    `Replace`; automatic fallback when WordApi 1.1/OOXML insertion is unavailable
    or rejects the fragment; fallback uses WordApi 1.4 `TrackMineOnly`,
-   `insertText(..., Replace)`, and `insertComment`; stale target and missing
-   fallback APIs fail closed. Real Word validation remains mandatory later
+   `insertText(..., Replace)`, and `insertComment` on the inserted replacement
+   range, then restores the prior change-tracking mode. Stale target and missing
+   fallback APIs fail closed before document mutation. Real Word validation remains mandatory later
    because Office.js behavior cannot be fully proven by mocks in CI.
 3. **Static host compatibility.** Webpack 5.113.0 emits external assets only;
    HTML contains no inline scripts; the bundle contains no `eval`/`new Function`;
@@ -131,9 +132,10 @@ Flow:
    in the URL query. The callback strips the ticket from `location` immediately
    with `history.replaceState`, then uses `messageParent(ticket, exactAddinOrigin)`.
 5. The task pane accepts the message only when `event.origin` exactly equals
-   `LEXON_APP_ORIGIN` or the static callback origin according to the final
-   redirect design, and only when Dialog Origin 1.1 support is present. Otherwise
-   authentication fails closed. The ticket is never logged or persisted.
+   `LEXON_ADDIN_ORIGIN` — the origin of the static callback page that sends the
+   ticket — and only when Dialog Origin 1.1 support is present. The web handoff
+   itself never messages the pane in this design. Otherwise authentication fails
+   closed. The ticket is never logged or persisted.
 6. The task pane exchanges the ticket at a backend add-in endpoint. The backend
    atomically consumes it, revalidates user/session/organization/member state,
    executes the existing bearer issuance logic, creates a refresh grant bound to
@@ -196,7 +198,8 @@ server-provided metadata and never embeds privileged tool logic.
    `OfficeHostPort` before mutation. Stale/moved targets fail closed and ask the
    user to reselect or rerun.
 5. Primary insertion: `insertOoxml(fragment, Replace)`. Fallback:
-   `TrackMineOnly` + replacement text + provenance comment, clearly labeled.
+   temporary `TrackMineOnly` + replacement text + provenance comment on the
+   inserted range, restoration of the prior tracking mode, and a clear degraded-mode label.
 6. The server does not mark a suggestion applied merely because the run finished;
    the add-in reports insertion outcome and the backend records audit state.
    Conflicting local edits produce a retryable conflict, never silent overwrite.
@@ -260,7 +263,10 @@ Fail closed for: expired/consumed/replayed tickets; DialogOrigin unsupported or
 origin mismatch; stale selection; invalid OOXML; fragment over budget; unsupported
 host with no fallback; revoked source session; disabled/offboarded user; inactive
 organization/member; ethical-wall denial; cross-tenant IDs; insertion reporting
-mismatch. Responses do not disclose which fact failed.
+mismatch. If fallback insertion succeeds but restoring the prior tracking mode
+fails, the outcome is a mixed-state warning requiring explicit user acknowledgment,
+never a silent success or silent failure. Responses do not disclose which
+server-side authorization fact failed.
 
 Non-goals for v1: collaborative co-authoring, whole-document upload of arbitrary
 local files, offline AI, direct database/storage access, user-selectable degraded

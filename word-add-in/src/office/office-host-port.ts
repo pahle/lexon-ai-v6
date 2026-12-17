@@ -74,11 +74,29 @@ export function createOfficeHostPort(host: OfficeHostDependencies): {
         'This Word host cannot create tracked changes and comments through Office.js.',
       );
     await host.run(async (context) => {
-      context.document.changeTrackingMode = 'TrackMineOnly';
-      const range = await verifiedRange(context, input.targetText);
-      range.insertText(input.replacementText, 'Replace');
-      range.insertComment(input.commentText);
-      await context.sync();
+      let insertionApplied = false;
+      try {
+        context.document.load('changeTrackingMode');
+        const range = context.document.getSelection();
+        range.load('text');
+        await context.sync();
+        verifyTarget(range, input.targetText);
+        const previousMode = context.document.changeTrackingMode;
+        context.document.changeTrackingMode = 'TrackMineOnly';
+        const inserted = range.insertText(input.replacementText, 'Replace');
+        inserted.insertComment(input.commentText);
+        await context.sync();
+        insertionApplied = true;
+        context.document.changeTrackingMode = previousMode;
+        await context.sync();
+      } catch (error) {
+        if (insertionApplied)
+          throw hostError(
+            'office_restore_failed',
+            'The fallback insertion was applied, but restoring the prior change-tracking mode failed.',
+          );
+        throw error;
+      }
     });
     return { method: 'office_js_fallback', reason };
   }

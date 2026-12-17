@@ -16,7 +16,10 @@ function harness(options: {
   supported?: Record<string, boolean>;
   selectionText?: string;
   insertOoxmlError?: Error;
+  initialChangeTrackingMode?: string;
+  failSyncAt?: number;
 }) {
+  const insertedRange = { insertComment: vi.fn() };
   const range: FakeRange = {
     text: options.selectionText ?? 'Payment is due within 7 days.',
     load: vi.fn(),
@@ -24,15 +27,24 @@ function harness(options: {
       if (options.insertOoxmlError) throw options.insertOoxmlError;
       return range;
     }),
-    insertText: vi.fn(() => range),
+    insertText: vi.fn(() => insertedRange),
     insertComment: vi.fn(),
   };
+  const document = {
+    getSelection: () => range,
+    changeTrackingMode: options.initialChangeTrackingMode ?? 'Off',
+    load: vi.fn(),
+  };
+  let syncCount = 0;
   const context = {
-    document: {
-      getSelection: () => range,
-      changeTrackingMode: 'Off',
-    },
-    sync: vi.fn(async () => undefined),
+    document,
+    sync: vi.fn(async () => {
+      syncCount += 1;
+      if (syncCount === options.failSyncAt)
+        throw Object.assign(new Error('sync failed'), {
+          code: 'GeneralException',
+        });
+    }),
   };
   const run = vi.fn(
     async (operation: (value: typeof context) => Promise<void>) =>
@@ -46,7 +58,7 @@ function harness(options: {
     run: run as unknown as OfficeHostDependencies['run'],
     isSetSupported,
   });
-  return { port, range, context, run, isSetSupported };
+  return { port, range, insertedRange, context, run, isSetSupported };
 }
 
 const input = {
@@ -69,19 +81,34 @@ describe('OfficeHostPort insertion harness', () => {
   });
 
   it('falls back to tracked Office.js text plus the required comment when OOXML is unsupported', async () => {
-    const { port, range, context } = harness({
+    const { port, range, insertedRange, context } = harness({
       supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
     });
     await expect(port.insertSuggestion(input)).resolves.toEqual({
       method: 'office_js_fallback',
       reason: 'insert_ooxml_unsupported',
     });
-    expect(context.document.changeTrackingMode).toBe('TrackMineOnly');
+    expect(context.document.load).toHaveBeenCalledWith('changeTrackingMode');
+    expect(context.document.changeTrackingMode).toBe('Off');
     expect(range.insertText).toHaveBeenCalledWith(
       input.replacementText,
       'Replace',
     );
-    expect(range.insertComment).toHaveBeenCalledWith('Suggested by Lexon AI');
+    expect(insertedRange.insertComment).toHaveBeenCalledWith(
+      'Suggested by Lexon AI',
+    );
+    expect(range.insertComment).not.toHaveBeenCalled();
+  });
+
+  it('restores a pre-existing change-tracking mode after fallback insertion', async () => {
+    const { port, context } = harness({
+      supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
+      initialChangeTrackingMode: 'TrackAll',
+    });
+    await expect(port.insertSuggestion(input)).resolves.toMatchObject({
+      method: 'office_js_fallback',
+    });
+    expect(context.document.changeTrackingMode).toBe('TrackAll');
   });
 
   it('uses the same fallback after an insertion compatibility failure', async () => {
@@ -105,6 +132,29 @@ describe('OfficeHostPort insertion harness', () => {
     });
     expect(range.insertOoxml).not.toHaveBeenCalled();
     expect(range.insertText).not.toHaveBeenCalled();
+  });
+
+  it('does not mutate change tracking when the fallback target is stale', async () => {
+    const { port, range, context } = harness({
+      supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
+      selectionText: 'Changed locally.',
+    });
+    await expect(port.insertSuggestion(input)).rejects.toMatchObject({
+      code: 'office_target_stale',
+    });
+    expect(range.insertText).not.toHaveBeenCalled();
+    expect(context.document.changeTrackingMode).toBe('Off');
+  });
+
+  it('reports a mixed state when insertion succeeds but tracking-mode restoration fails', async () => {
+    const { port, range } = harness({
+      supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
+      failSyncAt: 3,
+    });
+    await expect(port.insertSuggestion(input)).rejects.toMatchObject({
+      code: 'office_restore_failed',
+    });
+    expect(range.insertText).toHaveBeenCalledOnce();
   });
 
   it('reports fallback unavailability when the host lacks WordApi 1.4 comments and change tracking', async () => {

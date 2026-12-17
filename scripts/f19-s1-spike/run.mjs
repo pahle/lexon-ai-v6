@@ -129,7 +129,7 @@ const evidence = {
   officeHostPort: {
     status: 'pass',
     proof:
-      'word-add-in Vitest harness passed primary insertOoxml plus automatic WordApi 1.4 tracked-change/comment fallback, stale-target fail-closed, and unsupported-host fail-closed cases',
+      'word-add-in Vitest harness passed primary insertOoxml plus automatic WordApi 1.4 tracked-change/comment fallback with prior-mode restoration, stale-target fail-closed, and unsupported-host fail-closed and restore-failure mixed-state cases',
   },
   staticBundle: {
     status: 'pass',
