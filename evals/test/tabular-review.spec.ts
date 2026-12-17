@@ -137,6 +137,7 @@ it('runs deterministic F13 extraction, injection, splitting, stale/manual, and i
     'webresearch.read',
     'skills.read',
     'subagents.delegate',
+    'editor.write',
   ]);
   const content = built.messages[0]!.content as string;
   const results = [

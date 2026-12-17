@@ -1509,6 +1509,13 @@ test('outbox routing carries deterministic run-step IDs and priority into both B
   } finally {
     abort.abort();
     await task;
+    await Promise.all(
+      ids.map(async (id, index) => {
+        const queue =
+          queues[entries[index]!.queue === 'ai-interactive' ? 0 : 1]!;
+        await (await queue.getJob(id))?.remove();
+      }),
+    );
     await session.close();
     await Promise.all(queues.map((queue) => queue.close()));
     await producer.close();

@@ -404,35 +404,8 @@ BEGIN
   -- the sweeper converges bytes from the work rows afterwards. Tombstoning
   -- is unnecessary here because the cascade removes the rows wholesale.
   INSERT INTO app.document_deletion_work (org_id,document_id,object_keys)
-  SELECT d.org_id, d.id, COALESCE(keys.keys, '[]'::jsonb)
+  SELECT d.org_id, d.id, ops.document_deletion_object_keys(d.org_id,d.id)
   FROM app.documents d
-  LEFT JOIN LATERAL (
-    SELECT jsonb_agg(key) AS keys FROM (
-      SELECT v.object_key AS key FROM app.document_versions v
-      WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.object_key IS NOT NULL
-      UNION
-      SELECT 'active/' || v.org_id::text || '/' || v.document_id::text || '/' || v.id::text ||
-             '/ocr-artifact/' || v.ocr_artifact_object_id::text
-      FROM app.document_versions v
-      WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.ocr_artifact_object_id IS NOT NULL
-      UNION
-      SELECT 'active/' || v.org_id::text || '/' || v.document_id::text || '/' || v.id::text ||
-             '/converted-pdf/' || v.converted_pdf_object_id::text
-      FROM app.document_versions v
-      WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.converted_pdf_object_id IS NOT NULL
-      UNION
-      SELECT 'active/' || v.org_id::text || '/' || v.document_id::text || '/' || v.id::text ||
-             '/preview-rendition/' || v.preview_rendition_object_id::text
-      FROM app.document_versions v
-      WHERE v.org_id=d.org_id AND v.document_id=d.id AND v.preview_rendition_object_id IS NOT NULL
-      UNION
-      SELECT f.quarantine_object_key FROM app.document_upload_session_files f
-      JOIN app.document_versions v
-        ON v.org_id=f.org_id AND v.id=f.resulting_version_id
-      WHERE v.org_id=d.org_id AND v.document_id=d.id
-        AND f.quarantine_object_key IS NOT NULL
-    ) all_keys
-  ) keys ON true
   WHERE d.org_id=context_org AND d.project_id=input_project_id;
   GET DIAGNOSTICS document_count = ROW_COUNT;
   -- The ledger row is written in the same transaction and before the cascade
