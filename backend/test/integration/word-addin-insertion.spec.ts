@@ -13,10 +13,6 @@ import { makeEditorFixtureDocx } from '../helpers/f14-docx-fixture.js';
 
 const AUTHOR = 'Lexon AI (on behalf of Integration User)';
 
-function fixtureParts() {
-  return { bytes: makeEditorFixtureDocx() };
-}
-
 function snapshotHashOf(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
@@ -191,7 +187,7 @@ test('unapproved, stale, foreign, and absent references fail uniformly', async (
 });
 
 test('the worker is invoked only after approval and snapshot revalidation', async () => {
-  const { service, editor, operations } = harness(makeEditorFixtureDocx());
+  const { editor } = harness(makeEditorFixtureDocx());
   try {
     let editorInvocations = 0;
     const countingEditor = new Proxy(editor, {

@@ -209,7 +209,7 @@ test('the scheduled purge sweep service clears expired artifacts through the def
       '../../src/modules/word-addin/addin-purge-sweep.js'
     );
     const { TenantDatabase } = await import(
-      '../../src/infrastructure/db/tenant-database.js'
+      '../../src/infrastructure/db/index.js'
     );
     if (!services.appUrl) throw new Error('appUrl required');
     const database = new TenantDatabase({

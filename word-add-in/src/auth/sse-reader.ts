@@ -86,7 +86,6 @@ export async function readEventStream(options: SseReaderOptions): Promise<void> 
       // 5xx is recoverable — fall through to reconnect.
     } else {
       let sawTerminal = false;
-      let dropped = false;
       try {
         const reader = response.body?.getReader();
         if (!reader) throw new Error('SSE response has no body');
@@ -111,11 +110,11 @@ export async function readEventStream(options: SseReaderOptions): Promise<void> 
       } catch (error) {
         if (options.signal?.aborted) return;
         if (sawTerminal) return;
-        dropped = true;
         void error;
       }
       if (sawTerminal) return;
-      if (!dropped) dropped = true; // stream ended without a terminal frame
+      // Stream ended without a terminal frame — reconnectable per the
+      // adjudicated resume semantics; Last-Event-ID carries the position.
     }
     reconnects += 1;
     if (reconnects > maxReconnects) throw new Error('SSE reconnect budget exhausted');

@@ -3,7 +3,7 @@
 // evidence passes WCAG 2.2 AA checks (contrast, keyboard focus visibility,
 // target size, ARIA naming) rather than asserting them by convention.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 const dir = 'docs/design/f19-word-addin-prototype';
