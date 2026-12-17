@@ -210,14 +210,14 @@ Implementation: `TabularReviewRepository.lockReview` (`SELECT 1 ... FOR UPDATE` 
 
 Red/green evidence:
 
-| Evidence                                                                  | Result                                                                                       |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Overlapping start/retry RED                                               | `/tmp/f13-active-run-red.txt` (start 201 vs 409, retry admitted)                             |
-| Structural mutation RED                                                   | `/tmp/f13-active-structure-red.txt` (active column PATCH 200 vs 409)                         |
-| Detail status RED                                                         | `/tmp/f13-detail-active-red.txt` (detail `draft` vs `running`)                               |
-| Focused active-run GREEN                                                  | `/tmp/f13-active-detail-green.txt` 2/2                                                       |
-| Adjusted quota/manual regressions GREEN                                   | `/tmp/f13-active-regression-targeted.txt` 2/2                                                |
-| Full tabular integration GREEN                                            | **33/33** `/tmp/f13-full-active-final.txt`                                                   |
+| Evidence                                | Result                                                               |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| Overlapping start/retry RED             | `/tmp/f13-active-run-red.txt` (start 201 vs 409, retry admitted)     |
+| Structural mutation RED                 | `/tmp/f13-active-structure-red.txt` (active column PATCH 200 vs 409) |
+| Detail status RED                       | `/tmp/f13-detail-active-red.txt` (detail `draft` vs `running`)       |
+| Focused active-run GREEN                | `/tmp/f13-active-detail-green.txt` 2/2                               |
+| Adjusted quota/manual regressions GREEN | `/tmp/f13-active-regression-targeted.txt` 2/2                        |
+| Full tabular integration GREEN          | **33/33** `/tmp/f13-full-active-final.txt`                           |
 
 Pre-existing quota and manual-overwrite tests intentionally started a second run while the first was still active; both were adjusted to cancel the initial run first so they continue testing orthogonal quota/overwrite behavior rather than overlap admission.
 
