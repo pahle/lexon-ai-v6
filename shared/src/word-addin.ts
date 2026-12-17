@@ -136,3 +136,25 @@ export type AddinInsertionPackageResponse = z.infer<
   typeof addinInsertionPackageResponseSchema
 >;
 
+/**
+ * F19 word_insertion tool input (spec §4.7.1): what the model proposes. The
+ * server enriches this with document/version facts, the target fingerprint,
+ * and display metadata during validation — those facts are approval chrome
+ * and freshness bindings, never model input.
+ */
+export const wordInsertionSubstitutionSchema = z.strictObject({
+  find: z.string().min(1).max(2000),
+  replace: z.string().max(2000),
+  reason: z.string().min(1).max(500),
+});
+export type WordInsertionSubstitution = z.infer<
+  typeof wordInsertionSubstitutionSchema
+>;
+
+export const wordInsertionInputSchema = z.strictObject({
+  documentId: z.string().min(1).max(128),
+  substitutions: z.array(wordInsertionSubstitutionSchema).min(1).max(20),
+  insertionIntent: wordChatInsertionIntentSchema,
+});
+export type WordInsertionInput = z.infer<typeof wordInsertionInputSchema>;
+
