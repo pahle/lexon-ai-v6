@@ -41,5 +41,7 @@ describe('static Word add-in bundle constraints', () => {
     expect(manifest).toContain('xsi:type="ShowTaskpane"');
     expect(manifest).toContain('{{LEXON_ADDIN_ORIGIN}}/taskpane.html');
     expect(manifest).toContain('{{LEXON_APP_ORIGIN}}');
+    expect(manifest).not.toContain('<AppDomains>');
+    expect(manifest).not.toContain('<AppDomain>');
   });
 });

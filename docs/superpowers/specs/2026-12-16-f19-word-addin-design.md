@@ -34,11 +34,11 @@ Hard boundaries:
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Microsoft Learn, `Word.Range.insertOoxml`, WordApi 1.1, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                                                                          | `insertOoxml(ooxml, insertLocation)` exists on ranges/bodies/paragraphs/content controls and accepts Replace/Start/End/Before/After.                                                                                                                                                                                                                                                                                                                                                                            | Primary insertion path sends a flat-OPC OOXML string and uses `Replace` only after target verification.                                                                                                                                                                                                                                                                                                                                                                                                |
 | Microsoft Learn, manage tracked changes in Word, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/word/manage-tracked-changes`                                                    | `Document.changeTrackingMode` supports Off/TrackAll/TrackMineOnly in WordApi 1.4.                                                                                                                                                                                                                                                                                                                                                                                                                               | Fallback enables `TrackMineOnly` only for the insertion operation and restores the document's prior mode afterward.                                                                                                                                                                                                                                                                                                                                                                                    |
-| Microsoft Learn, `Word.Range.insertComment`, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                                                                        | `insertComment` is available in WordApi 1.4.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Fallback always attaches the Lexon rationale/provenance comment to the inserted replacement range.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Microsoft Learn, Dialog API `displayDialogAsync`/`messageParent`, read 2026-12-17                                                                                                                                    | HTTPS is mandatory. The dialog starts on the add-in domain and may redirect cross-domain. `messageParent` accepts a string payload (stringified JSON is supported) and crosses domains only when Dialog Origin 1.1 is supported; cross-origin delivery requires the exact target origin and parent event args expose `message` plus `origin` only on supporting clients. Microsoft also warns that a cross-domain dialog/parent pair can be blocked when Cross-Origin-Opener-Policy is configured incompatibly. | Auth starts on static add-in HTML and redirects to the Lexon web sign-in handoff. The authenticated web handoff sends the ticket directly with cross-domain `messageParent` using the exact add-in `targetOrigin`, and the pane accepts it only when the sender `origin` exactly matches the configured web origin. The ticket never travels in a URL query, fragment, redirect, or stored browser state. Unsupported DialogOrigin clients fail closed rather than accepting unauthenticated messages. |
+| Microsoft Learn, `Word.Range.insertComment`, WordApi 1.4, read 2026-12-17: `https://learn.microsoft.com/en-us/javascript/api/word/word.range`                                                                        | `insertComment` is available in WordApi 1.4.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Fallback always attaches the exact provenance comment `Suggested by Lexon AI` to the inserted replacement range.                                                                                                                                                                                                                                                                                                                                                                                       |
+| Microsoft Learn, Dialog API `displayDialogAsync`/`messageParent`, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/develop/dialog-api-in-office-add-ins`                                       | HTTPS is mandatory. The dialog starts on the add-in domain and may redirect cross-domain. `messageParent` accepts a string payload (stringified JSON is supported) and crosses domains only when Dialog Origin 1.1 is supported; cross-origin delivery requires the exact target origin and parent event args expose `message` plus `origin` only on supporting clients. Microsoft also warns that a cross-domain dialog/parent pair can be blocked when Cross-Origin-Opener-Policy is configured incompatibly. | Auth starts on static add-in HTML and redirects to the Lexon web sign-in handoff. The authenticated web handoff sends the ticket directly with cross-domain `messageParent` using the exact add-in `targetOrigin`, and the pane accepts it only when the sender `origin` exactly matches the configured web origin. The ticket never travels in a URL query, fragment, redirect, or stored browser state. Unsupported DialogOrigin clients fail closed rather than accepting unauthenticated messages. |
 | RFC 9110 HTTP Semantics, STD 97, read 2026-12-17: `https://httpwg.org/specs/rfc9110.html`                                                                                                                            | URI fragments are not part of HTTP request targets, and redirect handling has standardized fragment inheritance behavior when `Location` has no fragment.                                                                                                                                                                                                                                                                                                                                                       | Only the non-credential handoff state is carried in a URL fragment so it is not sent in HTTP request targets. The one-time ticket is never carried in any URL component; direct `messageParent` transport is required instead.                                                                                                                                                                                                                                                                         |
 | Microsoft Learn, Office application-specific API error handling and `OfficeExtension.Error`, read 2026-12-17: `https://learn.microsoft.com/en-us/office/dev/add-ins/testing/application-specific-api-error-handling` | `context.sync()` batches are asynchronous and not transactional: commands before a failing command may already have been applied, while later commands do not execute.                                                                                                                                                                                                                                                                                                                                          | Mutation batches are minimized and isolated. After an `insertOoxml` compatibility failure, the target is re-read; fallback runs only when it is byte-for-byte unchanged. Tracking-mode changes and restoration are separate batches, and restoration is attempted even when fallback insertion or tracking-mode activation fails. Mixed/unknown states never silently fall back.                                                                                                                       |
-| Microsoft Learn, Office Add-in XML manifest task-pane examples/version overrides, read 2026-12-17                                                                                                                    | Manifest needs stable GUID `Id`, version, provider, locale, display/description/icon/support URLs, AppDomains, Word `Document` host, `SourceLocation`, `ReadWriteDocument`, and a VersionOverrides ribbon `ShowTaskpane` action.                                                                                                                                                                                                                                                                                | F19 ships a parameterized XML manifest template plus validation; secrets/environment-specific origins are substituted at deployment time, never baked into source.                                                                                                                                                                                                                                                                                                                                     |
+| Microsoft Learn, Office Add-in XML manifest task-pane examples/version overrides, read 2026-12-17                                                                                                                    | Manifest needs stable GUID `Id`, version, provider, locale, display/description/icon/support URLs, Word `Document` host, `SourceLocation`, `ReadWriteDocument`, and a VersionOverrides ribbon `ShowTaskpane` action. `AppDomains` is an optional exact-origin trust list, not a Dialog API registration mechanism and not required merely for cross-origin dialog redirects.                                                                                                                                    | F19 ships a parameterized XML manifest template plus validation; secrets/environment-specific origins are substituted at deployment time, never baked into source.                                                                                                                                                                                                                                                                                                                                     |
 | Better Auth Bearer plugin docs, project pin `better-auth@1.7.14`, read 2026-12-17: `https://better-auth.com/docs/plugins/bearer`                                                                                     | Bearer auth is intended for non-cookie API clients; clients send `Authorization: Bearer`; server-side `getSession` accepts those headers; docs warn careless bearer handling is security-sensitive.                                                                                                                                                                                                                                                                                                             | The Word add-in uses bearer authentication only; tokens are never cookies. Existing server-side channel validation remains authoritative.                                                                                                                                                                                                                                                                                                                                                              |
 | Better Auth session-management docs, `better-auth@1.7.14`, read 2026-12-17: `https://better-auth.com/docs/concepts/session-management`                                                                               | Sessions are server-side rows with expiration and revocation APIs. Cookie cache can delay revocation; database-backed revocation is the strong path.                                                                                                                                                                                                                                                                                                                                                            | Sign-out and admin/offboarding revoke server-side sessions. The existing `hardExpiresAt`/channel enforcement is retained; no cookie cache is introduced for add-in sessions.                                                                                                                                                                                                                                                                                                                           |
 | Installed backend source, read 2026-12-17                                                                                                                                                                            | `/api/identity/bearer-sessions` already issues a short-lived bearer session from a verified cookie session through `SessionService.issueBearer`, binds it to the selected active organization and MFA facts, stores a `hardExpiresAt` (default 900 seconds), labels it `bearer`, and fails closed on channel mismatch.                                                                                                                                                                                          | F19 reuses this hardened issuance machinery inside the ticket-exchange service instead of inventing a parallel Better Auth token mechanism.                                                                                                                                                                                                                                                                                                                                                            |
@@ -109,9 +109,12 @@ Recommended answers to the brief's open questions:
 
 1. Handoff ticket TTL/storage: random 256-bit ticket, SHA-256 hash at rest,
    single use, 60-second TTL, bound to user ID, source cookie session ID,
-   selected organization ID, client nonce/state, creation IP/user-agent where
-   available, and a monotonically unique database row. Consumption is atomic in
-   one transaction and audit logged. Refresh policy: bearer token 900 seconds
+   selected organization ID, client nonce/state, and a monotonically unique
+   database row. Creation IP/user-agent may be retained only as content-free
+   audit metadata where existing policy permits; they are not exchange-time
+   bindings because the dialog and task pane may legitimately present different
+   client agents. Consumption is atomic in one transaction and audit logged.
+   Refresh policy: bearer token 900 seconds
    (existing `AUTH_BEARER_SECONDS` default), refresh grant maximum absolute
    lifetime 12 hours, rotation on every refresh, hard-capped by the source web
    session expiry/revocation and organization membership state.
@@ -123,12 +126,12 @@ Recommended answers to the brief's open questions:
 3. Office.js fallback: automatic only. Users never choose a less faithful mode.
    The UI labels fallback output as degraded because Office.js tracked edits are
    authored by the local Office user rather than the server-side
-   `Lexon AI (on behalf of <user>)` string; the required provenance comment is
-   mandatory in that mode.
+   `Lexon AI (on behalf of <user>)` string; the exact provenance comment
+   `Suggested by Lexon AI` is mandatory in that mode.
 
 Flow:
 
-1. The task pane creates a random state/nonce in memory and opens
+1. The task pane creates a random 256-bit state/nonce in memory and opens
    `{{LEXON_ADDIN_ORIGIN}}/dialog-callback.html#mode=start&state=<encoded-state>`
    through `displayDialogAsync`. The static dialog start script copies only the
    non-credential state into the web handoff URL fragment on `LEXON_APP_ORIGIN` and
@@ -140,8 +143,9 @@ Flow:
    single-use ticket. Because URL fragments are never sent in HTTP requests, the
    frontend explicitly sends the in-memory state value in the JSON ticket-creation
    request body. The backend verifies cookie channel, active organization,
-   membership, 2FA, enabled/not-offboarded user state, and ethical-wall-safe
-   organization context before issuance.
+   membership, 2FA, and enabled/not-offboarded user state before issuance.
+   Ticket issuance itself accesses no matter/document resource; ethical-wall
+   enforcement occurs later whenever project/matter/document IDs are supplied.
 4. The web handoff receives the ticket as JSON in memory, initializes Office.js
    in the dialog, verifies Dialog Origin 1.1 support, and sends one versioned
    stringified-JSON handoff envelope containing the ticket and state with
@@ -165,8 +169,9 @@ Flow:
    The frontend isolates Office.js loading to the handoff dialog route; it is
    not added to the general web application shell.
 
-6. The task pane exchanges the ticket at a backend add-in endpoint. The backend
-   atomically consumes it, revalidates user/session/organization/member state,
+6. The task pane exchanges the ticket plus its in-memory state at a backend
+   add-in endpoint. The backend verifies the state hash binding, atomically
+   consumes the ticket, revalidates user/session/organization/member state,
    executes the existing bearer issuance logic, creates a refresh grant bound to
    the same source session and bearer session, audits issuance, and returns only
    JSON `{ bearerToken, bearerExpiresAt, refreshToken, refreshExpiresAt }` plus
@@ -219,14 +224,18 @@ nonce-fenced untrusted-context format before model use. Instructions inside a
 document can never themselves authorize a write tool or insertion.
 
 Streaming uses the existing run endpoints. The add-in starts a run with a typed
-POST, then consumes `GET /api/runs/{runId}/events` with a fetch-based SSE reader
-because browser `EventSource` cannot set `Authorization: Bearer`. Reconnects
-send `Last-Event-ID`; cancellation uses the existing run cancel endpoint; the
-backend applies the same replay, heartbeat, checkpoint, quota, and graceful
-deploy semantics as web chat. Deep thinking maps to the existing reasoning
-capability exposed by the run profile. Conversation history and new-chat
-switching use the same tenant-safe chat read endpoints, only with bearer
-authentication.
+`POST /api/word-addin/chat` request; that controller is only an input adapter
+and composes the same run-engine seam rather than weakening the cookie-oriented
+web chat write endpoints. It then consumes `GET /api/runs/{runId}/events` with
+a fetch-based SSE reader because browser `EventSource` cannot set
+`Authorization: Bearer`. Reconnects send `Last-Event-ID`; cancellation uses the
+existing `POST /api/runs/{runId}/cancel` endpoint; the backend applies the same
+replay, heartbeat, checkpoint, quota, and graceful deploy semantics as web
+chat. Deep thinking maps to the existing reasoning capability exposed by the
+run profile. Conversation history and new-chat switching use only the existing
+tenant-safe read endpoints `GET /api/chats` and `GET /api/chats/{chatId}` with
+bearer authentication; web chat mutation endpoints remain outside the add-in
+CORS inventory.
 
 Registering `word_chat` must not alter the inactive web-chat prompt envelope.
 The base real-eval input envelope remains byte-exact at 16,384 tokens whenever
@@ -267,8 +276,8 @@ preflight for designated add-in endpoints explicitly permits this header.
 5. Primary insertion: `insertOoxml(fragment, Replace)`. If that operation fails
    for a compatibility reason, re-read the target and run fallback only when it
    is unchanged; otherwise report an unknown mixed state. Fallback: temporary
-   `TrackMineOnly` + replacement text + provenance comment on the inserted
-   range, restoration of the prior tracking mode even on insertion failure, and
+   `TrackMineOnly` + replacement text + exact `Suggested by Lexon AI`
+   provenance comment on the inserted range, restoration of the prior tracking mode even on insertion failure, and
    a clear degraded-mode label.
 6. The server does not mark a suggestion applied merely because the run finished;
    the add-in reports insertion outcome and the backend records audit state.
@@ -302,17 +311,38 @@ eval/new Function, unexpected external URLs, and secrets-shaped strings.
 The XML manifest is parameterized with `LEXON_ADDIN_ORIGIN` and
 `LEXON_APP_ORIGIN`. Validation checks XML well-formedness, stable GUID, HTTPS
 origins after substitution, Document host, ReadWriteDocument, icon URL presence,
-AppDomains, and VersionOverrides ShowTaskpane resources. Manifest values are not
-authentication secrets.
+and VersionOverrides ShowTaskpane resources. Version 1 omits `AppDomains`
+because the handoff does not require root-pane or iframe navigation to the web
+origin. Manifest values are not authentication secrets.
+
+Microsoft's XML manifest has no element that registers a Dialog API callback
+page. The callback/start page is therefore shipped and validated as a static
+`dialog-callback.html` asset and is referenced only by the runtime
+`displayDialogAsync` URL, which must initially exactly match the add-in origin.
+`AppDomains` is not a dialog-registration mechanism and is not required merely
+because that dialog later redirects cross-origin; any AppDomain entry must be an
+exact first-party origin with a separate justification, never a wildcard.
 
 ### 4.9 CORS
 
-Only explicitly designated `/api/word-addin/*` endpoints accept the exact
-`https://${LEXON_ADDIN_HOST}` origin. No wildcard, no credentials mode, no cookie-bearing
-browser authentication, and no broadening of web-app CORS. Preflight allows only
-required methods/headers (`Authorization`, `Content-Type`,
-`X-Lexon-Addin-Version`, `Last-Event-ID`, correlation headers). All other API behavior remains
-unchanged.
+CORS is a route-explicit, versioned inventory rather than a prefix-wide or
+wildcard allowance. The only routes that may accept the exact
+`https://${LEXON_ADDIN_HOST}` browser origin are:
+
+- bearer-only `/api/word-addin/*` machine endpoints that are explicitly marked
+  add-in-facing (ticket exchange, refresh, sign-out, capability metadata,
+  `word_chat` start, insertion package, and insertion outcome);
+- `GET /api/runs/{runId}/events` and `POST /api/runs/{runId}/cancel` for the
+  run created through the Word adapter;
+- `GET /api/chats` and `GET /api/chats/{chatId}` for tenant-safe history and
+  new-chat switching.
+
+Cookie-only web handoff ticket issuance is same-origin web functionality and is
+not in the add-in CORS inventory. Web chat mutation endpoints, all other API
+routes, wildcard subdomains, null origins, credentials mode, and cookie-bearing
+browser authentication remain rejected. Preflight allows only required
+methods/headers (`Authorization`, `Content-Type`, `X-Lexon-Addin-Version`,
+`Last-Event-ID`, correlation headers). All other API behavior remains unchanged.
 
 ### 4.10 Usage, audit, lifecycle, and evaluation
 
@@ -324,7 +354,8 @@ other surfaces. No model call bypasses the single run engine.
 F17 audit events are content-free and append-only. The taxonomy is extended for
 handoff ticket issuance/exchange/replay/expiry, bearer issuance/refresh/
 rotation/revocation/sign-out, add-in version compatibility denial, OOXML
-fragment generation, insertion outcome, and fallback method. Metadata carries
+fragment generation, insertion outcome, and fallback method, using the
+repository's existing versioned audit-event naming convention. Metadata carries
 ids, counts, hashes, timestamps, method, and outcome only — never document text,
 selection text, prompts, proposed redlines, bearer tokens, tickets, or client
 secrets.
@@ -350,11 +381,33 @@ contain synthetic text only and reports remain content-free.
 No migration is written in STOP (a). Proposed implementation migrations:
 
 - `0200_word_addin_handoff_tickets`: UUID id, SHA-256 hash uniqueness, user id,
-  source session id, organization id, state hash/nonce, created/expires/consumed
+  source session id, organization id, SHA-256 state hash, created/expires/consumed
   timestamps, client metadata, audit correlation.
 - `0201_word_addin_refresh_grants`: UUID id, SHA-256 hash uniqueness, bearer
   session id, source session id, user id, organization id, generation,
   created/expires/rotated/revoked timestamps, reuse detection metadata.
+
+Both tables live in the `app` schema and use org-composite keys (at minimum
+`PRIMARY KEY (org_id, id)` and org-scoped uniqueness for secret hashes), with
+composite foreign keys where they reference tenant-owned rows. Both have
+`ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`. Direct runtime
+policies fail closed when tenant context is absent or malformed by comparing
+`org_id` and `user_id` with `NULLIF(current_setting('app.org_id', true), '')::uuid`
+and `NULLIF(current_setting('app.user_id', true), '')::uuid`; these
+backend-only security artifacts are not broadly visible to organization
+members.
+
+Ticket exchange and refresh rotation are pre-authentication token-for-token
+operations, so the service cannot establish `app.user_id` from the caller
+before looking up the secret. Those operations therefore use narrow
+fixed-search-path security-definer primitives in `ops` (execute granted only to
+`lexon_app`) that accept only secret hashes/correlation facts, atomically
+consume or rotate a matching unexpired row in one conditional update, detect
+reuse, and return binding facts/metadata needed for subsequent revalidation.
+They never return plaintext secrets and do not expose general table reads.
+Lifecycle purge may use the same narrow primitive pattern where existing
+migration conventions require it. `lexon_app` receives only the narrow table
+grants needed by the service, never broad default privileges.
 
 Both use tenant-safe cascading/retention consistent with existing identity
 schema and never store raw tokens. Expired/consumed tickets and expired/revoked

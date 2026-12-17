@@ -40,7 +40,12 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    Quick Actions/Skills, inactive-envelope preservation, F17 usage/quota/audit,
    F18 lifecycle/Legal Hold convergence, prompt-injection evals, hermetic
    browser E2E, WCAG/axe, and real Word validation.
-6. Final validation/adjudication is the active step. The authoritative exact
+6. A final STOP (a) audit tightened route-inventory CORS (including the exact
+   run/chat read exceptions), org-composite forced-RLS migration requirements,
+   pre-authentication consume/rotate security-definer primitives, exact fallback
+   comment copy, removal of unnecessary manifest AppDomains trust, and the fact
+   that the XML manifest does not register Dialog callback pages.
+7. Final validation/adjudication is the active step. The authoritative exact
    head and exact-head CI links are in the latest plain-text STOP (a)
    adjudication comment on PR #363; do not infer current validity from this
    checkpoint alone. No product implementation may begin before approval.

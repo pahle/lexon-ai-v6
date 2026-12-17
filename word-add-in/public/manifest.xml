@@ -9,9 +9,6 @@
   <IconUrl DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-32.png" />
   <HighResolutionIconUrl DefaultValue="{{LEXON_ADDIN_ORIGIN}}/icon-80.png" />
   <SupportUrl DefaultValue="{{LEXON_APP_ORIGIN}}/support" />
-  <AppDomains>
-    <AppDomain>{{LEXON_APP_ORIGIN}}</AppDomain>
-  </AppDomains>
   <Hosts>
     <Host Name="Document" />
   </Hosts>
