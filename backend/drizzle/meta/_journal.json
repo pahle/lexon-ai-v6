@@ -1044,6 +1044,13 @@
       "when": 1793850000000,
       "tag": "0202_word_addin_security_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1793940000000,
+      "tag": "0203_word_addin_insertion_audit",
+      "breakpoints": true
     }
   ]
 }

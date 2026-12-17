@@ -28,6 +28,7 @@ export class AddinInsertionController {
         {
           orgId: identity.activeOrganizationId,
           userId: identity.userId,
+          sessionId: identity.sessionId,
         },
         parsed.data,
       );

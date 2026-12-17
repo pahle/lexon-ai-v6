@@ -1668,6 +1668,38 @@ const wordAddinRefreshDenied = z.strictObject({
     ]),
   }),
 });
+const wordAddinInsertionPackageRetrieved = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_package_retrieved.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  sessionId: UuidSchema,
+  orgId: UuidSchema,
+  // Content-free by construction: identifiers and the fragment byte size
+  // only — never document text, substitution content, or fragment bytes.
+  metadata: z.strictObject({
+    operationId: UuidSchema,
+    runId: UuidSchema,
+    fragmentBytes: z.number().int().min(1),
+  }),
+});
+const wordAddinInsertionPackageDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_package_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'unapproved',
+      'stale',
+      'foreign',
+      'absent',
+      'fragment_invalid',
+      'unavailable',
+    ]),
+  }),
+});
 const wordAddinSessionRevoked = z.strictObject({
   ...base,
   type: z.literal('word_addin.session_revoked.v1'),
@@ -1799,6 +1831,8 @@ export const AuditEventSchema = z.union([
   wordAddinHandoffTicketExchangeDenied,
   wordAddinRefreshRotated,
   wordAddinRefreshDenied,
+  wordAddinInsertionPackageRetrieved,
+  wordAddinInsertionPackageDenied,
   wordAddinSessionRevoked,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;

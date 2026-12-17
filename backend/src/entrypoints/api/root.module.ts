@@ -1,4 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { RuntimeConfig } from '../../config/runtime-config.js';
 import { RuntimeConfigModule } from '../../config/config.module.js';
 import { DbModule, TenantDatabase } from '../../infrastructure/db/index.js';
@@ -96,6 +97,7 @@ import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.
 import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
 import { AddinChatController } from '../../modules/word-addin/addin-chat.controller.js';
 import { createInsertionOperationsAdapter } from '../../modules/word-addin/addin-insertion-operations.adapter.js';
+import { AuditService } from '../../modules/audit/index.js';
 import { createInsertionDocumentsAdapter } from '../../modules/word-addin/addin-insertion-documents.adapter.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
@@ -211,6 +213,41 @@ export class ApiRootModule {
                     // Attribution identifies the acting user by display
                     // name — the exact adjudicated provenance semantics —
                     // resolved per caller inside the tenant scope.
+                    audit: {
+                      async retrieved(caller, event) {
+                        await database.withTenant(caller, async (tx) => {
+                          await new AuditService().append(tx, {
+                            version: 1,
+                            eventId: randomUUID(),
+                            occurredAt: new Date().toISOString(),
+                            type: 'word_addin.insertion_package_retrieved.v1',
+                            outcome: 'success',
+                            actorUserId: caller.userId,
+                            subjectUserId: caller.userId,
+                            sessionId: caller.sessionId as string,
+                            orgId: caller.orgId,
+                            metadata: {
+                              operationId: event.operationId,
+                              runId: event.runId,
+                              fragmentBytes: event.fragmentBytes,
+                            },
+                          });
+                        });
+                      },
+                      async denied(caller, event) {
+                        await database.withTenant(caller, async (tx) => {
+                          await new AuditService().append(tx, {
+                            version: 1,
+                            eventId: randomUUID(),
+                            occurredAt: new Date().toISOString(),
+                            type: 'word_addin.insertion_package_denied.v1',
+                            outcome: 'failure',
+                            orgId: caller.orgId,
+                            metadata: { reason: event.reason },
+                          });
+                        });
+                      },
+                    },
                     authorFor: async (caller: {
                       orgId: string;
                       userId: string;
@@ -219,9 +256,7 @@ export class ApiRootModule {
                         { orgId: caller.orgId, userId: caller.userId },
                         async (tx) => {
                           const { requireSession: requireTenantSession } =
-                            await import(
-                              '../../infrastructure/db/tenant-session.js'
-                            );
+                            await import('../../infrastructure/db/index.js');
                           const row = await requireTenantSession(
                             tx,
                           ).client.query<{ name: string | null }>(

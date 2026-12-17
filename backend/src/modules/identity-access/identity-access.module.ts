@@ -46,6 +46,10 @@ export class IdentityAccessModule {
         PlatformAdminController,
       ],
       providers: [
+        // Provided directly rather than re-exported from the nested
+        // forIntegration import: both dynamic modules share this module
+        // class, and Nest's instance dedup does not resolve the re-export.
+        { provide: AUTH_INTEGRATION, useValue: options.integration },
         {
           provide: AdminSetupService,
           useValue: new AdminSetupService(
@@ -103,6 +107,10 @@ export class IdentityAccessModule {
         },
       ],
       exports: [
+        // AUTH_INTEGRATION re-exported from forIntegration: machine-credential
+        // domain services (e.g. the word add-in session service) compose at
+        // the root module and must resolve the integration token there.
+        AUTH_INTEGRATION,
         OrganizationAuthPort,
         ORGANIZATION_SELECTION,
         RUN_SSE_REVALIDATION,

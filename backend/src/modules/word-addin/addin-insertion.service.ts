@@ -28,6 +28,8 @@ export class AddinInsertionError extends Error {
 export interface AddinInsertionCaller {
   readonly orgId: string;
   readonly userId: string;
+  /** The verified bearer session — audit attribution, never authority. */
+  readonly sessionId?: string;
 }
 
 export interface AddinInsertionDocumentPort {
@@ -104,6 +106,25 @@ export function insertionTargetFingerprint(
     .digest('hex');
 }
 
+export type AddinInsertionDenialReason =
+  | 'unapproved'
+  | 'stale'
+  | 'foreign'
+  | 'absent'
+  | 'fragment_invalid'
+  | 'unavailable';
+
+export interface AddinInsertionAuditSink {
+  retrieved(
+    caller: AddinInsertionCaller,
+    event: { operationId: string; runId: string; fragmentBytes: number },
+  ): Promise<void>;
+  denied(
+    caller: AddinInsertionCaller,
+    event: { reason: AddinInsertionDenialReason },
+  ): Promise<void>;
+}
+
 export class AddinInsertionService {
   constructor(
     private readonly dependencies: {
@@ -113,8 +134,25 @@ export class AddinInsertionService {
       readonly authorFor: (
         caller: AddinInsertionCaller,
       ) => Promise<string> | string;
+      readonly audit?: AddinInsertionAuditSink;
     },
   ) {}
+
+  /** Internal precision, external uniformity: the exact gate is audited
+   * org-internally, then the identical typed rejection is thrown — the
+   * caller never learns which gate failed. */
+  private async deny(
+    caller: AddinInsertionCaller,
+    reason: AddinInsertionDenialReason,
+  ): Promise<never> {
+    try {
+      await this.dependencies.audit?.denied(caller, { reason });
+    } catch {
+      // Audit failure must never convert a denial into a disclosure or a
+      // success — the uniform rejection proceeds regardless.
+    }
+    unavailable();
+  }
 
   async retrievePackage(
     caller: { readonly orgId: string; readonly userId: string },
@@ -131,19 +169,25 @@ export class AddinInsertionService {
     );
     // Uniform rejection: absent, foreign-tenant, wrong-run, or unapproved
     // operations are indistinguishable.
+    if (!operation || operation.orgId !== caller.orgId) {
+      await this.deny(caller, operation ? 'foreign' : 'absent');
+      unavailable();
+    }
     if (
-      !operation ||
-      operation.orgId !== caller.orgId ||
       operation.runId !== input.runId ||
       operation.decision !== 'approve' ||
       operation.toolName !== 'word_insertion'
-    )
+    ) {
+      await this.deny(caller, 'unapproved');
       unavailable();
+    }
     const args = parseArgs(operation.args);
     // The approved target fingerprint is revalidated before any document or
     // worker access — a tampered or mismatched proposal fails cheapest-first.
-    if (insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint)
+    if (insertionTargetFingerprint(args.substitutions) !== args.targetFingerprint) {
+      await this.deny(caller, 'unapproved');
       unavailable();
+    }
     const document = await this.dependencies.documents.load(
       caller,
       args.documentId,
@@ -152,12 +196,17 @@ export class AddinInsertionService {
     // approved version facts. Any mutation — anywhere in the document —
     // makes the reference stale, and a stale or vanished document never
     // reaches the worker (spec §4.7.4, v1 fail-closed).
-    if (
-      !document ||
-      createHash('sha256').update(document.bytes).digest('hex') !==
-        args.documentSha256
-    )
+    if (!document) {
+      await this.deny(caller, 'absent');
       unavailable();
+    }
+    if (
+      createHash('sha256').update(document.bytes).digest('hex') !==
+      args.documentSha256
+    ) {
+      await this.deny(caller, 'stale');
+      unavailable();
+    }
     // Editor failures (missing/ambiguous anchors, invalid or oversized
     // fragments) are indistinguishable at the boundary — uniform rejection.
     try {
@@ -166,11 +215,25 @@ export class AddinInsertionService {
         author: await this.dependencies.authorFor(caller),
         substitutions: args.substitutions,
       });
-      return await this.dependencies.editor.buildFragment({
+      const fragment = await this.dependencies.editor.buildFragment({
         bytes: revised.bytes,
         revisionAnchor: revised.revisionAnchor,
       });
-    } catch {
+      // Success audit lands before disclosure — content-free identifiers
+      // and byte size only.
+      try {
+        await this.dependencies.audit?.retrieved(caller, {
+          operationId: operation.id,
+          runId: operation.runId,
+          fragmentBytes: fragment.bytes,
+        });
+      } catch {
+        // Audit failure must never block a legitimate disclosure.
+      }
+      return fragment;
+    } catch (error) {
+      if (error instanceof AddinInsertionError) throw error;
+      await this.deny(caller, 'fragment_invalid');
       unavailable();
     }
   }
