@@ -29,7 +29,7 @@ text or OOXML payload text.
   non-transactional-batch safety, fallback suppression when post-failure target
   state is unknown, automatic fallback to WordApi 1.4 tracked text plus
   `Range.insertComment` on the inserted range, prior change-tracking restoration
-  even when fallback insertion fails, stale-target fail-closed behavior,
+  even when fallback insertion or tracking-mode activation fails, stale-target fail-closed behavior,
   unsupported-host failure, and explicit tracking-restore mixed-state detection.
   Real Word desktop/web validation remains STOP (c) evidence because CI cannot
   run Microsoft Word.

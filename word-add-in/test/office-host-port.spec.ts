@@ -39,9 +39,17 @@ function harness(options: {
     }),
     insertComment: vi.fn(),
   };
+  let changeTrackingMode = options.initialChangeTrackingMode ?? 'Off';
+  const trackingWrites: string[] = [];
   const document = {
     getSelection: () => range,
-    changeTrackingMode: options.initialChangeTrackingMode ?? 'Off',
+    get changeTrackingMode() {
+      return changeTrackingMode;
+    },
+    set changeTrackingMode(value: string) {
+      changeTrackingMode = value;
+      trackingWrites.push(value);
+    },
     load: vi.fn(),
   };
   let syncCount = 0;
@@ -67,7 +75,15 @@ function harness(options: {
     run: run as unknown as OfficeHostDependencies['run'],
     isSetSupported,
   });
-  return { port, range, insertedRange, context, run, isSetSupported };
+  return {
+    port,
+    range,
+    insertedRange,
+    context,
+    run,
+    isSetSupported,
+    trackingWrites,
+  };
 }
 
 const input = {
@@ -166,6 +182,16 @@ describe('OfficeHostPort insertion harness', () => {
       code: 'office_insert_state_unknown',
     });
     expect(range.insertText).not.toHaveBeenCalled();
+  });
+
+  it('attempts restoration even when the tracking-mode change batch itself fails', async () => {
+    const { port, context, trackingWrites } = harness({
+      supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
+      failSyncAt: 2,
+    });
+    await expect(port.insertSuggestion(input)).rejects.toThrow('sync failed');
+    expect(trackingWrites).toEqual(['TrackMineOnly', 'Off']);
+    expect(context.sync).toHaveBeenCalledTimes(3);
   });
 
   it('restores change tracking even when fallback text insertion itself fails', async () => {

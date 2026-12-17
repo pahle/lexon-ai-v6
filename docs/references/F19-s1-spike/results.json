@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "spike": "F19-S1",
-  "generatedAt": "2026-12-17T04:22:45.328Z",
+  "generatedAt": "2026-12-17T04:37:46.804Z",
   "cleanRoom": true,
   "commercialLicenseGate": "EigenPal production license remains open; spike is development evidence only",
   "serverOoxml": {
@@ -13,14 +13,14 @@
     "revisionAnchorCount": 2,
     "flatOpcBytes": 1200,
     "byteBudget": 65536,
-    "durationMs": 140,
-    "sha256": "8a04e93dbb9633f7af4b10f4f254e634c8acc549c73d91321b136b0ff6e4f025",
+    "durationMs": 160,
+    "sha256": "a81c0c70d53376535043f45690abaf2479ec6e5a13f3eb8974420b608f684542",
     "externalRelationships": 0,
     "documentTextIncluded": false
   },
   "officeHostPort": {
     "status": "pass",
-    "proof": "word-add-in Vitest harness passed primary insertOoxml, non-atomic-batch state verification, automatic WordApi 1.4 tracked-change/comment fallback with prior-mode restoration even on insertion failure, stale-target fail-closed, unsupported-host fail-closed, restore-failure mixed-state, and unknown-state fallback suppression cases"
+    "proof": "word-add-in Vitest harness passed primary insertOoxml, non-atomic-batch state verification, automatic WordApi 1.4 tracked-change/comment fallback with prior-mode restoration even when insertion or tracking-mode activation fails, stale-target fail-closed, unsupported-host fail-closed, restore-failure mixed-state, and unknown-state fallback suppression cases"
   },
   "staticBundle": {
     "status": "pass",

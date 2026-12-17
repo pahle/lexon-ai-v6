@@ -88,8 +88,8 @@ export function createOfficeHostPort(host: OfficeHostDependencies): {
         previousMode = context.document.changeTrackingMode;
         if (previousMode === 'Off') {
           context.document.changeTrackingMode = 'TrackMineOnly';
-          await context.sync();
           trackingChanged = true;
+          await context.sync();
         }
       });
 
