@@ -89,7 +89,7 @@ export class GenerateTextTabularModelCaller {
                 ) as unknown as (
                   callOptions: unknown,
                 ) => Promise<{ providerMetadata?: unknown }>;
-                const result = await generate(options);
+                const result = await generate.call(target, options);
                 capturedProviderMetadata = result.providerMetadata;
                 return result;
               };
@@ -170,6 +170,7 @@ export function createTabularStructuredModelCaller(options: {
   readonly attestation?: string | undefined;
   readonly priceCeiling?:
     { readonly prompt: number; readonly completion: number } | undefined;
+  readonly fetch?: typeof fetch | undefined;
 }): StructuredObjectModelCaller {
   const allowlist = ModelAllowlistSchema.parse(options.allowlist);
   return {
@@ -182,7 +183,10 @@ export function createTabularStructuredModelCaller(options: {
         (candidate) => candidate.id === input.model,
       );
       if (!route) throw new Error('Requested model is not allowlisted');
-      const provider = createOpenRouterProvider({ apiKey: options.key });
+      const provider = createOpenRouterProvider({
+        apiKey: options.key,
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      });
       const providerOptions: StructuredProviderOptions = {
         openrouter: {
           provider: {
