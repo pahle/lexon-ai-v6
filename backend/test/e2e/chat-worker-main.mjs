@@ -891,6 +891,7 @@ const control = createServer((socket) => {
           'release-second-answer',
           'release',
           'cursor',
+          'stream-state',
           'trim',
           'shape',
           'database-tree',
