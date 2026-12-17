@@ -46,7 +46,10 @@ export {
   type RetrievalQualityBenchmarkDataset,
   type RetrievalQualityBenchmarkMeasurement,
 } from './retrieval-quality.js';
-export { fenceUntrusted as fenceUntrustedContextForEvaluation } from '../modules/chat/untrusted-context.js';
+export {
+  fenceUntrusted as fenceUntrustedContextForEvaluation,
+  renderContexts as renderContextsForEvaluation,
+} from '../modules/chat/untrusted-context.js';
 export async function prepareEvaluationInfrastructure(
   options: { acquire?: EvaluationInfrastructureAcquire } = {},
 ): Promise<EvaluationInfrastructureLease> {
