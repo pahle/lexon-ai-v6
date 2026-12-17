@@ -29,16 +29,23 @@ version-upgrade banner. Product task-pane UI remains blocked until approval.
 ## STOP (c) — vertical implementation
 
 Status: not started. Required evidence: backend handoff ticket and Bearer auth,
-direct Dialog Origin 1.1 ticket transport, narrow `LEXON_ADDIN_HOST` CORS,
-`X-Lexon-Addin-Version` compatibility behavior, route-inventory CORS limited to
-explicit add-in machine endpoints plus run events/cancel and chat read routes,
-org-composite forced-RLS tables with fail-closed tenant context and narrow
-`lexon_app` grants, `word_chat` run profile/context/tool providers with zero
-core-engine branches, fetch-based Bearer SSE with `Last-Event-ID`/cancel/replay,
-byte-exact 16,384-token inactive envelope, attributed OOXML endpoint through
-the F14 worker pool, F17 usage/quota/audit, F18 retention/deletion/Legal Hold
-zero-orphan convergence, negative cross-tenant/revoked/replayed-ticket/
-cross-origin tests, and synthetic Word prompt-injection evals.
+direct Dialog Origin 1.1 ticket transport, validated non-secret runtime
+configuration, narrow `LEXON_ADDIN_HOST` CORS, `X-Lexon-Addin-Version`
+compatibility behavior, route-inventory CORS limited to explicit add-in machine
+endpoints plus run events/cancel, the snapshot-bound run operation decision
+route, and chat read routes; org-composite forced-RLS tables with fail-closed
+tenant context and narrow `lexon_app` grants; per-instance refresh storage that
+cannot race concurrent task panes; explicit sign-out and organization switch;
+`word_chat` run profile/context/tool providers with zero core-engine branches;
+server-filtered Quick Actions/Skills, Deep thinking, and history/new-chat
+switching; fetch-based Bearer SSE with `Last-Event-ID`/cancel/replay;
+byte-exact 16,384-token inactive envelope; F5 snapshot-bound insertion approval
+before any OOXML generation; attributed OOXML endpoint through the F14 worker
+pool; tracked-single-paragraph target resolution with release/lost-handle
+behavior; modern-runtime capability detection; F17 usage/quota/audit; F18
+retention/deletion/Legal Hold zero-orphan convergence including Word-issued
+Bearer sessions; negative cross-tenant/revoked/replayed-ticket/cross-origin
+tests; and synthetic Word prompt-injection evals.
 
 ## STOP (d) — hardening, real Word validation, and adversarial review
 
@@ -46,9 +53,12 @@ Status: not started. Required evidence: real Linux Chromium Playwright execution
 of the built Webpack bundle against live frontend/backend services with a
 deterministic mock Office host; sign-in through revocation and both insertion
 paths; WCAG 2.2 AA axe zero violations; Linux visual captures pixel-adjudicated
-before baseline promotion; real Word desktop/web validation; adversarial review
-of token storage, direct message origin, replay, refresh reuse, version skew,
-and local document drift.
+before baseline promotion; real Word desktop/web validation across the supported
+modern WebView2/WKWebView runtime matrix with legacy runtimes limited to
+graceful unsupported-host evidence where representable; adversarial review of
+per-instance token storage, direct message origin, replay, refresh reuse and
+multi-instance rotation races, version skew, tracked-range loss, approval
+snapshot binding, and local document drift.
 
 ## STOP (e) — merge closeout
 

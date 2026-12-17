@@ -45,7 +45,16 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    pre-authentication consume/rotate security-definer primitives, exact fallback
    comment copy, removal of unnecessary manifest AppDomains trust, and the fact
    that the XML manifest does not register Dialog callback pages.
-7. Final validation/adjudication is the active step. The authoritative exact
+7. A further pre-review conformance audit corrected material STOP (a) design
+   gaps before adjudication: F5 snapshot-bound insertion approval through the
+   existing channel-safe run decision endpoint, no persistent fragment bytes,
+   tracked-single-paragraph target resolution instead of current-selection or
+   whole-document search authority, modern/legacy Office runtime compatibility,
+   per-instance refresh storage avoiding multi-pane rotation races, a validated
+   runtime bootstrap configuration contract, explicit bearer-session lifecycle coverage,
+   exact OOXML byte/latency budgets, missing research URLs, and stale spike
+   duration/STOP-gate wording.
+8. Final validation/adjudication is the active step. The authoritative exact
    head and exact-head CI links are in the latest plain-text STOP (a)
    adjudication comment on PR #363; do not infer current validity from this
    checkpoint alone. No product implementation may begin before approval.
