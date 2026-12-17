@@ -1,0 +1,2889 @@
+{
+  "revision": "r32",
+  "states": [
+    "signed-out",
+    "signing-in",
+    "sign-in-error",
+    "chat-selection",
+    "approval-card",
+    "applied-confirmation",
+    "applied-fallback",
+    "history",
+    "org-switcher",
+    "version-upgrade"
+  ],
+  "widths": [
+    320,
+    360,
+    480
+  ],
+  "reducedMotionCaptured": true,
+  "wcag": "2.2 AA",
+  "contrast": {
+    "sampled": 110,
+    "minimumRatio": 5.54,
+    "belowAA": [],
+    "pass": true
+  },
+  "keyboardFocus": {
+    "entries": 8,
+    "failures": [],
+    "pass": true
+  },
+  "targetSize": {
+    "entries": 20,
+    "failures": [],
+    "pass": true
+  },
+  "ariaNaming": {
+    "entries": 20,
+    "failures": [],
+    "pass": true
+  },
+  "details": {
+    "contrast": [
+      {
+        "state": "signed-out",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Sign in to Lexon",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Use your Lexon workspace account to draft and review with AI inside Word",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Sign in",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "A secure window will open in your browser session.",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "signing-in",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Completing sign-in…",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Finish signing in in the Lexon window, then return here. This usually ta",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Reopen sign-in window",
+            "ratio": 17.8
+          }
+        ]
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Sign in to Lexon",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Try again",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .err",
+            "text": "The sign-in window was closed before completion. Your document was not s",
+            "ratio": 6.01
+          }
+        ]
+      },
+      {
+        "state": "chat-selection",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .msg",
+            "text": "Select text in your document or ask a question. Selections are never upl",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Review this clause for unilateral termination risk.",
+            "ratio": 16.22
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Clause 9.2 allows either party to terminate for convenience without comp",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .who",
+            "text": "Lexon",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .who",
+            "text": "Lexon · Selection context",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .selchip .txt",
+            "text": "\"Either party may terminate this Agreement at any time by written notice",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .selchip .meta",
+            "text": "412 of 32,000 characters",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .cmeta",
+            "text": "Selection-first · matter context from Lexon ⌘↵",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "approval-card",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Reject",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Approve & insert",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "ratio": 16.22
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "TARGET",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "PROPOSED EDIT",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "WHY",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .acard .v",
+            "text": "Exact paragraph verified against the approved snapshot. Nothing else in ",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .acard .v",
+            "text": "Adds a mutual notice period and preserves payment for work in progress, ",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .diff",
+            "text": "“Either party may terminate this Agreement at any time by written notice",
+            "ratio": 16.22
+          },
+          {
+            "selector": ".pane.on .expiry",
+            "text": "Expires in 14:32",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Undo insertion",
+            "ratio": 17.8
+          }
+        ]
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Undo insertion",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .banner",
+            "text": "Degraded mode: this Word build cannot attribute server revisions, so tra",
+            "ratio": 16.08
+          }
+        ]
+      },
+      {
+        "state": "history",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .ha",
+            "text": "Clause 9.2 termination revision",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Review of clause 9.2",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Clause 4 indemnity rewrite",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Definitions cross-check",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Approved · inserted as tracked change",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Selection context · unilateral termination risk",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Rejected · expired unused",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "No revision proposed",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "org-switcher",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Kantor Hukum Adnan & Rekan",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Saliwangi & Basuki Law Office",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Personal workspace",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Sign out of Lexon",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Partner · 14 members",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Associate · 31 members",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Private matters",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "Switching organization starts a new session for this document. Retrieval",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "light",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Update required",
+            "ratio": 17.8
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Your document and session are unchanged. After updating, sign-in resumes",
+            "ratio": 5.7
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Update instructions",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .banner",
+            "text": "This add-in version is no longer supported by the Lexon server. Update t",
+            "ratio": 16.08
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "Add-in 0.1.0 · requires server contract v1",
+            "ratio": 5.7
+          }
+        ]
+      },
+      {
+        "state": "signed-out",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Sign in to Lexon",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Use your Lexon workspace account to draft and review with AI inside Word",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Sign in",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "A secure window will open in your browser session.",
+            "ratio": 7.31
+          }
+        ]
+      },
+      {
+        "state": "signing-in",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Completing sign-in…",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Finish signing in in the Lexon window, then return here. This usually ta",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Reopen sign-in window",
+            "ratio": 16.7
+          }
+        ]
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Sign in to Lexon",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Try again",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .err",
+            "text": "The sign-in window was closed before completion. Your document was not s",
+            "ratio": 5.54
+          }
+        ]
+      },
+      {
+        "state": "chat-selection",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .msg",
+            "text": "Select text in your document or ask a question. Selections are never upl",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Review this clause for unilateral termination risk.",
+            "ratio": 14.19
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Clause 9.2 allows either party to terminate for convenience without comp",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .who",
+            "text": "Lexon",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .who",
+            "text": "Lexon · Selection context",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .selchip .txt",
+            "text": "\"Either party may terminate this Agreement at any time by written notice",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .selchip .meta",
+            "text": "412 of 32,000 characters",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .cmeta",
+            "text": "Selection-first · matter context from Lexon ⌘↵",
+            "ratio": 7.31
+          }
+        ]
+      },
+      {
+        "state": "approval-card",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Reject",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Approve & insert",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .msg",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "ratio": 14.19
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "TARGET",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "PROPOSED EDIT",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .acard .k",
+            "text": "WHY",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .acard .v",
+            "text": "Exact paragraph verified against the approved snapshot. Nothing else in ",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .acard .v",
+            "text": "Adds a mutual notice period and preserves payment for work in progress, ",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .diff",
+            "text": "“Either party may terminate this Agreement at any time by written notice",
+            "ratio": 14.19
+          },
+          {
+            "selector": ".pane.on .expiry",
+            "text": "Expires in 14:32",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 7.31
+          }
+        ]
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Undo insertion",
+            "ratio": 16.7
+          }
+        ]
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .btn",
+            "text": "Undo insertion",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .banner",
+            "text": "Degraded mode: this Word build cannot attribute server revisions, so tra",
+            "ratio": 15.19
+          }
+        ]
+      },
+      {
+        "state": "history",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .ha",
+            "text": "Clause 9.2 termination revision",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Review of clause 9.2",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Clause 4 indemnity rewrite",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .ha",
+            "text": "Definitions cross-check",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Approved · inserted as tracked change",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Selection context · unilateral termination risk",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "Rejected · expired unused",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .hm",
+            "text": "No revision proposed",
+            "ratio": 7.31
+          }
+        ]
+      },
+      {
+        "state": "org-switcher",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Kantor Hukum Adnan & Rekan",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Saliwangi & Basuki Law Office",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Personal workspace",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .mi .a",
+            "text": "Sign out of Lexon",
+            "ratio": 15.68
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Partner · 14 members",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Associate · 31 members",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .mi .b",
+            "text": "Private matters",
+            "ratio": 6.86
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "Switching organization starts a new session for this document. Retrieval",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .orgchip",
+            "text": "Adnan & Rekan",
+            "ratio": 7.31
+          }
+        ]
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "dark",
+        "rows": [
+          {
+            "selector": ".pane.on h1",
+            "text": "Update required",
+            "ratio": 16.7
+          },
+          {
+            "selector": ".pane.on .sub",
+            "text": "Your document and session are unchanged. After updating, sign-in resumes",
+            "ratio": 7.31
+          },
+          {
+            "selector": ".pane.on .btn",
+            "text": "Update instructions",
+            "ratio": 6.65
+          },
+          {
+            "selector": ".pane.on .banner",
+            "text": "This add-in version is no longer supported by the Lexon server. Update t",
+            "ratio": 15.19
+          },
+          {
+            "selector": ".pane.on .dark-note",
+            "text": "Add-in 0.1.0 · requires server contract v1",
+            "ratio": 7.31
+          }
+        ]
+      }
+    ],
+    "focus": [
+      {
+        "state": "signed-out",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "state": "chat-selection",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          }
+        ]
+      },
+      {
+        "state": "approval-card",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          }
+        ]
+      },
+      {
+        "state": "org-switcher",
+        "theme": "light",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          }
+        ]
+      },
+      {
+        "state": "signed-out",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Sign in",
+            "visible": true,
+            "ringed": true,
+            "width": 220,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "state": "chat-selection",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Lexon Select text in your document or ask a question. Selections",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 562.8
+          },
+          {
+            "tag": "textarea",
+            "text": "Message Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 30
+          },
+          {
+            "tag": "button",
+            "text": "Send",
+            "visible": true,
+            "ringed": true,
+            "width": 28,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "History",
+            "visible": true,
+            "ringed": true,
+            "width": 26,
+            "height": 26
+          }
+        ]
+      },
+      {
+        "state": "approval-card",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          },
+          {
+            "tag": "button",
+            "text": "Reject",
+            "visible": true,
+            "ringed": true,
+            "width": 152,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Approve & insert",
+            "visible": true,
+            "ringed": true,
+            "width": 150,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "div",
+            "text": "Yes — revise 9.2 with a 30-day notice period.",
+            "visible": true,
+            "ringed": true,
+            "width": 360,
+            "height": 82.3
+          }
+        ]
+      },
+      {
+        "state": "org-switcher",
+        "theme": "dark",
+        "pass": true,
+        "stops": [
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "P Personal workspace Private matters",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          },
+          {
+            "tag": "button",
+            "text": "Sign out of Lexon",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "text": "Adnan & Rekan",
+            "visible": true,
+            "ringed": true,
+            "width": 111.4,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "visible": true,
+            "ringed": true,
+            "width": 278,
+            "height": 43.2
+          }
+        ]
+      }
+    ],
+    "targets": [
+      {
+        "state": "signed-out",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Sign in",
+            "width": 220,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "signing-in",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Reopen sign-in window",
+            "width": 175.7,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Try again",
+            "width": 220,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "chat-selection",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "History",
+            "width": 26,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Message Lexon",
+            "width": 278,
+            "height": 30,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Send",
+            "width": 28,
+            "height": 28,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "approval-card",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Reject",
+            "width": 152,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Approve & insert",
+            "width": 150,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Undo insertion",
+            "width": 336,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Message Lexon",
+            "width": 278,
+            "height": 30,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Send",
+            "width": 28,
+            "height": 28,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Undo insertion",
+            "width": 336,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "history",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Close history",
+            "width": 26,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "org-switcher",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "P Personal workspace Private matters",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Sign out of Lexon",
+            "width": 278,
+            "height": 34,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "light",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Update instructions",
+            "width": 149.7,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "signed-out",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Sign in",
+            "width": 220,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "signing-in",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Reopen sign-in window",
+            "width": 175.7,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Try again",
+            "width": 220,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "chat-selection",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "History",
+            "width": 26,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Message Lexon",
+            "width": 278,
+            "height": 30,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Send",
+            "width": 28,
+            "height": 28,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "approval-card",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Reject",
+            "width": 152,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Approve & insert",
+            "width": 150,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Undo insertion",
+            "width": 336,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Message Lexon",
+            "width": 278,
+            "height": 30,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Send",
+            "width": 28,
+            "height": 28,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Undo insertion",
+            "width": 336,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "history",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Close history",
+            "width": 26,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "org-switcher",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Adnan & Rekan",
+            "width": 111.4,
+            "height": 26,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "AR Kantor Hukum Adnan & Rekan Partner · 14 members",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "SB Saliwangi & Basuki Law Office Associate · 31 members",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "P Personal workspace Private matters",
+            "width": 278,
+            "height": 43.2,
+            "visible": true,
+            "disabled": false
+          },
+          {
+            "text": "Sign out of Lexon",
+            "width": 278,
+            "height": 34,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "dark",
+        "pass": true,
+        "rows": [
+          {
+            "text": "Update instructions",
+            "width": 149.7,
+            "height": 32,
+            "visible": true,
+            "disabled": false
+          }
+        ],
+        "failures": []
+      }
+    ],
+    "naming": [
+      {
+        "state": "signed-out",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "signing-in",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "chat-selection",
+        "theme": "light",
+        "total": 4,
+        "unnamed": []
+      },
+      {
+        "state": "approval-card",
+        "theme": "light",
+        "total": 3,
+        "unnamed": []
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "light",
+        "total": 3,
+        "unnamed": []
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "history",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "org-switcher",
+        "theme": "light",
+        "total": 5,
+        "unnamed": []
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "light",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "signed-out",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "signing-in",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "sign-in-error",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "chat-selection",
+        "theme": "dark",
+        "total": 4,
+        "unnamed": []
+      },
+      {
+        "state": "approval-card",
+        "theme": "dark",
+        "total": 3,
+        "unnamed": []
+      },
+      {
+        "state": "applied-confirmation",
+        "theme": "dark",
+        "total": 3,
+        "unnamed": []
+      },
+      {
+        "state": "applied-fallback",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "history",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      },
+      {
+        "state": "org-switcher",
+        "theme": "dark",
+        "total": 5,
+        "unnamed": []
+      },
+      {
+        "state": "version-upgrade",
+        "theme": "dark",
+        "total": 1,
+        "unnamed": []
+      }
+    ]
+  }
+}

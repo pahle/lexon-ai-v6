@@ -94,3 +94,14 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     then GREEN; all gates green incl. prebuild template render validation.
     Next: Task 3 — r32 prototype evidence + STOP (b) adjudication request.
 
+13. **Task 3 complete — r32 prototype evidence; STOP (b) adjudication posted**:
+    docs/design/f19-word-addin-prototype/ carries source/prototype.html (10
+    states, token-only CSS, embedded brand fonts), captures/r32/ (60 captures:
+    10 states x 320/360/480px x light/dark), accessibility-r32.json (measured
+    WCAG 2.2 AA: contrast min 5.54:1 pass, keyboard focus pass, 24px targets
+    pass, ARIA naming pass), README. scripts/f19-prototype-visual.mjs is the
+    locked capture/measure pipeline; scripts/test/f19-prototype.spec.mjs (7
+    tests green) verifies evidence integrity incl. zero ad hoc hex colors,
+    exact provenance copy, approval-card elements, 32k cap disclosure.
+    Next: STOP (b) adjudication pending; backend Tasks 4-10 proceed meanwhile.
+
