@@ -19,8 +19,19 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
   against `origin/main` before use.
 - No product implementation has begun.
 
-## Immediate next work
+## Current state
 
-1. STOP (a) spec/plan/acceptance docs are written.
-2. Local gates completed: `pnpm lint`, `pnpm format:check`, word-add-in lint/typecheck/test/build, backend typecheck, boundary/supply-chain tooling tests, targeted backend OOXML integration test, root word-add-in Vitest project, and `node scripts/f19-s1-spike/run.mjs` all pass.
-3. Remaining: commit, push, open PR to `main`, drive exact-head CI green, and request STOP (a) adjudication in plain text.
+1. STOP (a) spec/plan/acceptance docs are written and the branch has been pushed
+   to PR #363.
+2. Local gates completed: `pnpm lint`, `pnpm format:check`, word-add-in
+   lint/typecheck/test/build, backend typecheck, boundary/supply-chain tooling
+   tests, targeted backend OOXML integration test, root word-add-in Vitest
+   project, and `node scripts/f19-s1-spike/run.mjs` all pass.
+3. The Office host harness now covers non-transactional Office.js batch
+   behavior: post-failure target verification, fallback suppression for unknown
+   mixed state, restoration after insertion or tracking-activation failure, and
+   explicit restore-failure reporting.
+4. Remaining: wait for exact-head CI on the latest pushed commit, post the
+   updated plain-text STOP (a) adjudication request identifying that exact head,
+   and wait for reviewer adjudication. No product implementation may begin
+   before approval.
