@@ -314,7 +314,7 @@ export class AddinSessionService {
           sourceExpiresAt: new Date(source.expiresAt).toISOString(),
         };
       });
-    } catch (error) {
+    } catch {
       // Any verification or issuance failure is the uniform rejection.
       return null;
     }

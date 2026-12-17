@@ -128,7 +128,7 @@ export class IdentityAccessModule {
           },
         },
       ],
-      exports: [],
+      exports: [AUTH_INTEGRATION],
     };
   }
 }

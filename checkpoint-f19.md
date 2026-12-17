@@ -258,3 +258,20 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     (signin->ticket->exchange). Then Tasks 5,7-10 toward STOP (c).
     STOP (b) still pending reviewer — product task-pane React UI forbidden.
 
+23. **Task 6 backend COMPLETE except org-switch + client store** — commit
+    pending. 33/33 integration tests green across 7 specs (handoff 8+5+4+1,
+    exchange 4, refresh 4, refresh-migration 7). Wired: AddinSessionController
+    (POST /api/word-addin/exchange+refresh @PublicRoute machine endpoints,
+    POST /api/word-addin/sign-out @AccountRoute bearer-only), providers in
+    entrypoints/api/root.module.ts (inject [TenantDatabase, AUTH_INTEGRATION]).
+    GOTCHAS FIXED: AUTH_INTEGRATION was not in barrel NOR dynamic-module
+    exports — added both; strict TS indexing in specs (use arr[N]!. pattern);
+    lint no-unused-vars in catch — use bare 'catch {'. Rate actions
+    word-addin-exchange (30/30/60s) + word-addin-refresh (60/60/60s) in
+    auth-rate-config + identity-runtime path mapping (nested ternary —
+    verify indentation compiles, it did). REMAINING Task 6: org-switch
+    endpoint+flow, word-add-in client token store, HTTP composition proofs
+    for exchange/refresh/sign-out endpoints. THEN Tasks 5,7-10 per plan.
+    verify: pnpm --filter @lexon/backend lint && npx tsc --noEmit -p
+    backend/tsconfig.json both clean at this commit.
+

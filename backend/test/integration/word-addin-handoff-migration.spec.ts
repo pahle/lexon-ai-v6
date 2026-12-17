@@ -67,9 +67,9 @@ test('word_addin_handoff_tickets lives in the app schema with org-composite key 
         WHERE n.nspname='app' AND c.relname='word_addin_handoff_tickets'`,
     );
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0].relrowsecurity).toBe(true);
-    expect(result.rows[0].relforcerowsecurity).toBe(true);
-    expect(Number(result.rows[0].composite_pk)).toBe(1);
+    expect(result.rows[0]!.relrowsecurity).toBe(true);
+    expect(result.rows[0]!.relforcerowsecurity).toBe(true);
+    expect(Number(result.rows[0]!.composite_pk)).toBe(1);
   } finally {
     await pools.close();
   }
@@ -97,7 +97,7 @@ test('ticket_hash is unique and rows never store plaintext', async ({ services }
         WHERE table_schema='app' AND table_name='word_addin_handoff_tickets'
           AND column_name='ticket_hash'`,
     );
-    expect(columns.rows[0].data_type).toBe('bytea');
+    expect(columns.rows[0]!.data_type).toBe('bytea');
   } finally {
     await pools.close();
   }
@@ -123,7 +123,7 @@ test('runtime role cannot select or insert outside its bound tenant context', as
         const visible = await client.query(
           'SELECT count(*)::int AS n FROM app.word_addin_handoff_tickets',
         );
-        expect(visible.rows[0].n).toBe(1);
+        expect(visible.rows[0]!.n).toBe(1);
       },
     );
     // Wrong user context fails closed to zero rows.
@@ -134,7 +134,7 @@ test('runtime role cannot select or insert outside its bound tenant context', as
         const visible = await client.query(
           'SELECT count(*)::int AS n FROM app.word_addin_handoff_tickets',
         );
-        expect(visible.rows[0].n).toBe(0);
+        expect(visible.rows[0]!.n).toBe(0);
         await expect(
           client.query(
             `INSERT INTO app.word_addin_handoff_tickets
@@ -180,9 +180,9 @@ test('consumption definer is fixed-search-path, definer-owned, and executable on
         WHERE n.nspname='ops' AND p.proname='lexon_addin_consume_handoff_ticket'`,
     );
     expect(fn.rows).toHaveLength(1);
-    expect(fn.rows[0].prosecdef).toBe(true);
-    expect(fn.rows[0].owner).toBe('lexon_migrator');
-    expect(fn.rows[0].proconfig?.join(' ') ?? '').toContain('search_path');
+    expect(fn.rows[0]!.prosecdef).toBe(true);
+    expect(fn.rows[0]!.owner).toBe('lexon_migrator');
+    expect(fn.rows[0]!.proconfig?.join(' ') ?? '').toContain('search_path');
     const acl = await pools.migrator.query(
       `SELECT grantee,privilege_type FROM information_schema.role_routine_grants
         WHERE specific_schema='ops' AND routine_name='lexon_addin_consume_handoff_ticket'`,

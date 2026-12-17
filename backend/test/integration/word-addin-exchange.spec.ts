@@ -112,10 +112,10 @@ test('valid single-use exchange returns bearer session and refresh grant exactly
       [issued.userId],
     );
     expect(rows.rows).toHaveLength(1);
-    expect(rows.rows[0].rh).toBe(
+    expect(rows.rows[0]!.rh).toBe(
       createHash('sha256').update(parsed.refreshToken).digest('hex'),
     );
-    expect(rows.rows[0].rh).not.toBe(Buffer.from(parsed.refreshToken).toString('hex'));
+    expect(rows.rows[0]!.rh).not.toBe(Buffer.from(parsed.refreshToken).toString('hex'));
   } finally {
     await env.database.close();
     await pools.close();
@@ -140,11 +140,11 @@ test('wrong state, unknown ticket, and replay are indistinguishable rejections',
       expect(failure).toBeInstanceOf(IdentityError);
       failures.push(failure as IdentityError);
     }
-    expect(failures[0].code).toBe('AUTH_REQUIRED');
-    expect(failures[0].status).toBe(401);
-    expect(failures[1].code).toBe(failures[0].code);
-    expect(failures[1].status).toBe(failures[0].status);
-    expect(failures[1].message).toBe(failures[0].message);
+    expect(failures[0]!.code).toBe('AUTH_REQUIRED');
+    expect(failures[0]!.status).toBe(401);
+    expect(failures[1]!.code).toBe(failures[0]!.code);
+    expect(failures[1]!.status).toBe(failures[0]!.status);
+    expect(failures[1]!.message).toBe(failures[0]!.message);
     // Strict single-use semantics: a wrong-state presentation consumes the
     // ticket, so state probing can never be repeated against a live ticket.
     const burned = await env.sessions
@@ -152,7 +152,7 @@ test('wrong state, unknown ticket, and replay are indistinguishable rejections',
       .catch((error: unknown) => error);
     expect(burned).toBeInstanceOf(IdentityError);
     expect((burned as IdentityError).code).toBe('AUTH_REQUIRED');
-    expect((burned as IdentityError).message).toBe(failures[0].message);
+    expect((burned as IdentityError).message).toBe(failures[0]!.message);
   } finally {
     await env.database.close();
   }

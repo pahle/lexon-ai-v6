@@ -186,6 +186,12 @@ export async function createIdentityRuntime(
               : path.endsWith('/word-addin/handoff-tickets') &&
                   request.method === 'POST'
                 ? 'word-addin-handoff'
+                : path.endsWith('/word-addin/exchange') &&
+                    request.method === 'POST'
+                  ? 'word-addin-exchange'
+                  : path.endsWith('/word-addin/refresh') &&
+                      request.method === 'POST'
+                    ? 'word-addin-refresh'
                 : path.endsWith('/security/reauthenticate')
                 ? 'signin'
                 : null;

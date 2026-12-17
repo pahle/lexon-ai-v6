@@ -27,6 +27,7 @@ import { ChatSharesService } from '../../modules/chat/chat-shares.service.js';
 import { OperationsController } from '../../modules/chat/operations.controller.js';
 import { RunEventsController } from '../../modules/chat/run-events.controller.js';
 import {
+  AUTH_INTEGRATION,
   OrganizationAuthPort,
   RunAuthorizationModule,
 } from '../../modules/identity-access/index.js';
@@ -89,6 +90,8 @@ import {
 import { EditorController } from '../../modules/editor/editor.controller.js';
 import { AddinHandoffController } from '../../modules/word-addin/addin-handoff.controller.js';
 import { AddinHandoffService } from '../../modules/word-addin/addin-handoff.service.js';
+import { AddinSessionController } from '../../modules/word-addin/addin-session.controller.js';
+import { AddinSessionService } from '../../modules/word-addin/addin-session.service.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
@@ -170,6 +173,14 @@ export class ApiRootModule {
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
                   new AddinHandoffService(database, {
+                    targetOrigin: config.auth.addinTargetOrigin,
+                  }),
+              },
+              {
+                provide: AddinSessionService,
+                inject: [TenantDatabase, AUTH_INTEGRATION],
+                useFactory: (database: TenantDatabase, integration: never) =>
+                  new AddinSessionService(database, integration, {
                     targetOrigin: config.auth.addinTargetOrigin,
                   }),
               },
@@ -429,6 +440,7 @@ export class ApiRootModule {
               OrgMembersController,
               OrgProjectsController,
               AddinHandoffController,
+              AddinSessionController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

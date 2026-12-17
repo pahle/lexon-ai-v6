@@ -83,9 +83,9 @@ test('word_addin_refresh_grants lives in the app schema with org-composite key a
         WHERE n.nspname='app' AND c.relname='word_addin_refresh_grants'`,
     );
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0].relrowsecurity).toBe(true);
-    expect(result.rows[0].relforcerowsecurity).toBe(true);
-    expect(Number(result.rows[0].composite_pk)).toBe(1);
+    expect(result.rows[0]!.relrowsecurity).toBe(true);
+    expect(result.rows[0]!.relforcerowsecurity).toBe(true);
+    expect(Number(result.rows[0]!.composite_pk)).toBe(1);
   } finally {
     await pools.close();
   }
@@ -133,8 +133,8 @@ test('valid rotation succeeds exactly once, advances the family, and never store
     });
     const rotated = await rotate(pools.app, hash(firstSecret), hash(secondSecret));
     expect(rotated).toHaveLength(1);
-    expect(rotated[0].family_id).toBe(seeded.familyId);
-    expect(String(rotated[0].user_id)).toBe(scenario.users.owner);
+    expect(rotated[0]!.family_id).toBe(seeded.familyId);
+    expect(String(rotated[0]!.user_id)).toBe(scenario.users.owner);
     // The original is now rotated; the successor carries the new hash only.
     const rows = await pools.migrator.query(
       `SELECT rotated_at IS NOT NULL AS rotated, refresh_hash,
@@ -144,9 +144,9 @@ test('valid rotation succeeds exactly once, advances the family, and never store
       [scenario.orgId, seeded.familyId],
     );
     expect(rows.rows).toHaveLength(2);
-    expect(rows.rows[0].rotated).toBe(true);
-    expect(rows.rows[1].rotated).toBe(false);
-    expect(rows.rows[1].refresh_hash).toEqual(hash(secondSecret));
+    expect(rows.rows[0]!.rotated).toBe(true);
+    expect(rows.rows[1]!.rotated).toBe(false);
+    expect(rows.rows[1]!.refresh_hash).toEqual(hash(secondSecret));
     // Replay of the original now triggers family revocation.
     const replay = await rotate(pools.app, hash(firstSecret), hash(randomBytes(32)));
     expect(replay).toHaveLength(0);
@@ -155,7 +155,7 @@ test('valid rotation succeeds exactly once, advances the family, and never store
         WHERE org_id=$1 AND family_id=$2 AND revoked_at IS NULL`,
       [scenario.orgId, seeded.familyId],
     );
-    expect(victim.rows[0].live).toBe(0);
+    expect(victim.rows[0]!.live).toBe(0);
   } finally {
     await pools.close();
   }
@@ -234,18 +234,18 @@ test('family revocation definer is keyed by refresh hash and tenant binding', as
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
       [scenario.orgId, scenario.users.owner, hex(hash(randomBytes(32)))],
     );
-    expect(Number(wrong.rows[0].affected)).toBe(0);
+    expect(Number(wrong.rows[0]!.affected)).toBe(0);
     const right = await pools.app.query(
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
       [scenario.orgId, scenario.users.owner, hex(hash(keySecret))],
     );
-    expect(Number(right.rows[0].affected)).toBe(2);
+    expect(Number(right.rows[0]!.affected)).toBe(2);
     // Repeated revocation is idempotent.
     const again = await pools.app.query(
       'SELECT ops.lexon_addin_revoke_refresh_family($1,$2,$3) AS affected',
       [scenario.orgId, scenario.users.owner, hex(hash(keySecret))],
     );
-    expect(Number(again.rows[0].affected)).toBe(0);
+    expect(Number(again.rows[0]!.affected)).toBe(0);
   } finally {
     await pools.close();
   }
@@ -266,7 +266,7 @@ test('runtime role cannot select or insert outside its tenant context', async ({
     const visible = await pools.app.query(
       'SELECT count(*)::int AS n FROM app.word_addin_refresh_grants',
     );
-    expect(visible.rows[0].n).toBe(0);
+    expect(visible.rows[0]!.n).toBe(0);
   } finally {
     await pools.close();
   }

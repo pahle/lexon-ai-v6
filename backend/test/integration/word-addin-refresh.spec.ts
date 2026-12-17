@@ -119,11 +119,11 @@ test('unknown and malformed refresh secrets fail with the identical rejection', 
       expect(failure).toBeInstanceOf(IdentityError);
       failures.push(failure as IdentityError);
     }
-    expect(failures[0].code).toBe('AUTH_REQUIRED');
-    expect(failures[1].code).toBe(failures[0].code);
-    expect(failures[2].code).toBe(failures[0].code);
-    expect(failures[1].message).toBe(failures[0].message);
-    expect(failures[2].message).toBe(failures[0].message);
+    expect(failures[0]!.code).toBe('AUTH_REQUIRED');
+    expect(failures[1]!.code).toBe(failures[0]!.code);
+    expect(failures[2]!.code).toBe(failures[0]!.code);
+    expect(failures[1]!.message).toBe(failures[0]!.message);
+    expect(failures[2]!.message).toBe(failures[0]!.message);
   } finally {
     await env.database.close();
   }
