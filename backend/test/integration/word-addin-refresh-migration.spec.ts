@@ -111,7 +111,14 @@ test('runtime role holds only select+insert and definers are execute-only for le
          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='ops' AND p.proname LIKE 'lexon_addin_%refresh%'`,
     );
-    expect(definers.rows.length).toBe(2);
+    // Migration 0202 added the purge definer, which legitimately matches the
+    // refresh pattern; assert the exact sanctioned set rather than a count so
+    // any NEW definer fails loudly for review.
+    expect(definers.rows.map((row) => row.proname).sort()).toEqual([
+      'lexon_addin_purge_expired_refresh_grants',
+      'lexon_addin_revoke_refresh_family',
+      'lexon_addin_rotate_refresh_grant',
+    ]);
     for (const row of definers.rows) expect(row.prosecdef).toBe(true);
   } finally {
     await pools.close();

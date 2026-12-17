@@ -9,7 +9,7 @@ import {
   wordChatRunRequestSchema,
   type WordChatRunResponse,
 } from '@lexon/contracts';
-import { ChatService } from '../chat/chat.service.js';
+import { ChatService } from '../chat/index.js';
 import { RunAuthorizationService } from '../identity-access/index.js';
 
 /**

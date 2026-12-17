@@ -2,7 +2,11 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { RuntimeConfig } from '../../config/runtime-config.js';
 import { RuntimeConfigModule } from '../../config/config.module.js';
-import { DbModule, TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  DbModule,
+  requireSession,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import { TelemetryModule } from '../../infrastructure/telemetry/index.js';
 import { PlatformModule } from '../../modules/platform/index.js';
 import {
@@ -255,11 +259,9 @@ export class ApiRootModule {
                       const name = await database.withTenant(
                         { orgId: caller.orgId, userId: caller.userId },
                         async (tx) => {
-                          const { requireSession: requireTenantSession } =
-                            await import('../../infrastructure/db/index.js');
-                          const row = await requireTenantSession(
-                            tx,
-                          ).client.query<{ name: string | null }>(
+                          const row = await requireSession(tx).client.query<{
+                            name: string | null;
+                          }>(
                             'SELECT name FROM auth."user" WHERE id=$1',
                             [caller.userId],
                           );

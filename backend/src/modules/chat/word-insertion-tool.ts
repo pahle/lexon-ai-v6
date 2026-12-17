@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 import { wordInsertionInputSchema } from '@lexon/contracts';
-import {
-  insertionTargetFingerprint,
-} from '../word-addin/addin-insertion.service.js';
+import { insertionTargetFingerprint } from '../word-addin/index.js';
 import { requireSession, type TenantSession } from '../../infrastructure/db/index.js';
 import type {
   EncryptedObjectStorage,

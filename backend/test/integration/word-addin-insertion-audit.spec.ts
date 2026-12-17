@@ -5,6 +5,7 @@ import { createPlatformPools } from '../../src/infrastructure/db/testing/platfor
 import { createProjectScenario } from '../../src/infrastructure/db/testing/project-fixture.js';
 import { TenantDatabase } from '../../src/infrastructure/db/index.js';
 import { AuditService } from '../../src/modules/audit/index.js';
+import type { AddinInsertionDenialReason } from '../../src/modules/word-addin/index.js';
 import {
   AddinInsertionService,
   insertionTargetFingerprint,
@@ -61,7 +62,7 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
           });
         });
       },
-      async denied(c: typeof caller, event: { reason: string }) {
+      async denied(c: typeof caller, event: { reason: AddinInsertionDenialReason }) {
         await database.withTenant(c, async (tx) => {
           await new AuditService().append(tx, {
             version: 1,
