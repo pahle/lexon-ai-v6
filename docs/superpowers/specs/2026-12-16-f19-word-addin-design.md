@@ -340,9 +340,16 @@ preflight for designated add-in endpoints explicitly permits this header.
    attribution, byte size, and normalized target fingerprint for that response.
    Only content-free hashes, counts, timing, and outcome metadata are audited.
 5. Repeated package retrieval for the same approved operation is idempotent for
-   network recovery only while every input and freshness fact is unchanged; it
-   may deterministically regenerate the same bounded fragment rather than
-   storing it. Conflicting, stale, or unapproved references fail uniformly.
+   network recovery only while every input and freshness fact is unchanged.
+   Regeneration is semantic, not byte-identical: the S1 spike demonstrates that
+   native revision `w:date` attributes record actual generation time, so bytes
+   and hashes legitimately differ across generations of the same approved
+   operation — correct tracked-revision semantics, not instability. Correctness
+   never depends on byte identity: the approved snapshot, exact target text,
+   document version freshness, and the impossibility of a second exact-match
+   insertion are the guards. Per-generation hashes are accurate audit event
+   metadata; nothing binds a canonical fragment hash. Conflicting, stale, or
+   unapproved references fail uniformly.
 6. Version 1 insertion targets exactly one paragraph-local range. When
    selection context is first captured, the add-in resolves the containing
    target paragraph, stores its exact text/fingerprint, and tracks that

@@ -25,7 +25,11 @@ text or OOXML payload text.
   external relationships, and a 65,536-byte budget; the exact end-to-end
   duration is recorded in `results.json`. Network APIs were hard-failed in the
   worker lane; successful completion therefore evidences no required network
-  egress.
+  egress. Fragment hashes differ across runs because native revision `w:date`
+  attributes record actual generation time (verified: three runs produced three
+  distinct hashes with stable byte count, revision counts, anchors, and
+  author). That variability is correct tracked-revision semantics, not
+  instability, and the design does not rely on byte-identical regeneration.
 - Office host port: PASS. The harness proves primary `insertOoxml(..., Replace)`,
   non-transactional-batch safety, fallback suppression when post-failure target
   state is unknown, automatic fallback to WordApi 1.4 tracked text plus

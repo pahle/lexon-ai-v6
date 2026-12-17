@@ -54,7 +54,13 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    runtime bootstrap configuration contract, explicit bearer-session lifecycle coverage,
    exact OOXML byte/latency budgets, missing research URLs, and stale spike
    duration/STOP-gate wording.
-8. Final validation/adjudication is the active step. The authoritative exact
+8. A reproducibility probe of the committed spike evidence proved fragment
+   generation is intentionally non-deterministic byte-wise: EigenPal stamps
+   revision `w:date` attributes with actual generation time (three runs, three
+   distinct hashes, stable structure). Spec/plan language that implied
+   deterministic or byte-identical regeneration was corrected to semantic
+   idempotency; no security binding depends on byte identity.
+9. Final validation/adjudication is the active step. The authoritative exact
    head and exact-head CI links are in the latest plain-text STOP (a)
    adjudication comment on PR #363; do not infer current validity from this
    checkpoint alone. No product implementation may begin before approval.

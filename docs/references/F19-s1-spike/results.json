@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "spike": "F19-S1",
-  "generatedAt": "2026-12-17T10:46:34.365Z",
+  "generatedAt": "2026-12-17T15:54:26.172Z",
   "cleanRoom": true,
   "commercialLicenseGate": "EigenPal production license remains open; spike is development evidence only",
   "serverOoxml": {
@@ -13,8 +13,8 @@
     "revisionAnchorCount": 2,
     "flatOpcBytes": 1200,
     "byteBudget": 65536,
-    "durationMs": 164,
-    "sha256": "fd710f04625cba5b99f802fb5ffe5573c86cf42186dd74238d53095a09924eb4",
+    "durationMs": 133,
+    "sha256": "181384f1ba1970d6ce03b4e03e93e10c833b87df2fa98c0777834444e48c4a85",
     "externalRelationships": 0,
     "documentTextIncluded": false
   },
