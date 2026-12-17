@@ -372,3 +372,21 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     then STOP (c) evidence. Budget-conscious: prioritize runnable backend
     spine + honest checkpoint over breadth.
 
+28. **Task 9 insertion-package core COMPLETE** — addin-insertion.service.ts
+    (3/3 tests): uniform AddinInsertionError('addin_insertion_unavailable')
+    for absent/foreign-org/wrong-run/pending/rejected/stale/nonexistent — no
+    oracle; worker NEVER invoked before approval+snapshot revalidation
+    (proxy-counted proof: 0 invocations); pipeline = load op -> verify
+    approve + org + run + toolName word_insertion -> parse args (documentId,
+    substitutions) -> load current document + revalidate snapshotHash ->
+    applySuggestions(author Lexon AI (on behalf of ...)) -> buildFragment ->
+    return in flight. Fragments never persisted/logged. Repeated retrieval
+    regenerates semantically (never byte-identity). HARNESS NOTE: document
+    port uses closure state (this-binding trap). IdentityError needs
+    (code,status) typed union — used dedicated AddinInsertionError instead.
+    REMAINING Task 9: word_chat run profile registration, SSE contract,
+    payload caps (32k/64KiB), nonce fencing, HTTP controller wiring (bearer
+    decision endpoint reuse), document port adapter to real document
+    service, eval envelope. Task 10 F17/F18 lifecycle largely covered by
+    Task 6 revocation proofs — verify remaining items. Then STOP (c).
+
