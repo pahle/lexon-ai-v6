@@ -245,3 +245,101 @@ test('word_chat run delivers selection context centrally fenced to the model ass
     await fixture.close();
   }
 });
+
+test('inactive envelope is byte-exact: word providers registered but unselected alter nothing', async ({
+  services,
+}) => {
+  // Spec §4.4: registering word_chat must not alter the inactive web-chat
+  // prompt envelope — Word instructions/context providers are absent unless
+  // the word_chat profile is selected. The proof assembles the SAME chat
+  // run twice through the real step executor: once with the word selection
+  // provider present in the harness registry (production composition), once
+  // without it. The model-facing message bytes must be identical.
+  const assemble = async (withWordProvider: boolean): Promise<string> => {
+    const fixture = await createChatFixture(services);
+    const tenant = fixture.tenants[0]!;
+    const chat = await fixture.chat.create(0);
+    const allowlist = ModelAllowlistSchema.parse(
+      JSON.parse(
+        readFileSync(
+          new URL('../../config/model-allowlist.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    );
+    const received: ModelInput[] = [];
+    const gateway: ModelGateway = {
+      async *generate(input) {
+        received.push(input);
+        yield { type: 'text', text: 'envelope probe' };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'stop',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            usage: { inputTokens: 1, outputTokens: 2 },
+          },
+        };
+      },
+    };
+    const harnessFixture = {
+      database: fixture.database,
+      capacity: fixture.capacity,
+      capacityConfig: fixture.capacityConfig,
+      allowlist,
+      authorization: new RunAuthorizationService(),
+      close: async () => {},
+    };
+    const worker = await createAiHarness(
+      harnessFixture,
+      {
+        profiles: [CHAT_PROFILES.chat, CHAT_PROFILES['word_chat']],
+        contexts: [
+          new ChatHistoryContextProvider(fixture.database),
+          ...(withWordProvider ? [createWordSelectionContextProvider()] : []),
+        ],
+        tools: [],
+      },
+      gateway,
+    );
+    try {
+      const authorization = new RunAuthorizationService();
+      const started = (await actorScope(tenant, authorization, (actor) =>
+        worker.start(actor, {
+          profileId: 'chat',
+          prompt: 'Summarize our conversation.',
+          resourceIds: [chat.id],
+        }),
+      )) as { runId: string };
+      await fixture.chat.associateStartedAnswer(0, chat.id, started.runId);
+      await worker.execute(
+        {
+          outboxId: stepJobId(started.runId, 1),
+          type: 'run.start.v1',
+          ctx: tenant,
+          payload: { runId: started.runId, sequence: 1, expectedVersion: 1 },
+        },
+        { signal: new AbortController().signal },
+      );
+      expect(received).toHaveLength(1);
+      return JSON.stringify(received[0]!.messages);
+    } finally {
+      await worker.close?.();
+      await fixture.close();
+    }
+  };
+
+  const withProvider = await assemble(true);
+  const withoutProvider = await assemble(false);
+  // Byte-exact equality modulo the random fencing nonces: strip nonce values
+  // before comparison. Everything else — instructions, history framing,
+  // labels — must be identical whether or not the word provider exists.
+  const stripNonces = (serialized: string) =>
+    serialized.replace(/nonce="[0-9a-f]{32}"/g, 'nonce="<random>"');
+  expect(stripNonces(withProvider)).toBe(stripNonces(withoutProvider));
+  // And the inactive envelope carries no word-specific bytes at all.
+  expect(withProvider).not.toContain('word-selection');
+  expect(withProvider).not.toContain('word-neighboring-context');
+  expect(withProvider).not.toContain('word_chat');
+});
