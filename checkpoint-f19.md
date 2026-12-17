@@ -527,3 +527,30 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     remainder. Run-start profile selection: controller passes profileId
     'word_chat' explicitly (chat.service line 289 pattern).
 
+36. **word_chat run-start surface COMPLETE** — commits through 9ef7eac7:
+    wordChatRunRequest/Response contracts (client-stable userMessageId+
+    requestId idempotency, chatId absent=create/present=continue),
+    chat.service create/send extended with INTERNAL WordSurfaceOptions
+    channel (never in strict client schemas — cookie surface can't smuggle
+    profile overrides; wordProfileId derives 'word_chat' from wordContext
+    presence), AddinChatController bearer-only with canonical
+    authorization.withActor (NOT manual actor construction — gotcha fixed),
+    RunAuthorizationModule needed in test module imports, CORS inventory +
+    /api/word-addin/chat. Composition proof green: cookie/anonymous 401,
+    malformed payloads 400 with zero service calls, create/send mapping
+    exact (context in internal channel, NEVER in client input JSON),
+    reasoning->effort mapping (default high, max passthrough), opaque
+    identity-only response. BEARER FRAMEWORK FACT: credential-channel.ts —
+    bearer is first-class framework channel; endpoints using
+    currentVerifiedIdentity() without explicit channel restriction accept
+    bearer by construction (SSE events/cancel/decision). REMAINING for
+    STOP (c): (a) execution-level proof word_chat run delivers centrally-
+    fenced context to assembly (AI-fixture step execution); (b) SSE bearer
+    streaming proof (fetch reader, Last-Event-ID replay, heartbeat); (c)
+    eval envelope byte-exactness proof at 16384 tokens with word providers
+    absent when inactive; (d) authorization matrix tests (ethical walls,
+    cross-tenant, inactive org, revoked bearer); (e) Task 10 remainder
+    (quota admission proof for word_chat, usage rows, audit scan,
+    retention/deletion convergence, sweep scheduling wiring); (f) add-in
+    API client (typed contracts, credentials omit); (g) evals.
+
