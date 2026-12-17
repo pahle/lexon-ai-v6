@@ -35,7 +35,12 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
    through URLs/redirects/cookies/storage/logs; the authenticated web handoff
    uses direct Dialog Origin 1.1 `messageParent` transport with exact target and
    sender origin validation.
-5. Remaining: validate exact-head CI on the latest pushed commit, update the
+5. A second STOP (a) completeness audit added explicit design/plan coverage for
+   `X-Lexon-Addin-Version` skew handling, Bearer SSE replay/cancellation,
+   Quick Actions/Skills, inactive-envelope preservation, F17 usage/quota/audit,
+   F18 lifecycle/Legal Hold convergence, prompt-injection evals, hermetic
+   browser E2E, WCAG/axe, and real Word validation.
+6. Remaining: validate exact-head CI on the latest pushed commit, update the
    plain-text STOP (a) adjudication request identifying that exact head, and
    wait for reviewer adjudication. No product implementation may begin before
    approval.

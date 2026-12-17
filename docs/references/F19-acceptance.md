@@ -21,16 +21,36 @@ Status: **PENDING ADJUDICATION**.
 ## STOP (b) — prototype fidelity
 
 Status: not started. Required prototype revision is r32: 320-360 px narrow task
-pane, approximately 480 px docked pane, light and dark themes.
+pane, approximately 480 px docked pane, light and dark themes. Required states:
+signed-out, signing-in/error, chat with selection context, approval/redline
+card, applied confirmation/fallback, history, organization switcher, and
+version-upgrade banner. Product task-pane UI remains blocked until approval.
 
 ## STOP (c) — vertical implementation
 
-Status: not started.
+Status: not started. Required evidence: backend handoff ticket and Bearer auth,
+direct Dialog Origin 1.1 ticket transport, narrow `LEXON_ADDIN_HOST` CORS,
+`X-Lexon-Addin-Version` compatibility behavior, `word_chat` run profile/context/
+tool providers with zero core-engine branches, fetch-based Bearer SSE with
+`Last-Event-ID`/cancel/replay, byte-exact 16,384-token inactive envelope,
+attributed OOXML endpoint through the F14 worker pool, F17 usage/quota/audit,
+F18 retention/deletion/Legal Hold zero-orphan convergence, negative
+cross-tenant/revoked/replayed-ticket/cross-origin tests, and synthetic Word
+prompt-injection evals.
 
 ## STOP (d) — hardening, real Word validation, and adversarial review
 
-Status: not started.
+Status: not started. Required evidence: real Linux Chromium Playwright execution
+of the built Webpack bundle against live frontend/backend services with a
+deterministic mock Office host; sign-in through revocation and both insertion
+paths; WCAG 2.2 AA axe zero violations; Linux visual captures pixel-adjudicated
+before baseline promotion; real Word desktop/web validation; adversarial review
+of token storage, direct message origin, replay, refresh reuse, version skew,
+and local document drift.
 
 ## STOP (e) — merge closeout
 
-Status: not started.
+Status: not started. Required evidence: visual baselines promoted only through
+the governance script after adjudication, migrations strictly inside 0200-0219,
+branch `0 behind origin/main`, final exact-head CI matrix green, and explicit
+owner merge authorization.
