@@ -64,7 +64,8 @@ jobs:
           LEXON_OPENROUTER_ZDR_ONLY_VERIFIED: ${{ vars.LEXON_OPENROUTER_ZDR_ONLY_VERIFIED }}
           LEXON_REAL_EVAL_ALLOCATION_ATTESTED: ${{ vars.LEXON_REAL_EVAL_ALLOCATION_ATTESTED }}
           LEXON_REAL_TABULAR_CALIBRATION: '1'
-        run: pnpm exec vitest run --config vitest.config.ts --project backend-integration backend/test/integration/tabular-usage-calibration.spec.ts
+        working-directory: backend
+        run: pnpm exec vitest run --config vitest.integration.config.ts test/integration/tabular-usage-calibration.spec.ts
       - name: Upload tabular calibration evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
