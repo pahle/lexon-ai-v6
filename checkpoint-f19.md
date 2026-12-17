@@ -275,3 +275,45 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     verify: pnpm --filter @lexon/backend lint && npx tsc --noEmit -p
     backend/tsconfig.json both clean at this commit.
 
+24. **Org-switch design defect FOUND+FIXED by TDD, plus token store +
+    HTTP proofs** — commit pending. CRITICAL CORRECTION: refresh verification
+    originally tied to the cookie session's CURRENT active org — but the
+    cookie legitimately switches org mid-flow, which would kill the prior
+    family at switch-time, violating the adjudicated 'revoke only after
+    successful switch' semantic. Fix: new server-scope endpoint
+    lexonIssueAddinBearer in session-plugin.ts (like lexonIssueBearer but org
+    binding comes from ticket/grant, with membership+org-state+require2fa
+    verified INSIDE the endpoint via adapter — self-contained fail-closed);
+    service uses lexonSelectionFacts with targetOrganizationId=binding.orgId;
+    dropped source.activeOrganizationId equality. lexonIssueBearer (cookie
+    flow) unchanged. Selection machinery facts: auth.lexon_write_selection
+    updates active_organization_id directly; identities.select on the cookie
+    session persists synchronously. ALL 10 tests green (org-switch+exchange+
+    refresh+session-http). Token store: word-add-in/src/auth/token-store.ts
+    6/6 unit tests (bearer memory-only, refresh sessionStorage per-instance,
+    memory degradation, never localStorage). Org-switch backend needed NO new
+    endpoint: sign-out with the still-valid prior bearer + held refresh secret
+    revokes correctly since bearer identity carries org binding.
+    NEXT: commit; then Task 5 dialog/web handoff UX shell (frontend work in
+    frontend/ app — the dialog page that mints tickets), then Tasks 7-10.
+
+24. **Org-switch design defect FOUND+FIXED by TDD, plus token store +
+    HTTP proofs** — commit pending. CRITICAL CORRECTION: refresh verification
+    originally tied to the cookie session's CURRENT active org — but the
+    cookie legitimately switches org mid-flow, killing the prior family at
+    switch-time and violating the adjudicated 'revoke only after successful
+    switch' semantic. Fix: new server-scope endpoint lexonIssueAddinBearer in
+    session-plugin.ts (like lexonIssueBearer but org binding comes from
+    ticket/grant; membership+org-state+require2fa verified INSIDE endpoint —
+    self-contained fail-closed); service uses lexonSelectionFacts with
+    targetOrganizationId=binding.orgId; dropped source.activeOrganizationId
+    equality. lexonIssueBearer cookie flow unchanged. Selection facts:
+    auth.lexon_write_selection updates active_organization_id synchronously.
+    ALL 10 tests green (org-switch+exchange+refresh+session-http). Token
+    store word-add-in/src/auth/token-store.ts 6/6 (bearer memory-only,
+    refresh per-instance sessionStorage, memory degradation, never
+    localStorage). Org-switch needed NO new endpoint: prior bearer stays
+    valid and authenticates cleanup since bearer identity carries org binding.
+    NEXT: Task 5 dialog/web handoff UX shell (frontend/ dialog page minting
+    tickets + postMessage handoff), then Tasks 7-10. STOP (b) still pending.
+

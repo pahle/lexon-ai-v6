@@ -269,29 +269,34 @@ export class AddinSessionService {
         if (
           !source ||
           source.channel !== 'cookie' ||
-          source.activeOrganizationId !== binding.orgId ||
           new Date(source.expiresAt) <= new Date() ||
           !source.authenticatedAt
         ) {
-          if (process.env.F19_DEBUG)
-            console.error('GATE-SOURCE', JSON.stringify({ source, binding }));
           return null;
         }
+        // Membership verification targets the grant/ticket-bound organization
+        // explicitly: the source cookie session's current selection is not
+        // authority here — it legitimately moves on during an organization
+        // switch while the prior family must survive until cleanup.
         const selection = await tx.call('lexonSelectionFacts', {
-          body: { userId: binding.userId, sessionId: binding.sessionId },
+          body: {
+            userId: binding.userId,
+            sessionId: binding.sessionId,
+            targetOrganizationId: binding.orgId,
+          },
         });
         if (
-          !selection.selectedMember ||
-          selection.selected?.state !== 'active' ||
-          selection.selected?.id !== binding.orgId
+          !selection.targetMember ||
+          selection.target?.state !== 'active' ||
+          selection.target?.id !== binding.orgId
         ) {
           return null;
         }
-        if (selection.selected.require2fa && !source.mfaVerifiedAt)
+        if (selection.target.require2fa && !source.mfaVerifiedAt)
           return null;
         const now = new Date();
         const expiresAt = new Date(now.getTime() + BEARER_SECONDS * 1000);
-        const bearer = await tx.call('lexonIssueBearer', {
+        const bearer = await tx.call('lexonIssueAddinBearer', {
           body: {
             userId: binding.userId,
             sourceSessionId: binding.sessionId,
