@@ -496,3 +496,34 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     run wiring, container/ethical-wall access resolution note in
     documents adapter.
 
+35. **word_chat vertical core COMPLETE** — commits through propagation
+    wiring: wordInsertionTool (3/3 integration: validation enriches args
+    with documentSha256+targetFingerprint+displayName, uniform
+    document_unavailable refusals incl. malformed-uuid pre-query failure,
+    execute strips enriched facts via coreInput pattern and records
+    client_execution_intent only). Tool capability-scoped 'word.insertion'
+    (NOT editor.write) — only word_chat profile grants it; step-executor
+    line-3002 filter confirmed: tool.capabilities.some(missing) excludes.
+    GOTCHA fixed: lexon_document_access returns owner/editor NOT write.
+    word-selection context provider (5/5 unit): validates exactly, zero
+    pieces for absent/invalid/over-cap, empty fields omitted. KEY
+    DISCOVERY: canonical fencing ALREADY existed — untrusted-context.ts
+    fenceUntrusted (collision-checked nonce regeneration, BEGIN/END both
+    nonced) + renderContexts fences ALL pieces centrally. Provider never
+    fences itself. NOTE: shared nonceFenceUntrusted contract is redundant
+    duplication — candidate for removal at cleanup. PROPAGATION WIRING
+    (type-verified, execution proof PENDING): StartRunInput.wordContext
+    validated in run.service (wordChatContextSchema+byte cap, failure ->
+    'AI run request denied'), spread into resolvedConfig, step-executor
+    wordContextInput reader passes to provider collect input. CRITICAL
+    DISCOVERY: step-executor line 1230 builds FIXED input shape {prompt,
+    documentVersionIds, workflowId, skillKeys, instructions} — wordContext
+    needed explicit addition (done). NEXT (in order): (a) execution-level
+    proof word_chat run delivers fenced context — needs AI-fixture
+    step-execution harness; (b) POST /api/word-addin/chat controller per
+    spec §4.4 — typed input adapter composing chat.service create/message
+    flow with profileId word_chat — MUST add to CORS inventory; (c) SSE
+    bearer proofs; (d) eval envelope byte-exactness proof; (e) Task 10
+    remainder. Run-start profile selection: controller passes profileId
+    'word_chat' explicitly (chat.service line 289 pattern).
+
