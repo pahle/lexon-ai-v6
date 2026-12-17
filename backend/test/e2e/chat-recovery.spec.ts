@@ -4,7 +4,7 @@ import { authenticateApi } from './identity-support.js';
 import { containerId, descriptor, docker } from './runtime-support.js';
 
 async function workerControl(
-  op: 'status' | 'release-prefix' | 'release' | 'expire',
+  op: 'status' | 'release-prefix' | 'release' | 'expire' | 'stream-state',
   runId: string,
 ) {
   const worker = await containerId('ai-worker');
@@ -371,20 +371,41 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
       throw new Error('The proof page did not expose its actor scope');
     const recoveryKey = `lexon-chat-recovery:${actorScope}:${chatId}`;
     let firstCursor: string | undefined;
-    await expect
-      .poll(
-        async () => {
-          firstCursor = await page.evaluate((key) => {
-            const stored = sessionStorage.getItem(key);
-            return stored
-              ? (JSON.parse(stored) as { cursor?: string }).cursor
-              : undefined;
-          }, recoveryKey);
-          return firstCursor;
-        },
-        { timeout: 30_000 },
-      )
-      .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    try {
+      await expect
+        .poll(
+          async () => {
+            firstCursor = await page.evaluate((key) => {
+              const stored = sessionStorage.getItem(key);
+              return stored
+                ? (JSON.parse(stored) as { cursor?: string }).cursor
+                : undefined;
+            }, recoveryKey);
+            return firstCursor;
+          },
+          { timeout: 30_000 },
+        )
+        .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    } catch (failure) {
+      const [receivedFrames, storedRecord, streamState] = await Promise.all([
+        safeSseFrames(page).catch(() => []),
+        page
+          .evaluate((key) => sessionStorage.getItem(key), recoveryKey)
+          .catch(() => null),
+        workerControl('stream-state', activeRunId).catch(() => null),
+      ]);
+      throw new Error(
+        `No first cursor was stored after the held prefix: ${JSON.stringify({
+          activeRunId,
+          hasRecoveryRecord: storedRecord !== null,
+          receivedFrames,
+          eventRequests,
+          eventResponses,
+          streamState,
+        })}`,
+        { cause: failure },
+      );
+    }
 
     workerContainerId = await containerId('ai-worker');
     await docker(['kill', '--signal=SIGKILL', workerContainerId]);

@@ -944,6 +944,37 @@ const control = createServer((socket) => {
         socket.end(JSON.stringify(inputShapes.get(runId) ?? null) + '\n');
         return;
       }
+      if (op === 'stream-state') {
+        const rows = await streamInspector.xrange(
+          `${config.queuePrefix}:{run-streams}:${runId}:events`,
+          '-',
+          '+',
+          'COUNT',
+          64,
+        );
+        socket.end(
+          JSON.stringify({
+            count: rows.length,
+            entries: rows.map(([id, fields]) => {
+              let type;
+              try {
+                const parsed = JSON.parse(fields?.[1] ?? '{}');
+                if (typeof parsed.type === 'string') type = parsed.type;
+              } catch {
+                type = undefined;
+              }
+              return {
+                id,
+                ...(type ? { type } : {}),
+                ...(typeof fields?.[3] === 'string'
+                  ? { generation: fields[3] }
+                  : {}),
+              };
+            }),
+          }) + '\n',
+        );
+        return;
+      }
       if (op === 'cursor') {
         if (
           typeof cursor !== 'string' ||
