@@ -691,3 +691,14 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     PENDING — production task-pane React UI forbidden. STOP (d) scope
     explicitly deferred per acceptance doc (real Playwright/browser/Word
     validation, adversarial review).
+
+49. **FORMATTING+ARTIFACT SWEEP FIXED** (commits 1e1dc8c3 + follow-up): CI
+    unit-integration failed at "Formatting" — the mass-edit sessions never
+    ran prettier. Worse: 147 in-place compile artifacts (.js/.d.ts/.js.map)
+    were swept into shared/src and shared/test across the branch; main
+    tracks ZERO. They regenerate into shared/dist on build. Removed all,
+    ran prettier --write across the tree, verified: backend tsc clean,
+    integration 8/8 spot-check, add-in 69/69, shared 197/197, format:check
+    fully clean. FINAL VERIFICATION LESSON: the CI gate sequence is root
+    prettier format:check -> root pnpm lint -> typecheck -> tests. Every
+    one must pass locally before pushing. Never trust eslint src/ alone.
