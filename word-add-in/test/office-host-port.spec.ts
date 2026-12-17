@@ -18,16 +18,25 @@ function harness(options: {
   insertOoxmlError?: Error;
   initialChangeTrackingMode?: string;
   failSyncAt?: number;
+  insertOoxmlMutationText?: string;
+  insertTextError?: Error;
 }) {
   const insertedRange = { insertComment: vi.fn() };
   const range: FakeRange = {
     text: options.selectionText ?? 'Payment is due within 7 days.',
     load: vi.fn(),
     insertOoxml: vi.fn(() => {
-      if (options.insertOoxmlError) throw options.insertOoxmlError;
+      if (options.insertOoxmlError) {
+        if (options.insertOoxmlMutationText)
+          range.text = options.insertOoxmlMutationText;
+        throw options.insertOoxmlError;
+      }
       return range;
     }),
-    insertText: vi.fn(() => insertedRange),
+    insertText: vi.fn(() => {
+      if (options.insertTextError) throw options.insertTextError;
+      return insertedRange;
+    }),
     insertComment: vi.fn(),
   };
   const document = {
@@ -146,10 +155,34 @@ describe('OfficeHostPort insertion harness', () => {
     expect(context.document.changeTrackingMode).toBe('Off');
   });
 
+  it('does not fall back when failed OOXML insertion may have altered the target', async () => {
+    const { port, range } = harness({
+      insertOoxmlError: Object.assign(new Error('invalid'), {
+        code: 'InvalidArgument',
+      }),
+      insertOoxmlMutationText: 'Payment is due within 30 days.',
+    });
+    await expect(port.insertSuggestion(input)).rejects.toMatchObject({
+      code: 'office_insert_state_unknown',
+    });
+    expect(range.insertText).not.toHaveBeenCalled();
+  });
+
+  it('restores change tracking even when fallback text insertion itself fails', async () => {
+    const { port, context } = harness({
+      supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
+      insertTextError: new Error('insert failed'),
+    });
+    await expect(port.insertSuggestion(input)).rejects.toMatchObject({
+      code: 'office_fallback_insert_failed',
+    });
+    expect(context.document.changeTrackingMode).toBe('Off');
+  });
+
   it('reports a mixed state when insertion succeeds but tracking-mode restoration fails', async () => {
     const { port, range } = harness({
       supported: { 'WordApi 1.1': false, 'WordApi 1.4': true },
-      failSyncAt: 3,
+      failSyncAt: 5,
     });
     await expect(port.insertSuggestion(input)).rejects.toMatchObject({
       code: 'office_restore_failed',
