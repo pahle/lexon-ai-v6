@@ -32,17 +32,15 @@ describe('add-in API client transport', () => {
       bearerExpiresAt: new Date(Date.now() + 900_000).toISOString(),
       refreshToken: 'refresh-one',
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        jsonResponse(200, {
-          version: 1,
-          chatId: 'c',
-          runId: 'r',
-          userMessageId: 'm',
-          requestId: 'q',
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, {
+        version: 1,
+        chatId: 'c',
+        runId: 'r',
+        userMessageId: 'm',
+        requestId: 'q',
+      }),
+    );
     const client = createApiClient({
       baseUrl: 'https://api.lexon.test',
       store,
@@ -143,13 +141,11 @@ describe('add-in API client transport', () => {
       bearerExpiresAt: new Date(Date.now() + 900_000).toISOString(),
       refreshToken: 'refresh-live',
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        jsonResponse(426, {
-          error: { code: 'addin_upgrade_required', minimumVersion: '2.0.0' },
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(426, {
+        error: { code: 'addin_upgrade_required', minimumVersion: '2.0.0' },
+      }),
+    );
     const client = createApiClient({
       baseUrl: 'https://api.lexon.test',
       store,
