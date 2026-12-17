@@ -670,3 +670,26 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     machine artifacts carry no evidentiary content; evidence lives in
     preserved append-only audit events), prompt-injection eval artifacts.
     STOP (b) STILL PENDING — production task-pane React UI forbidden.
+
+46. **ROOT-LINT SWEEP FIXED** (commit 86240ba5): CI unit-integration failed at
+    "Root lint" — CRITICAL LESSON: `npx eslint src/` in backend is NOT the
+    gate; `pnpm lint` at repo ROOT is. It caught: 30 stray shared/src/*.d.ts
+    compile artifacts (main tracks ZERO — they were swept in by 33326ea1;
+    deletion correct, they regenerate into shared/dist), unused test
+    destructuring, deep tenant-database import in purge spec (barrel only),
+    dead dropped flag in sse-reader. All fixed and re-verified: root lint
+    exit 0, add-in 69/69, insertion+purge green, messenger 5/5.
+
+47. **Byte-exact inactive envelope PROVEN** (commit d31c315e): same chat run
+    assembled through the real step executor with vs without the word
+    provider registered — byte-identical modulo random nonces, zero word
+    bytes in the inactive assembly. Spec §4.4 satisfied. fencing spec 2/2.
+
+48. **STOP (c) EVIDENCE PACKAGE WRITTEN**: docs/references/F19-stop-c-evidence.md
+    (commit 360d83b7) maps every acceptance requirement to its proof with
+    honest limitations section. REMAINING for STOP (c) adjudication request:
+    exact-head CI green confirmation at 86240ba5+, then post the adjudication
+    request comment on PR #363 referencing the evidence doc. STOP (b) STILL
+    PENDING — production task-pane React UI forbidden. STOP (d) scope
+    explicitly deferred per acceptance doc (real Playwright/browser/Word
+    validation, adversarial review).
