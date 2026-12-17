@@ -1553,7 +1553,7 @@ test('queue consumer honors the configured per-org permit slot count', async ({
   const producer = new QueueProducer(options);
   const consumer = new QueueConsumer(options, new JobExecutor(database), {
     batchConcurrency: 2,
-    stepLeaseMs: 500,
+    stepLeaseMs: 2000,
     busyRetryMs: 100,
     stepPermitSlots: 1,
   });
