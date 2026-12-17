@@ -45,6 +45,7 @@ import {
   TabularExtractionWorker,
   TabularStructuredRowExtractor,
 } from '../modules/tabular-review/index.js';
+import { ReviewStreamPublisher } from '../modules/tabular-review/tabular-review-streams.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
 import {
@@ -68,7 +69,16 @@ export function aiWorkerProviders(
       useFactory: (db: TenantDatabase, caller: StructuredObjectModelCaller) =>
         new TabularExtractionWorker(
           db,
-          new TabularStructuredRowExtractor(db, caller),
+          new TabularStructuredRowExtractor(
+            db,
+            caller,
+            undefined,
+            undefined,
+            new ReviewStreamPublisher(
+              config.valkey.streamsUrl,
+              config.queuePrefix,
+            ),
+          ),
         ),
     },
     {

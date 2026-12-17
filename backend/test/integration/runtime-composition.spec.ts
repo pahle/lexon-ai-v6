@@ -19,6 +19,7 @@ import { RunService } from '../../src/modules/chat/run.service.js';
 import { StepExecutor } from '../../src/modules/chat/index.js';
 import { UsageOpsWorker } from '../../src/modules/usage/usage-ops.worker.js';
 import { TabularExtractionWorker } from '../../src/modules/tabular-review/index.js';
+import { ReviewStreamPublisher } from '../../src/modules/tabular-review/tabular-review-streams.js';
 
 test('API and dispatcher register no processors; standby is ready and lock loss is unready', async ({
   services,
@@ -159,9 +160,15 @@ test('AI worker boots without storage or provider secrets and closes its process
     expect(app.get(RunService)).toBeInstanceOf(RunService);
     expect(app.get(StepExecutor)).toBeInstanceOf(StepExecutor);
     expect(app.get(UsageOpsWorker)).toBeInstanceOf(UsageOpsWorker);
-    expect(app.get(TabularExtractionWorker)).toBeInstanceOf(
-      TabularExtractionWorker,
-    );
+    const tabularWorker = app.get(TabularExtractionWorker);
+    expect(tabularWorker).toBeInstanceOf(TabularExtractionWorker);
+    expect(
+      (
+        tabularWorker as unknown as {
+          extractor: { publisher?: unknown };
+        }
+      ).extractor.publisher,
+    ).toBeInstanceOf(ReviewStreamPublisher);
     expect('getHttpServer' in app).toBe(false);
     await expect
       .poll(
