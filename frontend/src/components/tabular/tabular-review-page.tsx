@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CircleDashedIcon,
@@ -22,6 +22,7 @@ import { TabularReviewStreamEventSchema } from '@lexon/contracts';
 import type { TabularApi } from '@/lib/tabular-api';
 import { TabularGrid } from './tabular-grid';
 import { TabularCellDrawer } from './tabular-cell-drawer';
+import { TabularShareDialog } from './tabular-share-dialog';
 import { TabularCostDialog } from './tabular-cost-dialog';
 import { TabularRerunDialog } from './tabular-rerun-dialog';
 import { Badge } from '../ui/badge';
@@ -57,7 +58,11 @@ export function applyStreamEvent(
   return detail;
 }
 
-function useTabularStream(client: TabularApi, reviewId: string) {
+function useTabularStream(
+  client: TabularApi,
+  reviewId: string,
+  onExportEvent?: (exportId: string, status: string) => void,
+) {
   const queryClient = useQueryClient();
   useEffect(() => {
     const source = new EventSource(client.eventsUrl(reviewId));
@@ -67,6 +72,10 @@ function useTabularStream(client: TabularApi, reviewId: string) {
           JSON.parse(raw.data as string),
         );
         if (!parsed.success) return;
+        if (parsed.data.type === 'export_status') {
+          onExportEvent?.(parsed.data.exportId, parsed.data.status);
+          return;
+        }
         queryClient.setQueryData<TabularReviewDetail>(
           ['tabular-review', reviewId],
           (current) => (current ? applyStreamEvent(current, parsed.data) : current),
@@ -81,7 +90,7 @@ function useTabularStream(client: TabularApi, reviewId: string) {
       source.removeEventListener('message', onMessage);
       source.close();
     };
-  }, [client, reviewId, queryClient]);
+  }, [client, reviewId, queryClient, onExportEvent]);
 }
 
 function countByStatus(cells: TabularCell[]) {
@@ -120,15 +129,31 @@ export function TabularReviewPage({
   const [rerunOpen, setRerunOpen] = useState(false);
   const [rerunState, setRerunState] = useState<'ready' | 'starting'>('ready');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [exportState, setExportState] = useState<{
+    id: string;
+    status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  } | null>(null);
   const queryClient = useQueryClient();
   const detailQuery = useQuery({
     queryKey: ['tabular-review', reviewId],
     queryFn: ({ signal }) => client.detail(reviewId, signal),
     retry: false,
   });
-  useTabularStream(client, reviewId);
+  const handleExportEvent = useCallback(
+    (exportId: string, status: string) => {
+      setExportState((current) =>
+        current && current.id === exportId
+          ? { ...current, status: status as typeof current.status }
+          : current,
+      );
+    },
+    [],
+  );
+  useTabularStream(client, reviewId, handleExportEvent);
 
   const detail = detailQuery.data;
+  const shareMembers: { userId: string; displayName: string; email: string }[] = [];
   const counts = useMemo(
     () => (detail ? countByStatus(detail.cells) : null),
     [detail],
@@ -250,11 +275,32 @@ export function TabularReviewPage({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+          >
             <Share2Icon aria-hidden="true" />
             Share
           </Button>
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void client
+                .requestExport(reviewId, { includeInactiveColumns: false })
+                .then((created) =>
+                  setExportState({ id: created.id, status: created.status }),
+                )
+                .catch((cause: unknown) =>
+                  setActionError(
+                    cause instanceof Error
+                      ? cause.message
+                      : 'The export could not be started.',
+                  ),
+                );
+            }}
+          >
             <DownloadIcon aria-hidden="true" />
             Export XLSX
           </Button>
@@ -419,6 +465,64 @@ export function TabularReviewPage({
           />
         ) : null}
       </div>
+      {exportState ? (
+        <div
+          role="status"
+          className="border-border bg-background fixed bottom-4 left-1/2 z-40 flex w-[min(520px,calc(100%-32px))] -translate-x-1/2 items-center gap-3 rounded-lg border px-4 py-3 shadow-lg"
+        >
+          <span className="min-w-0 flex-1 text-sm">
+            {exportState.status === 'ready' ? (
+              <>
+                <b>XLSX export ready</b>
+                <span className="text-muted-foreground block text-xs">
+                  vendor-agreement-risk-matrix.xlsx · Export download is
+                  audited.
+                </span>
+              </>
+            ) : exportState.status === 'failed' ? (
+              <>
+                <b>Export failed</b>
+                <span className="text-muted-foreground block text-xs">
+                  The workbook could not be generated. You can retry the
+                  export.
+                </span>
+              </>
+            ) : (
+              <>
+                <b>Export queued</b>
+                <span className="text-muted-foreground block text-xs">
+                  The workbook is being generated in the background.
+                </span>
+              </>
+            )}
+          </span>
+          {exportState.status === 'ready' ? (
+            <a
+              href={client.exportDownloadUrl(reviewId, exportState.id)}
+              className="border-input bg-background hover:bg-muted inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm"
+            >
+              <DownloadIcon className="size-3.5" aria-hidden="true" />
+              Download
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setExportState(null)}
+            className="hover:bg-muted shrink-0 cursor-pointer rounded-md px-2 py-1 text-sm"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      {shareOpen ? (
+        <TabularShareDialog
+          client={client}
+          reviewId={reviewId}
+          reviewName={detail?.name ?? ''}
+          members={shareMembers}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
       {actionError ? (
         <p role="alert" className="text-destructive px-4 py-1 text-xs">
           {actionError}

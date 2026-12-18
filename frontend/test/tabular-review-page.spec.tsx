@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TabularApi } from '../src/lib/tabular-api';
 import { TabularReviewPage } from '../src/components/tabular/tabular-review-page';
 import { act } from 'react';
-import { render, settleUntil } from './render';
+import { render, settle, settleUntil } from './render';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -350,3 +350,61 @@ it('edits a cell manually through the drawer and preserves the edit on re-render
   );
   await view.unmount();
 });
+
+it('requests an XLSX export and surfaces the download when the stream reports it ready', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.requestExport = vi.fn(async () => ({
+    id: '66666666-6666-4666-8666-666666666666',
+    reviewId: REVIEW_ID,
+    status: 'queued' as const,
+    requestedAt: '2026-12-16T10:00:00.000Z',
+    completedAt: null,
+    expiresAt: null,
+  }));
+  client.exportDownloadUrl = () =>
+    `/api/tabular-reviews/${REVIEW_ID}/exports/66666666-6666-4666-8666-666666666666/download`;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const exportButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Export XLSX'),
+  )!;
+  expect(exportButton).toBeTruthy();
+  await act(async () => exportButton.click());
+  await settleUntil(
+    () =>
+      (client.requestExport as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  {
+    let ticks = 0;
+    while (!(container.textContent ?? '').includes('Export queued') && ticks < 15) {
+      await settle();
+      ticks += 1;
+    }
+    if (!(container.textContent ?? '').includes('Export queued'))
+      throw new Error(
+        `DIAG export-card-missing reqCalls=${(client.requestExport as never as ReturnType<typeof vi.fn>).mock.calls.length} tail=${(container.textContent ?? '').slice(-220)}`,
+      );
+  }
+  EventSourceStub.instances[EventSourceStub.instances.length - 1]?.emit('message', {
+    type: 'export_status',
+    reviewId: REVIEW_ID,
+    exportId: '66666666-6666-4666-8666-666666666666',
+    status: 'ready',
+    occurredAt: '2026-12-16T10:01:00.000Z',
+  });
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('XLSX export ready'),
+  );
+  const download = Array.from(container.querySelectorAll('a')).find((anchor) =>
+    anchor.textContent?.includes('Download'),
+  );
+  expect(download?.getAttribute('href')).toContain('/download');
+  expect(container.textContent).toContain('Export download is audited');
+  await view.unmount();
+});
+
