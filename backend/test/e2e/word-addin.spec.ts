@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { authenticateApi } from './identity-support.js';
 import { descriptor } from './runtime-support.js';
@@ -119,6 +120,10 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     )
     .toBe('ready');
 
+  const operatorEnvironment = JSON.parse(
+    readFileSync(stack.operatorEnvironmentPath, 'utf8'),
+  ) as Record<string, string>;
+  const addinOrigin = `https://${operatorEnvironment.LEXON_ADDIN_HOST}`;
   const state = randomBytes(32).toString('base64url');
   const ticketResponse = await page.request.post(
     `${stack.apiUrl}/api/word-addin/handoff-tickets`,
@@ -130,7 +135,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      origin: `https://${process.env.LEXON_ADDIN_HOST ?? '127.0.0.1'}`,
+      origin: addinOrigin,
     },
     body: JSON.stringify({ ticket, state, addinVersion: '0.1.0' }),
   });

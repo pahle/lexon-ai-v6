@@ -6,6 +6,7 @@ export class AddinInsertionOutcomeError extends Error {
   readonly code = ADDIN_OUTCOME_UNAVAILABLE;
   constructor() {
     super(ADDIN_OUTCOME_UNAVAILABLE);
+    this.name = 'AddinInsertionOutcomeError';
   }
 }
 
