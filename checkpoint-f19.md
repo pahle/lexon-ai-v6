@@ -724,3 +724,33 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     typecheck). Awaiting exact-head e2e confirmation at the fixed head.
     NEXT: once CI green, post STOP (c) adjudication request on PR #363
     citing docs/references/F19-stop-c-evidence.md. STOP (b) still pending.
+
+52. **Spec-mandated unfenced controls added** (d2167c86): injection dataset
+    extended to 7 cases — 2 positive unfenced controls whose measurement
+    MUST fail detection assertions (selectionInsideFence false), proving the
+    harness is not vacuous. Spec asserts control failure explicitly. Field
+    is `.id` not `.caseId` on WordInjectionCase. Evals regression 9/9.
+
+53. **Capability metadata in exchange response** (spec §4.2 step 6):
+    addinSessionSchema gained required `capabilities` field (supported
+    surfaces + client-version floor); wired through AddinSessionService
+    exchange+refresh return sites; explicit metadata assertions in exchange
+    proof; shared/test/word-addin.spec.ts fixture updated for the required
+    field (9dea9586 + format cb355ca0). Session suites 11/11, shared 197/197,
+    add-in client opaque-safe. suite.yaml added for eval lane consistency
+    (067ab666). Bearer-session deletion convergence documented structurally:
+    auth.session lane from migration 0119 covers machine sessions by
+    construction (0a4b1bdf).
+
+54. FORMAT DISCIPLINE RULE — NEVER PUSH WITHOUT: (1) npm run format:check
+    exit 0 at repo root, (2) pnpm lint at repo root exit 0, (3) backend tsc
+    clean, (4) touched suites green. CI restarts on EVERY push; a stale
+    checkpoint update pushed mid-run invalidates exact-head evidence.
+    Correct sequencing: checkpoint FIRST, then one final CI run, then
+    adjudication request for that exact head.
+
+55. STOP (c) REMAINING: exact-head CI green confirmation (Lexon matrix:
+    unit-integration + compose-e2e 1-3), then post adjudication request on
+    PR #363 citing docs/references/F19-stop-c-evidence.md. STOP (b) STILL
+    PENDING — production task-pane React UI forbidden. STOP (d) scope
+    remains deferred (Playwright/browser/real-Word/adversarial review).
