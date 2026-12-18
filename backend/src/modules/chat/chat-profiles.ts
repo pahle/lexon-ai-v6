@@ -21,6 +21,8 @@ export const PROJECT_CONTEXT_ID = 'project';
 export const WORKFLOW_CONTEXT_ID = 'workflow';
 export { SKILLS_CONTEXT_ID } from '../skills/index.js';
 export const DOCUMENTS_CONTEXT_ID = 'documents';
+export const TABULAR_CONTEXT_ID = 'tabular';
+export const TABULAR_CONTEXT_BUDGET = 65_536;
 export {
   MEMORY_CONTEXT_BUDGET_BYTES,
   MEMORY_MATTER_CONTEXT_ID,
@@ -117,6 +119,51 @@ export const CHAT_PROFILES = Object.freeze({
     maxEstimatedInputTokens: 163_840,
     childBounds: { maxDepth: 1, tokenBudget: 900_000 },
   } satisfies RunProfile),
+  // F13: identical engine/tools/limits to `chat` plus the `tabular` context
+  // entry and the feature-gated `tabular.read` capability — the registry
+  // selects purely by contextBudgets/capabilities, keeping the core engine
+  // free of F13 branches. Only review-bound chats may run it.
+  'tabular-chat': Object.freeze({
+    id: 'tabular-chat',
+    version: 1,
+    allowedModels: [MODEL],
+    defaultModel: MODEL,
+    queue: 'ai-interactive',
+    priority: 1,
+    maxIterations: 6,
+    tokenBudget: 360_448,
+    maxOutputTokens: 16_384,
+    maxAttemptsPerStep: 2,
+    contextBudgets: {
+      [CHAT_HISTORY_CONTEXT_ID]: 131_072,
+      [DOCUMENTS_CONTEXT_ID]: DOCUMENTS_CONTEXT_BUDGET,
+      [MEMORY_PERSONAL_CONTEXT_ID]: MEMORY_CONTEXT_BUDGET_BYTES,
+      [WORKFLOW_CONTEXT_ID]: WORKFLOW_CONTEXT_BUDGET,
+      [SKILLS_CONTEXT_ID]: SKILLS_CONTEXT_BUDGET_BYTES,
+      [TABULAR_CONTEXT_ID]: TABULAR_CONTEXT_BUDGET,
+    },
+    capabilities: [
+      'chat.ask',
+      'chat.deadline',
+      'chat.rename',
+      'documents.retrieve',
+      'memory.propose',
+      'workflows.read',
+      'webresearch.read',
+      'subagents.delegate',
+      'skills.read',
+      'tabular.read',
+    ],
+    instructions: CHAT_INSTRUCTIONS,
+    reasoning: {
+      allowed: ['high', 'max'],
+      default: 'high',
+      outputLimits: { high: 16_384, max: 32_768 },
+      runBudgets: { high: 360_448, max: 393_216 },
+    },
+    maxEstimatedInputTokens: 163_840,
+    childBounds: { maxDepth: 1, tokenBudget: 900_000 },
+  } satisfies RunProfile),
   subagent: Object.freeze({
     id: 'subagent',
     version: 1,
@@ -178,6 +225,7 @@ export const CHAT_PROFILES = Object.freeze({
 export const PRODUCTION_CHAT_PROFILES: readonly RunProfile[] = Object.freeze([
   CHAT_PROFILES.chat,
   CHAT_PROFILES['project-chat'],
+  CHAT_PROFILES['tabular-chat'],
   CHAT_PROFILES.subagent,
   CHAT_PROFILES.title,
 ]);

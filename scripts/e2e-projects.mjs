@@ -15,6 +15,7 @@ export const E2E_PROJECTS = {
     'chat-runtime-proof',
     'chat-browser',
     'brand-visual',
+    'tabular-review',
   ],
   shared: ['backend-api', 'identity-api'],
   evals: ['evaluation-smoke'],
@@ -39,7 +40,12 @@ const e2e = (name) => `backend/test/e2e/${name}.spec.ts`;
 export const E2E_SHARD_PLAN = [
   {
     // ~846 s
-    projects: ['brand-visual', 'identity-api', 'identity-browser'],
+    projects: [
+      'brand-visual',
+      'tabular-review',
+      'identity-api',
+      'identity-browser',
+    ],
     files: [
       e2e('brand-visual-chat'),
       e2e('brand-visual-citations'),
@@ -62,6 +68,8 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-f18-lifecycle'),
       e2e('organizations'),
       e2e('shell-accessibility'),
+      // F13 STOP (d): real pipeline harness with scripted structured output.
+      e2e('tabular-review'),
     ],
   },
   {
@@ -166,11 +174,14 @@ export function composeFilesForE2EProjects(selectedProjects, repositoryRoot) {
     selectedProjects.includes('chat-runtime-proof') ||
     selectedProjects.includes('chat-browser') ||
     selectedProjects.includes('brand-visual') ||
+    selectedProjects.includes('tabular-review') ||
     selectedProjects.includes('chat-sse-load')
   )
     files.push(
       `${repositoryRoot}backend/test/e2e/compose.chat-runtime-proof.yml`,
     );
+  if (selectedProjects.includes('tabular-review'))
+    files.push(`${repositoryRoot}backend/test/e2e/compose.tabular.yml`);
   if (selectedProjects.includes('chat-sse-load'))
     files.push(`${repositoryRoot}backend/test/e2e/compose.chat-load.yml`);
   return files;

@@ -52,6 +52,7 @@ import { OrganizationDeletionService } from '../modules/lifecycle/organization-d
 import { OrganizationDeletionWorker } from '../modules/lifecycle/organization-deletion.worker.js';
 import { AccountDeletionService } from '../modules/lifecycle/account-deletion.service.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
+import { TabularExtractionWorker } from '../modules/tabular-review/tabular-extraction-worker.js';
 export function runtimeProviders(
   config: RuntimeConfig,
   auth?: { check(): Promise<'up' | 'down'> },
@@ -96,7 +97,7 @@ export function runtimeProviders(
             prefix: config.queuePrefix,
           },
           new JobExecutor(db),
-          {},
+          { stepPermitSlots: config.ai.batchOrgPermitSlots },
           db,
         ),
     });
@@ -141,6 +142,7 @@ export function runtimeProviders(
           // lease matches the worker claim lease.
           { graceMs: 24 * 60 * 60 * 1000, leaseMs: 30 * 1000 },
           config.database.appUrl,
+          config.valkey.streamsUrl,
         ),
     });
     if (config.runtime === 'document-worker')
@@ -417,6 +419,7 @@ export function runtimeProviders(
               CancelSignals,
               ChatTitleService,
               OperationExpirySweep,
+              TabularExtractionWorker,
             ]
           : [QueueProducer, OutboxDispatcher];
   if (capacity) tokens.push(AiCapacityRepository);
@@ -451,6 +454,7 @@ export function runtimeProviders(
         | PersonalExportWorker
         | OrganizationDeletionWorker
         | AccountDeletionWorker
+        | TabularExtractionWorker
       )[]
     ) =>
       new RuntimeLifecycle(
@@ -516,6 +520,10 @@ export function runtimeProviders(
         ),
         dependencies.find(
           (x): x is AccountDeletionWorker => x instanceof AccountDeletionWorker,
+        ),
+        dependencies.find(
+          (x): x is TabularExtractionWorker =>
+            x instanceof TabularExtractionWorker,
         ),
       ),
   });

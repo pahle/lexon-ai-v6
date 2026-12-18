@@ -107,6 +107,19 @@ export async function acquireTestInfrastructure(
  * skipped when the tagged image already exists locally; concurrent
  * vitest workers racing the same build converge on identical layers.
  */
+export function isDockerRegistryThrottle(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return (
+    text.includes('auth.docker.io/token') &&
+    (text.includes('429 Too Many Requests') ||
+      text.includes('401 Unauthorized'))
+  );
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function ensurePostgresTestImage(baseImage: string): Promise<string> {
   const contextDir = new URL('../../../../../infra/postgres/', import.meta.url)
     .pathname;
@@ -131,18 +144,32 @@ async function ensurePostgresTestImage(baseImage: string): Promise<string> {
     () => false,
   );
   if (inspect) return tag;
-  await promisify(execFile)(
-    'docker',
-    [
-      'build',
-      '--build-arg',
-      `POSTGRES_IMAGE=${baseImage}`,
-      '-t',
-      tag,
-      contextDir,
-    ],
-    { timeout: 300000, maxBuffer: 16 * 1024 * 1024 },
-  );
+  const delays = [15_000, 30_000, 60_000, 120_000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await promisify(execFile)(
+        'docker',
+        [
+          'build',
+          '--build-arg',
+          `POSTGRES_IMAGE=${baseImage}`,
+          '-t',
+          tag,
+          contextDir,
+        ],
+        { timeout: 300000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      break;
+    } catch (error) {
+      if (attempt >= delays.length || !isDockerRegistryThrottle(error))
+        throw error;
+      const delay = delays[attempt]!;
+      console.error(
+        `Docker Hub token request was throttled or rejected; retrying postgres test image build in ${Math.ceil(delay / 1000)}s (attempt ${attempt + 2}/${delays.length + 1})`,
+      );
+      await sleep(delay);
+    }
+  }
   return tag;
 }
 
@@ -293,6 +320,10 @@ async function startInfrastructure(): Promise<{
       release,
     };
   } catch (cause) {
+    const detail = (
+      cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)
+    ).replaceAll(password, '[redacted]');
+    console.error('Integration infrastructure setup root cause:', detail);
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
@@ -300,6 +331,7 @@ async function startInfrastructure(): Promise<{
         // Finish releasing every acquired container after startup failure.
       }
     }
+    // eslint-disable-next-line preserve-caught-error -- Infrastructure causes can contain generated credentials or local container details; retain only the sanitized symptom above.
     throw new Error(
       'Integration infrastructure setup failed; check Docker availability, pinned images and migration permissions',
       { cause },

@@ -41,8 +41,71 @@ await streamInspector.connect();
 const runs = new Map();
 const retryCounts = new Map();
 const inputShapes = new Map();
+const publicationSamples = [];
+const composePublicationDeadlineMs = 2_000;
+let observedRunStreams;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const { RunStreams } =
+  await import('../../dist/infrastructure/queue/run-streams.js');
+const publishWithCursor = RunStreams.prototype.publishWithCursor;
+RunStreams.prototype.publishWithCursor = async function (claim, event) {
+  const started = performance.now();
+  try {
+    const result = await publishWithCursor.call(this, claim, event);
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: result.status,
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      generation: result.generation,
+      ...(result.eventId ? { eventId: result.eventId } : {}),
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    return result;
+  } catch (error) {
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: 'thrown',
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    throw error;
+  }
+};
+
+const recover = RunStreams.prototype.recover;
+RunStreams.prototype.recover = async function (claim, event) {
+  const started = performance.now();
+  try {
+    const status = await recover.call(this, claim, event);
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status,
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    return status;
+  } catch (error) {
+    publicationSamples.push({
+      runId: claim?.runId,
+      type: event?.type,
+      status: 'thrown',
+      durationMs: Math.round((performance.now() - started) * 100) / 100,
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    if (publicationSamples.length > 256)
+      publicationSamples.splice(0, publicationSamples.length - 256);
+    throw error;
+  }
+};
 
 async function readTenantChatTree(chatId, tenant) {
   if (
@@ -108,6 +171,53 @@ async function readTenantChatTree(chatId, tenant) {
           })),
         ),
       ],
+    );
+    await database.query('ROLLBACK');
+    return result.rows[0] ?? null;
+  } finally {
+    await database.end();
+  }
+}
+
+async function readRunStreamState(runId, tenant) {
+  if (
+    !tenant ||
+    !uuidPattern.test(tenant.orgId) ||
+    !uuidPattern.test(tenant.userId)
+  )
+    throw new Error('invalid tenant stream-state read');
+  const database = new Client({ connectionString: config.database.appUrl });
+  await database.connect();
+  try {
+    await database.query('BEGIN');
+    await database.query(
+      "SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)",
+      [tenant.orgId, tenant.userId],
+    );
+    const result = await database.query(
+      `SELECT run.status::text AS "runStatus",
+        run.stream_generation::text AS "streamGeneration",
+        run.stream_snapshot_generation::text AS "streamSnapshotGeneration",
+        run.stream_event_id AS "streamEventId",
+        run.stream_attempt_id::text AS "streamAttemptId",
+        run.stream_revision AS "streamRevision",
+        run.stream_resumable AS "streamResumable",
+        octet_length(run.partial_output)::integer AS "partialOutputLength",
+        COALESCE(octet_length(run.final_output), 0)::integer AS "finalOutputLength",
+        (SELECT jsonb_build_object(
+          'streamGeneration', checkpoint.stream_generation::text,
+          'streamEventId', checkpoint.stream_event_id,
+          'streamRevision', checkpoint.stream_revision,
+          'streamResumable', checkpoint.stream_resumable,
+          'textLength', octet_length(checkpoint.text)
+        )
+         FROM app.ai_checkpoints checkpoint
+         WHERE checkpoint.org_id=run.org_id AND checkpoint.run_id=run.id
+         ORDER BY checkpoint.created_at DESC,checkpoint.id DESC
+         LIMIT 1) AS checkpoint
+       FROM app.ai_runs run
+       WHERE run.org_id=$1 AND run.id=$2 AND run.initiating_user_id=$3`,
+      [tenant.orgId, runId, tenant.userId],
     );
     await database.query('ROLLBACK');
     return result.rows[0] ?? null;
@@ -930,6 +1040,8 @@ const control = createServer((socket) => {
           'release-second-answer',
           'release',
           'cursor',
+          'stream-state',
+          'publication-stats',
           'trim',
           'shape',
           'database-tree',
@@ -981,6 +1093,53 @@ const control = createServer((socket) => {
       const run = runs.get(runId);
       if (op === 'shape') {
         socket.end(JSON.stringify(inputShapes.get(runId) ?? null) + '\n');
+        return;
+      }
+      if (op === 'stream-state') {
+        const tenantProvided = typeof cursor === 'string' && cursor.length > 0;
+        const databaseState = tenantProvided
+          ? await readRunStreamState(runId, JSON.parse(cursor))
+          : undefined;
+        const rows = await streamInspector.xrange(
+          `${config.queuePrefix}:{run-streams}:${runId}:events`,
+          '-',
+          '+',
+          'COUNT',
+          64,
+        );
+        socket.end(
+          JSON.stringify({
+            count: rows.length,
+            entries: rows.map(([id, fields]) => {
+              let type;
+              try {
+                const parsed = JSON.parse(fields?.[1] ?? '{}');
+                if (typeof parsed.type === 'string') type = parsed.type;
+              } catch {
+                type = undefined;
+              }
+              return {
+                id,
+                ...(type ? { type } : {}),
+                ...(typeof fields?.[3] === 'string'
+                  ? { generation: fields[3] }
+                  : {}),
+              };
+            }),
+            ...(tenantProvided ? { database: databaseState } : {}),
+          }) + '\n',
+        );
+        return;
+      }
+      if (op === 'publication-stats') {
+        socket.end(
+          JSON.stringify({
+            publicationDeadlineMs: observedRunStreams?.publicationDeadlineMs,
+            publications: publicationSamples.filter(
+              (sample) => sample.runId === runId,
+            ),
+          }) + '\n',
+        );
         return;
       }
       if (op === 'cursor') {
@@ -1056,6 +1215,11 @@ const app = await NestFactory.createApplicationContext(testRoot, {
   bufferLogs: true,
   abortOnError: false,
 });
+observedRunStreams = app.get(RunStreams, { strict: false });
+if (observedRunStreams)
+  Object.defineProperty(observedRunStreams, 'publicationDeadlineMs', {
+    value: composePublicationDeadlineMs,
+  });
 // F11 T10: replace the (dummy-key) production provider with the fixture
 // corpus and fixture page transport — the boot-time wiring inside the
 // application context runs first, so this override must land after it.

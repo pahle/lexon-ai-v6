@@ -12,7 +12,7 @@ const allowlist = JSON.parse(
   readonly models: readonly {
     readonly id: string;
     readonly provider: string;
-    readonly region: string;
+    readonly region?: string;
   }[];
 };
 const model = allowlist.models[0]!;
@@ -118,7 +118,7 @@ it('uses one real-shaped mocked gateway response and prints only route, usage, c
   expect(output).toContain('reportedInput=10');
   expect(output).toContain(`ratio=${estimate.inputTokens / 10}`);
   expect(output).toContain(`declaredRoute=${model.provider}`);
-  expect(output).toContain(`declaredRegion=${model.region}`);
+  expect(output).toContain(`declaredRegion=${model.region ?? 'unclaimed'}`);
   expect(output).toContain('observedProvider=azure');
   expect(output).toMatch(/observedRegion=unavailable/);
   expect(output).not.toContain('PRIVATE_MODEL_OUTPUT_SENTINEL');

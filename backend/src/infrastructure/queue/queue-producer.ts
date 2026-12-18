@@ -34,6 +34,7 @@ export const QUEUE_NAMES: readonly JobQueue[] = [
 export function queueFamilyForJobType(type: string): JobQueue | 'ai' {
   if (type === 'document.ocr.v1') return 'doc-ocr';
   if (type === 'document.preview.v1') return 'doc-convert';
+  if (type === 'tabular.export.v1') return 'document';
   if (type.startsWith('document.')) return 'document';
   return 'ai';
 }

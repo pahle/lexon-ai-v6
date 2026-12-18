@@ -27,3 +27,4 @@ export * from './usage-audit.js';
 export * from './lifecycle.js';
 export * from './skills.js';
 export * from './builtin-skills/index.js';
+export * from './tabular-review.js';

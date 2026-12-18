@@ -8344,6 +8344,262 @@
       "state": "Chat skill reference expanded",
       "prototypeReference": "r14/chat-skill-reference-expanded-m-dark.png",
       "replaces": []
+    },
+    "tabular-reviews-list-desktop-dark": {
+      "path": "review/tabular-reviews-list-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular reviews list",
+      "prototypeReference": "r14/tabular-reviews-list-d-dark.png",
+      "replaces": []
+    },
+    "tabular-reviews-list-desktop-light": {
+      "path": "review/tabular-reviews-list-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular reviews list",
+      "prototypeReference": "r14/tabular-reviews-list-d.png",
+      "replaces": []
+    },
+    "tabular-reviews-list-mobile-dark": {
+      "path": "review/tabular-reviews-list-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular reviews list",
+      "prototypeReference": "r14/tabular-reviews-list-m-dark.png",
+      "replaces": []
+    },
+    "tabular-reviews-list-mobile-light": {
+      "path": "review/tabular-reviews-list-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular reviews list",
+      "prototypeReference": "r14/tabular-reviews-list-m.png",
+      "replaces": []
+    },
+    "tabular-review-cost-estimate-desktop-dark": {
+      "path": "review/tabular-review-cost-estimate-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review pre-run cost estimate",
+      "prototypeReference": "r14/tabular-review-cost-estimate-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-cost-estimate-desktop-light": {
+      "path": "review/tabular-review-cost-estimate-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review pre-run cost estimate",
+      "prototypeReference": "r14/tabular-review-cost-estimate-d.png",
+      "replaces": []
+    },
+    "tabular-review-cost-estimate-mobile-dark": {
+      "path": "review/tabular-review-cost-estimate-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review pre-run cost estimate",
+      "prototypeReference": "r14/tabular-review-cost-estimate-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-cost-estimate-mobile-light": {
+      "path": "review/tabular-review-cost-estimate-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review pre-run cost estimate",
+      "prototypeReference": "r14/tabular-review-cost-estimate-m.png",
+      "replaces": []
+    },
+    "tabular-review-grid-running-desktop-dark": {
+      "path": "review/tabular-review-grid-running-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Populated tabular review grid running",
+      "prototypeReference": "r14/tabular-review-grid-running-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-grid-running-desktop-light": {
+      "path": "review/tabular-review-grid-running-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Populated tabular review grid running",
+      "prototypeReference": "r14/tabular-review-grid-running-d.png",
+      "replaces": []
+    },
+    "tabular-review-grid-running-mobile-dark": {
+      "path": "review/tabular-review-grid-running-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Populated tabular review grid running",
+      "prototypeReference": "r14/tabular-review-grid-running-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-grid-running-mobile-light": {
+      "path": "review/tabular-review-grid-running-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Populated tabular review grid running",
+      "prototypeReference": "r14/tabular-review-grid-running-m.png",
+      "replaces": []
+    },
+    "tabular-review-cell-drawer-desktop-dark": {
+      "path": "review/tabular-review-cell-drawer-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review cell detail and citation drawer",
+      "prototypeReference": "r14/tabular-review-cell-drawer-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-cell-drawer-desktop-light": {
+      "path": "review/tabular-review-cell-drawer-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review cell detail and citation drawer",
+      "prototypeReference": "r14/tabular-review-cell-drawer-d.png",
+      "replaces": []
+    },
+    "tabular-review-cell-drawer-mobile-dark": {
+      "path": "review/tabular-review-cell-drawer-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review cell detail and citation drawer",
+      "prototypeReference": "r14/tabular-review-cell-drawer-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-cell-drawer-mobile-light": {
+      "path": "review/tabular-review-cell-drawer-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review cell detail and citation drawer",
+      "prototypeReference": "r14/tabular-review-cell-drawer-m.png",
+      "replaces": []
+    },
+    "tabular-review-manual-edit-confirm-desktop-dark": {
+      "path": "review/tabular-review-manual-edit-confirm-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review manual edit and stale re-run confirmation",
+      "prototypeReference": "r14/tabular-review-manual-edit-confirm-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-manual-edit-confirm-desktop-light": {
+      "path": "review/tabular-review-manual-edit-confirm-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review manual edit and stale re-run confirmation",
+      "prototypeReference": "r14/tabular-review-manual-edit-confirm-d.png",
+      "replaces": []
+    },
+    "tabular-review-manual-edit-confirm-mobile-dark": {
+      "path": "review/tabular-review-manual-edit-confirm-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review manual edit and stale re-run confirmation",
+      "prototypeReference": "r14/tabular-review-manual-edit-confirm-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-manual-edit-confirm-mobile-light": {
+      "path": "review/tabular-review-manual-edit-confirm-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review manual edit and stale re-run confirmation",
+      "prototypeReference": "r14/tabular-review-manual-edit-confirm-m.png",
+      "replaces": []
+    },
+    "tabular-review-chat-panel-desktop-dark": {
+      "path": "review/tabular-review-chat-panel-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review chat side panel",
+      "prototypeReference": "r14/tabular-review-chat-panel-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-chat-panel-desktop-light": {
+      "path": "review/tabular-review-chat-panel-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review chat side panel",
+      "prototypeReference": "r14/tabular-review-chat-panel-d.png",
+      "replaces": []
+    },
+    "tabular-review-chat-panel-mobile-dark": {
+      "path": "review/tabular-review-chat-panel-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review chat side panel",
+      "prototypeReference": "r14/tabular-review-chat-panel-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-chat-panel-mobile-light": {
+      "path": "review/tabular-review-chat-panel-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review chat side panel",
+      "prototypeReference": "r14/tabular-review-chat-panel-m.png",
+      "replaces": []
+    },
+    "tabular-review-share-dialog-desktop-dark": {
+      "path": "review/tabular-review-share-dialog-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review share dialog",
+      "prototypeReference": "r14/tabular-review-share-dialog-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-share-dialog-desktop-light": {
+      "path": "review/tabular-review-share-dialog-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review share dialog",
+      "prototypeReference": "r14/tabular-review-share-dialog-d.png",
+      "replaces": []
+    },
+    "tabular-review-share-dialog-mobile-dark": {
+      "path": "review/tabular-review-share-dialog-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review share dialog",
+      "prototypeReference": "r14/tabular-review-share-dialog-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-share-dialog-mobile-light": {
+      "path": "review/tabular-review-share-dialog-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review share dialog",
+      "prototypeReference": "r14/tabular-review-share-dialog-m.png",
+      "replaces": []
+    },
+    "tabular-review-export-ready-desktop-dark": {
+      "path": "review/tabular-review-export-ready-desktop-dark.png",
+      "viewport": "desktop",
+      "theme": "dark",
+      "state": "Tabular review XLSX export ready",
+      "prototypeReference": "r14/tabular-review-export-ready-d-dark.png",
+      "replaces": []
+    },
+    "tabular-review-export-ready-desktop-light": {
+      "path": "review/tabular-review-export-ready-desktop-light.png",
+      "viewport": "desktop",
+      "theme": "light",
+      "state": "Tabular review XLSX export ready",
+      "prototypeReference": "r14/tabular-review-export-ready-d.png",
+      "replaces": []
+    },
+    "tabular-review-export-ready-mobile-dark": {
+      "path": "review/tabular-review-export-ready-mobile-dark.png",
+      "viewport": "mobile",
+      "theme": "dark",
+      "state": "Tabular review XLSX export ready",
+      "prototypeReference": "r14/tabular-review-export-ready-m-dark.png",
+      "replaces": []
+    },
+    "tabular-review-export-ready-mobile-light": {
+      "path": "review/tabular-review-export-ready-mobile-light.png",
+      "viewport": "mobile",
+      "theme": "light",
+      "state": "Tabular review XLSX export ready",
+      "prototypeReference": "r14/tabular-review-export-ready-m.png",
+      "replaces": []
     }
   },
   "planned": [

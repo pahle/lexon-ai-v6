@@ -52,6 +52,7 @@
     "bullmq": "6.5.3",
     "defuddle": "0.19.13",
     "drizzle-orm": "0.45.4",
+    "exceljs": "4.4.0",
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.3",
     "ioredis": "6.0.0",

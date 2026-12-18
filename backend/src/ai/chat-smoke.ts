@@ -76,7 +76,7 @@ interface ChatSmokeReport {
   readonly instructionVersion: string;
   readonly maximumAllocationUsd: typeof MAX_ALLOCATION_USD;
   readonly requestLimit: typeof REQUEST_LIMIT;
-  readonly declaredRegion: string;
+  readonly declaredRegion?: string;
   readonly knownCostUsd: string;
   readonly reservedUsd: string;
   readonly efforts: readonly ChatSmokeEffortReport[];
@@ -241,7 +241,7 @@ export async function runChatSmoke({
     instructionVersion: CHAT_INSTRUCTIONS.version,
     maximumAllocationUsd: MAX_ALLOCATION_USD,
     requestLimit: REQUEST_LIMIT,
-    declaredRegion: route.region,
+    ...(route.region ? { declaredRegion: route.region } : {}),
     knownCostUsd: budget.knownCostUsd,
     reservedUsd: budget.reservedUsd,
     efforts: effortReports,

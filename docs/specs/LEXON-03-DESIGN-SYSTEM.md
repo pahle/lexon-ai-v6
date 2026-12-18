@@ -1,5 +1,5 @@
 ---
-version: "3.5"
+version: "3.7"
 name: Lexon
 description: "Lexon brand v4.1 on shadcn/ui base-nova and assistant-ui components: white surfaces and ink text, Merah Segel red only for primary actions and flagged items, Inter for the interface, EB Garamond for headlines, TeX Gyre Bonum for legal quotations, light and dark themes."
 brand-source: "docs/brand/lexon-2026-v4.1/ (product owner's LEXON Brand Kit 2026 v4.1)"
@@ -86,8 +86,8 @@ breakpoints: [768px]
 | Field | Value |
 |---|---|
 | **Document** | LEX-DS-001 |
-| **Version** | 3.6 |
-| **Date** | 25 November 2026 |
+| **Version** | 3.7 |
+| **Date** | 16 December 2026 |
 | **Companions** | [Technology Stack](./LEXON-01-TECHNOLOGY-STACK.md) · [System Architecture](./LEXON-02-SYSTEM-ARCHITECTURE.md) |
 | **Brand source** | [`docs/brand/lexon-2026-v4.1/`](../brand/lexon-2026-v4.1/README.md) (logo, fonts, kit theme) |
 | **Visual target** | [`docs/design/f4.1-prototype/`](../design/f4.1-prototype/README.md) (revision 14.9, approved 2026-11-19) |
@@ -827,6 +827,93 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
 - **Visual target:** prototype revision 18 states `matters-*`, `matter-*`,
   `settings-matters*`, `chat-share`, `chat-shared-readonly`, `chats-shared`.
 
+### 5.9 Tabular review matrix (F13)
+
+**Status:** approved by the product owner, 2026-12-16.
+
+A tabular review is a workspace matrix for comparing many documents across the
+same typed extraction questions. It is not a general replacement for the data
+views kit: the review list still uses §5.7, while the open review uses this
+pattern because rows and columns are equally important. In the review list,
+the Status column minimum width must fit `Re-run needed` without truncation.
+
+**Workspace chrome**
+
+- EB Garamond review title, a compact meta line (scope, document count,
+  column count, owner), and wrapped icon actions for Share, Export XLSX, Chat,
+  Cancel run, and Re-run stale/failed. At most one primary action is visible.
+- A full-width run strip below the header states the lifecycle in words:
+  ready, running, re-run needed, or complete. It carries exact counts for
+  completed, error, stale, and manually edited cells, plus a quiet progress
+  track and percentage while work is active. Counts and text never depend on
+  color alone.
+
+**Matrix grid**
+
+- The matrix is one bordered workspace surface with vertical and horizontal
+  scrolling inside that surface, not page-level horizontal scrolling. The
+  column-header row is sticky, and the first **sticky document column** stays
+  visible while extraction columns scroll horizontally.
+- The scroll region is keyboard focusable. Product implementations provide
+  keyboard navigation across cells with a visible focus/selection ring,
+  stable scroll position during live updates, and a focus-managed path into
+  the cell drawer.
+- Cells are dense but readable: short typed values clamp to two lines, with
+  citation-count pills where citations exist. The document cell carries the
+  file name and a small version/indexing line.
+- Every cell state is shown by text and an icon, **not by color alone**:
+  `pending` uses the clock/Pending treatment; `running` uses the spinner and
+  Extracting text; `done` shows the extracted value and citation count;
+  `error` uses the alert icon, explicit failure text, and the reserved flag
+  surface; `stale` uses the refresh icon and explicit re-run-needed text; a
+  **manually edited** done cell uses the edit icon and a small Manual label.
+  Red remains reserved and semantic; manual selection/editing itself is not
+  an error.
+- Mobile does not convert the matrix into stacked record cards, because that
+  would destroy row/column comparison. Header and actions wrap, and the matrix
+  keeps horizontal scrolling with the document column pinned.
+
+**Cell detail drawer**
+
+- On desktop the drawer docks at the right of the matrix; on mobile it fills
+  the matrix viewport as a full-surface panel over the grid. It shows document,
+  column, typed value, status badges, reviewer note, concise extraction
+  reasoning, verification state, citations, and actions to open at a citation,
+  edit manually, or retry the cell.
+- A citation row carries its number pill, document/page/paragraph locator,
+  the quoted passage in the document font, and a verification line. OCR or
+  verification doubt is explicit text plus an icon; it is never conveyed by
+  color alone.
+
+**Review chat**
+
+- The table-scoped chat is a right-side panel on desktop and fills the matrix
+  viewport as a full-surface mobile panel on mobile. Its header names the
+  bounded context. Answers use ordinary chat structure plus matching-cell
+  reference chips and citation pills; answer actions remain available. The
+  composer states that it uses this table plus cited documents.
+
+**Cost, re-run, sharing, and export**
+
+- The pre-run estimate dialog appears before enqueueing work. It names rows ×
+  columns, the estimated model-call count, the cost range, quota admission,
+  row-splitting behavior, cancellation, and manual-edit protection.
+- A stale/failed re-run confirmation names the exact cells to execute, says
+  done cells are not repeated, and makes preservation of manually edited cells
+  an explicit checked choice.
+- Sharing is **within-organization sharing** only. Viewer and editor roles use
+  the established people rows; the copy states that cross-organization sharing
+  is unavailable.
+- XLSX export is asynchronous. Its completion card names the workbook, size,
+  short expiry, audit treatment, Download, and Dismiss. The card stays inside
+  the workspace on desktop and stretches within safe margins on mobile.
+
+**Visual target for adjudication:** prototype revision 31 states
+`tabular-reviews-list`, `tabular-review-cost-estimate`,
+`tabular-review-grid-running`, `tabular-review-cell-drawer`,
+`tabular-review-manual-edit-confirm`, `tabular-review-chat-panel`,
+`tabular-review-share-dialog`, and `tabular-review-export-ready`.
+
 ## 6. Accessibility (required, not advisory)
 
 - WCAG 2.2 AA is the bar: text contrast ≥ 4.5:1, non-text UI ≥ 3:1.
@@ -840,6 +927,7 @@ menu ⋯, open ›, copy, pagination) have an accessible name and a tooltip.
 
 | Version | Change |
 |---|---|
+| 3.7 | **Added (product owner, F13 STOP (b) approval, 2026-12-16):** the tabular review matrix pattern (§5.9): a sticky-document, two-axis extraction grid with explicit non-color cell states, cell citation drawer, table-scoped chat, pre-run cost estimate, manual-edit/stale re-run confirmation, within-organization sharing, asynchronous XLSX export state, and mobile behavior. Visual target for adjudication: prototype revision 31 `tabular-*` states. Frontmatter version brought into sync with the document table. |
 | 3.6 | **Added (product owner, F6 prototype review, 2026-11-25):** the Matters sidebar group with sub-items (§4), the Settings → Matters section (§5.2), and Matters patterns (§5.8): Matters page, matter page with avatar stack and Instructions card, owner-only row menus, read-only chat bar, members and share dialogs with restricted members, and the organization Restrict access dialog. Visual target: prototype revision 18. Header version and date brought up to date (they still showed 3.1) |
 | 3.5 | **Added (product owner, F5 decision 8, 2026-11-24):** two question kinds in the docked question panel: select all that apply (checkbox rows) and text only (one text field), with Next/Send in the footer; prototype revision 17 states `chat-question-select` and `chat-question-text` (§5.3). |
 | 3.4 | **Added (product owner, F5 prototype review, 2026-11-24):** tool activity rows that follow the answer text, the Waiting for you marker, question and approval panels docked above the composer (single and several questions), and decision records in the thread (§5.3). Visual target: `docs/design/f4.1-prototype/` revision 17 |

@@ -6671,7 +6671,7 @@ test('retries a classified unknown network outcome as a new persisted attempt', 
       models: [
         {
           id: model,
-          provider: 'azure/us',
+          provider: 'azure',
           region: 'us',
           zeroDataRetention: true,
           reviewedAt: '2026-11-05T00:00:00.000Z',

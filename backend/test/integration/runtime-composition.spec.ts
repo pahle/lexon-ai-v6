@@ -18,6 +18,8 @@ import { ChatTitleService } from '../../src/modules/chat/chat-title.service.js';
 import { RunService } from '../../src/modules/chat/run.service.js';
 import { StepExecutor } from '../../src/modules/chat/index.js';
 import { UsageOpsWorker } from '../../src/modules/usage/usage-ops.worker.js';
+import { TabularExtractionWorker } from '../../src/modules/tabular-review/index.js';
+import { ReviewStreamPublisher } from '../../src/modules/tabular-review/tabular-review-streams.js';
 
 test('API and dispatcher register no processors; standby is ready and lock loss is unready', async ({
   services,
@@ -156,6 +158,24 @@ test('AI worker boots with object storage and without provider secrets, then clo
     expect(app.get(RunService)).toBeInstanceOf(RunService);
     expect(app.get(StepExecutor)).toBeInstanceOf(StepExecutor);
     expect(app.get(UsageOpsWorker)).toBeInstanceOf(UsageOpsWorker);
+    const tabularWorker = app.get(TabularExtractionWorker);
+    expect(tabularWorker).toBeInstanceOf(TabularExtractionWorker);
+    expect(
+      (
+        tabularWorker as unknown as {
+          extractor: { publisher?: unknown };
+        }
+      ).extractor.publisher,
+    ).toBeInstanceOf(ReviewStreamPublisher);
+    expect(
+      (tabularWorker as unknown as { publisher?: unknown }).publisher,
+    ).toBeInstanceOf(ReviewStreamPublisher);
+    const lifecycle = app.get(RuntimeLifecycle) as unknown as {
+      tabularExtractionWorker?: unknown;
+    };
+    expect(lifecycle.tabularExtractionWorker).toBeInstanceOf(
+      TabularExtractionWorker,
+    );
     expect('getHttpServer' in app).toBe(false);
     await expect
       .poll(

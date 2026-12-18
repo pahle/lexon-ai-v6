@@ -362,6 +362,7 @@ This section is not legal advice.
 | Sentry Relay | FSL-1.1-Apache-2.0 | Runs as a separate container service; the license permits internal and non-competing commercial operations and converts to Apache-2.0 two years after each release |
 | pgBackRest | MIT | Installed inside the PostgreSQL container image as a pinned PGDG package |
 | rclone | MIT | Runs as a separate container service for encrypted off-site replication |
+| BuildKit | Apache-2.0 | CI-only container image builder; not a production runtime service |
 
 **Mitigating EigenPal dependency:**
 1. `EditorPort` isolates the editor from the domain.
@@ -396,6 +397,14 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.16 | **Changed (product owner, F7.1 brief, 2026-12-06):** OCR ships with English and Indonesian (`eng+ind`) from its first release instead of English only. OCRmyPDF, Tesseract (with its language data tier), and LibreOffice exact versions are pinned in the F7.1 spec review. |
 | 1.17 | **Added (product owner, F20, 2026-12-12):** exact digest pins for the OpenTelemetry Collector Contrib 0.166.0, Sentry Relay 26.11.0, and rclone 1.76.0 container images, the pgBackRest `2.60.1-1.pgdg12+1` PGDG package for encrypted PostgreSQL backups, and the promotion of `@opentelemetry/exporter-metrics-otlp-http` 0.223.2 and `@opentelemetry/sdk-metrics` 2.12.1 to direct backend dependencies (zero new transitive packages). License rows added in §10; Sentry Relay's FSL-1.1-Apache-2.0 permits internal and non-competing commercial operations and converts to Apache-2.0 after two years |
 | 1.18 | **Added (proposed in F11 spec review, 2026-12-12):** exact pins `defuddle` 0.19.13 (MIT) and `linkedom` 0.18.15 (ISC) for HTML main-content extraction in the web research page reader; `pdfjs-dist` is reused for PDF page reads (§7, F11 additions) |
+| 1.19 | **Added (engineering CI hardening, 2026-12-16):** exact digest pin `moby/buildkit` v0.33.1 for CI image builds and use of the Google Artifact Registry Docker Hub cache as a transport mirror. Existing tag+sha256 pins remain the content authority; no production runtime image or behavior changes |
+
+Revision proposed for F13 CI hardening, 16 December 2026.
+Reason: GitHub-hosted CI exhausts Docker Hub anonymous/abuse-rate token budgets before tests start. CI uses a digest-pinned BuildKit builder image and the Google Artifact Registry Docker Hub cache as a transport mirror. The mirror is not a new content authority: every image reference remains exact tag+sha256 pinned and Docker verifies the digest of the content it receives. The BuildKit image is CI tooling only and is not deployed.
+
+| Package / image | Exact pin | License | Purpose |
+|---|---|---|---|
+| `moby/buildkit` | `v0.33.1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea` | Apache-2.0 | CI-only BuildKit builder that can be configured to use the Docker Hub cache mirror while loading Compose images locally |
 
 Revision proposed in the F11 spec review, 12 December 2026.
 Reason: web research (spec §1/§5.1) requires HTML main-content extraction.

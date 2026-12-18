@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16T06:51:54.029Z",
+  "packages": {
+    "ai": "7.0.159",
+    "zod": "4.6.7",
+    "exceljs": "4.4.0"
+  },
+  "limitation": "No provider credential was available in the spike environment. Token/cost behavior therefore uses a deterministic AI SDK LanguageModelV4 emulator that meters realistic token counts at the provider boundary. This validates exact call count, structured-output plumbing, accounting arithmetic, and export feasibility; live-provider calibration remains a STOP (c) evidence requirement.",
+  "scenario": "50 synthetic document units x 20 generated columns, one structured-output model call per document; XLSX export writes 50 data rows plus header and neutralizes formula-injection sentinel strings.",
+  "metrics": {
+    "modelCalls": 50,
+    "expectedModelCalls": 50,
+    "validStructuredOutputs": 50,
+    "estimatedInputTokens": 295340,
+    "actualInputTokens": 298633,
+    "estimatedOutputTokens": 26000,
+    "actualOutputTokens": 18470,
+    "estimatedCostUsd": 0.39934,
+    "actualCostUsd": 0.372513,
+    "signedCostErrorRatio": -0.067178,
+    "absoluteCostErrorRatio": 0.067178,
+    "serializedPromptBytes": 1172890,
+    "export": {
+      "rows": 51,
+      "cells": 1071,
+      "formulaElements": 0,
+      "neutralizedValues": 200,
+      "bytes": 10723,
+      "sha256": "6f889c11a13f9591c5e59811b1bc78927e939e04ea4464116ee101e1aa3da6c7"
+    }
+  },
+  "thresholds": {
+    "modelCallsExactly": 50,
+    "validStructuredOutputsExactly": 50,
+    "absoluteCostErrorRatioAtMost": 0.2,
+    "exportRowsExactly": 51,
+    "exportCellsExactly": 1071,
+    "exportFormulaElementsExactly": 0,
+    "neutralizedValuesExactly": 200
+  },
+  "pass": true
+}

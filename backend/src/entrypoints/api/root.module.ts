@@ -96,6 +96,10 @@ import { EditorContentService } from '../../modules/editor/editor-content.servic
 import { EditorEditsService } from '../../modules/editor/editor-edits.service.js';
 import { EigenpalEditorPort } from '../../modules/editor/editor-port.js';
 import {
+  TabularReviewController,
+  tabularReviewApiProviders,
+} from '../../modules/tabular-review/index.js';
+import {
   LegalHoldController,
   LegalHoldService,
   RetentionPolicyController,
@@ -165,6 +169,7 @@ export class ApiRootModule {
               },
               ...workflowsApiProviders(),
               ...skillsApiProviders(),
+              ...tabularReviewApiProviders(config),
               {
                 provide: ChatSharesService,
                 inject: [TenantDatabase, OrganizationAuthPort],
@@ -376,6 +381,7 @@ export class ApiRootModule {
                     }),
                     new EncryptedObjectStorage(storage),
                     port,
+                    config.queuePrefix,
                   ),
               },
               {
@@ -394,7 +400,7 @@ export class ApiRootModule {
                 provide: FolderDeleteService,
                 inject: [TenantDatabase],
                 useFactory: (database: TenantDatabase) =>
-                  new FolderDeleteService(database),
+                  new FolderDeleteService(database, config.queuePrefix),
               },
             ]
           : []),
@@ -422,6 +428,7 @@ export class ApiRootModule {
               FeatureSettingsController,
               MatterMemoryController,
               WorkflowsController,
+              TabularReviewController,
               SkillsController,
               SkillPinsController,
               SkillSharesController,

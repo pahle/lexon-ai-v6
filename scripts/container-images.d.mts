@@ -13,7 +13,8 @@ export function readContainerImages(
     | 'clamav'
     | 'otelCollector'
     | 'sentryRelay'
-    | 'rclone',
+    | 'rclone'
+    | 'buildkit',
     string
   >
 >;

@@ -32,6 +32,12 @@ export class DocumentJobRegistry implements JobHandlerRegistry {
     this.#inner.register('document.preview.v1', handler);
   }
 
+  /** F13: the tabular XLSX export handler — the only registration valid for
+   * tabular.export.v1, keeping ExcelJS strictly inside document-worker. */
+  registerTabularExport(handler: QueueJobHandler): void {
+    this.#inner.register('tabular.export.v1', handler);
+  }
+
   resolve(type: string): QueueJobHandler {
     return this.#inner.resolve(type);
   }

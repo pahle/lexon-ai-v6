@@ -4,8 +4,15 @@ import { authenticateApi } from './identity-support.js';
 import { containerId, descriptor, docker } from './runtime-support.js';
 
 async function workerControl(
-  op: 'status' | 'release-prefix' | 'release' | 'expire',
+  op:
+    | 'status'
+    | 'release-prefix'
+    | 'release'
+    | 'expire'
+    | 'stream-state'
+    | 'publication-stats',
   runId: string,
+  cursor?: string,
 ) {
   const worker = await containerId('ai-worker');
   const output = await docker([
@@ -15,6 +22,7 @@ async function workerControl(
     'backend/test/e2e/chat-worker-control.mjs',
     op,
     runId,
+    ...(cursor ? [cursor] : []),
   ]);
   return JSON.parse(output) as {
     blocked?: boolean;
@@ -24,6 +32,36 @@ async function workerControl(
     armed?: number;
     hadPositiveTtl?: boolean;
     remaining?: number;
+    count?: number;
+    entries?: Array<{ id: string; type?: string; generation?: string }>;
+    publicationDeadlineMs?: number;
+    publications?: Array<{
+      runId?: string;
+      type?: string;
+      status?: string;
+      durationMs?: number;
+      generation?: number;
+      eventId?: string;
+      error?: string;
+    }>;
+    database?: {
+      runStatus?: string;
+      streamGeneration?: string;
+      streamSnapshotGeneration?: string;
+      streamEventId?: string | null;
+      streamAttemptId?: string | null;
+      streamRevision?: number;
+      streamResumable?: boolean;
+      partialOutputLength?: number;
+      finalOutputLength?: number;
+      checkpoint?: {
+        streamGeneration?: string;
+        streamEventId?: string | null;
+        streamRevision?: number;
+        streamResumable?: boolean;
+        textLength?: number;
+      } | null;
+    } | null;
   } | null;
 }
 
@@ -369,22 +407,87 @@ test('recovers a held answer after SIGKILL and restart of ai-worker', async ({
       .getAttribute('data-actor-scope');
     if (!actorScope)
       throw new Error('The proof page did not expose its actor scope');
+    const [orgId, userId] = actorScope.split(':');
+    if (!orgId || !userId)
+      throw new Error('The proof page exposed an invalid actor scope');
+    const streamTenant = JSON.stringify({ orgId, userId });
     const recoveryKey = `lexon-chat-recovery:${actorScope}:${chatId}`;
     let firstCursor: string | undefined;
-    await expect
-      .poll(
-        async () => {
-          firstCursor = await page.evaluate((key) => {
-            const stored = sessionStorage.getItem(key);
-            return stored
-              ? (JSON.parse(stored) as { cursor?: string }).cursor
-              : undefined;
-          }, recoveryKey);
-          return firstCursor;
+    try {
+      await expect
+        .poll(
+          async () => {
+            firstCursor = await page.evaluate((key) => {
+              const stored = sessionStorage.getItem(key);
+              return stored
+                ? (JSON.parse(stored) as { cursor?: string }).cursor
+                : undefined;
+            }, recoveryKey);
+            return firstCursor;
+          },
+          { timeout: 30_000 },
+        )
+        .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+    } catch (failure) {
+      const [receivedFrames, storedRecord, streamState, publicationState] =
+        await Promise.all([
+          safeSseFrames(page).catch(() => []),
+          page
+            .evaluate((key) => sessionStorage.getItem(key), recoveryKey)
+            .catch(() => null),
+          workerControl('stream-state', activeRunId, streamTenant).catch(
+            () => null,
+          ),
+          workerControl('publication-stats', activeRunId).catch(() => null),
+        ]);
+      throw new Error(
+        `No first cursor was stored after the held prefix: ${JSON.stringify({
+          activeRunId,
+          hasRecoveryRecord: storedRecord !== null,
+          receivedFrames,
+          eventRequests,
+          eventResponses,
+          streamState,
+          publicationState,
+        })}`,
+        { cause: failure },
+      );
+    }
+
+    const [streamState, publicationState] = await Promise.all([
+      workerControl('stream-state', activeRunId, streamTenant),
+      workerControl('publication-stats', activeRunId),
+    ]);
+    const streamEventId = firstCursor!.slice(firstCursor!.indexOf(':') + 1);
+    expect(
+      streamState?.entries?.some(({ type }) => type === 'text-delta'),
+    ).toBe(true);
+    expect(
+      publicationState?.publications?.some(
+        (sample) => sample.type === 'text-delta' && sample.status === 'written',
+      ),
+    ).toBe(true);
+    expect(streamState?.database).toMatchObject({
+      streamEventId,
+      streamResumable: true,
+      checkpoint: expect.objectContaining({
+        streamEventId,
+        streamResumable: true,
+      }),
+    });
+    await test.info().attach('stream-publication-diagnostics.json', {
+      body: JSON.stringify(
+        {
+          activeRunId,
+          firstCursor,
+          streamState,
+          publicationState,
         },
-        { timeout: 30_000 },
-      )
-      .toMatch(/^[1-9]\d{0,8}:\d{1,20}-\d{1,10}$/);
+        null,
+        2,
+      ),
+      contentType: 'application/json',
+    });
 
     workerContainerId = await containerId('ai-worker');
     await docker(['kill', '--signal=SIGKILL', workerContainerId]);

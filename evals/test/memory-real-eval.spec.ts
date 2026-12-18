@@ -310,8 +310,8 @@ it('runs the nine memory cases inside the approved real-eval envelope and scores
     expect(entry.body.reasoning).toBeUndefined();
     expect(JSON.stringify(entry.body.tools)).toContain('propose_memory');
     expect(entry.body.provider).toMatchObject({
-      only: ['azure/us'],
-      order: ['azure/us'],
+      only: ['azure'],
+      order: ['azure'],
       allow_fallbacks: false,
       zdr: true,
       data_collection: 'deny',

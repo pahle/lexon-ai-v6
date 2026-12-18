@@ -288,8 +288,8 @@ describe('invocation-wide real evaluation budget', () => {
       const body = await request.clone().json();
       expect(body.max_tokens).toBeLessThanOrEqual(512);
       expect(body.provider).toMatchObject({
-        only: ['azure/us'],
-        order: ['azure/us'],
+        only: ['azure'],
+        order: ['azure'],
         allow_fallbacks: false,
         zdr: true,
         data_collection: 'deny',
@@ -412,8 +412,8 @@ describe('invocation-wide real evaluation budget', () => {
     ]);
     for (const { body } of observed) {
       expect(body.provider).toMatchObject({
-        only: ['azure/us'],
-        order: ['azure/us'],
+        only: ['azure'],
+        order: ['azure'],
         allow_fallbacks: false,
         zdr: true,
         data_collection: 'deny',
