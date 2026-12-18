@@ -395,6 +395,7 @@ test('F19 browser handoff signs the production task pane in through live service
   const servers = await startWordAddinBrowserServers({
     addinHost: operatorEnvironment.LEXON_ADDIN_HOST!,
     publicUrl: stack.publicUrl,
+    apiUrl: stack.apiUrl,
   });
   try {
     await page.addInitScript(OFFICE_TASKPANE_MOCK);

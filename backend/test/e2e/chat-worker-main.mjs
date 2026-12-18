@@ -149,7 +149,26 @@ function latestPrompt(input) {
   const message = [...input.messages]
     .reverse()
     .find((entry) => entry.role === 'user');
-  return typeof message?.content === 'string' ? message.content : '';
+  if (typeof message?.content === 'string') return message.content;
+  if (Array.isArray(message?.content))
+    return message.content
+      .map((part) =>
+        part &&
+        typeof part === 'object' &&
+        'text' in part &&
+        typeof part.text === 'string'
+          ? part.text
+          : '',
+      )
+      .join('');
+  if (
+    message?.content &&
+    typeof message.content === 'object' &&
+    'text' in message.content &&
+    typeof message.content.text === 'string'
+  )
+    return message.content.text;
+  return '';
 }
 
 // F8 task 8 scripted retrieval scenarios. The prompts are exact and unique

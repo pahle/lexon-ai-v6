@@ -66,21 +66,25 @@ function readBody(
 export async function startWordAddinBrowserServers(input: {
   addinHost: string;
   publicUrl: string;
+  apiUrl: string;
 }) {
   const tls = certificate();
   const [host, requestedPort] = input.addinHost.split(':');
   if (host !== '127.0.0.1') throw new Error('add-in host must be loopback');
   const target = new URL(input.publicUrl);
+  const apiTarget = new URL(input.apiUrl);
   const webProxy = createServer(tls, (request, response) => {
+    const isApi = request.url?.startsWith('/api/') === true;
+    const upstreamTarget = isApi ? apiTarget : target;
     const upstream = httpRequest(
       {
-        hostname: target.hostname,
-        port: target.port,
+        hostname: upstreamTarget.hostname,
+        port: upstreamTarget.port,
         path: request.url,
         method: request.method,
         headers: {
           ...request.headers,
-          host: target.host,
+          host: upstreamTarget.host,
           // The harness terminates test TLS at the loopback proxy. Cookie-only
           // web handoff writes must retain the deployment's canonical public
           // origin; bearer machine routes below keep the exact add-in origin
