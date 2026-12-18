@@ -64,6 +64,12 @@ async function axeBothThemes(page: Page, label: string) {
       theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/,
     );
     await settle(page);
+    // Next metadata is applied independently of row/content hydration. Axe
+    // must measure the settled document, not the brief client-navigation
+    // interval before the router installs the route title.
+    await expect
+      .poll(async () => page.evaluate(() => document.title.length > 0))
+      .toBe(true);
     expect(
       (await new AxeBuilder({ page }).analyze()).violations,
       `${theme} ${label}`,

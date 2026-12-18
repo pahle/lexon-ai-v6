@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import {
   approvalIsActionable,
   visibleWordQuickActions,
@@ -155,6 +155,20 @@ export function TaskpaneView({
   handlers: TaskpaneHandlers;
 }) {
   const html = renderTemplate(model);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const composerDraft = useRef('');
+  // The production templates are intentionally static HTML inside one React
+  // shell. Preserve the user's uncontrolled composer text when unrelated
+  // session/quick-action/approval state replaces that HTML; otherwise a slow
+  // network update can erase a message immediately before Send reads it.
+  useLayoutEffect(() => {
+    const textarea = sectionRef.current?.querySelector('textarea');
+    if (
+      textarea instanceof HTMLTextAreaElement &&
+      textarea.value !== composerDraft.current
+    )
+      textarea.value = composerDraft.current;
+  });
   function composerMessage(section: HTMLElement): string {
     const textarea = section.querySelector('textarea');
     return textarea instanceof HTMLTextAreaElement ? textarea.value.trim() : '';
@@ -173,6 +187,10 @@ export function TaskpaneView({
     }
     buttonAction(model, button as HTMLButtonElement, handlers);
   }
+  function onInput(event: React.FormEvent<HTMLElement>) {
+    if (event.target instanceof HTMLTextAreaElement)
+      composerDraft.current = event.target.value;
+  }
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (
       event.target instanceof HTMLTextAreaElement &&
@@ -190,6 +208,8 @@ export function TaskpaneView({
       id={model.state}
       aria-label={model.state.replaceAll('-', ' ')}
       role="main"
+      ref={sectionRef}
+      onInput={onInput}
       onClick={onClick}
       onKeyDown={onKeyDown}
       dangerouslySetInnerHTML={{ __html: html }}

@@ -190,4 +190,40 @@ describe('r32 task-pane view', () => {
       expect.objectContaining({ id: 'q1', prompt: 'Review this clause' }),
     );
   });
+  it('preserves a composer draft across unrelated state updates before sending', async () => {
+    const onSendMessage = vi.fn();
+    const initial = model('chat-selection');
+    const el = await render(initial, { onSendMessage });
+    const first = el.querySelector('textarea');
+    expect(first).toBeInstanceOf(HTMLTextAreaElement);
+    (first as HTMLTextAreaElement).value = 'revise the notice period';
+    first?.dispatchEvent(new Event('input', { bubbles: true }));
+    await act(async () => {
+      root?.render(
+        <TaskpaneView
+          model={{
+            ...initial,
+            quickActions: [
+              {
+                id: 'q1',
+                label: 'Review clause',
+                prompt: 'Review this clause',
+                surfaces: ['word'],
+              },
+            ],
+          }}
+          handlers={{ onSendMessage }}
+        />,
+      );
+    });
+    const textarea = el.querySelector('textarea');
+    expect(textarea).toBeInstanceOf(HTMLTextAreaElement);
+    expect((textarea as HTMLTextAreaElement).value).toBe(
+      'revise the notice period',
+    );
+    ([...el.querySelectorAll('button')] as HTMLButtonElement[])
+      .find((button) => button.getAttribute('aria-label') === 'Send')
+      ?.click();
+    expect(onSendMessage).toHaveBeenCalledWith('revise the notice period');
+  });
 });
