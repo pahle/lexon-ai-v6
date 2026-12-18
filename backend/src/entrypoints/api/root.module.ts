@@ -100,6 +100,9 @@ import { AddinSessionService } from '../../modules/word-addin/addin-session.serv
 import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.service.js';
 import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
 import { AddinChatController } from '../../modules/word-addin/addin-chat.controller.js';
+import { AddinInsertionOutcomeController } from '../../modules/word-addin/addin-outcome.controller.js';
+import { AddinInsertionOutcomeService } from '../../modules/word-addin/addin-outcome.service.js';
+import { createOutcomeOperationsAdapter } from '../../modules/word-addin/addin-outcome-operations.adapter.js';
 import { createInsertionOperationsAdapter } from '../../modules/word-addin/addin-insertion-operations.adapter.js';
 import { AuditService } from '../../modules/audit/index.js';
 import { createInsertionDocumentsAdapter } from '../../modules/word-addin/addin-insertion-documents.adapter.js';
@@ -270,6 +273,32 @@ export class ApiRootModule {
                         },
                       );
                       return `Lexon AI (on behalf of ${name ?? 'Lexon user'})`;
+                    },
+                  }),
+              },
+              {
+                provide: AddinInsertionOutcomeService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AddinInsertionOutcomeService({
+                    operations: createOutcomeOperationsAdapter({ database }),
+                    audit: {
+                      async append(event) {
+                        await database.withTenant(
+                          {
+                            orgId: event['orgId'] as string,
+                            userId: event['actorUserId'] as string,
+                          },
+                          async (tx) => {
+                            await new AuditService().append(tx, {
+                              version: 1,
+                              eventId: randomUUID(),
+                              occurredAt: new Date().toISOString(),
+                              ...event,
+                            } as never);
+                          },
+                        );
+                      },
                     },
                   }),
               },
@@ -531,6 +560,7 @@ export class ApiRootModule {
               AddinHandoffController,
               AddinSessionController,
               AddinInsertionController,
+              AddinInsertionOutcomeController,
               AddinChatController,
               PersonalMemoryController,
               FeatureSettingsController,

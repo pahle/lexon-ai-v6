@@ -1700,6 +1700,25 @@ const wordAddinInsertionPackageDenied = z.strictObject({
     ]),
   }),
 });
+const wordAddinInsertionOutcomeReported = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_outcome_reported.v1'),
+  outcome: z.enum(['success', 'failure']),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  sessionId: UuidSchema,
+  orgId: UuidSchema,
+  // Content-free outcome facts only: ids, method/outcome/failure code, and a
+  // hash of the stored report for idempotence correlation.
+  metadata: z.strictObject({
+    operationId: UuidSchema,
+    runId: UuidSchema,
+    outcome: z.enum(['applied', 'failed', 'mixed_state']),
+    method: z.enum(['ooxml_attributed', 'office_js_fallback', 'none']),
+    outcomeHash: z.string().regex(/^[0-9a-f]{64}$/),
+    failureCode: z.string().max(128).optional(),
+  }),
+});
 const wordAddinSessionRevoked = z.strictObject({
   ...base,
   type: z.literal('word_addin.session_revoked.v1'),
@@ -1833,6 +1852,7 @@ export const AuditEventSchema = z.union([
   wordAddinRefreshDenied,
   wordAddinInsertionPackageRetrieved,
   wordAddinInsertionPackageDenied,
+  wordAddinInsertionOutcomeReported,
   wordAddinSessionRevoked,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;

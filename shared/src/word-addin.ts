@@ -161,6 +161,23 @@ export type AddinInsertionPackageResponse = z.infer<
 >;
 
 /**
+ * F19 insertion outcome report (spec §4.7.8): the add-in reports the local
+ * terminal outcome after using an approved insertion package. Reports are
+ * byte-identical-idempotent; conflicting reports are rejected. Metadata is
+ * method/outcome/failure-code only — never document text.
+ */
+export const addinInsertionOutcomeReportSchema = z.strictObject({
+  runId: z.uuid(),
+  operationId: z.uuid(),
+  outcome: z.enum(['applied', 'failed', 'mixed_state']),
+  method: z.enum(['ooxml_attributed', 'office_js_fallback', 'none']),
+  failureCode: z.string().min(1).max(128).optional(),
+});
+export type AddinInsertionOutcomeReport = z.infer<
+  typeof addinInsertionOutcomeReportSchema
+>;
+
+/**
  * F19 word_insertion tool input (spec §4.7.1): what the model proposes. The
  * server enriches this with document/version facts, the target fingerprint,
  * and display metadata during validation — those facts are approval chrome

@@ -5,9 +5,9 @@ const css = readFileSync('public/taskpane.css', 'utf8');
 
 describe('production task-pane token CSS', () => {
   it('contains no ad hoc hex colors outside the design-token declarations', () => {
-    const tokenEnd = css.indexOf('\n* {box-sizing');
-    expect(tokenEnd).toBeGreaterThan(0);
-    const componentCss = css.slice(tokenEnd);
+    const boundary = /\n\*\s*\{[^}]*box-sizing/.exec(css);
+    expect(boundary).toBeTruthy();
+    const componentCss = css.slice(boundary?.index ?? css.length);
     expect(componentCss.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
   });
 

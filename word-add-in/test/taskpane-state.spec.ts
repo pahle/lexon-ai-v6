@@ -123,6 +123,22 @@ describe('task-pane state machine', () => {
     );
   });
 
+  it('stores server-supplied quick-action metadata without inventing actions', () => {
+    const loaded = reduceTaskpane(signedIn(), {
+      type: 'quick-actions-loaded',
+      quickActions: [
+        {
+          id: 'q1',
+          label: 'Review clause',
+          prompt: 'Review',
+          surfaces: ['word'],
+        },
+      ],
+    });
+    expect(loaded.quickActions).toHaveLength(1);
+    expect(loaded.state).toBe('chat-selection');
+  });
+
   it('renders only server-supplied quick actions whose surface includes word', () => {
     const actions = visibleWordQuickActions([
       { id: '1', label: 'Review clause', prompt: 'Review', surfaces: ['word'] },

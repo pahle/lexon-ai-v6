@@ -16,8 +16,9 @@
     return typeof window[name] !== 'undefined';
   }
   function requirementsSupported() {
-    if (typeof Office === 'undefined' || !Office.context) return false;
-    var req = Office.context.requirements;
+    var office = window.Office;
+    if (typeof office === 'undefined' || !office.context) return false;
+    var req = office.context.requirements;
     if (!req || typeof req.isSetSupported !== 'function') return false;
     try {
       return (

@@ -55,6 +55,7 @@ export type TaskpaneEvent =
   | { type: 'close-overlay' }
   | { type: 'upgrade-required'; minimumVersion: string }
   | { type: 'approval-received'; approval: ApprovalView }
+  | { type: 'quick-actions-loaded'; quickActions: QuickAction[] }
   | {
       type: 'insertion-applied';
       method: 'ooxml_attributed' | 'office_js_fallback';
@@ -111,6 +112,8 @@ export function reduceTaskpane(
       };
     case 'approval-received':
       return { ...model, state: 'approval-card', approval: event.approval };
+    case 'quick-actions-loaded':
+      return { ...model, quickActions: event.quickActions };
     case 'insertion-applied':
       return {
         ...model,
