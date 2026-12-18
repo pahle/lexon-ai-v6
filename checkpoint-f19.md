@@ -908,3 +908,5 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     live services, including typed selection chat, approval click, primary
     OOXML host insertion, and applied confirmation; the live API E2E also
     proves idempotent/conflicting outcome reporting and revocation.
+
+68. CI failure repair checkpoint: exact head f0b5aaa927c6bde11d5cb6009bd38304716820fe fixes the three real hosted failures observed at 05c958fd: exchange HTTP expectation is 201 (controller contract), harness runtime-config omits the non-contract `version` key so strict parsing reaches the dialog open, and word-add-in public asset tests resolve paths relative to import.meta so root `pnpm test` works. The remaining unit failure at 05c958fd was evaluation drain timeout in edit-document-suite.spec.ts, apparently unrelated/flaky; if it recurs inspect before assuming flake. New exact-head CI is pending/running for f0b5aaa9. STOP (d) still not posted.
