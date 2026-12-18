@@ -20,7 +20,15 @@ export const TABULAR_MAX_COLUMNS_PER_SCHEMA = 20;
 export const TABULAR_MAX_SCHEMA_COMPLEXITY = 24;
 export const TABULAR_OUTPUT_TOKENS_PER_CELL = 160;
 export const TABULAR_OUTPUT_TOKENS_PER_CALL = 256;
-export const TABULAR_PROMPT_OVERHEAD_TOKENS = 2_048;
+/** STOP (c) first-pass recalibration, replacing the flat 2048-token overhead:
+ * measured fixed prompt anatomy (instructions, boundary scaffolding, message
+ * framing) plus the serialized output-schema cost per extracted column
+ * (citations are inlined per cell, so schema size grows linearly with column
+ * count). Both remain deliberate reservation margins above the measured
+ * point values; the per-attempt reservation lane in token-estimator.ts is
+ * untouched and stays conservative by design. */
+export const TABULAR_PROMPT_BASE_TOKENS = 400;
+export const TABULAR_SCHEMA_TOKENS_PER_COLUMN = 115;
 // OpenRouter max-price ceiling used by the existing gateway, USD per million
 // prompt/completion tokens. This is the conservative reservation card, not a
 // claim of exact provider pricing; STOP (c) calibrates settled use.
@@ -205,7 +213,10 @@ export function estimateTabularRun(input: {
       return total + Math.ceil(Buffer.byteLength(question, 'utf8') / 4) + 32;
     }, 0);
     const input =
-      TABULAR_PROMPT_OVERHEAD_TOKENS + contextTokens + questionTokens;
+      TABULAR_PROMPT_BASE_TOKENS +
+      TABULAR_SCHEMA_TOKENS_PER_COLUMN * group.columnIds.length +
+      contextTokens +
+      questionTokens;
     inputMin += Math.max(1, Math.floor(input * 0.75));
     inputMax += Math.ceil(input * 1.25);
     outputTokens +=

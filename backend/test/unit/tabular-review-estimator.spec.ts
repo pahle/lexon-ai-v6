@@ -34,6 +34,32 @@ function targets(inputRows: ReturnType<typeof rows>, columnCount: number) {
 }
 
 describe('tabular run estimator', () => {
+  test('decomposes input estimates into measured base schema question and document components', () => {
+    // STOP (c) first-pass recalibration: the flat 2048-token overhead is
+    // replaced by the measured anatomy — ~400 base prompt tokens plus ~115
+    // serialized-schema tokens per column — while context and question
+    // accounting stay unchanged.
+    const inputRows = rows(1, 40_000);
+    const inputColumns = columns(3);
+    const estimate = estimateTabularRun({
+      rows: inputRows,
+      columns: inputColumns,
+      cells: targets(inputRows, 3),
+      overwriteManualEdits: false,
+    });
+    expect(estimate.estimatedModelCalls).toBe(1);
+    const documentTokens = Math.ceil(40_000 / 4);
+    const questionTokens = inputColumns.reduce(
+      (total, column) =>
+        total + Math.ceil(Buffer.byteLength(column.question, 'utf8') / 4) + 32,
+      0,
+    );
+    const input = 400 + 115 * 3 + documentTokens + questionTokens;
+    expect(estimate.estimatedInputTokensMin).toBe(Math.floor(input * 0.75));
+    expect(estimate.estimatedInputTokensMax).toBe(Math.ceil(input * 1.25));
+  });
+
+
   test('groups the full 50 by 20 workload into one compatible call per document row', () => {
     const inputRows = rows(50);
     const inputColumns = columns(20);
