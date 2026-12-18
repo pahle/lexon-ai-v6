@@ -23,7 +23,12 @@ type Phase =
 declare global {
   interface Window {
     Office?: {
-      context?: { ui?: DialogUi };
+      context?: {
+        ui?: DialogUi;
+        requirements?: {
+          isSetSupported(name: string, version?: string): boolean;
+        };
+      };
     };
   }
 }
@@ -76,7 +81,11 @@ export function HandoffClient({
         };
         const ui = window.Office?.context?.ui;
         if (!ui) throw new Error('dialog host unavailable');
-        const result = createDialogMessenger({ ui }).deliver({
+        const requirements = window.Office?.context?.requirements;
+        const result = createDialogMessenger({
+          ui,
+          ...(requirements ? { requirements } : {}),
+        }).deliver({
           ticket: issued.ticket,
           state: action.state,
           targetOrigin: issued.targetOrigin,

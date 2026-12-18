@@ -22,6 +22,10 @@ export function buildTicketEnvelope(input: {
 
 export interface DialogUi {
   messageParent(message: string, options?: { targetOrigin?: string }): void;
+  isSetSupported?(name: string, version?: string): boolean;
+}
+
+export interface DialogRequirements {
   isSetSupported(name: string, version?: string): boolean;
 }
 
@@ -44,7 +48,10 @@ function validTargetOrigin(value: string): boolean {
   }
 }
 
-export function createDialogMessenger(deps: { ui: DialogUi }): {
+export function createDialogMessenger(deps: {
+  ui: DialogUi;
+  requirements?: DialogRequirements;
+}): {
   deliver(input: {
     ticket: string;
     state: string;
@@ -57,7 +64,10 @@ export function createDialogMessenger(deps: { ui: DialogUi }): {
       if (sent) return 'already-sent';
       // Dialog Origin 1.1 is mandatory: without it the message origin cannot
       // be validated by the receiver and no ticket may travel.
-      if (!deps.ui.isSetSupported('DialogOrigin', '1.1')) return 'unsupported';
+      const supported = deps.requirements?.isSetSupported
+        ? deps.requirements.isSetSupported('DialogOrigin', '1.1')
+        : deps.ui.isSetSupported?.('DialogOrigin', '1.1') === true;
+      if (!supported) return 'unsupported';
       // The target origin is the server-supplied exact add-in origin — never
       // a client- or task-pane-supplied value.
       if (!validTargetOrigin(input.targetOrigin)) return 'refused';

@@ -7,7 +7,7 @@ import { startWordAddinBrowserServers } from './word-addin-browser-support.js';
 
 async function minimalDocx(text: string): Promise<Buffer> {
   const { zipSync, strToU8 } = await import('fflate');
-  const xml = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`;
+  const xml = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`;
   return Buffer.from(
     zipSync({
       '[Content_Types].xml': strToU8(
@@ -315,8 +315,7 @@ type BrowserMockWindow = Window & {
 };
 
 const OFFICE_DIALOG_MOCK = `(function(){
-  window.Office = { context:{ ui:{
-    isSetSupported:function(){ return true; },
+  window.Office = { context:{ requirements:{ isSetSupported:function(){ return true; } }, ui:{
     messageParent:function(message,options){ window.__sentHandoff = { message:message, options:options }; }
   } } };
 })();`;
