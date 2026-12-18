@@ -23,7 +23,7 @@ async function minimalDocx(text: string): Promise<Buffer> {
 async function readSse(
   url: string,
   bearer: string,
-  wanted: (event: any) => boolean,
+  wanted: (event: Record<string, unknown>) => boolean,
 ) {
   const response = await fetch(url, {
     headers: { authorization: `Bearer ${bearer}` },
@@ -46,7 +46,7 @@ async function readSse(
         .map((line) => line.slice(5).trimStart())
         .join('\n');
       if (!data) continue;
-      const event = JSON.parse(data);
+      const event = JSON.parse(data) as Record<string, unknown>;
       if (wanted(event)) return event;
     }
   }
@@ -115,7 +115,14 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
           )
         )
           .json()
-          .then((body: any) => body.items[0]?.currentVersion?.status),
+          .then(
+            (body) =>
+              (
+                body as {
+                  items?: Array<{ currentVersion?: { status?: string } }>;
+                }
+              ).items?.[0]?.currentVersion?.status,
+          ),
       { timeout: 120_000 },
     )
     .toBe('ready');
