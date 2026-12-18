@@ -1,8 +1,8 @@
 ## Where we are
 
-**F10 + F20 + F17 + F18 + F11 + F21 + F12 + F14 + F13 shipped on `main` (9 full slices; 19/20 active F slices = 95%). Final active slice remaining: Track A (`lexon`, `SWE-2.1 Max`) → W4 F19 (Word add-in). Track B (`lexon2`) completed & watchdog stopped.**
+**ALL 20 / 20 ACTIVE ROADMAP SLICES SHIPPED & VERIFIED GREEN ON `main` (100%)! F10 + F20 + F17 + F18 + F11 + F21 + F12 + F14 + F13 + F19 all CLOSED on `main`. Both Track A (`lexon`) and Track B (`lexon2`) completed & all watchdogs stopped. Next phase: full owner-led bug & polish sweep across Lexon.**
 
-- `main` at `1a96917e` (PR #359 — **F13 Tabular Review CLOSED**, all 5 post-merge `main` workflows green: `Lexon` 50301098850, `Supply chain` 50301098694, `Chat SSE load` 50301098768, `F4 search benchmark` 50301098838, `F6 list gate` 50301098764).
+- `main` at `921dcd87` (PR #363 — **F19 Word Add-in CLOSED**, all 5 post-merge `main` workflows green: `Lexon` 50396428071, `Supply chain` 50396427833, `F6 list gate` 50396427938, `F4 search benchmark` 50396427800, `Chat SSE load` 50396427786).
 - Owner standing order (2026-12-14): when a slice closes, automatically research, write + merge the next roadmap slice brief, and kick off the freed track without waiting for pre-approval to start brief creation.
 - Shipped slices on `main`:
   - **F10 Workflows & Quick Actions** (`0eac4a0c`, PR #256)
@@ -14,14 +14,11 @@
   - **F12 Subagents** (`85061f61`, PR #320 + final closeout `e3e1066c`, PR #357; migrations `0140–0146`, prototype r29, 32 baselines promoted, production SSE FIFO admission semaphore PR #353, post-merge `main` matrix & `chat-sse-load` green)
   - **F14 DOCX Editor** (`02700679`, PR #360 + final closeout `37ba5e5e`, PR #361; migrations `0160–0173`, prototype r30, 40 baselines promoted, both post-merge `main` matrices green, zero `f14-*` remote branches remaining; follow-up: library versions UI parity)
   - **F13 Tabular Review** (`1a96917e`, PR #359; migrations `0180–0183`, prototype r31, 508 baselines promoted [32 F13 + 476 sidebar cascade], live OpenRouter calibration Run `50138191321` at `$0.0000919` on global ZDR `azure`, all 5 post-merge `main` workflows green, remote branch & worktrees cleaned up)
-- **Track A (`tmux lexon`, SWE-2.1 Max, watchdog PID `33081`):** **W4 F19 Word Add-in** (FINAL ACTIVE SLICE; worktree `/private/tmp/lexon-f19`, branch `f19-word-addin`, kickoff `/tmp/lexon-f19-start.md`).
-  - Brief merged via PR #362 (`056252ac`): `word-add-in/` Office.js + React 19 + Webpack 5 (`@types/office-js@1.0.618`, `webpack@5.113.0`) static bundle served at `LEXON_ADDIN_HOST`, Office Dialog API Bearer login handoff (single-use encrypted ticket + Better Auth `bearer()`), `word_chat` run profile/context/tool providers (byte-exact 16,384 inactive envelope), server-side attributed OOXML suggestions reusing F14 worker-isolated `EigenpalEditorPort` + `insertOoxml` (with documented Office.js fallback), narrow `LEXON_ADDIN_HOST` CORS, F17 usage/quotas/audit, F18 zero-orphan lifecycle + Legal Hold, hermetic CI testing via `OfficeHostPort`.
-  - Migration block: **`0200–0219`**. Prototype: **revision 32**.
-  - Status: **STOP (e) MERGE AUTHORIZED** (PR #363 exact head `14b49c07`, comment `7854406066`; Lexon `50371995133` [4,681/4,681 passed] + Supply chain `50371995218` 8/8 green; `0 behind origin/main`, 157 SQL migrations zero collisions `0180–0183` + `0200–0206`; baseline conformance ruling confirmed). Executing squash-merge to `main` + post-merge `main` matrix verification + worktree cleanup!
+  - **F19 Word Add-in** (`921dcd87`, PR #363 + brief `056252ac` PR #362; migrations `0200–0206`, prototype r32, 60/60 Linux PNGs pixel-inspected via artifact `17243582621`, 0 axe WCAG 2.2 AA violations, 4,681/4,681 unit-integration passed, all 5 post-merge `main` workflows green, remote branch & worktree cleaned up)
+- **Track A (`tmux lexon`):** **COMPLETED** — F19 CLOSED on `main` (`921dcd87`); watchdog stopped.
 - **Track B (`tmux lexon2`):** **COMPLETED** — F13 CLOSED on `main` (`1a96917e`); watchdog stopped.
-- Roadmap remaining after F19: **0 active slices remaining!** Once F19 closes on `main`, begin full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
-- Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
-- Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
+- Roadmap remaining: **0 active slices remaining (100% complete)!** Ready for full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
+- Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — all stopped cleanly now that the active roadmap is 100% closed.
 - Operational lessons banked:
   - Always verify tmux paste delivery by grepping the pane for distinctive text; keep pastes short (point to `/tmp/*-start.md`).
   - `lexon2` progress-summary-stop tendency: reinforced in F12 kickoff.
@@ -30,10 +27,9 @@
 
 ## Next actions
 
-1. Adjudicate **STOP (e)** (merge to `main`) for **F19 (Word add-in)** (Track A) — the final active slice!
-2. Once **F19** closes on `main`, begin full owner-led bug & polish sweep across the entire Lexon workspace.
-3. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration; (e) dedicated F19 `mixed_state` acknowledgment banner in the Word Add-in task pane.
-5. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
+1. **Begin full owner-led bug & polish sweep** across the entire Lexon workspace (owner is currently testing live on `http://localhost:3010`).
+2. Follow-up backlog for polish sweep: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration; (e) dedicated F19 `mixed_state` acknowledgment banner + reject-path terminal UX hardening (design archived in `/tmp/f19-stop-e-status.md`); (f) F14 library versions UI parity.
+3. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
 ## Open questions for the owner
 
