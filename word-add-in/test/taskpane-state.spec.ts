@@ -106,6 +106,38 @@ describe('task-pane state machine', () => {
     ).toBe('applied-fallback');
   });
 
+  it('ignores stream-replayed approval frames for an already-consumed operation', () => {
+    const pending = reduceTaskpane(signedIn(), {
+      type: 'approval-received',
+      approval,
+    });
+    const applied = reduceTaskpane(pending, {
+      type: 'insertion-applied',
+      method: 'ooxml_attributed',
+    });
+    expect(applied.state).toBe('applied-confirmation');
+    // SSE reconnect replay redelivers the original operation frame after the
+    // decision is consumed — the confirmation must never regress.
+    const replayed = reduceTaskpane(applied, {
+      type: 'approval-received',
+      approval,
+    });
+    expect(replayed.state).toBe('applied-confirmation');
+    const fallback = reduceTaskpane(pending, {
+      type: 'insertion-applied',
+      method: 'office_js_fallback',
+    });
+    expect(
+      reduceTaskpane(fallback, { type: 'approval-received', approval }).state,
+    ).toBe('applied-fallback');
+    // A genuinely new proposal is a different operation and still surfaces.
+    const fresh = reduceTaskpane(applied, {
+      type: 'approval-received',
+      approval: { ...approval, operationId: 'aaaaaaaa-3f72-4dfc-a3f3-37e51f94f6de' },
+    });
+    expect(fresh.state).toBe('approval-card');
+  });
+
   it('never treats pending, hashless, expired, or decided approvals as insertable', () => {
     expect(approvalIsActionable(approval)).toBe(true);
     expect(approvalIsActionable({ ...approval, status: 'pending' })).toBe(

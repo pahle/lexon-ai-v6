@@ -111,6 +111,16 @@ export function reduceTaskpane(
         minimumVersion: event.minimumVersion,
       };
     case 'approval-received':
+      // SSE reconnect replay redelivers the original operation frame after
+      // its decision is already consumed. A terminal insertion confirmation
+      // must never regress for the same operation; a genuinely new proposal
+      // always carries a fresh operation id and still surfaces.
+      if (
+        (model.state === 'applied-confirmation' ||
+          model.state === 'applied-fallback') &&
+        model.approval?.operationId === event.approval.operationId
+      )
+        return model;
       return { ...model, state: 'approval-card', approval: event.approval };
     case 'quick-actions-loaded':
       return { ...model, quickActions: event.quickActions };
