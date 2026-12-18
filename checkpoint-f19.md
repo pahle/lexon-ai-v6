@@ -782,3 +782,21 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     intent comments: evaluation-composition profiles+word_insertion tool,
     run-registry lengths 5/15, route-family 'word-addin': service,
     auth-rate-config three machine-endpoint rules. 59/59 unit green.
+
+58. **VERSION-GATE PLATFORM-BEARER CORRECTION** (43d91d82): unit-integration
+    chat-sse failures (426 vs 200) root-caused to the second over-gating
+    instance — platform bearer sessions (POST /api/identity/bearer-sessions)
+    legitimately use shared inventory routes with no add-in versioning.
+    Shared routes now validate the header when presented, never require it;
+    machine endpoints keep hard enforcement (session establishment is
+    machine-route gated, so no unversioned add-in contract can exist).
+    LESSON: bearer != add-in — bearer is a framework credential channel
+    shared by platform programmatic access.
+
+59. STOP (c) CLOSEOUT STATE: all known root causes fixed at 43d91d82 —
+    watermarks contiguous+index-embedded, revert lattice extended,
+    word_chat production-registered, pins updated, gate discrimination
+    correct. Awaiting exact-head CI matrix (unit-integration + e2e 1-3).
+    Adjudication draft at /tmp/stop-c-adjudication.md (ephemeral — regenerate
+    from evidence doc if lost). On green: post STOP (c) adjudication request
+    on PR #363 for exact head SHA with Lexon+Supply-chain run URLs.
