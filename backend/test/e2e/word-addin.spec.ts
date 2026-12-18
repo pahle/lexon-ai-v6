@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { authenticateApi } from './identity-support.js';
-import { descriptor } from './runtime-support.js';
+import { containerId, descriptor, docker } from './runtime-support.js';
 import { startWordAddinBrowserServers } from './word-addin-browser-support.js';
 
 async function minimalDocx(text: string): Promise<Buffer> {
@@ -209,22 +209,42 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
   );
   expect(decision.status).toBe(200);
   let pack: Response | null = null;
-  await expect
-    .poll(
-      async () => {
-        pack = await fetch(`${stack.apiUrl}/api/word-addin/insertion-package`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            runId: run.runId,
-            operationId: operation.operationId,
-          }),
-        });
-        return pack.status;
-      },
-      { timeout: 45_000, intervals: [250, 500, 1_000, 2_000] },
-    )
-    .toBe(200);
+  try {
+    await expect
+      .poll(
+        async () => {
+          pack = await fetch(
+            `${stack.apiUrl}/api/word-addin/insertion-package`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                runId: run.runId,
+                operationId: operation.operationId,
+              }),
+            },
+          );
+          return pack.status;
+        },
+        { timeout: 45_000, intervals: [250, 500, 1_000, 2_000] },
+      )
+      .toBe(200);
+  } catch (error) {
+    const postgres = await containerId('postgres');
+    const audit = await docker([
+      'exec',
+      postgres,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-Atc',
+      "SELECT type||':'||COALESCE(metadata->>'reason','') FROM ops.audit_events WHERE type LIKE 'word_addin.insertion_package%' ORDER BY occurred_at DESC LIMIT 8",
+    ]);
+    console.log('f19 insertion package audit', audit);
+    throw error;
+  }
   const fragment = (await pack!.json()) as {
     ooxml: string;
     bytes: number;
@@ -420,18 +440,32 @@ test('F19 browser handoff signs the production task pane in through live service
     const dialog = await page.context().newPage();
     await dialog.addInitScript(OFFICE_DIALOG_MOCK);
     await dialog.goto(dialogUrl);
-    await expect
-      .poll(
-        async () =>
-          dialog
-            .evaluate(
-              () =>
-                (window as BrowserMockWindow).__sentHandoff?.message ?? null,
-            )
-            .catch(() => null),
-        { timeout: 30_000 },
-      )
-      .toBeTruthy();
+    try {
+      await expect
+        .poll(
+          async () =>
+            dialog
+              .evaluate(
+                () =>
+                  (window as BrowserMockWindow).__sentHandoff?.message ?? null,
+              )
+              .catch(() => null),
+          { timeout: 30_000 },
+        )
+        .toBeTruthy();
+    } catch (error) {
+      console.log(
+        'f19 dialog diagnostic',
+        await dialog.evaluate(() => ({
+          office: typeof (window as unknown as { Office?: unknown }).Office,
+          sent:
+            (window as BrowserMockWindow).__sentHandoff?.message !== undefined,
+          body: document.body.innerText,
+          href: window.location.href,
+        })),
+      );
+      throw error;
+    }
     const handoff = await dialog.evaluate(
       () => (window as BrowserMockWindow).__sentHandoff!,
     );
