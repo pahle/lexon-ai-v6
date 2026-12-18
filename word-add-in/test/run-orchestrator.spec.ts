@@ -73,6 +73,20 @@ function harness() {
 }
 
 describe('word run approval/insertion orchestration', () => {
+  it('maps replayed snapshot operations using the subscribed run id', () => {
+    expect(
+      approvalFromRunEvent(
+        {
+          version: 1,
+          type: 'snapshot-operation',
+          index: 0,
+          operation: approvalEvent.operation,
+        },
+        runId,
+      ),
+    ).toMatchObject({ runId, operationId, snapshotHash });
+  });
+
   it('maps approval-required wire metadata into card chrome without trusting client text', () => {
     expect(approvalFromRunEvent(approvalEvent)).toMatchObject({
       runId,

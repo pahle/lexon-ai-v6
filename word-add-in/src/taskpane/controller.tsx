@@ -227,7 +227,7 @@ export function TaskpaneController() {
       onFrame(frame) {
         try {
           const event = JSON.parse(frame.data) as Record<string, unknown>;
-          const approval = approvalFromRunEvent(event);
+          const approval = approvalFromRunEvent(event, runId);
           if (approval) dispatch({ type: 'approval-received', approval });
           if (event.type === 'error' && event.errorCode === 'AI_ACCESS_REVOKED')
             dispatch({ type: 'session-revoked' });

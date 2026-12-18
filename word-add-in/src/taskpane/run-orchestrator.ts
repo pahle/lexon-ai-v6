@@ -36,10 +36,18 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-export function approvalFromRunEvent(event: unknown): ApprovalView | null {
+export function approvalFromRunEvent(
+  event: unknown,
+  fallbackRunId = '',
+): ApprovalView | null {
   const root = record(event);
-  if (!root || root['type'] !== 'approval-required') return null;
+  if (!root) return null;
   const operation = record(root['operation']);
+  const live = root['type'] === 'approval-required';
+  const replayed =
+    root['type'] === 'snapshot-operation' &&
+    operation?.['status'] === 'awaiting_approval';
+  if (!live && !replayed) return null;
   if (!operation || operation['toolName'] !== 'word_insertion') return null;
   const input = record(operation['input']);
   const intent = record(input?.['insertionIntent']);
@@ -51,8 +59,8 @@ export function approvalFromRunEvent(event: unknown): ApprovalView | null {
   const expiresAt = text(operation['expiresAt']);
   if (!snapshotHash || !expiresAt) return null;
   return {
-    runId: text(root['runId']),
-    operationId: text(root['operationId']),
+    runId: text(root['runId']) || fallbackRunId,
+    operationId: text(root['operationId']) || text(operation['operationId']),
     snapshotHash,
     targetScope: text(intent?.['summary']) || 'One tracked paragraph',
     proposedEdit: substitutions

@@ -184,7 +184,11 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
   const approval = await readSse(
     `${stack.apiUrl}/api/runs/${run.runId}/events`,
     session.bearerToken,
-    (event) => event.type === 'approval-required',
+    (event) =>
+      event.type === 'approval-required' ||
+      (event.type === 'snapshot-operation' &&
+        (event.operation as { status?: string } | undefined)?.status ===
+          'awaiting_approval'),
   );
   const operation = approval.operation as {
     operationId: string;
