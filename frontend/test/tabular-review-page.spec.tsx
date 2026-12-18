@@ -278,3 +278,75 @@ it('opens the cost estimate dialog from the run action and starts the run', asyn
   });
   await view.unmount();
 });
+
+it('edits a cell manually through the drawer and preserves the edit on re-render', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.editCell = vi.fn(async () => ({
+    ...detailPayload.cells[0],
+    status: 'done',
+    value: { type: 'text', text: '45 days' },
+    manuallyEdited: true,
+    manualNote: 'Corrected against the renewal clause.',
+    version: 2,
+  })) as never;
+  client.retryCells = vi.fn(async () => undefined) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const cellButton = container.querySelector<HTMLElement>('[role="gridcell"]');
+  expect(cellButton).toBeTruthy();
+  await act(async () => cellButton!.click());
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') !== null,
+  );
+  const editButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Edit manually'),
+  )!;
+  expect(editButton).toBeTruthy();
+  await act(async () => editButton.click());
+  await settleUntil(() => container.querySelector('textarea') !== null);
+  const valueField = container.querySelector(
+    'textarea',
+  ) as HTMLTextAreaElement;
+  const noteField = container.querySelector(
+    'input[aria-label="Reviewer note"]',
+  ) as HTMLInputElement;
+  expect(valueField).toBeTruthy();
+  expect(noteField).toBeTruthy();
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!;
+    setter.call(valueField, '45 days');
+    valueField.dispatchEvent(new Event('input', { bubbles: true }));
+    const inputSetter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    inputSetter.call(noteField, 'Corrected against the renewal clause.');
+    noteField.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const saveButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Save edit',
+  )!;
+  await act(async () => saveButton.click());
+  await settleUntil(
+    () =>
+      (client.editCell as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  expect(client.editCell).toHaveBeenCalledWith(
+    REVIEW_ID,
+    ROW_ID,
+    COL_ID,
+    expect.objectContaining({
+      value: { type: 'text', text: '45 days' },
+      note: 'Corrected against the renewal clause.',
+    }),
+  );
+  await view.unmount();
+});

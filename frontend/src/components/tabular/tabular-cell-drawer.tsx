@@ -8,6 +8,7 @@ import {
   RotateCwIcon,
   XIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { TabularCell, TabularColumn, TabularRow } from '@lexon/contracts';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -49,12 +50,26 @@ export function TabularCellDrawer({
   row,
   column,
   onClose,
+  onSaveEdit,
+  onRetry,
 }: {
   cell: TabularCell;
   row: TabularRow;
   column: TabularColumn;
   onClose: () => void;
+  onSaveEdit?: (value: string, manualNote: string) => Promise<void>;
+  onRetry?: () => Promise<void>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draftValue, setDraftValue] = useState('');
+  const [draftNote, setDraftNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    setEditing(false);
+    setSaving(false);
+    setRetrying(false);
+  }, [cell.rowId, cell.columnId]);
   const verified = cell.citations.filter(
     (citation) => citation.verificationState === 'verified',
   ).length;
@@ -97,12 +112,62 @@ export function TabularCellDrawer({
             </Badge>
           ) : null}
         </div>
-        <div className="border-border bg-muted/40 rounded-md border px-3 py-2.5">
-          <span className="text-muted-foreground text-xs">Cell value</span>
-          <p className="mt-0.5 text-sm font-medium break-words">
-            {formatValue(cell)}
-          </p>
-        </div>
+        {editing ? (
+          <form
+            className="border-border bg-muted/40 flex flex-col gap-2 rounded-md border px-3 py-2.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!onSaveEdit) return;
+              setSaving(true);
+              void onSaveEdit(draftValue, draftNote).finally(() =>
+                setSaving(false),
+              );
+            }}
+          >
+            <label className="text-muted-foreground text-xs" htmlFor="cell-edit-value">
+              Cell value
+            </label>
+            <textarea
+              id="cell-edit-value"
+              rows={2}
+              value={draftValue}
+              onChange={(event) => setDraftValue(event.target.value)}
+              className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
+            />
+            <label className="text-muted-foreground text-xs" htmlFor="cell-edit-note">
+              Reviewer note
+            </label>
+            <input
+              id="cell-edit-note"
+              aria-label="Reviewer note"
+              value={draftNote}
+              onChange={(event) => setDraftNote(event.target.value)}
+              placeholder="Why is this correction accurate?"
+              className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? 'Saving…' : 'Save edit'}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="border-border bg-muted/40 rounded-md border px-3 py-2.5">
+            <span className="text-muted-foreground text-xs">Cell value</span>
+            <p className="mt-0.5 text-sm font-medium break-words">
+              {formatValue(cell)}
+            </p>
+          </div>
+        )}
         {cell.manualNote ? (
           <div className="border-border rounded-md border px-3 py-2.5 text-sm">
             <b>Reviewer note.</b> {cell.manualNote}
@@ -173,13 +238,31 @@ export function TabularCellDrawer({
             <FileTextIcon aria-hidden="true" />
             Open at citation
           </Button>
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDraftValue(cell.value ? formatValue(cell) : '');
+              setDraftNote(cell.manualNote ?? '');
+              setEditing(true);
+            }}
+            disabled={editing}
+          >
             <PenLineIcon aria-hidden="true" />
             Edit manually
           </Button>
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={retrying || !onRetry}
+            onClick={() => {
+              if (!onRetry) return;
+              setRetrying(true);
+              void onRetry().finally(() => setRetrying(false));
+            }}
+          >
             <RotateCwIcon aria-hidden="true" />
-            Retry cell
+            {retrying ? 'Retrying…' : 'Retry cell'}
           </Button>
         </div>
       </div>

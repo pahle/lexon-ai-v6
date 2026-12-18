@@ -120,6 +120,7 @@ export function TabularReviewPage({
   const [rerunOpen, setRerunOpen] = useState(false);
   const [rerunState, setRerunState] = useState<'ready' | 'starting'>('ready');
   const [actionError, setActionError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const detailQuery = useQuery({
     queryKey: ['tabular-review', reviewId],
     queryFn: ({ signal }) => client.detail(reviewId, signal),
@@ -364,6 +365,57 @@ export function TabularReviewPage({
             row={selectedRow}
             column={selectedColumn}
             onClose={() => setSelected(null)}
+            onSaveEdit={async (value, manualNote) => {
+              try {
+                const updated = await client.editCell(
+                  reviewId,
+                  selectedCell.rowId,
+                  selectedCell.columnId,
+                  {
+                    value: { type: 'text', text: value },
+                    expectedVersion: selectedCell.version,
+                    note: manualNote,
+                  },
+                );
+                queryClient.setQueryData<TabularReviewDetail>(
+                  ['tabular-review', reviewId],
+                  (current) =>
+                    current
+                      ? {
+                          ...current,
+                          cells: current.cells.map((entry) =>
+                            entry.rowId === updated.rowId &&
+                            entry.columnId === updated.columnId
+                              ? updated
+                              : entry,
+                          ),
+                        }
+                      : current,
+                );
+              } catch (error) {
+                setActionError(
+                  error instanceof Error
+                    ? error.message
+                    : 'The manual edit could not be saved.',
+                );
+                throw error;
+              }
+            }}
+            onRetry={async () => {
+              try {
+                await client.retryCells(reviewId, {
+                  rowIds: [selectedCell.rowId],
+                  columnIds: [selectedCell.columnId],
+                });
+              } catch (error) {
+                setActionError(
+                  error instanceof Error
+                    ? error.message
+                    : 'The cell could not be retried.',
+                );
+                throw error;
+              }
+            }}
           />
         ) : null}
       </div>
