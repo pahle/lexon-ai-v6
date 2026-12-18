@@ -67,6 +67,54 @@ describe('generateText tabular model caller', () => {
     });
   });
 
+  test('captures generation id and provider from the raw doGenerate response when provider metadata omits them', async () => {
+    const output = { cell_000: { value: 'answer', citations: [] } };
+    const realWorldMetadata = {
+      openrouter: {
+        usage: {
+          promptTokens: 101,
+          completionTokens: 23,
+          promptTokensDetails: { cachedTokens: 17 },
+          cost: 0.000123,
+        },
+      },
+    };
+    const model = new MockLanguageModelV4({
+      provider: 'f13-test',
+      modelId: 'openai/gpt-6-luna',
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: JSON.stringify(output) }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        warnings: [],
+        usage: usage(),
+        providerMetadata: realWorldMetadata,
+        response: {
+          id: 'gen-real-response-id',
+          modelId: 'openai/gpt-6-luna',
+          headers: {},
+          body: { provider: 'azure' },
+        },
+      }),
+    });
+    const caller = new GenerateTextTabularModelCaller(() => model);
+    const result = await caller.call({
+      model: 'openai/gpt-6-luna',
+      instructions: 'instructions',
+      messages: [{ role: 'user', content: 'question' }],
+      schema: z.strictObject({
+        cell_000: z.strictObject({
+          value: z.string(),
+          citations: z.array(z.never()),
+        }),
+      }),
+      maxOutputTokens: 512,
+      signal: AbortSignal.timeout(5_000),
+    });
+    expect(result.generationId).toBe('gen-real-response-id');
+    expect(result.provider).toBe('azure');
+    expect(result.costUsd).toBe('0.000123');
+  });
+
   test('returns parseable malformed object text with usage so valid cells can be isolated', async () => {
     const malformed = { cell_000: { value: 'answer', citations: [] } };
     const model = new MockLanguageModelV4({

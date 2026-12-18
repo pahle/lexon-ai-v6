@@ -74,6 +74,8 @@ export class GenerateTextTabularModelCaller {
     input: StructuredObjectModelCall,
   ): Promise<StructuredObjectModelResult> {
     let capturedProviderMetadata: unknown;
+    let capturedGenerationId: string | undefined;
+    let capturedProvider: string | undefined;
     const base = this.resolveModel(input.model);
     const model =
       typeof base === 'object'
@@ -88,9 +90,26 @@ export class GenerateTextTabularModelCaller {
                   receiver,
                 ) as unknown as (
                   callOptions: unknown,
-                ) => Promise<{ providerMetadata?: unknown }>;
+                ) => Promise<{
+                  providerMetadata?: unknown;
+                  response?: {
+                    id?: unknown;
+                    body?: unknown;
+                  };
+                }>;
                 const result = await generate.call(target, options);
                 capturedProviderMetadata = result.providerMetadata;
+                if (typeof result.response?.id === 'string')
+                  capturedGenerationId = result.response.id;
+                const body = result.response?.body;
+                if (
+                  typeof body === 'object' &&
+                  body !== null &&
+                  typeof (body as { provider?: unknown }).provider ===
+                    'string' &&
+                  ((body as { provider?: string }).provider ?? '').length > 0
+                )
+                  capturedProvider = (body as { provider?: string }).provider;
                 return result;
               };
             },
@@ -118,34 +137,30 @@ export class GenerateTextTabularModelCaller {
       const providerUsage = readProviderUsage(
         result.providerMetadata ?? capturedProviderMetadata,
       );
+      const generationId = providerUsage.generationId ?? capturedGenerationId;
+      const provider = providerUsage.provider ?? capturedProvider;
       return {
         output: result.output,
         usage: usage(result.usage),
         ...(providerUsage.usage?.costUsd !== undefined
           ? { costUsd: providerUsage.usage.costUsd }
           : {}),
-        ...(providerUsage.generationId !== undefined
-          ? { generationId: providerUsage.generationId }
-          : {}),
-        ...(providerUsage.provider !== undefined
-          ? { provider: providerUsage.provider }
-          : {}),
+        ...(generationId !== undefined ? { generationId } : {}),
+        ...(provider !== undefined ? { provider } : {}),
       };
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error)) throw error;
       const providerUsage = readProviderUsage(capturedProviderMetadata);
+      const generationId = providerUsage.generationId ?? capturedGenerationId;
+      const provider = providerUsage.provider ?? capturedProvider;
       return {
         output: parseObjectText(error.text),
         usage: usage(error.usage),
         ...(providerUsage.usage?.costUsd !== undefined
           ? { costUsd: providerUsage.usage.costUsd }
           : {}),
-        ...(providerUsage.generationId !== undefined
-          ? { generationId: providerUsage.generationId }
-          : {}),
-        ...(providerUsage.provider !== undefined
-          ? { provider: providerUsage.provider }
-          : {}),
+        ...(generationId !== undefined ? { generationId } : {}),
+        ...(provider !== undefined ? { provider } : {}),
       };
     }
   }
