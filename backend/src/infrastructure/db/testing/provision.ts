@@ -1444,9 +1444,43 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
+export async function revertTabularReviewChatRead0183ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP POLICY chats_access_select ON app.chats;
+      CREATE POLICY chats_access_select ON app.chats FOR SELECT TO lexon_app
+      USING (
+        org_id = NULLIF(current_setting('app.org_id',true),'')::uuid
+        AND deleted_at IS NULL
+        AND ops.lexon_org_member(org_id, NULLIF(current_setting('app.user_id',true),'')::uuid)
+        AND ( (project_id IS NULL AND (
+                 owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+                 OR EXISTS (SELECT 1 FROM app.chat_shares s
+                      WHERE s.org_id=chats.org_id AND s.chat_id=chats.id
+                        AND s.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid)))
+           OR (project_id IS NOT NULL
+                AND ops.lexon_project_access(org_id, project_id,
+                     NULLIF(current_setting('app.user_id',true),'')::uuid) <> 'none')));
+    `);
+    await removeMigrationRow(client, '0183_tabular_review_chat_read');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 export async function revertTabularLifecycle0182ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
+  await revertTabularReviewChatRead0183ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
     await client.connect();
@@ -1887,7 +1921,7 @@ export async function revertSubagentRunHierarchy0140ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0140-0182 have already been rewound by the 0124 entry point; this helper
+  // 0140-0183 have already been rewound by the 0124 entry point; this helper
   // rewinds only its own 0132 layer inside the established newest-first chain.
   const client = new Client({ connectionString: migratorUrl });
   try {
