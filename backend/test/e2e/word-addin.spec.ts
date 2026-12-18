@@ -238,7 +238,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
       '-U',
       'postgres',
       '-d',
-      'postgres',
+      operatorEnvironment.DATABASE_NAME ?? 'lexon',
       '-Atc',
       "SELECT type||':'||COALESCE(metadata->>'reason','') FROM ops.audit_events WHERE type LIKE 'word_addin.insertion_package%' ORDER BY occurred_at DESC LIMIT 8",
     ]);
@@ -439,6 +439,19 @@ test('F19 browser handoff signs the production task pane in through live service
     );
     const dialog = await page.context().newPage();
     await dialog.addInitScript(OFFICE_DIALOG_MOCK);
+    // Real Office.js is host-provided inside Word. Outside an Office host it
+    // rewrites browser history APIs before Next hydration, so the deterministic
+    // browser harness substitutes a no-op network stub while retaining the
+    // production dialog page, handoff route, ticket issuance, and envelope code.
+    await dialog.route(
+      'https://appsforoffice.microsoft.com/lib/1/hosted/office.js',
+      async (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: '/* deterministic Office host stub */',
+        }),
+    );
     await dialog.goto(dialogUrl);
     try {
       await expect
