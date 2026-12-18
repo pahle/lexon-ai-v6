@@ -196,6 +196,74 @@ describe('word run approval/insertion orchestration', () => {
     });
   });
 
+  it('reports mixed_state with the fallback method when tracking-mode restoration fails after insertion', async () => {
+    const { orchestrator, insert, requests } = harness();
+    insert.mockRejectedValueOnce(
+      Object.assign(new Error('restore failed'), {
+        code: 'office_restore_failed',
+        insertionMethod: 'office_js_fallback',
+      }),
+    );
+    await expect(
+      orchestrator.approve(approvalFromRunEvent(approvalEvent)!, {
+        paragraph: 'tracked',
+      }),
+    ).rejects.toThrow('restore failed');
+    const outcomes = requests.filter(
+      ([, path]) => path === '/api/word-addin/insertion-outcome',
+    );
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]?.[2]).toEqual({
+      runId,
+      operationId,
+      outcome: 'mixed_state',
+      method: 'office_js_fallback',
+      failureCode: 'office_restore_failed',
+    });
+  });
+
+  it('reports mixed_state when an insertion failure leaves the target state unknown', async () => {
+    const { orchestrator, insert, requests } = harness();
+    insert.mockRejectedValueOnce(
+      Object.assign(new Error('unknown state'), {
+        code: 'office_insert_state_unknown',
+      }),
+    );
+    await expect(
+      orchestrator.approve(approvalFromRunEvent(approvalEvent)!, {
+        paragraph: 'tracked',
+      }),
+    ).rejects.toThrow('unknown state');
+    const outcomes = requests.filter(
+      ([, path]) => path === '/api/word-addin/insertion-outcome',
+    );
+    expect(outcomes[0]?.[2]).toMatchObject({
+      outcome: 'mixed_state',
+      method: 'none',
+      failureCode: 'office_insert_state_unknown',
+    });
+  });
+
+  it('reports failed for ordinary insertion failures that never mutated the target', async () => {
+    const { orchestrator, insert, requests } = harness();
+    insert.mockRejectedValueOnce(
+      Object.assign(new Error('stale'), { code: 'office_target_stale' }),
+    );
+    await expect(
+      orchestrator.approve(approvalFromRunEvent(approvalEvent)!, {
+        paragraph: 'tracked',
+      }),
+    ).rejects.toThrow('stale');
+    const outcomes = requests.filter(
+      ([, path]) => path === '/api/word-addin/insertion-outcome',
+    );
+    expect(outcomes[0]?.[2]).toMatchObject({
+      outcome: 'failed',
+      method: 'none',
+      failureCode: 'office_target_stale',
+    });
+  });
+
   it('rejects through the decision endpoint without fragment retrieval and releases the target', async () => {
     const { orchestrator, client, release, requests } = harness();
     await orchestrator.reject(approvalFromRunEvent(approvalEvent)!, {

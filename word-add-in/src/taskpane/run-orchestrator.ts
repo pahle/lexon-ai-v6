@@ -171,12 +171,24 @@ export function createWordRunOrchestrator(
         terminalError = error;
         const code =
           text((error as { code?: unknown })?.code) || 'office_insert_failed';
+        // Spec §4.7 step 8: restore/unknown-state failures are mixed states —
+        // the document may carry the insertion — never plain failures.
+        const mixed =
+          code === 'office_restore_failed' ||
+          code === 'office_insert_state_unknown';
+        const insertionMethod = text(
+          (error as { insertionMethod?: unknown })?.insertionMethod,
+        );
         await reportOutcome(
           dependencies.client,
           approval,
           {
-            outcome: 'failed',
-            method: 'none',
+            outcome: mixed ? 'mixed_state' : 'failed',
+            method:
+              insertionMethod === 'ooxml_attributed' ||
+              insertionMethod === 'office_js_fallback'
+                ? insertionMethod
+                : 'none',
             failureCode: code,
           },
           sleep,

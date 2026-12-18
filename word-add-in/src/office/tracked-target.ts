@@ -170,9 +170,12 @@ async function fallbackInsert(
       context.document.changeTrackingMode = prior;
       await context.sync();
     } catch {
-      throw new OfficeTargetError(
-        'office_restore_failed',
-        'Insertion may have completed while restoring change tracking failed.',
+      throw Object.assign(
+        new OfficeTargetError(
+          'office_restore_failed',
+          'Insertion may have completed while restoring change tracking failed.',
+        ),
+        { insertionMethod: 'office_js_fallback' as const },
       );
     }
     throw error;
