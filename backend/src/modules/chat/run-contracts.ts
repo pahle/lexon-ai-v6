@@ -11,7 +11,12 @@ export const DEFAULT_MAX_TOOL_PROPOSALS_PER_GENERATION = 8;
 export const MAX_TOOL_PROPOSALS_PER_GENERATION = 15;
 
 export const RUN_REGISTRATION_LIMITS = Object.freeze({
-  maxInputBytes: 16_384,
+  // F19: the word insertion tool's substitution schema (20 × 4,500 chars)
+  // cannot honor 16 KiB even for a single maximum multibyte substitution;
+  // the sanctioned envelope rises to the same 64 KiB byte budget the
+  // word_chat payload caps already enforce. The ceiling remains a
+  // contract-mistake guard for every other tool.
+  maxInputBytes: 65_536,
   // F11 S4: the web research tools declare 15 s/20 s timeouts and 16/24 KiB
   // result caps by spec (network-bound reads need more than the F5-era 5 s
   // database-read envelope). The ceilings are contract-mistake guards, not

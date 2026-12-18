@@ -173,6 +173,11 @@ export async function createAiHarness(
         prompt: string;
         effort?: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
         resourceIds?: readonly string[];
+        wordContext?: {
+          readonly selection: string;
+          readonly neighboringContext: string;
+          readonly documentFingerprint: string;
+        };
       },
     ) {
       // Production topology: every run is bound to a chat through

@@ -1621,6 +1621,142 @@ const skillMatterUnpinned = z.strictObject({
   }),
 });
 
+const wordAddinHandoffTicketIssued = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_issued.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  // Never carries ticket, state, hash, or bearer material — the row id is the
+  // only correlation fact (spec §4.2 no-plaintext constraint).
+  metadata: z.strictObject({ ticketId: UuidSchema }),
+});
+const wordAddinHandoffTicketIssueDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_issue_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum(['channel', 'validation', 'rate_limited']),
+  }),
+});
+const wordAddinHandoffTicketExchanged = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_exchanged.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  // Correlation identifiers only — never ticket, state, hash, bearer, or
+  // refresh material (spec §4.2 no-plaintext constraint).
+  metadata: z.strictObject({ ticketId: UuidSchema, familyId: UuidSchema }),
+});
+const wordAddinHandoffTicketExchangeDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.handoff_ticket_exchange_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'expired',
+      'replay',
+      'binding',
+      'validation',
+      'session',
+      'membership',
+      'rate_limited',
+      'unavailable',
+    ]),
+  }),
+});
+const wordAddinRefreshRotated = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.refresh_rotated.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  metadata: z.strictObject({ familyId: UuidSchema }),
+});
+const wordAddinRefreshDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.refresh_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'expired',
+      'replay',
+      'revoked',
+      'session',
+      'membership',
+      'validation',
+      'rate_limited',
+      'unavailable',
+    ]),
+  }),
+});
+const wordAddinInsertionPackageRetrieved = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_package_retrieved.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  sessionId: UuidSchema,
+  orgId: UuidSchema,
+  // Content-free by construction: identifiers and the fragment byte size
+  // only — never document text, substitution content, or fragment bytes.
+  metadata: z.strictObject({
+    operationId: UuidSchema,
+    runId: UuidSchema,
+    fragmentBytes: z.number().int().min(1),
+  }),
+});
+const wordAddinInsertionPackageDenied = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_package_denied.v1'),
+  outcome: z.literal('failure'),
+  orgId: UuidSchema.optional(),
+  metadata: z.strictObject({
+    reason: z.enum([
+      'unapproved',
+      'stale',
+      'foreign',
+      'absent',
+      'fragment_invalid',
+      'unavailable',
+    ]),
+  }),
+});
+const wordAddinInsertionOutcomeReported = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.insertion_outcome_reported.v1'),
+  outcome: z.enum(['success', 'failure']),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  sessionId: UuidSchema,
+  orgId: UuidSchema,
+  // Content-free outcome facts only: ids, method/outcome/failure code, and a
+  // hash of the stored report for idempotence correlation.
+  metadata: z.strictObject({
+    operationId: UuidSchema,
+    runId: UuidSchema,
+    outcome: z.enum(['applied', 'failed', 'mixed_state']),
+    method: z.enum(['ooxml_attributed', 'office_js_fallback', 'none']),
+    outcomeHash: z.string().regex(/^[0-9a-f]{64}$/),
+    failureCode: z.string().max(128).optional(),
+  }),
+});
+const wordAddinSessionRevoked = z.strictObject({
+  ...base,
+  type: z.literal('word_addin.session_revoked.v1'),
+  outcome: z.literal('success'),
+  actorUserId: UuidSchema,
+  subjectUserId: UuidSchema,
+  orgId: UuidSchema,
+  metadata: z.strictObject({ familyId: UuidSchema }),
+});
 export const AuditEventSchema = z.union([
   failed,
   success,
@@ -1737,6 +1873,16 @@ export const AuditEventSchema = z.union([
   retentionWarningCreated,
   retentionSweepCompleted,
   lifecycleDeletionAudit,
+  wordAddinHandoffTicketIssued,
+  wordAddinHandoffTicketIssueDenied,
+  wordAddinHandoffTicketExchanged,
+  wordAddinHandoffTicketExchangeDenied,
+  wordAddinRefreshRotated,
+  wordAddinRefreshDenied,
+  wordAddinInsertionPackageRetrieved,
+  wordAddinInsertionPackageDenied,
+  wordAddinInsertionOutcomeReported,
+  wordAddinSessionRevoked,
   tabularReviewAction,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;

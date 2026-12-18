@@ -8,6 +8,7 @@ export default defineConfig({
       'backend/vitest.integration.config.ts',
       'shared/vitest.config.ts',
       'frontend/vitest.config.ts',
+      'word-add-in/vitest.config.ts',
       'evals/vitest.config.ts',
     ],
   },

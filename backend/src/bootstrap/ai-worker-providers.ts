@@ -41,6 +41,7 @@ import {
   RetentionSweepWorker,
 } from '../modules/lifecycle/index.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
+import { AddinPurgeSweep } from '../modules/word-addin/addin-purge-sweep.js';
 import {
   TabularExtractionWorker,
   TabularStructuredRowExtractor,
@@ -267,6 +268,12 @@ export function aiWorkerProviders(
           streams,
           logger,
         }),
+    },
+    {
+      provide: AddinPurgeSweep,
+      inject: [TenantDatabase, PinoLogger],
+      useFactory: (db: TenantDatabase, logger: PinoLogger) =>
+        new AddinPurgeSweep(db, logger),
     },
     {
       provide: StepExecutor,

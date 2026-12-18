@@ -6,6 +6,7 @@ import ts from 'typescript';
 const workspace = {
   '@lexon/backend': 'backend',
   '@lexon/frontend': 'frontend',
+  '@lexon/word-add-in': 'word-add-in',
   '@lexon/contracts': 'shared',
   '@lexon/evals': 'evals',
 };
@@ -226,6 +227,12 @@ export function classifyImport({
     (isNodeBuiltin(specifier) || (targetOwner && targetOwner !== 'shared'))
   )
     return deny('shared-browser');
+  if (owner === 'word-add-in') {
+    if (targetOwner && !['word-add-in', 'shared'].includes(targetOwner))
+      return deny('word-add-in-contracts');
+    if (source.startsWith('word-add-in/src/') && isNodeBuiltin(specifier))
+      return deny('word-add-in-contracts');
+  }
   if (owner === 'frontend') {
     if (targetOwner === 'backend') return deny('frontend-backend');
     if (isNodeBuiltin(specifier) || specifier === 'server-only')

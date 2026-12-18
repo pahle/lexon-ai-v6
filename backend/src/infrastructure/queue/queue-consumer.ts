@@ -277,6 +277,28 @@ export class QueueConsumer {
    * converge to one scheduler producing `ai.operation-expiry.v1` on the
    * `ai-interactive` queue every 60 s, with at most one pending iteration.
    */
+  /** F19 task 10: convergent 5-minute scheduler for the add-in purge. */
+  async scheduleAddinPurge(): Promise<void> {
+    if (!this.#expirySchedulerQueue) {
+      this.#expirySchedulerQueue = new Queue('ai-interactive', {
+        connection: {
+          url: this.options.url,
+          maxRetriesPerRequest: 1,
+          connectTimeout: 2000,
+          commandTimeout: 2000,
+          retryStrategy: (attempt: number) => Math.min(attempt * 100, 500),
+        },
+        prefix: this.options.prefix,
+      });
+      this.#expirySchedulerQueue.on('error', () => undefined);
+    }
+    await this.#expirySchedulerQueue.upsertJobScheduler(
+      'wordaddin-purge',
+      { every: 300_000 },
+      { name: 'wordaddin.purge.v1', data: {} },
+    );
+  }
+
   async scheduleOperationExpiry(): Promise<void> {
     if (!this.#expirySchedulerQueue) {
       this.#expirySchedulerQueue = new Queue('ai-interactive', {

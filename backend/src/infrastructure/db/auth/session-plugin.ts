@@ -93,6 +93,142 @@ export function sessionPlugin(security: SecurityPrimitives) {
           };
         },
       ),
+      lexonIssueAddinBearer: createAuthEndpoint(
+        '/lexon/session/issue-addin',
+        {
+          method: 'POST',
+          metadata: scope,
+          body: z.strictObject({
+            userId: z.uuid(),
+            sourceSessionId: z.uuid(),
+            expectedOrganizationId: z.uuid(),
+            createdAt: z.iso.datetime(),
+            expiresAt: z.iso.datetime(),
+            authenticatedAt: z.iso.datetime(),
+            mfaVerifiedAt: z.iso.datetime().nullable(),
+            reauthenticatedAt: z.iso.datetime().nullable(),
+          }),
+        },
+        async (ctx) => {
+          // F19 machine-path bearer issuance (spec §4.2/§4.4): unlike the
+          // cookie-driven lexonIssueBearer, the organization binding comes
+          // from the consumed ticket/refresh grant — not the source cookie
+          // session's current selection, which legitimately moves on during
+          // an organization switch while the prior family must survive until
+          // cleanup. Membership and organization state are verified here so
+          // the endpoint stays self-contained fail-closed.
+          const input = ctx.body;
+          await security.lock(input.userId, input.sourceSessionId);
+          const source = await ctx.context.adapter.findOne<SessionRow>({
+            model: 'session',
+            where: [
+              { field: 'id', value: input.sourceSessionId },
+              { field: 'userId', value: input.userId },
+            ],
+          });
+          if (
+            !source ||
+            source.channel !== 'cookie' ||
+            source.expiresAt <= new Date() ||
+            source.authenticatedAt?.toISOString() !== input.authenticatedAt ||
+            (source.mfaVerifiedAt?.toISOString() ?? null) !==
+              input.mfaVerifiedAt ||
+            (source.reauthenticatedAt?.toISOString() ?? null) !==
+              input.reauthenticatedAt
+          )
+            throw new APIError('CONFLICT', { message: 'Session changed' });
+          const organization = await ctx.context.adapter.findOne<{
+            id: string;
+            state: string;
+            require2fa: boolean;
+          }>({
+            model: 'organization',
+            where: [{ field: 'id', value: input.expectedOrganizationId }],
+          });
+          const member = await ctx.context.adapter.findOne<{ id: string }>({
+            model: 'member',
+            where: [
+              { field: 'organizationId', value: input.expectedOrganizationId },
+              { field: 'userId', value: input.userId },
+            ],
+          });
+          if (
+            !organization ||
+            organization.state !== 'active' ||
+            !member ||
+            (organization.require2fa && !source.mfaVerifiedAt)
+          )
+            throw new APIError('CONFLICT', { message: 'Membership changed' });
+          const session = await ctx.context.internalAdapter.createSession(
+            input.userId,
+            false,
+            {
+              createdAt: new Date(input.createdAt),
+              expiresAt: new Date(input.expiresAt),
+              activeOrganizationId: input.expectedOrganizationId,
+            },
+            true,
+          );
+          if (!session)
+            throw new APIError('INTERNAL_SERVER_ERROR', {
+              message: 'Session unavailable',
+            });
+          await security.write({
+            userId: input.userId,
+            sessionId: session.id,
+            expectedChannel: 'cookie',
+            channel: 'bearer',
+            hardExpiresAt: input.expiresAt,
+            authenticatedAt: input.authenticatedAt,
+            mfaVerifiedAt: input.mfaVerifiedAt,
+            reauthenticatedAt: input.reauthenticatedAt,
+            activeOrganizationId: input.expectedOrganizationId,
+            pendingOrganizationId: null,
+          });
+          return {
+            version: 1 as const,
+            token: session.token,
+            sessionId: session.id,
+            expiresAt: input.expiresAt,
+          };
+        },
+      ),
+      lexonSessionBinding: createAuthEndpoint(
+        '/lexon/session/binding',
+        {
+          method: 'POST',
+          metadata: scope,
+          body: z.strictObject({
+            userId: z.uuid(),
+            sessionId: z.uuid(),
+          }),
+        },
+        async (ctx) => {
+          // F19 machine-endpoint read path: the ticket exchange has no request
+          // identity headers, so binding verification reads the source session
+          // row directly by its ticket-bound identifiers. Server scope only.
+          const session = await ctx.context.adapter.findOne<SessionRow>({
+            model: 'session',
+            where: [
+              { field: 'id', value: ctx.body.sessionId },
+              { field: 'userId', value: ctx.body.userId },
+            ],
+          });
+          if (!session) return { session: null };
+          return {
+            session: {
+              id: session.id,
+              userId: session.userId,
+              channel: session.channel,
+              activeOrganizationId: session.activeOrganizationId,
+              expiresAt: session.expiresAt,
+              authenticatedAt: session.authenticatedAt,
+              mfaVerifiedAt: session.mfaVerifiedAt,
+              reauthenticatedAt: session.reauthenticatedAt,
+            },
+          };
+        },
+      ),
       lexonListOwnSessions: createAuthEndpoint(
         '/lexon/session/list',
         {

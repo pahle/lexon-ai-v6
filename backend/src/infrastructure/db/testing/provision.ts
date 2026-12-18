@@ -1559,10 +1559,128 @@ export async function revertTabularReviewCore0180ForUpgradeTest(
   }
 }
 
+/** F19 word-add-in migrations 0200-0206 sit after the F13 tabular chain in
+ * the merged journal. Rewinding any earlier migration must unwind this chain
+ * first, newest-first exactly — the validator rename layers (0206 over 0203
+ * over 0201 over 0200 over the pre-F19 chain) and the deletion-convergence
+ * layers reverse in order so replay re-applies every layer forward. */
+export async function revertWordAddinMigrations0200To0206ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const when = (tag: string) => {
+      const migration = journal.entries.find((entry) => entry.tag === tag);
+      if (!migration) throw new Error(`Migration ${tag} journal entry missing`);
+      return migration.when;
+    };
+    const remove = async (tag: string) => {
+      const removed = await client.query(
+        'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+        [when(tag)],
+      );
+      if ((removed.rowCount ?? 0) !== 1)
+        throw new Error(`Expected to remove the ${tag} migration journal row`);
+    };
+    await client.query('BEGIN');
+
+    // F19 migrations 0200-0206 sit after the editor chain. Unwind them
+    // newest-first exactly — the validator rename layers (0203 over 0201
+    // over 0200 over the pre-F19 chain) and the deletion-convergence layers
+    // must reverse in order so replay re-applies every layer forward.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0206(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0206_word_addin_insertion_outcome_audit');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.account_deletion_begin(uuid,timestamptz,text)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.account_deletion_begin_pre_0205(uuid,timestamptz,text) RENAME TO account_deletion_begin',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.account_deletion_begin(uuid,timestamptz,text) TO lexon_app',
+    );
+    await remove('0205_word_addin_account_deletion_convergence');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.organization_deletion_cleanup(uuid)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.organization_deletion_cleanup_pre_0204(uuid) RENAME TO organization_deletion_cleanup',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.organization_deletion_cleanup(uuid) TO lexon_app',
+    );
+    await remove('0204_word_addin_org_deletion_convergence');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0203(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0203_word_addin_insertion_audit');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_purge_expired_handoff_tickets()',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_purge_expired_refresh_grants()',
+    );
+    await remove('0202_word_addin_security_purge');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_rotate_refresh_grant(bytea,bytea)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_revoke_refresh_family(uuid,uuid,bytea)',
+    );
+    await client.query('DROP TABLE IF EXISTS app.word_addin_refresh_grants');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0201(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0201_word_addin_refresh_grants');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_consume_handoff_ticket(bytea)',
+    );
+    await client.query('DROP TABLE IF EXISTS app.word_addin_handoff_tickets');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0200(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0200_word_addin_handoff_tickets');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
 /** F14 editor migrations sit after the historical document chain. The
  * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
  * rewinding 0058 must first unwind these later migrations exactly; replay
  * then applies both the historical chain and the editor migrations forward. */
+
 export async function revertEditorMigrations0160To0173ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -1776,9 +1894,11 @@ export async function revertEditorMigrations0160To0173ForUpgradeTest(
 export async function revertDocumentReconcileConverting0146ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // The merged linear successors are F13's 0180 tabular block and then F14's
-  // 0160 editor block. Unwind both newest-first before direct 0145/0146
-  // probes reach their own rows; nested callers converge here exactly once.
+  // The merged linear successors are F19's 0200 word-add-in block, then
+  // F13's 0180 tabular block, then F14's 0160 editor block. Unwind all three
+  // newest-first before direct 0145/0146 probes reach their own rows; nested
+  // callers converge here exactly once.
+  await revertWordAddinMigrations0200To0206ForUpgradeTest(migratorUrl);
   await revertTabularReviewCore0180ForUpgradeTest(migratorUrl);
   await revertEditorMigrations0160To0173ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });

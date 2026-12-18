@@ -41,6 +41,20 @@ export const EditorRevisionAnchorSchema = z.strictObject({
 });
 export type EditorRevisionAnchor = z.infer<typeof EditorRevisionAnchorSchema>;
 
+/**
+ * F19 task 8: server-generated attributed OOXML fragment (spec §4.7/§4.8).
+ * The fragment is flat OPC carrying exactly one revision-bearing paragraph
+ * with native w:ins/w:del attribution, namespace-well-formed and inside the
+ * byte budget — validated in the worker before it can reach Word.
+ */
+export const EditorFragmentResultSchema = z.strictObject({
+  ooxml: z.string().min(1),
+  bytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  revisionCount: z.number().int().min(1),
+});
+export type EditorFragmentResult = z.infer<typeof EditorFragmentResultSchema>;
+
 export const EditorOpenInputSchema = z.strictObject({
   documentId: uuid,
   versionId: uuid,
@@ -124,6 +138,11 @@ export interface EditorPort {
     bytes: EditorBytes;
     format: EditorExportFormat;
   }): Promise<EditorBytes>;
+  buildFragment(input: {
+    bytes: EditorBytes;
+    revisionAnchor: EditorRevisionAnchor;
+    maximumBytes?: number;
+  }): Promise<EditorFragmentResult>;
 }
 
 export const EditorLockStateSchema = z.strictObject({

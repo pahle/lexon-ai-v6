@@ -141,7 +141,22 @@ export class SafeErrorFilter implements ExceptionFilter {
       code: 'INTERNAL_ERROR',
       message: 'Internal server error',
     };
-    if (error instanceof OrgQuotaExceededError) {
+    if (
+      error instanceof Error &&
+      (error.name === 'AddinInsertionError' ||
+        error.name === 'AddinInsertionOutcomeError')
+    ) {
+      // F19 §4.8: every insertion-package failure is the identical uniform
+      // rejection — the endpoint is no oracle into proposal state.
+      status = 404;
+      detail = {
+        code:
+          error.name === 'AddinInsertionOutcomeError'
+            ? 'addin_insertion_outcome_unavailable'
+            : 'addin_insertion_unavailable',
+        message: 'Insertion unavailable',
+      };
+    } else if (error instanceof OrgQuotaExceededError) {
       status = 429;
       detail = {
         code: 'org_quota_exceeded',

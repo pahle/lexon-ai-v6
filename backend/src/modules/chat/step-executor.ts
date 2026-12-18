@@ -1231,6 +1231,7 @@ export class StepExecutor {
               prompt: run.inputText,
               documentVersionIds: documentVersionInputs(run.resolvedConfig),
               workflowId: workflowInput(run.resolvedConfig),
+              wordContext: wordContextInput(run.resolvedConfig),
               skillKeys: skillKeysInput(run.resolvedConfig),
               // The snapshot profile's instructions are already composed for
               // this run's effective capabilities (owner envelope ruling) —
@@ -3163,6 +3164,16 @@ function skillKeysInput(resolvedConfig: unknown): readonly string[] {
         typeof key === 'string' && SKILL_KEY_PATTERN.test(key),
     ),
   );
+}
+
+function wordContextInput(resolvedConfig: unknown): unknown {
+  if (
+    resolvedConfig === null ||
+    typeof resolvedConfig !== 'object' ||
+    Array.isArray(resolvedConfig)
+  )
+    return undefined;
+  return (resolvedConfig as Record<string, unknown>).wordContext;
 }
 
 function workflowInput(resolvedConfig: unknown): string | undefined {

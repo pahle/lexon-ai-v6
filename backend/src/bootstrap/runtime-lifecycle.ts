@@ -1,4 +1,5 @@
 import type { OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { AddinPurgeSweep } from '../modules/word-addin/addin-purge-sweep.js';
 import type { RuntimeConfig } from '../config/runtime-config.js';
 import {
   AiCapacityRepository,
@@ -73,6 +74,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     private readonly chatCleanupWorker?: ChatCleanupWorker,
     private readonly chatTitleService?: ChatTitleService,
     private readonly expirySweep?: OperationExpirySweep,
+    private readonly addinPurgeSweep?: AddinPurgeSweep,
     private readonly documentReconcile?: DocumentReconcileService,
     private readonly documentProcessor?: DocumentProcessor,
     private readonly documentCleanup?: DocumentCleanupWorker,
@@ -248,11 +250,17 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
             strategy: 'expiry-sweep',
             handle: () => this.expirySweep!.sweep(),
           });
+        if (this.addinPurgeSweep)
+          registry.register('wordaddin.purge.v1', {
+            strategy: 'expiry-sweep',
+            handle: () => this.addinPurgeSweep!.sweep(),
+          });
         if (this.config.runtime !== 'document-worker')
           await this.consumer.start(registry);
         // §7: every replica upserts the same scheduler id; BullMQ converges
         // to one 60-second `ai.operation-expiry.v1` iteration producer.
         if (this.expirySweep) await this.consumer.scheduleOperationExpiry();
+        if (this.addinPurgeSweep) await this.consumer.scheduleAddinPurge();
       }
       if (this.documentReconcile) {
         // The sweep runs locally inside the document worker — deliberately

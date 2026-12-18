@@ -302,8 +302,8 @@ describe('run registry', () => {
     expect(byId.get('subagent')?.capabilities).not.toContain(
       'subagents.delegate',
     );
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(5);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(14);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(6);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(15);
   });
 });
 

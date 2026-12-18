@@ -544,5 +544,95 @@
     "importer": "backend/src/modules/chat/step-executor.ts",
     "code": "import {runCanary} from '../../../test/unit/ai-telemetry.spec.js';",
     "rule": "test-private"
+  },
+  {
+    "name": "word add-in contracts",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '@lexon/contracts';",
+    "rule": null
+  },
+  {
+    "name": "word add-in backend package",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '@lexon/backend';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in frontend relative",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import '../../frontend/src/main.js';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in postgres",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import 'pg';",
+    "rule": "database-owner"
+  },
+  {
+    "name": "word add-in drizzle",
+    "importer": "word-add-in/src/taskpane.ts",
+    "code": "import 'drizzle-orm';",
+    "rule": "database-owner"
+  },
+  {
+    "name": "word add-in dynamic backend",
+    "importer": "word-add-in/src/lazy.ts",
+    "code": "export const m = import('@lexon/backend');",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in dynamic computed",
+    "importer": "word-add-in/src/lazy.ts",
+    "code": "declare const n: string; export const m = import(n);",
+    "rule": "dynamic-import"
+  },
+  {
+    "name": "word add-in type-only backend evasion",
+    "importer": "word-add-in/src/types.ts",
+    "code": "import type { DocumentStore } from '@lexon/backend';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in type-only contracts allowed",
+    "importer": "word-add-in/src/types.ts",
+    "code": "import type { UserRole } from '@lexon/contracts';",
+    "rule": null
+  },
+  {
+    "name": "word add-in src builtin denied",
+    "importer": "word-add-in/src/fsuse.ts",
+    "code": "import 'node:fs';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in test builtin allowed",
+    "importer": "word-add-in/test/taskpane.spec.ts",
+    "code": "import 'node:fs';",
+    "rule": null
+  },
+  {
+    "name": "word add-in config builtin allowed",
+    "importer": "word-add-in/webpack.config.ts",
+    "code": "import 'node:path';",
+    "rule": null
+  },
+  {
+    "name": "word add-in export-from backend evasion",
+    "importer": "word-add-in/src/reexport.ts",
+    "code": "export { x } from '@lexon/backend';",
+    "rule": "word-add-in-contracts"
+  },
+  {
+    "name": "word add-in type-only pg evasion",
+    "importer": "word-add-in/src/dbtypes.ts",
+    "code": "import type { Client } from 'pg';",
+    "rule": "database-owner"
+  },
+  {
+    "name": "word add-in frontend relative deep",
+    "importer": "word-add-in/src/deep/escape.ts",
+    "code": "import '../../../frontend/src/main';",
+    "rule": "word-add-in-contracts"
   }
 ]

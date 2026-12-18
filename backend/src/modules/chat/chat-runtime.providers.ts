@@ -20,6 +20,7 @@ import { createProductionRunRegistry, RunRegistry } from './run-registry.js';
 import { ChatHistoryContextProvider } from './chat-history-context.js';
 import { ProjectContextProvider } from './project-context.js';
 import { DocumentsContextProvider } from './documents-context.js';
+import { createWordSelectionContextProvider } from './word-selection-context.js';
 import { WorkflowContextProvider } from './workflow-context.js';
 import { SkillsContextProvider } from '../skills/index.js';
 import { createEditorAvailability } from '../editor/index.js';
@@ -27,6 +28,7 @@ import { EigenpalEditorPort } from '../editor/index.js';
 
 export const EDITOR_PORT = Symbol('EDITOR_PORT');
 import { configureEditDocumentTool } from './edit-document-tool.js';
+import { configureWordInsertionTool } from './word-insertion-tool.js';
 import {
   EncryptedObjectStorage,
   createOrganizationKeyProvider,
@@ -165,6 +167,9 @@ export function chatRuntimeProviders(): Provider[] {
           matterMemory,
           workflow,
           skills,
+          // F19: stateless untrusted-selection provider — validation only;
+          // canonical nonce fencing happens centrally at render time.
+          createWordSelectionContextProvider(),
           tabular,
         ]),
     },
@@ -243,6 +248,14 @@ export function chatRunServiceProvider(
           resolveKek: () => config.documentObjectKeys.kek,
         }),
         editor,
+      });
+      configureWordInsertionTool({
+        storage: editStorage,
+        encrypted: new EncryptedObjectStorage(editStorage),
+        keys: createOrganizationKeyProvider({
+          activeKekKid: config.documentObjectKeys.kekKid,
+          resolveKek: () => config.documentObjectKeys.kek,
+        }),
       });
       const service = new RunService(
         database,

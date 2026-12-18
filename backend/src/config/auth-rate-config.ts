@@ -14,6 +14,9 @@ export const AUTH_LIMIT_ACTIONS = [
   'platform-session-revoke',
   'platform-account-invite',
   'platform-account-invite-resend',
+  'word-addin-handoff',
+  'word-addin-exchange',
+  'word-addin-refresh',
 ] as const;
 export type AuthLimitAction = (typeof AUTH_LIMIT_ACTIONS)[number];
 export interface AuthRateRule {
@@ -34,6 +37,11 @@ export const DEFAULT_AUTH_RATE_RULES: AuthRateRules = {
   'platform-session-revoke': { account: 5, ip: 20, windowSeconds: 600 },
   'platform-account-invite': { account: 20, ip: 20, windowSeconds: 3600 },
   'platform-account-invite-resend': { account: 3, ip: 10, windowSeconds: 600 },
+  'word-addin-handoff': { account: 20, ip: 60, windowSeconds: 60 },
+  // Machine endpoints: unauthenticated, so the ip bucket is the binding
+  // constraint; account bucket stays for consistency with authed replay.
+  'word-addin-exchange': { account: 30, ip: 30, windowSeconds: 60 },
+  'word-addin-refresh': { account: 60, ip: 60, windowSeconds: 60 },
 };
 const positive = z.number().int().positive();
 const rule = z.strictObject({

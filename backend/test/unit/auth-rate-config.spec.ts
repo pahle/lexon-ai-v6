@@ -18,6 +18,11 @@ const PRODUCTION_DEFAULTS = {
   'platform-session-revoke': { account: 5, ip: 20, windowSeconds: 600 },
   'platform-account-invite': { account: 20, ip: 20, windowSeconds: 3600 },
   'platform-account-invite-resend': { account: 3, ip: 10, windowSeconds: 600 },
+  // F19: machine-credential endpoints — handoff issuance is cookie-surface,
+  // exchange/refresh are bearer-surface machine traffic.
+  'word-addin-handoff': { account: 20, ip: 60, windowSeconds: 60 },
+  'word-addin-exchange': { account: 30, ip: 30, windowSeconds: 60 },
+  'word-addin-refresh': { account: 60, ip: 60, windowSeconds: 60 },
 };
 
 test('production auth rate-limit defaults are pinned', () => {

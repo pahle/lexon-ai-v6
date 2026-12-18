@@ -1,0 +1,24 @@
+services:
+  api:
+    environment:
+      # F11 T10: the harness key is a dummy — the scripted worker replaces the
+      # provider with the fixture corpus after boot. Its presence flips the
+      # deployment-configured gate so the feature can activate end-to-end.
+      TAVILY_API_KEY: lexon-e2e-fixture-not-a-secret
+  ai-worker:
+    environment:
+      TAVILY_API_KEY: lexon-e2e-fixture-not-a-secret
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?Use the manifest loader}
+      target: e2e-test-worker
+    command: [node, backend/test/e2e/chat-worker-main.mjs]
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?Use the manifest loader}
+      target: e2e-test-runtime

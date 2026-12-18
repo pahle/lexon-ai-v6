@@ -1,6 +1,7 @@
 packages:
   - backend
   - frontend
+  - word-add-in
   - shared
   - evals
 saveExact: true

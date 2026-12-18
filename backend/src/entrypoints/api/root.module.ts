@@ -1,7 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { RuntimeConfig } from '../../config/runtime-config.js';
 import { RuntimeConfigModule } from '../../config/config.module.js';
-import { DbModule, TenantDatabase } from '../../infrastructure/db/index.js';
+import {
+  DbModule,
+  requireSession,
+  TenantDatabase,
+} from '../../infrastructure/db/index.js';
 import { TelemetryModule } from '../../infrastructure/telemetry/index.js';
 import { PlatformModule } from '../../modules/platform/index.js';
 import {
@@ -27,6 +32,7 @@ import { ChatSharesService } from '../../modules/chat/chat-shares.service.js';
 import { OperationsController } from '../../modules/chat/operations.controller.js';
 import { RunEventsController } from '../../modules/chat/run-events.controller.js';
 import {
+  AUTH_INTEGRATION,
   OrganizationAuthPort,
   RunAuthorizationModule,
 } from '../../modules/identity-access/index.js';
@@ -87,6 +93,20 @@ import {
   LibraryFoldersController,
 } from '../../modules/documents/index.js';
 import { EditorController } from '../../modules/editor/editor.controller.js';
+import { AddinHandoffController } from '../../modules/word-addin/addin-handoff.controller.js';
+import { AddinHandoffService } from '../../modules/word-addin/addin-handoff.service.js';
+import { AddinSessionController } from '../../modules/word-addin/addin-session.controller.js';
+import { AddinSessionService } from '../../modules/word-addin/addin-session.service.js';
+import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.service.js';
+import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
+import { AddinChatController } from '../../modules/word-addin/addin-chat.controller.js';
+import { AddinQuickActionsController } from '../../modules/word-addin/addin-quick-actions.controller.js';
+import { AddinInsertionOutcomeController } from '../../modules/word-addin/addin-outcome.controller.js';
+import { AddinInsertionOutcomeService } from '../../modules/word-addin/addin-outcome.service.js';
+import { createOutcomeOperationsAdapter } from '../../modules/word-addin/addin-outcome-operations.adapter.js';
+import { createInsertionOperationsAdapter } from '../../modules/word-addin/addin-insertion-operations.adapter.js';
+import { AuditService } from '../../modules/audit/index.js';
+import { createInsertionDocumentsAdapter } from '../../modules/word-addin/addin-insertion-documents.adapter.js';
 import { LibraryEditorController } from '../../modules/editor/library-editor.controller.js';
 import { EditorDraftsService } from '../../modules/editor/editor-drafts.service.js';
 import { EditorLocksService } from '../../modules/editor/editor-locks.service.js';
@@ -166,6 +186,127 @@ export class ApiRootModule {
                       ? config.webresearch.tavilyApiKey !== undefined
                       : false,
                   ),
+              },
+              {
+                provide: AddinHandoffService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AddinHandoffService(database, {
+                    targetOrigin: config.auth.addinTargetOrigin,
+                  }),
+              },
+              {
+                provide: AddinSessionService,
+                inject: [TenantDatabase, AUTH_INTEGRATION],
+                useFactory: (database: TenantDatabase, integration: never) =>
+                  new AddinSessionService(database, integration, {
+                    targetOrigin: config.auth.addinTargetOrigin,
+                    minimumVersion: config.auth.addinMinimumVersion,
+                    currentVersion: config.auth.addinCurrentVersion,
+                  }),
+              },
+              {
+                provide: AddinInsertionService,
+                inject: [TenantDatabase, StoragePort, EDITOR_PORT],
+                useFactory: (
+                  database: TenantDatabase,
+                  storage: StoragePort,
+                  editor: EigenpalEditorPort,
+                ) =>
+                  new AddinInsertionService({
+                    editor,
+                    operations: createInsertionOperationsAdapter({ database }),
+                    documents: createInsertionDocumentsAdapter({
+                      database,
+                      encrypted: new EncryptedObjectStorage(storage),
+                      keys: createOrganizationKeyProvider({
+                        activeKekKid: config.documentObjectKeys.kekKid,
+                        resolveKek: () => config.documentObjectKeys.kek,
+                      }),
+                    }),
+                    // Attribution identifies the acting user by display
+                    // name — the exact adjudicated provenance semantics —
+                    // resolved per caller inside the tenant scope.
+                    audit: {
+                      async retrieved(caller, event) {
+                        await database.withTenant(caller, async (tx) => {
+                          await new AuditService().append(tx, {
+                            version: 1,
+                            eventId: randomUUID(),
+                            occurredAt: new Date().toISOString(),
+                            type: 'word_addin.insertion_package_retrieved.v1',
+                            outcome: 'success',
+                            actorUserId: caller.userId,
+                            subjectUserId: caller.userId,
+                            sessionId: caller.sessionId as string,
+                            orgId: caller.orgId,
+                            metadata: {
+                              operationId: event.operationId,
+                              runId: event.runId,
+                              fragmentBytes: event.fragmentBytes,
+                            },
+                          });
+                        });
+                      },
+                      async denied(caller, event) {
+                        await database.withTenant(caller, async (tx) => {
+                          await new AuditService().append(tx, {
+                            version: 1,
+                            eventId: randomUUID(),
+                            occurredAt: new Date().toISOString(),
+                            type: 'word_addin.insertion_package_denied.v1',
+                            outcome: 'failure',
+                            orgId: caller.orgId,
+                            metadata: { reason: event.reason },
+                          });
+                        });
+                      },
+                    },
+                    authorFor: async (caller: {
+                      orgId: string;
+                      userId: string;
+                    }) => {
+                      const name = await database.withTenant(
+                        { orgId: caller.orgId, userId: caller.userId },
+                        async (tx) => {
+                          const row = await requireSession(tx).client.query<{
+                            name: string | null;
+                          }>(
+                            'SELECT auth.lexon_current_user_display_name($1,$2) AS name',
+                            [caller.orgId, caller.userId],
+                          );
+                          return row.rows[0]?.name?.slice(0, 240) ?? null;
+                        },
+                      );
+                      return `Lexon AI (on behalf of ${name ?? 'Lexon user'})`;
+                    },
+                  }),
+              },
+              {
+                provide: AddinInsertionOutcomeService,
+                inject: [TenantDatabase],
+                useFactory: (database: TenantDatabase) =>
+                  new AddinInsertionOutcomeService({
+                    operations: createOutcomeOperationsAdapter({ database }),
+                    audit: {
+                      async append(event) {
+                        await database.withTenant(
+                          {
+                            orgId: event['orgId'] as string,
+                            userId: event['actorUserId'] as string,
+                          },
+                          async (tx) => {
+                            await new AuditService().append(tx, {
+                              version: 1,
+                              eventId: randomUUID(),
+                              occurredAt: new Date().toISOString(),
+                              ...event,
+                            } as never);
+                          },
+                        );
+                      },
+                    },
+                  }),
               },
               ...workflowsApiProviders(),
               ...skillsApiProviders(),
@@ -424,6 +565,12 @@ export class ApiRootModule {
               ProjectsController,
               OrgMembersController,
               OrgProjectsController,
+              AddinHandoffController,
+              AddinSessionController,
+              AddinInsertionController,
+              AddinInsertionOutcomeController,
+              AddinChatController,
+              AddinQuickActionsController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

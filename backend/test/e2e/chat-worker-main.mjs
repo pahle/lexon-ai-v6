@@ -259,7 +259,26 @@ function latestPrompt(input) {
   const message = [...input.messages]
     .reverse()
     .find((entry) => entry.role === 'user');
-  return typeof message?.content === 'string' ? message.content : '';
+  if (typeof message?.content === 'string') return message.content;
+  if (Array.isArray(message?.content))
+    return message.content
+      .map((part) =>
+        part &&
+        typeof part === 'object' &&
+        'text' in part &&
+        typeof part.text === 'string'
+          ? part.text
+          : '',
+      )
+      .join('');
+  if (
+    message?.content &&
+    typeof message.content === 'object' &&
+    'text' in message.content &&
+    typeof message.content.text === 'string'
+  )
+    return message.content.text;
+  return '';
 }
 
 // F8 task 8 scripted retrieval scenarios. The prompts are exact and unique
@@ -715,6 +734,49 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      // F19 word insertion acceptance marker: only the model is scripted.
+      // The real validation/approval/package/outcome path runs in production.
+      const f19Insertion = prompt.match(
+        /\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
+      );
+      if (f19Insertion) {
+        console.log('f19-scripted-insertion-match', runId, f19Insertion[1]);
+        yield {
+          type: 'tool-proposal',
+          toolCallId: `f19-word-insertion-${runId}`,
+          toolName: 'word_insertion',
+          input: {
+            documentId: f19Insertion[1],
+            substitutions: [
+              {
+                find: 'at any time',
+                replace: "by giving thirty (30) days' notice",
+                reason: 'Creates a notice period.',
+              },
+            ],
+            insertionIntent: {
+              targetScope: 'paragraph',
+              summary: 'One tracked paragraph',
+            },
+          },
+        };
+        yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 4 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 4, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
+      if (prompt.includes('f19-word-insertion'))
+        console.log('f19-scripted-insertion-miss', runId, prompt.slice(0, 120));
       // F9 memory acceptance markers (task 9): the first generation of a
       // propose marker proposes the real approval-gated `propose_memory`
       // write — pause, panel, decision, transactional write and resume all

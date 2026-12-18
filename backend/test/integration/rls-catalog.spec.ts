@@ -115,6 +115,27 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
       project_members: { role: "'editor'" },
       project_denies: { user_id: 'gen_random_uuid()' },
       usage_events: { outcome: "'reserved'" },
+      // F19: hash columns are CHECKed to exactly 32 bytes; the TTL windows
+      // bind expires_at to the row's own created_at; and the SELECT policies
+      // key on org AND user, so the seed row must carry the tenant pair or
+      // the context probe would count zero.
+      word_addin_handoff_tickets: {
+        org_id:
+          '(SELECT org_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        user_id:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        ticket_hash: "decode(repeat('ab',32),'hex')",
+        state_hash: "decode(repeat('cd',32),'hex')",
+        expires_at: "clock_timestamp()+interval '30 seconds'",
+      },
+      word_addin_refresh_grants: {
+        org_id:
+          '(SELECT org_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        user_id:
+          '(SELECT initiating_user_id FROM app.ai_runs ORDER BY created_at,id LIMIT 1)',
+        refresh_hash: "decode(repeat('ef',32),'hex')",
+        expires_at: "clock_timestamp()+interval '30 seconds'",
+      },
       organization_usage_quotas: { monthly_credit_limit: 'NULL' },
       audit_export_jobs: {
         scope: "'personal'",

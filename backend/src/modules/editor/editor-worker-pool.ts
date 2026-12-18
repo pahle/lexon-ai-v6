@@ -158,6 +158,10 @@ export class EditorWorkerPool {
           'editor_anchor_ambiguous',
           'editor_stale',
           'editor_unsupported_export',
+          'editor_fragment_context_missing',
+          'editor_fragment_context_ambiguous',
+          'editor_fragment_invalid',
+          'editor_fragment_oversized',
         ].includes(message.code)
           ? (message.code as ConstructorParameters<typeof EditorError>[0])
           : 'editor_operation_failed';

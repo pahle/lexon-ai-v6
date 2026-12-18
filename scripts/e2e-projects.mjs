@@ -18,6 +18,7 @@ export const E2E_PROJECTS = {
     'tabular-review',
   ],
   shared: ['backend-api', 'identity-api'],
+  'word-add-in': ['word-addin'],
   evals: ['evaluation-smoke'],
 };
 
@@ -120,6 +121,7 @@ export const E2E_SHARD_PLAN = [
       'evaluation-smoke',
       'chat-routing',
       'frontend-browser',
+      'word-addin',
     ],
     files: [
       e2e('brand-visual-chats-settings'),
@@ -160,6 +162,7 @@ export const E2E_SHARD_PLAN = [
       e2e('runtime-health'),
       e2e('api'),
       e2e('chat-routing'),
+      e2e('word-addin'),
       'frontend/test/e2e/health-page.spec.ts',
     ],
   },
@@ -171,6 +174,7 @@ export function composeFilesForE2EProjects(selectedProjects, repositoryRoot) {
     `${repositoryRoot}backend/test/e2e/compose.identity.yml`,
   ];
   if (
+    selectedProjects.includes('word-addin') ||
     selectedProjects.includes('chat-runtime-proof') ||
     selectedProjects.includes('chat-browser') ||
     selectedProjects.includes('brand-visual') ||

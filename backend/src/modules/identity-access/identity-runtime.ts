@@ -168,13 +168,20 @@ export async function createIdentityRuntime(
         if (!path) throw new IdentityError('AUTH_REQUIRED', 403);
         if (path.startsWith('/api/health')) return;
         try {
-          if (!userId && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+          const addinMachine =
+            (path.endsWith('/word-addin/exchange') ||
+              path.endsWith('/word-addin/refresh')) &&
+            request.method === 'POST';
+          if (
+            !userId &&
+            !addinMachine &&
+            !headers.has('authorization') &&
+            !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+          ) {
             const origin = headers.get('origin');
             if (
               (origin && origin !== settings.origin) ||
-              (headers.has('cookie') &&
-                !headers.has('authorization') &&
-                origin !== settings.origin) ||
+              (headers.has('cookie') && origin !== settings.origin) ||
               headers.get('sec-fetch-site') === 'cross-site'
             )
               throw new IdentityError('AUTH_REQUIRED', 403);
@@ -183,9 +190,18 @@ export async function createIdentityRuntime(
             ? 'setup-redemption'
             : path.endsWith('/bearer-sessions') && request.method === 'POST'
               ? 'bearer-issuance'
-              : path.endsWith('/security/reauthenticate')
-                ? 'signin'
-                : null;
+              : path.endsWith('/word-addin/handoff-tickets') &&
+                  request.method === 'POST'
+                ? 'word-addin-handoff'
+                : path.endsWith('/word-addin/exchange') &&
+                    request.method === 'POST'
+                  ? 'word-addin-exchange'
+                  : path.endsWith('/word-addin/refresh') &&
+                      request.method === 'POST'
+                    ? 'word-addin-refresh'
+                    : path.endsWith('/security/reauthenticate')
+                      ? 'signin'
+                      : null;
           if (action) {
             const clientAddress = resolveClientAddress(
               request.socket.remoteAddress ?? '',

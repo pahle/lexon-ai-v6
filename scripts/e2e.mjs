@@ -165,6 +165,10 @@ try {
     },
     directory,
   );
+  if (process.env.CI === 'true' && selectedProjects.includes('word-addin')) {
+    env.LEXON_ADDIN_HOST = `127.0.0.1:${await port()}`;
+    env.LEXON_ADDIN_MIN_VERSION = '0.1.0';
+  }
   env.AUTH_PUBLIC_ORIGIN = publicUrl;
   // Browser uploads sign against and write to the host-reachable gateway;
   // the bucket CORS allows exactly the app origin's cross-origin PUT.
@@ -242,6 +246,11 @@ try {
       } catch {
         // Best-effort: sweep failure never blocks the run.
       }
+      if (process.env.CI === 'true' && selectedProjects.includes('word-addin'))
+        await run('pnpm', ['--filter', '@lexon/word-add-in', 'build'], {
+          env,
+          signal,
+        });
       await run('docker', composeArgs(project, ['config', '--quiet'], files), {
         env,
         quiet: true,

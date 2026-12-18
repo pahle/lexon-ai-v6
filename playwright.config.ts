@@ -98,6 +98,12 @@ export default defineConfig({
       },
     },
     {
+      name: 'word-addin',
+      timeout: 240000,
+      testMatch: 'backend/test/e2e/word-addin.spec.ts',
+      use: { ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
+    },
+    {
       name: 'tabular-review',
       timeout: 240000,
       testMatch: 'backend/test/e2e/tabular-review.spec.ts',

@@ -52,6 +52,22 @@ const schema = z.object({
     .max(100)
     .default(100),
   DATABASE_AUTH_URL: url(['postgres:', 'postgresql:']),
+  // F19: bare host only — the exact HTTPS origin is derived server-side so
+  // client-supplied target origins are never trusted (spec §4.2 step 3).
+  LEXON_ADDIN_HOST: z
+    .string()
+    .regex(/^[a-z0-9.-]+(:\d+)?$/)
+    .optional(),
+  // F19 task 7: minimum compatible add-in client version — inventory routes
+  // reject older clients with the typed upgrade-required failure.
+  LEXON_ADDIN_MIN_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .optional(),
+  LEXON_ADDIN_CURRENT_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .optional(),
   SMTP_URL: url(['smtp:', 'smtps:']),
   SMTP_FROM: z.email(),
 });
@@ -106,6 +122,14 @@ export function readAuthConfig(env: Record<string, string | undefined>) {
     },
     database: { authUrl: value.DATABASE_AUTH_URL },
     smtp: { url: value.SMTP_URL, from: value.SMTP_FROM },
+    addinTargetOrigin: value.LEXON_ADDIN_HOST
+      ? `https://${value.LEXON_ADDIN_HOST}`
+      : null,
+    addinMinimumVersion: value.LEXON_ADDIN_MIN_VERSION ?? '0.1.0',
+    addinCurrentVersion:
+      value.LEXON_ADDIN_CURRENT_VERSION ??
+      value.LEXON_ADDIN_MIN_VERSION ??
+      '0.1.0',
     rateRules: readAuthRateRules(env.AUTH_RATE_RULES_JSON),
     trustedProxies,
   };

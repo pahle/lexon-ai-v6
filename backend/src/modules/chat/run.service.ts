@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { composeInstructionsForCapabilities } from './chat-instructions.js';
-import { BUILTIN_WORKFLOWS, BUILTIN_SKILLS } from '@lexon/contracts';
+import {
+  BUILTIN_WORKFLOWS,
+  BUILTIN_SKILLS,
+  wordChatContextSchema,
+  wordChatContextWithinByteCap,
+} from '@lexon/contracts';
 import type { AiConfig } from '../../config/ai-config.js';
 import type { ModelAllowlistSchema } from '../../infrastructure/ai/index.js';
 import {
@@ -52,6 +57,15 @@ export interface StartRunInput {
    * document visibility and stores only the visible canonical ids. */
   readonly documentVersionIds?: readonly string[];
   readonly workflowId?: string;
+  /** F19: untrusted word selection context (spec §4.4). Validated at start
+   * against the exact schema+caps; propagated through resolvedConfig so the
+   * word-selection context provider can collect it for central nonce
+   * fencing. Never grants authority — it is inert document-derived data. */
+  readonly wordContext?: {
+    readonly selection: string;
+    readonly neighboringContext: string;
+    readonly documentFingerprint: string;
+  };
   /** Internal durable-child metadata. Hierarchy is database-validated; the
    * capability list is a strict upper bound, never an additional grant. */
   readonly hierarchy?: {
@@ -274,6 +288,19 @@ export class RunService {
     // F10 S2: an explicitly attached workflow hard-fails the run start with
     // uniform existence-hiding when inaccessible — never silent omission.
     const workflowId = await this.verifiedWorkflowId(tx, input.workflowId);
+    // F19: word context passes only exact schema validation — malformed or
+    // over-cap payloads are denied at the boundary, never partially stored.
+    let wordContext: StartRunInput['wordContext'];
+    if (input.wordContext !== undefined) {
+      const parsed = wordChatContextSchema.safeParse(input.wordContext);
+      if (!parsed.success || !wordChatContextWithinByteCap(parsed.data))
+        throw new Error('AI run request denied');
+      wordContext = {
+        selection: parsed.data.selection,
+        neighboringContext: parsed.data.neighboringContext,
+        documentFingerprint: parsed.data.documentFingerprint,
+      };
+    }
     const skillKeys = await this.verifiedSkillKeys(tx, input.skillKeys);
     const quotaAdmission = await assertRunAdmission(tx, this.database, actor);
     await this.runs.insert(tx, {
@@ -310,6 +337,7 @@ export class RunService {
         resourceIds,
         documentVersionIds,
         ...(workflowId ? { workflowId } : {}),
+        ...(wordContext ? { wordContext: { ...wordContext } } : {}),
         ...(input.maxIterations !== undefined
           ? { maxIterations: input.maxIterations }
           : {}),
