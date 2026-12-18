@@ -56,7 +56,14 @@ test('F14 product captures use a dedicated pending visual set, not the central F
   assert.equal(index.deviceScaleFactor, 1);
   assert.equal(index.format, 'png');
   assert.deepEqual(Object.keys(index.views).toSorted(), ids.toSorted());
-  assert.equal(index.pending, undefined);
+  // r31 adds the Tabular reviews destination to the shared desktop shell.
+  // The dedicated editor baselines embed that chrome even though the editor
+  // surface itself is unchanged, so exactly the desktop variants await owner
+  // adjudication; mobile captures remain active pixel locks.
+  assert.deepEqual(
+    index.pending?.toSorted(),
+    ids.filter((id) => id.includes('-desktop-')).toSorted(),
+  );
   assert.deepEqual(index.planned ?? [], []);
   for (const id of ids) {
     const view = index.views[id];
@@ -68,7 +75,7 @@ test('F14 product captures use a dedicated pending visual set, not the central F
     assert.deepEqual(view.replaces, []);
     assert.equal(typeof view.state, 'string');
     assert.ok(view.state.length > 0);
-    assert.equal(isPendingView(index, id), false);
+    assert.equal(isPendingView(index, id), id.includes('-desktop-'));
   }
 
   const approval = JSON.parse(readFileSync(approvalPath, 'utf8'));

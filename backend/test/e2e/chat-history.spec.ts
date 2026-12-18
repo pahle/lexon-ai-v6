@@ -652,6 +652,10 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     exact: true,
   });
   const skills = primary.getByRole('link', { name: 'Skills', exact: true });
+  const tabularReviews = primary.getByRole('link', {
+    name: 'Tabular reviews',
+    exact: true,
+  });
   const matters = primary.getByRole('link', { name: 'Matters', exact: true });
   const mattersToggle = primary.getByRole('button', {
     name: 'Toggle Matters navigation',
@@ -742,6 +746,9 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(workflows).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(skills).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tabularReviews).toBeFocused();
+  await expect(tabularReviews).toHaveAttribute('href', '/reviews');
   await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await expect(matters).toHaveAttribute('href', '/matters');
@@ -853,6 +860,9 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
   await expect(workflows).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(skills).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tabularReviews).toBeFocused();
+  await expect(tabularReviews).toHaveAttribute('href', '/reviews');
   await page.keyboard.press('Tab');
   await expect(matters).toBeFocused();
   await page.keyboard.press('Tab');

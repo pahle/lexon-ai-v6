@@ -68,6 +68,12 @@ export class TenantDatabase {
     let locked = false;
     let value: T | null = null;
     let operationError: unknown;
+    // A dedicated advisory-lock connection is long-lived for the duration of
+    // the callback. PostgreSQL termination is an operation failure, never an
+    // unhandled process-level event.
+    client.on('error', (error: Error) => {
+      operationError ??= error;
+    });
     let unlockError: unknown;
     let endError: unknown;
     try {
