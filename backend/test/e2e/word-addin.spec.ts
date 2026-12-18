@@ -415,14 +415,17 @@ test('F19 browser handoff signs the production task pane in through live service
     await dialog.addInitScript(OFFICE_DIALOG_MOCK);
     await dialog.goto(dialogUrl);
     await expect
-      .poll(async () =>
-        dialog
-          .evaluate(
-            () => (window as BrowserMockWindow).__sentHandoff?.message ?? null,
-          )
-          .catch(() => null),
+      .poll(
+        async () =>
+          dialog
+            .evaluate(
+              () =>
+                (window as BrowserMockWindow).__sentHandoff?.message ?? null,
+            )
+            .catch(() => null),
+        { timeout: 30_000 },
       )
-      .toBeTruthy({ timeout: 30_000 });
+      .toBeTruthy();
     const handoff = await dialog.evaluate(
       () => (window as BrowserMockWindow).__sentHandoff!,
     );
