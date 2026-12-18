@@ -64,6 +64,10 @@ const schema = z.object({
     .string()
     .regex(/^\d+\.\d+\.\d+$/)
     .optional(),
+  LEXON_ADDIN_CURRENT_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/)
+    .optional(),
   SMTP_URL: url(['smtp:', 'smtps:']),
   SMTP_FROM: z.email(),
 });
@@ -122,6 +126,10 @@ export function readAuthConfig(env: Record<string, string | undefined>) {
       ? `https://${value.LEXON_ADDIN_HOST}`
       : null,
     addinMinimumVersion: value.LEXON_ADDIN_MIN_VERSION ?? '0.1.0',
+    addinCurrentVersion:
+      value.LEXON_ADDIN_CURRENT_VERSION ??
+      value.LEXON_ADDIN_MIN_VERSION ??
+      '0.1.0',
     rateRules: readAuthRateRules(env.AUTH_RATE_RULES_JSON),
     trustedProxies,
   };

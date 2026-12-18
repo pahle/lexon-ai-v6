@@ -197,7 +197,7 @@ export class ApiRootModule {
                   new AddinSessionService(database, integration, {
                     targetOrigin: config.auth.addinTargetOrigin,
                     minimumVersion: config.auth.addinMinimumVersion,
-                    currentVersion: config.auth.addinMinimumVersion,
+                    currentVersion: config.auth.addinCurrentVersion,
                   }),
               },
               {

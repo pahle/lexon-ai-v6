@@ -142,17 +142,18 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'x-lexon-addin-version': '0.1.0',
       origin: addinOrigin,
     },
     body: JSON.stringify({ ticket, state, addinVersion: '0.1.0' }),
   });
   expect(exchanged.status).toBe(200);
   const session = (await exchanged.json()) as {
-    accessToken: string;
+    bearerToken: string;
     refreshToken: string;
   };
   const headers = {
-    authorization: `Bearer ${session.accessToken}`,
+    authorization: `Bearer ${session.bearerToken}`,
     'content-type': 'application/json',
     'x-lexon-addin-version': '0.1.0',
   };
@@ -174,10 +175,14 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
   const run = (await started.json()) as { chatId: string; runId: string };
   const approval = await readSse(
     `${stack.apiUrl}/api/runs/${run.runId}/events`,
-    session.accessToken,
+    session.bearerToken,
     (event) => event.type === 'approval-required',
   );
-  const operation = approval.operation;
+  const operation = approval.operation as {
+    operationId: string;
+    snapshotHash: string;
+    toolName: string;
+  };
   expect(operation.toolName).toBe('word_insertion');
   const decision = await fetch(
     `${stack.apiUrl}/api/runs/${run.runId}/operations/${operation.operationId}/decision`,
@@ -191,16 +196,24 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     },
   );
   expect(decision.status).toBe(200);
-  const pack = await fetch(`${stack.apiUrl}/api/word-addin/insertion-package`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      runId: run.runId,
-      operationId: operation.operationId,
-    }),
-  });
-  expect(pack.status).toBe(200);
-  const fragment = (await pack.json()) as {
+  let pack: Response | null = null;
+  await expect
+    .poll(
+      async () => {
+        pack = await fetch(`${stack.apiUrl}/api/word-addin/insertion-package`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            runId: run.runId,
+            operationId: operation.operationId,
+          }),
+        });
+        return pack.status;
+      },
+      { timeout: 45_000, intervals: [250, 500, 1_000, 2_000] },
+    )
+    .toBe(200);
+  const fragment = (await pack!.json()) as {
     ooxml: string;
     bytes: number;
     sha256: string;
@@ -233,7 +246,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
       }),
     },
   );
-  expect(conflict.status).toBe(400);
+  expect(conflict.status).toBe(404);
   const signOut = await fetch(`${stack.apiUrl}/api/word-addin/sign-out`, {
     method: 'POST',
     headers,

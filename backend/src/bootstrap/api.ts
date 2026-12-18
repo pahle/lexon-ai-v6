@@ -67,7 +67,7 @@ export async function createApi(
       createAddinOriginGate({
         addinOrigin: config.auth.addinTargetOrigin,
         minimumVersion: config.auth.addinMinimumVersion,
-        currentVersion: config.auth.addinMinimumVersion,
+        currentVersion: config.auth.addinCurrentVersion,
       }),
     );
     app.useLogger(app.get(Logger));
