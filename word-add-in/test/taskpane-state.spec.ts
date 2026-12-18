@@ -133,7 +133,10 @@ describe('task-pane state machine', () => {
     // A genuinely new proposal is a different operation and still surfaces.
     const fresh = reduceTaskpane(applied, {
       type: 'approval-received',
-      approval: { ...approval, operationId: 'aaaaaaaa-3f72-4dfc-a3f3-37e51f94f6de' },
+      approval: {
+        ...approval,
+        operationId: 'aaaaaaaa-3f72-4dfc-a3f3-37e51f94f6de',
+      },
     });
     expect(fresh.state).toBe('approval-card');
   });
