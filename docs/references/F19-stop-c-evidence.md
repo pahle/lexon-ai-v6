@@ -101,6 +101,17 @@ capability detection are task-pane runtime behaviors whose real validation is
 likewise STOP (d) scope; their server-side preconditions (typed insertion
 contract, fragment structure) are proven here.
 
+## Defects found by CI/e2e during evidence assembly
+
+1. **Version-gate over-scope** (fixed before adjudication): the first
+   implementation enforced `X-Lexon-Addin-Version` on shared inventory routes
+   for every caller. Cookie-authenticated web browsers legitimately never
+   carry the header, so the gate 426-rejected the web product's own chat
+   reads and run-event streams — caught by the compose-e2e browser suite.
+   Enforcement now binds the add-in-only machine endpoints always, and
+   shared run/chat routes only when the caller bears a Bearer credential;
+   the regression proof covers web/bearer/malformed/current matrix.
+
 ## Known honest limitations
 
 1. The server-filtered Quick Actions/Skills surface is enforced by the
