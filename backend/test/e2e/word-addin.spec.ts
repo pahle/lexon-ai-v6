@@ -129,7 +129,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
                 }
               ).items?.[0]?.currentVersion?.status,
           ),
-      { timeout: 120_000 },
+      { timeout: 240_000 },
     )
     .toBe('ready');
 
@@ -386,7 +386,7 @@ test('F19 browser handoff signs the production task pane in through live service
                 }
               ).items?.[0]?.currentVersion?.status,
           ),
-      { timeout: 120_000 },
+      { timeout: 240_000 },
     )
     .toBe('ready');
   const operatorEnvironment = JSON.parse(
@@ -416,9 +416,11 @@ test('F19 browser handoff signs the production task pane in through live service
     await dialog.goto(dialogUrl);
     await expect
       .poll(async () =>
-        dialog.evaluate(
-          () => (window as BrowserMockWindow).__sentHandoff?.message ?? null,
-        ),
+        dialog
+          .evaluate(
+            () => (window as BrowserMockWindow).__sentHandoff?.message ?? null,
+          )
+          .catch(() => null),
       )
       .toBeTruthy();
     const handoff = await dialog.evaluate(

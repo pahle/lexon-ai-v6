@@ -164,7 +164,7 @@ try {
     },
     directory,
   );
-  if (selectedProjects.includes('word-addin')) {
+  if (process.env.CI === 'true' && selectedProjects.includes('word-addin')) {
     env.LEXON_ADDIN_HOST = `127.0.0.1:${await port()}`;
     env.LEXON_ADDIN_MIN_VERSION = '0.1.0';
   }
@@ -245,7 +245,7 @@ try {
       } catch {
         // Best-effort: sweep failure never blocks the run.
       }
-      if (selectedProjects.includes('word-addin'))
+      if (process.env.CI === 'true' && selectedProjects.includes('word-addin'))
         await run('pnpm', ['--filter', '@lexon/word-add-in', 'build'], {
           env,
           signal,
