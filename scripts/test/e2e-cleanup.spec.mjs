@@ -173,7 +173,8 @@ test('captureComposeLogs writes the owned project logs to the target file', asyn
     await mkdir(binDirectory, { recursive: true });
     const fakeDocker = String.raw`#!${process.execPath}
 const args = process.argv.slice(2);
-if (args.includes('logs')) process.stdout.write('api-1  | boot log\nvalkey-1 | ready\n');
+if (args.includes('logs') && args.includes('postgres')) process.stdout.write('postgres-1 | database system is ready\n');
+else if (args.includes('logs')) process.stdout.write('api-1  | boot log\nvalkey-1 | ready\n');
 `;
     await writeFile(join(binDirectory, 'docker'), fakeDocker, {
       mode: 0o755,
@@ -186,6 +187,8 @@ if (args.includes('logs')) process.stdout.write('api-1  | boot log\nvalkey-1 | r
     const written = await readFile(target, 'utf8');
     assert.match(written, /api-1 {2}\| boot log/);
     assert.match(written, /valkey-1 \| ready/);
+    assert.match(written, /postgres service tail/);
+    assert.match(written, /postgres-1 \| database system is ready/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

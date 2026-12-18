@@ -1,3 +1,4 @@
+export { withPoolClientErrorSink } from './pool-client-error-sink.js';
 export { DbModule } from './db.module.js';
 export {
   TenantDatabase,

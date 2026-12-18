@@ -1,4 +1,5 @@
 import { Client, Pool } from 'pg';
+import { withPoolClientErrorSink } from './pool-client-error-sink.js';
 import {
   bindPool,
   beginSession,
@@ -39,12 +40,14 @@ export class TenantDatabase {
 
   constructor(options: DatabaseOptions) {
     this.#options = options;
-    this.#pool = new Pool({
-      connectionString: options.appUrl,
-      max: options.poolMax,
-      statement_timeout: options.statementTimeoutMs,
-      connectionTimeoutMillis: 5000,
-    });
+    this.#pool = new Pool(
+      withPoolClientErrorSink({
+        connectionString: options.appUrl,
+        max: options.poolMax,
+        statement_timeout: options.statementTimeoutMs,
+        connectionTimeoutMillis: 5000,
+      }),
+    );
     // An idle-connection failure is reflected by the next bounded health query.
     this.#pool.on('error', () => undefined);
     bindPool(this, this.#pool);

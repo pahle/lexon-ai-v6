@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { withPoolClientErrorSink } from '../pool-client-error-sink.js';
 import { createAuthEngine } from './auth-factory.js';
 import { createAuthTransactions } from './auth-transaction.js';
 import * as schema from './auth-schema.js';
@@ -8,12 +9,14 @@ import type { AuthEngineOptions, AuthIntegration } from './auth-types.js';
 // Infrastructure composition only. Neither this engine nor its context is
 // returned by createAuthIntegration or exported through the database barrel.
 export async function composeAuthIntegration(options: AuthEngineOptions) {
-  const pool = new Pool({
-    connectionString: options.authUrl,
-    max: 10,
-    connectionTimeoutMillis: 10000,
-    query_timeout: 5000,
-  });
+  const pool = new Pool(
+    withPoolClientErrorSink({
+      connectionString: options.authUrl,
+      max: 10,
+      connectionTimeoutMillis: 10000,
+      query_timeout: 5000,
+    }),
+  );
   pool.on('error', () => undefined);
   try {
     const result = await pool.query<{ current_user: string }>(
