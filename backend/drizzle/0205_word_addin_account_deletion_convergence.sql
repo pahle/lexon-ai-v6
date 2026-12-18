@@ -55,6 +55,19 @@ BEGIN
    WHERE ws.org_id=w.org_id AND ws.workflow_id=w.id
      AND w.scope='personal' AND w.created_by=p_user;
   DELETE FROM app.workflows WHERE scope='personal' AND created_by=p_user;
+  -- F21: skills mirror the workflow discipline. Text-keyed pins and
+  -- preferences (including other users' enablement rows on shared personal
+  -- skills) are swept before the skill rows they name disappear; shares on
+  -- the skills themselves cascade by FK.
+  DELETE FROM app.skill_shares WHERE user_id=p_user;
+  DELETE FROM app.matter_pinned_skills ps USING app.skills s
+   WHERE ps.org_id=s.org_id AND ps.skill_key='custom:'||s.id::text
+     AND s.scope='personal' AND s.owner_user_id=p_user;
+  DELETE FROM app.skill_user_preferences sup USING app.skills s
+   WHERE sup.org_id=s.org_id AND sup.skill_key='custom:'||s.id::text
+     AND s.scope='personal' AND s.owner_user_id=p_user;
+  DELETE FROM app.skill_user_preferences WHERE user_id=p_user;
+  DELETE FROM app.skills WHERE scope='personal' AND owner_user_id=p_user;
 
   -- F19: the user's add-in machine credentials are personal security
   -- artifacts, never organization work — they converge with the account in

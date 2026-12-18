@@ -11,7 +11,8 @@ BEGIN
     RAISE EXCEPTION 'organization deletion requires service lane' USING ERRCODE='42501';
   END IF;
   IF EXISTS (SELECT 1 FROM app.document_deletion_work WHERE org_id=p_org)
-    OR EXISTS (SELECT 1 FROM app.chat_deletion_work WHERE org_id=p_org AND phase<>'complete') THEN
+    OR EXISTS (SELECT 1 FROM app.chat_deletion_work WHERE org_id=p_org AND phase<>'complete')
+    OR EXISTS (SELECT 1 FROM app.lifecycle_deletion_work WHERE org_id=p_org AND resource_type='tabular_review' AND status<>'completed') THEN
     RETURN false;
   END IF;
 
@@ -41,9 +42,15 @@ BEGIN
   DELETE FROM app.chat_deletion_work WHERE org_id=p_org;
   DELETE FROM app.chats WHERE org_id=p_org;
 
-  DELETE FROM app.document_working_drafts WHERE org_id=p_org;
-  DELETE FROM app.document_editor_locks WHERE org_id=p_org;
-  DELETE FROM app.document_edits WHERE org_id=p_org;
+  DELETE FROM app.tabular_cells WHERE org_id=p_org;
+  DELETE FROM app.tabular_runs WHERE org_id=p_org;
+  DELETE FROM app.tabular_exports WHERE org_id=p_org;
+  DELETE FROM app.tabular_review_chats WHERE org_id=p_org;
+  DELETE FROM app.tabular_review_shares WHERE org_id=p_org;
+  DELETE FROM app.tabular_columns WHERE org_id=p_org;
+  DELETE FROM app.tabular_rows WHERE org_id=p_org;
+  DELETE FROM app.tabular_reviews WHERE org_id=p_org;
+
   DELETE FROM app.document_version_ocr_pages WHERE org_id=p_org;
   DELETE FROM app.document_chunks WHERE org_id=p_org;
   DELETE FROM app.document_versions WHERE org_id=p_org;
