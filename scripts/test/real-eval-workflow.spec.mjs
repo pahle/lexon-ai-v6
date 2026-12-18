@@ -42,3 +42,38 @@ test('real workflow output is score-only and PR mock evals remain in the CI test
     ['main'],
   );
 });
+
+test('tabular calibration uses the root Vitest project invocation', () => {
+  assert.match(
+    workflow,
+    /vitest run --config vitest\.tabular-calibration\.config\.ts/,
+  );
+  assert.doesNotMatch(workflow, /passWithNoTests/);
+});
+
+test('tabular calibration dedicated config selects exactly the authorized spec', () => {
+  const config = readFileSync(
+    'backend/vitest.tabular-calibration.config.ts',
+    'utf8',
+  );
+  assert.match(
+    config,
+    /include:\s*\[\s*['"]test\/integration\/tabular-usage-calibration\.spec\.ts['"]\s*\]/,
+  );
+  assert.match(config, /globalSetup:/);
+});
+
+test('tabular calibration global setup does not require built contracts before package preparation', () => {
+  const setup = readFileSync(
+    'backend/test/setup/global-infrastructure.ts',
+    'utf8',
+  );
+  assert.doesNotMatch(
+    setup,
+    /^import\s*\{\s*prepareEvaluationInfrastructure\s*\}\s*from\s*['"]\.\.\/\.\.\/src\/evaluation\/index\.js['"];/m,
+  );
+  assert.match(
+    setup,
+    /await import\(['"]\.\.\/\.\.\/src\/evaluation\/index\.js['"]\)/,
+  );
+});

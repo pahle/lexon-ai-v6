@@ -31,6 +31,8 @@ export type DataColumn<T> = {
   header: string;
   cell: (row: T) => ReactNode;
   width?: string;
+  /** Minimum width the column keeps even when the table is tight (r31 'Re-run needed' must never clip). */
+  minWidth?: string;
   numeric?: boolean;
   muted?: boolean;
   sortable?: boolean;
@@ -239,7 +241,11 @@ export function DataTable<T>({
                     key={column.key}
                     scope="col"
                     aria-sort={sorted}
-                    style={column.width ? { width: column.width } : undefined}
+                    style={
+                      column.width || column.minWidth
+                        ? { width: column.width, minWidth: column.minWidth }
+                        : undefined
+                    }
                     className={cn(
                       'bg-muted text-muted-foreground border-border h-10 border-y px-3 text-[13px]',
                       !selection && index === 0 && 'pl-5',

@@ -94,7 +94,10 @@ export class FolderDeleteService {
   private readonly outbox = new OutboxRepository();
   private readonly audit = new AuditService();
 
-  constructor(private readonly database: TenantDatabase) {}
+  constructor(
+    private readonly database: TenantDatabase,
+    private readonly queuePrefix = 'bull',
+  ) {}
 
   /** Exact fresh counts for the confirmation dialog: subtree folders
    * including the root, plus live documents anywhere in the subtree. The
@@ -353,6 +356,10 @@ export class FolderDeleteService {
               basis: 'document_delete',
               idempotencyKey: `document_delete:document:${documentId}`,
             });
+            await client.query(
+              'SELECT ops.tabular_reviews_delete_for_document($1,$2,$3,$4)',
+              [ctx.orgId, documentId, ctx.userId, this.queuePrefix],
+            );
             const tombstoned = await client.query<{ deleted: string }>(
               'SELECT ops.document_mark_deleted($1,$2,$3) AS deleted',
               [ctx.orgId, ctx.userId, documentId],

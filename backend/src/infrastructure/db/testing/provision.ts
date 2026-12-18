@@ -1444,12 +1444,127 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
-/** F14 editor migrations and the F19 word-add-in chain sit after the
- * historical document chain. The upgrade rewind tests exercise drizzle's
- * newest-journal-row semantics, so rewinding 0058 must first unwind these
- * later migrations exactly; replay then applies the historical chain, the
- * editor migrations, and the F19 chain forward. */
-export async function revertEditorMigrations0160To0173ForUpgradeTest(
+export async function revertTabularReviewChatRead0183ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP POLICY chats_access_select ON app.chats;
+      CREATE POLICY chats_access_select ON app.chats FOR SELECT TO lexon_app
+      USING (
+        org_id = NULLIF(current_setting('app.org_id',true),'')::uuid
+        AND deleted_at IS NULL
+        AND ops.lexon_org_member(org_id, NULLIF(current_setting('app.user_id',true),'')::uuid)
+        AND ( (project_id IS NULL AND (
+                 owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid
+                 OR EXISTS (SELECT 1 FROM app.chat_shares s
+                      WHERE s.org_id=chats.org_id AND s.chat_id=chats.id
+                        AND s.user_id=NULLIF(current_setting('app.user_id',true),'')::uuid)))
+           OR (project_id IS NOT NULL
+                AND ops.lexon_project_access(org_id, project_id,
+                     NULLIF(current_setting('app.user_id',true),'')::uuid) <> 'none')));
+    `);
+    await removeMigrationRow(client, '0183_tabular_review_chat_read');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertTabularLifecycle0182ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertTabularReviewChatRead0183ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_share_list(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_review_activity_moment(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_review_capture_deletion(uuid,uuid,uuid,text,text,boolean);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_delete(uuid,uuid,text);
+      DROP FUNCTION IF EXISTS ops.tabular_cleanup_pending();
+      DROP FUNCTION IF EXISTS ops.tabular_cleanup_finish(uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.tabular_reviews_delete_for_document(uuid,uuid,uuid,text);
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0182(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0182_tabular_lifecycle');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertTabularAudit0181ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertTabularLifecycle0182ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP FUNCTION auth.lexon_validate_audit(jsonb);
+      ALTER FUNCTION auth.lexon_validate_audit_pre_0181(jsonb) RENAME TO lexon_validate_audit;
+    `);
+    await removeMigrationRow(client, '0181_tabular_audit');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function revertTabularReviewCore0180ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  await revertTabularAudit0181ForUpgradeTest(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    await client.query('BEGIN');
+    await client.query(`
+      DROP TABLE IF EXISTS app.tabular_cells CASCADE;
+      DROP TABLE IF EXISTS app.tabular_runs CASCADE;
+      DROP TABLE IF EXISTS app.tabular_exports CASCADE;
+      DROP TABLE IF EXISTS app.tabular_review_chats CASCADE;
+      DROP TABLE IF EXISTS app.tabular_review_shares CASCADE;
+      DROP TABLE IF EXISTS app.tabular_columns CASCADE;
+      DROP TABLE IF EXISTS app.tabular_rows CASCADE;
+      DROP TABLE IF EXISTS app.tabular_reviews CASCADE;
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_access(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_access_including_deleted(uuid,uuid,uuid);
+      DROP FUNCTION IF EXISTS ops.lexon_tabular_review_soft_delete(uuid,uuid);
+    `);
+    await removeMigrationRow(client, '0180_tabular_review_core');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+/** F19 word-add-in migrations 0200-0206 sit after the F13 tabular chain in
+ * the merged journal. Rewinding any earlier migration must unwind this chain
+ * first, newest-first exactly — the validator rename layers (0206 over 0203
+ * over 0201 over 0200 over the pre-F19 chain) and the deletion-convergence
+ * layers reverse in order so replay re-applies every layer forward. */
+export async function revertWordAddinMigrations0200To0206ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
   const client = new Client({ connectionString: migratorUrl });
@@ -1552,6 +1667,46 @@ export async function revertEditorMigrations0160To0173ForUpgradeTest(
       'ALTER FUNCTION auth.lexon_validate_audit_pre_0200(jsonb) RENAME TO lexon_validate_audit',
     );
     await remove('0200_word_addin_handoff_tickets');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+/** F14 editor migrations sit after the historical document chain. The
+ * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
+ * rewinding 0058 must first unwind these later migrations exactly; replay
+ * then applies both the historical chain and the editor migrations forward. */
+
+export async function revertEditorMigrations0160To0173ForUpgradeTest(
+  migratorUrl: string,
+): Promise<void> {
+  const client = new Client({ connectionString: migratorUrl });
+  try {
+    await client.connect();
+    const journal = JSON.parse(
+      await readFile(
+        new URL('../../../../drizzle/meta/_journal.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { entries: Array<{ tag: string; when: number }> };
+    const when = (tag: string) => {
+      const migration = journal.entries.find((entry) => entry.tag === tag);
+      if (!migration) throw new Error(`Migration ${tag} journal entry missing`);
+      return migration.when;
+    };
+    const remove = async (tag: string) => {
+      const removed = await client.query(
+        'DELETE FROM drizzle.__drizzle_migrations WHERE created_at=$1::bigint',
+        [when(tag)],
+      );
+      if ((removed.rowCount ?? 0) !== 1)
+        throw new Error(`Expected to remove the ${tag} migration journal row`);
+    };
+    await client.query('BEGIN');
 
     // 0173 layered the audit validator and added the container-aware
     // first-view definer. Reverse that layer before the editor-chain rewind
@@ -1739,9 +1894,12 @@ export async function revertEditorMigrations0160To0173ForUpgradeTest(
 export async function revertDocumentReconcileConverting0146ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // The F14 editor block is the linear successor of the F12 document chain.
-  // Direct 0145/0146 upgrade probes must unwind it before replay can reach
-  // their own rows; nested callers converge here exactly once.
+  // The merged linear successors are F19's 0200 word-add-in block, then
+  // F13's 0180 tabular block, then F14's 0160 editor block. Unwind all three
+  // newest-first before direct 0145/0146 probes reach their own rows; nested
+  // callers converge here exactly once.
+  await revertWordAddinMigrations0200To0206ForUpgradeTest(migratorUrl);
+  await revertTabularReviewCore0180ForUpgradeTest(migratorUrl);
   await revertEditorMigrations0160To0173ForUpgradeTest(migratorUrl);
   const client = new Client({ connectionString: migratorUrl });
   try {
@@ -1883,7 +2041,7 @@ export async function revertSubagentRunHierarchy0140ForUpgradeTest(
 export async function revertAccountDeletionSkills0132ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // 0140-0173 have already been rewound by the 0124 entry point; this helper
+  // 0140-0183 have already been rewound by the 0124 entry point; this helper
   // rewinds only its own 0132 layer inside the established newest-first chain.
   const client = new Client({ connectionString: migratorUrl });
   try {
@@ -2146,10 +2304,10 @@ export async function revertSkills0125ForUpgradeTest(
 export async function revertLifecycleExportObjectCleanup0124ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
-  // The unified linear successors are F14's 0160 editor block and then F12's
-  // 0140 block, even though 0125-0139 belong to F21. Rewind both first so
-  // every older migration probe converges to its own pre-image and forward
-  // replay re-applies the complete merged chain.
+  // The unified linear successors are F13's 0180 tabular block, F14's 0160
+  // editor block, and then F12's 0140 block, even though 0125-0139 belong to
+  // F21. Rewind them first so every older migration probe converges to its own
+  // pre-image and forward replay re-applies the complete merged chain.
   await revertSubagentRunHierarchy0140ForUpgradeTest(migratorUrl);
   // 0125 is newer — the skills schema unwinds first so replay re-applies
   // the export-object cleanup and the skills tables in journal order.

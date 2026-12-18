@@ -192,7 +192,10 @@ export function classifyImport({
   )
     return deny('auth-runtime-owner');
   const e2eChatTreeReader =
-    source === 'backend/test/e2e/chat-worker-main.mjs' &&
+    [
+      'backend/test/e2e/chat-worker-main.mjs',
+      'backend/test/e2e/tabular-worker-main.mjs',
+    ].includes(source) &&
     specifier === 'pg' &&
     names.length === 1 &&
     names[0] === 'Client';

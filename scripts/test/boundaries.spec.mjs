@@ -86,7 +86,7 @@ test('a root barrel cannot re-export a driver to evade ownership', async () => {
   assert.match(result.messages[0].message, /\[database-owner\]/);
 });
 
-test('allows only the E2E worker to query its own-tenant proof rows', () => {
+test('allows only the E2E workers to query their own-tenant proof rows', () => {
   const repositoryRoot = new URL('../../', import.meta.url).pathname.replace(
     /\/$/,
     '',
@@ -104,6 +104,14 @@ test('allows only the E2E worker to query its own-tenant proof rows', () => {
   );
   assert.deepEqual(
     classify('backend/test/e2e/chat-worker-main.mjs', ['Pool']),
+    { allowed: false, ruleId: 'database-owner' },
+  );
+  assert.deepEqual(
+    classify('backend/test/e2e/tabular-worker-main.mjs', ['Client']),
+    { allowed: true, ruleId: null },
+  );
+  assert.deepEqual(
+    classify('backend/test/e2e/tabular-worker-main.mjs', ['Pool']),
     { allowed: false, ruleId: 'database-owner' },
   );
   assert.deepEqual(

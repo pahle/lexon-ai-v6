@@ -6,7 +6,12 @@ export {
 export { canTransition } from './run-state.js';
 export { RunService } from './run.service.js';
 export type { StartRunInput } from './run.service.js';
-export { CHAT_PROFILES, PRODUCTION_CHAT_PROFILES } from './chat-profiles.js';
+export {
+  CHAT_PROFILES,
+  PRODUCTION_CHAT_PROFILES,
+  TABULAR_CONTEXT_BUDGET,
+  TABULAR_CONTEXT_ID,
+} from './chat-profiles.js';
 export { SKILLS_CONTEXT_ID } from './chat-profiles.js';
 export {
   CHAT_HISTORY_CONTEXT_ID,
@@ -18,6 +23,8 @@ export { assembleModelInput, fitModelContext } from './model-input.js';
 export { ApprovalService } from './approval.service.js';
 export { CancelService } from './cancel.service.js';
 export { cancelRunWithin } from './run-cancellation.js';
+export { verifyCitationReference } from './citation-persistence.js';
+
 export { StepCoordinator } from './step-coordinator.js';
 export type { RunTerminalHook } from './step-coordinator.js';
 export { RunContinuationService } from './run-continuation.service.js';

@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { UuidSchema } from './identity.js';
 
-export const LegalHoldResourceTypeSchema = z.enum(['project', 'document']);
+export const LegalHoldResourceTypeSchema = z.enum([
+  'project',
+  'document',
+  'tabular_review',
+]);
 export const LegalHoldSetInputSchema = z.strictObject({
   resourceType: LegalHoldResourceTypeSchema,
   resourceId: UuidSchema,
@@ -43,6 +47,7 @@ export const RetentionWarningResourceTypeSchema = z.enum([
   'chat',
   'document',
   'ai_run_artifacts',
+  'tabular_review',
 ]);
 export const RetentionWarningItemSchema = z.strictObject({
   id: UuidSchema,

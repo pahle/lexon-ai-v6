@@ -63,6 +63,7 @@ test('unit-integration always runs the docs gates and gates only the code steps'
   assert.match(job, /needs: changes/u);
   assert.match(job, /\n {4}if: \$\{\{ !cancelled\(\) \}\}\n/u);
   assert.ok(job.includes(`LEXON_RUN_ALL: \${{ ${RUN_ALL} }}`));
+  assert.match(job, /timeout-minutes: 40/u);
   const list = steps(job);
   const ungated = [
     'Formatting',

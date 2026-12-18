@@ -50,6 +50,7 @@ export {
   fenceUntrusted as fenceUntrustedContextForEvaluation,
   renderContexts as renderContextsForEvaluation,
 } from '../modules/chat/untrusted-context.js';
+export { verifyCitationQuote } from '../modules/chat/citation-verification.js';
 export async function prepareEvaluationInfrastructure(
   options: { acquire?: EvaluationInfrastructureAcquire } = {},
 ): Promise<EvaluationInfrastructureLease> {
@@ -265,3 +266,9 @@ function safeScoreReport(
       .map(({ caseId, score }) => ({ caseId, score })),
   };
 }
+export { buildTabularExtractionPrompt } from '../modules/tabular-review/tabular-extraction-plan.js';
+export { estimateTabularRun } from '../modules/tabular-review/tabular-review-estimator.js';
+export {
+  CHAT_INSTRUCTIONS,
+  composeInstructionsForCapabilities,
+} from '../modules/chat/chat-instructions.js';

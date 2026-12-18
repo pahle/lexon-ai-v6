@@ -13,6 +13,8 @@ import {
   MODEL_GATEWAY,
   OpenRouterGenerationClient,
   type ModelGateway,
+  TABULAR_STRUCTURED_MODEL_CALLER,
+  type StructuredObjectModelCaller,
 } from '../infrastructure/ai/index.js';
 import { CancelSignals, RunStreams } from '../infrastructure/queue/index.js';
 import { JobExecutor } from '../modules/platform/index.js';
@@ -40,6 +42,11 @@ import {
 } from '../modules/lifecycle/index.js';
 import { ChatTitleService } from '../modules/chat/chat-title.service.js';
 import { AddinPurgeSweep } from '../modules/word-addin/addin-purge-sweep.js';
+import {
+  TabularExtractionWorker,
+  TabularStructuredRowExtractor,
+} from '../modules/tabular-review/index.js';
+import { ReviewStreamPublisher } from '../modules/tabular-review/tabular-review-streams.js';
 import { OperationExpirySweep } from '../modules/chat/expiry-sweep.js';
 import { RunService } from '../modules/chat/run.service.js';
 import {
@@ -63,6 +70,27 @@ export function aiWorkerProviders(
   config: Extract<RuntimeConfig, { runtime: 'ai-worker' }>,
 ): Provider[] {
   return [
+    {
+      provide: TabularExtractionWorker,
+      inject: [TenantDatabase, TABULAR_STRUCTURED_MODEL_CALLER],
+      useFactory: (db: TenantDatabase, caller: StructuredObjectModelCaller) => {
+        const publisher = new ReviewStreamPublisher(
+          config.valkey.streamsUrl,
+          config.queuePrefix,
+        );
+        return new TabularExtractionWorker(
+          db,
+          new TabularStructuredRowExtractor(
+            db,
+            caller,
+            undefined,
+            undefined,
+            publisher,
+          ),
+          publisher,
+        );
+      },
+    },
     {
       provide: UsageReconciliationService,
       inject: [TenantDatabase],

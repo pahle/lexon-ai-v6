@@ -254,6 +254,15 @@ test('an app connection without the tenant GUC sees no rows in any app table', a
         status: "'queued'",
         child_run_id: 'NULL',
       },
+      // F13: output/status/share roles are enum-fenced, and a share cannot
+      // be self-granted. The generic text/user copies violate those shape
+      // constraints even though the access policies are otherwise correct.
+      tabular_columns: { output_type: "'text'" },
+      tabular_runs: { status: "'queued'" },
+      tabular_review_shares: {
+        role: "'viewer'",
+        granted_by_user_id: 'gen_random_uuid()',
+      },
     });
     // ai_test_tool_effects is created by the AI fixture itself, not by a
     // migration, so it is not part of the shipped schema.

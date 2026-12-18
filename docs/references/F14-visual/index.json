@@ -333,5 +333,27 @@
       "prototypeReference": "r30/document-versions-manage-mobile-light.png",
       "replaces": []
     }
-  }
+  },
+  "pending": [
+    "document-docx-editor-readonly-desktop-light",
+    "document-docx-editor-readonly-desktop-dark",
+    "document-docx-editor-editing-desktop-light",
+    "document-docx-editor-editing-desktop-dark",
+    "document-docx-editor-suggesting-desktop-light",
+    "document-docx-editor-suggesting-desktop-dark",
+    "document-docx-editor-locked-by-other-desktop-light",
+    "document-docx-editor-locked-by-other-desktop-dark",
+    "document-docx-editor-conflict-desktop-light",
+    "document-docx-editor-conflict-desktop-dark",
+    "document-docx-editor-comments-desktop-light",
+    "document-docx-editor-comments-desktop-dark",
+    "document-docx-editor-ai-edits-desktop-light",
+    "document-docx-editor-ai-edits-desktop-dark",
+    "document-versions-manage-desktop-light",
+    "document-versions-manage-desktop-dark",
+    "chat-document-edit-approval-desktop-light",
+    "chat-document-edit-approval-desktop-dark",
+    "chat-document-edit-card-desktop-light",
+    "chat-document-edit-card-desktop-dark"
+  ]
 }

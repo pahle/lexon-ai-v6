@@ -685,23 +685,32 @@ function ChatRuntimeSession({
         // chat-thread:493 on run 46789679526). Nothing a stale view says is
         // authoritative: not the stop, and not the reconcile either —
         // importing it ends the run client-side and the poll loop dies
-        // before the wire catches up. A pre-commit tree cannot contain a
-        // message our run produced, so once the tree carries an assistant
-        // message stamped with serverActiveRunId the terminal view is
-        // authoritative again.
+        // before the wire catches up. That proof of staleness survives an
+        // SDK failure too: when a run is armed but its stream errors before
+        // the first frame, a tree without an assistant message stamped with
+        // that run still predates the mutation commit. Treating it as
+        // terminal clears the armed run and strands the canonical answer
+        // (chat-thread:522 on run 47174210038). A pre-commit tree cannot
+        // contain a message our run produced, so once the tree carries an
+        // assistant message stamped with serverActiveRunId the terminal view
+        // is authoritative again.
+        const armedServerRunId = serverActiveRunIdRef.current;
         const wireRunPending =
-          (serverActiveRunId === undefined && !streamFrameSeenRef.current) ||
-          (serverActiveRunId !== undefined &&
-            serverActiveRunId !== wireAckedRunIdRef.current &&
+          (armedServerRunId === undefined && !streamFrameSeenRef.current) ||
+          (armedServerRunId !== undefined &&
+            armedServerRunId !== wireAckedRunIdRef.current &&
             !freshTree.messages.some(
               (message) =>
                 message.role === 'assistant' &&
-                message.runId === serverActiveRunId,
+                message.runId === armedServerRunId,
             ));
-        if (sdkRunIsActive && wireRunPending) {
+        if (
+          wireRunPending &&
+          (sdkRunIsActive || armedServerRunId !== undefined)
+        ) {
           debugTreePoll('pending', {
             leaf: selectedLeafBeforeStop,
-            serverActiveRunId: serverActiveRunId ?? null,
+            serverActiveRunId: armedServerRunId ?? null,
           });
           return { etag: result.etag };
         }

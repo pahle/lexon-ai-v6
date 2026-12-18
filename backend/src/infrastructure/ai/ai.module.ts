@@ -6,6 +6,10 @@ import { ModelAllowlistSchema } from './model-allowlist.js';
 import { createMcpClient } from './mcp-client.js';
 import { createOpenRouterProvider } from './openrouter-provider.js';
 import { createRealModelGateway } from './model-gateway.js';
+import {
+  createTabularStructuredModelCaller,
+  TABULAR_STRUCTURED_MODEL_CALLER,
+} from './structured-object-caller.js';
 const MODEL_ALLOWLIST = Symbol('ModelAllowlist');
 const MCP_CLIENT = Symbol('McpClient');
 const OPENROUTER_PROVIDER = Symbol('OpenRouterProvider');
@@ -38,6 +42,17 @@ export const MODEL_GATEWAY = Symbol('ModelGateway');
       useFactory: () => createOpenRouterProvider(),
     },
     {
+      provide: TABULAR_STRUCTURED_MODEL_CALLER,
+      inject: [MODEL_ALLOWLIST, RUNTIME_CONFIG],
+      useFactory: (allowlist: unknown, config: RuntimeConfig) =>
+        createTabularStructuredModelCaller({
+          allowlist,
+          key: 'ai' in config ? config.ai.openRouterApiKey : undefined,
+          attestation:
+            'ai' in config ? config.ai.openRouterZdrOnlyVerified : undefined,
+        }),
+    },
+    {
       provide: MODEL_GATEWAY,
       inject: [MODEL_ALLOWLIST, RUNTIME_CONFIG],
       useFactory: (allowlist: unknown, config: RuntimeConfig) =>
@@ -49,6 +64,6 @@ export const MODEL_GATEWAY = Symbol('ModelGateway');
         }),
     },
   ],
-  exports: [MODEL_GATEWAY],
+  exports: [MODEL_GATEWAY, TABULAR_STRUCTURED_MODEL_CALLER],
 })
 export class AiInfrastructureModule {}

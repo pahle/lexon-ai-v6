@@ -106,9 +106,11 @@ test('every workspace route still rejects the userId override key except the doc
         // F21 S4: share-grant carries the target userId in the body exactly
         // like member-add — the controller opts in with allowUserIdKey.
         'PUT skills/:key/shares/',
+        // F13: tabular share-grant carries the same target-user body shape.
+        'POST tabular-reviews/:reviewId/shares',
       ]),
     );
-    expect(allowed).toHaveLength(3);
+    expect(allowed).toHaveLength(4);
   } finally {
     await app.close();
   }

@@ -17,6 +17,7 @@ it('keeps production engine registries limited to approved product profiles', ()
     // F19: word_chat is an approved product profile served through the same
     // engine; capability gating confines its write surface to word runs.
     'word_chat',
+    'tabular-chat',
     'subagent',
     'chat-title',
   ]);

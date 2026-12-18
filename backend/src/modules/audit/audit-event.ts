@@ -46,6 +46,35 @@ const success = z.strictObject({
   subjectUserId: UuidSchema,
   metadata: z.strictObject({ channel: z.enum(['cookie', 'bearer']) }),
 });
+// F13: one event type covers every tabular review mutation. The strict
+// metadata schema is the K1 boundary by construction: ids, action, and
+// numeric counts only — values, labels, questions, citations, and export
+// bytes cannot be represented, so no payload scan can ever find them.
+const tabularReviewAction = z.strictObject({
+  ...base,
+  type: z.literal('tabular.review_action.v1'),
+  outcome: z.literal('success'),
+  orgId: UuidSchema,
+  actorUserId: UuidSchema,
+  metadata: z.strictObject({
+    action: z.enum([
+      'create',
+      'delete',
+      'share',
+      'run_start',
+      'run_cancel',
+      'manual_edit',
+      'export_request',
+      'export_download',
+    ]),
+    reviewId: UuidSchema,
+    runId: UuidSchema.optional(),
+    exportId: UuidSchema.optional(),
+    targetCellCount: z.number().int().nonnegative().optional(),
+    columnCount: z.number().int().nonnegative().optional(),
+    rowCount: z.number().int().nonnegative().optional(),
+  }),
+});
 const organization = z.strictObject({
   ...base,
   type: z.literal('organization.created.v1'),
@@ -1408,7 +1437,7 @@ const legalHoldAudit = z
     actorUserId: UuidSchema,
     metadata: z.strictObject({
       legalHoldId: UuidSchema,
-      resourceType: z.enum(['project', 'document']),
+      resourceType: z.enum(['project', 'document', 'tabular_review']),
       resourceId: UuidSchema,
       action: z.enum(['set', 'lifted', 'override']),
       basisNotePresent: z.boolean(),
@@ -1854,6 +1883,7 @@ export const AuditEventSchema = z.union([
   wordAddinInsertionPackageDenied,
   wordAddinInsertionOutcomeReported,
   wordAddinSessionRevoked,
+  tabularReviewAction,
 ]);
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type OrgAuditEvent = AuditEvent & { orgId: string };

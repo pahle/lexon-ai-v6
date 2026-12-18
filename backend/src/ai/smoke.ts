@@ -107,7 +107,7 @@ export async function runAiSmoke({
         `model=${route.id}`,
         `observedProvider=${observedProvider}`,
         `declaredRoute=${route.provider}`,
-        `declaredRegion=${route.region}`,
+        `declaredRegion=${route.region ?? 'unclaimed'}`,
         'observedRegion=unavailable',
         'regionEvidence=configured_route_only_physical_location_unverified',
         `estimatedInput=${estimate}`,

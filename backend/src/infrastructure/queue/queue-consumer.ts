@@ -40,6 +40,7 @@ export interface QueueConsumerTiming {
   convertConcurrency: number;
   stepLeaseMs: number;
   busyRetryMs: number;
+  stepPermitSlots: number;
 }
 
 const DEFAULT_TIMING: QueueConsumerTiming = {
@@ -55,6 +56,7 @@ const DEFAULT_TIMING: QueueConsumerTiming = {
   convertConcurrency: 1,
   stepLeaseMs: 30000,
   busyRetryMs: 500,
+  stepPermitSlots: 2,
 };
 
 /** The queues a consumer instance subscribes to. Workers are isolation
@@ -222,6 +224,7 @@ export class QueueConsumer {
       url: this.options.limiterUrl ?? this.options.url,
       prefix: queueStepPermitPrefix(this.options.prefix),
       leaseMs: this.#timing.stepLeaseMs,
+      orgSlots: this.#timing.stepPermitSlots,
     });
     let app: INestApplicationContext | undefined;
     try {

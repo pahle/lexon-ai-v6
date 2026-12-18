@@ -20,8 +20,26 @@ export async function captureComposeLogs({
     composeArgs(project, ['logs', '--no-color'], files),
     { env, quiet: true, timeoutMs: 30_000 },
   );
+  // The bounded combined tail is often dominated by chatty API request logs.
+  // Keep a separately bounded PostgreSQL tail so a backend termination/OOM or
+  // postmaster restart is not hidden when the API is the service that crashes.
+  const postgresOutput = await run(
+    'docker',
+    composeArgs(
+      project,
+      ['logs', '--no-color', '--tail', '400', 'postgres'],
+      files,
+    ),
+    { env, quiet: true, timeoutMs: 30_000 },
+  ).catch(
+    (error) =>
+      `postgres log capture failed: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, output);
+  await writeFile(
+    target,
+    `${output}\n--- postgres service tail ---\n${postgresOutput}`,
+  );
 }
 
 export function tagChatLoadStep(step, error) {

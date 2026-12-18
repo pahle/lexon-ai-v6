@@ -21,6 +21,7 @@ import { planImageSweep } from './e2e-image-prune.mjs';
 import { checkStack } from './e2e-stack-guard.mjs';
 import { buildStackDescriptor } from './e2e-compose-files.mjs';
 import { composeArgs, run } from './compose-runner.mjs';
+import { retryDockerRegistryThrottle } from './docker-registry-retry.mjs';
 async function port() {
   const server = createServer();
   server.listen(0, '127.0.0.1');
@@ -255,10 +256,13 @@ try {
         quiet: true,
         signal,
       });
-      await run('docker', composeArgs(project, ['build'], files), {
-        env,
-        signal,
-      });
+      await retryDockerRegistryThrottle(() =>
+        run('docker', composeArgs(project, ['build'], files), {
+          env,
+          capture: true,
+          signal,
+        }),
+      );
       await run(
         'docker',
         composeArgs(

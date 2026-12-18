@@ -10,6 +10,7 @@ import {
   Ellipsis,
   Library,
   Sparkles,
+  Table2,
   Workflow,
   MessageCircle,
   Shield,
@@ -458,6 +459,26 @@ export function AppSidebar() {
                 >
                   <Sparkles aria-hidden="true" />
                   <span>Skills</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Tabular reviews"
+                  isActive={pathname.startsWith('/reviews')}
+                  onClick={() => {
+                    if (isMobile) setOpenMobile(false);
+                  }}
+                  render={
+                    <Link
+                      href="/reviews"
+                      onNavigate={() => {
+                        if (pathname !== '/reviews') requestNavigationFocus();
+                      }}
+                    />
+                  }
+                >
+                  <Table2 aria-hidden="true" />
+                  <span>Tabular reviews</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {chatScope ? (

@@ -35,6 +35,11 @@ import {
   S3Storage,
 } from '../../infrastructure/storage/index.js';
 import {
+  TabularContextProvider,
+  createTabularAvailability,
+  TabularReviewAccessService,
+} from '../tabular-review/index.js';
+import {
   composeFeatureAvailability,
   createSkillsAvailability,
 } from '../skills/index.js';
@@ -102,6 +107,25 @@ export function chatRuntimeProviders(): Provider[] {
         new SkillsContextProvider(database),
     },
     {
+      provide: TabularReviewAccessService,
+      inject: [TenantDatabase],
+      useFactory: (database: TenantDatabase) =>
+        new TabularReviewAccessService(database),
+    },
+    {
+      provide: TabularContextProvider,
+      inject: [TenantDatabase],
+      // The access service is a stateless database-backed authorizer shared
+      // by every tabular surface; constructing it here keeps one
+      // implementation without cross-entrypoint DI ordering constraints
+      // (ai-worker does not register the API composition root).
+      useFactory: (database: TenantDatabase) =>
+        new TabularContextProvider(
+          database,
+          new TabularReviewAccessService(database),
+        ),
+    },
+    {
       provide: MemoryPersonalContextProvider,
       inject: [TenantDatabase],
       useFactory: (database: TenantDatabase) =>
@@ -123,6 +147,7 @@ export function chatRuntimeProviders(): Provider[] {
         MemoryMatterContextProvider,
         WorkflowContextProvider,
         SkillsContextProvider,
+        TabularContextProvider,
       ],
       useFactory: (
         history: ChatHistoryContextProvider,
@@ -132,6 +157,7 @@ export function chatRuntimeProviders(): Provider[] {
         matterMemory: MemoryMatterContextProvider,
         workflow: WorkflowContextProvider,
         skills: SkillsContextProvider,
+        tabular: TabularContextProvider,
       ) =>
         createProductionRunRegistry([
           history,
@@ -144,6 +170,7 @@ export function chatRuntimeProviders(): Provider[] {
           // F19: stateless untrusted-selection provider — validation only;
           // canonical nonce fencing happens centrally at render time.
           createWordSelectionContextProvider(),
+          tabular,
         ]),
     },
   ];
@@ -272,6 +299,7 @@ export function chatRunServiceProvider(
           },
         }),
         createSkillsAvailability(),
+        createTabularAvailability(),
         createEditorAvailability(),
       ]);
       return service;
@@ -461,6 +489,7 @@ export function chatApiProviders(
         // F6 §10: reader labels resolve names through the auth directory —
         // optional so the ai-worker entrypoint (no auth.port) still builds.
         { token: OrganizationAuthPort, optional: true },
+        TabularReviewAccessService,
       ],
       useFactory: (
         database: TenantDatabase,
@@ -468,7 +497,16 @@ export function chatApiProviders(
         authorization: RunAuthorizationService,
         streams: RunStreams,
         port: OrganizationAuthPort | undefined,
-      ) => new ChatService(database, runs, authorization, streams, port),
+        tabularAccess: TabularReviewAccessService,
+      ) =>
+        new ChatService(
+          database,
+          runs,
+          authorization,
+          streams,
+          port,
+          tabularAccess,
+        ),
     },
     {
       provide: ApprovalService,

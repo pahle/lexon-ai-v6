@@ -185,7 +185,7 @@ it('reports bounded high/max chat samples with safe no-signal counts', async () 
     version: number;
     maximumAllocationUsd: string;
     requestLimit: number;
-    declaredRegion: string;
+    declaredRegion?: string;
     knownCostUsd: string;
     reservedUsd: string;
     efforts: readonly {
@@ -208,7 +208,8 @@ it('reports bounded high/max chat samples with safe no-signal counts', async () 
   };
   expect(result).toBe(0);
   expect(report.declaredRegion).toBe(model.region);
-  expect(report.declaredRegion).toBe('us');
+  // The reattested global ZDR route carries no region claim.
+  expect(report.declaredRegion).toBeUndefined();
   expect(report).toMatchObject({
     version: 1,
     maximumAllocationUsd: '0.10',
@@ -271,7 +272,6 @@ it('reports bounded high/max chat samples with safe no-signal counts', async () 
     ],
   });
   expect(Object.keys(report).sort()).toEqual([
-    'declaredRegion',
     'efforts',
     'instructionVersion',
     'knownCostUsd',

@@ -76,6 +76,25 @@ test('guard names a lost chat-runtime-proof overlay', () => {
   assert.match(problems.join('\n'), /chat-runtime-proof/);
 });
 
+test('guard accepts the tabular worker overlay when that lane replaces the chat proof entry', () => {
+  const tabular = `${root}backend/test/e2e/compose.tabular.yml`;
+  const lane = {
+    ...healthy,
+    composeFiles: [identity, proof, tabular],
+    aiWorker: {
+      running: true,
+      env: [],
+      cmd: ['node', 'backend/test/e2e/tabular-worker-main.mjs'],
+    },
+  };
+  assert.deepEqual(stackProblems(lane), []);
+  const lost = stackProblems({
+    ...lane,
+    aiWorker: { ...lane.aiWorker, cmd: ['node', 'x.js'] },
+  });
+  assert.match(lost.join('\n'), /tabular-worker-main/);
+});
+
 test('guard names a lost identity overlay and a stopped api', () => {
   const lost = stackProblems({
     ...healthy,

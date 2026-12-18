@@ -129,6 +129,7 @@ test('compose-e2e uses a 3-shard matrix with fail-fast false', () => {
     job,
     /LEXON_E2E_PROJECT: lexon-e2e-\$\{\{ github\.run_id \}\}-\$\{\{ matrix\.shard \}\}/u,
   );
+  assert.match(job, /timeout-minutes: 40/u);
   assert.match(job, /--shard=\$\{\{ matrix\.shard \}\}\/3/u);
   assert.match(job, /--reporter=blob/u);
   assert.doesNotMatch(job, /--shard=\d/u);

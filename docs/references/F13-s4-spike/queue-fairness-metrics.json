@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16T06:47:27.598Z",
+  "packages": {
+    "bullmq": "6.5.3",
+    "ioredis": "6.0.0"
+  },
+  "scenario": "Two organizations each enqueue 50 long-running per-document batch units (priority 8) into ai-batch; after saturation, 8 short interactive chat probes enter, staggered 40 ms apart to avoid measuring self-queueing, the separate ai-interactive queue. A Valkey NX/PX two-slot permit limits each organization inside the batch worker.",
+  "metrics": {
+    "batchJobs": 100,
+    "batchJobsPerOrg": 50,
+    "interactiveJobs": 8,
+    "configuredOrgSlots": 2,
+    "batchWorkerConcurrency": 8,
+    "interactiveWorkerConcurrency": 4,
+    "maxActiveBatch": 4,
+    "maxActiveBatchByOrg": {
+      "org-a": 2,
+      "org-b": 2
+    },
+    "noPermitDelays": 3509,
+    "interactiveEnqueueToStartMs": {
+      "p50": 0.75,
+      "p95": 1.8,
+      "max": 1.8
+    },
+    "eventSample": [
+      {
+        "tMs": 24.22,
+        "type": "batch-start",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-0"
+      },
+      {
+        "tMs": 27.97,
+        "type": "batch-start",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-1"
+      },
+      {
+        "tMs": 27.97,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-2"
+      },
+      {
+        "tMs": 28,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-3"
+      },
+      {
+        "tMs": 28,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-4"
+      },
+      {
+        "tMs": 28.01,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-5"
+      },
+      {
+        "tMs": 28.01,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-6"
+      },
+      {
+        "tMs": 28.02,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-7"
+      },
+      {
+        "tMs": 31.97,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-8"
+      },
+      {
+        "tMs": 31.98,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-9"
+      },
+      {
+        "tMs": 31.98,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-10"
+      },
+      {
+        "tMs": 31.98,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-11"
+      },
+      {
+        "tMs": 31.98,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-12"
+      },
+      {
+        "tMs": 31.98,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-13"
+      },
+      {
+        "tMs": 34.25,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-14"
+      },
+      {
+        "tMs": 34.26,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-15"
+      },
+      {
+        "tMs": 34.26,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-16"
+      },
+      {
+        "tMs": 34.26,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-17"
+      },
+      {
+        "tMs": 34.26,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-18"
+      },
+      {
+        "tMs": 34.26,
+        "type": "batch-delayed-no-org-permit",
+        "queue": "ai-batch",
+        "org": "org-a",
+        "id": "a-19"
+      }
+    ],
+    "eventCount": 3725
+  },
+  "thresholds": {
+    "maxActiveBatchByOrgAtMost": 2,
+    "interactiveP95EnqueueToStartMsAtMost": 100,
+    "interactiveJobsCompleted": 8
+  },
+  "pass": true
+}

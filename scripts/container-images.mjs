@@ -24,6 +24,7 @@ export function readContainerImages(path) {
     'otelCollector',
     'sentryRelay',
     'rclone',
+    'buildkit',
   ]) {
     const value = values.get(
       `${name.replace(/[A-Z]/gu, (c) => `_${c}`).toUpperCase()}_IMAGE`,

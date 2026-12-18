@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Pool } from 'pg';
+import { withPoolClientErrorSink } from './pool-client-error-sink.js';
 import {
   DeletionLedgerExportEntrySchema,
   parseDeletionLedgerJsonl,
@@ -30,7 +31,9 @@ type ClientFactory = () => Promise<{
 async function defaultClientFactory(
   migratorUrl: string,
 ): ReturnType<ClientFactory> {
-  const pool = new Pool({ connectionString: migratorUrl, max: 2 });
+  const pool = new Pool(
+    withPoolClientErrorSink({ connectionString: migratorUrl, max: 2 }),
+  );
   const client = await pool.connect();
   return {
     client,

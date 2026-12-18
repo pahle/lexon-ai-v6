@@ -53,7 +53,7 @@ async function* generate(
   allowedModels: readonly {
     readonly id: string;
     readonly provider: string;
-    readonly region: string;
+    readonly region?: string | undefined;
     readonly zeroDataRetention: true;
     readonly reviewedAt: string;
   }[],

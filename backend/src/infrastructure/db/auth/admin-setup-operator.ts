@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { withPoolClientErrorSink } from '../pool-client-error-sink.js';
 export interface AdminSetupGrant {
   id: string;
   identifier: string;
@@ -29,11 +30,13 @@ export interface AdminSetupOperator {
 export async function createAdminSetupOperator(
   url: string,
 ): Promise<AdminSetupOperator> {
-  const pool = new Pool({
-    connectionString: url,
-    max: 2,
-    connectionTimeoutMillis: 5000,
-  });
+  const pool = new Pool(
+    withPoolClientErrorSink({
+      connectionString: url,
+      max: 2,
+      connectionTimeoutMillis: 5000,
+    }),
+  );
   pool.on('error', () => {});
   try {
     if (

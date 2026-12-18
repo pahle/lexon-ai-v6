@@ -1,4 +1,5 @@
 import { Client, Pool } from 'pg';
+import { withPoolClientErrorSink } from './pool-client-error-sink.js';
 import {
   bindPool,
   beginSession,
@@ -39,12 +40,14 @@ export class TenantDatabase {
 
   constructor(options: DatabaseOptions) {
     this.#options = options;
-    this.#pool = new Pool({
-      connectionString: options.appUrl,
-      max: options.poolMax,
-      statement_timeout: options.statementTimeoutMs,
-      connectionTimeoutMillis: 5000,
-    });
+    this.#pool = new Pool(
+      withPoolClientErrorSink({
+        connectionString: options.appUrl,
+        max: options.poolMax,
+        statement_timeout: options.statementTimeoutMs,
+        connectionTimeoutMillis: 5000,
+      }),
+    );
     // An idle-connection failure is reflected by the next bounded health query.
     this.#pool.on('error', () => undefined);
     bindPool(this, this.#pool);
@@ -68,6 +71,12 @@ export class TenantDatabase {
     let locked = false;
     let value: T | null = null;
     let operationError: unknown;
+    // A dedicated advisory-lock connection is long-lived for the duration of
+    // the callback. PostgreSQL termination is an operation failure, never an
+    // unhandled process-level event.
+    client.on('error', (error: Error) => {
+      operationError ??= error;
+    });
     let unlockError: unknown;
     let endError: unknown;
     try {
@@ -182,9 +191,9 @@ export class TenantDatabase {
       timeoutMs === undefined
         ? operation
         : Promise.race([operation, deadlineFailure]);
+    client.on('error', handleConnectionError);
+    client.once('end', handleConnectionEnd);
     if (timeoutMs !== undefined) {
-      client.on('error', handleConnectionError);
-      client.once('end', handleConnectionEnd);
       timeout = setTimeout(() => {
         timedOut = true;
         const error = new TenantTransactionTimeoutError();
@@ -283,10 +292,8 @@ export class TenantDatabase {
       if (timeout) clearTimeout(timeout);
       if (session) endSession(session);
       releaseClient(releaseError ?? connectionError);
-      if (timeoutMs !== undefined) {
-        client.removeListener('error', handleConnectionError);
-        client.removeListener('end', handleConnectionEnd);
-      }
+      client.removeListener('error', handleConnectionError);
+      client.removeListener('end', handleConnectionEnd);
     }
   }
 

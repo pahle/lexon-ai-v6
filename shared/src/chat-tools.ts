@@ -319,5 +319,6 @@ export const FEATURE_GATED_CAPABILITIES: Readonly<Record<string, true>> =
   Object.freeze({
     'webresearch.read': true,
     'skills.read': true,
+    'tabular.read': true,
     'editor.write': true,
   });

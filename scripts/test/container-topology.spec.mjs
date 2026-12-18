@@ -63,6 +63,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       services.postgres.build.context.endsWith('infra/postgres'),
       'postgres build context must be the infra/postgres derivative',
     );
+    assert.equal(services.postgres.mem_limit, String(1024 * 1024 * 1024));
     assert.equal(services.valkey.mem_limit, String(1024 * 1024 * 1024));
     assert.match(services.valkey.command.join(' '), /--maxmemory 768mb/);
     assert.notEqual(config.networks.edge.internal, true);
@@ -161,7 +162,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
     // ClamAV split topology plus the LibreOffice sandbox: nine pinned images
     // total. clamd is sandbox-only, freshclam the sole controlled-egress
     // sidecar on the signature volume.
-    assert.equal(Object.keys(images).length, 12);
+    assert.equal(Object.keys(images).length, 13);
     for (const key of ['otelCollector', 'sentryRelay', 'rclone'])
       assert.match(
         images[key],
