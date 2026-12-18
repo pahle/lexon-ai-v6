@@ -706,11 +706,11 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
 50. **E2E-CAUGHT PRODUCTION DEFECT FIXED** (pushed after 1e1dc8c3): compose-e2e
     shard 1 failed 19m45s in "Full Compose browser API and topology layer".
     ROOT CAUSE: the add-in version gate enforced X-Lexon-Addin-Version on
-    SHARED inventory routes (GET /api/chats, /api/runs/*/events, cancel,
+    SHARED inventory routes (GET /api/chats, /api/runs/_/events, cancel,
     decision) for EVERY caller — but cookie-authenticated web browsers never
     carry that header, so the web product's own chat reads and SSE streams
     were 426-rejected. The version contract is an add-in compatibility
-    control, never a web gate. Fix: enforcement binds /api/word-addin/*
+    control, never a web gate. Fix: enforcement binds /api/word-addin/_
     machine endpoints always, shared routes only when caller bears a Bearer
     credential. Regression proof: web/no-origin pass untouched, bearer
     without/malformed version gets uniform 426, bearer+current passes.

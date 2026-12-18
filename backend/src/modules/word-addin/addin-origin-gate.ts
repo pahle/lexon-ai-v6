@@ -128,7 +128,8 @@ export function createAddinOriginGate(config: AddinOriginGateConfig) {
     // web browser traffic on the shared routes never carries the add-in
     // version header and must pass through unchanged — the version contract
     // is an add-in compatibility control, never a web-product gate.
-    const bearer = typeof request.headers.authorization === 'string' &&
+    const bearer =
+      typeof request.headers.authorization === 'string' &&
       request.headers.authorization.startsWith('Bearer ');
     const machineRoute = path.startsWith('/api/word-addin/');
     if (!machineRoute && !bearer) {
