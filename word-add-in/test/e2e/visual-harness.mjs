@@ -71,9 +71,8 @@ function serve() {
   });
 }
 
-const officeMockSource = (state, theme) => `
+const officeMockSource = (state) => `
   window.__LEXON_ADDIN_TEST_HOOK__ = { model: { state: ${JSON.stringify(state)} } };
-  if (${JSON.stringify(theme)} === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   window.Office = {
     AsyncResultStatus: { Succeeded: 'succeeded' },
     EventType: { DialogMessageReceived: 'message', DialogEventReceived: 'event' },
@@ -92,6 +91,7 @@ try {
       for (const theme of themes) {
         const context = await browser.newContext({
           viewport: { width, height: 700 },
+          colorScheme: theme,
         });
         await context.route('https://appsforoffice.microsoft.com/**', (route) =>
           route.fulfill({
@@ -100,7 +100,7 @@ try {
           }),
         );
         const page = await context.newPage();
-        await page.addInitScript(officeMockSource(state, theme));
+        await page.addInitScript(officeMockSource(state));
         await page.goto(`http://127.0.0.1:${port}/taskpane.html`, {
           waitUntil: 'networkidle',
         });
@@ -109,6 +109,18 @@ try {
           timeout: 5000,
         });
         await page.evaluate(() => document.fonts.ready);
+        // Theme-emulation guard: prefers-color-scheme must actually drive the
+        // production tokens, otherwise a capture pair is silently identical.
+        const bg = await page.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--bg')
+            .trim(),
+        );
+        const expectedBg = theme === 'dark' ? '#121011' : '#ffffff';
+        if (bg !== expectedBg)
+          failures.push(
+            `${state}/${width}/${theme}: theme tokens not applied (--bg ${bg}, expected ${expectedBg})`,
+          );
         const axe = await new AxeBuilder({ page }).analyze();
         if (axe.violations.length > 0) {
           failures.push(
