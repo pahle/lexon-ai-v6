@@ -20,7 +20,7 @@
 - **Track B (`tmux lexon2`, SWE-2.1 Max, watchdog PID `70519`):** **W4 F13 Tabular Review** KICKED OFF 2026-12-16 (worktree `/private/tmp/lexon-f13`, branch `f13-tabular-review`, kickoff `/tmp/lexon-f13-start.md`).
   - Brief merged via PR #358 (`409d8311`): Spike S4 (50 docs × 20 cols), aged dependency pins (`@tanstack/react-table@9.3.1`, `@tanstack/react-virtual@3.14.33`, `exceljs@4.4.0` strictly confined to `document-worker` with formula-injection neutralization & size bounds), one-call-per-document structured-output batching + automatic splitting, verified per-cell F8 citations, `review:{id}` SSE streaming, `tabular_chat` run profile + context provider (byte-exact 16,384 inactive envelope), within-org sharing, F17 usage/quotas/audit, F18 zero-orphan deletion convergence + Legal Hold.
   - Migration block: **`0180–0199`**. Prototype: **revision 31**.
-  - Status: **STOP (a), STOP (b), STOP (c), AND STOP (d) APPROVED IN FULL** (PR #359 exact head `d513077b`, 8/8 CI green, full Playwright E2E + zero axe violations, all 8 F13 states pixel-inspected & approved + 476 shell-cascade recaptures approved, governed baseline promotion authorized for all 508 IDs). Now promoting baselines & driving exact-head CI green toward **STOP (e) merge to `main`**!
+  - Status: **STOP (e) MERGE TO `main` AUTHORIZED** (PR #359 exact head `aec4704e`, 8/8 CI green, 508/508 visual baselines promoted, migrations `0180–0183` clean, 0 behind `origin/main`). `lexon2` is squash-merging PR #359 into `main` & verifying post-merge matrix! (19/20 active F slices shipped on `main`!)
 - Roadmap remaining after F19∥F13: **0 active slices remaining!** Once F19 & F13 close on `main`, begin full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
 - Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
 - Watchdogs (`~/.config/devin/hooks/lexon-watchdog.sh`) — both restarted and active for `lexon` and `lexon2`.
@@ -33,7 +33,7 @@
 ## Next actions
 
 1. Adjudicate **STOP (d)** (React task-pane UI + `OfficeHostPort` browser E2E + Linux visual captures) for **F19 (Word add-in)** (Track A) when delivered.
-2. Adjudicate **STOP (e)** (final merge to `main`) for **F13 (Tabular Review)** (Track B) once governed baseline promotion CI is green.
+2. Confirm **F13 (Tabular Review)** post-merge `main` matrix green & mark F13 CLOSED (stop `lexon2` watchdog once closed).
 3. Once both **F19** and **F13** close on `main`, begin full owner-led bug & polish sweep across the entire Lexon workspace.
 4. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration.
 5. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
