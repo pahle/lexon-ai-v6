@@ -11,6 +11,7 @@ import {
   MessageSquareIcon,
   PlayIcon,
   CheckCircle2Icon,
+  PlusIcon,
 } from 'lucide-react';
 import type {
   TabularCell,
@@ -152,6 +153,7 @@ export function TabularReviewPage({
   });
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
+  const [addColumnOpen, setAddColumnOpen] = useState(false);
   const handleRunEvent = useCallback((runId: string, status: string) => {
     if (status === 'queued' || status === 'running') {
       setActiveRunId(runId);
@@ -361,6 +363,16 @@ export function TabularReviewPage({
             >
               <RefreshCwIcon aria-hidden="true" />
               Re-run stale/failed
+            </Button>
+          ) : null}
+          {detail.canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAddColumnOpen(true)}
+            >
+              <PlusIcon aria-hidden="true" />
+              Add column
             </Button>
           ) : null}
           {detail.canRun && !running ? (
@@ -588,6 +600,40 @@ export function TabularReviewPage({
             );
           })()
         : null}
+      {addColumnOpen && detail ? (
+        <TabularColumnDialog
+          column={{
+            id: '',
+            reviewId,
+            label: '',
+            question: '',
+            outputType: 'text',
+            options: null,
+            modelOverride: null,
+            position: detail.columns.length,
+            version: 1,
+          }}
+          staleCount={0}
+          mode="add"
+          onClose={() => setAddColumnOpen(false)}
+          onSave={async (input) => {
+            const created = await client.createColumn(reviewId, {
+              label: input.label,
+              question: input.question,
+              outputType: (input.outputType ?? 'text') as never,
+              position: detail.columns.length,
+            });
+            queryClient.setQueryData<TabularReviewDetail>(
+              ['tabular-review', reviewId],
+              (current) =>
+                current
+                  ? { ...current, columns: [...current.columns, created] }
+                  : current,
+            );
+            setAddColumnOpen(false);
+          }}
+        />
+      ) : null}
       {shareOpen ? (
         <TabularShareDialog
           client={client}

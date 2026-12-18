@@ -520,3 +520,82 @@ it('edits a column question through the column header action', async () => {
   );
   await view.unmount();
 });
+
+it('adds a column through the grid action', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.createColumn = vi.fn(async () => ({
+    id: '88888888-8888-4888-8888-888888888888',
+    reviewId: REVIEW_ID,
+    label: 'Liability cap',
+    question: 'What is the liability cap?',
+    outputType: 'currency' as const,
+    options: null,
+    modelOverride: null,
+    position: 1,
+    version: 1,
+    createdAt: '2026-12-16T10:00:00.000Z',
+    updatedAt: '2026-12-16T10:00:00.000Z',
+  })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const addButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Add column'),
+  );
+  expect(addButton).toBeTruthy();
+  await act(async () => (addButton as HTMLButtonElement).click());
+  let ticks = 0;
+  while (
+    document.body.querySelector('[role="dialog"]') === null &&
+    ticks < 15
+  ) {
+    await settle();
+    ticks += 1;
+  }
+  expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  const labelField = document.body.querySelector(
+    '#column-edit-label',
+  ) as HTMLInputElement;
+  const questionField = document.body.querySelector(
+    'textarea[aria-label="Column question"]',
+  ) as HTMLTextAreaElement;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    setter.call(labelField, 'Liability cap');
+    labelField.dispatchEvent(new Event('input', { bubbles: true }));
+    const areaSetter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!;
+    areaSetter.call(questionField, 'What is the liability cap?');
+    questionField.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const dialog = document.body.querySelector('[role="dialog"]')!;
+  const saveButton = Array.from(dialog.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Add column',
+  )!;
+  await act(async () => saveButton.click());
+  ticks = 0;
+  while (
+    (client.createColumn as never as ReturnType<typeof vi.fn>).mock.calls
+      .length === 0 &&
+    ticks < 15
+  ) {
+    await settle();
+    ticks += 1;
+  }
+  expect(client.createColumn).toHaveBeenCalledWith(
+    REVIEW_ID,
+    expect.objectContaining({
+      label: 'Liability cap',
+      question: 'What is the liability cap?',
+    }),
+  );
+  await view.unmount();
+});
