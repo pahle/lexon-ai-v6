@@ -114,12 +114,14 @@ export function TabularGrid({
   cells,
   selected,
   onSelect,
+  onEditColumn,
 }: {
   rows: TabularRow[];
   columns: TabularColumn[];
   cells: TabularCell[];
   selected: { rowId: string; columnId: string } | null;
   onSelect: (rowId: string, columnId: string) => void;
+  onEditColumn?: (columnId: string) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -350,8 +352,23 @@ export function TabularGrid({
                 <span className="truncate text-xs font-medium">
                   {column.label}
                 </span>
-                <span className="text-muted-foreground truncate text-[11px]">
-                  {column.outputType.replace(/_/g, ' ')}
+                <span className="text-muted-foreground flex items-center gap-1 truncate text-[11px]">
+                  <span className="truncate">
+                    {column.outputType.replace(/_/g, ' ')}
+                  </span>
+                  {onEditColumn ? (
+                    <button
+                      type="button"
+                      aria-label={`Edit column ${column.label}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEditColumn(column.id);
+                      }}
+                      className="hover:bg-muted focus-visible:ring-ring/50 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+                    >
+                      <PenLineIcon className="size-2.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </span>
               </div>
             );

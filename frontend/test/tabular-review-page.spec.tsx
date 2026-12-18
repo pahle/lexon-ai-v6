@@ -459,3 +459,61 @@ it('cancels the active run from the header action', async () => {
   await view.unmount();
 });
 
+it('edits a column question through the column header action', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.updateColumn = vi.fn(async () => ({
+    ...detailPayload.columns[0],
+    question: 'What is the termination notice period in days?',
+  })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const editColumn = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.getAttribute('aria-label')?.includes('Edit column'),
+  );
+  expect(editColumn).toBeTruthy();
+  await act(async () => (editColumn as HTMLButtonElement).click());
+  let ticks = 0;
+  while (document.body.querySelector('[role="dialog"]') === null && ticks < 15) {
+    await settle();
+    ticks += 1;
+  }
+  expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  const questionField = document.body.querySelector(
+    'textarea[aria-label="Column question"]',
+  ) as HTMLTextAreaElement;
+  expect(questionField).toBeTruthy();
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!;
+    setter.call(questionField, 'What is the termination notice period in days?');
+    questionField.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const saveButton = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Save column',
+  )!;
+  await act(async () => saveButton.click());
+  ticks = 0;
+  while (
+    (client.updateColumn as never as ReturnType<typeof vi.fn>).mock.calls
+      .length === 0 &&
+    ticks < 15
+  ) {
+    await settle();
+    ticks += 1;
+  }
+  expect(client.updateColumn).toHaveBeenCalledWith(
+    REVIEW_ID,
+    COL_ID,
+    expect.objectContaining({
+      question: 'What is the termination notice period in days?',
+    }),
+  );
+  await view.unmount();
+});
+

@@ -23,6 +23,7 @@ import type { TabularApi } from '@/lib/tabular-api';
 import { TabularGrid } from './tabular-grid';
 import { TabularCellDrawer } from './tabular-cell-drawer';
 import { TabularShareDialog } from './tabular-share-dialog';
+import { TabularColumnDialog } from './tabular-column-dialog';
 import { TabularCostDialog } from './tabular-cost-dialog';
 import { TabularRerunDialog } from './tabular-rerun-dialog';
 import { Badge } from '../ui/badge';
@@ -145,6 +146,7 @@ export function TabularReviewPage({
     retry: false,
   });
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const handleRunEvent = useCallback((runId: string, status: string) => {
     if (status === 'queued' || status === 'running') {
       setActiveRunId(runId);
@@ -433,7 +435,8 @@ export function TabularReviewPage({
           cells={detail.cells}
           selected={selected}
           onSelect={(rowId, columnId) => setSelected({ rowId, columnId })}
-        />
+            onEditColumn={(columnId) => setEditingColumnId(columnId)}
+          />
         {selected && selectedCell && selectedRow && selectedColumn ? (
           <TabularCellDrawer
             cell={selectedCell}
@@ -543,6 +546,41 @@ export function TabularReviewPage({
           </button>
         </div>
       ) : null}
+      {editingColumnId !== null && detail
+        ? (() => {
+            const column = detail.columns.find(
+              (entry) => entry.id === editingColumnId,
+            );
+            if (!column) return null;
+            return (
+              <TabularColumnDialog
+                column={column}
+                staleCount={counts?.stale ?? 0}
+                onClose={() => setEditingColumnId(null)}
+                onSave={async (input) => {
+                  const updated = await client.updateColumn(
+                    reviewId,
+                    editingColumnId,
+                    { ...input, expectedVersion: column.version },
+                  );
+                  queryClient.setQueryData<TabularReviewDetail>(
+                    ['tabular-review', reviewId],
+                    (current) =>
+                      current
+                        ? {
+                            ...current,
+                            columns: current.columns.map((entry) =>
+                              entry.id === updated.id ? updated : entry,
+                            ),
+                          }
+                        : current,
+                  );
+                  setEditingColumnId(null);
+                }}
+              />
+            );
+          })()
+        : null}
       {shareOpen ? (
         <TabularShareDialog
           client={client}
