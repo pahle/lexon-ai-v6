@@ -48,8 +48,17 @@ describe('F19 word add-in contracts', () => {
       userId: crypto.randomUUID(),
       organizationId: crypto.randomUUID(),
       targetOrigin: 'https://addin.lexon.example',
+      capabilities: {
+        surfaces: { wordChat: true, insertion: true },
+        minimumAddinVersion: '0.1.0',
+        currentAddinVersion: '0.1.0',
+      },
     };
     expect(addinSessionSchema.safeParse(base).success).toBe(true);
+    // Capability metadata is mandatory — its absence fails closed.
+    const withoutCapabilities = { ...base } as Record<string, unknown>;
+    delete withoutCapabilities.capabilities;
+    expect(addinSessionSchema.safeParse(withoutCapabilities).success).toBe(false);
     expect(
       addinSessionSchema.safeParse({ ...base, targetOrigin: 'http://x' })
         .success,
