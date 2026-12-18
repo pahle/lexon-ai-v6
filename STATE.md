@@ -17,7 +17,7 @@
 - **Track A (`tmux lexon`, SWE-2.1 Max, watchdog PID `33081`):** **W4 F19 Word Add-in** (FINAL ACTIVE SLICE; worktree `/private/tmp/lexon-f19`, branch `f19-word-addin`, kickoff `/tmp/lexon-f19-start.md`).
   - Brief merged via PR #362 (`056252ac`): `word-add-in/` Office.js + React 19 + Webpack 5 (`@types/office-js@1.0.618`, `webpack@5.113.0`) static bundle served at `LEXON_ADDIN_HOST`, Office Dialog API Bearer login handoff (single-use encrypted ticket + Better Auth `bearer()`), `word_chat` run profile/context/tool providers (byte-exact 16,384 inactive envelope), server-side attributed OOXML suggestions reusing F14 worker-isolated `EigenpalEditorPort` + `insertOoxml` (with documented Office.js fallback), narrow `LEXON_ADDIN_HOST` CORS, F17 usage/quotas/audit, F18 zero-orphan lifecycle + Legal Hold, hermetic CI testing via `OfficeHostPort`.
   - Migration block: **`0200–0219`**. Prototype: **revision 32**.
-  - Status: **STOP (a), STOP (b) prototype r32, AND STOP (c) APPROVED IN FULL** (PR #363 exact head `80ac752e`). Now finishing **STOP (d)** (production React task-pane UI + live Playwright E2E + Linux visual captures) — will also merge-up `origin/main` (F13) before **STOP (e)**.
+  - Status: **STOP (a), STOP (b) prototype r32, STOP (c), AND STOP (d) APPROVED IN FULL** (PR #363 exact head `014c7b7e`, comment `7848034383`; Lexon `50328614188` + Supply chain `50328620398` green; 60/60 Linux PNGs pixel-inspected via artifact `17243582621`, 0 axe WCAG 2.2 AA violations, `--redtext` `#f16c74` approved). Now merging latest `origin/main` (`1a96917e`, F13) into `f19-word-addin` and driving green exact-head CI toward **STOP (e)** merge to `main`!
 - **Track B (`tmux lexon2`):** **COMPLETED** — F13 CLOSED on `main` (`1a96917e`); watchdog stopped.
 - Roadmap remaining after F19: **0 active slices remaining!** Once F19 closes on `main`, begin full owner-led bug & polish sweep across the entire Lexon product. Deferred: F15 (Playbooks), F16 (MCP connectors).
 - Reviewer rules: checkpoint-only (STOP gates a–e), never per-task; implementers ALWAYS on `--model swe-2-1-max` (SWE-2.1 Max is free).
@@ -30,9 +30,9 @@
 
 ## Next actions
 
-1. Adjudicate **STOP (d)** (React task-pane UI + `OfficeHostPort` browser E2E + Linux visual captures) and **STOP (e)** (merge to `main`) for **F19 (Word add-in)** (Track A) — the final active slice!
+1. Adjudicate **STOP (e)** (merge to `main`) for **F19 (Word add-in)** (Track A) — the final active slice!
 2. Once **F19** closes on `main`, begin full owner-led bug & polish sweep across the entire Lexon workspace.
-4. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration.
+3. Follow-up backlog: (a) pre-existing F8 `retrieval-citations.spec.ts` shard-2 flake rate (2-of-4); (b) SSE-recovery compositional stall hardening (priority lane/deadline for latency-critical snapshot reads + client heartbeat watchdog + logging; PR #359 comments `7823402305`/`7823550784`) & optional SSE load-window harness hardening candidates archived in `/Users/pahle/Developer/Work/lexon-ai-v6/.cache/f12-closeout/sse-load-window-analysis.md`; (c) upgrade OpenRouter to Business/Enterprise if US/EU regional pinning (`us.openrouter.ai` / `azure/us`) is needed for production; (d) multi-point live estimator recalibration; (e) dedicated F19 `mixed_state` acknowledgment banner in the Word Add-in task pane.
 5. Optional owner-only post-merge item from F11: manual dispatch of `.github/workflows/real-evals.yml` on `main` (requires OpenRouter key).
 
 ## Open questions for the owner
