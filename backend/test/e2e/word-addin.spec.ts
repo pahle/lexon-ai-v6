@@ -54,7 +54,9 @@ async function readSse(
       }
     }
   }
-  throw new Error('expected SSE event did not arrive');
+  throw new Error(
+    `expected SSE event did not arrive; tail=${buffer.slice(-1000)}`,
+  );
 }
 
 test('F19 live bearer handoff, word insertion approval, package, outcome, and sign-out', async ({

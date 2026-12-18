@@ -630,6 +630,7 @@ function createScriptedGateway() {
         /\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
       );
       if (f19Insertion) {
+        console.log('f19-scripted-insertion-match', runId, f19Insertion[1]);
         yield {
           type: 'tool-proposal',
           toolCallId: `f19-word-insertion-${runId}`,
@@ -664,6 +665,8 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      if (prompt.includes('f19-word-insertion'))
+        console.log('f19-scripted-insertion-miss', runId, prompt.slice(0, 120));
       // F9 memory acceptance markers (task 9): the first generation of a
       // propose marker proposes the real approval-gated `propose_memory`
       // write — pause, panel, decision, transactional write and resume all
