@@ -26,6 +26,11 @@ describe('two-stage legacy-tolerant runtime bootstrap', () => {
     expect(bootstrap).toContain('unsupported');
   });
 
+  it('stays within ES5 catch syntax so legacy runtimes reach the fail-closed panel', () => {
+    expect(bootstrap).not.toMatch(/catch\s*\{/);
+    expect(bootstrap).toMatch(/catch\s*\(/);
+  });
+
   it('contains no inline event handlers, eval, or credential-shaped query extraction', () => {
     expect(bootstrap).not.toMatch(
       /eval\s*\(|new Function|onerror\s*=|onclick\s*=/,

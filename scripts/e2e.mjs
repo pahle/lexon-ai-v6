@@ -245,6 +245,11 @@ try {
       } catch {
         // Best-effort: sweep failure never blocks the run.
       }
+      if (selectedProjects.includes('word-addin'))
+        await run('pnpm', ['--filter', '@lexon/word-add-in', 'build'], {
+          env,
+          signal,
+        });
       await run('docker', composeArgs(project, ['config', '--quiet'], files), {
         env,
         quiet: true,

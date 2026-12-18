@@ -89,7 +89,10 @@ async function exchangeTicket(
   const response = await fetch(`${webOrigin}/api/word-addin/exchange`, {
     method: 'POST',
     credentials: 'omit',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'x-lexon-addin-version': ADDIN_BUILD_VERSION,
+    },
     body: JSON.stringify({ ...input, addinVersion: ADDIN_BUILD_VERSION }),
   });
   if (!response.ok) throw new Error('Sign-in exchange failed.');
@@ -366,6 +369,7 @@ export function TaskpaneController() {
       hook?.onQuickAction?.(action);
       void invokePrompt(action.prompt);
     },
+    onSendMessage: (message: string) => void invokePrompt(message),
     onUpdateInstructions: () => undefined,
   };
   return <TaskpaneView model={model} handlers={handlers} />;

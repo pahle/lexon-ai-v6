@@ -25,7 +25,8 @@
         !!req.isSetSupported('DialogApi', '1.1') &&
         !!req.isSetSupported('WordApi', '1.1')
       );
-    } catch {
+    } catch (error) {
+      void error;
       return false;
     }
   }
@@ -44,7 +45,8 @@
       if (!window.sessionStorage) return 'sessionStorage';
       window.sessionStorage.setItem('lexon.bootstrap', '1');
       window.sessionStorage.removeItem('lexon.bootstrap');
-    } catch {
+    } catch (error) {
+      void error;
       return 'sessionStorage';
     }
     if (!requirementsSupported()) return 'DialogApi 1.1 or WordApi 1.1';

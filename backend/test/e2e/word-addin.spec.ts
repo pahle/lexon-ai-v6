@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { authenticateApi } from './identity-support.js';
 import { descriptor } from './runtime-support.js';
+import { startWordAddinBrowserServers } from './word-addin-browser-support.js';
 
 async function minimalDocx(text: string): Promise<Buffer> {
   const { zipSync, strToU8 } = await import('fflate');
@@ -270,4 +271,103 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     },
   );
   expect(replay.status).toBe(401);
+});
+
+const OFFICE_TASKPANE_MOCK = `(function(){
+  var handlers = {};
+  var paragraph = { text: 'Either party may terminate this agreement at any time.',
+    load:function(){}, track:function(){}, untrack:function(){},
+    insertOoxml:function(ooxml){ window.__insertion = { method:'ooxml', ooxml:ooxml }; },
+    insertText:function(text){ this.text=text; window.__insertion={method:'fallback',text:text}; return { insertComment:function(c){ window.__insertion.comment=c; } }; }
+  };
+  var selection = { text: paragraph.text, load:function(){}, paragraphs:{ items:[paragraph], load:function(){}, getFirst:function(){return paragraph;} } };
+  var context = { document:{ getSelection:function(){return selection;}, changeTrackingMode:'Off', load:function(){} }, sync:function(){return Promise.resolve();} };
+  var dialog = { close:function(){ this.closed=true; }, addEventHandler:function(event,handler){ handlers[event]=handler; } };
+  window.__mockDialog = { handlers:handlers, dialog:dialog, url:null };
+  window.Office = {
+    AsyncResultStatus:{ Succeeded:'succeeded' },
+    EventType:{ DialogMessageReceived:'message', DialogEventReceived:'close' },
+    context:{ requirements:{ isSetSupported:function(){return true;} },
+      ui:{ displayDialogAsync:function(url,options,callback){ window.__mockDialog.url=url; callback({status:'succeeded',value:dialog}); } } },
+    onReady:function(){ return Promise.resolve(); }
+  };
+  window.Word = { run:function(first,second){
+    var operation = typeof first === 'function' ? first : second;
+    selection.text = paragraph.text;
+    return Promise.resolve(operation(context));
+  } };
+})();`;
+
+type BrowserMockWindow = Window & {
+  __mockDialog?: {
+    url: string | null;
+    handlers: {
+      message?: (args: { message: string; origin: string }) => void;
+    };
+  };
+  __sentHandoff?: { message: string };
+};
+
+const OFFICE_DIALOG_MOCK = `(function(){
+  window.Office = { context:{ ui:{
+    isSetSupported:function(){ return true; },
+    messageParent:function(message,options){ window.__sentHandoff = { message:message, options:options }; }
+  } } };
+})();`;
+
+test('F19 browser handoff signs the production task pane in through live services', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const stack = descriptor();
+  await authenticateApi(page.request, { name: 'F19 browser identity' });
+  const operatorEnvironment = JSON.parse(
+    readFileSync(stack.operatorEnvironmentPath, 'utf8'),
+  ) as Record<string, string>;
+  const servers = await startWordAddinBrowserServers({
+    addinHost: operatorEnvironment.LEXON_ADDIN_HOST!,
+    publicUrl: stack.publicUrl,
+  });
+  try {
+    await page.addInitScript(OFFICE_TASKPANE_MOCK);
+    await page.goto(`${servers.addinOrigin}/taskpane.html`);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () => (window as BrowserMockWindow).__mockDialog?.url ?? null,
+        ),
+      )
+      .toContain('/dialog-callback.html');
+    const dialogUrl = await page.evaluate(
+      () => (window as BrowserMockWindow).__mockDialog!.url!,
+    );
+    const dialog = await page.context().newPage();
+    await dialog.addInitScript(OFFICE_DIALOG_MOCK);
+    await dialog.goto(dialogUrl);
+    await expect
+      .poll(async () =>
+        dialog.evaluate(
+          () => (window as BrowserMockWindow).__sentHandoff?.message ?? null,
+        ),
+      )
+      .toBeTruthy();
+    const handoff = await dialog.evaluate(
+      () => (window as BrowserMockWindow).__sentHandoff!,
+    );
+    await page.evaluate(
+      ({ message, origin }) => {
+        (window as BrowserMockWindow).__mockDialog!.handlers.message!({
+          message,
+          origin,
+        });
+      },
+      { message: handoff.message, origin: servers.webOrigin },
+    );
+    await expect(page.locator('[data-state="chat-selection"]')).toBeVisible();
+    await expect(page.getByLabel('Message Lexon')).toBeVisible();
+  } finally {
+    await servers.close();
+  }
 });

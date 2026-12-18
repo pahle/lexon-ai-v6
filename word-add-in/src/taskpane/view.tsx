@@ -17,6 +17,7 @@ export interface TaskpaneHandlers {
   onReject?: () => void;
   onSignOut?: () => void;
   onQuickAction?: (action: QuickAction) => void;
+  onSendMessage?: (message: string) => void;
   onUpdateInstructions?: () => void;
 }
 
@@ -154,10 +155,33 @@ export function TaskpaneView({
   handlers: TaskpaneHandlers;
 }) {
   const html = renderTemplate(model);
+  function composerMessage(section: HTMLElement): string {
+    const textarea = section.querySelector('textarea');
+    return textarea instanceof HTMLTextAreaElement ? textarea.value.trim() : '';
+  }
+  function sendComposer(section: HTMLElement) {
+    const message = composerMessage(section);
+    if (model.state === 'chat-selection' && message)
+      handlers.onSendMessage?.(message);
+  }
   function onClick(event: MouseEvent<HTMLElement>) {
     const button = (event.target as Element).closest('button');
     if (!button || button.hasAttribute('disabled')) return;
+    if (button.getAttribute('aria-label') === 'Send') {
+      sendComposer(event.currentTarget);
+      return;
+    }
     buttonAction(model, button as HTMLButtonElement, handlers);
+  }
+  function onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (
+      event.target instanceof HTMLTextAreaElement &&
+      event.key === 'Enter' &&
+      (event.metaKey || event.ctrlKey)
+    ) {
+      event.preventDefault();
+      sendComposer(event.currentTarget);
+    }
   }
   return (
     <section
@@ -167,6 +191,7 @@ export function TaskpaneView({
       aria-label={model.state.replaceAll('-', ' ')}
       role="main"
       onClick={onClick}
+      onKeyDown={onKeyDown}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
