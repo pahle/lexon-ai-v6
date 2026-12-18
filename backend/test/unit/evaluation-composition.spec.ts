@@ -14,6 +14,9 @@ it('keeps production engine registries limited to approved product profiles', ()
   expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles.map(({ id }) => id)).toEqual([
     'chat',
     'project-chat',
+    // F19: word_chat is an approved product profile served through the same
+    // engine; capability gating confines its write surface to word runs.
+    'word_chat',
     'subagent',
     'chat-title',
   ]);
@@ -28,6 +31,9 @@ it('keeps production engine registries limited to approved product profiles', ()
     // F14: edit_document registers unconditionally; effective capabilities
     // decide whether a run exposes the approval-gated write.
     'edit_document',
+    // F19: registers unconditionally like edit_document — the word_chat-only
+    // capability decides whether a run exposes the approval-gated insertion.
+    'word_insertion',
     'list_workflows',
     'read_workflow',
     // F11: web research registers unconditionally — the capability seam,

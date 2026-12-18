@@ -754,3 +754,31 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     PR #363 citing docs/references/F19-stop-c-evidence.md. STOP (b) STILL
     PENDING — production task-pane React UI forbidden. STOP (d) scope
     remains deferred (Playwright/browser/real-Word/adversarial review).
+
+56. **MIGRATION WATERMARK + REPLAY-LATTICE ROOT CAUSE FIXED** (this commit):
+    CI unit-integration failed broadly across migration suites. TWO defects:
+    (a) watermarks for 0201-0205 were synthetic round numbers violating the
+    journal invariant (`when % 10000 === idx`) — fixed to the contiguous
+    1793808010201-205 sequence; (b) THE DEEPER ONE: drizzle's migrator
+    re-applies a migration ONLY when folderMillis > max(created_at), so the
+    upgrade-test revert lattice in provision.ts unwinds EVERY newer migration
+    newest-first before replay can restore a rewound one. Adding 0200-0205
+    without extending the lattice left their rows as the permanent max —
+    replay skipped everything reverted, failing every revert-replay suite
+    repo-wide (memory/library/document/folder/move/ocr/preview/rls...).
+    revertEditorMigrations0160To0173 now unwinds 0205..0200 newest-first
+    exactly: rename-layered validator chain reversed in order
+    (pre_0203→pre_0201→pre_0200), deletion-convergence layers reversed,
+    purge/rotate/revoke/consume definers dropped, both tables dropped.
+    memory-migration 7/7 + migrations replay spec green locally.
+    LESSON: any new migration MUST extend the revert lattice — the lattice
+    is only as complete as its newest entry.
+
+57. **PRODUCTION PROFILE GAP FIXED** (this commit): word_chat was defined in
+    CHAT_PROFILES but never in PRODUCTION_CHAT_PROFILES — production runs
+    through the composed registry could never select it; only tests that
+    hand-built registries worked. The structural pinning specs caught it
+    (their job). word_chat now registered in production; pins updated with
+    intent comments: evaluation-composition profiles+word_insertion tool,
+    run-registry lengths 5/15, route-family 'word-addin': service,
+    auth-rate-config three machine-endpoint rules. 59/59 unit green.

@@ -1444,10 +1444,11 @@ export async function revertPlatformOrganizationDeletionVisibility0121ForUpgrade
   }
 }
 
-/** F14 editor migrations sit after the historical document chain. The
- * upgrade rewind tests exercise drizzle's newest-journal-row semantics, so
- * rewinding 0058 must first unwind these later migrations exactly; replay
- * then applies both the historical chain and the editor migrations forward. */
+/** F14 editor migrations and the F19 word-add-in chain sit after the
+ * historical document chain. The upgrade rewind tests exercise drizzle's
+ * newest-journal-row semantics, so rewinding 0058 must first unwind these
+ * later migrations exactly; replay then applies the historical chain, the
+ * editor migrations, and the F19 chain forward. */
 export async function revertEditorMigrations0160To0173ForUpgradeTest(
   migratorUrl: string,
 ): Promise<void> {
@@ -1474,6 +1475,75 @@ export async function revertEditorMigrations0160To0173ForUpgradeTest(
         throw new Error(`Expected to remove the ${tag} migration journal row`);
     };
     await client.query('BEGIN');
+
+    // F19 migrations 0200-0205 sit after the editor chain. Unwind them
+    // newest-first exactly — the validator rename layers (0203 over 0201
+    // over 0200 over the pre-F19 chain) and the deletion-convergence layers
+    // must reverse in order so replay re-applies every layer forward.
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.account_deletion_begin(uuid,timestamptz,text)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.account_deletion_begin_pre_0205(uuid,timestamptz,text) RENAME TO account_deletion_begin',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.account_deletion_begin(uuid,timestamptz,text) TO lexon_app',
+    );
+    await remove('0205_word_addin_account_deletion_convergence');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.organization_deletion_cleanup(uuid)',
+    );
+    await client.query(
+      'ALTER FUNCTION ops.organization_deletion_cleanup_pre_0204(uuid) RENAME TO organization_deletion_cleanup',
+    );
+    await client.query(
+      'GRANT EXECUTE ON FUNCTION ops.organization_deletion_cleanup(uuid) TO lexon_app',
+    );
+    await remove('0204_word_addin_org_deletion_convergence');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0203(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0203_word_addin_insertion_audit');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_purge_expired_handoff_tickets()',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_purge_expired_refresh_grants()',
+    );
+    await remove('0202_word_addin_security_purge');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_rotate_refresh_grant(bytea,bytea)',
+    );
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_revoke_refresh_family(uuid,uuid,bytea)',
+    );
+    await client.query('DROP TABLE IF EXISTS app.word_addin_refresh_grants');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0201(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0201_word_addin_refresh_grants');
+
+    await client.query(
+      'DROP FUNCTION IF EXISTS ops.lexon_addin_consume_handoff_ticket(bytea)',
+    );
+    await client.query('DROP TABLE IF EXISTS app.word_addin_handoff_tickets');
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0200(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0200_word_addin_handoff_tickets');
 
     // 0173 layered the audit validator and added the container-aware
     // first-view definer. Reverse that layer before the editor-chain rewind

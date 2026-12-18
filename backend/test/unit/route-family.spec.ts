@@ -46,6 +46,7 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   'skills/:key/shares': 'service',
   'projects/:projectId/pinned-skills': 'service',
   'quick-actions': 'service',
+  'word-addin': 'service',
   'user-settings/features/web_research': 'service',
   audit: 'identity',
   'organizations/:organizationId/audit': 'identity',

@@ -224,6 +224,9 @@ export const CHAT_PROFILES = Object.freeze({
 export const PRODUCTION_CHAT_PROFILES: readonly RunProfile[] = Object.freeze([
   CHAT_PROFILES.chat,
   CHAT_PROFILES['project-chat'],
+  // F19: word_chat is a first-class production profile — the add-in typed
+  // input adapter selects it by id through the single run engine.
+  CHAT_PROFILES.word_chat,
   CHAT_PROFILES.subagent,
   CHAT_PROFILES.title,
 ]);
