@@ -845,13 +845,13 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     exact head 80ac752e717433cd7a310d41869a00d8f90fe8e8, exact-head CI fully
     green — Lexon run 50222712778 (unit-integration pass incl. 23m+ test
     step at the raised 40-min budget; compose-e2e 1-3 pass; merge-e2e pass)
-    + Supply chain run 50222712776, both verified on the exact SHA. The
-    shard-2 memory.spec visibility timeout was flake — green on re-run.
-    Request: https://github.com/pahle/lexon-ai-v6/pull/363#issuecomment-7830907658
-    DO NOT PUSH checkpoint/doc updates until adjudication lands — a push
-    supersedes the exact head. After decision: commit items 62-63, remove
-    docs/references/F19-stop-c-adjudication-draft.md.tmp (ephemeral), and
-    proceed per the adjudicator's verdict. STOP (b) remains pending.
+    - Supply chain run 50222712776, both verified on the exact SHA. The
+      shard-2 memory.spec visibility timeout was flake — green on re-run.
+      Request: https://github.com/pahle/lexon-ai-v6/pull/363#issuecomment-7830907658
+      DO NOT PUSH checkpoint/doc updates until adjudication lands — a push
+      supersedes the exact head. After decision: commit items 62-63, remove
+      docs/references/F19-stop-c-adjudication-draft.md.tmp (ephemeral), and
+      proceed per the adjudicator's verdict. STOP (b) remains pending.
 
 64. STOP (b) PRESENTED AT GREEN HEAD (uncommitted note): user approved
     STOP (c) in full and ordered immediate STOP (b) presentation. r32
@@ -883,11 +883,11 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
        version header, single-flight refresh), sse-reader (fetch-based,
        Last-Event-ID), token store (memory bearer + sessionStorage refresh),
        dialog-messenger handoff.
-    VERIFICATION toward STOP (d): Linux Chromium Playwright E2E via
-    OfficeHostPort (insertOoxml primary + tracked-change/comment fallback),
-    WCAG 2.2 AA axe scans on all states, Linux visual captures. **DO NOT
-    promote any visual baselines before STOP (d) pixel adjudication.**
-    TDD mandatory. Format+lint+tsc+tests before EVERY push (item 54).
-    Rebuild shared after editing shared/src. Migrations stay in 0206-0219
-    if any new ones arise — and ANY new migration MUST extend the revert
-    lattice (item 56) plus RLS seed catalog (item 60).
+       VERIFICATION toward STOP (d): Linux Chromium Playwright E2E via
+       OfficeHostPort (insertOoxml primary + tracked-change/comment fallback),
+       WCAG 2.2 AA axe scans on all states, Linux visual captures. **DO NOT
+       promote any visual baselines before STOP (d) pixel adjudication.**
+       TDD mandatory. Format+lint+tsc+tests before EVERY push (item 54).
+       Rebuild shared after editing shared/src. Migrations stay in 0206-0219
+       if any new ones arise — and ANY new migration MUST extend the revert
+       lattice (item 56) plus RLS seed catalog (item 60).
