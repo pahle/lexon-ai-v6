@@ -828,3 +828,66 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     the workflow comment. Tooling specs verified locally green in seconds.
     LESSON: a "cancelled" STEP with all predecessors green means timeout,
     not failure — check step timing before assuming defects.
+
+62. ADJUDICATION FINALIZATION STEPS (uncommitted local note — do not push
+    while CI validates 80ac752e): draft at docs/references/F19-stop-c-
+    adjudication-draft.md.tmp references STALE head c53f5ffe + run ids.
+    Once exact-head CI is green: (1) replace head with final SHA, (2)
+    replace run URLs with the green Lexon+Supply-chain run ids for that SHA
+    (gh run list --branch f19-word-addin), (3) commit this checkpoint note
+    as the final head content IF exactness requires the checkpoint in the
+    adjudicated head — but prefer adjudicating 80ac752e directly since the
+    checkpoint is already current there through item 61; a checkpoint-only
+    push restarts CI. (4) post via gh pr comment 363. STOP (b) still
+    pending — no task-pane UI regardless.
+
+63. **STOP (c) ADJUDICATION REQUEST POSTED** (uncommitted local note):
+    exact head 80ac752e717433cd7a310d41869a00d8f90fe8e8, exact-head CI fully
+    green — Lexon run 50222712778 (unit-integration pass incl. 23m+ test
+    step at the raised 40-min budget; compose-e2e 1-3 pass; merge-e2e pass)
+    + Supply chain run 50222712776, both verified on the exact SHA. The
+    shard-2 memory.spec visibility timeout was flake — green on re-run.
+    Request: https://github.com/pahle/lexon-ai-v6/pull/363#issuecomment-7830907658
+    DO NOT PUSH checkpoint/doc updates until adjudication lands — a push
+    supersedes the exact head. After decision: commit items 62-63, remove
+    docs/references/F19-stop-c-adjudication-draft.md.tmp (ephemeral), and
+    proceed per the adjudicator's verdict. STOP (b) remains pending.
+
+64. STOP (b) PRESENTED AT GREEN HEAD (uncommitted note): user approved
+    STOP (c) in full and ordered immediate STOP (b) presentation. r32
+    evidence was already complete (Task 3, item 13): 60 captures (10 states
+    x 320/360/480 x light/dark), accessibility-r32.json, token-only CSS
+    enforced by scripts/test/f19-prototype.spec.mjs — verified byte-intact
+    at 80ac752e. Presentation posted PR #363 comment 7830992941 with exact
+    head + capture paths. AWAITING pixel-level adjudication — production
+    task-pane React UI remains forbidden until approval is recorded.
+
+65. **STOP (b) APPROVED IN FULL** by user on exact head 80ac752e
+    (pixel-inspected 8 representative r32 captures — razor sharp, high
+    contrast, zero overflow, all constraints visible). PRODUCTION TASK-PANE
+    REACT UI NOW UNBLOCKED. Direct orders for the NEXT session (large build,
+    needs full context budget — this session is exhausted):
+
+    BUILD in word-add-in/ matching r32 exactly:
+    1. Production React task-pane UI matching docs/design/f19-word-addin-
+       prototype/source/prototype.html pixel-for-pixel at 320/360/480px,
+       light+dark — all 10 states: signed-out, signing-in, sign-in-error,
+       chat-selection, approval-card, applied-confirmation, applied-fallback,
+       history, org-switcher, version-upgrade. Token-only CSS (spec enforced
+       by scripts/test/f19-prototype.spec.mjs — extend to production package).
+    2. surface:word Quick Actions — display-metadata filtering now has its
+       consumer; execution-level enforcement already proven server-side.
+    3. Tracked-single-paragraph target resolution with release/lost-handle
+       behavior + modern-runtime capability detection (OfficeHostPort).
+    4. Wire the already-built client transport: api-client (bearer-only,
+       version header, single-flight refresh), sse-reader (fetch-based,
+       Last-Event-ID), token store (memory bearer + sessionStorage refresh),
+       dialog-messenger handoff.
+    VERIFICATION toward STOP (d): Linux Chromium Playwright E2E via
+    OfficeHostPort (insertOoxml primary + tracked-change/comment fallback),
+    WCAG 2.2 AA axe scans on all states, Linux visual captures. **DO NOT
+    promote any visual baselines before STOP (d) pixel adjudication.**
+    TDD mandatory. Format+lint+tsc+tests before EVERY push (item 54).
+    Rebuild shared after editing shared/src. Migrations stay in 0206-0219
+    if any new ones arise — and ANY new migration MUST extend the revert
+    lattice (item 56) plus RLS seed catalog (item 60).
