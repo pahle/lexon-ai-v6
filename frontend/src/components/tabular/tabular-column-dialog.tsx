@@ -55,9 +55,9 @@ export function TabularColumnDialog({
       </div>
       <p className="text-muted-foreground text-xs">
         Changing the question marks this column&apos;s cells as stale
-        {staleCount > 0 ? ` — ${staleCount} cells are already stale` : ''}.
-        Done cells are not repeated until you re-run them; manual edits are
-        preserved by default.
+        {staleCount > 0 ? ` — ${staleCount} cells are already stale` : ''}. Done
+        cells are not repeated until you re-run them; manual edits are preserved
+        by default.
       </p>
       {error ? (
         <p role="alert" className="text-destructive text-xs">

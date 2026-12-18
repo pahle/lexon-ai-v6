@@ -79,9 +79,9 @@ export function TabularCostDialog({
             aria-hidden="true"
           />
           <span>
-            Actual usage is settled from provider token metadata and recorded
-            in usage events; the estimate reserves against the organization
-            budget at ceiling prices.
+            Actual usage is settled from provider token metadata and recorded in
+            usage events; the estimate reserves against the organization budget
+            at ceiling prices.
           </span>
         </div>
         <p className="text-muted-foreground text-sm">

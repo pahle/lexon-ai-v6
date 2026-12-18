@@ -1,9 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type {
-  TabularCell,
-  TabularColumn,
-  TabularRow,
-} from '@lexon/contracts';
+import type { TabularCell, TabularColumn, TabularRow } from '@lexon/contracts';
 import { TabularGrid } from '../src/components/tabular/tabular-grid';
 import { render, settle } from './render';
 
@@ -51,7 +47,10 @@ const COL_ID = '33333333-3333-4333-8333-333333333333';
 
 function makeRows(count: number): TabularRow[] {
   return Array.from({ length: count }, (_, index) => ({
-    id: index === 0 ? ROW_ID : `22222222-2222-4222-8222-2222222222${String(index).padStart(2, '0')}`,
+    id:
+      index === 0
+        ? ROW_ID
+        : `22222222-2222-4222-8222-2222222222${String(index).padStart(2, '0')}`,
     reviewId: '11111111-1111-4111-8111-111111111111',
     position: index,
     documentVersionId: `44444444-4444-4444-8444-4444444444${String(index).padStart(2, '0')}`,
@@ -62,7 +61,10 @@ function makeRows(count: number): TabularRow[] {
 
 function makeColumns(count: number): TabularColumn[] {
   return Array.from({ length: count }, (_, index) => ({
-    id: index === 0 ? COL_ID : `33333333-3333-4333-8333-3333333333${String(index).padStart(2, '0')}`,
+    id:
+      index === 0
+        ? COL_ID
+        : `33333333-3333-4333-8333-3333333333${String(index).padStart(2, '0')}`,
     reviewId: '11111111-1111-4111-8111-111111111111',
     position: index,
     label: `Column ${index + 1}`,
@@ -94,13 +96,15 @@ function cell(
   };
 }
 
-function renderGrid(overrides: {
-  rows?: TabularRow[];
-  columns?: TabularColumn[];
-  cells?: TabularCell[];
-  selected?: { rowId: string; columnId: string } | null;
-  onSelect?: (rowId: string, columnId: string) => void;
-} = {}) {
+function renderGrid(
+  overrides: {
+    rows?: TabularRow[];
+    columns?: TabularColumn[];
+    cells?: TabularCell[];
+    selected?: { rowId: string; columnId: string } | null;
+    onSelect?: (rowId: string, columnId: string) => void;
+  } = {},
+) {
   const rows = overrides.rows ?? makeRows(3);
   const columns = overrides.columns ?? makeColumns(2);
   const cells =
@@ -186,9 +190,7 @@ it('shows non-color cues and sr-only status text for every cell state', async ()
 it('marks the manual-edit cue on edited cells', async () => {
   const rows = makeRows(1);
   const columns = makeColumns(1);
-  const cells = [
-    cell(rows[0]!.id, columns[0]!.id, { manuallyEdited: true }),
-  ];
+  const cells = [cell(rows[0]!.id, columns[0]!.id, { manuallyEdited: true })];
   const { container } = await renderGrid({ rows, columns, cells });
   await settle();
   expect(container.textContent).toContain('manually edited');
@@ -212,7 +214,7 @@ it('scrolls the grid region with arrow keys and page keys', async () => {
       ...(options?.left !== undefined ? { left: options.left } : {}),
       ...(options?.top !== undefined ? { top: options.top } : {}),
     });
-  }) as NonNullable<typeof region>["scrollBy"];
+  }) as NonNullable<typeof region>['scrollBy'];
   region!.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
   );

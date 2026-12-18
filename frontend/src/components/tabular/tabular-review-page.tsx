@@ -83,7 +83,8 @@ function useTabularStream(
         }
         queryClient.setQueryData<TabularReviewDetail>(
           ['tabular-review', reviewId],
-          (current) => (current ? applyStreamEvent(current, parsed.data) : current),
+          (current) =>
+            current ? applyStreamEvent(current, parsed.data) : current,
         );
       } catch {
         // A malformed event must never break the lane; the snapshot
@@ -115,7 +116,11 @@ function countByStatus(cells: TabularCell[]) {
   return counts;
 }
 
-const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as const;
+const ROLE_LABEL = {
+  owner: 'Owner',
+  editor: 'Editor',
+  viewer: 'Viewer',
+} as const;
 
 export function TabularReviewPage({
   client,
@@ -154,20 +159,18 @@ export function TabularReviewPage({
       setActiveRunId((current) => (current === runId ? null : current));
     }
   }, []);
-  const handleExportEvent = useCallback(
-    (exportId: string, status: string) => {
-      setExportState((current) =>
-        current && current.id === exportId
-          ? { ...current, status: status as typeof current.status }
-          : current,
-      );
-    },
-    [],
-  );
+  const handleExportEvent = useCallback((exportId: string, status: string) => {
+    setExportState((current) =>
+      current && current.id === exportId
+        ? { ...current, status: status as typeof current.status }
+        : current,
+    );
+  }, []);
   useTabularStream(client, reviewId, handleExportEvent, handleRunEvent);
 
   const detail = detailQuery.data;
-  const shareMembers: { userId: string; displayName: string; email: string }[] = [];
+  const shareMembers: { userId: string; displayName: string; email: string }[] =
+    [];
   const counts = useMemo(
     () => (detail ? countByStatus(detail.cells) : null),
     [detail],
@@ -178,7 +181,8 @@ export function TabularReviewPage({
     return (
       detail.cells.find(
         (entry) =>
-          entry.rowId === selected.rowId && entry.columnId === selected.columnId,
+          entry.rowId === selected.rowId &&
+          entry.columnId === selected.columnId,
       ) ?? null
     );
   }, [detail, selected]);
@@ -188,10 +192,10 @@ export function TabularReviewPage({
   );
   const selectedColumn = useMemo(
     () =>
-      detail?.columns.find((column) => column.id === selected?.columnId) ?? null,
+      detail?.columns.find((column) => column.id === selected?.columnId) ??
+      null,
     [detail, selected],
   );
-
 
   const openCostEstimate = async () => {
     setActionError(null);
@@ -222,7 +226,11 @@ export function TabularReviewPage({
       setActionError('The run could not be started.');
     }
   };
-  const rerun = async ({ overwriteManualEdits }: { overwriteManualEdits: boolean }) => {
+  const rerun = async ({
+    overwriteManualEdits,
+  }: {
+    overwriteManualEdits: boolean;
+  }) => {
     setRerunState('starting');
     try {
       const estimate = await client.estimateRun(reviewId, {
@@ -435,8 +443,8 @@ export function TabularReviewPage({
           cells={detail.cells}
           selected={selected}
           onSelect={(rowId, columnId) => setSelected({ rowId, columnId })}
-            onEditColumn={(columnId) => setEditingColumnId(columnId)}
-          />
+          onEditColumn={(columnId) => setEditingColumnId(columnId)}
+        />
         {selected && selectedCell && selectedRow && selectedColumn ? (
           <TabularCellDrawer
             cell={selectedCell}
@@ -515,8 +523,7 @@ export function TabularReviewPage({
               <>
                 <b>Export failed</b>
                 <span className="text-muted-foreground block text-xs">
-                  The workbook could not be generated. You can retry the
-                  export.
+                  The workbook could not be generated. You can retry the export.
                 </span>
               </>
             ) : (

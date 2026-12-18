@@ -68,7 +68,11 @@ function StatusBadge({ status }: { status: TabularReviewStatus }) {
   );
 }
 
-const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as const;
+const ROLE_LABEL = {
+  owner: 'Owner',
+  editor: 'Editor',
+  viewer: 'Viewer',
+} as const;
 
 function scopeLabel(review: TabularReviewSummary) {
   return review.matterId ? 'Matter review' : 'Standalone';
@@ -88,11 +92,13 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
       client.list(
         {
           ...(view.query ? { q: view.query } : {}),
-          ...((scopeFacet === 'matter' || scopeFacet === 'standalone'
-            ? scopeFacet
-            : tab === 'matter'
-              ? 'matter'
-              : undefined)
+          ...((
+            scopeFacet === 'matter' || scopeFacet === 'standalone'
+              ? scopeFacet
+              : tab === 'matter'
+                ? 'matter'
+                : undefined
+          )
             ? {
                 scope: (scopeFacet === 'matter' || scopeFacet === 'standalone'
                   ? scopeFacet
@@ -218,7 +224,10 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
             query={view.query}
             onQuery={(query) => view.set({ query })}
             onReset={() =>
-              view.set({ query: '', facets: { scope: [], status: [], tab: [] } })
+              view.set({
+                query: '',
+                facets: { scope: [], status: [], tab: [] },
+              })
             }
             hasFilters={Boolean(view.query || scopeFacet || statusFacet)}
             placeholder="Search reviews"
@@ -236,7 +245,9 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
                 <FacetFilter
                   label="Status"
                   selected={view.facets.status ?? []}
-                  onChange={(values) => view.set({ facets: { status: values } })}
+                  onChange={(values) =>
+                    view.set({ facets: { status: values } })
+                  }
                   options={(
                     Object.keys(STATUS_META) as TabularReviewStatus[]
                   ).map((value) => ({

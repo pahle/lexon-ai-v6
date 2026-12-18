@@ -25,11 +25,12 @@ function summary(overrides: Record<string, unknown> = {}) {
 }
 
 function mockFetch(payload: unknown, status = 200) {
-  return vi.fn(async () =>
-    new Response(JSON.stringify(payload), {
-      status,
-      headers: { 'content-type': 'application/json' },
-    }),
+  return vi.fn(
+    async () =>
+      new Response(JSON.stringify(payload), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
   ) as unknown as typeof fetch;
 }
 
@@ -41,7 +42,11 @@ describe('tabular api client', () => {
     const page = await client.list({ q: 'vendor', scope: 'standalone' });
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.name).toBe('Vendor agreement risk matrix');
-    const url = new URL((fetcher as never as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string, 'https://lexon.test');
+    const url = new URL(
+      (fetcher as never as ReturnType<typeof vi.fn>).mock
+        .calls[0]![0] as string,
+      'https://lexon.test',
+    );
     expect(url.pathname).toBe('/api/tabular-reviews');
     expect(url.searchParams.get('q')).toBe('vendor');
     expect(url.searchParams.get('scope')).toBe('standalone');
@@ -60,7 +65,8 @@ describe('tabular api client', () => {
     const created = await client.create({ name: 'New review', matterId: null });
     expect(created.id).toBe(REVIEW_ID);
     expect(created.columns).toEqual([]);
-    const init = (fetcher as never as ReturnType<typeof vi.fn>).mock.calls[0]![1] as RequestInit;
+    const init = (fetcher as never as ReturnType<typeof vi.fn>).mock
+      .calls[0]![1] as RequestInit;
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({
       name: 'New review',
@@ -87,7 +93,8 @@ describe('tabular api client', () => {
       overwriteManualEdits: false,
     });
     expect(result.targetCellCount).toBe(6);
-    const url = (fetcher as never as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string;
+    const url = (fetcher as never as ReturnType<typeof vi.fn>).mock
+      .calls[0]![0] as string;
     expect(url).toBe(`/api/tabular-reviews/${REVIEW_ID}/runs/estimate`);
   });
 
@@ -111,12 +118,16 @@ describe('tabular api client', () => {
       expectedVersion: 2,
     });
     expect(updated.manuallyEdited).toBe(true);
-    const init = (fetcher as never as ReturnType<typeof vi.fn>).mock.calls[0]![1] as RequestInit;
+    const init = (fetcher as never as ReturnType<typeof vi.fn>).mock
+      .calls[0]![1] as RequestInit;
     expect(init.method).toBe('PATCH');
   });
 
   test('exposes the events endpoint path for the SSE lane', () => {
-    const client = createTabularClient({ baseUrl: '/api', fetch: mockFetch({}) });
+    const client = createTabularClient({
+      baseUrl: '/api',
+      fetch: mockFetch({}),
+    });
     expect(client.eventsUrl(REVIEW_ID)).toBe(
       `/api/tabular-reviews/${REVIEW_ID}/events`,
     );

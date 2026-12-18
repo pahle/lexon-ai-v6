@@ -91,8 +91,8 @@ it('adds a viewer share and removes an existing share', async () => {
   await act(async () => shareButton.click());
   await settleUntil(
     () =>
-      (client.grantShare as never as ReturnType<typeof vi.fn>).mock.calls.length >
-      0,
+      (client.grantShare as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
   );
   expect(client.grantShare).toHaveBeenCalledWith(REVIEW_ID, {
     userId: '33333333-3333-4333-8333-333333333333',

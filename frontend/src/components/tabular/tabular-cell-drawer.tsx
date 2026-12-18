@@ -124,7 +124,10 @@ export function TabularCellDrawer({
               );
             }}
           >
-            <label className="text-muted-foreground text-xs" htmlFor="cell-edit-value">
+            <label
+              className="text-muted-foreground text-xs"
+              htmlFor="cell-edit-value"
+            >
               Cell value
             </label>
             <textarea
@@ -134,7 +137,10 @@ export function TabularCellDrawer({
               onChange={(event) => setDraftValue(event.target.value)}
               className="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
             />
-            <label className="text-muted-foreground text-xs" htmlFor="cell-edit-note">
+            <label
+              className="text-muted-foreground text-xs"
+              htmlFor="cell-edit-note"
+            >
               Reviewer note
             </label>
             <input

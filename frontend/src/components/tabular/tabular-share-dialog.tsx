@@ -67,7 +67,9 @@ export function TabularShareDialog({
       setEmail('');
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'The share could not be added.',
+        cause instanceof Error
+          ? cause.message
+          : 'The share could not be added.',
       );
     } finally {
       setBusy(false);
@@ -82,7 +84,9 @@ export function TabularShareDialog({
       );
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'The share could not be removed.',
+        cause instanceof Error
+          ? cause.message
+          : 'The share could not be removed.',
       );
     }
   };
@@ -107,8 +111,8 @@ export function TabularShareDialog({
       </h2>
       <p className="text-muted-foreground text-sm">
         Sharing stays inside this organization. Viewers can inspect cells and
-        citations and export XLSX; editors can configure columns and start
-        runs. Cross-organization sharing is not available.
+        citations and export XLSX; editors can configure columns and start runs.
+        Cross-organization sharing is not available.
       </p>
       <div className="flex items-end gap-2">
         <div className="flex flex-1 flex-col gap-1">
@@ -128,7 +132,9 @@ export function TabularShareDialog({
         <select
           aria-label="Share role"
           value={role}
-          onChange={(event) => setRole(event.target.value as 'viewer' | 'editor')}
+          onChange={(event) =>
+            setRole(event.target.value as 'viewer' | 'editor')
+          }
           className="border-input bg-background rounded-md border px-2 py-1.5 text-sm"
         >
           <option value="viewer">Viewer</option>

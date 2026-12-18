@@ -5,7 +5,9 @@ import { TabularRerunDialog } from '../src/components/tabular/tabular-rerun-dial
 import { act } from 'react';
 import { render, settle } from './render';
 
-function estimate(overrides: Partial<TabularRunEstimate> = {}): TabularRunEstimate {
+function estimate(
+  overrides: Partial<TabularRunEstimate> = {},
+): TabularRunEstimate {
   return {
     version: 2,
     rowCount: 50,
@@ -53,8 +55,8 @@ it('cost dialog run action carries the estimate version', async () => {
     />,
   );
   await settle();
-  const run = Array.from(document.body.querySelectorAll('button')).find((button) =>
-    button.textContent?.includes('Run review'),
+  const run = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Run review'),
   );
   await act(async () => run?.click());
   await settle();
@@ -122,8 +124,8 @@ it('rerun confirmation carries the overwrite choice', async () => {
   )!;
   await act(async () => checkbox.click());
   await settle();
-  const run = Array.from(document.body.querySelectorAll('button')).find((button) =>
-    button.textContent?.includes('Re-run 164 cells'),
+  const run = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Re-run 164 cells'),
   );
   await act(async () => run?.click());
   await settle();

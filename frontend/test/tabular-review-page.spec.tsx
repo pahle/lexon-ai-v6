@@ -137,7 +137,9 @@ function renderPage(client: TabularApi) {
   );
 }
 
-function clientWithDetail(detailPayload: ReturnType<typeof detail>): TabularApi {
+function clientWithDetail(
+  detailPayload: ReturnType<typeof detail>,
+): TabularApi {
   return {
     detail: vi.fn(async () => detailPayload),
     eventsUrl: (reviewId: string) => `/api/tabular-reviews/${reviewId}/events`,
@@ -159,9 +161,7 @@ it('renders the review head, run status, and matrix once detail loads', async ()
 
 it('applies a streamed cell update in place without remounting the grid', async () => {
   const { container } = await renderPage(clientWithDetail(detail()));
-  await settleUntil(() =>
-    (container.textContent ?? '').includes('Extracting'),
-  );
+  await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
   const regionBefore = container.querySelector('[role="region"]');
   const source = EventSourceStub.instances.at(-1)!;
   source.emit('message', {
@@ -173,9 +173,7 @@ it('applies a streamed cell update in place without remounting the grid', async 
     version: 2,
     occurredAt: '2026-12-16T10:01:00.000Z',
   });
-  await settleUntil(() =>
-    (container.textContent ?? '').includes('1 of 1'),
-  );
+  await settleUntil(() => (container.textContent ?? '').includes('1 of 1'));
   // The grid region never remounts: scroll position survives by construction.
   expect(container.querySelector('[role="region"]')).toBe(regionBefore);
   expect(container.textContent).toContain('1 of 1');
@@ -183,13 +181,11 @@ it('applies a streamed cell update in place without remounting the grid', async 
 
 it('opens the cell drawer on selection and closes it on demand', async () => {
   const { container } = await renderPage(clientWithDetail(detail()));
-  await settleUntil(() =>
-    (container.textContent ?? '').includes('Extracting'),
-  );
+  await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
   const firstCell = container.querySelector<HTMLElement>('[role="gridcell"]');
   firstCell?.click();
-  await settleUntil(() =>
-    container.querySelector('[aria-label="Cell detail"]') !== null,
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') !== null,
   );
   const drawer = container.querySelector('[aria-label="Cell detail"]');
   expect(drawer?.textContent).toContain('Notice period');
@@ -269,8 +265,8 @@ it('opens the cost estimate dialog from the run action and starts the run', asyn
   await act(async () => confirm.click());
   await settleUntil(
     () =>
-      (client.startRun as never as ReturnType<typeof vi.fn>).mock.calls
-        .length > 0,
+      (client.startRun as never as ReturnType<typeof vi.fn>).mock.calls.length >
+      0,
   );
   expect(client.startRun).toHaveBeenCalledWith(REVIEW_ID, {
     estimateVersion: 3,
@@ -308,9 +304,7 @@ it('edits a cell manually through the drawer and preserves the edit on re-render
   expect(editButton).toBeTruthy();
   await act(async () => editButton.click());
   await settleUntil(() => container.querySelector('textarea') !== null);
-  const valueField = container.querySelector(
-    'textarea',
-  ) as HTMLTextAreaElement;
+  const valueField = container.querySelector('textarea') as HTMLTextAreaElement;
   const noteField = container.querySelector(
     'input[aria-label="Reviewer note"]',
   ) as HTMLInputElement;
@@ -336,8 +330,8 @@ it('edits a cell manually through the drawer and preserves the edit on re-render
   await act(async () => saveButton.click());
   await settleUntil(
     () =>
-      (client.editCell as never as ReturnType<typeof vi.fn>).mock.calls
-        .length > 0,
+      (client.editCell as never as ReturnType<typeof vi.fn>).mock.calls.length >
+      0,
   );
   expect(client.editCell).toHaveBeenCalledWith(
     REVIEW_ID,
@@ -381,7 +375,10 @@ it('requests an XLSX export and surfaces the download when the stream reports it
   );
   {
     let ticks = 0;
-    while (!(container.textContent ?? '').includes('Export queued') && ticks < 15) {
+    while (
+      !(container.textContent ?? '').includes('Export queued') &&
+      ticks < 15
+    ) {
       await settle();
       ticks += 1;
     }
@@ -390,13 +387,16 @@ it('requests an XLSX export and surfaces the download when the stream reports it
         `DIAG export-card-missing reqCalls=${(client.requestExport as never as ReturnType<typeof vi.fn>).mock.calls.length} tail=${(container.textContent ?? '').slice(-220)}`,
       );
   }
-  EventSourceStub.instances[EventSourceStub.instances.length - 1]?.emit('message', {
-    type: 'export_status',
-    reviewId: REVIEW_ID,
-    exportId: '66666666-6666-4666-8666-666666666666',
-    status: 'ready',
-    occurredAt: '2026-12-16T10:01:00.000Z',
-  });
+  EventSourceStub.instances[EventSourceStub.instances.length - 1]?.emit(
+    'message',
+    {
+      type: 'export_status',
+      reviewId: REVIEW_ID,
+      exportId: '66666666-6666-4666-8666-666666666666',
+      status: 'ready',
+      occurredAt: '2026-12-16T10:01:00.000Z',
+    },
+  );
   await settleUntil(() =>
     (container.textContent ?? '').includes('XLSX export ready'),
   );
@@ -414,9 +414,7 @@ it('cancels the active run from the header action', async () => {
   client.cancelRun = vi.fn(async () => undefined) as never;
   const view = await renderPage(client);
   const container = view.container;
-  await settleUntil(() =>
-    (container.textContent ?? '').includes('Extracting'),
-  );
+  await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
   EventSourceStub.instances[EventSourceStub.instances.length - 1]?.emit(
     'message',
     {
@@ -477,7 +475,10 @@ it('edits a column question through the column header action', async () => {
   expect(editColumn).toBeTruthy();
   await act(async () => (editColumn as HTMLButtonElement).click());
   let ticks = 0;
-  while (document.body.querySelector('[role="dialog"]') === null && ticks < 15) {
+  while (
+    document.body.querySelector('[role="dialog"]') === null &&
+    ticks < 15
+  ) {
     await settle();
     ticks += 1;
   }
@@ -491,7 +492,10 @@ it('edits a column question through the column header action', async () => {
       HTMLTextAreaElement.prototype,
       'value',
     )!.set!;
-    setter.call(questionField, 'What is the termination notice period in days?');
+    setter.call(
+      questionField,
+      'What is the termination notice period in days?',
+    );
     questionField.dispatchEvent(new Event('input', { bubbles: true }));
   });
   const saveButton = Array.from(document.body.querySelectorAll('button')).find(
@@ -516,4 +520,3 @@ it('edits a column question through the column header action', async () => {
   );
   await view.unmount();
 });
-

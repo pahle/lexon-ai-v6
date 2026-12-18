@@ -1,6 +1,10 @@
 'use client';
 
-import { useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  useMemo,
+  useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import {
   columnPinningFeature,
   tableFeatures,
@@ -31,7 +35,6 @@ const HEADER_HEIGHT = 40;
 
 const features = tableFeatures({ columnPinningFeature });
 
-
 const CELL_META: Record<
   TabularCellStatus,
   {
@@ -48,7 +51,11 @@ const CELL_META: Record<
   cancelled: { label: 'cancelled', emptyText: 'Cancelled', icon: 'cancelled' },
 };
 
-function StateIcon({ kind }: { kind: (typeof CELL_META)[TabularCellStatus]['icon'] }) {
+function StateIcon({
+  kind,
+}: {
+  kind: (typeof CELL_META)[TabularCellStatus]['icon'];
+}) {
   switch (kind) {
     case 'spinner':
       return <Spinner className="size-3" aria-hidden="true" />;
@@ -135,7 +142,8 @@ export function TabularGrid({
   );
   const cellMap = useMemo(() => {
     const map = new Map<string, TabularCell>();
-    for (const entry of cells) map.set(cellKey(entry.rowId, entry.columnId), entry);
+    for (const entry of cells)
+      map.set(cellKey(entry.rowId, entry.columnId), entry);
     return map;
   }, [cells]);
 
@@ -201,10 +209,16 @@ export function TabularGrid({
       scroller.scrollBy({ left: -step, behavior: 'instant' as ScrollBehavior });
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      scroller.scrollBy({ top: vertical, behavior: 'instant' as ScrollBehavior });
+      scroller.scrollBy({
+        top: vertical,
+        behavior: 'instant' as ScrollBehavior,
+      });
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      scroller.scrollBy({ top: -vertical, behavior: 'instant' as ScrollBehavior });
+      scroller.scrollBy({
+        top: -vertical,
+        behavior: 'instant' as ScrollBehavior,
+      });
     } else if (event.key === 'PageDown' || event.key === 'PageUp') {
       event.preventDefault();
       scroller.scrollBy({
@@ -393,7 +407,9 @@ export function TabularGrid({
             >
               <div
                 role="rowheader"
-                data-pinned={pinnedLeft.includes('document') ? 'left' : undefined}
+                data-pinned={
+                  pinnedLeft.includes('document') ? 'left' : undefined
+                }
                 className="border-border bg-background sticky left-0 z-10 flex flex-col justify-center border-r px-3"
                 style={{ width: DOCUMENT_COLUMN_WIDTH }}
               >
@@ -405,13 +421,18 @@ export function TabularGrid({
                 </span>
               </div>
               {virtualColumns.map((virtualColumn) =>
-                renderExtractionCell(row, virtualColumn.index, virtualRow.index),
+                renderExtractionCell(
+                  row,
+                  virtualColumn.index,
+                  virtualRow.index,
+                ),
               )}
             </div>
           );
         })}
       </div>
-      <div className="border-border bg-muted text-muted-foreground sticky bottom-0 left-0 z-20 flex h-7 items-center gap-2 border-t px-2 text-[11px]"
+      <div
+        className="border-border bg-muted text-muted-foreground sticky bottom-0 left-0 z-20 flex h-7 items-center gap-2 border-t px-2 text-[11px]"
         style={{ width: 'max-content', minWidth: '100%' }}
       >
         <Table2Icon className="size-3" aria-hidden="true" />

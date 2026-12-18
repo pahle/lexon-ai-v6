@@ -52,7 +52,9 @@ const text = (container: HTMLElement) => container.textContent ?? '';
 
 it('renders review rows with matrix dimensions and role', async () => {
   const { container } = await renderPage(clientWith([summary()]));
-  await settleUntil(() => text(container).includes('Vendor agreement risk matrix'));
+  await settleUntil(() =>
+    text(container).includes('Vendor agreement risk matrix'),
+  );
   expect(text(container)).toContain('50 × 20');
   expect(text(container)).toContain('Complete');
   expect(text(container)).toContain('Owner');
@@ -86,7 +88,9 @@ it('shows the empty state when there are no reviews', async () => {
 
 it('renders the prototype tab set', async () => {
   const { container } = await renderPage(clientWith([summary()]));
-  await settleUntil(() => text(container).includes('Vendor agreement risk matrix'));
+  await settleUntil(() =>
+    text(container).includes('Vendor agreement risk matrix'),
+  );
   const tabs = Array.from(container.querySelectorAll('[role="tab"]')).map(
     (tab) => tab.textContent,
   );

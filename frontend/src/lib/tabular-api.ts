@@ -33,7 +33,10 @@ export interface TabularApi {
   create(
     input: contracts.TabularReviewCreateInput,
   ): Promise<contracts.TabularReviewDetail>;
-  detail(reviewId: string, signal?: AbortSignal): Promise<contracts.TabularReviewDetail>;
+  detail(
+    reviewId: string,
+    signal?: AbortSignal,
+  ): Promise<contracts.TabularReviewDetail>;
   update(
     reviewId: string,
     input: contracts.TabularReviewUpdateInput,
@@ -101,7 +104,10 @@ export interface TabularApi {
     reviewId: string,
     input: contracts.TabularExportRequestInput,
   ): Promise<contracts.TabularExport>;
-  exportStatus(reviewId: string, exportId: string): Promise<contracts.TabularExport>;
+  exportStatus(
+    reviewId: string,
+    exportId: string,
+  ): Promise<contracts.TabularExport>;
   exportDownloadUrl(reviewId: string, exportId: string): string;
   eventsUrl(reviewId: string): string;
 }
@@ -151,14 +157,27 @@ export function createTabularClient(options: TabularClientOptions): TabularApi {
       if (input.cursor) params.set('cursor', input.cursor);
       if (input.limit) params.set('limit', String(input.limit));
       const query = params.toString();
-      return call(query ? `?${query}` : '', ListResponseSchema, 'GET', undefined, signal);
+      return call(
+        query ? `?${query}` : '',
+        ListResponseSchema,
+        'GET',
+        undefined,
+        signal,
+      );
     },
     create: (input) => call('', DetailSchema, 'POST', input),
-    detail: (reviewId, signal) => call(review(reviewId), DetailSchema, 'GET', undefined, signal),
-    update: (reviewId, input) => call(review(reviewId), DetailSchema, 'PATCH', input),
+    detail: (reviewId, signal) =>
+      call(review(reviewId), DetailSchema, 'GET', undefined, signal),
+    update: (reviewId, input) =>
+      call(review(reviewId), DetailSchema, 'PATCH', input),
     remove: (reviewId) => call(review(reviewId), null, 'DELETE'),
     createColumn: (reviewId, input) =>
-      call(`${review(reviewId)}/columns`, contracts.TabularColumnSchema, 'POST', input),
+      call(
+        `${review(reviewId)}/columns`,
+        contracts.TabularColumnSchema,
+        'POST',
+        input,
+      ),
     updateColumn: (reviewId, columnId, input) =>
       call(
         `${review(reviewId)}/columns/${id(columnId)}`,
@@ -171,7 +190,12 @@ export function createTabularClient(options: TabularClientOptions): TabularApi {
     deleteColumn: (reviewId, columnId) =>
       call(`${review(reviewId)}/columns/${id(columnId)}`, null, 'DELETE'),
     addRow: (reviewId, input) =>
-      call(`${review(reviewId)}/rows`, contracts.TabularRowSchema, 'POST', input),
+      call(
+        `${review(reviewId)}/rows`,
+        contracts.TabularRowSchema,
+        'POST',
+        input,
+      ),
     reorderRows: (reviewId, input) =>
       call(`${review(reviewId)}/rows/reorder`, null, 'POST', input),
     deleteRow: (reviewId, rowId) =>
@@ -202,7 +226,12 @@ export function createTabularClient(options: TabularClientOptions): TabularApi {
       return result.items;
     },
     grantShare: (reviewId, input) =>
-      call(`${review(reviewId)}/shares`, contracts.TabularShareSchema, 'POST', input),
+      call(
+        `${review(reviewId)}/shares`,
+        contracts.TabularShareSchema,
+        'POST',
+        input,
+      ),
     updateShare: (reviewId, userId, input) =>
       call(
         `${review(reviewId)}/shares/${id(userId)}`,
