@@ -78,7 +78,18 @@ export async function startWordAddinBrowserServers(input: {
         port: target.port,
         path: request.url,
         method: request.method,
-        headers: { ...request.headers, host: target.host },
+        headers: {
+          ...request.headers,
+          host: target.host,
+          // The harness terminates test TLS at the loopback proxy. Cookie-only
+          // web handoff writes must retain the deployment's canonical public
+          // origin; bearer machine routes below keep the exact add-in origin
+          // for the dedicated CORS/origin gate.
+          ...(request.url?.startsWith('/api/word-addin/handoff-tickets') &&
+          request.headers.origin
+            ? { origin: target.origin, referer: target.origin }
+            : {}),
+        },
       },
       (upstreamResponse) => {
         response.writeHead(

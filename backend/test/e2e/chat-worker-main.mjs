@@ -608,7 +608,7 @@ function createScriptedGateway() {
       // F19 word insertion acceptance marker: only the model is scripted.
       // The real validation/approval/package/outcome path runs in production.
       const f19Insertion = prompt.match(
-        /^\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
+        /\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
       );
       if (count === 1 && f19Insertion) {
         yield {
