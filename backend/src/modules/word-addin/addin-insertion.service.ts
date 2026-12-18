@@ -238,6 +238,12 @@ export class AddinInsertionService {
       return fragment;
     } catch (error) {
       if (error instanceof AddinInsertionError) throw error;
+      // Temporary CI diagnosis: editor error messages are bounded internal
+      // codes and never contain document, substitution, or fragment content.
+      console.error(
+        'word insertion fragment generation failed',
+        error instanceof Error ? error.message : typeof error,
+      );
       await this.deny(caller, 'fragment_invalid');
       unavailable();
     }

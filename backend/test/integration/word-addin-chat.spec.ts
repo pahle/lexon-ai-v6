@@ -149,6 +149,11 @@ test('word chat endpoint enforces bearer-only access and maps runs exactly', asy
     const bearerHeaders = new Headers({
       authorization: `Bearer ${session.bearerToken}`,
       'content-type': 'application/json',
+      // Browser add-in traffic always carries its exact machine origin. This
+      // must not be misclassified as a cookie CSRF attempt: the bearer is an
+      // explicit, non-ambient credential and the F19 origin gate performs
+      // the exact-origin inventory check independently.
+      origin: TARGET_ORIGIN,
     });
 
     // 1. Cookie and anonymous channels fail uniformly.

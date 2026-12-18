@@ -175,14 +175,13 @@ export async function createIdentityRuntime(
           if (
             !userId &&
             !addinMachine &&
+            !headers.has('authorization') &&
             !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
           ) {
             const origin = headers.get('origin');
             if (
               (origin && origin !== settings.origin) ||
-              (headers.has('cookie') &&
-                !headers.has('authorization') &&
-                origin !== settings.origin) ||
+              (headers.has('cookie') && origin !== settings.origin) ||
               headers.get('sec-fetch-site') === 'cross-site'
             )
               throw new IdentityError('AUTH_REQUIRED', 403);
