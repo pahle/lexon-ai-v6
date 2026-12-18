@@ -168,7 +168,15 @@ export async function createIdentityRuntime(
         if (!path) throw new IdentityError('AUTH_REQUIRED', 403);
         if (path.startsWith('/api/health')) return;
         try {
-          if (!userId && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+          const addinMachine =
+            (path.endsWith('/word-addin/exchange') ||
+              path.endsWith('/word-addin/refresh')) &&
+            request.method === 'POST';
+          if (
+            !userId &&
+            !addinMachine &&
+            !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+          ) {
             const origin = headers.get('origin');
             if (
               (origin && origin !== settings.origin) ||

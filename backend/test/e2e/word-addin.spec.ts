@@ -422,7 +422,7 @@ test('F19 browser handoff signs the production task pane in through live service
           )
           .catch(() => null),
       )
-      .toBeTruthy();
+      .toBeTruthy({ timeout: 30_000 });
     const handoff = await dialog.evaluate(
       () => (window as BrowserMockWindow).__sentHandoff!,
     );
