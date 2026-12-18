@@ -1,0 +1,295 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CircleDashedIcon,
+  RefreshCwIcon,
+  Share2Icon,
+  DownloadIcon,
+  MessageSquareIcon,
+  PlayIcon,
+  CheckCircle2Icon,
+} from 'lucide-react';
+import type {
+  TabularCell,
+  TabularReviewDetail,
+  TabularReviewStreamEvent,
+} from '@lexon/contracts';
+import { TabularReviewStreamEventSchema } from '@lexon/contracts';
+import type { TabularApi } from '@/lib/tabular-api';
+import { TabularGrid } from './tabular-grid';
+import { TabularCellDrawer } from './tabular-cell-drawer';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Spinner } from '../ui/spinner';
+
+type Selection = { rowId: string; columnId: string } | null;
+
+function cellKey(rowId: string, columnId: string) {
+  return `${rowId}:${columnId}`;
+}
+
+/** Merge a stream event into the cached detail, in place per cell. */
+export function applyStreamEvent(
+  detail: TabularReviewDetail,
+  event: TabularReviewStreamEvent,
+): TabularReviewDetail {
+  if (event.reviewId !== detail.id) return detail;
+  if (event.type === 'cell_status' || event.type === 'cell_error') {
+    const key = cellKey(event.rowId, event.columnId);
+    const cells = detail.cells.map((entry) => {
+      if (cellKey(entry.rowId, entry.columnId) !== key) return entry;
+      // Version fencing: a stale event must never overwrite a newer cell.
+      if (entry.version > event.version) return entry;
+      return {
+        ...entry,
+        status: event.type === 'cell_error' ? ('error' as const) : event.status,
+        version: event.version,
+      };
+    });
+    return { ...detail, cells };
+  }
+  return detail;
+}
+
+function useTabularStream(client: TabularApi, reviewId: string) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const source = new EventSource(client.eventsUrl(reviewId));
+    const onMessage = (raw: MessageEvent) => {
+      try {
+        const parsed = TabularReviewStreamEventSchema.safeParse(
+          JSON.parse(raw.data as string),
+        );
+        if (!parsed.success) return;
+        queryClient.setQueryData<TabularReviewDetail>(
+          ['tabular-review', reviewId],
+          (current) => (current ? applyStreamEvent(current, parsed.data) : current),
+        );
+      } catch {
+        // A malformed event must never break the lane; the snapshot
+        // invalidation path resyncs authoritative state.
+      }
+    };
+    source.addEventListener('message', onMessage);
+    return () => {
+      source.removeEventListener('message', onMessage);
+      source.close();
+    };
+  }, [client, reviewId, queryClient]);
+}
+
+function countByStatus(cells: TabularCell[]) {
+  const counts = {
+    done: 0,
+    running: 0,
+    error: 0,
+    stale: 0,
+    pending: 0,
+    cancelled: 0,
+    manual: 0,
+  };
+  for (const cell of cells) {
+    counts[cell.status] += 1;
+    if (cell.manuallyEdited) counts.manual += 1;
+  }
+  return counts;
+}
+
+const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as const;
+
+export function TabularReviewPage({
+  client,
+  reviewId,
+}: {
+  client: TabularApi;
+  reviewId: string;
+}) {
+  const [selected, setSelected] = useState<Selection>(null);
+  const detailQuery = useQuery({
+    queryKey: ['tabular-review', reviewId],
+    queryFn: ({ signal }) => client.detail(reviewId, signal),
+    retry: false,
+  });
+  useTabularStream(client, reviewId);
+
+  const detail = detailQuery.data;
+  const counts = useMemo(
+    () => (detail ? countByStatus(detail.cells) : null),
+    [detail],
+  );
+
+  const selectedCell = useMemo(() => {
+    if (!detail || !selected) return null;
+    return (
+      detail.cells.find(
+        (entry) =>
+          entry.rowId === selected.rowId && entry.columnId === selected.columnId,
+      ) ?? null
+    );
+  }, [detail, selected]);
+  const selectedRow = useMemo(
+    () => detail?.rows.find((row) => row.id === selected?.rowId) ?? null,
+    [detail, selected],
+  );
+  const selectedColumn = useMemo(
+    () =>
+      detail?.columns.find((column) => column.id === selected?.columnId) ?? null,
+    [detail, selected],
+  );
+
+  if (detailQuery.isPending) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex h-full items-center justify-center"
+      >
+        <Spinner className="size-6" />
+        <span className="sr-only">Loading review…</span>
+      </div>
+    );
+  }
+  if (detailQuery.isError || !detail) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2">
+        <p className="text-muted-foreground text-sm">
+          The review could not be loaded.
+        </p>
+        <Button variant="outline" onClick={() => void detailQuery.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  const total = detail.cells.length;
+  const complete = counts!.done;
+  const percent = total === 0 ? 0 : Math.round((complete / total) * 100);
+  const running = detail.status === 'running';
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3 md:px-6">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h1 className="font-serif text-[24px] leading-[normal] font-normal tracking-[-0.005em]">
+            {detail.name}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">
+              {detail.matterId ? 'Matter review' : 'Standalone'}
+            </Badge>
+            <Badge variant="secondary">{detail.rowCount} documents</Badge>
+            <Badge variant="secondary">{detail.columnCount} columns</Badge>
+            <span className="text-muted-foreground text-xs">
+              Your role: {ROLE_LABEL[detail.role]}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm">
+            <Share2Icon aria-hidden="true" />
+            Share
+          </Button>
+          <Button variant="outline" size="sm">
+            <DownloadIcon aria-hidden="true" />
+            Export XLSX
+          </Button>
+          <Button variant="outline" size="sm">
+            <MessageSquareIcon aria-hidden="true" />
+            Chat
+          </Button>
+          {detail.canRun ? (
+            <Button size="sm">
+              <PlayIcon aria-hidden="true" />
+              Run review
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div
+        role="status"
+        className="border-border flex items-center gap-3 border-b px-4 py-2 md:px-6"
+      >
+        {running ? (
+          <Spinner className="size-3.5" aria-hidden="true" />
+        ) : detail.status === 'complete' ? (
+          <CheckCircle2Icon
+            className="size-3.5 text-emerald-600 dark:text-emerald-400"
+            aria-hidden="true"
+          />
+        ) : detail.status === 'rerun_needed' ? (
+          <RefreshCwIcon
+            className="size-3.5 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
+        ) : (
+          <CircleDashedIcon
+            className="text-muted-foreground size-3.5"
+            aria-hidden="true"
+          />
+        )}
+        <span className="min-w-0 flex-1 truncate text-sm">
+          {running ? (
+            <>
+              <b>Run in progress.</b> {complete} of {total} cells complete
+              {counts!.error > 0
+                ? ` · ${counts!.error} errors isolated to their cells`
+                : ''}
+              {counts!.stale > 0 ? ` · ${counts!.stale} stale` : ''}
+              {counts!.manual > 0
+                ? ` · ${counts!.manual} manual edits protected`
+                : ''}
+            </>
+          ) : detail.status === 'rerun_needed' ? (
+            <>
+              <b>Re-run needed.</b> {counts!.stale + counts!.error} cells are
+              stale or failed. Done cells are not repeated
+              {counts!.manual > 0
+                ? `; ${counts!.manual} manual edits stay protected unless you choose otherwise`
+                : ''}
+              .
+            </>
+          ) : detail.status === 'complete' ? (
+            <>
+              <b>Run complete.</b> {complete} of {total} cells done
+              {counts!.error > 0 ? ` · ${counts!.error} errors` : ''}
+              {counts!.manual > 0 ? ` · ${counts!.manual} manual edits` : ''}.
+            </>
+          ) : (
+            <>
+              <b>Ready to run.</b> {total} cells are pending.
+            </>
+          )}
+        </span>
+        <span className="bg-muted relative h-1.5 w-32 overflow-hidden rounded-full">
+          <span
+            className="bg-primary absolute inset-y-0 left-0 rounded-full transition-[width]"
+            style={{ width: `${percent}%` }}
+          />
+        </span>
+        <span className="text-muted-foreground text-xs tabular-nums">
+          {percent}%
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <TabularGrid
+          rows={detail.rows}
+          columns={detail.columns}
+          cells={detail.cells}
+          selected={selected}
+          onSelect={(rowId, columnId) => setSelected({ rowId, columnId })}
+        />
+        {selected && selectedCell && selectedRow && selectedColumn ? (
+          <TabularCellDrawer
+            cell={selectedCell}
+            row={selectedRow}
+            column={selectedColumn}
+            onClose={() => setSelected(null)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}

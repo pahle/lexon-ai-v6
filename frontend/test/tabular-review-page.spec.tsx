@@ -1,0 +1,204 @@
+import { expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { TabularApi } from '../src/lib/tabular-api';
+import { TabularReviewPage } from '../src/components/tabular/tabular-review-page';
+import { render, settleUntil } from './render';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/reviews/11111111-1111-4111-8111-111111111111',
+  useSearchParams: () => new URLSearchParams(''),
+}));
+
+// jsdom geometry stubs so the virtualized grid renders rows.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+  configurable: true,
+  value: 1200,
+});
+Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+  configurable: true,
+  value: 640,
+});
+HTMLElement.prototype.getBoundingClientRect = function getRect() {
+  return {
+    width: 1200,
+    height: 640,
+    top: 0,
+    left: 0,
+    right: 1200,
+    bottom: 640,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect;
+};
+
+const REVIEW_ID = '11111111-1111-4111-8111-111111111111';
+const ROW_ID = '22222222-2222-4222-8222-222222222222';
+const COL_ID = '33333333-3333-4333-8333-333333333333';
+
+function detail(overrides: Record<string, unknown> = {}) {
+  return {
+    id: REVIEW_ID,
+    matterId: null,
+    scope: 'standalone' as const,
+    name: 'Vendor agreement risk matrix',
+    version: 1,
+    status: 'running' as const,
+    rowCount: 1,
+    columnCount: 1,
+    role: 'owner' as const,
+    canEdit: true,
+    canRun: true,
+    canManageShares: true,
+    updatedAt: '2026-12-16T10:00:00.000Z',
+    createdAt: '2026-12-16T09:00:00.000Z',
+    columns: [
+      {
+        id: COL_ID,
+        reviewId: REVIEW_ID,
+        position: 0,
+        label: 'Notice period',
+        question: 'What notice period applies?',
+        outputType: 'text' as const,
+        options: null,
+        modelOverride: null,
+        version: 1,
+      },
+    ],
+    rows: [
+      {
+        id: ROW_ID,
+        reviewId: REVIEW_ID,
+        position: 0,
+        documentVersionId: '44444444-4444-4444-8444-444444444444',
+        documentLabel: 'Services agreement 05.pdf',
+        version: 1,
+      },
+    ],
+    cells: [
+      {
+        rowId: ROW_ID,
+        columnId: COL_ID,
+        status: 'running' as const,
+        value: null,
+        citations: [],
+        verificationState: 'pending' as const,
+        manuallyEdited: false,
+        manualNote: null,
+        version: 1,
+        updatedAt: '2026-12-16T10:00:00.000Z',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+class EventSourceStub {
+  static instances: EventSourceStub[] = [];
+  url: string;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: (() => void) | null = null;
+  listeners = new Map<string, ((event: MessageEvent) => void)[]>();
+  constructor(url: string) {
+    this.url = url;
+    EventSourceStub.instances.push(this);
+  }
+  addEventListener(type: string, listener: (event: MessageEvent) => void) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+  removeEventListener() {}
+  close() {}
+  emit(type: string, data: unknown) {
+    const event = { data: JSON.stringify(data) } as MessageEvent;
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+}
+
+vi.stubGlobal('EventSource', EventSourceStub);
+
+function renderPage(client: TabularApi) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <TabularReviewPage client={client} reviewId={REVIEW_ID} />
+    </QueryClientProvider>,
+  );
+}
+
+function clientWithDetail(detailPayload: ReturnType<typeof detail>): TabularApi {
+  return {
+    detail: vi.fn(async () => detailPayload),
+    eventsUrl: (reviewId: string) => `/api/tabular-reviews/${reviewId}/events`,
+  } as unknown as TabularApi;
+}
+
+it('renders the review head, run status, and matrix once detail loads', async () => {
+  const { container } = await renderPage(clientWithDetail(detail()));
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const text = container.textContent ?? '';
+  expect(text).toContain('1 documents');
+  expect(text).toContain('1 columns');
+  expect(container.querySelector('[role="grid"]')).toBeTruthy();
+  // Run progress: 0 of 1 cells complete while the cell is running.
+  expect(text).toContain('0 of 1');
+});
+
+it('applies a streamed cell update in place without remounting the grid', async () => {
+  const { container } = await renderPage(clientWithDetail(detail()));
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Extracting'),
+  );
+  const regionBefore = container.querySelector('[role="region"]');
+  const source = EventSourceStub.instances.at(-1)!;
+  source.emit('message', {
+    type: 'cell_status',
+    reviewId: REVIEW_ID,
+    rowId: ROW_ID,
+    columnId: COL_ID,
+    status: 'done',
+    version: 2,
+    occurredAt: '2026-12-16T10:01:00.000Z',
+  });
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('1 of 1'),
+  );
+  // The grid region never remounts: scroll position survives by construction.
+  expect(container.querySelector('[role="region"]')).toBe(regionBefore);
+  expect(container.textContent).toContain('1 of 1');
+});
+
+it('opens the cell drawer on selection and closes it on demand', async () => {
+  const { container } = await renderPage(clientWithDetail(detail()));
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Extracting'),
+  );
+  const firstCell = container.querySelector<HTMLElement>('[role="gridcell"]');
+  firstCell?.click();
+  await settleUntil(() =>
+    container.querySelector('[aria-label="Cell detail"]') !== null,
+  );
+  const drawer = container.querySelector('[aria-label="Cell detail"]');
+  expect(drawer?.textContent).toContain('Notice period');
+  expect(drawer?.textContent).toContain('Services agreement 05.pdf');
+  const close = drawer?.querySelector<HTMLElement>(
+    '[aria-label="Close cell detail"]',
+  );
+  close?.click();
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') === null,
+  );
+  expect(container.querySelector('[aria-label="Cell detail"]')).toBeNull();
+});

@@ -31,7 +31,6 @@ const HEADER_HEIGHT = 40;
 
 const features = tableFeatures({ columnPinningFeature });
 
-type RowModel = TabularRow;
 
 const CELL_META: Record<
   TabularCellStatus,

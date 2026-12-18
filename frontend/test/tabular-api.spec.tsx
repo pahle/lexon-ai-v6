@@ -96,7 +96,7 @@ describe('tabular api client', () => {
       rowId: ROW_ID,
       columnId: COLUMN_ID,
       status: 'done',
-      value: { type: 'number', value: 30 },
+      value: { type: 'text', text: '30 days' },
       citations: [],
       verificationState: 'verified',
       manuallyEdited: true,
@@ -107,7 +107,7 @@ describe('tabular api client', () => {
     const fetcher = mockFetch(cell);
     const client = createTabularClient({ baseUrl: '/api', fetch: fetcher });
     const updated = await client.editCell(REVIEW_ID, ROW_ID, COLUMN_ID, {
-      value: { type: 'number', value: 30 },
+      value: { type: 'text', text: '30 days' },
       expectedVersion: 2,
     });
     expect(updated.manuallyEdited).toBe(true);
