@@ -57,9 +57,10 @@ jobs:
     # Hosted runners are ~60% slower than when this budget was set: the same
     # 346 test files on the same ubuntu-24.04 image (20261122.23.1) went from
     # 442 s vitest time (run 46625814709) to 711 s (run 46802100516), and the
-    # job twice died at the 20 min cap with the frontend tail >95% done.
-    # Revisit after the F6 merge (see F6-acceptance.md).
-    timeout-minutes: 30
+    # job twice died at the 20 min cap with the frontend tail >95% done, and
+    # the now-larger suite has also hit the 30 min wall on a loaded runner.
+    # Revisit sharding after the roadmap merge train.
+    timeout-minutes: 40
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1
@@ -149,8 +150,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The shard wall time is dominated by the serial browser files (single
     # worker by design) plus compose boot; successful runs already measure
-    # 21+ minutes, so 25 repeatedly cancelled green work at the wall.
-    timeout-minutes: 30
+    # 21+ minutes, and loaded-runner variance repeatedly cancelled green work
+    # at both the old 25-minute wall and the 30-minute wall.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
