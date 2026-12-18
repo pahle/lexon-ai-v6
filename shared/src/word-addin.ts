@@ -25,6 +25,24 @@ export type AddinTicketExchangeRequest = z.infer<
   typeof addinTicketExchangeRequestSchema
 >;
 
+/**
+ * Capability metadata returned with exchange/refresh (spec §4.2 step 6):
+ * non-secret server-declared facts the task pane needs to render honestly —
+ * which surfaces this deployment supports and the client-version floor.
+ * Never carries user, document, or credential material.
+ */
+export const addinCapabilityMetadataSchema = z.strictObject({
+  surfaces: z.strictObject({
+    wordChat: z.boolean(),
+    insertion: z.boolean(),
+  }),
+  minimumAddinVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  currentAddinVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+});
+export type AddinCapabilityMetadata = z.infer<
+  typeof addinCapabilityMetadataSchema
+>;
+
 export const addinSessionSchema = z.strictObject({
   bearerToken: z.string().min(1),
   bearerExpiresAt: z.iso.datetime(),
@@ -32,6 +50,7 @@ export const addinSessionSchema = z.strictObject({
   userId: z.uuid(),
   organizationId: z.uuid(),
   targetOrigin: z.string().startsWith('https://'),
+  capabilities: addinCapabilityMetadataSchema,
 });
 export type AddinSession = z.infer<typeof addinSessionSchema>;
 

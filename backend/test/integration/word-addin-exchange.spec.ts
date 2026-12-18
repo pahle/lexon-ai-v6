@@ -112,6 +112,13 @@ test('valid single-use exchange returns bearer session and refresh grant exactly
     expect(parsed.userId).toBe(issued.userId);
     expect(parsed.organizationId).toBe(issued.orgId);
     expect(parsed.targetOrigin).toBe(TARGET_ORIGIN);
+    // Spec 4.2 step 6 capability metadata: non-secret server-declared facts —
+    // surfaces available and the version floor, never user/document material.
+    expect(parsed.capabilities).toEqual({
+      surfaces: { wordChat: true, insertion: true },
+      minimumAddinVersion: '0.1.0',
+      currentAddinVersion: '0.1.0',
+    });
     expect('ticket' in parsed).toBe(false);
     const skew = Date.parse(parsed.bearerExpiresAt) - Date.now();
     expect(skew).toBeGreaterThan(600_000);

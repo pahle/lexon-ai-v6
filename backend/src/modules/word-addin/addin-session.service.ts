@@ -33,6 +33,21 @@ const hexBytea = (value: Buffer) => `\\x${value.toString('hex')}`;
 
 export interface AddinSessionConfig {
   targetOrigin: string | null;
+  minimumVersion?: string;
+  currentVersion?: string;
+}
+
+// Spec 4.2 step 6: exchange/refresh return capability metadata — non-secret
+// server-declared facts only. Both surfaces are unconditionally available in
+// this deployment shape; the version fields let the task pane render upgrade
+// state without a second round trip.
+function capabilityMetadata(config: AddinSessionConfig) {
+  return {
+    surfaces: { wordChat: true, insertion: true },
+    minimumAddinVersion: config.minimumVersion ?? '0.1.0',
+    currentAddinVersion:
+      config.currentVersion ?? config.minimumVersion ?? '0.1.0',
+  };
 }
 
 /**
@@ -64,6 +79,7 @@ export class AddinSessionService {
     userId: string;
     organizationId: string;
     targetOrigin: string;
+    capabilities: ReturnType<typeof capabilityMetadata>;
   }> {
     if (!this.config.targetOrigin) this.uniform();
     const parsed = exchangeInput.safeParse(input);
@@ -149,6 +165,7 @@ export class AddinSessionService {
       userId: row.user_id,
       organizationId: row.org_id,
       targetOrigin: this.config.targetOrigin!,
+      capabilities: capabilityMetadata(this.config),
     };
   }
 
@@ -167,6 +184,7 @@ export class AddinSessionService {
     userId: string;
     organizationId: string;
     targetOrigin: string;
+    capabilities: ReturnType<typeof capabilityMetadata>;
   }> {
     if (!this.config.targetOrigin) this.uniform();
     const parsed = refreshInput.safeParse(input);
@@ -226,6 +244,7 @@ export class AddinSessionService {
       userId: row.user_id,
       organizationId: row.org_id,
       targetOrigin: this.config.targetOrigin!,
+      capabilities: capabilityMetadata(this.config),
     };
   }
 

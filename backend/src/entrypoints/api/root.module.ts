@@ -193,6 +193,8 @@ export class ApiRootModule {
                 useFactory: (database: TenantDatabase, integration: never) =>
                   new AddinSessionService(database, integration, {
                     targetOrigin: config.auth.addinTargetOrigin,
+                    minimumVersion: config.auth.addinMinimumVersion,
+                    currentVersion: config.auth.addinMinimumVersion,
                   }),
               },
               {
