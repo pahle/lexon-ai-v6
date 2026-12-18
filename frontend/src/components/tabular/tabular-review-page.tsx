@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CircleDashedIcon,
   RefreshCwIcon,
+  XCircleIcon,
   Share2Icon,
   DownloadIcon,
   MessageSquareIcon,
@@ -15,11 +16,14 @@ import type {
   TabularCell,
   TabularReviewDetail,
   TabularReviewStreamEvent,
+  TabularRunEstimate,
 } from '@lexon/contracts';
 import { TabularReviewStreamEventSchema } from '@lexon/contracts';
 import type { TabularApi } from '@/lib/tabular-api';
 import { TabularGrid } from './tabular-grid';
 import { TabularCellDrawer } from './tabular-cell-drawer';
+import { TabularCostDialog } from './tabular-cost-dialog';
+import { TabularRerunDialog } from './tabular-rerun-dialog';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
@@ -107,6 +111,15 @@ export function TabularReviewPage({
   reviewId: string;
 }) {
   const [selected, setSelected] = useState<Selection>(null);
+  const [costEstimate, setCostEstimate] = useState<TabularRunEstimate | null>(
+    null,
+  );
+  const [estimateState, setEstimateState] = useState<
+    'estimating' | 'ready' | 'starting'
+  >('estimating');
+  const [rerunOpen, setRerunOpen] = useState(false);
+  const [rerunState, setRerunState] = useState<'ready' | 'starting'>('ready');
+  const [actionError, setActionError] = useState<string | null>(null);
   const detailQuery = useQuery({
     queryKey: ['tabular-review', reviewId],
     queryFn: ({ signal }) => client.detail(reviewId, signal),
@@ -138,6 +151,54 @@ export function TabularReviewPage({
       detail?.columns.find((column) => column.id === selected?.columnId) ?? null,
     [detail, selected],
   );
+
+
+  const openCostEstimate = async () => {
+    setActionError(null);
+    setEstimateState('estimating');
+    setCostEstimate(null);
+    try {
+      const estimate = await client.estimateRun(reviewId, {
+        overwriteManualEdits: false,
+      });
+      setCostEstimate(estimate);
+      setEstimateState('ready');
+    } catch {
+      setActionError('The cost estimate could not be prepared.');
+    }
+  };
+  const startRun = async (estimateVersion: number) => {
+    setEstimateState('starting');
+    try {
+      await client.startRun(reviewId, {
+        estimateVersion,
+        overwriteManualEdits: false,
+      });
+      setCostEstimate(null);
+      await detailQuery.refetch();
+    } catch {
+      setEstimateState('ready');
+      setActionError('The run could not be started.');
+    }
+  };
+  const rerun = async ({ overwriteManualEdits }: { overwriteManualEdits: boolean }) => {
+    setRerunState('starting');
+    try {
+      const estimate = await client.estimateRun(reviewId, {
+        overwriteManualEdits,
+      });
+      await client.startRun(reviewId, {
+        estimateVersion: estimate.version,
+        overwriteManualEdits,
+      });
+      setRerunOpen(false);
+      setRerunState('ready');
+      await detailQuery.refetch();
+    } catch {
+      setRerunState('ready');
+      setActionError('The re-run could not be started.');
+    }
+  };
 
   if (detailQuery.isPending) {
     return (
@@ -200,8 +261,24 @@ export function TabularReviewPage({
             <MessageSquareIcon aria-hidden="true" />
             Chat
           </Button>
-          {detail.canRun ? (
-            <Button size="sm">
+          {running && detail.canRun ? (
+            <Button variant="outline" size="sm">
+              <XCircleIcon aria-hidden="true" />
+              Cancel run
+            </Button>
+          ) : null}
+          {detail.canRun && counts!.stale + counts!.error > 0 && !running ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRerunOpen(true)}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              Re-run stale/failed
+            </Button>
+          ) : null}
+          {detail.canRun && !running ? (
+            <Button size="sm" onClick={() => void openCostEstimate()}>
               <PlayIcon aria-hidden="true" />
               Run review
             </Button>
@@ -290,6 +367,34 @@ export function TabularReviewPage({
           />
         ) : null}
       </div>
+      {actionError ? (
+        <p role="alert" className="text-destructive px-4 py-1 text-xs">
+          {actionError}
+        </p>
+      ) : null}
+      {costEstimate || estimateState === 'estimating' ? (
+        costEstimate ? (
+          <TabularCostDialog
+            estimate={costEstimate}
+            state={estimateState}
+            onCancel={() => {
+              setCostEstimate(null);
+              setEstimateState('estimating');
+            }}
+            onRun={(version) => void startRun(version)}
+          />
+        ) : null
+      ) : null}
+      {rerunOpen ? (
+        <TabularRerunDialog
+          staleCount={counts!.stale}
+          errorCount={counts!.error}
+          manualCount={counts!.manual}
+          state={rerunState}
+          onCancel={() => setRerunOpen(false)}
+          onRerun={(input) => void rerun(input)}
+        />
+      ) : null}
     </div>
   );
 }

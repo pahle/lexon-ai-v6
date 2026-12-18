@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { TabularApi } from '../src/lib/tabular-api';
 import { TabularReviewPage } from '../src/components/tabular/tabular-review-page';
+import { act } from 'react';
 import { render, settleUntil } from './render';
 
 vi.mock('next/navigation', () => ({
@@ -201,4 +202,79 @@ it('opens the cell drawer on selection and closes it on demand', async () => {
     () => container.querySelector('[aria-label="Cell detail"]') === null,
   );
   expect(container.querySelector('[aria-label="Cell detail"]')).toBeNull();
+});
+
+it('opens the cost estimate dialog from the run action and starts the run', async () => {
+  const detailPayload = detail({
+    status: 'draft',
+    cells: [
+      {
+        rowId: ROW_ID,
+        columnId: COL_ID,
+        status: 'pending',
+        value: null,
+        citations: [],
+        verificationState: 'not_applicable',
+        manuallyEdited: false,
+        manualNote: null,
+        version: 1,
+        updatedAt: '2026-12-16T10:00:00.000Z',
+      },
+    ],
+  });
+  const client = clientWithDetail(detailPayload);
+  client.estimateRun = vi.fn(async () => ({
+    version: 3,
+    rowCount: 1,
+    columnCount: 1,
+    targetCellCount: 1,
+    estimatedModelCalls: 1,
+    estimatedInputTokensMin: 500,
+    estimatedInputTokensMax: 900,
+    estimatedOutputTokens: 256,
+    estimatedCostUsdMin: 0.01,
+    estimatedCostUsdMax: 0.02,
+  }));
+  client.startRun = vi.fn(async () => ({
+    id: '55555555-5555-4555-8555-555555555555',
+    reviewId: REVIEW_ID,
+    status: 'queued' as const,
+    generation: 1,
+    targetCellCount: 1,
+    completedCellCount: 0,
+    errorCellCount: 0,
+    cancelledCellCount: 0,
+    startedAt: null,
+    completedAt: null,
+  }));
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const runButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Run review'),
+  )!;
+  await act(async () => runButton.click());
+  await settleUntil(
+    () => document.body.querySelector('[role="dialog"]') !== null,
+  );
+  expect(document.body.textContent).toContain('Run tabular review?');
+  expect(client.estimateRun).toHaveBeenCalled();
+  const confirm = Array.from(document.body.querySelectorAll('button')).find(
+    (button) =>
+      button.textContent?.includes('Run review') &&
+      button.closest('[role="dialog"]') !== null,
+  )!;
+  await act(async () => confirm.click());
+  await settleUntil(
+    () =>
+      (client.startRun as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  expect(client.startRun).toHaveBeenCalledWith(REVIEW_ID, {
+    estimateVersion: 3,
+    overwriteManualEdits: false,
+  });
+  await view.unmount();
 });
