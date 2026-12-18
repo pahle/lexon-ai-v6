@@ -143,7 +143,7 @@ jobs:
         run: pnpm --filter @lexon/word-add-in test:e2e
       - name: Upload F19 Word Add-in visual captures
         if: env.LEXON_RUN_ALL == 'true' && success() || failure()
-        uses: actions/upload-artifact@b112ee36a7437f6c1623c42fb4c7c464e9f37621 # v7.0.1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: f19-word-addin-visual-${{ github.sha }}
           path: word-add-in/test/e2e/captures
