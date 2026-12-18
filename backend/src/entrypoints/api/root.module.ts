@@ -267,10 +267,11 @@ export class ApiRootModule {
                         async (tx) => {
                           const row = await requireSession(tx).client.query<{
                             name: string | null;
-                          }>('SELECT name FROM auth."user" WHERE id=$1', [
-                            caller.userId,
-                          ]);
-                          return row.rows[0]?.name ?? null;
+                          }>(
+                            'SELECT auth.lexon_current_user_display_name($1,$2) AS name',
+                            [caller.orgId, caller.userId],
+                          );
+                          return row.rows[0]?.name?.slice(0, 240) ?? null;
                         },
                       );
                       return `Lexon AI (on behalf of ${name ?? 'Lexon user'})`;
