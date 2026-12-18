@@ -1,21 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-
-function SpikeHarness() {
-  return (
-    <main className="lexon-taskpane">
-      <h1>Lexon</h1>
-      <p>Word add-in static bundle harness.</p>
-    </main>
-  );
-}
+import { TaskpaneController } from './controller.js';
 
 function render() {
   const element = document.getElementById('root');
   if (!element) return;
   createRoot(element).render(
     <StrictMode>
-      <SpikeHarness />
+      <TaskpaneController />
     </StrictMode>,
   );
 }

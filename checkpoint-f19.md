@@ -891,3 +891,5 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
        Rebuild shared after editing shared/src. Migrations stay in 0206-0219
        if any new ones arise — and ANY new migration MUST extend the revert
        lattice (item 56) plus RLS seed catalog (item 60).
+
+66. STOP (d) implementation checkpoint: production r32 templates/token CSS, two-stage bootstrap, state machine, tracked-paragraph target module, and deterministic visual harness are implemented. Local gates currently green: 96 word-add-in unit tests, package tsc, production webpack build, and 60 Chromium captures with zero axe violations after accessible landmark/heading and deleted-text contrast fixes. Controller integration remains partial: sign-in handoff and quick-action chat creation are wired, but approval SSE/insertion orchestration and live-backend E2E remain incomplete and must not be represented as complete. Captures under word-add-in/test/e2e/captures are local Darwin proof only; Linux captures must be regenerated in CI/Linux and no baseline may be promoted before owner adjudication.
