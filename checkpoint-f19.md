@@ -702,3 +702,25 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     fully clean. FINAL VERIFICATION LESSON: the CI gate sequence is root
     prettier format:check -> root pnpm lint -> typecheck -> tests. Every
     one must pass locally before pushing. Never trust eslint src/ alone.
+
+50. **E2E-CAUGHT PRODUCTION DEFECT FIXED** (pushed after 1e1dc8c3): compose-e2e
+    shard 1 failed 19m45s in "Full Compose browser API and topology layer".
+    ROOT CAUSE: the add-in version gate enforced X-Lexon-Addin-Version on
+    SHARED inventory routes (GET /api/chats, /api/runs/*/events, cancel,
+    decision) for EVERY caller — but cookie-authenticated web browsers never
+    carry that header, so the web product's own chat reads and SSE streams
+    were 426-rejected. The version contract is an add-in compatibility
+    control, never a web gate. Fix: enforcement binds /api/word-addin/*
+    machine endpoints always, shared routes only when caller bears a Bearer
+    credential. Regression proof: web/no-origin pass untouched, bearer
+    without/malformed version gets uniform 426, bearer+current passes.
+    word-addin-cors.spec now 5/5. Evidence doc updated with the discovery.
+    LESSON: shared-route middleware must always ask "what does the web
+    product send?" — a gate correct for machine callers can silently break
+    the first-party product when the route is shared.
+
+51. CI STATE: unit-integration package gates pass locally in dependency
+    order (contracts/backend/frontend/word-add-in/evals lint+build+
+    typecheck). Awaiting exact-head e2e confirmation at the fixed head.
+    NEXT: once CI green, post STOP (c) adjudication request on PR #363
+    citing docs/references/F19-stop-c-evidence.md. STOP (b) still pending.
