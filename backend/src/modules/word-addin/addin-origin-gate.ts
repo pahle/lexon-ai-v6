@@ -122,21 +122,20 @@ export function createAddinOriginGate(config: AddinOriginGateConfig) {
       return;
     }
 
-    // Version enforcement binds machine-channel traffic only: the add-in-only
-    // machine endpoints always, and shared run/chat routes when the caller
-    // bears a Bearer credential (the add-in's channel). Cookie-authenticated
-    // web browser traffic on the shared routes never carries the add-in
-    // version header and must pass through unchanged — the version contract
-    // is an add-in compatibility control, never a web-product gate.
-    const bearer =
-      typeof request.headers.authorization === 'string' &&
-      request.headers.authorization.startsWith('Bearer ');
+    // Version enforcement binds add-in-channel traffic only. The add-in-only
+    // machine endpoints always require the header — no add-in contract exists
+    // without it. Shared run/chat routes serve the web product and
+    // platform-issued bearer sessions too, neither of which carries add-in
+    // versioning: there the header is validated when presented (an add-in
+    // identifying itself is held to the compatibility contract) but never
+    // required, since the add-in client sends it on every call by
+    // construction and session establishment itself is machine-route gated.
     const machineRoute = path.startsWith('/api/word-addin/');
-    if (!machineRoute && !bearer) {
+    const version = request.headers['x-lexon-addin-version'];
+    if (!machineRoute && typeof version !== 'string') {
       next();
       return;
     }
-    const version = request.headers['x-lexon-addin-version'];
     if (
       typeof version !== 'string' ||
       !VERSION_PATTERN.test(version) ||

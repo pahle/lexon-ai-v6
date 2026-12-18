@@ -206,7 +206,7 @@ test('actual responses carry allow-origin only for the exact origin on gated rou
   }
 });
 
-test('shared inventory routes gate bearer traffic but never cookie web traffic', async ({
+test('shared inventory routes validate presented add-in versions but never gate unversioned traffic', async ({
   services,
 }) => {
   void services;
@@ -222,11 +222,20 @@ test('shared inventory routes gate bearer traffic but never cookie web traffic',
     // also passes — the version contract never binds non-bearer callers.
     const cookie = await call({});
     expect(cookie.status).toBe(200);
-    // Bearer machine traffic WITHOUT the version header: hard 426 — an
-    // outdated add-in never reaches the shared security surface.
-    const outdated = await call({ authorization: 'Bearer machine-token' });
-    expect(outdated.status).toBe(426);
-    // Bearer with a malformed version: same uniform rejection.
+    // Bearer WITHOUT the version header passes: platform bearer sessions
+    // legitimately use the shared routes and never carry add-in versioning —
+    // the contract only binds callers that identify themselves as add-ins.
+    const platformBearer = await call({
+      authorization: 'Bearer machine-token',
+    });
+    expect(platformBearer.status).toBe(200);
+    // Bearer presenting a malformed add-in version: an add-in identifying
+    // itself is held to the compatibility contract — uniform 426.
+    const belowMinimum = await call({
+      authorization: 'Bearer machine-token',
+      'x-lexon-addin-version': '0.0.1',
+    });
+    expect(belowMinimum.status).toBe(426);
     const malformed = await call({
       authorization: 'Bearer machine-token',
       'x-lexon-addin-version': 'garbage',

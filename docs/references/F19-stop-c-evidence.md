@@ -112,9 +112,12 @@ contract, fragment structure) are proven here.
    for every caller. Cookie-authenticated web browsers legitimately never
    carry the header, so the gate 426-rejected the web product's own chat
    reads and run-event streams — caught by the compose-e2e browser suite.
-   Enforcement now binds the add-in-only machine endpoints always, and
-   shared run/chat routes only when the caller bears a Bearer credential;
-   the regression proof covers web/bearer/malformed/current matrix.
+   Enforcement now binds the add-in-only machine endpoints always; shared
+   run/chat routes validate the version header when a caller presents one
+   (an add-in identifying itself is held to the contract) but never require
+   it, because platform bearer sessions and cookie web traffic legitimately
+   use the same routes without add-in versioning — the platform-bearer SSE
+   suite caught this second over-gating instance before adjudication.
 
 ## Known honest limitations
 
