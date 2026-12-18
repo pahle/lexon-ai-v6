@@ -63,7 +63,7 @@ export function HandoffClient({
     setPhase({ kind: 'delivering' });
     void (async () => {
       try {
-        const response = await fetch('/api/word-add-in/handoff-tickets', {
+        const response = await fetch('/api/word-addin/handoff-tickets', {
           method: 'POST',
           credentials: 'include',
           headers: { 'content-type': 'application/json' },

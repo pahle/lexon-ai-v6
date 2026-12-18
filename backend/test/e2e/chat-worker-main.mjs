@@ -629,7 +629,7 @@ function createScriptedGateway() {
       const f19Insertion = prompt.match(
         /\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
       );
-      if (count === 1 && f19Insertion) {
+      if (f19Insertion) {
         yield {
           type: 'tool-proposal',
           toolCallId: `f19-word-insertion-${runId}`,
