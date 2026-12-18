@@ -147,6 +147,18 @@ describe('chat contracts', () => {
         CreateChatInputSchema.safeParse({ ...validCreate, [field]: 'bad-id' })
           .success,
       ).toBe(false);
+    expect(
+      CreateChatInputSchema.safeParse({
+        ...validCreate,
+        tabularReviewId: chatId,
+      }).success,
+    ).toBe(true);
+    expect(
+      CreateChatInputSchema.safeParse({
+        ...validCreate,
+        tabularReviewId: 'bad-id',
+      }).success,
+    ).toBe(false);
   });
 
   it('validates a parent-linked message tree and a leaf within that tree', () => {

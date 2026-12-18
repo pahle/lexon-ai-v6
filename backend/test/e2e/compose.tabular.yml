@@ -1,0 +1,18 @@
+services:
+  ai-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?Use the manifest loader}
+      target: e2e-test-worker
+    command: [node, backend/test/e2e/tabular-worker-main.mjs]
+    volumes:
+      - ./backend/test/e2e/tabular-worker-main.mjs:/app/backend/test/e2e/tabular-worker-main.mjs:ro
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?Use the manifest loader}
+      target: e2e-test-runtime

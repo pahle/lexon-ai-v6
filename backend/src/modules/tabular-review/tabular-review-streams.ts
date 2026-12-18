@@ -50,7 +50,7 @@ export class ReviewStreamPublisher {
   ): Promise<void> {
     const parsed = TabularReviewStreamEventSchema.parse(event);
     try {
-      if (this.#client.status === 'wait') void this.#client.connect();
+      if (this.#client.status === 'wait') await this.#client.connect();
       const key = reviewStreamKey(this.#prefix, reviewId);
       await this.#client.eval(
         PUBLISH_WITHOUT_DELETION_SCRIPT,

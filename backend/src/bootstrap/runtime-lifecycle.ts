@@ -44,6 +44,7 @@ import {
 } from '../infrastructure/storage/index.js';
 import { TabularExportWorker } from '../modules/tabular-review/export/tabular-export.worker.js';
 import { TabularReviewRepository } from '../modules/tabular-review/tabular-review.repository.js';
+import { ReviewStreamPublisher } from '../modules/tabular-review/tabular-review-streams.js';
 import { AccountDeletionWorker } from '../modules/lifecycle/account-deletion.worker.js';
 import { TabularExtractionWorker } from '../modules/tabular-review/tabular-extraction-worker.js';
 import type { PinoLogger } from 'nestjs-pino';
@@ -54,6 +55,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
   #abort = new AbortController();
   #dispatchTask: Promise<void> | undefined;
   #writer: HealthWriter | undefined;
+  #tabularExportPublisher: ReviewStreamPublisher | undefined;
   constructor(
     private readonly config: RuntimeConfig,
     private readonly db: TenantDatabase,
@@ -137,11 +139,16 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
                 return this.config.documentObjectKeys.kek;
               },
             });
+            this.#tabularExportPublisher = new ReviewStreamPublisher(
+              this.config.valkey.streamsUrl,
+              this.config.queuePrefix,
+            );
             const exporter = new TabularExportWorker(
               db,
               new EncryptedObjectStorage(storage),
               exportKeys,
               new TabularReviewRepository(),
+              this.#tabularExportPublisher,
             );
             documents.registerTabularExport({
               strategy: 'cleanup-work',
@@ -319,6 +326,7 @@ export class RuntimeLifecycle implements OnModuleInit, OnModuleDestroy {
     await this.chatCleanupWorker?.close();
     await this.runStreams?.close();
     await this.streamHub?.close();
+    await this.#tabularExportPublisher?.close();
     await this.producer?.close();
     await this.storage?.close();
     await closeValkeyPolicyClients();

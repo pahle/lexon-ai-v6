@@ -98,7 +98,10 @@ function chatReadWhere(
     `WHERE s.org_id=${alias}.org_id AND s.chat_id=${alias}.id ` +
     `AND s.user_id=${userParam}))) ` +
     `OR (${alias}.project_id IS NOT NULL ` +
-    `AND ops.lexon_project_access(${alias}.org_id,${alias}.project_id,${userParam})<>'none'))`
+    `AND ops.lexon_project_access(${alias}.org_id,${alias}.project_id,${userParam})<>'none') ` +
+    `OR EXISTS (SELECT 1 FROM app.tabular_review_chats review_chat ` +
+    `WHERE review_chat.org_id=${alias}.org_id AND review_chat.chat_id=${alias}.id ` +
+    `AND ops.lexon_tabular_review_access(review_chat.org_id,review_chat.review_id,${userParam})<>'none'))`
   );
 }
 

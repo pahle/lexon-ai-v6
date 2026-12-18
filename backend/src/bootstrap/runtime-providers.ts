@@ -521,6 +521,10 @@ export function runtimeProviders(
         dependencies.find(
           (x): x is AccountDeletionWorker => x instanceof AccountDeletionWorker,
         ),
+        dependencies.find(
+          (x): x is TabularExtractionWorker =>
+            x instanceof TabularExtractionWorker,
+        ),
       ),
   });
   return providers;

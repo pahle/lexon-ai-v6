@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 const identityFile = 'backend/test/e2e/compose.identity.yml';
 const loadFile = 'backend/test/e2e/compose.chat-load.yml';
 const proofFile = 'backend/test/e2e/compose.chat-runtime-proof.yml';
+const tabularFile = 'backend/test/e2e/compose.tabular.yml';
 
 export function stackProblems({ composeFiles, api, aiWorker, frontend }) {
   const has = (name) => composeFiles.some((file) => file.endsWith(name));
@@ -31,10 +32,13 @@ export function stackProblems({ composeFiles, api, aiWorker, frontend }) {
       );
   }
   if (has(proofFile)) {
+    const workerEntry = has(tabularFile)
+      ? 'backend/test/e2e/tabular-worker-main.mjs'
+      : 'backend/test/e2e/chat-worker-main.mjs';
     if (!aiWorker?.running) problems.push('ai-worker is not running');
-    else if (!aiWorker.cmd.includes('backend/test/e2e/chat-worker-main.mjs'))
+    else if (!aiWorker.cmd.includes(workerEntry))
       problems.push(
-        'ai-worker lost the chat-runtime-proof overlay (chat-worker-main.mjs command)',
+        `ai-worker lost the ${has(tabularFile) ? 'tabular-review' : 'chat-runtime-proof'} overlay (${workerEntry.split('/').pop()} command)`,
       );
   }
   if (frontend?.env.some((v) => v.startsWith('LEXON_VISUAL_DEV=')))

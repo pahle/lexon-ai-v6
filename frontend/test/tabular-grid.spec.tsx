@@ -53,8 +53,12 @@ function makeRows(count: number): TabularRow[] {
         : `22222222-2222-4222-8222-2222222222${String(index).padStart(2, '0')}`,
     reviewId: '11111111-1111-4111-8111-111111111111',
     position: index,
+    documentId: `77777777-7777-4777-8777-7777777777${String(index).padStart(2, '0')}`,
     documentVersionId: `44444444-4444-4444-8444-4444444444${String(index).padStart(2, '0')}`,
     documentLabel: `Services agreement ${String(index + 1).padStart(2, '0')}.pdf`,
+    documentProjectId: '88888888-8888-4888-8888-888888888888',
+    libraryScope: null,
+    libraryKind: null,
     version: 1,
   }));
 }

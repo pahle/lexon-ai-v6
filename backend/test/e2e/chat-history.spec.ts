@@ -678,8 +678,8 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     );
   // Assistant (links to New chat), its sub-items New chat and Chats, then the
   // Library group — open by default in r21 — whose trigger and Files sub-item
-  // both link to the personal files collection, then Workflows, Skills, and the
-  // Matters group, also open by default as in r18.
+  // both link to the personal files collection, then Workflows, Skills,
+  // Reviews (F13), and the Matters group, also open by default as in r18.
   expect(primaryHrefs).toEqual([
     '/workspace',
     '/workspace',
@@ -689,6 +689,7 @@ test('workspace navigation order and keyboard access survive collapsed sidebar s
     '/library/personal/templates',
     '/workflows',
     '/skills',
+    '/reviews',
     '/matters',
     '/matters',
   ]);

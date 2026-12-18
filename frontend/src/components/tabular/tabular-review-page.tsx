@@ -21,12 +21,16 @@ import type {
 } from '@lexon/contracts';
 import { TabularReviewStreamEventSchema } from '@lexon/contracts';
 import type { TabularApi } from '@/lib/tabular-api';
+import { identityApi } from '../organizations/page-state';
+import { useWorkspace } from '../shell/workspace-provider';
 import { TabularGrid } from './tabular-grid';
 import { TabularCellDrawer } from './tabular-cell-drawer';
 import { TabularShareDialog } from './tabular-share-dialog';
 import { TabularColumnDialog } from './tabular-column-dialog';
 import { TabularCostDialog } from './tabular-cost-dialog';
 import { TabularRerunDialog } from './tabular-rerun-dialog';
+import { TabularDocumentPicker } from './tabular-document-picker';
+import { TabularChatPanel } from './tabular-chat-panel';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
@@ -82,6 +86,19 @@ function useTabularStream(
         if (parsed.data.type === 'run_status') {
           onRunEvent?.(parsed.data.runId, parsed.data.status);
         }
+        if (
+          parsed.data.type === 'snapshot_invalidated' ||
+          (parsed.data.type === 'run_status' &&
+            [
+              'completed',
+              'completed_with_errors',
+              'failed',
+              'cancelled',
+            ].includes(parsed.data.status))
+        )
+          void queryClient.invalidateQueries({
+            queryKey: ['tabular-review', reviewId],
+          });
         queryClient.setQueryData<TabularReviewDetail>(
           ['tabular-review', reviewId],
           (current) =>
@@ -154,6 +171,8 @@ export function TabularReviewPage({
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
+  const [addDocumentsOpen, setAddDocumentsOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const handleRunEvent = useCallback((runId: string, status: string) => {
     if (status === 'queued' || status === 'running') {
       setActiveRunId(runId);
@@ -171,8 +190,22 @@ export function TabularReviewPage({
   useTabularStream(client, reviewId, handleExportEvent, handleRunEvent);
 
   const detail = detailQuery.data;
+  const { identity } = useWorkspace();
+  const organizationId = identity?.organization.id;
+  const shareMembersQuery = useQuery({
+    queryKey: ['tabular-share-members', organizationId],
+    enabled: shareOpen && organizationId !== undefined,
+    retry: false,
+    queryFn: () => identityApi.listMembers(organizationId!, { limit: 100 }),
+  });
   const shareMembers: { userId: string; displayName: string; email: string }[] =
-    [];
+    (shareMembersQuery.data?.items ?? [])
+      .filter((member) => member.userId !== identity?.user.id)
+      .map((member) => ({
+        userId: member.userId,
+        displayName: member.name,
+        email: member.email,
+      }));
   const counts = useMemo(
     () => (detail ? countByStatus(detail.cells) : null),
     [detail],
@@ -329,7 +362,12 @@ export function TabularReviewPage({
             <DownloadIcon aria-hidden="true" />
             Export XLSX
           </Button>
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={chatOpen}
+            onClick={() => setChatOpen((current) => !current)}
+          >
             <MessageSquareIcon aria-hidden="true" />
             Chat
           </Button>
@@ -363,6 +401,16 @@ export function TabularReviewPage({
             >
               <RefreshCwIcon aria-hidden="true" />
               Re-run stale/failed
+            </Button>
+          ) : null}
+          {detail.canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAddDocumentsOpen(true)}
+            >
+              <PlusIcon aria-hidden="true" />
+              Add documents
             </Button>
           ) : null}
           {detail.canEdit ? (
@@ -516,6 +564,13 @@ export function TabularReviewPage({
             }}
           />
         ) : null}
+        {chatOpen ? (
+          <TabularChatPanel
+            client={client}
+            reviewId={reviewId}
+            onClose={() => setChatOpen(false)}
+          />
+        ) : null}
       </div>
       {exportState ? (
         <div
@@ -582,18 +637,8 @@ export function TabularReviewPage({
                     editingColumnId,
                     { ...input, expectedVersion: column.version },
                   );
-                  queryClient.setQueryData<TabularReviewDetail>(
-                    ['tabular-review', reviewId],
-                    (current) =>
-                      current
-                        ? {
-                            ...current,
-                            columns: current.columns.map((entry) =>
-                              entry.id === updated.id ? updated : entry,
-                            ),
-                          }
-                        : current,
-                  );
+                  void updated;
+                  await detailQuery.refetch();
                   setEditingColumnId(null);
                 }}
               />
@@ -623,14 +668,24 @@ export function TabularReviewPage({
               outputType: (input.outputType ?? 'text') as never,
               position: detail.columns.length,
             });
-            queryClient.setQueryData<TabularReviewDetail>(
-              ['tabular-review', reviewId],
-              (current) =>
-                current
-                  ? { ...current, columns: [...current.columns, created] }
-                  : current,
-            );
+            void created;
+            await detailQuery.refetch();
             setAddColumnOpen(false);
+          }}
+        />
+      ) : null}
+      {addDocumentsOpen && detail ? (
+        <TabularDocumentPicker
+          loadOptions={() => client.documentOptions()}
+          onClose={() => setAddDocumentsOpen(false)}
+          onAdd={async (option) => {
+            const created = await client.addRow(reviewId, {
+              documentVersionId: option.documentVersionId,
+              position: detail.rows.length,
+            });
+            void created;
+            await detailQuery.refetch();
+            setAddDocumentsOpen(false);
           }}
         />
       ) : null}

@@ -190,6 +190,13 @@ export class TabularReviewController {
     return this.reviews.list(currentTenantContext(), query);
   }
 
+  @Get(':reviewId/chat') reviewChat(@Param('reviewId') reviewId: string) {
+    return this.reviews.reviewChat(
+      currentTenantContext(),
+      UuidSchema.parse(reviewId),
+    );
+  }
+
   @Get(':reviewId') detail(@Param('reviewId') reviewId: string) {
     return this.reviews.detail(
       currentTenantContext(),

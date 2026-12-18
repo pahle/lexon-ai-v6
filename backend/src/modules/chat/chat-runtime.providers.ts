@@ -105,6 +105,12 @@ export function chatRuntimeProviders(): Provider[] {
         new SkillsContextProvider(database),
     },
     {
+      provide: TabularReviewAccessService,
+      inject: [TenantDatabase],
+      useFactory: (database: TenantDatabase) =>
+        new TabularReviewAccessService(database),
+    },
+    {
       provide: TabularContextProvider,
       inject: [TenantDatabase],
       // The access service is a stateless database-backed authorizer shared
@@ -470,6 +476,7 @@ export function chatApiProviders(
         // F6 §10: reader labels resolve names through the auth directory —
         // optional so the ai-worker entrypoint (no auth.port) still builds.
         { token: OrganizationAuthPort, optional: true },
+        TabularReviewAccessService,
       ],
       useFactory: (
         database: TenantDatabase,
@@ -477,7 +484,16 @@ export function chatApiProviders(
         authorization: RunAuthorizationService,
         streams: RunStreams,
         port: OrganizationAuthPort | undefined,
-      ) => new ChatService(database, runs, authorization, streams, port),
+        tabularAccess: TabularReviewAccessService,
+      ) =>
+        new ChatService(
+          database,
+          runs,
+          authorization,
+          streams,
+          port,
+          tabularAccess,
+        ),
     },
     {
       provide: ApprovalService,

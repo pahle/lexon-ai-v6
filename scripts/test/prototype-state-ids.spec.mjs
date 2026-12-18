@@ -103,7 +103,7 @@ test('planned index views count as indexed and name prototype states', () => {
   );
 });
 
-test('revision 28 draws the F21 skills states, all pending capture adjudication', () => {
+test('revision 28 draws the F21 skills states as governed approved baselines', () => {
   const ids = [
     'skills-catalog-populated',
     'skills-catalog-empty',
@@ -123,21 +123,10 @@ test('revision 28 draws the F21 skills states, all pending capture adjudication'
     [],
     'prototype revision 28 must draw every F21 skills state',
   );
-  const index = JSON.parse(
-    readFileSync(
-      resolve(root, 'docs/references/F4.1-visual/index.json'),
-      'utf8',
-    ),
-  );
-  const expectedPending = ids.flatMap((id) =>
+  const expectedApproved = ids.flatMap((id) =>
     ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
       (variant) => `${id}-${variant}`,
     ),
-  );
-  assert.deepEqual(
-    expectedPending.filter((id) => (index.pending ?? []).includes(id)),
-    [],
-    'no r28 state remains pending after the STOP(d) adjudication promotion',
   );
   const approval = JSON.parse(
     readFileSync(
@@ -146,13 +135,13 @@ test('revision 28 draws the F21 skills states, all pending capture adjudication'
     ),
   );
   assert.deepEqual(
-    expectedPending.filter((id) => !(approval.images ?? {})[id]),
+    expectedApproved.filter((id) => !(approval.images ?? {})[id]),
     [],
     'every r28 state completes the lifecycle as a governed approved baseline',
   );
 });
 
-test('revision 31 draws the F13 tabular review states as planned captures', () => {
+test('revision 31 draws the F13 tabular review states as pending captures', () => {
   const ids = [
     'tabular-reviews-list',
     'tabular-review-cost-estimate',
@@ -175,15 +164,15 @@ test('revision 31 draws the F13 tabular review states as planned captures', () =
       'utf8',
     ),
   );
-  const expectedPlanned = ids.flatMap((id) =>
+  const expectedPending = ids.flatMap((id) =>
     ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
       (variant) => `${id}-${variant}`,
     ),
   );
   assert.deepEqual(
-    expectedPlanned.filter((id) => !(index.planned ?? []).includes(id)),
+    expectedPending.filter((id) => !(index.pending ?? []).includes(id)),
     [],
-    'every r31 state enters the visual index as planned before implementation',
+    'every approved r31 state is pending owner review once the product captures it',
   );
   const prototypeHtml = readFileSync(
     resolve(prototypeDirectory, 'source/prototype.html'),

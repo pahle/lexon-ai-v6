@@ -72,20 +72,23 @@ export function aiWorkerProviders(
     {
       provide: TabularExtractionWorker,
       inject: [TenantDatabase, TABULAR_STRUCTURED_MODEL_CALLER],
-      useFactory: (db: TenantDatabase, caller: StructuredObjectModelCaller) =>
-        new TabularExtractionWorker(
+      useFactory: (db: TenantDatabase, caller: StructuredObjectModelCaller) => {
+        const publisher = new ReviewStreamPublisher(
+          config.valkey.streamsUrl,
+          config.queuePrefix,
+        );
+        return new TabularExtractionWorker(
           db,
           new TabularStructuredRowExtractor(
             db,
             caller,
             undefined,
             undefined,
-            new ReviewStreamPublisher(
-              config.valkey.streamsUrl,
-              config.queuePrefix,
-            ),
+            publisher,
           ),
-        ),
+          publisher,
+        );
+      },
     },
     {
       provide: UsageReconciliationService,

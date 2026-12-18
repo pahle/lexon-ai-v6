@@ -284,6 +284,13 @@ export class TabularReviewService {
     };
   }
 
+  async reviewChat(ctx: TenantRequestContext, reviewId: string) {
+    return this.database.withTenant(ctx, async (tx) => {
+      await this.access.requireReadInSession(tx, reviewId);
+      return this.repository.latestReviewChat(tx, reviewId);
+    });
+  }
+
   async update(ctx: TenantRequestContext, reviewId: string, input: unknown) {
     const parsed = TabularReviewUpdateInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {

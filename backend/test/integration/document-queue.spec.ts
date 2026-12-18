@@ -33,6 +33,15 @@ function noopJob(): JobEnvelope {
   };
 }
 
+function tabularExportJob(): JobEnvelope {
+  return {
+    outboxId: randomUUID(),
+    type: 'tabular.export.v1',
+    ctx: { orgId: randomUUID(), userId: randomUUID() },
+    payload: { reviewId: randomUUID(), exportId: randomUUID() },
+  };
+}
+
 test('document.process.v1 is accepted on document and refused on AI queues', async ({
   services,
 }) => {
@@ -59,6 +68,34 @@ test('document.process.v1 is accepted on document and refused on AI queues', asy
         timeoutMs: 2000,
       }),
     ).rejects.toThrow('Invalid enqueue options');
+  } finally {
+    await producer.close();
+  }
+});
+
+test('tabular.export.v1 is accepted only on the document queue', async ({
+  services,
+}) => {
+  const producer = new QueueProducer({
+    url: services.valkey.queueUrl,
+    prefix: services.queuePrefix,
+  });
+  try {
+    await expect(
+      producer.enqueue(tabularExportJob(), {
+        queue: 'document',
+        timeoutMs: 2000,
+      }),
+    ).resolves.toBeUndefined();
+    for (const queue of [
+      'ai-interactive',
+      'ai-batch',
+      'doc-ocr',
+      'doc-convert',
+    ] as const)
+      await expect(
+        producer.enqueue(tabularExportJob(), { queue, timeoutMs: 2000 }),
+      ).rejects.toThrow('Invalid enqueue options');
   } finally {
     await producer.close();
   }

@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import {
   TabularColumnSchema,
   TabularReviewDetailSchema,
+  TabularExportSchema,
   TabularReviewListResponseSchema,
   TabularRowSchema,
   TabularRunEstimateSchema,
@@ -1562,6 +1563,187 @@ test('structured extraction writes typed cells, citations, usage, and run comple
       model_id: 'openai/gpt-6-luna',
     });
   } finally {
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('extraction publishes a running cell status before the model call completes', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const { Redis } = await import('ioredis');
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  const publisher = new ReviewStreamPublisher(
+    services.valkey.streamsUrl,
+    services.queuePrefix,
+  );
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Running status stream matrix',
+      documentText:
+        'The agreement may be terminated with thirty days written notice.',
+    });
+    const streamKey = `${services.queuePrefix}:tabular-review:${fixture.reviewId}:events`;
+    const streamEvents = async () => {
+      const entries = await redis.xrange(streamKey, '-', '+');
+      return entries.flatMap(([, fields]) => {
+        const index = fields.indexOf('event');
+        const raw = fields[index + 1];
+        if (index === -1 || !raw?.startsWith('{')) return [];
+        return [JSON.parse(raw) as Record<string, unknown>];
+      });
+    };
+    const caller = {
+      call: async () => {
+        const deadline = Date.now() + 2_000;
+        for (;;) {
+          const events = await streamEvents();
+          const running = events.find(
+            (event) =>
+              event.type === 'cell_status' &&
+              event.rowId === fixture.rowId &&
+              event.columnId === fixture.columnId &&
+              event.status === 'running',
+          );
+          if (running) {
+            expect(JSON.stringify(running)).not.toContain(
+              'thirty days written notice',
+            );
+            break;
+          }
+          if (Date.now() > deadline)
+            throw new Error(
+              'running cell_status was not published before extraction',
+            );
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        return {
+          output: {
+            cell_000: {
+              value: 'With thirty days written notice',
+              citations: [
+                {
+                  chunkIndex: 0,
+                  page: null,
+                  paragraph: null,
+                  excerpt: 'thirty days written notice',
+                },
+              ],
+            },
+          },
+          usage: { inputTokens: 101, outputTokens: 23, cachedInputTokens: 0 },
+        };
+      },
+    };
+    const { TabularStructuredRowExtractor } =
+      await import('../../src/modules/tabular-review/tabular-structured-row-extractor.js');
+    const { TabularExtractionWorker } =
+      await import('../../src/modules/tabular-review/tabular-extraction-worker.js');
+    const worker = new TabularExtractionWorker(
+      database,
+      new TabularStructuredRowExtractor(
+        database,
+        caller,
+        undefined,
+        undefined,
+        publisher,
+      ),
+      publisher,
+    );
+    const permit = {
+      orgId: scenario.team.id,
+      slot: 0,
+      leaseMs: 1000,
+      ownerReference: {
+        orgId: scenario.team.id,
+        slot: 0,
+        ownerToken: randomUUID(),
+      },
+      renew: async () => 'renewed' as const,
+      release: async () => true,
+      releaseChecked: async () => 'released' as const,
+    };
+    const controller = new AbortController();
+    await expect(
+      worker.execute(
+        {
+          outboxId: randomUUID(),
+          type: 'tabular.extract.v1',
+          ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+          payload: {
+            reviewId: fixture.reviewId,
+            runId: fixture.run.id,
+            rowId: fixture.rowId,
+            generation: fixture.run.generation,
+          },
+        },
+        { signal: controller.signal, permit },
+      ),
+    ).resolves.toEqual({ kind: 'done' });
+
+    const deadline = Date.now() + 2_000;
+    let events: Record<string, unknown>[] = [];
+    while (Date.now() <= deadline) {
+      events = await streamEvents();
+      if (
+        events.some(
+          (event) =>
+            event.type === 'cell_status' &&
+            event.rowId === fixture.rowId &&
+            event.columnId === fixture.columnId &&
+            event.status === 'done',
+        )
+      )
+        break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    const runningIndex = events.findIndex(
+      (event) =>
+        event.type === 'cell_status' &&
+        event.rowId === fixture.rowId &&
+        event.columnId === fixture.columnId &&
+        event.status === 'running',
+    );
+    const doneIndex = events.findIndex(
+      (event) =>
+        event.type === 'cell_status' &&
+        event.rowId === fixture.rowId &&
+        event.columnId === fixture.columnId &&
+        event.status === 'done',
+    );
+    expect(runningIndex).toBeGreaterThanOrEqual(0);
+    expect(doneIndex).toBeGreaterThan(runningIndex);
+    const terminal = events.find(
+      (event) =>
+        event.type === 'run_status' &&
+        event.runId === fixture.run.id &&
+        event.status === 'completed',
+    );
+    expect(terminal).toEqual(
+      expect.objectContaining({
+        reviewId: fixture.reviewId,
+        generation: fixture.run.generation,
+        completedCellCount: 1,
+        errorCellCount: 0,
+      }),
+    );
+  } finally {
+    await publisher.close();
+    redis.disconnect();
     await database.close();
     await world.app.close();
     await world.pools.close();
@@ -3378,6 +3560,160 @@ test('tabular chat context emits bounded deterministic grid summary only for aut
   }
 }, 120_000);
 
+test('xlsx export endpoints return the shared contract shape', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Export contract shape',
+    });
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${fixture.reviewId}/exports`,
+      {},
+    );
+    expect(created.status).toBe(201);
+    expect(
+      TabularExportSchema.safeParse(created.json).success,
+      JSON.stringify(created.json),
+    ).toBe(true);
+    expect(created.json).toMatchObject({
+      reviewId: fixture.reviewId,
+      status: 'queued',
+      completedAt: null,
+      expiresAt: null,
+    });
+
+    const status = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${fixture.reviewId}/exports/${created.json.id}`,
+    );
+    expect(status.status).toBe(200);
+    expect(
+      TabularExportSchema.safeParse(status.json).success,
+      JSON.stringify(status.json),
+    ).toBe(true);
+    expect(status.json).toMatchObject({
+      reviewId: fixture.reviewId,
+      status: 'queued',
+    });
+  } finally {
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('xlsx export worker publishes a terminal ready stream status', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  const database = new TenantDatabase({
+    appUrl: services.appUrl,
+    poolMax: 2,
+    statementTimeoutMs: 10000,
+  });
+  const { Redis } = await import('ioredis');
+  const redis = new Redis(services.valkey.streamsUrl, {
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  const publisher = new ReviewStreamPublisher(
+    services.valkey.streamsUrl,
+    services.queuePrefix,
+  );
+  const { S3Storage } =
+    await import('../../src/infrastructure/storage/s3-storage.js');
+  const { EncryptedObjectStorage, createOrganizationKeyProvider } =
+    await import('../../src/infrastructure/storage/index.js');
+  const storage = new S3Storage({
+    endpoint: services.s3.endpoint,
+    bucket: services.s3.bucket,
+    region: 'us-east-1',
+    credentials: services.s3.credentials,
+    healthTimeoutMs: 2000,
+  });
+  const keys = createOrganizationKeyProvider({
+    activeKekKid: 'test-kek',
+    resolveKek: () => new Uint8Array(32).fill(7),
+  });
+  try {
+    const scenario = await world.scenario();
+    const sourceText = `k1-export-stream-${randomUUID()}`;
+    const fixture = await startSingleCellRun(world, {
+      owner: scenario.owner,
+      team: scenario.team,
+      projectId: scenario.projectId,
+      name: 'Export stream lifecycle',
+      documentText: sourceText,
+    });
+    const { TabularExportService } =
+      await import('../../src/modules/tabular-review/export/tabular-export.service.js');
+    const { TabularExportWorker } =
+      await import('../../src/modules/tabular-review/export/tabular-export.worker.js');
+    const { TabularReviewRepository } =
+      await import('../../src/modules/tabular-review/tabular-review.repository.js');
+    const { TabularReviewAccessService } =
+      await import('../../src/modules/tabular-review/tabular-review-access.service.js');
+    const encrypted = new EncryptedObjectStorage(storage);
+    const service = new TabularExportService(
+      database,
+      new TabularReviewAccessService(database),
+      encrypted,
+      keys,
+    );
+    const worker = new TabularExportWorker(
+      database,
+      encrypted,
+      keys,
+      new TabularReviewRepository(),
+      publisher,
+    );
+    const ownerCtx = {
+      orgId: scenario.team.id,
+      userId: scenario.owner.userId,
+    } as never;
+    const requested = await service.requestExport(ownerCtx, fixture.reviewId);
+
+    await worker.executeExport({
+      ctx: { orgId: scenario.team.id, userId: scenario.owner.userId },
+      payload: { reviewId: fixture.reviewId, exportId: requested.id },
+    });
+
+    const streamKey = `${services.queuePrefix}:tabular-review:${fixture.reviewId}:events`;
+    const entries = await redis.xrange(streamKey, '-', '+');
+    const events = entries.flatMap(([, fields]) => {
+      const index = fields.indexOf('event');
+      const raw = fields[index + 1];
+      if (index === -1 || !raw?.startsWith('{')) return [];
+      return [JSON.parse(raw) as Record<string, unknown>];
+    });
+    const exportEvents = events.filter(
+      (event) =>
+        event.type === 'export_status' &&
+        event.reviewId === fixture.reviewId &&
+        event.exportId === requested.id,
+    );
+    expect(exportEvents.map((event) => event.status)).toEqual(['ready']);
+    expect(JSON.stringify(exportEvents)).not.toContain(sourceText);
+    expect(JSON.stringify(exportEvents)).not.toContain(
+      'How can the agreement be terminated?',
+    );
+  } finally {
+    await publisher.close();
+    redis.disconnect();
+    await database.close();
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
 test('xlsx export lifecycle encrypts stores and downloads a neutralized workbook', async ({
   services,
 }) => {
@@ -3558,8 +3894,13 @@ test('xlsx export worker failure settles the export terminally failed', async ({
       service.exportStatus(ownerCtx, fixture.reviewId, requested.id),
     ).resolves.toMatchObject({
       status: 'failed',
-      errorCode: 'TABULAR_EXPORT_FAILED',
+      completedAt: null,
     });
+    const failure = await world.pools.migrator.query<{ error_code: string }>(
+      'SELECT error_code FROM app.tabular_exports WHERE org_id=$1 AND review_id=$2 AND id=$3',
+      [scenario.team.id, fixture.reviewId, requested.id],
+    );
+    expect(failure.rows[0]?.error_code).toBe('TABULAR_EXPORT_FAILED');
   } finally {
     await database.close();
     await world.app.close();
@@ -4614,6 +4955,113 @@ test('account deletion converges reviews in the personal organization lane', asy
   } finally {
     redis.disconnect();
     await database.close().catch(() => undefined);
+    await world.app.close();
+    await world.pools.close();
+  }
+}, 120_000);
+
+test('review chat creation binds the tabular profile and shared review readers open it read-only', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const scenario = await world.scenario();
+    const review = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/tabular-reviews',
+      {
+        name: 'Standalone chat binding review',
+        matterId: null,
+      },
+    );
+    expect(review.status).toBe(201);
+    const reviewId = review.json.id as string;
+    const share = await world.api(
+      scenario.owner,
+      'POST',
+      `/api/tabular-reviews/${reviewId}/shares`,
+      { userId: scenario.viewer.userId, role: 'viewer' },
+    );
+    expect(share.status).toBe(201);
+
+    const input = {
+      chatId: randomUUID(),
+      userMessageId: randomUUID(),
+      requestId: randomUUID(),
+      text: 'Which rows need attention?',
+      effort: 'high',
+      tabularReviewId: reviewId,
+    };
+    const created = await world.api(
+      scenario.owner,
+      'POST',
+      '/api/chats',
+      input,
+    );
+    expect(created.status).toBe(201);
+    expect(created.json).toMatchObject({ chatId: input.chatId });
+
+    const binding = await world.pools.migrator.query<{
+      review_id: string;
+      chat_id: string;
+      profile_id: string;
+      project_id: string | null;
+    }>(
+      `SELECT rc.review_id,rc.chat_id,r.profile_id,c.project_id
+       FROM app.tabular_review_chats rc
+       JOIN app.chats c ON c.org_id=rc.org_id AND c.id=rc.chat_id
+       JOIN app.ai_runs r ON r.org_id=rc.org_id AND r.id=$2
+       WHERE rc.org_id=$1 AND rc.chat_id=$3`,
+      [scenario.team.id, created.json.runId, input.chatId],
+    );
+    expect(binding.rows).toHaveLength(1);
+    expect(binding.rows[0]).toMatchObject({
+      review_id: reviewId,
+      chat_id: input.chatId,
+      profile_id: 'tabular-chat',
+      project_id: null,
+    });
+
+    const discovery = await world.api(
+      scenario.owner,
+      'GET',
+      `/api/tabular-reviews/${reviewId}/chat`,
+    );
+    expect(discovery.status).toBe(200);
+    expect(discovery.json).toEqual({ chatId: input.chatId, access: 'owner' });
+
+    const viewerTree = await world.api(
+      scenario.viewer,
+      'GET',
+      `/api/chats/${input.chatId}`,
+    );
+    expect(viewerTree.status).toBe(200);
+    expect(viewerTree.json.access).toBe('reader');
+    const viewerDiscovery = await world.api(
+      scenario.viewer,
+      'GET',
+      `/api/tabular-reviews/${reviewId}/chat`,
+    );
+    expect(viewerDiscovery.status).toBe(200);
+    expect(viewerDiscovery.json).toEqual({
+      chatId: input.chatId,
+      access: 'reader',
+    });
+
+    const viewerCreate = await world.api(
+      scenario.viewer,
+      'POST',
+      '/api/chats',
+      {
+        ...input,
+        chatId: randomUUID(),
+        userMessageId: randomUUID(),
+        requestId: randomUUID(),
+      },
+    );
+    expect(viewerCreate.status).toBe(403);
+  } finally {
     await world.app.close();
     await world.pools.close();
   }

@@ -167,6 +167,15 @@ test('AI worker boots with object storage and without provider secrets, then clo
         }
       ).extractor.publisher,
     ).toBeInstanceOf(ReviewStreamPublisher);
+    expect(
+      (tabularWorker as unknown as { publisher?: unknown }).publisher,
+    ).toBeInstanceOf(ReviewStreamPublisher);
+    const lifecycle = app.get(RuntimeLifecycle) as unknown as {
+      tabularExtractionWorker?: unknown;
+    };
+    expect(lifecycle.tabularExtractionWorker).toBeInstanceOf(
+      TabularExtractionWorker,
+    );
     expect('getHttpServer' in app).toBe(false);
     await expect
       .poll(

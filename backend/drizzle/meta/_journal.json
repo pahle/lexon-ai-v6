@@ -1044,6 +1044,13 @@
       "when": 1793808010182,
       "tag": "0182_tabular_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1793808010183,
+      "tag": "0183_tabular_review_chat_read",
+      "breakpoints": true
     }
   ]
 }

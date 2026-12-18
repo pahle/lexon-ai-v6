@@ -155,6 +155,14 @@ async function persistAttachedWorkflow(
   });
 }
 
+type TabularReviewAccessPort = {
+  requireCapabilityInSession(
+    tx: TenantSession,
+    reviewId: string,
+    capability: 'sendChat',
+  ): Promise<{ reviewId: string; matterId: string | null }>;
+};
+
 export class ChatService {
   private readonly chats = new ChatRepository();
   private readonly messages = new ChatMessageRepository();
@@ -173,6 +181,7 @@ export class ChatService {
     private readonly authorization: RunAuthorizationService,
     private readonly streams?: RunStreams,
     private readonly port?: OrganizationAuthPort,
+    private readonly tabularAccess?: TabularReviewAccessPort,
   ) {}
 
   /**
@@ -248,6 +257,26 @@ export class ChatService {
           if (access !== 'owner' && access !== 'editor')
             throw new IdentityError('ORG_FORBIDDEN', 403);
         }
+        if (
+          input.tabularReviewId !== undefined &&
+          input.projectId !== undefined
+        )
+          throw new IdentityError('VALIDATION_ERROR', 422);
+        const tabularReview =
+          input.tabularReviewId === undefined
+            ? null
+            : this.tabularAccess
+              ? await this.tabularAccess.requireCapabilityInSession(
+                  tx,
+                  input.tabularReviewId,
+                  'sendChat',
+                )
+              : (() => {
+                  throw new IdentityError('INTERNAL_ERROR', 500);
+                })();
+        const chatProjectId = tabularReview
+          ? (tabularReview.matterId ?? undefined)
+          : input.projectId;
         const retry = await this.mutations.findCreateRequest(
           tx,
           input.requestId,
@@ -260,7 +289,7 @@ export class ChatService {
             retry.userMessageId !== input.userMessageId ||
             retry.text !== input.text ||
             retry.effort !== input.effort ||
-            retry.projectId !== (input.projectId ?? null)
+            retry.projectId !== (chatProjectId ?? null)
           )
             throw new ChatApiError('CHAT_CONFLICT');
           return this.mutations.toMutationResult(retry);
@@ -273,8 +302,16 @@ export class ChatService {
             tx,
             input.chatId,
             titleExcerpt(input.text),
-            input.projectId,
+            chatProjectId,
           );
+          if (tabularReview) {
+            const { client, ctx } = requireSession(tx);
+            await client.query(
+              `INSERT INTO app.tabular_review_chats (org_id,review_id,chat_id,created_by_user_id)
+               VALUES ($1,$2,$3,$4)`,
+              [ctx.orgId, tabularReview.reviewId, input.chatId, ctx.userId],
+            );
+          }
           await this.messages.insertUser(tx, {
             chatId: input.chatId,
             messageId: input.userMessageId,
@@ -286,7 +323,11 @@ export class ChatService {
             // F6 §9: project-bound chats run the project-chat profile so the
             // project context provider is selected. The chat row is already
             // bound, so the capability gate resolves project standing from it.
-            profileId: input.projectId ? 'project-chat' : 'chat',
+            profileId: tabularReview
+              ? 'tabular-chat'
+              : input.projectId
+                ? 'project-chat'
+                : 'chat',
             prompt: input.text,
             effort: input.effort,
             resourceIds: [input.chatId],

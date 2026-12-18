@@ -23,9 +23,11 @@ const EXPORT_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 export interface TabularExportStatus {
   readonly id: string;
+  readonly reviewId: string;
   readonly status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
   readonly expiresAt: string | null;
-  readonly errorCode: string | null;
 }
 
 @Injectable()
@@ -51,9 +53,10 @@ export class TabularExportService {
       const inserted = await client.query<{
         id: string;
         status: TabularExportStatus['status'];
+        created_at: Date;
       }>(
         `INSERT INTO app.tabular_exports (org_id,review_id,id,requested_by_user_id)
-         VALUES ($1,$2,$3,$4) RETURNING id,status`,
+         VALUES ($1,$2,$3,$4) RETURNING id,status,created_at`,
         [ctx.orgId, reviewId, id, ctx.userId],
       );
       await this.outbox.append(
@@ -78,9 +81,11 @@ export class TabularExportService {
       const row = inserted.rows[0]!;
       return {
         id: row.id,
+        reviewId,
         status: row.status,
+        requestedAt: row.created_at.toISOString(),
+        completedAt: null,
         expiresAt: null,
-        errorCode: null,
       };
     });
   }
@@ -96,9 +101,11 @@ export class TabularExportService {
       if (!row) throw notFound();
       return {
         id: row.id,
+        reviewId,
         status: effectiveStatus(row),
+        requestedAt: row.created_at.toISOString(),
+        completedAt: row.completed_at?.toISOString() ?? null,
         expiresAt: row.expires_at?.toISOString() ?? null,
-        errorCode: row.error_code,
       };
     });
   }
@@ -164,6 +171,8 @@ export async function exportRow(
   status: TabularExportStatus['status'];
   object_key: string | null;
   error_code: string | null;
+  created_at: Date;
+  completed_at: Date | null;
   expires_at: Date | null;
 } | null> {
   const { client, ctx } = requireSession(tx);
@@ -172,9 +181,11 @@ export async function exportRow(
     status: TabularExportStatus['status'];
     object_key: string | null;
     error_code: string | null;
+    created_at: Date;
+    completed_at: Date | null;
     expires_at: Date | null;
   }>(
-    `SELECT id,status,object_key,error_code,expires_at FROM app.tabular_exports
+    `SELECT id,status,object_key,error_code,created_at,completed_at,expires_at FROM app.tabular_exports
      WHERE org_id=$1 AND review_id=$2 AND id=$3`,
     [ctx.orgId, reviewId, exportId],
   );

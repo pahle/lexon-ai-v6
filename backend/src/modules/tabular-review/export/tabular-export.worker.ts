@@ -14,6 +14,7 @@ import {
   type OrganizationKeyProvider,
 } from '../../../infrastructure/storage/index.js';
 import { TabularReviewRepository } from '../tabular-review.repository.js';
+import type { ReviewStreamPublisher } from '../tabular-review-streams.js';
 import {
   EXPORT_BYTE_LIMIT,
   TabularExportBoundsError,
@@ -28,6 +29,7 @@ export class TabularExportWorker {
     private readonly encrypted: EncryptedObjectStorage,
     private readonly keys: OrganizationKeyProvider,
     private readonly repository: TabularReviewRepository,
+    private readonly publisher?: ReviewStreamPublisher,
   ) {}
 
   /** Executes one export delivery; idempotent through the conditional
@@ -38,6 +40,7 @@ export class TabularExportWorker {
   }): Promise<void> {
     const payload = job.payload as { reviewId: string; exportId: string };
     const orgId = job.ctx.orgId;
+    let terminalStatus: 'ready' | 'failed' | null = null;
     await this.database.withTenant(
       { orgId, userId: job.ctx.userId ?? '' },
       async (tx) => {
@@ -98,6 +101,7 @@ export class TabularExportWorker {
             payload.exportId,
             objectKey,
           );
+          terminalStatus = 'ready';
         } catch (error) {
           await markExportFailed(
             tx,
@@ -107,8 +111,17 @@ export class TabularExportWorker {
               ? 'TABULAR_EXPORT_BOUNDS'
               : 'TABULAR_EXPORT_FAILED',
           );
+          terminalStatus = 'failed';
         }
       },
     );
+    if (terminalStatus)
+      await this.publisher?.publish(payload.reviewId, {
+        type: 'export_status',
+        reviewId: payload.reviewId,
+        exportId: payload.exportId,
+        status: terminalStatus,
+        occurredAt: new Date().toISOString(),
+      });
   }
 }

@@ -109,6 +109,10 @@ export interface TabularApi {
     exportId: string,
   ): Promise<contracts.TabularExport>;
   exportDownloadUrl(reviewId: string, exportId: string): string;
+  reviewChat(reviewId: string): Promise<contracts.TabularReviewChat>;
+  documentOptions(
+    signal?: AbortSignal,
+  ): Promise<contracts.ChatDocumentOption[]>;
   eventsUrl(reviewId: string): string;
 }
 
@@ -247,6 +251,28 @@ export function createTabularClient(options: TabularClientOptions): TabularApi {
       call(`${review(reviewId)}/exports/${id(exportId)}`, ExportSchema),
     exportDownloadUrl: (reviewId, exportId) =>
       `${base}/${id(reviewId)}/exports/${id(exportId)}/download`,
+    reviewChat: (reviewId) =>
+      call(
+        `${review(reviewId)}/chat`,
+        contracts.TabularReviewChatSchema,
+        'GET',
+      ),
+    documentOptions: async (signal) => {
+      const response = await requestJson(
+        `${options.baseUrl.replace(/\/$/, '')}/chats/document-options`,
+        { fetch: options.fetch, method: 'GET', signal },
+        () => new ChatClientError('AI_PROVIDER_UNAVAILABLE', 503),
+      );
+      if (notifyIdentityFallbackHint(response))
+        throw new ChatClientError('AI_ACCESS_REVOKED', response.status);
+      if (!response.ok) throw await chatClientError(response);
+      return parseJsonResponse(
+        response,
+        contracts.ChatDocumentOptionsSchema,
+        () => new ChatClientError('AI_INTERNAL', 503),
+      );
+    },
+
     eventsUrl: (reviewId) => `${base}/${id(reviewId)}/events`,
   };
 }

@@ -7,6 +7,7 @@ import {
   TabularOutputTypeSchema,
   TabularReviewCreateInputSchema,
   TabularReviewStreamEventSchema,
+  TabularRowSchema,
   TabularRunStartInputSchema,
   TabularShareInputSchema,
   TabularTypedValueSchema,
@@ -167,5 +168,55 @@ describe('tabular review DTO and stream contracts', () => {
         key,
       ).toBe(false);
     }
+  });
+});
+
+it('carries citation-jump container metadata on review rows', () => {
+  expect(
+    TabularRowSchema.safeParse({
+      id,
+      reviewId: otherId,
+      position: 0,
+      documentId: otherId,
+      documentVersionId: id,
+      documentLabel: 'synthetic.pdf',
+      documentProjectId: otherId,
+      libraryScope: null,
+      libraryKind: null,
+      version: 1,
+    }).success,
+  ).toBe(true);
+  expect(
+    TabularRowSchema.safeParse({
+      id,
+      reviewId: otherId,
+      position: 0,
+      documentVersionId: id,
+      documentLabel: 'synthetic.pdf',
+      version: 1,
+    }).success,
+  ).toBe(false);
+});
+
+describe('tabular review chat discovery contract', () => {
+  it('defines a strict nullable review-chat binding response', async () => {
+    const { TabularReviewChatSchema } =
+      await import('../src/tabular-review.js');
+    const chatId = '11111111-1111-4111-8111-111111111111';
+    expect(
+      TabularReviewChatSchema.safeParse({ chatId, access: 'owner' }).success,
+    ).toBe(true);
+    expect(TabularReviewChatSchema.safeParse({ chatId: null }).success).toBe(
+      true,
+    );
+    expect(
+      TabularReviewChatSchema.safeParse({ chatId, access: 'reader' }).success,
+    ).toBe(true);
+    expect(
+      TabularReviewChatSchema.safeParse({ chatId, access: 'editor' }).success,
+    ).toBe(false);
+    expect(
+      TabularReviewChatSchema.safeParse({ chatId, extra: true }).success,
+    ).toBe(false);
   });
 });

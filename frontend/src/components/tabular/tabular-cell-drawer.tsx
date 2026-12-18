@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -43,6 +44,19 @@ function formatValue(cell: TabularCell): string {
     default:
       return '—';
   }
+}
+
+function citationSourceHref(
+  row: TabularRow,
+  citation: TabularCell['citations'][number] | undefined,
+): string | null {
+  if (!citation) return null;
+  const suffix = citation.page === null ? '' : `?page=${citation.page}`;
+  if (row.documentProjectId !== null)
+    return `/matters/${row.documentProjectId}/documents/${row.documentId}${suffix}`;
+  if (row.libraryScope !== null && row.libraryKind !== null)
+    return `/library/${row.libraryScope}/${row.libraryKind}/documents/${row.documentId}${suffix}`;
+  return null;
 }
 
 export function TabularCellDrawer({
@@ -240,10 +254,33 @@ export function TabularCellDrawer({
           )}
         </div>
         <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          <Button variant="outline" size="sm">
-            <FileTextIcon aria-hidden="true" />
-            Open at citation
-          </Button>
+          {(() => {
+            const citation =
+              cell.citations.find(
+                (entry) =>
+                  entry.verificationState === 'verified' ||
+                  entry.verificationState === 'low_confidence',
+              ) ?? cell.citations[0];
+            const href = citationSourceHref(row, citation);
+            if (href === null)
+              return (
+                <Button variant="outline" size="sm" disabled>
+                  <FileTextIcon aria-hidden="true" />
+                  Open at citation
+                </Button>
+              );
+            return (
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href={href} />}
+              >
+                <FileTextIcon aria-hidden="true" />
+                Open at citation
+              </Button>
+            );
+          })()}
           <Button
             variant="outline"
             size="sm"

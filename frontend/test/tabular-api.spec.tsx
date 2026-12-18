@@ -123,6 +123,21 @@ describe('tabular api client', () => {
     expect(init.method).toBe('PATCH');
   });
 
+  test('discovers the review chat binding through the review API', async () => {
+    const fetcher = mockFetch({
+      chatId: ROW_ID,
+      access: 'owner',
+    });
+    const client = createTabularClient({ baseUrl: '/api', fetch: fetcher });
+    await expect(client.reviewChat(REVIEW_ID)).resolves.toEqual({
+      chatId: ROW_ID,
+      access: 'owner',
+    });
+    expect(
+      (fetcher as never as ReturnType<typeof vi.fn>).mock.calls[0]![0],
+    ).toBe(`/api/tabular-reviews/${REVIEW_ID}/chat`);
+  });
+
   test('exposes the events endpoint path for the SSE lane', () => {
     const client = createTabularClient({
       baseUrl: '/api',

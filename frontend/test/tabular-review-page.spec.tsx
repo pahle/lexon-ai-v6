@@ -4,11 +4,26 @@ import type { TabularApi } from '../src/lib/tabular-api';
 import { TabularReviewPage } from '../src/components/tabular/tabular-review-page';
 import { act } from 'react';
 import { render, settle, settleUntil } from './render';
+import { identityApi } from '../src/components/organizations/page-state';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/reviews/11111111-1111-4111-8111-111111111111',
   useSearchParams: () => new URLSearchParams(''),
+}));
+
+vi.mock('../src/components/shell/workspace-provider', () => ({
+  useWorkspace: () => ({
+    identity: {
+      organization: { id: '55555555-5555-4555-8555-555555555555' },
+      user: {
+        id: '66666666-6666-4666-8666-666666666666',
+        name: 'Review Owner',
+      },
+    },
+    setChatTitle: vi.fn(),
+    chatTitleRefreshVersion: 0,
+  }),
 }));
 
 // jsdom geometry stubs so the virtualized grid renders rows.
@@ -78,8 +93,12 @@ function detail(overrides: Record<string, unknown> = {}) {
         id: ROW_ID,
         reviewId: REVIEW_ID,
         position: 0,
+        documentId: '77777777-7777-4777-8777-777777777777',
         documentVersionId: '44444444-4444-4444-8444-444444444444',
         documentLabel: 'Services agreement 05.pdf',
+        documentProjectId: '88888888-8888-4888-8888-888888888888',
+        libraryScope: null,
+        libraryKind: null,
         version: 1,
       },
     ],
@@ -143,6 +162,9 @@ function clientWithDetail(
   return {
     detail: vi.fn(async () => detailPayload),
     eventsUrl: (reviewId: string) => `/api/tabular-reviews/${reviewId}/events`,
+    listShares: vi.fn(async () => []),
+    grantShare: vi.fn(),
+    removeShare: vi.fn(),
   } as unknown as TabularApi;
 }
 
@@ -179,6 +201,35 @@ it('applies a streamed cell update in place without remounting the grid', async 
   expect(container.textContent).toContain('1 of 1');
 });
 
+it('refetches the authoritative detail when a run reaches a terminal state', async () => {
+  const client = clientWithDetail(detail());
+  const view = await renderPage(client);
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  expect(client.detail).toHaveBeenCalledTimes(1);
+  const source = EventSourceStub.instances.at(-1)!;
+  await act(async () => {
+    source.emit('message', {
+      type: 'run_status',
+      reviewId: REVIEW_ID,
+      runId: '77777777-7777-4777-8777-777777777777',
+      status: 'completed',
+      generation: 1,
+      completedCellCount: 1,
+      errorCellCount: 0,
+      occurredAt: '2026-12-16T10:00:00.000Z',
+    });
+  });
+  await settleUntil(
+    () =>
+      (client.detail as never as ReturnType<typeof vi.fn>).mock.calls.length >
+      1,
+  );
+  expect(client.detail).toHaveBeenCalledTimes(2);
+  await view.unmount();
+});
+
 it('opens the cell drawer on selection and closes it on demand', async () => {
   const { container } = await renderPage(clientWithDetail(detail()));
   await settleUntil(() => (container.textContent ?? '').includes('Extracting'));
@@ -198,6 +249,47 @@ it('opens the cell drawer on selection and closes it on demand', async () => {
     () => container.querySelector('[aria-label="Cell detail"]') === null,
   );
   expect(container.querySelector('[aria-label="Cell detail"]')).toBeNull();
+});
+
+it('links a verified cell citation to the source document page', async () => {
+  const detailPayload = detail({
+    cells: [
+      {
+        ...detail().cells[0],
+        status: 'done',
+        value: { type: 'text', text: 'thirty days written notice' },
+        citations: [
+          {
+            id: '99999999-9999-4999-8999-999999999999',
+            documentVersionId: '44444444-4444-4444-8444-444444444444',
+            page: 1,
+            paragraph: null,
+            excerpt: 'thirty days written notice',
+            verificationState: 'verified',
+          },
+        ],
+        verificationState: 'verified',
+      },
+    ],
+  });
+  const view = await renderPage(clientWithDetail(detailPayload));
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  await act(async () =>
+    container.querySelector<HTMLElement>('[role="gridcell"]')?.click(),
+  );
+  await settleUntil(
+    () => container.querySelector('[aria-label="Cell detail"]') !== null,
+  );
+  const link = Array.from(container.querySelectorAll('a')).find((anchor) =>
+    anchor.textContent?.includes('Open at citation'),
+  );
+  expect(link?.getAttribute('href')).toBe(
+    '/matters/88888888-8888-4888-8888-888888888888/documents/77777777-7777-4777-8777-777777777777?page=1',
+  );
+  await view.unmount();
 });
 
 it('opens the cost estimate dialog from the run action and starts the run', async () => {
@@ -518,6 +610,16 @@ it('edits a column question through the column header action', async () => {
       question: 'What is the termination notice period in days?',
     }),
   );
+  ticks = 0;
+  while (
+    (client.detail as never as ReturnType<typeof vi.fn>).mock.calls.length <
+      2 &&
+    ticks < 15
+  ) {
+    await settle();
+    ticks += 1;
+  }
+  expect(client.detail).toHaveBeenCalledTimes(2);
   await view.unmount();
 });
 
@@ -597,5 +699,166 @@ it('adds a column through the grid action', async () => {
       question: 'What is the liability cap?',
     }),
   );
+  await view.unmount();
+});
+
+it('adds a document through the document picker', async () => {
+  const detailPayload = detail({ status: 'draft' });
+  const client = clientWithDetail(detailPayload);
+  client.documentOptions = vi.fn(async () => [
+    {
+      documentId: '99999999-9999-4999-8999-999999999999',
+      documentVersionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      title: 'Supply contract 18.pdf',
+      projectId: null,
+      containerLabel: 'Firm library',
+    },
+  ]) as never;
+  client.addRow = vi.fn(async () => ({
+    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    reviewId: REVIEW_ID,
+    position: 1,
+    documentId: '99999999-9999-4999-8999-999999999999',
+    documentVersionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    documentLabel: 'Supply contract 18.pdf',
+    documentProjectId: null,
+    libraryScope: 'firm',
+    libraryKind: 'files',
+    version: 1,
+  })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const addDocuments = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Add documents'),
+  );
+  expect(addDocuments).toBeTruthy();
+  await act(async () => (addDocuments as HTMLButtonElement).click());
+  await settleUntil(
+    () => document.body.querySelector('[role="dialog"]') !== null,
+  );
+  expect(document.body.textContent).toContain('Supply contract 18.pdf');
+  expect(document.body.textContent).toContain('Firm library');
+  const dialog = document.body.querySelector('[role="dialog"]')!;
+  const option = Array.from(dialog.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes('Supply contract 18.pdf'),
+  )!;
+  await act(async () => option.click());
+  const confirm = Array.from(dialog.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Add document',
+  )!;
+  await act(async () => confirm.click());
+  await settleUntil(
+    () =>
+      (client.addRow as never as ReturnType<typeof vi.fn>).mock.calls.length >
+      0,
+  );
+  expect(client.addRow).toHaveBeenCalledWith(REVIEW_ID, {
+    documentVersionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    position: 1,
+  });
+  await view.unmount();
+});
+
+it('loads organization members so a review can be shared', async () => {
+  const memberPage = {
+    items: [
+      {
+        version: 1,
+        id: 'abababab-abab-4bab-8bab-abababababab',
+        userId: '33333333-3333-4333-8333-333333333333',
+        organizationId: '55555555-5555-4555-8555-555555555555',
+        name: 'Sari Wibowo',
+        email: 'sari@kantorhukum.id',
+        role: 'member',
+        createdAt: '2026-12-16T08:00:00.000Z',
+      },
+    ],
+    nextCursor: null,
+  };
+  const members = vi
+    .spyOn(identityApi, 'listMembers')
+    .mockResolvedValue(memberPage as never);
+  const client = clientWithDetail(detail());
+  client.listShares = vi.fn(async () => []) as never;
+  client.grantShare = vi.fn(async () => ({
+    userId: '33333333-3333-4333-8333-333333333333',
+    displayName: 'Sari Wibowo',
+    email: 'sari@kantorhukum.id',
+    role: 'viewer' as const,
+    createdAt: '2026-12-16T10:00:00.000Z',
+  })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const share = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Share',
+  )!;
+  await act(async () => share.click());
+  await settleUntil(
+    () =>
+      document.body.querySelector('input[aria-label="Member email"]') !== null,
+  );
+  const emailInput = document.body.querySelector(
+    'input[aria-label="Member email"]',
+  ) as HTMLInputElement;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    setter.call(emailInput, 'sari@kantorhukum.id');
+    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const dialog = document.body
+    .querySelector('#tabular-share-title')!
+    .closest('[role="dialog"]')!;
+  const shareButton = Array.from(dialog.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Share',
+  )!;
+  await act(async () => shareButton.click());
+  await settleUntil(
+    () =>
+      (client.grantShare as never as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  expect(members).toHaveBeenCalledWith(
+    '55555555-5555-4555-8555-555555555555',
+    expect.objectContaining({ limit: 100 }),
+  );
+  expect(client.grantShare).toHaveBeenCalledWith(REVIEW_ID, {
+    userId: '33333333-3333-4333-8333-333333333333',
+    role: 'viewer',
+  });
+  members.mockRestore();
+  await view.unmount();
+});
+
+it('opens the review chat side panel grounded in the review', async () => {
+  const client = clientWithDetail(detail());
+  client.reviewChat = vi.fn(async () => ({ chatId: null })) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Vendor agreement risk matrix'),
+  );
+  const chatButton = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Chat'),
+  );
+  expect(chatButton).toBeTruthy();
+  await act(async () => (chatButton as HTMLButtonElement).click());
+  await settleUntil(
+    () => container.querySelector('[aria-label="Review chat"]') !== null,
+  );
+  const panel = container.querySelector('[aria-label="Review chat"]');
+  expect(panel?.textContent).toContain('Review chat');
+  expect(panel?.textContent).toContain(
+    'Grounded in extracted cells and source documents',
+  );
+  expect(client.reviewChat).toHaveBeenCalledWith(REVIEW_ID);
   await view.unmount();
 });

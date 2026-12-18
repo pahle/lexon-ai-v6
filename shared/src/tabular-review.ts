@@ -282,6 +282,14 @@ export type TabularExportRequestInput = z.infer<
   typeof TabularExportRequestInputSchema
 >;
 
+export const TabularReviewChatSchema = z
+  .strictObject({
+    chatId: IdSchema,
+    access: z.enum(['owner', 'reader']),
+  })
+  .or(z.strictObject({ chatId: z.null() }));
+export type TabularReviewChat = z.infer<typeof TabularReviewChatSchema>;
+
 export const TabularCitationSchema = z.strictObject({
   id: IdSchema,
   documentVersionId: IdSchema,
@@ -323,8 +331,12 @@ export const TabularRowSchema = z.strictObject({
   id: IdSchema,
   reviewId: IdSchema,
   position: z.number().int().min(0),
+  documentId: IdSchema,
   documentVersionId: IdSchema,
   documentLabel: z.string().min(1).max(500),
+  documentProjectId: IdSchema.nullable(),
+  libraryScope: z.enum(['personal', 'firm']).nullable(),
+  libraryKind: z.enum(['files', 'templates']).nullable(),
   version: z.number().int().min(1),
 });
 export type TabularRow = z.infer<typeof TabularRowSchema>;

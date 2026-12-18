@@ -230,26 +230,47 @@ export class TabularStructuredRowExtractor implements TabularRowExtractor {
     signal: AbortSignal;
   }): Promise<void> {
     const ctx = { orgId: input.orgId, userId: input.userId };
-    const snapshot = await this.database.withTenant(ctx, async (tx) => {
-      const value = await this.repository.executionSnapshot(
-        tx,
-        input.reviewId,
-        input.rowId,
-      );
-      if (value.row)
-        await this.repository.markRowCellsRunning(tx, {
-          reviewId: input.reviewId,
-          runId: input.runId,
-          rowId: input.rowId,
-        });
-      return value;
-    });
+    const { snapshot, newlyRunningColumnIds } = await this.database.withTenant(
+      ctx,
+      async (tx) => {
+        const value = await this.repository.executionSnapshot(
+          tx,
+          input.reviewId,
+          input.rowId,
+        );
+        const runningColumnIds = value.row
+          ? await this.repository.markRowCellsRunning(tx, {
+              reviewId: input.reviewId,
+              runId: input.runId,
+              rowId: input.rowId,
+            })
+          : [];
+        return { snapshot: value, newlyRunningColumnIds: runningColumnIds };
+      },
+    );
     if (!snapshot.row) return;
     const targeted = snapshot.cells.filter(
       (cell) =>
         cell.runId === input.runId &&
         (cell.status === 'pending' || cell.status === 'running'),
     );
+    if (this.publisher && targeted.length > 0) {
+      const newlyRunning = new Set(newlyRunningColumnIds);
+      const publishable = targeted.filter(
+        (cell) => cell.status === 'running' || newlyRunning.has(cell.columnId),
+      );
+      const occurredAt = new Date().toISOString();
+      for (const cell of publishable)
+        await this.publisher.publish(input.reviewId, {
+          type: 'cell_status',
+          reviewId: input.reviewId,
+          rowId: input.rowId,
+          columnId: cell.columnId,
+          status: 'running',
+          version: cell.version,
+          occurredAt,
+        });
+    }
     if (targeted.length === 0) {
       await this.database.withTenant(ctx, (tx) =>
         this.repository.completeExtractionGroup(tx, {

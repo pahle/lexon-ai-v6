@@ -17,6 +17,7 @@ import {
   assertApprovedVisualSet,
   assertReviewArtifact,
   buildVisualBaselineManifest,
+  isPixelLocked,
   isSnapshotUpdateEnabled,
   resolveVisualMode,
 } from '../visual-mode.mjs';
@@ -621,6 +622,63 @@ test('approved visual records require a complete, hash-valid named baseline set'
   }
 });
 
+test('revision 31 tabular navigation cascade transitions the exact affected captures to pending', () => {
+  const directory = resolve(root, 'docs/references/F4.1-visual');
+  const index = JSON.parse(
+    readFileSync(resolve(directory, 'index.json'), 'utf8'),
+  );
+  const retirements = JSON.parse(
+    readFileSync(resolve(directory, 'retirements.json'), 'utf8'),
+  );
+  const retiredIds = new Set(retirements.images.map((image) => image.id));
+  const plannedIds = new Set(index.planned ?? []);
+  const chromeless = (state) =>
+    /^(accept-|admin-|forgot-|reset-|sign-|two-|verify-|onboarding)/.test(
+      state,
+    ) || state === 'not-found';
+  const mobileNavigationStates = new Set([
+    'mobile-sheet-open',
+    'recent-menu',
+    'recent-load-failed',
+    'organization-switcher-open',
+    'user-menu-open',
+  ]);
+  const tabularStates = new Set([
+    'tabular-reviews-list',
+    'tabular-review-cost-estimate',
+    'tabular-review-grid-running',
+    'tabular-review-cell-drawer',
+    'tabular-review-manual-edit-confirm',
+    'tabular-review-chat-panel',
+    'tabular-review-share-dialog',
+    'tabular-review-export-ready',
+  ]);
+  const expected = new Set();
+  for (const [id, view] of Object.entries(index.views)) {
+    const state = id.slice(0, -`-${view.viewport}-${view.theme}`.length);
+    if (!isPixelLocked(view) || retiredIds.has(id) || plannedIds.has(id))
+      continue;
+    if (view.viewport === 'desktop' && !chromeless(state)) expected.add(id);
+    if (view.viewport === 'mobile' && mobileNavigationStates.has(state))
+      expected.add(id);
+    if (tabularStates.has(state)) expected.add(id);
+  }
+  assert.equal(
+    expected.size,
+    508,
+    'the governed r31 packet is 466 desktop cascade variants, 10 mobile navigation-sheet variants, and 32 new tabular variants',
+  );
+  const pending = new Set(index.pending ?? []);
+  const missing = [...expected].filter((id) => !pending.has(id)).toSorted();
+  const unexpected = [...pending].filter((id) => !expected.has(id)).toSorted();
+  assert.equal(
+    missing.length,
+    0,
+    `missing governed pending captures: ${missing.slice(0, 8).join(', ')}`,
+  );
+  assert.deepEqual(unexpected, []);
+});
+
 test('CI comparison is the normal approved path and updates require explicit dispatch', () => {
   const workflow = readFileSync(
     resolve(root, '.github/workflows/ci.yml'),
@@ -721,15 +779,22 @@ test('the F4.1 index lists every state in four variants and matches the captures
       `${state} has the four theme-and-viewport variants`,
     );
   const e2eDirectory = resolve(root, 'backend/test/e2e');
-  const source = readdirSync(e2eDirectory)
-    .filter((name) => /^brand-visual-.+\.spec\.ts$/.test(name))
-    .toSorted()
+  const source = [
+    ...readdirSync(e2eDirectory)
+      .filter((name) => /^brand-visual-.+\.spec\.ts$/.test(name))
+      .toSorted(),
+    // F13 captures the approved r31 states inside its real-pipeline browser
+    // journey rather than paying for a duplicate fixture-driven pass.
+    'tabular-review.spec.ts',
+  ]
     .map((name) => readFileSync(resolve(e2eDirectory, name), 'utf8'))
     .join('\n');
   const captured = new Set(
-    [...source.matchAll(/captureBrandViews\(\s*page,\s*'([a-z0-9-]+)'/g)].map(
-      (match) => match[1],
-    ),
+    [
+      ...source.matchAll(
+        /capture(?:BrandViews|State)\(\s*page,\s*'([a-z0-9-]+)'/g,
+      ),
+    ].map((match) => match[1]),
   );
   // A planned state (index `planned`) is in the prototype but not built yet:
   // it is never captured. Every other indexed state is captured, exactly.

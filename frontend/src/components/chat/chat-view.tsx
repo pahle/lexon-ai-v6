@@ -75,6 +75,8 @@ type ChatViewProps = {
   /** Workflow to attach on a fresh chat (the /chat/new?workflowId= boot). */
   readonly bootWorkflowId?: string;
   readonly bootSkillKey?: string;
+  /** F13: bind a first-message creation to one tabular review. */
+  readonly bootTabularReviewId?: string;
 };
 
 type PendingCreateIdentity = {
@@ -86,6 +88,7 @@ type PendingCreateIdentity = {
   readonly documentVersionId?: string;
   readonly workflowId?: string;
   readonly skillKeys?: readonly string[];
+  readonly tabularReviewId?: string;
 };
 
 // B-19: a refreshed tree identical to the mounted one must not allocate a new
@@ -142,6 +145,7 @@ function ChatViewSession({
   onNavigate,
   bootWorkflowId,
   bootSkillKey,
+  bootTabularReviewId,
 }: ChatViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -408,6 +412,9 @@ function ChatViewSession({
                 ...(selectedSkills.length > 0
                   ? { skillKeys: selectedSkills.map((skill) => skill.key) }
                   : {}),
+                ...(bootTabularReviewId
+                  ? { tabularReviewId: bootTabularReviewId }
+                  : {}),
               };
         pendingCreateIdentity.current = identity;
         const result = await client.create({
@@ -422,6 +429,9 @@ function ChatViewSession({
           ...(selectedWorkflow ? { workflowId: selectedWorkflow.id } : {}),
           ...(selectedSkills.length > 0
             ? { skillKeys: selectedSkills.map((skill) => skill.key) }
+            : {}),
+          ...(bootTabularReviewId
+            ? { tabularReviewId: bootTabularReviewId }
             : {}),
         });
         if (result.quotaAdmission) emitQuotaWarning(result.quotaAdmission);

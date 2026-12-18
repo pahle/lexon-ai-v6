@@ -28,8 +28,12 @@ function row(id: string, position: number, label: string) {
     id,
     reviewId: 'r',
     position,
+    documentId: 'd',
     documentVersionId: 'v',
     documentLabel: label,
+    documentProjectId: 'p',
+    libraryScope: null,
+    libraryKind: null,
     version: 1,
   };
 }

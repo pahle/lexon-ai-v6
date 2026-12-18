@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { act } from 'react';
 import type { TabularApi } from '../src/lib/tabular-api';
 import { TabularShareDialog } from '../src/components/tabular/tabular-share-dialog';
-import { render, settle, settleUntil } from './render';
+import { render, settleUntil } from './render';
 
 const REVIEW_ID = '11111111-1111-4111-8111-111111111111';
 

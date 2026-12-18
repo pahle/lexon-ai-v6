@@ -75,8 +75,12 @@ type TabularRowSqlRow = {
   id: string;
   review_id: string;
   position: number;
+  document_id: string;
   document_version_id: string;
   document_label: string;
+  document_project_id: string | null;
+  library_scope: 'personal' | 'firm' | null;
+  library_kind: 'files' | 'templates' | null;
   version: number;
 };
 type CellSqlRow = {
@@ -140,8 +144,12 @@ function rowDto(row: TabularRowSqlRow): TabularRow {
     id: row.id,
     reviewId: row.review_id,
     position: row.position,
+    documentId: row.document_id,
     documentVersionId: row.document_version_id,
     documentLabel: row.document_label,
+    documentProjectId: row.document_project_id,
+    libraryScope: row.library_scope,
+    libraryKind: row.library_kind,
     version: row.version,
   };
 }
@@ -568,7 +576,8 @@ export class TabularReviewRepository {
     const { client, ctx } = requireSession(tx);
     const result = await client.query(
       `SELECT r.id,r.review_id,r.position,r.document_version_id,r.version,
-         d.display_name AS document_label
+         v.document_id,d.display_name AS document_label,d.project_id AS document_project_id,
+         d.library_scope,d.library_kind
        FROM app.tabular_rows r
        JOIN app.document_versions v ON v.org_id=r.org_id AND v.id=r.document_version_id
        JOIN app.documents d ON d.org_id=v.org_id AND d.id=v.document_id
@@ -603,6 +612,34 @@ export class TabularReviewRepository {
       [ctx.orgId, reviewId, rowId],
     );
     return (result.rowCount ?? 0) === 1;
+  }
+
+  async latestReviewChat(
+    tx: TenantSession,
+    reviewId: string,
+  ): Promise<
+    { chatId: string; access: 'owner' | 'reader' } | { chatId: null }
+  > {
+    const { client, ctx } = requireSession(tx);
+    const result = await client.query<{
+      chat_id: string;
+      owner_user_id: string;
+    }>(
+      `SELECT rc.chat_id,c.owner_user_id
+       FROM app.tabular_review_chats rc
+       JOIN app.chats c ON c.org_id=rc.org_id AND c.id=rc.chat_id
+       WHERE rc.org_id=$1 AND rc.review_id=$2 AND c.deleted_at IS NULL
+       ORDER BY (c.owner_user_id=$3) DESC,rc.created_at DESC,rc.chat_id
+       LIMIT 1`,
+      [ctx.orgId, reviewId, ctx.userId],
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          chatId: row.chat_id,
+          access: row.owner_user_id === ctx.userId ? 'owner' : 'reader',
+        }
+      : { chatId: null };
   }
 
   async cells(tx: TenantSession, reviewId: string): Promise<TabularCell[]> {
@@ -853,7 +890,10 @@ export class TabularReviewRepository {
   ): Promise<{
     row: (EstimationRowRecord & { documentId: string }) | null;
     columns: TabularColumn[];
-    cells: (TabularEstimatorCell & { runId: string | null })[];
+    cells: (TabularEstimatorCell & {
+      runId: string | null;
+      version: number;
+    })[];
   }> {
     const { client, ctx } = requireSession(tx);
     const rowResult = await client.query<{
@@ -875,8 +915,9 @@ export class TabularReviewRepository {
       status: TabularCell['status'];
       manually_edited: boolean;
       run_id: string | null;
+      version: number;
     }>(
-      `SELECT row_id,column_id,status,manually_edited,run_id
+      `SELECT row_id,column_id,status,manually_edited,run_id,version
        FROM app.tabular_cells
        WHERE org_id=$1 AND review_id=$2 AND row_id=$3`,
       [ctx.orgId, reviewId, rowId],
@@ -897,6 +938,7 @@ export class TabularReviewRepository {
         status: cell.status,
         manuallyEdited: cell.manually_edited,
         runId: cell.run_id,
+        version: cell.version,
       })),
     };
   }
@@ -904,14 +946,16 @@ export class TabularReviewRepository {
   async markRowCellsRunning(
     tx: TenantSession,
     input: { reviewId: string; runId: string; rowId: string },
-  ): Promise<void> {
+  ): Promise<readonly string[]> {
     const { client, ctx } = requireSession(tx);
-    await client.query(
+    const result = await client.query<{ column_id: string }>(
       `UPDATE app.tabular_cells
        SET status='running',updated_at=clock_timestamp()
-       WHERE org_id=$1 AND review_id=$2 AND run_id=$3 AND row_id=$4 AND status='pending'`,
+       WHERE org_id=$1 AND review_id=$2 AND run_id=$3 AND row_id=$4 AND status='pending'
+       RETURNING column_id`,
       [ctx.orgId, input.reviewId, input.runId, input.rowId],
     );
+    return result.rows.map((row) => row.column_id);
   }
 
   async completeExtractionGroup(

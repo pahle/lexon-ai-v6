@@ -303,6 +303,10 @@ export const CreateChatInputSchema = z.strictObject({
   // Binds the new chat to a project (F6): the create-request INSERT policy
   // enforces owner/editor standing server-side.
   projectId: uuid.optional(),
+  // F13: binds the first message's chat to one tabular review. The API
+  // resolves review access server-side, starts the tabular-chat profile, and
+  // writes tabular_review_chats atomically with the chat/mutation identities.
+  tabularReviewId: uuid.optional(),
   // F8 r22: the composer may pin one or more visible document versions for
   // the run-start full-context fast path. The server re-checks visibility and
   // silently drops versions the actor cannot see.

@@ -5,6 +5,7 @@ import type {
   DurableJobResult,
 } from '../../infrastructure/queue/job-contracts.js';
 import { TabularReviewRepository } from './tabular-review.repository.js';
+import type { ReviewStreamPublisher } from './tabular-review-streams.js';
 
 export interface TabularRowExtractionInput {
   readonly orgId: string;
@@ -29,8 +30,38 @@ export class TabularExtractionWorker {
   constructor(
     private readonly database: TenantDatabase,
     private readonly extractor?: TabularRowExtractor,
+    private readonly publisher?: ReviewStreamPublisher,
     private readonly repository = new TabularReviewRepository(),
   ) {}
+
+  /** Run reconciliation is committed inside the extraction transaction; the
+   * stream frame is post-commit observability of that authoritative state. */
+  private async publishTerminalRunStatus(
+    job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
+  ): Promise<void> {
+    if (!this.publisher) return;
+    const run = await this.database.withTenant(job.ctx, (tx) =>
+      this.repository.lockRun(tx, job.payload.reviewId, job.payload.runId),
+    );
+    if (
+      !run ||
+      run.generation !== job.payload.generation ||
+      !['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(
+        run.status,
+      )
+    )
+      return;
+    await this.publisher.publish(job.payload.reviewId, {
+      type: 'run_status',
+      reviewId: job.payload.reviewId,
+      runId: job.payload.runId,
+      status: run.status,
+      generation: run.generation,
+      completedCellCount: run.completedCellCount,
+      errorCellCount: run.errorCellCount,
+      occurredAt: new Date().toISOString(),
+    });
+  }
 
   private async fencedRun(
     job: Extract<JobEnvelope, { type: 'tabular.extract.v1' }>,
@@ -101,6 +132,7 @@ export class TabularExtractionWorker {
         })),
       }),
     );
+    await this.publishTerminalRunStatus(job);
     return 'done';
   }
 
@@ -147,6 +179,7 @@ export class TabularExtractionWorker {
         generation: job.payload.generation,
         signal: controller.signal,
       });
+      await this.publishTerminalRunStatus(job);
       return { kind: 'done' };
     } catch (error) {
       if (cancellationObserved) return { kind: 'done' };

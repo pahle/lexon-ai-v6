@@ -98,6 +98,20 @@ export default defineConfig({
       },
     },
     {
+      name: 'tabular-review',
+      timeout: 240000,
+      testMatch: 'backend/test/e2e/tabular-review.spec.ts',
+      use: {
+        trace: 'retain-on-failure',
+        video: 'off',
+        screenshot: 'only-on-failure',
+        deviceScaleFactor: 1,
+        locale: 'en-US',
+        timezoneId: 'Asia/Jakarta',
+        reducedMotion: 'reduce',
+      },
+    },
+    {
       name: 'frontend-browser',
       testMatch: 'frontend/test/e2e/health-page.spec.ts',
     },
