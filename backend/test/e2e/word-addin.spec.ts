@@ -318,9 +318,77 @@ const OFFICE_DIALOG_MOCK = `(function(){
 test('F19 browser handoff signs the production task pane in through live services', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const stack = descriptor();
-  await authenticateApi(page.request, { name: 'F19 browser identity' });
+  const cookieHeaders = await authenticateApi(page.request, {
+    name: 'F19 browser identity',
+  });
+  const text = 'Either party may terminate this agreement at any time.';
+  const mediaType =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const bytes = await minimalDocx(text);
+  const fileId = randomUUID();
+  const createdUpload = await page.request.post(
+    `${stack.apiUrl}/api/library/personal/files/upload-sessions`,
+    {
+      headers: cookieHeaders,
+      data: {
+        files: [
+          {
+            fileId,
+            name: 'f19-browser-source.docx',
+            mediaType,
+            sizeBytes: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+            duplicateAction: 'keep_both',
+          },
+        ],
+      },
+    },
+  );
+  expect(createdUpload.status()).toBe(201);
+  const upload = (await createdUpload.json()) as {
+    id: string;
+    files: Array<{ uploadUrl: string }>;
+  };
+  const put = await page.request.put(upload.files[0]!.uploadUrl, {
+    data: bytes,
+    headers: {
+      'content-type': mediaType,
+      'x-amz-checksum-sha256': createHash('sha256')
+        .update(bytes)
+        .digest('base64'),
+    },
+  });
+  expect(put.ok()).toBe(true);
+  const complete = await page.request.post(
+    `${stack.apiUrl}/api/library/personal/files/upload-sessions/${upload.id}/files/${fileId}/complete`,
+    { headers: cookieHeaders, data: {} },
+  );
+  expect(complete.status()).toBe(200);
+  const documentId = ((await complete.json()) as { documentId: string })
+    .documentId;
+  await expect
+    .poll(
+      async () =>
+        (
+          await page.request.get(
+            `${stack.apiUrl}/api/library/personal/files/documents?query=f19-browser-source`,
+            { headers: cookieHeaders },
+          )
+        )
+          .json()
+          .then(
+            (body) =>
+              (
+                body as {
+                  items?: Array<{ currentVersion?: { status?: string } }>;
+                }
+              ).items?.[0]?.currentVersion?.status,
+          ),
+      { timeout: 120_000 },
+    )
+    .toBe('ready');
   const operatorEnvironment = JSON.parse(
     readFileSync(stack.operatorEnvironmentPath, 'utf8'),
   ) as Record<string, string>;
@@ -367,6 +435,30 @@ test('F19 browser handoff signs the production task pane in through live service
     );
     await expect(page.locator('[data-state="chat-selection"]')).toBeVisible();
     await expect(page.getByLabel('Message Lexon')).toBeVisible();
+    await page
+      .getByLabel('Message Lexon')
+      .fill(`[f19-word-insertion:${documentId}] revise the notice period`);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Approve & insert' }),
+    ).toBeVisible({
+      timeout: 90_000,
+    });
+    await page.getByRole('button', { name: 'Approve & insert' }).click();
+    await expect(
+      page.locator('[data-state="applied-confirmation"]'),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __insertion?: { method?: string } })
+              .__insertion?.method,
+        ),
+      )
+      .toBe('ooxml');
   } finally {
     await servers.close();
   }

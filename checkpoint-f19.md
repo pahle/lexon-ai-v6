@@ -893,3 +893,18 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
        lattice (item 56) plus RLS seed catalog (item 60).
 
 66. STOP (d) implementation checkpoint: production r32 templates/token CSS, two-stage bootstrap, state machine, tracked-paragraph target module, and deterministic visual harness are implemented. Local gates currently green: 96 word-add-in unit tests, package tsc, production webpack build, and 60 Chromium captures with zero axe violations after accessible landmark/heading and deleted-text contrast fixes. Controller integration remains partial: sign-in handoff and quick-action chat creation are wired, but approval SSE/insertion orchestration and live-backend E2E remain incomplete and must not be represented as complete. Captures under word-add-in/test/e2e/captures are local Darwin proof only; Linux captures must be regenerated in CI/Linux and no baseline may be promoted before owner adjudication.
+
+67. STOP (d) execution checkpoint at pushed head 75189e36c5bfbf8f016585e47b78dc19b7460f42:
+    production task-pane shell/orchestration, insertion outcome contract,
+    server-filtered surface:word quick-action metadata endpoint, session
+    restoration, composer sends, ES5-compatible bootstrap syntax, live API
+    insertion E2E, browser handoff E2E harness, Linux visual-capture CI step,
+    and artifact upload are now implemented. Local gates green before push:
+    backend/word-add-in tsc, backend/word-add-in lint, 106 word-add-in unit
+    tests. Exact-head hosted CI for 75189e36 is running. Do NOT post STOP
+    (d) until Lexon CI and Supply-chain are green on that exact head; do not
+    promote visual baselines before adjudication. Known honesty boundary:
+    browser handoff/insertion E2E now drives the production bundle through
+    live services, including typed selection chat, approval click, primary
+    OOXML host insertion, and applied confirmation; the live API E2E also
+    proves idempotent/conflicting outcome reporting and revocation.
