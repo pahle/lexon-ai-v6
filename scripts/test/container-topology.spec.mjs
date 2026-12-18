@@ -63,6 +63,7 @@ test('rendered Compose shares image pins, preserves topology and scopes secrets'
       services.postgres.build.context.endsWith('infra/postgres'),
       'postgres build context must be the infra/postgres derivative',
     );
+    assert.equal(services.postgres.mem_limit, String(1024 * 1024 * 1024));
     assert.equal(services.valkey.mem_limit, String(1024 * 1024 * 1024));
     assert.match(services.valkey.command.join(' '), /--maxmemory 768mb/);
     assert.notEqual(config.networks.edge.internal, true);
