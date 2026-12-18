@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const html = readFileSync('public/taskpane.html', 'utf8');
-const bootstrap = readFileSync('public/bootstrap.js', 'utf8');
+const html = readFileSync(
+  join(import.meta.dirname, '../public/taskpane.html'),
+  'utf8',
+);
+const bootstrap = readFileSync(
+  join(import.meta.dirname, '../public/bootstrap.js'),
+  'utf8',
+);
 
 describe('two-stage legacy-tolerant runtime bootstrap', () => {
   it('loads the external bootstrap instead of the modern bundle directly', () => {

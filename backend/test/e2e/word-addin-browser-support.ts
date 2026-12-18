@@ -100,7 +100,7 @@ export async function startWordAddinBrowserServers(input: {
     const url = new URL(request.url ?? '/', 'https://127.0.0.1');
     if (url.pathname === '/runtime-config.json') {
       response.writeHead(200, { 'content-type': MIME['.json']! });
-      response.end(JSON.stringify({ version: 1, webOrigin }));
+      response.end(JSON.stringify({ webOrigin }));
       return;
     }
     if (url.pathname === '/__mock-message') {

@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync('public/taskpane.css', 'utf8');
+const css = readFileSync(
+  join(import.meta.dirname, '../public/taskpane.css'),
+  'utf8',
+);
 
 describe('production task-pane token CSS', () => {
   it('contains no ad hoc hex colors outside the design-token declarations', () => {

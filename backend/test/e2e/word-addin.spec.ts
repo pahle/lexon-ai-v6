@@ -153,7 +153,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     },
     body: JSON.stringify({ ticket, state, addinVersion: '0.1.0' }),
   });
-  expect(exchanged.status).toBe(200);
+  expect(exchanged.status).toBe(201);
   const session = (await exchanged.json()) as {
     bearerToken: string;
     refreshToken: string;
