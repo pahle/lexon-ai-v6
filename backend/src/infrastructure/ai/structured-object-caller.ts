@@ -88,9 +88,7 @@ export class GenerateTextTabularModelCaller {
                   target,
                   property,
                   receiver,
-                ) as unknown as (
-                  callOptions: unknown,
-                ) => Promise<{
+                ) as unknown as (callOptions: unknown) => Promise<{
                   providerMetadata?: unknown;
                   response?: {
                     id?: unknown;

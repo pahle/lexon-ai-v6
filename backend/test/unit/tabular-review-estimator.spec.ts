@@ -59,7 +59,6 @@ describe('tabular run estimator', () => {
     expect(estimate.estimatedInputTokensMax).toBe(Math.ceil(input * 1.25));
   });
 
-
   test('groups the full 50 by 20 workload into one compatible call per document row', () => {
     const inputRows = rows(50);
     const inputColumns = columns(20);
