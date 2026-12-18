@@ -138,6 +138,16 @@ jobs:
       - name: Install Chromium system dependencies on a cache hit
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
+      - name: Capture F19 Word Add-in Linux visual states and axe evidence
+        if: env.LEXON_RUN_ALL == 'true'
+        run: pnpm --filter @lexon/word-add-in test:e2e
+      - name: Upload F19 Word Add-in visual captures
+        if: env.LEXON_RUN_ALL == 'true' && success() || failure()
+        uses: actions/upload-artifact@b112ee36a7437f6c1623c42fb4c7c464e9f37621 # v7.0.1
+        with:
+          name: f19-word-addin-visual-${{ github.sha }}
+          path: word-add-in/test/e2e/captures
+          if-no-files-found: error
       - name: Tooling and cleanup assertions
         run: node --test scripts/test/*.spec.mjs
   compose-e2e:

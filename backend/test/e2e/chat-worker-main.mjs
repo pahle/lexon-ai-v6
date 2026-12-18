@@ -605,6 +605,46 @@ function createScriptedGateway() {
         runs.delete(runId);
         return;
       }
+      // F19 word insertion acceptance marker: only the model is scripted.
+      // The real validation/approval/package/outcome path runs in production.
+      const f19Insertion = prompt.match(
+        /^\[f19-word-insertion:([0-9a-f-]{36})\]\s*([\s\S]*)$/u,
+      );
+      if (count === 1 && f19Insertion) {
+        yield {
+          type: 'tool-proposal',
+          toolCallId: `f19-word-insertion-${runId}`,
+          toolName: 'word_insertion',
+          input: {
+            documentId: f19Insertion[1],
+            substitutions: [
+              {
+                find: 'at any time',
+                replace: "by giving thirty (30) days' notice",
+                reason: 'Creates a notice period.',
+              },
+            ],
+            insertionIntent: {
+              targetScope: 'paragraph',
+              summary: 'One tracked paragraph',
+            },
+          },
+        };
+        yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 4 } };
+        yield {
+          type: 'outcome',
+          outcome: {
+            finishReason: 'tool_calls',
+            attemptOutcome: 'succeeded',
+            retryable: false,
+            generationId: `e2e-${runId}`,
+            provider: 'lexon-e2e-scripted',
+            usage: { inputTokens: 4, outputTokens: 4 },
+          },
+        };
+        runs.delete(runId);
+        return;
+      }
       // F9 memory acceptance markers (task 9): the first generation of a
       // propose marker proposes the real approval-gated `propose_memory`
       // write — pause, panel, decision, transactional write and resume all
