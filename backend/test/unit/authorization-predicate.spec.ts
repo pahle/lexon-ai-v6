@@ -78,7 +78,7 @@ it('owned chat where emits the owner arm with the project-access disjunction', (
   );
 });
 
-it('chat read where emits the full §4.1 predicate (owner, project access, share, deny-wins)', () => {
+it('chat read where emits the full §4.1 predicate (owner, project access, share, review thread, deny-wins)', () => {
   const scope = buildAuthorizationPredicate({
     scope: 'chat-read',
     orgId: '11111111-1111-4111-8111-111111111111',
@@ -97,12 +97,18 @@ it('chat read where emits the full §4.1 predicate (owner, project access, share
       'AND ((c.project_id IS NULL AND (c.owner_user_id=$2 OR EXISTS (SELECT 1 FROM app.chat_shares s ' +
       'WHERE s.org_id=c.org_id AND s.chat_id=c.id AND s.user_id=$2))) ' +
       'OR (c.project_id IS NOT NULL ' +
-      "AND ops.lexon_project_access(c.org_id,c.project_id,$2)<>'none'))",
+      "AND ops.lexon_project_access(c.org_id,c.project_id,$2)<>'none') " +
+      'OR EXISTS (SELECT 1 FROM app.tabular_review_chats review_chat ' +
+      'WHERE review_chat.org_id=c.org_id AND review_chat.chat_id=c.id ' +
+      "AND ops.lexon_tabular_review_access(review_chat.org_id,review_chat.review_id,$2)<>'none'))",
   );
   // Alias and placeholders are caller-supplied so the fragment composes into
   // queries whose parameter order differs.
   expect(scope.where('chat', '$3', '$7')).toContain('chat.org_id=$3');
   expect(scope.where('chat', '$3', '$7')).toContain('s.user_id=$7');
+  expect(scope.where('chat', '$3', '$7')).toContain(
+    'ops.lexon_tabular_review_access(review_chat.org_id,review_chat.review_id,$7)',
+  );
 });
 
 it('shared chat where emits the standalone share arm only (never project chats, never own)', () => {
