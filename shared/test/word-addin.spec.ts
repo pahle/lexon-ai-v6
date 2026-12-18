@@ -58,7 +58,9 @@ describe('F19 word add-in contracts', () => {
     // Capability metadata is mandatory — its absence fails closed.
     const withoutCapabilities = { ...base } as Record<string, unknown>;
     delete withoutCapabilities.capabilities;
-    expect(addinSessionSchema.safeParse(withoutCapabilities).success).toBe(false);
+    expect(addinSessionSchema.safeParse(withoutCapabilities).success).toBe(
+      false,
+    );
     expect(
       addinSessionSchema.safeParse({ ...base, targetOrigin: 'http://x' })
         .success,
