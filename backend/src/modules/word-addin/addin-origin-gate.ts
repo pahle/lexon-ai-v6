@@ -34,6 +34,7 @@ const INVENTORY: readonly InventoryEntry[] = [
   { method: 'POST', pattern: /^\/api\/word-addin\/insertion-package\/?$/ },
   { method: 'POST', pattern: /^\/api\/word-addin\/insertion-outcome\/?$/ },
   { method: 'POST', pattern: /^\/api\/word-addin\/chat\/?$/ },
+  { method: 'GET', pattern: /^\/api\/word-addin\/quick-actions\/?$/ },
   { method: 'GET', pattern: /^\/api\/runs\/[^/]+\/events\/?$/ },
   { method: 'POST', pattern: /^\/api\/runs\/[^/]+\/cancel\/?$/ },
   {

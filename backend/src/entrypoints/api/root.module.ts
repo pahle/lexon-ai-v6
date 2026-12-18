@@ -100,6 +100,7 @@ import { AddinSessionService } from '../../modules/word-addin/addin-session.serv
 import { AddinInsertionService } from '../../modules/word-addin/addin-insertion.service.js';
 import { AddinInsertionController } from '../../modules/word-addin/addin-insertion.controller.js';
 import { AddinChatController } from '../../modules/word-addin/addin-chat.controller.js';
+import { AddinQuickActionsController } from '../../modules/word-addin/addin-quick-actions.controller.js';
 import { AddinInsertionOutcomeController } from '../../modules/word-addin/addin-outcome.controller.js';
 import { AddinInsertionOutcomeService } from '../../modules/word-addin/addin-outcome.service.js';
 import { createOutcomeOperationsAdapter } from '../../modules/word-addin/addin-outcome-operations.adapter.js';
@@ -562,6 +563,7 @@ export class ApiRootModule {
               AddinInsertionController,
               AddinInsertionOutcomeController,
               AddinChatController,
+              AddinQuickActionsController,
               PersonalMemoryController,
               FeatureSettingsController,
               MatterMemoryController,

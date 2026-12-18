@@ -55,6 +55,32 @@ export const addinSessionSchema = z.strictObject({
 export type AddinSession = z.infer<typeof addinSessionSchema>;
 
 /**
+ * F19 server-supplied Quick Action metadata for the Word surface (spec §4.4):
+ * a projection of the tenant-safe quick-action catalog only. It deliberately
+ * omits workflow instructions, shares, and every privileged implementation
+ * detail; `surface` is the exact server eligibility declaration.
+ */
+export const wordQuickActionSchema = z.strictObject({
+  id: z.uuid(),
+  workflowId: z.uuid(),
+  workflowTitle: z.string(),
+  name: z.string(),
+  prompt: z.string().nullable(),
+  requiresDocument: z.boolean(),
+  enabled: z.boolean(),
+  sortOrder: z.number().int().min(0),
+  surface: z.literal('word'),
+});
+export type WordQuickAction = z.infer<typeof wordQuickActionSchema>;
+export const wordQuickActionListResponseSchema = z.strictObject({
+  items: z.array(wordQuickActionSchema).max(12),
+  customized: z.boolean(),
+});
+export type WordQuickActionListResponse = z.infer<
+  typeof wordQuickActionListResponseSchema
+>;
+
+/**
  * F19 task 7 versioned client enforcement (spec §4.10): inventory routes
  * reject missing, malformed, or below-minimum client versions with this
  * typed failure so the task pane renders its upgrade path. The deprecated

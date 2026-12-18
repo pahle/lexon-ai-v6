@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { createApiClient, type AddinApiClient } from '../auth/api-client.js';
 import { createHandoffFlow, type HandoffDialog } from '../auth/handoff-flow.js';
 import { createTokenStore, type AddinTokenStore } from '../auth/token-store.js';
@@ -20,6 +20,7 @@ import {
   type TaskpaneModel,
 } from './state-machine.js';
 import { TaskpaneView } from './view.js';
+import { quickActionsFromWordResponse } from './quick-actions.js';
 import {
   approvalFromRunEvent,
   createWordRunOrchestrator,
@@ -115,6 +116,13 @@ export function TaskpaneController() {
     orchestrator: null as ReturnType<typeof createWordRunOrchestrator> | null,
   });
 
+  const restoration = useRef(false);
+  useEffect(() => {
+    if (restoration.current) return;
+    restoration.current = true;
+    void restoreSession();
+  }, []);
+
   function configureSession(webOrigin: string) {
     const store = createTokenStore(window.sessionStorage);
     const client = createApiClient({ baseUrl: webOrigin, store });
@@ -166,24 +174,39 @@ export function TaskpaneController() {
     if (!services.current.client) return;
     const result = await services.current.client.request(
       'GET',
-      '/api/quick-actions',
+      '/api/word-addin/quick-actions',
       undefined,
     );
     if (upgradeRequired(result) || result.status !== 200) return;
-    const items = Array.isArray((result.body as any)?.items)
-      ? ((result.body as any).items as any[])
-      : [];
     dispatch({
       type: 'quick-actions-loaded',
-      quickActions: items
-        .filter((item) => item.enabled)
-        .map((item) => ({
-          id: item.id,
-          label: item.name,
-          prompt: item.prompt ?? item.workflowTitle,
-          surfaces: Array.isArray(item.surfaces) ? item.surfaces : ['word'],
-        })),
+      quickActions: quickActionsFromWordResponse(result.body),
     });
+  }
+
+  async function restoreSession() {
+    if (hook?.model) return;
+    try {
+      const config = await loadRuntimeConfig(window.location.origin);
+      configureSession(config.webOrigin);
+      if (!services.current.store?.refresh() || !services.current.client)
+        return;
+      const result = await services.current.client.request(
+        'GET',
+        '/api/word-addin/quick-actions',
+        undefined,
+      );
+      if (upgradeRequired(result)) return;
+      if (result.status !== 200) return;
+      dispatch({ type: 'sign-in-succeeded', organizationName: 'Workspace' });
+      dispatch({
+        type: 'quick-actions-loaded',
+        quickActions: quickActionsFromWordResponse(result.body),
+      });
+    } catch {
+      // Restoration is opportunistic; an unreachable network leaves the exact
+      // signed-out state rather than a false authenticated shell.
+    }
   }
 
   function watchRun(runId: string) {
