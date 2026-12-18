@@ -153,6 +153,10 @@ async function fallbackInsert(
   context.document.load('changeTrackingMode');
   await context.sync();
   const prior = context.document.changeTrackingMode;
+  // Insertion and restoration are distinct phases mirroring the reference
+  // host-port semantics: a restoration failure after possible insertion is
+  // the spec's mixed state, never a raw or plain failure.
+  let insertionError: unknown = null;
   try {
     context.document.changeTrackingMode = 'TrackMineOnly';
     await context.sync();
@@ -162,24 +166,33 @@ async function fallbackInsert(
     );
     inserted.insertComment(input.commentText);
     await context.sync();
+  } catch (error) {
+    insertionError = error;
+  }
+  let restoreError: unknown = null;
+  try {
     context.document.changeTrackingMode = prior;
     await context.sync();
-    return { method: 'office_js_fallback', reason };
   } catch (error) {
-    try {
-      context.document.changeTrackingMode = prior;
-      await context.sync();
-    } catch {
-      throw Object.assign(
-        new OfficeTargetError(
-          'office_restore_failed',
-          'Insertion may have completed while restoring change tracking failed.',
-        ),
-        { insertionMethod: 'office_js_fallback' as const },
-      );
-    }
-    throw error;
+    restoreError = error;
   }
+  if (restoreError) {
+    throw Object.assign(
+      new OfficeTargetError(
+        'office_restore_failed',
+        'Insertion may have completed while restoring change tracking failed.',
+      ),
+      { insertionMethod: 'office_js_fallback' as const },
+    );
+  }
+  if (insertionError) {
+    if ((insertionError as { code?: unknown })?.code) throw insertionError;
+    throw new OfficeTargetError(
+      'office_fallback_insert_failed',
+      'The fallback insertion failed; the document may require manual review.',
+    );
+  }
+  return { method: 'office_js_fallback', reason };
 }
 
 export async function releaseTrackedParagraphTarget(
