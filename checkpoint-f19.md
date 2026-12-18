@@ -800,3 +800,31 @@ Date: 2026-12-17. Branch: `f19-word-addin`.
     Adjudication draft at /tmp/stop-c-adjudication.md (ephemeral — regenerate
     from evidence doc if lost). On green: post STOP (c) adjudication request
     on PR #363 for exact head SHA with Lexon+Supply-chain run URLs.
+
+60. **RLS CATALOG SEED FIX** (860438eb, unpushed-checkpoint-note): unit-integration
+    failing suites all reproduced and root-caused. After watermark+lattice
+    fixes, remaining failure was rls-catalog: the non-vacuous seeding proof
+    needs constraint-satisfying catalog entries for new tables. Added
+    word_addin_handoff_tickets + word_addin_refresh_grants entries (32-byte
+    hash decode dummies, row-relative TTL expires_at, tenant org+user pair
+    binding per memory_items precedent). rls-catalog 4/4 green.
+    VERIFIED GREEN LOCALLY in isolation: memory-migration 7/7, migrations
+    1/1, library-copy 1/1, message-citations 2/2, language-indexing 6/6,
+    rls-catalog 4/4, cors 5/5, chat-sse+document-pipeline+folder-api+
+    move-api+ai-operation-kinds batch 53/54 (only rls-catalog failed, now
+    fixed). Parallel-batch local failures were resource contention, not
+    defects — all pass in isolation. CI running at exact head 860438eb.
+    THIS CHECKPOINT NOTE IS A LOCAL UNCOMMITTED EDIT — commit it when any
+    code fix is next needed or after adjudication (pushing it alone would
+    restart exact-head CI).
+
+61. **CI TIMEOUT ROOT CAUSE** (this commit): the 860438eb unit-integration
+    "failure" was NOT a test failure — every gate step green (lint, format,
+    package gates, unit+integration 23m16s SUCCESS, mutation gates success),
+    then the job hit the 30-minute cap 15s into the trivial tooling tail.
+    Job total 30m16s vs timeout 30m. The branch's ~20 Testcontainers-heavy
+    suites structurally exceed the budget. Precedent exists (25->30 raise
+    for the same reason); raised to 40 with the measurement documented in
+    the workflow comment. Tooling specs verified locally green in seconds.
+    LESSON: a "cancelled" STEP with all predecessors green means timeout,
+    not failure — check step timing before assuming defects.

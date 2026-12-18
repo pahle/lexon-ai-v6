@@ -58,8 +58,11 @@ jobs:
     # 346 test files on the same ubuntu-24.04 image (20261122.23.1) went from
     # 442 s vitest time (run 46625814709) to 711 s (run 46802100516), and the
     # job twice died at the 20 min cap with the frontend tail >95% done.
-    # Revisit after the F6 merge (see F6-acceptance.md).
-    timeout-minutes: 30
+    # Revisit after the F6 merge (see F6-acceptance.md). F19 added ~20
+    # Testcontainers-heavy word-add-in suites: the test step alone measured
+    # 23m16s in run 50217513309 and the job died at the 30 min cap in the
+    # fast tooling tail with every gate green.
+    timeout-minutes: 40
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: 1
