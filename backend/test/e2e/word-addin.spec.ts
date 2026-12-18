@@ -47,7 +47,10 @@ async function readSse(
         .join('\n');
       if (!data) continue;
       const event = JSON.parse(data) as Record<string, unknown>;
-      if (wanted(event)) return event;
+      if (wanted(event)) {
+        await reader.cancel();
+        return event;
+      }
     }
   }
   throw new Error('expected SSE event did not arrive');
@@ -62,6 +65,8 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
     name: 'F19 add-in identity',
   });
   const text = 'Either party may terminate this agreement at any time.';
+  const mediaType =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const bytes = await minimalDocx(text);
   const sha = createHash('sha256').update(bytes);
   const fileId = randomUUID();
@@ -74,8 +79,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
           {
             fileId,
             name: 'f19-source.docx',
-            mediaType:
-              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            mediaType,
             sizeBytes: bytes.length,
             sha256: sha.digest('hex'),
             duplicateAction: 'keep_both',
@@ -92,6 +96,7 @@ test('F19 live bearer handoff, word insertion approval, package, outcome, and si
   const put = await page.request.put(upload.files[0]!.uploadUrl, {
     data: bytes,
     headers: {
+      'content-type': mediaType,
       'x-amz-checksum-sha256': createHash('sha256')
         .update(bytes)
         .digest('base64'),

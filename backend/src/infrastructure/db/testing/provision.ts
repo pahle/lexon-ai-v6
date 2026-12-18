@@ -1476,10 +1476,18 @@ export async function revertEditorMigrations0160To0173ForUpgradeTest(
     };
     await client.query('BEGIN');
 
-    // F19 migrations 0200-0205 sit after the editor chain. Unwind them
+    // F19 migrations 0200-0206 sit after the editor chain. Unwind them
     // newest-first exactly — the validator rename layers (0203 over 0201
     // over 0200 over the pre-F19 chain) and the deletion-convergence layers
     // must reverse in order so replay re-applies every layer forward.
+    await client.query(
+      'DROP FUNCTION IF EXISTS auth.lexon_validate_audit(jsonb)',
+    );
+    await client.query(
+      'ALTER FUNCTION auth.lexon_validate_audit_pre_0206(jsonb) RENAME TO lexon_validate_audit',
+    );
+    await remove('0206_word_addin_insertion_outcome_audit');
+
     await client.query(
       'DROP FUNCTION IF EXISTS ops.account_deletion_begin(uuid,timestamptz,text)',
     );

@@ -136,10 +136,10 @@ export class AddinInsertionOutcomeService {
       )) !== 'recorded'
     )
       unavailable();
-    await this.dependencies.audit
-      ?.append({
+    if (this.dependencies.audit)
+      await this.dependencies.audit.append({
         type: 'word_addin.insertion_outcome_reported.v1',
-        outcome: report.outcome === 'failed' ? 'failure' : 'success',
+        outcome: report.outcome === 'applied' ? 'success' : 'failure',
         actorUserId: caller.userId,
         subjectUserId: caller.userId,
         sessionId: caller.sessionId,
@@ -154,8 +154,7 @@ export class AddinInsertionOutcomeService {
             .digest('hex'),
           ...(report.failureCode ? { failureCode: report.failureCode } : {}),
         },
-      })
-      .catch(() => undefined);
+      });
     return { status: 'recorded' };
   }
 }

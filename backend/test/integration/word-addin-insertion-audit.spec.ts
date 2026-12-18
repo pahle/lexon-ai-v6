@@ -176,6 +176,73 @@ test('insertion retrieval and denial write content-free audit rows end-to-end', 
     expect(denials).toHaveLength(1);
     expect(denials[0]!.metadata.reason).toBe('unapproved');
 
+    // Outcome report row: the 0206 validator accepts the exact content-free
+    // method/outcome/hash taxonomy and persists it through the production sink.
+    await database.withTenant(caller, async (tx) => {
+      await new AuditService().append(tx, {
+        version: 1,
+        eventId: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        type: 'word_addin.insertion_outcome_reported.v1',
+        outcome: 'success',
+        actorUserId: caller.userId,
+        subjectUserId: caller.userId,
+        sessionId: caller.sessionId,
+        orgId: caller.orgId,
+        metadata: {
+          operationId,
+          runId,
+          outcome: 'applied',
+          method: 'ooxml_attributed',
+          outcomeHash: HASH('outcome-report'),
+        },
+      });
+    });
+    const outcomeRows = await pools.migrator.query(
+      `SELECT metadata FROM ops.audit_events
+       WHERE type='word_addin.insertion_outcome_reported.v1' AND org_id=$1`,
+      [scenario.orgId],
+    );
+    expect(
+      (outcomeRows as { rows: Array<{ metadata: Record<string, unknown> }> })
+        .rows[0]?.metadata,
+    ).toEqual({
+      operationId,
+      runId,
+      outcome: 'applied',
+      method: 'ooxml_attributed',
+      outcomeHash: HASH('outcome-report'),
+    });
+    const outcomeViolation = await pools.migrator
+      .query(`SELECT auth.lexon_validate_audit($1::jsonb)`, [
+        JSON.stringify({
+          version: 1,
+          eventId: randomUUID(),
+          type: 'word_addin.insertion_outcome_reported.v1',
+          occurredAt: new Date().toISOString(),
+          outcome: 'success',
+          actorUserId: caller.userId,
+          subjectUserId: caller.userId,
+          sessionId: caller.sessionId,
+          orgId: scenario.orgId,
+          metadata: {
+            operationId,
+            runId,
+            outcome: 'applied',
+            method: 'ooxml_attributed',
+            outcomeHash: HASH('outcome-report'),
+            replacementText: substitutionCanary,
+          },
+        }),
+      ])
+      .then(() => 'accepted')
+      .catch((error: unknown) =>
+        error instanceof Error && 'code' in error
+          ? String(error.code)
+          : 'error',
+      );
+    expect(outcomeViolation).toBe('23514');
+
     // Validator negative proof: a content-carrying variant can never land —
     // the database itself rejects metadata outside the exact allowlist.
     const violation = await pools.migrator
