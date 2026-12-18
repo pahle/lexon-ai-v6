@@ -156,6 +156,14 @@ export async function startWordAddinBrowserServers(input: {
     addinOrigin,
     webOrigin,
     async close() {
+      // Chromium holds keep-alive TLS connections open after the final
+      // assertion. Node otherwise waits for those idle sockets forever; the
+      // harness owns both loopback servers, so force their idle clients closed
+      // before awaiting listener shutdown.
+      addin.closeAllConnections();
+      webProxy.closeAllConnections();
+      addin.closeIdleConnections();
+      webProxy.closeIdleConnections();
       await Promise.all([
         new Promise((resolve) => addin.close(resolve)),
         new Promise((resolve) => webProxy.close(resolve)),

@@ -24,6 +24,7 @@ interface OrchestratorDependencies {
   ): Promise<InsertionResult>;
   release(target: unknown): Promise<void>;
   emit?(event: { type: string; [key: string]: unknown }): void;
+  sleep?(ms: number): Promise<void>;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -83,12 +84,25 @@ async function reportOutcome(
   client: ApiClient,
   approval: ApprovalView,
   outcome: Record<string, unknown>,
+  sleep: (ms: number) => Promise<void>,
 ): Promise<void> {
-  await client.request('POST', '/api/word-addin/insertion-outcome', {
-    runId: approval.runId,
-    operationId: approval.operationId,
-    ...outcome,
-  });
+  // Approval resumes the server run asynchronously. The execution tool writes
+  // its client-execution-intent result in a later transaction, so an immediate
+  // report can legitimately precede it. Byte-identical retry is explicitly
+  // idempotent; conflicting/permanent reports remain uniformly unavailable.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const response = await client.request(
+      'POST',
+      '/api/word-addin/insertion-outcome',
+      {
+        runId: approval.runId,
+        operationId: approval.operationId,
+        ...outcome,
+      },
+    );
+    if (response.status === 200 || response.status !== 404) return;
+    if (attempt < 19) await sleep(250);
+  }
 }
 
 export function createWordRunOrchestrator(
@@ -102,6 +116,9 @@ export function createWordRunOrchestrator(
     );
   }
 
+  const sleep =
+    dependencies.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return {
     async approve(
       approval: ApprovalView,
@@ -136,10 +153,15 @@ export function createWordRunOrchestrator(
           replacementText: replacementText(approval),
           commentText: 'Suggested by Lexon AI',
         });
-        await reportOutcome(dependencies.client, approval, {
-          outcome: 'applied',
-          method: inserted.method,
-        });
+        await reportOutcome(
+          dependencies.client,
+          approval,
+          {
+            outcome: 'applied',
+            method: inserted.method,
+          },
+          sleep,
+        );
         dependencies.emit?.({
           type: 'insertion-applied',
           method: inserted.method,
@@ -149,11 +171,16 @@ export function createWordRunOrchestrator(
         terminalError = error;
         const code =
           text((error as { code?: unknown })?.code) || 'office_insert_failed';
-        await reportOutcome(dependencies.client, approval, {
-          outcome: 'failed',
-          method: 'none',
-          failureCode: code,
-        }).catch(() => undefined);
+        await reportOutcome(
+          dependencies.client,
+          approval,
+          {
+            outcome: 'failed',
+            method: 'none',
+            failureCode: code,
+          },
+          sleep,
+        ).catch(() => undefined);
         dependencies.emit?.({ type: 'insertion-failed', code });
         throw error;
       } finally {

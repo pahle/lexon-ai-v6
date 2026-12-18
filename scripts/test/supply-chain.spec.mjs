@@ -150,10 +150,10 @@ test('renovate pins and updates Docker digests, including the image manifest', (
   assert.deepEqual(found, expected);
 });
 
-test('supply-chain workflow runs on pull requests and pushes to main only', () => {
+test('supply-chain workflow runs on pull requests, main pushes, and manual dispatch', () => {
   assert.match(
     workflow,
-    /^on:\n {2}pull_request:\n {2}push:\n {4}branches:\n {6}- main\n(?=\S)/mu,
+    /^on:\n {2}pull_request:\n {2}push:\n {4}branches:\n {6}- main\n {2}workflow_dispatch:\n(?=\S)/mu,
   );
   assert.doesNotMatch(workflow, /pull_request_target:/u);
   assert.match(workflow, /^permissions:\n {2}contents: read\n/mu);

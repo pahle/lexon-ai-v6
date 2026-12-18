@@ -68,6 +68,7 @@ function harness() {
     insert,
     release,
     emit: (event) => events.push(event),
+    sleep: async () => undefined,
   });
   return { orchestrator, client, insert, release, events, requests };
 }
@@ -139,6 +140,41 @@ describe('word run approval/insertion orchestration', () => {
         method: 'ooxml_attributed',
       },
     ]);
+  });
+
+  it('retries the byte-identical outcome while execution-intent persistence catches up', async () => {
+    const { orchestrator, client, requests } = harness();
+    let outcomeAttempts = 0;
+    client.request.mockImplementation(
+      async (method: string, path: string, body: unknown) => {
+        requests.push([method, path, body]);
+        if (path === '/api/word-addin/insertion-outcome') {
+          outcomeAttempts += 1;
+          if (outcomeAttempts < 3) return { status: 404, body: {} };
+          return { status: 200, body: { status: 'recorded' } };
+        }
+        if (path === '/api/word-addin/insertion-package')
+          return {
+            status: 200,
+            body: {
+              ooxml: '<pkg />',
+              bytes: 6,
+              sha256: snapshotHash,
+              revisionCount: 1,
+            },
+          };
+        return { status: 200, body: {} };
+      },
+    );
+    await orchestrator.approve(approvalFromRunEvent(approvalEvent)!, {
+      paragraph: 'tracked',
+    });
+    expect(outcomeAttempts).toBe(3);
+    expect(
+      requests.filter(
+        ([, path]) => path === '/api/word-addin/insertion-outcome',
+      ),
+    ).toHaveLength(3);
   });
 
   it('reports fallback method and exact provenance comment only when fallback occurred', async () => {
