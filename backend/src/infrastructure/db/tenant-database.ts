@@ -188,9 +188,9 @@ export class TenantDatabase {
       timeoutMs === undefined
         ? operation
         : Promise.race([operation, deadlineFailure]);
+    client.on('error', handleConnectionError);
+    client.once('end', handleConnectionEnd);
     if (timeoutMs !== undefined) {
-      client.on('error', handleConnectionError);
-      client.once('end', handleConnectionEnd);
       timeout = setTimeout(() => {
         timedOut = true;
         const error = new TenantTransactionTimeoutError();
@@ -289,10 +289,8 @@ export class TenantDatabase {
       if (timeout) clearTimeout(timeout);
       if (session) endSession(session);
       releaseClient(releaseError ?? connectionError);
-      if (timeoutMs !== undefined) {
-        client.removeListener('error', handleConnectionError);
-        client.removeListener('end', handleConnectionEnd);
-      }
+      client.removeListener('error', handleConnectionError);
+      client.removeListener('end', handleConnectionEnd);
     }
   }
 

@@ -117,4 +117,31 @@ describe('withTenant connection release', () => {
       'Connection terminated unexpectedly',
     );
   });
+  it('handles a checked-out connection error even without a tenant timeout', async () => {
+    let connectionDown = false;
+    client.query.mockImplementation((sql: string) =>
+      connectionDown && sql === 'COMMIT'
+        ? Promise.reject(new Error('commit failed'))
+        : Promise.resolve({ rows: [], rowCount: 0 }),
+    );
+    const database = new TenantDatabase({
+      appUrl: 'postgres://unused',
+      poolMax: 1,
+      statementTimeoutMs: 1000,
+    });
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const operation = database.withTenant(ctx, () => gate);
+    await vi.waitFor(() => {
+      expect(client.listenerCount('error')).toBeGreaterThan(0);
+    });
+    connectionDown = true;
+    client.emit('error', new Error('Connection terminated unexpectedly'));
+    finish();
+    await expect(operation).rejects.toThrow(
+      'Connection terminated unexpectedly',
+    );
+  });
 });
