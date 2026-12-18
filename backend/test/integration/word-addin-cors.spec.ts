@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Controller, Module, Post, Res } from '@nestjs/common';
+import { Controller, Get, Module, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { NestFactory } from '@nestjs/core';
 import { expect } from 'vitest';
@@ -22,6 +22,10 @@ class ProbeController {
   }
   @Post('word-addin/handoff-tickets')
   handoff(@Res({ passthrough: true }) response: Response) {
+    response.status(200).json({ ok: true });
+  }
+  @Get('chats')
+  chats(@Res({ passthrough: true }) response: Response) {
     response.status(200).json({ ok: true });
   }
 }
@@ -197,6 +201,43 @@ test('actual responses carry allow-origin only for the exact origin on gated rou
       body: '{}',
     });
     expect(bad.headers.get('access-control-allow-origin')).toBeNull();
+  } finally {
+    server.close();
+  }
+});
+
+test('shared inventory routes gate bearer traffic but never cookie web traffic', async ({
+  services,
+}) => {
+  void services;
+  const { server, origin } = await boot();
+  try {
+    const call = (headers: Record<string, string>) =>
+      fetch(`${origin}/api/chats`, { method: 'GET', headers });
+    // Web browser traffic: no bearer, no version header — passes the gate
+    // untouched (the 200 is the probe controller proving downstream reach).
+    const web = await call({ origin: WEB_ORIGIN });
+    expect(web.status).toBe(200);
+    // Same-origin server-to-server or cookie channel without any origin:
+    // also passes — the version contract never binds non-bearer callers.
+    const cookie = await call({});
+    expect(cookie.status).toBe(200);
+    // Bearer machine traffic WITHOUT the version header: hard 426 — an
+    // outdated add-in never reaches the shared security surface.
+    const outdated = await call({ authorization: 'Bearer machine-token' });
+    expect(outdated.status).toBe(426);
+    // Bearer with a malformed version: same uniform rejection.
+    const malformed = await call({
+      authorization: 'Bearer machine-token',
+      'x-lexon-addin-version': 'garbage',
+    });
+    expect(malformed.status).toBe(426);
+    // Bearer with the current version passes.
+    const current = await call({
+      authorization: 'Bearer machine-token',
+      'x-lexon-addin-version': '0.1.0',
+    });
+    expect(current.status).toBe(200);
   } finally {
     server.close();
   }

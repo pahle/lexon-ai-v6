@@ -122,8 +122,19 @@ export function createAddinOriginGate(config: AddinOriginGateConfig) {
       return;
     }
 
-    // Inventory route: version enforcement applies to every caller so an
-    // outdated add-in never reaches the security surface.
+    // Version enforcement binds machine-channel traffic only: the add-in-only
+    // machine endpoints always, and shared run/chat routes when the caller
+    // bears a Bearer credential (the add-in's channel). Cookie-authenticated
+    // web browser traffic on the shared routes never carries the add-in
+    // version header and must pass through unchanged — the version contract
+    // is an add-in compatibility control, never a web-product gate.
+    const bearer = typeof request.headers.authorization === 'string' &&
+      request.headers.authorization.startsWith('Bearer ');
+    const machineRoute = path.startsWith('/api/word-addin/');
+    if (!machineRoute && !bearer) {
+      next();
+      return;
+    }
     const version = request.headers['x-lexon-addin-version'];
     if (
       typeof version !== 'string' ||
