@@ -141,7 +141,7 @@ test('revision 28 draws the F21 skills states as governed approved baselines', (
   );
 });
 
-test('revision 31 draws the F13 tabular review states as pending captures', () => {
+test('revision 31 draws the F13 tabular review states as approved baselines', () => {
   const ids = [
     'tabular-reviews-list',
     'tabular-review-cost-estimate',
@@ -158,21 +158,21 @@ test('revision 31 draws the F13 tabular review states as pending captures', () =
     [],
     'prototype revision 31 must draw every F13 tabular review state',
   );
-  const index = JSON.parse(
+  const approval = JSON.parse(
     readFileSync(
-      resolve(root, 'docs/references/F4.1-visual/index.json'),
+      resolve(root, 'docs/references/F4.1-visual/approval.json'),
       'utf8',
     ),
   );
-  const expectedPending = ids.flatMap((id) =>
+  const expectedApproved = ids.flatMap((id) =>
     ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'].map(
       (variant) => `${id}-${variant}`,
     ),
   );
   assert.deepEqual(
-    expectedPending.filter((id) => !(index.pending ?? []).includes(id)),
+    expectedApproved.filter((id) => !(approval.images ?? {})[id]),
     [],
-    'every approved r31 state is pending owner review once the product captures it',
+    'every approved r31 state completes the lifecycle as a governed approved baseline',
   );
   const prototypeHtml = readFileSync(
     resolve(prototypeDirectory, 'source/prototype.html'),

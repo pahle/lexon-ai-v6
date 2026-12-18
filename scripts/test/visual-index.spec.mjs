@@ -622,7 +622,7 @@ test('approved visual records require a complete, hash-valid named baseline set'
   }
 });
 
-test('revision 31 tabular navigation cascade transitions the exact affected captures to pending', () => {
+test('revision 31 tabular navigation cascade completes the exact affected captures as approved baselines', () => {
   const directory = resolve(root, 'docs/references/F4.1-visual');
   const index = JSON.parse(
     readFileSync(resolve(directory, 'index.json'), 'utf8'),
@@ -668,15 +668,23 @@ test('revision 31 tabular navigation cascade transitions the exact affected capt
     508,
     'the governed r31 packet is 466 desktop cascade variants, 10 mobile navigation-sheet variants, and 32 new tabular variants',
   );
-  const pending = new Set(index.pending ?? []);
-  const missing = [...expected].filter((id) => !pending.has(id)).toSorted();
-  const unexpected = [...pending].filter((id) => !expected.has(id)).toSorted();
-  assert.equal(
-    missing.length,
-    0,
-    `missing governed pending captures: ${missing.slice(0, 8).join(', ')}`,
+  const approval = JSON.parse(
+    readFileSync(resolve(directory, 'approval.json'), 'utf8'),
   );
-  assert.deepEqual(unexpected, []);
+  const missingApproved = [...expected]
+    .filter((id) => !approval.images?.[id])
+    .toSorted();
+  assert.equal(
+    missingApproved.length,
+    0,
+    `missing governed approved baselines: ${missingApproved.slice(0, 8).join(', ')}`,
+  );
+  assert.deepEqual(index.pending ?? [], []);
+  const amendment = approval.amendments?.find(
+    (entry) => entry.sourceSha === 'd513077b74670c672ad41eab504c327fc376e191',
+  );
+  assert.ok(amendment, 'the owner-approved r31 amendment is recorded');
+  assert.deepEqual(new Set(amendment.viewIds ?? []), expected);
 });
 
 test('CI comparison is the normal approved path and updates require explicit dispatch', () => {
