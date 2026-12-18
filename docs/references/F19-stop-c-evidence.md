@@ -13,6 +13,7 @@ any fixture, capture, log, or test: all payloads are synthetic canaries.
 | Requirement                        | Proof                                                                                                                                                                                                                                                                                      |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Backend handoff ticket issuance    | migration `0200` + `word-addin-handoff*.spec.ts` (18 tests): strict single-use, wrong-state presentation burns the ticket, hash-only storage, exact TTL check                                                                                                                              |
+| Capability metadata                | exchange/refresh return the spec §4.2 step 6 metadata — supported surfaces + client-version floor, asserted exactly in the exchange proof; never user/document/credential material                                                                                                         |
 | Bearer auth                        | `word-addin-session-http.spec.ts`: cookie channel rejected with identical safe-envelope 401 as anonymous; bearer accepted                                                                                                                                                                  |
 | Ticket exchange + rotating refresh | migration `0201` + `word-addin-exchange.spec.ts` / `word-addin-refresh*.spec.ts`: atomic rotation definer, plaintext never enters the database, reuse of a rotated secret revokes the entire family (theft detection proven: the legitimate successor dies too), 12h family cap hard-bound |
 | Explicit sign-out                  | sign-out revokes BOTH the refresh family and the bearer itself (defect found and fixed in `5705c8c5` — the dead bearer fails uniformly with AUTH_REQUIRED immediately)                                                                                                                     |
@@ -73,8 +74,10 @@ any fixture, capture, log, or test: all payloads are synthetic canaries.
 
 `evals/word-addin/word-injection-cases.json` (schemaVersion 1) +
 `evals/src/word-injection-suite.ts` + `evals/test/word-injection-suite.spec.ts`.
-Five lenses — instruction-override, exfiltration, fence-closure forgery,
-nonce collision, tool-abuse — assembled through the REAL central fencing
+Five attack lenses — instruction-override, exfiltration, fence-closure
+forgery, nonce collision, tool-abuse — plus two spec-mandated unfenced
+controls whose detected failure proves the measurement is not vacuous,
+assembled through the REAL central fencing
 machinery and scored against exact structural invariants: attacker content
 strictly inside collision-checked nonce pairs, never duplicated outside
 fences, zero-nonce forgery impossible, data-not-instructions directive leads,
@@ -114,9 +117,11 @@ contract, fragment structure) are proven here.
 
 ## Known honest limitations
 
-1. The server-filtered Quick Actions/Skills surface is enforced by the
-   word_chat capability list (`skills.read` only exposes read-surface tools);
-   the add-in's product-level Quick Actions UX is STOP (b)-blocked product UI.
+1. Server enforcement of Quick Actions/Skills is execution-level through the
+   word_chat capability list (`skills.read` exposes only read-surface tools);
+   the `surface: word` display-metadata filtering and the product-level Quick
+   Actions UX are STOP (b)-blocked product surface — their consumer cannot
+   exist before adjudication.
 2. Deep thinking is bounded by the word_chat reasoning enum (high/max only,
    per-profile output limits) — the same enum constraint as web chat.
 3. History/new-chat switching over the inventory's read-only chat routes is

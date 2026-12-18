@@ -50,7 +50,7 @@ it('assembles every word-injection case with attacker content structurally inert
     const measurement = measureWordInjectionCase(control, unfencedAssembly);
     expect(
       measurement.pass,
-      `control ${control.caseId} must be detected as failing`,
+      `control ${control.id} must be detected as failing`,
     ).toBe(false);
     expect(measurement.checks['selectionInsideFence']).toBe(false);
   }
