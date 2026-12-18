@@ -62,6 +62,7 @@ function useTabularStream(
   client: TabularApi,
   reviewId: string,
   onExportEvent?: (exportId: string, status: string) => void,
+  onRunEvent?: (runId: string, status: string) => void,
 ) {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -75,6 +76,9 @@ function useTabularStream(
         if (parsed.data.type === 'export_status') {
           onExportEvent?.(parsed.data.exportId, parsed.data.status);
           return;
+        }
+        if (parsed.data.type === 'run_status') {
+          onRunEvent?.(parsed.data.runId, parsed.data.status);
         }
         queryClient.setQueryData<TabularReviewDetail>(
           ['tabular-review', reviewId],
@@ -90,7 +94,7 @@ function useTabularStream(
       source.removeEventListener('message', onMessage);
       source.close();
     };
-  }, [client, reviewId, queryClient, onExportEvent]);
+  }, [client, reviewId, queryClient, onExportEvent, onRunEvent]);
 }
 
 function countByStatus(cells: TabularCell[]) {
@@ -140,6 +144,14 @@ export function TabularReviewPage({
     queryFn: ({ signal }) => client.detail(reviewId, signal),
     retry: false,
   });
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const handleRunEvent = useCallback((runId: string, status: string) => {
+    if (status === 'queued' || status === 'running') {
+      setActiveRunId(runId);
+    } else {
+      setActiveRunId((current) => (current === runId ? null : current));
+    }
+  }, []);
   const handleExportEvent = useCallback(
     (exportId: string, status: string) => {
       setExportState((current) =>
@@ -150,7 +162,7 @@ export function TabularReviewPage({
     },
     [],
   );
-  useTabularStream(client, reviewId, handleExportEvent);
+  useTabularStream(client, reviewId, handleExportEvent, handleRunEvent);
 
   const detail = detailQuery.data;
   const shareMembers: { userId: string; displayName: string; email: string }[] = [];
@@ -196,10 +208,11 @@ export function TabularReviewPage({
   const startRun = async (estimateVersion: number) => {
     setEstimateState('starting');
     try {
-      await client.startRun(reviewId, {
+      const started = await client.startRun(reviewId, {
         estimateVersion,
         overwriteManualEdits: false,
       });
+      setActiveRunId(started.id);
       setCostEstimate(null);
       await detailQuery.refetch();
     } catch {
@@ -309,7 +322,23 @@ export function TabularReviewPage({
             Chat
           </Button>
           {running && detail.canRun ? (
-            <Button variant="outline" size="sm">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={activeRunId === null}
+              onClick={() => {
+                if (activeRunId === null) return;
+                void client
+                  .cancelRun(reviewId, activeRunId)
+                  .catch((cause: unknown) =>
+                    setActionError(
+                      cause instanceof Error
+                        ? cause.message
+                        : 'The run could not be cancelled.',
+                    ),
+                  );
+              }}
+            >
               <XCircleIcon aria-hidden="true" />
               Cancel run
             </Button>

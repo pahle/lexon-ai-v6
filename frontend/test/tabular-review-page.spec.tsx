@@ -408,3 +408,54 @@ it('requests an XLSX export and surfaces the download when the stream reports it
   await view.unmount();
 });
 
+it('cancels the active run from the header action', async () => {
+  const detailPayload = detail();
+  const client = clientWithDetail(detailPayload);
+  client.cancelRun = vi.fn(async () => undefined) as never;
+  const view = await renderPage(client);
+  const container = view.container;
+  await settleUntil(() =>
+    (container.textContent ?? '').includes('Extracting'),
+  );
+  EventSourceStub.instances[EventSourceStub.instances.length - 1]?.emit(
+    'message',
+    {
+      type: 'run_status',
+      reviewId: REVIEW_ID,
+      runId: '77777777-7777-4777-8777-777777777777',
+      status: 'running',
+      generation: 1,
+      completedCellCount: 0,
+      errorCellCount: 0,
+      occurredAt: '2026-12-16T10:02:00.000Z',
+    },
+  );
+  let ticks = 0;
+  let cancelButton: HTMLButtonElement | undefined;
+  while (ticks < 15) {
+    cancelButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('Cancel run'),
+    ) as HTMLButtonElement | undefined;
+    if (cancelButton && !cancelButton.disabled) break;
+    await settle();
+    ticks += 1;
+  }
+  expect(cancelButton).toBeTruthy();
+  expect(cancelButton!.disabled).toBe(false);
+  await act(async () => cancelButton!.click());
+  ticks = 0;
+  while (
+    (client.cancelRun as never as ReturnType<typeof vi.fn>).mock.calls
+      .length === 0 &&
+    ticks < 15
+  ) {
+    await settle();
+    ticks += 1;
+  }
+  expect(client.cancelRun).toHaveBeenCalledWith(
+    REVIEW_ID,
+    '77777777-7777-4777-8777-777777777777',
+  );
+  await view.unmount();
+});
+
