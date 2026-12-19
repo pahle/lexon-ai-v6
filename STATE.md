@@ -30,6 +30,26 @@ Owner decisions (2026-12-19):
    stay deferred) until the golden path passes side-by-side with the reference.
 3. **Stay clean room** (no fork of the reference).
 
+Owner decisions (2026-12-19, later):
+- Target: "comparable or better on core workflows, judged side by side",
+  not 100% identical.
+- Controlled parallelism with headless Devin SWE-2.1 Max (several leads may
+  each fan out implementers). **Brief generator may merge to `main`** (squash)
+  after its own review + golden path (owner delegated merge authority).
+- tmux `lexon`/`lexon2` killed (idle). Other tmux sessions (`brief`, `lev-*`)
+  are not ours — leave them.
+- `impeccable` to be used for the frontend consistency sweep.
+
+Running now:
+- Parity matrix: 4 headless Devin read-only agents (M1 chat, M2 matters &
+  documents, M3 structured work, M4 platform & shell). Output in the session
+  scratchpad `parity/m1..m4.md` → to be synthesized into
+  `notes/parity-matrix.md`.
+- C1 lead (headless Devin, worktree `/private/tmp/lexon-c1`, branch
+  `c1-documents-in-chat`): spec + plan with Tracks 0/A/B/C/D, Track 0
+  shared contracts. Then fan out 4 implementers.
+- C1 brief merged: PR #364 → `ef949d6c`.
+
 ## Next actions
 
 0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):
