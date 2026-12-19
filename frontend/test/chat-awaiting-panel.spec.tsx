@@ -867,6 +867,61 @@ it('sizes option rows by their copy: two-line with a description, single-line wi
   }
 });
 
+it('gives option and free-text rows pointer, hover, active, and focus-visible states', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'Which applies?',
+          kind: 'single',
+          options: [{ label: 'First choice' }, { label: 'Second choice' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Which are covered?',
+          kind: 'multiple',
+          options: [{ label: 'Alpha' }, { label: 'Beta' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const interactiveRows = () =>
+      [
+        ...dock.querySelectorAll<HTMLElement>(
+          '[role="radio"], [role="checkbox"]',
+        ),
+        ...[...dock.querySelectorAll<HTMLElement>('button')].filter(
+          (button) => button.textContent === 'Write another answer',
+        ),
+      ];
+    const expectRowStates = () => {
+      expect(interactiveRows().length).toBeGreaterThan(0);
+      for (const row of interactiveRows()) {
+        expect(row.className).toContain('cursor-pointer');
+        expect(row.className).toContain('hover:bg-accent');
+        expect(row.className).toContain('active:translate-y-px');
+        expect(row.className).toContain('focus-visible:ring-3');
+        expect(row.className).toContain('focus-visible:ring-ring/50');
+      }
+    };
+    expectRowStates();
+    await act(async () => {
+      (dock.querySelector('[role="radio"]') as HTMLElement).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    expectRowStates();
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('draws a separator under the "Select all that apply" hint of a multi-select', async () => {
   const op = questionOp({
     input: {

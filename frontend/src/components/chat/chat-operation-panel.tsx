@@ -214,6 +214,12 @@ const buttonClasses = {
 const dockInputClasses =
   'border-input bg-background focus:border-ring focus:ring-3 focus:ring-ring/22 h-10 w-full rounded-lg border px-3 text-[14.5px] outline-none';
 
+// Option rows behave like buttons even though their prototype shape is a
+// full-width `.orow`: pointer cursor, accent hover, 1px active press, and the
+// standard ring halo for keyboard focus.
+const interactiveRowClasses =
+  'cursor-pointer transition-[background-color,translate] outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px';
+
 /**
  * The docked decision panel: approvals and questions park above the composer
  * while the run waits (§9/§15). Decisions go through the owner-only §6.3
@@ -633,6 +639,7 @@ function QuestionDock({
       type="button"
       className={cn(
         'border-border flex items-start gap-3 rounded-[10px] px-2 py-[9px] text-left',
+        interactiveRowClasses,
         freeTextSeparator && 'rounded-t-none border-t',
       )}
       onClick={() => setFreeTextOpen(true)}
@@ -763,6 +770,7 @@ function QuestionDock({
                       // top rule and squares the row's top corners.
                       className={cn(
                         'border-border flex items-start gap-3 rounded-[10px] px-2 py-[9px] text-left',
+                        interactiveRowClasses,
                         index > 0 && 'rounded-t-none border-t',
                       )}
                     >
@@ -826,7 +834,10 @@ function QuestionDock({
                         role="checkbox"
                         aria-checked={on}
                         onClick={() => toggleChecked(index)}
-                        className="border-border flex items-start gap-3 rounded-[10px] rounded-t-none border-t px-2 py-[9px] text-left"
+                        className={cn(
+                          'border-border flex items-start gap-3 rounded-[10px] rounded-t-none border-t px-2 py-[9px] text-left',
+                          interactiveRowClasses,
+                        )}
                       >
                         <span
                           className={cn(
