@@ -50,6 +50,9 @@ it('lists current shares with roles inside the organization scope', async () => 
   );
   expect(document.body.textContent).toContain('rizky@kantorhukum.id');
   expect(document.body.textContent).toContain('Editor');
+  expect(
+    document.body.querySelector('[data-slot="dialog-overlay"]'),
+  ).toBeTruthy();
   await view.unmount();
 });
 
@@ -111,6 +114,41 @@ it('adds a viewer share and removes an existing share', async () => {
   expect(client.removeShare).toHaveBeenCalledWith(
     REVIEW_ID,
     '22222222-2222-4222-8222-222222222222',
+  );
+  await view.unmount();
+});
+
+it('shows a retryable failure when the people list cannot load', async () => {
+  let attempts = 0;
+  const client = {
+    ...shareClient(),
+    listShares: vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('network down');
+      return [];
+    }),
+  } as unknown as TabularApi;
+  const view = await render(
+    <TabularShareDialog
+      client={client}
+      reviewId={REVIEW_ID}
+      reviewName="Vendor agreement risk matrix"
+      onClose={() => undefined}
+    />,
+  );
+  await settleUntil(() =>
+    (document.body.textContent ?? '').includes('We could not load people'),
+  );
+  const retry = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Try again'),
+  ) as HTMLButtonElement | undefined;
+  expect(retry).toBeTruthy();
+  await act(async () => retry!.click());
+  await settleUntil(() => attempts === 2);
+  await settleUntil(() =>
+    (document.body.textContent ?? '').includes(
+      'Only you can access this review',
+    ),
   );
   await view.unmount();
 });

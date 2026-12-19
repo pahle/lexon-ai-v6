@@ -3,6 +3,31 @@
 import { useState } from 'react';
 import type { TabularColumn } from '@lexon/contracts';
 import { Button } from '../ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '../ui/field';
+import { Input } from '../ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select';
+import { Textarea } from '../ui/textarea';
 
 const OUTPUT_TYPES = [
   'text',
@@ -13,6 +38,16 @@ const OUTPUT_TYPES = [
   'single_select',
   'multi_select',
 ] as const;
+
+const OUTPUT_TYPE_LABEL: Record<(typeof OUTPUT_TYPES)[number], string> = {
+  text: 'text',
+  number: 'number',
+  currency: 'currency',
+  date: 'date',
+  yes_no: 'yes no',
+  single_select: 'single select',
+  multi_select: 'multi select',
+};
 
 export function TabularColumnDialog({
   column,
@@ -42,101 +77,131 @@ export function TabularColumnDialog({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [questionError, setQuestionError] = useState<string | null>(null);
+
+  const save = () => {
+    if (question.trim() === '') {
+      setQuestionError('Enter the extraction question for this column.');
+      return;
+    }
+    setQuestionError(null);
+    setSaving(true);
+    setError(null);
+    void onSave({
+      label: label.trim(),
+      question: question.trim(),
+      outputType,
+    })
+      .catch(() => setError('The column could not be saved. Try again.'))
+      .finally(() => setSaving(false));
+  };
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tabular-column-title"
-      className="border-border bg-background fixed top-1/2 left-1/2 z-50 flex w-[min(480px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border p-5 shadow-lg"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <h2 id="tabular-column-title" className="text-base font-medium">
-        {mode === 'add' ? 'Add column' : 'Edit column'}
-      </h2>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium" htmlFor="column-edit-label">
-          Column label
-        </label>
-        <input
-          id="column-edit-label"
-          value={label}
-          onChange={(event) => setLabel(event.target.value)}
-          className="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
-        />
-      </div>
-      {mode === 'add' ? (
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium" htmlFor="column-edit-type">
-            Output type
-          </label>
-          <select
-            id="column-edit-type"
-            aria-label="Output type"
-            value={outputType}
-            onChange={(event) =>
-              setOutputType(event.target.value as (typeof OUTPUT_TYPES)[number])
-            }
-            className="border-input bg-background rounded-md border px-2 py-1.5 text-sm"
+      <DialogContent className="md:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>
+            {mode === 'add' ? 'Add column' : 'Edit column'}
+          </DialogTitle>
+          <DialogDescription>
+            Changing the question marks this column&apos;s cells as stale
+            {staleCount > 0 ? ` — ${staleCount} cells are already stale` : ''}.
+            Done cells are not repeated until you re-run them; manual edits are
+            preserved by default.
+          </DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="column-edit-label">Column label</FieldLabel>
+            <Input
+              id="column-edit-label"
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+            />
+          </Field>
+          {mode === 'add' ? (
+            <Field>
+              <FieldLabel htmlFor="column-edit-type">Output type</FieldLabel>
+              <Select
+                value={outputType}
+                onValueChange={(value) =>
+                  setOutputType(value as (typeof OUTPUT_TYPES)[number])
+                }
+              >
+                <SelectTrigger
+                  id="column-edit-type"
+                  aria-label="Output type"
+                  className="w-full"
+                >
+                  <SelectValue>{OUTPUT_TYPE_LABEL[outputType]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {OUTPUT_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {OUTPUT_TYPE_LABEL[type]}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="column-edit-question">
+              Column question
+            </FieldLabel>
+            <Textarea
+              id="column-edit-question"
+              aria-label="Column question"
+              rows={3}
+              value={question}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                if (questionError) setQuestionError(null);
+              }}
+              aria-invalid={questionError ? true : undefined}
+              aria-describedby="column-question-description column-question-error"
+            />
+            <FieldDescription id="column-question-description">
+              Write the exact question the extraction should answer from each
+              document.
+            </FieldDescription>
+            {questionError ? (
+              <FieldError id="column-question-error">
+                {questionError}
+              </FieldError>
+            ) : null}
+          </Field>
+        </FieldGroup>
+        {error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+        <DialogFooter className="flex-row justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            disabled={saving}
           >
-            {OUTPUT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium" htmlFor="column-edit-question">
-          Column question
-        </label>
-        <textarea
-          id="column-edit-question"
-          aria-label="Column question"
-          rows={3}
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          className="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
-        />
-      </div>
-      <p className="text-muted-foreground text-xs">
-        Changing the question marks this column&apos;s cells as stale
-        {staleCount > 0 ? ` — ${staleCount} cells are already stale` : ''}. Done
-        cells are not repeated until you re-run them; manual edits are preserved
-        by default.
-      </p>
-      {error ? (
-        <p role="alert" className="text-destructive text-xs">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={saving || label.trim() === ''}
-          onClick={() => {
-            setSaving(true);
-            setError(null);
-            void onSave({
-              label: label.trim(),
-              question: question.trim(),
-              outputType,
-            })
-              .catch((cause: unknown) =>
-                setError(
-                  cause instanceof Error
-                    ? cause.message
-                    : 'The column could not be saved.',
-                ),
-              )
-              .finally(() => setSaving(false));
-          }}
-        >
-          {saving ? 'Saving…' : mode === 'add' ? 'Add column' : 'Save column'}
-        </Button>
-      </div>
-    </div>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={saving || label.trim() === ''}
+            onClick={save}
+          >
+            {saving ? 'Saving…' : mode === 'add' ? 'Add column' : 'Save column'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
