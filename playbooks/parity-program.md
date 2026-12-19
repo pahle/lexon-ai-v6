@@ -91,6 +91,12 @@ Decisions taken by the brief generator under the delegation:
   - root-cause work on hard bugs;
   - bug-bash triage.
 - Read-only Fusion agents (briefs, reviews) do not start containers, so they do not count against the heavy-test limit.
+- **Pacing (owner, 2026-12-19):**
+  - At most 3 Fusion agents at once.
+  - The quota resets on Sunday 2026-12-20 at 15:00 WIB.
+  - The Fusion package ends on 2026-12-21. After that, leads and reviews fall back to `swe-2-1-max`.
+  - The CLI cannot show usage. Ask the owner for the dashboard figure now and then, and pace so the quota is used up near the reset or the expiry, not too early.
+- **SWE-2.1 is free and unaffected.** Always use `swe-2-1-max` (never a lower SWE-2.1 tier) for implementation and every non-Fusion role.
 
 ## Machine limits (owner: OrbStack is the bottleneck)
 
