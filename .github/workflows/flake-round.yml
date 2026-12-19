@@ -335,6 +335,8 @@ jobs:
         with:
           node-version: 24.22.1
           cache: pnpm
+      - name: Configure Docker Hub mirror
+        run: node scripts/configure-docker-mirror.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec tsc -p shared/tsconfig.build.json
       - name: edit-document deterministic suite x5
