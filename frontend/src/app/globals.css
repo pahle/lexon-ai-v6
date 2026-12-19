@@ -341,13 +341,14 @@
 @keyframes lexon-citeflash {
   0%,
   55% {
-    box-shadow: 0 0 0 3.5px rgba(179, 32, 42, 0.8);
+    box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--primary) 80%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 1.5px rgba(179, 32, 42, 0.45);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent);
   }
 }
 .lexon-citeflash {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent);
   animation: lexon-citeflash 1.2s ease-out 3;
 }
 @media (prefers-reduced-motion: reduce) {

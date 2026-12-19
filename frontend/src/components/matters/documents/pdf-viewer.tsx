@@ -626,7 +626,7 @@ export const PdfViewer: FC<{
                   <span
                     data-citation-highlight
                     aria-hidden="true"
-                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-primary/10 px-px shadow-[0_0_0_1.5px_var(--primary)] mix-blend-multiply motion-reduce:animate-none"
+                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-primary/10 px-px mix-blend-multiply motion-reduce:animate-none"
                     style={{
                       left: `${citationBox.left}px`,
                       top: `${citationBox.top}px`,
