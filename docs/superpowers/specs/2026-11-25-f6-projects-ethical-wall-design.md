@@ -623,9 +623,10 @@ sweep, identical to F4.
 
 New Zod schemas (all `strictObject`, existing error contract):
 
-- `ProjectCreateInput` `{name, matterNumber?, practiceArea?}`;
-  `ProjectSettingsInput` (same fields); `ProjectInstructionsInput`
-  `{instructions ≤8000 chars}`.
+- `ProjectCreateInput` `{id?, name, matterNumber?, practiceArea?}`. The
+  optional `id` is a client-generated UUID idempotency key for create retries.
+  `ProjectSettingsInput` `{name, matterNumber?, practiceArea?}`;
+  `ProjectInstructionsInput` `{instructions ≤8000 chars}`.
 - `ProjectRoleSchema = 'viewer'|'editor'`; `ProjectAccessSchema =
 'owner'|'editor'|'viewer'`.
 - `MemberAddInput {userId, role}`; `MemberRoleInput {role}`;
@@ -655,6 +656,17 @@ cursor?, limit?}`; `OrgProjectsQuery {q?, cursor?, limit?}`.
 - `GET/POST /projects` (list = Matters page; create), `GET/PATCH/DELETE
 /projects/:id`, `PATCH /projects/:id/instructions` (owner+editor),
   `GET /projects/:id/chats`.
+  - `POST /projects` is idempotent on the optional client-generated `id`:
+    a replay by the same owner with exactly the same name, matter number, and
+    practice area returns the originally created project again and writes no
+    second `project.created.v1` audit event. Any other reuse — different
+    input, a different principal, a denied member, a former member, another
+    organization, or a replay after the owner renamed the matter — returns
+    409 without project data. Reusing a known id is therefore an existence
+    oracle of the same low-impact class already accepted for client-generated
+    chat ids; project ids remain unguessable UUIDv4 values. Because old
+    backends strictly reject the additive `id` field, deployments must roll
+    out the backend before a frontend that sends it.
 - `GET/POST /projects/:id/members`, `PATCH/DELETE
 /projects/:id/members/:userId` (owner).
 - `GET /org/projects` (owner/admin metadata list), `GET/POST/DELETE
