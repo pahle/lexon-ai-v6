@@ -53,6 +53,7 @@ test('4xx request logs carry method and route template without request content',
     const documentCanary = `document-text-${randomUUID()}`;
     const invalidRequestId = randomUUID();
     const missingRequestId = randomUUID();
+    const guardRequestId = randomUUID();
     const missingChatId = randomUUID();
 
     const invalid = await fetch(`${origin}/api/chats/search`, {
@@ -75,6 +76,11 @@ test('4xx request logs carry method and route template without request content',
       { headers: { ...headers, 'x-request-id': missingRequestId } },
     );
     expect(missing.status).toBe(404);
+
+    const guarded = await fetch(`${origin}/api/chats/${missingChatId}`, {
+      headers: { 'x-request-id': guardRequestId },
+    });
+    expect(guarded.status).toBe(401);
 
     await expect.poll(() => jsonLines(lines).length).toBeGreaterThan(0);
     await expect
@@ -108,6 +114,10 @@ test('4xx request logs carry method and route template without request content',
       (record) =>
         record.requestId === missingRequestId && record.statusCode === 404,
     );
+    const guardCompletion = records.find(
+      (record) =>
+        record.requestId === guardRequestId && record.statusCode === 401,
+    );
     const missingFailure = records.find(
       (record) =>
         record.requestId === missingRequestId &&
@@ -123,6 +133,10 @@ test('4xx request logs carry method and route template without request content',
       routeTemplate: '/api/chats/search',
     });
     expect(missingCompletion).toMatchObject({
+      method: 'GET',
+      routeTemplate: '/api/chats/:chatId',
+    });
+    expect(guardCompletion).toMatchObject({
       method: 'GET',
       routeTemplate: '/api/chats/:chatId',
     });

@@ -31,6 +31,9 @@ export class LibraryDocumentsController {
       collection,
       {
         ...(input.query !== undefined ? { query: input.query } : {}),
+        ...(input.documentId !== undefined
+          ? { documentId: input.documentId }
+          : {}),
         ...(input.type !== undefined ? { type: input.type } : {}),
         ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
         ...(input.limit !== undefined ? { limit: input.limit } : {}),
@@ -40,7 +43,9 @@ export class LibraryDocumentsController {
     res.setHeader('etag', result.etag);
     res.setHeader('cache-control', 'no-store');
     if (result.notModified) {
-      res.status(304).end();
+      // Passthrough responses remain framework-owned: setting the status and
+      // returning undefined lets Nest perform the single empty 304 write.
+      res.status(304);
       return;
     }
     return result.body;

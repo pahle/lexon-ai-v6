@@ -136,6 +136,31 @@ describe('ClamdClient', () => {
     }
   });
 
+
+  it('scan uses per-frame idle plus a size-scaled total budget instead of one fixed five-second stream budget', async () => {
+    const fake = await fakeClamd(() => undefined);
+    try {
+      const client = new ClamdClient({
+        host: '127.0.0.1',
+        port: fake.port,
+        idleTimeoutMs: 450,
+        totalBaseMs: 550,
+        totalPerMebibyteMs: 250,
+      });
+      async function* slowLargeStream() {
+        const mebibyte = new Uint8Array(1024 * 1024).fill(0x61);
+        yield mebibyte;
+        await new Promise((resolve) => setTimeout(resolve, 320));
+        yield mebibyte;
+      }
+      const result = await client.scan(Readable.from(slowLargeStream()));
+      expect(result).toBe('clean');
+      expect(fake.sessions[0]?.totalBytes).toBe(2 * 1024 * 1024);
+    } finally {
+      fake.server.close();
+    }
+  });
+
   it('scan throws an unavailable-class error when the socket is refused', async () => {
     const client = new ClamdClient({ host: '127.0.0.1', port: 1 });
     await expect(client.scan(Readable.from(['x']))).rejects.toThrow(

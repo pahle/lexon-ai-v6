@@ -11,6 +11,12 @@ export interface ClamdClientOptions {
   port: number;
   /** Bounded wait for connect/response; the scan itself is byte-paced. */
   timeoutMs?: number;
+  /** Idle socket deadline. Progress in either direction resets it. */
+  idleTimeoutMs?: number;
+  /** Floor for the whole scan, before size scaling. */
+  totalBaseMs?: number;
+  /** Additional whole-scan budget per streamed MiB. */
+  totalPerMebibyteMs?: number;
   maxChunkBytes?: number;
 }
 
@@ -30,6 +36,9 @@ export class ClamdUnavailableError extends Error {
  * logs beyond the safe unavailable class. */
 export class ClamdClient implements ClamdScanPort {
   readonly #timeoutMs: number;
+  readonly #idleTimeoutMs: number;
+  readonly #totalBaseMs: number;
+  readonly #totalPerMebibyteMs: number;
   readonly #maxChunkBytes: number;
 
   constructor(private readonly options: ClamdClientOptions) {
@@ -40,6 +49,9 @@ export class ClamdClient implements ClamdScanPort {
     )
       throw new Error('Invalid clamd configuration');
     this.#timeoutMs = options.timeoutMs ?? 5000;
+    this.#idleTimeoutMs = options.idleTimeoutMs ?? 5000;
+    this.#totalBaseMs = options.totalBaseMs ?? 15_000;
+    this.#totalPerMebibyteMs = options.totalPerMebibyteMs ?? 1_000;
     this.#maxChunkBytes = options.maxChunkBytes ?? 65536;
   }
 
@@ -57,6 +69,7 @@ export class ClamdClient implements ClamdScanPort {
     socket.setNoDelay(true);
     try {
       await this.#connect(socket);
+      socket.setTimeout(this.#idleTimeoutMs);
       socket.write('zINSTREAM\0');
       let responseLine = '';
       let resolved: ((line: string) => void) | undefined;
@@ -79,10 +92,21 @@ export class ClamdClient implements ClamdScanPort {
         }
       });
       socket.on('error', () => rejected?.(new ClamdUnavailableError()));
-      const timer = setTimeout(
-        () => rejected?.(new ClamdUnavailableError()),
-        this.#timeoutMs,
-      );
+      let streamedBytes = 0;
+      let timer: NodeJS.Timeout | undefined;
+      const resetTotalTimer = () => {
+        if (timer) clearTimeout(timer);
+        const sizeBudget =
+          this.#totalBaseMs +
+          Math.ceil(streamedBytes / (1024 * 1024)) *
+            this.#totalPerMebibyteMs;
+        timer = setTimeout(
+          () => rejected?.(new ClamdUnavailableError()),
+          sizeBudget,
+        );
+      };
+      resetTotalTimer();
+      socket.on('timeout', () => rejected?.(new ClamdUnavailableError()));
       try {
         for await (const piece of stream) {
           let buffer = Buffer.isBuffer(piece) ? piece : Buffer.from(piece);
@@ -94,6 +118,8 @@ export class ClamdClient implements ClamdScanPort {
               await new Promise<void>((resolve) =>
                 socket.once('drain', resolve),
               );
+            streamedBytes += slice.length;
+            resetTotalTimer();
             buffer = buffer.subarray(slice.length);
           }
         }
@@ -106,7 +132,7 @@ export class ClamdClient implements ClamdScanPort {
         // failing to scan, never a clean bill.
         throw new ClamdUnavailableError();
       } finally {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
       }
     } catch (error) {
       if (error instanceof ClamdUnavailableError) throw error;

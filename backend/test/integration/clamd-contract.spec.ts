@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { GenericContainer, Wait } from 'testcontainers';
 import { readContainerImages } from '../../../scripts/container-images.mjs';
+import { Readable } from 'node:stream';
+import { ClamdClient } from '../../src/modules/documents/pipeline/clamd-client.js';
 
 const EICAR =
   'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
@@ -102,6 +104,14 @@ test('pinned clamd with the offline fixture database detects EICAR without fresh
     expect(infected).toBe('stream: Eicar-Test-Signature.UNOFFICIAL FOUND');
     const clean = await instream(host, port, Buffer.from('clean document'));
     expect(clean).toBe('stream: OK');
+
+    // Behavior 18 sizing contract: a roughly 30 MiB clean file must pass
+    // through INSTREAM without the daemon's legacy 25 MiB ceiling or the
+    // client's former fixed five-second whole-file budget misclassifying it
+    // as scan-unavailable.
+    const large = Buffer.alloc(30 * 1024 * 1024, 0x61);
+    const client = new ClamdClient({ host, port });
+    await expect(client.scan(Readable.from([large]))).resolves.toBe('clean');
 
     const { socket, readLine } = session(host, port);
     try {

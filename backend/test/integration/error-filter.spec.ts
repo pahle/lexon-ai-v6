@@ -108,22 +108,52 @@ test('a conditional chat 304 has no second framework or error-filter write', asy
 
     expect(notModified.status).toBe(304);
     expect(await notModified.text()).toBe('');
-    const terminalWrites = writes.filter(
-      (event) =>
-        event.path === `/api/chats/${chatId}` &&
-        event.requestId === 'c1-conditional-read',
-    );
-    expect(terminalWrites.map((event) => event.errorCode)).not.toContain(
-      'ERR_HTTP_HEADERS_SENT',
-    );
-    const endCount = terminalWrites.filter(
-      (event) => event.method === 'end',
-    ).length;
-    expect(endCount).toBe(1);
-    const firstEnd = terminalWrites.findIndex(
-      (event) => event.method === 'end',
-    );
-    expect(terminalWrites.slice(firstEnd + 1)).toEqual([]);
+
+    const assertSingle304Write = (path: string, requestId: string) => {
+      const terminalWrites = writes.filter(
+        (event) => event.path === path && event.requestId === requestId,
+      );
+      expect(terminalWrites.map((event) => event.errorCode)).not.toContain(
+        'ERR_HTTP_HEADERS_SENT',
+      );
+      const endCount = terminalWrites.filter(
+        (event) => event.method === 'end',
+      ).length;
+      expect(endCount).toBe(1);
+      const firstEnd = terminalWrites.findIndex(
+        (event) => event.method === 'end',
+      );
+      expect(terminalWrites.slice(firstEnd + 1)).toEqual([]);
+    };
+    assertSingle304Write(`/api/chats/${chatId}`, 'c1-conditional-read');
+
+    const projectCreated = await fetch(`${origin}/api/projects`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'headers-sent matter' }),
+    });
+    expect(projectCreated.status).toBe(201);
+    const project = (await projectCreated.json()) as { id: string };
+    for (const route of [
+      `/api/projects/${project.id}/documents`,
+      '/api/library/personal/files/documents',
+    ] as const) {
+      const firstList = await fetch(`${origin}${route}`, { headers });
+      expect(firstList.status).toBe(200);
+      const listEtag = firstList.headers.get('etag');
+      expect(listEtag).toBeTruthy();
+      const requestId = `c1-conditional-${route.includes('projects') ? 'matter' : 'library'}`;
+      const conditional = await fetch(`${origin}${route}`, {
+        headers: {
+          ...headers,
+          'if-none-match': listEtag!,
+          'x-request-id': requestId,
+        },
+      });
+      expect(conditional.status).toBe(304);
+      expect(await conditional.text()).toBe('');
+      assertSingle304Write(route, requestId);
+    }
   } finally {
     await app.close();
   }

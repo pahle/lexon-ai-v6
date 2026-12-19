@@ -247,6 +247,11 @@ services:
       # Reduced-memory development/staging profile (LEX-ARC-001 §5.3):
       # never hold two scanning engines during a signature reload.
       CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+      # The application accepts files up to 50 MiB; clamd must not truncate
+      # the stream or refuse the archive/object at the older 25 MiB defaults.
+      CLAMD_CONF_StreamMaxLength: 50M
+      CLAMD_CONF_MaxScanSize: 150M
+      CLAMD_CONF_MaxFileSize: 50M
     volumes:
       - clamav-signatures:/var/lib/clamav
     networks: [sandbox]

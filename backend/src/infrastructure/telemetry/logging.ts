@@ -98,7 +98,6 @@ export function createLoggingOptions(
         req: (req: { id?: unknown; method?: unknown }) => ({
           id: req.id,
           method: req.method,
-          routeTemplate: requestRouteTemplate(req as IncomingMessage),
         }),
         res: (res: { statusCode?: unknown }) => ({
           statusCode: res.statusCode,
