@@ -567,6 +567,6 @@ export function createDocumentsClient(
         contracts.DocumentEditDecisionInputSchema.parse(input),
       ),
     editorExportUrl: (projectId, documentId, format) =>
-      `${editorPath(projectId, documentId)}/export?format=${format}`,
+      `${base}${editorPath(projectId, documentId)}/export?format=${format}`,
   };
 }
