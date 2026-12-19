@@ -32,7 +32,13 @@ Owner decisions (2026-12-19):
 
 ## Next actions
 
-1. Write brief **C1** first (research → `notes/C1-*.md` → brief PR). Phase 1 overall: upload from composer/library;
+0. **C1 brief written:** draft PR #364 (`brief-c1-documents-in-chat`):
+   `docs/briefs/C1-documents-in-chat.md` + LEX-ARC-001 v1.11 §4.3 + README
+   core-repair table. Notes: `notes/C1-documents-in-chat.md`. Waiting for the
+   owner to answer the 2 brief open questions (readiness wait bound, default
+   90 s; standalone-chat upload folder) and merge. Then the implementer runs
+   `Brainstorm slice C1 using docs/briefs/C1-documents-in-chat.md`.
+1. Phase 1 overall: upload from composer/library;
    retrieval truth (decision 1, current-version only, DOCX tables, PDF order,
    stable chunk/citation identity); chat → DOCX via F14; citation side panel;
    fix 500s + request logging; hide skill plumbing; matter as 3-panel
