@@ -418,9 +418,14 @@ export class ApiRootModule {
               },
               {
                 provide: FoldersService,
-                inject: [TenantDatabase],
-                useFactory: (database: TenantDatabase) =>
-                  new FoldersService(database, new FolderRepository()),
+                inject: [
+                  TenantDatabase,
+                  ...(auth?.port ? [OrganizationAuthPort] : []),
+                ],
+                useFactory: (
+                  database: TenantDatabase,
+                  port?: OrganizationAuthPort,
+                ) => new FoldersService(database, new FolderRepository(), port),
               },
               {
                 provide: EditorLocksService,

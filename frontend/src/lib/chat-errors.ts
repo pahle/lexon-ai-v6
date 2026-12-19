@@ -1,11 +1,15 @@
 import {
   ErrorResponseSchema,
+  IdentityErrorCodeSchema,
   SafeErrorCodeSchema,
   SafeErrorMessages,
+  type IdentityErrorCode,
   type SafeErrorCode,
 } from '@lexon/contracts';
 
 const fallbackCode = 'AI_INTERNAL' satisfies SafeErrorCode;
+const WireErrorCodeSchema = SafeErrorCodeSchema.or(IdentityErrorCodeSchema);
+type WireErrorCode = SafeErrorCode | IdentityErrorCode;
 
 export class QuotaExceededClientError extends Error {
   readonly code = 'org_quota_exceeded' as const;
@@ -17,10 +21,13 @@ export class QuotaExceededClientError extends Error {
 
 export class ChatClientError extends Error {
   constructor(
-    readonly code: SafeErrorCode,
+    readonly code: WireErrorCode,
     readonly status: number,
   ) {
-    super(SafeErrorMessages[code]);
+    super(
+      (SafeErrorMessages as Record<string, string>)[code] ??
+        'Unable to complete the request.',
+    );
     this.name = 'ChatClientError';
   }
 }
@@ -33,7 +40,7 @@ export async function chatClientError(
     if (parsed.success) {
       if (parsed.data.error.code === 'org_quota_exceeded')
         return new QuotaExceededClientError(response.status) as never;
-      const code = SafeErrorCodeSchema.safeParse(parsed.data.error.code);
+      const code = WireErrorCodeSchema.safeParse(parsed.data.error.code);
       if (code.success) return new ChatClientError(code.data, response.status);
     }
   } catch {

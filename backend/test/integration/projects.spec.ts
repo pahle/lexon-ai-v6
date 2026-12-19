@@ -187,7 +187,14 @@ test('project create, list, detail, settings and instructions honor the access m
       body: JSON.stringify({ matterNumber: 'M-2026-02' }),
     });
     expect(ownerSettings.status).toBe(200);
-    expect((await ownerSettings.json()).matterNumber).toBe('M-2026-02');
+    const settingsBody = (await ownerSettings.json()) as {
+      matterNumber: string | null;
+      owner: { name: string };
+      instructions: string | null;
+    };
+    expect(settingsBody.matterNumber).toBe('M-2026-02');
+    expect(settingsBody.owner.name).toBe('Owner');
+    expect(settingsBody.instructions).toBe('Serve within 30 days.');
   } finally {
     await proof.close();
     await organizations.close();

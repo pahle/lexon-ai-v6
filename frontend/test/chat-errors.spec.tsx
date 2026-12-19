@@ -49,3 +49,20 @@ test('the chat client preserves a SERVICE_UNAVAILABLE outage for retry', async (
   expect((failure as ChatClientError).code).toBe('SERVICE_UNAVAILABLE');
   expect((failure as ChatClientError).code).not.toBe('AI_ACCESS_REVOKED');
 });
+
+test('a legal-hold refusal preserves its lifecycle code for destructive-flow copy', async () => {
+  const error = await chatClientError(
+    Response.json(
+      {
+        error: {
+          code: 'LEGAL_HOLD_ACTIVE',
+          message: 'Unable to complete the request.',
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  expect(error).toBeInstanceOf(ChatClientError);
+  expect(error.code).toBe('LEGAL_HOLD_ACTIVE');
+  expect(error.status).toBe(409);
+});

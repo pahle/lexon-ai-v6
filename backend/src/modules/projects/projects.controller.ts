@@ -72,6 +72,7 @@ export class ProjectsController {
   ) {
     return this.projects.updateSettings(
       currentTenantContext(),
+      currentVerifiedIdentity(),
       UuidSchema.parse(projectId),
       input,
     );

@@ -29,6 +29,7 @@ import { formatActivityDate } from '@/lib/date-time';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
 import { NewMatterDialog } from './new-matter-dialog';
+import { matterDeleteDescription } from './matter-delete-copy';
 
 const ROLE_LABEL = {
   owner: 'Owner',
@@ -315,7 +316,10 @@ export function MattersPage({
         title="Delete this matter?"
         description={
           deleting
-            ? `“${deleting.name}” and its ${deleting.chatCount} ${deleting.chatCount === 1 ? 'chat' : 'chats'} will be permanently deleted for everyone. This cannot be undone.`
+            ? matterDeleteDescription({
+                name: deleting.name,
+                chatCount: deleting.chatCount,
+              })
             : ''
         }
         confirmLabel="Delete matter"
@@ -324,13 +328,15 @@ export function MattersPage({
         onConfirm={() => {
           const target = deleting;
           if (!target) return;
-          void client.remove(target.id).then(async () => {
-            setDeleting(null);
-            if (isTenantScopeCurrent(queryClient, scope))
-              await queryClient.invalidateQueries({
-                queryKey: ['matters'],
-              });
-          });
+          void client
+            .remove(target.id, { chatCount: target.chatCount })
+            .then(async () => {
+              setDeleting(null);
+              if (isTenantScopeCurrent(queryClient, scope))
+                await queryClient.invalidateQueries({
+                  queryKey: ['matters'],
+                });
+            });
         }}
       />
     </DataListPage>

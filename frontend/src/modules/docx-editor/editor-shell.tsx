@@ -335,6 +335,23 @@ export function DocxEditorShell({
     [],
   );
 
+  async function reloadLatest() {
+    onReloadLatest?.();
+    try {
+      const metadata = await client.openEditor();
+      const source = await client.fetchBytes(
+        client.contentUrl(metadata.currentVersionNumber),
+      );
+      baseVersionRef.current = metadata.currentVersionId;
+      setOpen(metadata);
+      setBytes(source);
+      editorRef.current?.load(source);
+      setConflict(false);
+    } catch {
+      // Keep the conflict recovery visible when the latest version cannot load.
+    }
+  }
+
   async function saveVersion(conflictBranch = false) {
     const editor = editorRef.current;
     const baseVersionId = baseVersionRef.current;
@@ -454,7 +471,7 @@ export function DocxEditorShell({
         <Button
           type="button"
           size="sm"
-          disabled={readOnly || savingVersion}
+          disabled={readOnly || savingVersion || mode === 'view'}
           onClick={() => void saveVersion(false)}
         >
           <SaveIcon aria-hidden /> Save version
@@ -519,7 +536,7 @@ export function DocxEditorShell({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => onReloadLatest?.()}
+            onClick={() => void reloadLatest()}
           >
             Reload latest
           </Button>

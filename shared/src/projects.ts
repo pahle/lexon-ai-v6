@@ -60,6 +60,13 @@ export type ProjectInstructionsInput = z.infer<
   typeof ProjectInstructionsInputSchema
 >;
 
+// Delete is an explicit confirmation mutation: the client echoes the exact
+// chat count it displayed so concurrent new chats cannot be deleted unseen.
+export const ProjectDeleteInputSchema = z.strictObject({
+  chatCount: z.number().int().nonnegative().safe(),
+});
+export type ProjectDeleteInput = z.infer<typeof ProjectDeleteInputSchema>;
+
 // The single owner is implied by projects.owner_user_id and is never a member
 // row, so assignable roles exclude 'owner'.
 export const ProjectRoleSchema = z.enum(['viewer', 'editor']);

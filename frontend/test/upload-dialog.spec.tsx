@@ -205,6 +205,26 @@ it('dropped files queue without starting; the batch starts on the Upload action'
   expect(client.createUploadSession).toHaveBeenCalledTimes(1);
 });
 
+it('creates the upload session in the folder the user was browsing', async () => {
+  const folderId = '33333333-3333-4333-8333-333333333333';
+  const { client } = await dialog({ folderId });
+  await settle();
+  dropFiles([pdfFile('folder-upload.pdf', 1024)]);
+  await settleUntil(() =>
+    /folder-upload\.pdf/.test(document.body.textContent ?? ''),
+  );
+  clickUpload();
+  await settleUntil(
+    () =>
+      (client.createUploadSession as ReturnType<typeof vi.fn>).mock.calls
+        .length > 0,
+  );
+  expect(client.createUploadSession).toHaveBeenCalledWith(
+    projectId,
+    expect.objectContaining({ folderId }),
+  );
+});
+
 it('uploads in order after commit: create session, PUT each file, complete each file, then onComplete', async () => {
   const uploader = vi.fn(async () => undefined);
   const { client, onComplete } = await dialog({ uploader });

@@ -5,7 +5,9 @@ import { pgFailure } from '../../infrastructure/db/index.js';
 import { TenantDatabase } from '../../infrastructure/db/index.js';
 import {
   IdentityError,
+  OrganizationAuthPort,
   type TenantRequestContext,
+  type VerifiedIdentity,
 } from '../identity-access/index.js';
 import { AuditService } from '../audit/index.js';
 import {
@@ -74,7 +76,10 @@ function folderWire(row: FolderRow) {
   };
 }
 
-function versionWire(version: FolderVersionRow) {
+function versionWire(
+  version: FolderVersionRow,
+  names?: ReadonlyMap<string, string>,
+) {
   return {
     id: version.id,
     versionNumber: version.versionNumber,
@@ -95,6 +100,9 @@ function versionWire(version: FolderVersionRow) {
     ocrArtifactAvailable: false,
     previewState: version.previewState,
     uploadedByUserId: version.uploadedByUserId,
+    ...(names?.get(version.uploadedByUserId) !== undefined
+      ? { uploadedByName: names.get(version.uploadedByUserId) }
+      : {}),
     originalFileName: version.originalFileName,
     createdAt: version.createdAt.toISOString(),
     activatedAt: version.activatedAt?.toISOString() ?? null,
@@ -105,6 +113,7 @@ function versionWire(version: FolderVersionRow) {
 function documentWire(
   row: FolderDocumentRow,
   versions: ReadonlyMap<string, FolderVersionRow>,
+  names?: ReadonlyMap<string, string>,
 ) {
   const current = versions.get(row.id);
   return {
@@ -116,8 +125,11 @@ function documentWire(
     libraryOwnerUserId: row.libraryOwnerUserId,
     displayName: row.displayName,
     versionCount: row.versionCount,
-    currentVersion: current ? versionWire(current) : null,
+    currentVersion: current ? versionWire(current, names) : null,
     uploadedByUserId: row.uploadedByUserId,
+    ...(names?.get(row.uploadedByUserId) !== undefined
+      ? { uploadedByName: names.get(row.uploadedByUserId) }
+      : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -163,7 +175,40 @@ export class FoldersService {
   constructor(
     private readonly database: TenantDatabase,
     private readonly folders: FolderRepository,
+    private readonly port?: OrganizationAuthPort,
   ) {}
+
+  /** Uploader display names resolve outside the tenant transaction. A
+   * departed member or directory failure degrades to an absent optional
+   * name, matching the document read API. */
+  async #memberNames(
+    identity: VerifiedIdentity,
+    orgId: string,
+    userIds: ReadonlySet<string>,
+  ): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (!this.port || userIds.size === 0) return names;
+    try {
+      await this.port.transaction(identity, async (tx, headers) => {
+        const result = await tx.call('listMembers', {
+          headers,
+          query: {
+            organizationId: orgId,
+            limit: 100,
+            filterField: 'userId',
+            filterOperator: 'in',
+            filterValue: [...userIds],
+          },
+        });
+        for (const member of result.members)
+          if (userIds.has(member.userId))
+            names.set(member.userId, member.user.name);
+      });
+    } catch {
+      // The member directory is a best-effort label source.
+    }
+    return names;
+  }
 
   async #access(tx: never, container: FolderContainer) {
     if (container.kind === 'project')
@@ -286,6 +331,7 @@ export class FoldersService {
 
   async treeLevel(
     ctx: TenantRequestContext,
+    identity: VerifiedIdentity,
     container: FolderContainer,
     input: {
       folderId?: string;
@@ -302,7 +348,7 @@ export class FoldersService {
       throw new IdentityError('VALIDATION_ERROR', 400);
     if (decoded !== null && decoded.sort !== sort)
       throw new IdentityError('VALIDATION_ERROR', 400);
-    return this.database.withTenant(
+    const fetched = await this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
         await this.#requireVisible(tx as never, container);
@@ -345,16 +391,34 @@ export class FoldersService {
           pageRows.map((row) => row.id),
         );
         return {
-          folder: folder ? folderWire(folder) : null,
-          ...(notice !== undefined ? { notice } : {}),
+          folder,
+          notice,
           breadcrumbs,
-          folders: folders.map(folderWire),
-          documents: {
-            items: pageRows.map((row) => documentWire(row, versions)),
-            pageInfo: { nextCursor },
-          },
+          folders,
+          pageRows,
+          versions,
+          nextCursor,
         };
       },
     );
+    const uploaderIds = new Set<string>();
+    for (const row of fetched.pageRows) {
+      uploaderIds.add(row.uploadedByUserId);
+      const version = fetched.versions.get(row.id);
+      if (version) uploaderIds.add(version.uploadedByUserId);
+    }
+    const names = await this.#memberNames(identity, ctx.orgId, uploaderIds);
+    return {
+      folder: fetched.folder ? folderWire(fetched.folder) : null,
+      ...(fetched.notice !== undefined ? { notice: fetched.notice } : {}),
+      breadcrumbs: fetched.breadcrumbs,
+      folders: fetched.folders.map(folderWire),
+      documents: {
+        items: fetched.pageRows.map((row) =>
+          documentWire(row, fetched.versions, names),
+        ),
+        pageInfo: { nextCursor: fetched.nextCursor },
+      },
+    };
   }
 }

@@ -193,6 +193,16 @@ it('force-releases an editor lock through the exact owner route', async () => {
   ]);
 });
 
+it('builds editor export URLs on the API base path', () => {
+  const client = createDocumentsClient({ baseUrl: '/api' });
+  expect(client.editorExportUrl(projectId, documentId, 'pdf')).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor/export?format=pdf`,
+  );
+  expect(client.editorExportUrl(projectId, documentId, 'docx')).toBe(
+    `/api/projects/${projectId}/documents/${documentId}/editor/export?format=docx`,
+  );
+});
+
 it('restores, renames, and deletes immutable editor versions through exact routes', async () => {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   stubFetch((url, init) => {

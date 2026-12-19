@@ -13,6 +13,7 @@ import {
   OrgProjectSummarySchema,
   OrgProjectsQuerySchema,
   ProjectCreateInputSchema,
+  ProjectDeleteInputSchema,
   ProjectInstructionsInputSchema,
   ProjectMemberSummarySchema,
   ProjectPageSchema,
@@ -290,9 +291,11 @@ export class ProjectService {
 
   async updateSettings(
     ctx: TenantRequestContext,
+    identity: VerifiedIdentity,
     projectId: string,
     input: unknown,
   ): Promise<ProjectSummary & { instructions: string | null }> {
+    const directory = await this.directory(identity, ctx.orgId);
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
@@ -324,7 +327,10 @@ export class ProjectService {
           actorUserId: ctx.userId,
           metadata: { projectId, fields },
         });
-        return { ...summary(updated), instructions: view.instructions };
+        return {
+          ...summary(updated, directory.get(updated.ownerUserId)),
+          instructions: view.instructions,
+        };
       },
     );
   }
@@ -796,9 +802,7 @@ export class ProjectService {
       async (tx) => {
         const view = await this.requireView(tx, projectId);
         if (view.access !== 'owner') throw forbidden();
-        const body = z
-          .strictObject({ chatCount: z.number().int().nonnegative().safe() })
-          .parse(input ?? {});
+        const body = ProjectDeleteInputSchema.parse(input ?? {});
         if (body.chatCount !== view.chatCount) throw invalid();
         const deleted = await this.projects.projectDelete(
           tx,

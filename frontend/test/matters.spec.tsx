@@ -355,6 +355,41 @@ it('Matter page: a matter owner can set a project legal hold with the approved c
   await view.unmount();
 });
 
+it('Matters list: delete consent enumerates chats, documents, folders, versions, and legal-hold blocking', async () => {
+  const client = api({ list: vi.fn(async () => page([owned])) });
+  const view = await render(
+    tree(<MattersPage client={client} scope={scope} />),
+  );
+  await settleUntil(() =>
+    view.container.textContent!.includes('Prasetyo acquisition'),
+  );
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Actions for Prasetyo acquisition"]',
+      )!
+      .click(),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find((item) => item.textContent === 'Delete matter')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settleUntil(
+    () => document.body.querySelector('[role="alertdialog"]') !== null,
+  );
+  const alert = document.body.querySelector('[role="alertdialog"]')!;
+  expect(alert.textContent).toContain('2 chats');
+  expect(alert.textContent).toContain(
+    'Every document, folder, and document version in the matter will also be permanently deleted.',
+  );
+  expect(alert.textContent).toContain(
+    'Deletion is blocked while a legal hold is active on the matter or any of its documents.',
+  );
+  await view.unmount();
+});
+
 it('Matter page: delete confirm names the chat count', async () => {
   const view = await render(
     tree(<MatterPage client={api({})} scope={scope} projectId={owned.id} />),
@@ -379,7 +414,89 @@ it('Matter page: delete confirm names the chat count', async () => {
   const alert = document.body.querySelector('[role="alertdialog"]')!;
   expect(alert.textContent).toContain('Prasetyo acquisition');
   expect(alert.textContent).toContain('2 chats');
+  expect(alert.textContent).toContain(
+    'Every document, folder, and document version in the matter will also be permanently deleted.',
+  );
+  expect(alert.textContent).toContain(
+    'Deletion is blocked while a legal hold is active on the matter or any of its documents.',
+  );
+  const client = api({
+    remove: vi.fn(async () => undefined),
+  });
   await view.unmount();
+  const removing = await render(
+    tree(<MatterPage client={client} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(
+    () =>
+      removing.container.querySelector(
+        'button[aria-label="Matter actions"]',
+      ) !== null,
+  );
+  await act(async () =>
+    removing.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Matter actions"]')!
+      .click(),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find((i) => i.textContent === 'Delete matter')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('button')]
+      .find((i) => i.textContent?.trim() === 'Delete matter')!
+      .click(),
+  );
+  await settleUntil(() => vi.mocked(client.remove).mock.calls.length === 1);
+  expect(client.remove).toHaveBeenCalledWith(owned.id, { chatCount: 2 });
+  await removing.unmount();
+});
+
+it('Matter page: delete consent states when a legal hold is active', async () => {
+  lifecycle.legalHolds.mockImplementation(async () => ({
+    items: [
+      {
+        id: '00000000-0000-4000-8000-000000000501',
+        resourceType: 'project',
+        resourceId: owned.id,
+        setByUserId: owned.owner.userId,
+        basisNote: null,
+        setAt: '2026-11-19T09:00:00.000Z',
+      },
+    ],
+  }));
+  const view = await render(
+    tree(<MatterPage client={api({})} scope={scope} projectId={owned.id} />),
+  );
+  await settleUntil(
+    () =>
+      view.container.querySelector('button[aria-label="Matter actions"]') !==
+      null,
+  );
+  await act(async () =>
+    view.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Matter actions"]')!
+      .click(),
+  );
+  await settle();
+  await act(async () =>
+    [...document.body.querySelectorAll('[role="menuitem"]')]
+      .find((i) => i.textContent === 'Delete matter')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await settleUntil(
+    () => document.body.querySelector('[role="alertdialog"]') !== null,
+  );
+  expect(
+    document.body.querySelector('[role="alertdialog"]')!.textContent,
+  ).toContain(
+    'A legal hold is active on this matter or one of its documents. Lift the hold before deleting it.',
+  );
+  await view.unmount();
+  lifecycle.legalHolds.mockImplementation(async () => ({ items: [] }));
 });
 
 // F9 task 6 — the matter page wires the memory card into the right rail
