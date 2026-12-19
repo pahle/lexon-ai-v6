@@ -594,13 +594,14 @@ test('composer uploads answer in a matter and land in personal Library root for 
   const unique = randomUUID().slice(0, 8);
   await createIsolatedRetrievalOrg(page, playwright, `upload-${unique}`);
 
-  // Matter golden path: upload from the matter composer, send while the
-  // pipeline may still be processing, and let the worker's bounded readiness
-  // wait make the new matter document searchable before generation.
+  // Matter golden path: upload from the matter composer, wait for the
+  // user-visible Ready state, send, and verify that the new matter document is
+  // searchable enough to ground the generated citation.
   const matterId = await createMatter(page, `Composer upload ${unique}`);
   const matterFileName = 'Perjanjian-Sewa-Kantor.docx';
+  const uploadedMatterFileName = `${unique}-${matterFileName}`;
   const matterPath = await fixtureFile(
-    `${unique}-${matterFileName}`,
+    uploadedMatterFileName,
     await minimalDocx(
       'Klausul pengalihan kerja memerlukan persetujuan tertulis dari para pihak.',
     ),
@@ -618,10 +619,15 @@ test('composer uploads answer in a matter and land in personal Library root for 
   await expect(matterChip).toContainText(/Uploading|Processing/, {
     timeout: 30_000,
   });
+  // Extraction time in the full malware/OCR stack is environment-dependent.
+  // The golden path therefore waits for the same user-visible readiness state
+  // a patient user would see; the bounded in-flight wait itself is covered by
+  // backend integration and worker unit tests.
+  await expect(matterChip).toContainText('Ready', { timeout: 180_000 });
   await matterComposer.fill(
     `[f8-retrieval:verified] klausul pengalihan kerja memerlukan persetujuan tertulis [f8-case:${unique}]`,
   );
-  await matterComposer.press('Enter');
+  await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/i, {
     timeout: 30_000,
   });
@@ -633,11 +639,15 @@ test('composer uploads answer in a matter and land in personal Library root for 
   await expect(matterPill).toBeVisible({ timeout: 60_000 });
   await expect(matterPill).toHaveAttribute(
     'aria-label',
-    new RegExp(`Citation 1: ${matterFileName}, verified`),
+    new RegExp(`Citation 1: ${uploadedMatterFileName}, verified`),
   );
 
   // The upload belongs to the matter, not merely to the chat message.
-  const matterDocument = await detailByName(page, matterId, matterFileName);
+  const matterDocument = await detailByName(
+    page,
+    matterId,
+    uploadedMatterFileName,
+  );
   expect(matterDocument.currentVersion?.status).toBe('ready');
 
   // Standalone golden path: the workspace composer upload lands in the root
@@ -666,6 +676,7 @@ test('composer uploads answer in a matter and land in personal Library root for 
   await expect(personalChip).toContainText(/Uploading|Processing/, {
     timeout: 30_000,
   });
+  await expect(personalChip).toContainText('Ready', { timeout: 180_000 });
   await workspaceComposer.fill(
     `[f8-retrieval:verified] jaminan tetap berlaku setelah pengakhiran [f8-case:${unique}]`,
   );
