@@ -2,6 +2,7 @@ import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, FC, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { PageTitle } from '@/components/ui/page-title';
 
 /** One column, all cards full width. */
 export const RecordPage: FC<{ children: ReactNode }> = ({ children }) => (
@@ -57,9 +58,7 @@ export const RecordHeader: FC<{
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.005em] md:text-[30px]">
-            {title}
-          </h1>
+          <PageTitle variant="record">{title}</PageTitle>
           {badges}
         </div>
         {meta.length ? (

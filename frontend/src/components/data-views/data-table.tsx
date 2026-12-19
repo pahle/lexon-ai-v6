@@ -91,6 +91,24 @@ function useContainerWidth(ref: { current: HTMLElement | null }) {
   return width;
 }
 
+function useMobileViewport() {
+  const query = '(max-width: 767.98px)';
+  const [mobile, setMobile] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(query);
+    const update = () => setMobile(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return mobile;
+}
+
 const interactive =
   'button, a, input, [role="checkbox"], [role="menuitem"], [role="menu"]';
 
@@ -130,7 +148,8 @@ export function DataTable<T>({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(ref);
-  const mobile = width !== null && width < MOBILE_BELOW;
+  const viewportMobile = useMobileViewport();
+  const mobile = viewportMobile || (width !== null && width < MOBILE_BELOW);
   const openable = (row: T) => onOpen && (isOpenable?.(row) ?? true);
   const open = (row: T) => (event: MouseEvent) => {
     if (openable(row) && !(event.target as HTMLElement).closest(interactive))
@@ -159,8 +178,7 @@ export function DataTable<T>({
   const pageIds = rows.map(getRowId);
 
   const mobilePresentation = (m: MobileRow) => {
-    const titleOnly =
-      !m.lead && !m.sub && !m.badge && !m.meta && !m.trailing;
+    const titleOnly = !m.lead && !m.sub && !m.badge && !m.meta && !m.trailing;
     // State-preserving escape hatch: when the mobile row is only the first
     // cell (the inline folder editor pattern), render it in exactly the same
     // child position inside the same td across the breakpoint. React then
@@ -239,9 +257,7 @@ export function DataTable<T>({
                   className={cn(
                     'bg-muted text-muted-foreground border-border h-10 border-y px-3 text-[13px]',
                     !selection && index === 0 && 'pl-5',
-                    !hasOpenColumn &&
-                      index === columns.length - 1 &&
-                      'pr-4',
+                    !hasOpenColumn && index === columns.length - 1 && 'pr-4',
                     column.numeric && 'text-right',
                   )}
                 >
@@ -342,9 +358,7 @@ export function DataTable<T>({
                           ? 'whitespace-normal'
                           : 'truncate',
                       !selection && index === 0 && 'pl-5',
-                      !hasOpenColumn &&
-                        index === columns.length - 1 &&
-                        'pr-4',
+                      !hasOpenColumn && index === columns.length - 1 && 'pr-4',
                       column.numeric && 'text-right tabular-nums',
                       column.muted && 'text-muted-foreground',
                       mobile && 'block h-auto border-0 p-0 whitespace-normal',
