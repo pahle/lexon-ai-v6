@@ -3,7 +3,7 @@
 // switching, uniform-404 existence-hiding matrix, audit row inspection.
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { BUILTIN_SKILLS } from '@lexon/contracts';
+import { BUILTIN_SKILLS, SkillSharesResponseSchema } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createAuthFixture } from '../../src/infrastructure/db/testing/auth-fixture.js';
 import { createOrganizationInspector } from '../../src/infrastructure/db/testing/organization-fixture.js';
@@ -40,9 +40,11 @@ async function boot(services: Parameters<typeof createAuthEnvironment>[0]) {
     );
   }
   async function signIn(name: string) {
-    return proof.signIn({
-      body: { name, email: `${randomUUID()}@example.test`, password },
+    const email = `${randomUUID()}@example.test`;
+    const actor = await proof.signIn({
+      body: { name, email, password },
     });
+    return { ...actor, email, name };
   }
   function jsonHeaders(actor: Actor) {
     const headers = new Headers(actor.cookieHeaders);
@@ -373,3 +375,87 @@ test('org-scope visibility tiers, org toggle, and cross-scope rules hold', async
     await world.close();
   }
 });
+
+test('F share contract — skill share list carries names and hides negatives uniformly', async ({
+  services,
+}) => {
+  const world = await boot(services);
+  try {
+    const owner = await world.signIn('Andi Pratama');
+    const member = await world.signIn('Dewi Lestari');
+    const outsider = await world.signIn('Nils Nonmember');
+    const org = await world.organizations.seedTeam([
+      owner.userId,
+      member.userId,
+    ]);
+    await world.activate(owner, org.id);
+    await world.activate(member, org.id);
+
+    const created = await world.api(owner, 'POST', '/api/skills', {
+      scope: 'personal',
+      name: 'hukum-nusantara-share',
+      description: 'Synthetic share contract skill',
+      body: '## Instructions\n\nSynthetic body.',
+    });
+    expect(created.status).toBe(201);
+    const key = created.json.key as string;
+    const grant = await world.api(owner, 'PUT', `/api/skills/${key}/shares`, {
+      userId: member.userId,
+      role: 'viewer',
+    });
+    expect(grant.status).toBe(200);
+
+    const list = await world.api(owner, 'GET', `/api/skills/${key}/shares`);
+    expect(list.status).toBe(200);
+    const truth = SkillSharesResponseSchema.parse(list.json);
+    expect(truth.shares).toContainEqual(
+      expect.objectContaining({
+        userId: member.userId,
+        email: member.email,
+        displayName: 'Dewi Lestari',
+        role: 'viewer',
+      }),
+    );
+
+    const nonOwnerList = await world.api(
+      member,
+      'GET',
+      `/api/skills/${key}/shares`,
+    );
+    expect(nonOwnerList.status).toBe(403);
+    const outsiderList = await world.api(
+      outsider,
+      'GET',
+      `/api/skills/${key}/shares`,
+    );
+    expect(outsiderList.status).toBe(404);
+
+    await world.pools.migrator.query(
+      'DELETE FROM auth.member WHERE organization_id=$1 AND user_id=$2',
+      [org.id, member.userId],
+    );
+    const departed = await world.api(owner, 'GET', `/api/skills/${key}/shares`);
+    expect(departed.status).toBe(200);
+    const departedTruth = SkillSharesResponseSchema.parse(departed.json);
+    expect(departedTruth.shares).toContainEqual(
+      expect.objectContaining({
+        userId: member.userId,
+        email: member.email,
+        displayName: null,
+        role: 'viewer',
+      }),
+    );
+
+    const crossOwner = await world.signIn('Cross Owner');
+    const crossOrg = await world.organizations.seedTeam([crossOwner.userId]);
+    await world.activate(crossOwner, crossOrg.id);
+    const crossList = await world.api(
+      crossOwner,
+      'GET',
+      `/api/skills/${key}/shares`,
+    );
+    expect(crossList.status).toBe(404);
+  } finally {
+    await world.close();
+  }
+}, 120_000);

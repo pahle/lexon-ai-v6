@@ -252,18 +252,6 @@ export type WorkflowDuplicateInput = z.infer<
   typeof WorkflowDuplicateInputSchema
 >;
 
-export const WorkflowShareEntryInputSchema = z.strictObject({
-  userId: z.uuid(),
-  role: WorkflowRoleSchema,
-});
-export const WorkflowSharesPutInputSchema = z.strictObject({
-  visibility: WorkflowVisibilitySchema,
-  shares: z.array(WorkflowShareEntryInputSchema).max(100),
-});
-export type WorkflowSharesPutInput = z.infer<
-  typeof WorkflowSharesPutInputSchema
->;
-
 export const WorkflowSharesResponseSchema = z.strictObject({
   visibility: WorkflowVisibilitySchema,
   shares: z.array(WorkflowShareSchema),

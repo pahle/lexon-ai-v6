@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,10 +23,12 @@ import { ScopeBadge } from '@/components/sharing/scope-badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
-import { LoadingState } from '../states/page-states';
-import { ListFailure } from '../states/list-failure';
+import { ErrorState, LoadingState, NoAccessState } from '@/components/states';
+import { PageTitle } from '@/components/ui/page-title';
 import { ConfirmDialog } from '../data-views';
-import { SkillShareDialog } from './skill-share-dialog';
+import { ShareDialog } from '@/components/sharing/share-dialog';
+import { skillShareAdapter } from '@/components/sharing/adapters/skill';
+import { shareOwnerFromIdentity } from '@/components/sharing/share-adapter';
 import { skillDisplayName } from './skill-display';
 
 export function SkillDetailPage({
@@ -61,6 +63,7 @@ export function SkillDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const shareTriggerRef = useRef<HTMLButtonElement>(null);
   const [referenceEditor, setReferenceEditor] = useState<{
     path: string;
     content: string;
@@ -82,12 +85,26 @@ export function SkillDetailPage({
       );
     }
   }, [detail.data]);
-  if (detail.isPending) return <LoadingState />;
-  if (detail.isError || !detail.data)
+  if (detail.isPending) return <LoadingState label="Loading skill…" />;
+  if (detail.isError || !detail.data) {
+    const status = (detail.error as { status?: unknown } | null)?.status;
+    if (status === 403 || status === 404)
+      return (
+        <NoAccessState
+          layout="route"
+          title="Skill unavailable"
+          text="You do not have access to this skill, or it no longer exists."
+          action={{ label: 'Back to skills', href: '/skills' }}
+        />
+      );
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
-        <h1 className="font-serif text-[28px]">Skill unavailable</h1>
-        <ListFailure thing="this skill" onRetry={() => void detail.refetch()} />
+        <PageTitle variant="record">Skill unavailable</PageTitle>
+        <ErrorState
+          layout="list"
+          thing="this skill"
+          onRetry={() => void detail.refetch()}
+        />
         <div>
           <Button
             type="button"
@@ -99,6 +116,7 @@ export function SkillDetailPage({
         </div>
       </div>
     );
+  }
   const skill = detail.data;
   const editable = skill.canEdit;
   const refresh = async () => {
@@ -246,9 +264,9 @@ export function SkillDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 font-serif text-[30px] leading-[normal] font-normal tracking-[-0.005em]">
+            <PageTitle variant="record">
               {skillDisplayName(skill.name)}
-            </h1>
+            </PageTitle>
             <ScopeBadge kind="skill" scope={skill.scope} />
             {!editable ? (
               <span className="text-muted-foreground text-sm">read-only</span>
@@ -296,6 +314,7 @@ export function SkillDetailPage({
           ) : null}
           {skill.canManageShares ? (
             <Button
+              ref={shareTriggerRef}
               type="button"
               variant="outline"
               onClick={() => setSharing(true)}
@@ -677,14 +696,24 @@ export function SkillDetailPage({
         </ul>
       </section>
       {skill.canManageShares ? (
-        <SkillShareDialog
-          client={client}
-          skill={skill}
-          orgId={scope.orgId}
+        <ShareDialog
+          adapter={skillShareAdapter({
+            client,
+            skill,
+            owner: shareOwnerFromIdentity(
+              queryClient.getQueryData<{
+                user: { id: string; name: string; email: string };
+              }>(['identity']),
+            ),
+          })}
+          scope={scope}
+          searchMembers={searchMembers}
           open={sharing}
-          onOpenChange={setSharing}
-          searchMembers={searchMembers ?? (async () => [])}
-          onSaved={() => void refresh()}
+          finalFocus={shareTriggerRef}
+          onOpenChange={(open) => {
+            setSharing(open);
+            if (!open) void refresh();
+          }}
         />
       ) : null}
       <ConfirmDialog

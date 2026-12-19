@@ -299,15 +299,32 @@ export class SkillsRepository {
   async listShares(
     tx: TenantSession,
     skillId: string,
-  ): Promise<{ userId: string; role: SkillRole }[]> {
-    const { client } = requireSession(tx);
+  ): Promise<
+    {
+      userId: string;
+      email: string;
+      displayName: string | null;
+      role: SkillRole;
+    }[]
+  > {
+    const { client, ctx } = requireSession(tx);
     const result = await client.query(
-      'SELECT user_id,role FROM app.skill_shares WHERE skill_id=$1 ORDER BY user_id',
-      [skillId],
+      'SELECT user_id,email,display_name,role FROM ops.lexon_skill_share_summaries($1,$2,$3)',
+      [ctx.orgId, skillId, ctx.userId],
     );
-    return (result.rows as { user_id: string; role: SkillRole }[]).map(
-      (row) => ({ userId: row.user_id, role: row.role }),
-    );
+    return (
+      result.rows as {
+        user_id: string;
+        email: string;
+        display_name: string | null;
+        role: SkillRole;
+      }[]
+    ).map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      displayName: row.display_name,
+      role: row.role,
+    }));
   }
   async upsertShare(
     tx: TenantSession,

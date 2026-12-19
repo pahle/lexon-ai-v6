@@ -26,7 +26,9 @@ import { useWorkspace } from '../shell/workspace-provider';
 import { ChatDeleteDialog } from './chat-delete-dialog';
 import { finishChatRename } from './chat-history';
 import { ChatRenameDialog } from './chat-rename-dialog';
-import { ChatShareDialog } from './chat-share-dialog';
+import { ShareDialog } from '@/components/sharing/share-dialog';
+import { chatShareAdapter } from '@/components/sharing/adapters/chat';
+import { shareOwnerFromIdentity } from '@/components/sharing/share-adapter';
 
 /**
  * `title` is null only while it cannot be known yet (render a skeleton).
@@ -294,11 +296,15 @@ export function ChatFloatingActions({ chat: open }: { chat: OpenChat | null }) {
             showTrigger={false}
           />
           {canShare ? (
-            <ChatShareDialog
-              chat={chat}
-              client={client}
+            <ShareDialog
+              adapter={chatShareAdapter({
+                client,
+                chat,
+                owner: shareOwnerFromIdentity(identity),
+              })}
               scope={scope}
               open={sharing}
+              finalFocus={triggerRef}
               onOpenChange={setSharing}
             />
           ) : null}

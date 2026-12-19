@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  SkillSharesResponseSchema as ContractSkillSharesResponseSchema,
+  type SkillShareSummary,
+} from '@lexon/contracts';
 import { chatClientError, ChatClientError } from './chat-errors';
 import { notifyIdentityFallbackHint } from './identity-client';
 import { parseJsonResponse, requestJson } from './request-json';
@@ -26,7 +30,7 @@ export const SkillReferenceSchema = z.strictObject({
   content: z.string(),
   sortOrder: z.number().int(),
 });
-export const SkillShareSchema = z.strictObject({
+const SkillDetailShareSchema = z.strictObject({
   userId: z.uuid(),
   role: roleSchema,
 });
@@ -44,7 +48,7 @@ export const SkillDetailSchema = z.strictObject({
   enabled: z.boolean(),
   enabledInOrg: z.boolean(),
   references: z.array(SkillReferenceSchema),
-  shares: z.array(SkillShareSchema),
+  shares: z.array(SkillDetailShareSchema),
   role: roleSchema.nullable(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
@@ -55,9 +59,7 @@ export const SkillDetailSchema = z.strictObject({
 const SkillListResponseSchema = z.strictObject({
   skills: z.array(SkillSummarySchema),
 });
-const SkillSharesResponseSchema = z.strictObject({
-  shares: z.array(SkillShareSchema),
-});
+const SkillSharesResponseSchema = ContractSkillSharesResponseSchema;
 const SkillPreferenceResponseSchema = z.strictObject({
   skillKey: z.string(),
   enabled: z.boolean(),
@@ -76,7 +78,7 @@ const SkillPinResponseSchema = z.strictObject({
 export type SkillScope = z.infer<typeof scopeSchema>;
 export type SkillSummary = z.infer<typeof SkillSummarySchema>;
 export type SkillDetail = z.infer<typeof SkillDetailSchema>;
-export type SkillShare = z.infer<typeof SkillShareSchema>;
+export type SkillShare = SkillShareSummary;
 export type SkillListResponse = z.infer<typeof SkillListResponseSchema>;
 export type SkillPinsResponse = z.infer<typeof SkillPinsResponseSchema>;
 

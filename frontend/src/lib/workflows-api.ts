@@ -35,9 +35,18 @@ export interface WorkflowsApi {
     input: contracts.WorkflowDuplicateInput,
   ): Promise<contracts.WorkflowDetail>;
   listShares(workflowId: string): Promise<contracts.WorkflowSharesResponse>;
-  putShares(
+  upsertShare(
     workflowId: string,
-    input: contracts.WorkflowSharesPutInput,
+    userId: string,
+    input: contracts.WorkflowShareUpsertInput,
+  ): Promise<contracts.WorkflowSharesResponse>;
+  deleteShare(
+    workflowId: string,
+    userId: string,
+  ): Promise<contracts.WorkflowSharesResponse>;
+  setVisibility(
+    workflowId: string,
+    input: contracts.WorkflowVisibilityInput,
   ): Promise<contracts.WorkflowSharesResponse>;
 }
 
@@ -128,9 +137,24 @@ export function createWorkflowsClient(
         contracts.WorkflowSharesResponseSchema,
       );
     },
-    putShares(workflowId, input) {
+    upsertShare(workflowId, userId, input) {
       return call(
-        `/workflows/${id(workflowId)}/shares`,
+        `/workflows/${id(workflowId)}/shares/${id(userId)}`,
+        contracts.WorkflowSharesResponseSchema,
+        'PUT',
+        input,
+      );
+    },
+    deleteShare(workflowId, userId) {
+      return call(
+        `/workflows/${id(workflowId)}/shares/${id(userId)}`,
+        contracts.WorkflowSharesResponseSchema,
+        'DELETE',
+      );
+    },
+    setVisibility(workflowId, input) {
+      return call(
+        `/workflows/${id(workflowId)}/visibility`,
         contracts.WorkflowSharesResponseSchema,
         'PUT',
         input,

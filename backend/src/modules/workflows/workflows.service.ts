@@ -8,7 +8,8 @@ import {
   WorkflowCreateInputSchema,
   WorkflowUpdateInputSchema,
   WorkflowDuplicateInputSchema,
-  WorkflowSharesPutInputSchema,
+  WorkflowShareUpsertInputSchema,
+  WorkflowVisibilityInputSchema,
   normalizeWorkflowText,
   type WorkflowDetail,
   type WorkflowScope,
@@ -442,61 +443,69 @@ export class WorkflowsService {
     });
   }
 
-  /** Atomic visibility + member-grant replacement. Rejects non-members and
-   * self-demotion of the sole owner (spec §5). */
-  async putShares(ctx: TenantRequestContext, id: string, input: unknown) {
-    const parsed = WorkflowSharesPutInputSchema.parse(input);
+  async upsertShare(
+    ctx: TenantRequestContext,
+    id: string,
+    userId: string,
+    input: unknown,
+  ) {
+    const parsed = WorkflowShareUpsertInputSchema.parse(input);
     return this.database.withTenant(ctx, async (tx) => {
       const row = await this.requireRole(tx, id, ['owner']);
-      if (row.scope === 'personal' && parsed.visibility !== 'private')
-        throw invalid();
-      const before = await this.repository.shares(tx, id);
-      for (const share of parsed.shares) {
-        if (!(await this.repository.isMember(tx, share.userId)))
-          throw invalid();
+      if (!(await this.repository.isMember(tx, userId))) throw conflict();
+      try {
+        await this.repository.upsertShare(tx, id, userId, parsed.role);
+      } catch (error) {
+        if ((error as { code?: string }).code === '42501') throw conflict();
+        throw error;
       }
-      const owners = parsed.shares.filter((s) => s.role === 'owner');
-      const creatorKeepsOwnership =
-        row.createdBy === ctx.userId ||
-        owners.some((s) => s.userId === row.createdBy);
-      if (
-        row.scope === 'organization' &&
-        parsed.visibility !== 'private' &&
-        !creatorKeepsOwnership &&
-        owners.length === 0
-      )
-        throw conflict();
-      await this.repository.replaceShares(tx, id, parsed.shares);
-      if (row.visibility !== parsed.visibility) {
-        await this.repository.update(tx, id, { visibility: parsed.visibility });
-        await this.append(tx, ctx, 'workflow.visibility_changed.v1', {
-          workflowId: id,
-          visibility: parsed.visibility,
-        });
-      }
-      const beforeIds = new Set(before.map((b) => b.userId));
-      const afterIds = new Set(parsed.shares.map((s) => s.userId));
-      for (const userId of afterIds) {
-        if (!beforeIds.has(userId)) {
-          await this.append(tx, ctx, 'workflow.shared.v1', {
-            workflowId: id,
-            targetUserId: userId,
-            role: parsed.shares.find((s) => s.userId === userId)!.role,
-          });
-        }
-      }
-      for (const userId of beforeIds) {
-        if (!afterIds.has(userId)) {
-          await this.append(tx, ctx, 'workflow.share_revoked.v1', {
-            workflowId: id,
-            targetUserId: userId,
-          });
-        }
-      }
+      await this.append(tx, ctx, 'workflow.shared.v1', {
+        workflowId: id,
+        targetUserId: userId,
+        role: parsed.role,
+      });
       return {
-        visibility: parsed.visibility,
+        visibility: row.visibility,
         shares: await this.repository.shares(tx, id),
       };
+    });
+  }
+
+  async deleteShare(ctx: TenantRequestContext, id: string, userId: string) {
+    return this.database.withTenant(ctx, async (tx) => {
+      const row = await this.requireRole(tx, id, ['owner']);
+      if (!(await this.repository.deleteShare(tx, id, userId)))
+        throw notFound();
+      await this.append(tx, ctx, 'workflow.share_revoked.v1', {
+        workflowId: id,
+        targetUserId: userId,
+      });
+      return {
+        visibility: row.visibility,
+        shares: await this.repository.shares(tx, id),
+      };
+    });
+  }
+
+  async setVisibility(ctx: TenantRequestContext, id: string, input: unknown) {
+    const parsed = WorkflowVisibilityInputSchema.parse(input);
+    return this.database.withTenant(ctx, async (tx) => {
+      const row = await this.requireRole(tx, id, ['owner']);
+      if (row.scope === 'personal' && parsed.visibility === 'organization')
+        throw new IdentityError('VALIDATION_ERROR', 400);
+      let visibility = row.visibility;
+      if (visibility !== parsed.visibility) {
+        const updated = await this.repository.update(tx, id, {
+          visibility: parsed.visibility,
+        });
+        if (!updated) throw notFound();
+        visibility = updated.visibility;
+        await this.append(tx, ctx, 'workflow.visibility_changed.v1', {
+          workflowId: id,
+          visibility,
+        });
+      }
+      return { visibility, shares: await this.repository.shares(tx, id) };
     });
   }
 }

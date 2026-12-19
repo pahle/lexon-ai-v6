@@ -69,7 +69,6 @@ const api = (over: Partial<WorkflowsApi>): WorkflowsApi =>
     remove: vi.fn(async () => undefined),
     duplicate: vi.fn(async () => detailOf(base)),
     listShares: vi.fn(async () => ({ visibility: 'private', shares: [] })),
-    putShares: vi.fn(async () => ({ visibility: 'private', shares: [] })),
     ...over,
   }) as unknown as WorkflowsApi;
 

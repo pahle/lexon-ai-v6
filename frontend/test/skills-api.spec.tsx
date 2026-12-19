@@ -143,7 +143,20 @@ describe('skills API client', () => {
   });
 
   it('reads, writes, and deletes shares', async () => {
-    const bodies = [{ shares: [{ userId, role: 'viewer' }] }, detail, detail];
+    const bodies = [
+      {
+        shares: [
+          {
+            userId,
+            email: 'viewer@example.test',
+            displayName: 'Viewer',
+            role: 'viewer',
+          },
+        ],
+      },
+      detail,
+      detail,
+    ];
     const fetchMock = vi.fn<
       (url: unknown, init?: RequestInit) => Promise<Response>
     >(() =>

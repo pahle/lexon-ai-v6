@@ -29,9 +29,11 @@ export interface WorkflowRecord {
 }
 
 export interface WorkflowShareRecord {
-  workflowId: string;
   userId: string;
+  email: string;
+  displayName: string | null;
   role: WorkflowRole;
+  createdAt: string;
 }
 
 export type WorkflowAccess = 'owner' | 'editor' | 'viewer' | 'none';
@@ -281,44 +283,59 @@ export class WorkflowsRepository {
     return (result.rows[0] as { n: number }).n;
   }
 
-  async replaceShares(
+  async upsertShare(
     tx: TenantSession,
     workflowId: string,
-    shares: Array<{ userId: string; role: WorkflowRole }>,
+    userId: string,
+    role: Exclude<WorkflowRole, 'owner'>,
   ): Promise<void> {
     const { client, ctx } = requireSession(tx);
-    await client.query('DELETE FROM app.workflow_shares WHERE workflow_id=$1', [
-      workflowId,
-    ]);
-    for (const share of shares) {
-      await client.query(
-        `INSERT INTO app.workflow_shares (org_id,workflow_id,user_id,role)
-         VALUES ($1,$2,$3,$4)
-         ON CONFLICT (org_id,workflow_id,user_id) DO UPDATE SET role=$4,updated_at=clock_timestamp()`,
-        [ctx.orgId, workflowId, share.userId, share.role],
-      );
-    }
+    await client.query(
+      `INSERT INTO app.workflow_shares (org_id,workflow_id,user_id,role)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (org_id,workflow_id,user_id)
+       DO UPDATE SET role=$4,updated_at=clock_timestamp()`,
+      [ctx.orgId, workflowId, userId, role],
+    );
+  }
+
+  async deleteShare(
+    tx: TenantSession,
+    workflowId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { client } = requireSession(tx);
+    const result = await client.query(
+      'DELETE FROM app.workflow_shares WHERE workflow_id=$1 AND user_id=$2',
+      [workflowId, userId],
+    );
+    return result.rowCount !== 0;
   }
 
   async shares(
     tx: TenantSession,
     workflowId: string,
   ): Promise<WorkflowShareRecord[]> {
-    const { client } = requireSession(tx);
+    const { client, ctx } = requireSession(tx);
     const result = await client.query(
-      `SELECT workflow_id,user_id,role FROM app.workflow_shares WHERE workflow_id=$1 ORDER BY user_id`,
-      [workflowId],
+      `SELECT user_id,email,display_name,role,created_at
+       FROM ops.lexon_workflow_share_summaries($1,$2,$3)`,
+      [ctx.orgId, workflowId, ctx.userId],
     );
     return (
       result.rows as Array<{
-        workflow_id: string;
         user_id: string;
+        email: string;
+        display_name: string | null;
         role: WorkflowRole;
+        created_at: Date | string;
       }>
     ).map((row) => ({
-      workflowId: row.workflow_id,
       userId: row.user_id,
+      email: row.email,
+      displayName: row.display_name,
       role: row.role,
+      createdAt: stamp(row.created_at),
     }));
   }
 
