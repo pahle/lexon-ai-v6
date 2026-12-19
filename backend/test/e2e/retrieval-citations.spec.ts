@@ -606,7 +606,9 @@ test('composer uploads answer in a matter and land in personal Library root for 
     ),
   );
   await page.goto(`${stack().frontendUrl}/matters/${matterId}`);
-  const matterComposer = page.getByRole('textbox').last();
+  const matterComposer = page.getByRole('textbox', {
+    name: 'Start a chat in this matter',
+  });
   await expect(matterComposer).toBeVisible({ timeout: 30_000 });
   await page.locator('input[type="file"]').last().setInputFiles(matterPath);
   const matterChip = page.locator('[data-composer-upload]', {
