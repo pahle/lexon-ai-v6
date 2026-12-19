@@ -24,6 +24,9 @@ const matterNumber = boundedText(64);
 const practiceArea = boundedText(120);
 
 export const ProjectCreateInputSchema = z.strictObject({
+  // Client-generated project id. Repeating the same create submission is
+  // idempotent on this key; callers generate one per dialog/form instance.
+  id: uuid.optional(),
   name: projectName,
   matterNumber: matterNumber.optional(),
   practiceArea: practiceArea.optional(),

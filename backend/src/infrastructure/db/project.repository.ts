@@ -171,6 +171,38 @@ export class ProjectRepository {
     return { ...mapView(result.rows[0]!), access };
   }
 
+  /** Insert a client-keyed project, returning null when the id already exists. */
+  async insertIfAbsent(
+    tx: TenantSession,
+    input: {
+      id: string;
+      name: string;
+      matterNumber?: string | undefined;
+      practiceArea?: string | undefined;
+    },
+  ): Promise<ProjectView | null> {
+    if (!uuid.safeParse(input.id).success) throw new Error('Invalid project');
+    const { client, ctx } = requireSession(tx);
+    if (!ctx.userId) throw new Error('Invalid project owner');
+    const result = await client.query<ProjectViewRow>(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (id) DO NOTHING
+       RETURNING *,NULL::text AS access,NULL::text AS instructions`,
+      [
+        input.id,
+        ctx.orgId,
+        ctx.userId,
+        input.name,
+        input.matterNumber ?? null,
+        input.practiceArea ?? null,
+      ],
+    );
+    if (!result.rows[0]) return null;
+    const access = await this.access(tx, input.id);
+    return { ...mapView(result.rows[0]), access };
+  }
+
   /**
    * The caller's standing on the project — 'none' for non-members, denied
    * members, nonexistent projects and the org-admin metadata arm, which the

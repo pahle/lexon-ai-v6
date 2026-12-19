@@ -172,6 +172,50 @@ it('Matters: empty state names the New matter action and opens the create dialog
   await view.unmount();
 });
 
+it('Matters: create uses one stable client-generated id across a retry', async () => {
+  const create = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('network lost'))
+    .mockResolvedValueOnce(owned);
+  const view = await render(
+    tree(<MattersPage client={api({ create })} scope={scope} />),
+  );
+  try {
+    await settle();
+    await act(async () => button(view.container, 'New matter')!.click());
+    await settle();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const name = dialog.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(name, 'Acme v. Globex');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const submitCreate = async () => {
+      await act(async () => {
+        (
+          [...dialog.querySelectorAll('button')].find(
+            (candidate) => candidate.textContent?.includes('Create matter'),
+          ) as HTMLButtonElement
+        ).click();
+      });
+      await settle();
+    };
+    await submitCreate();
+    expect(dialog.textContent).toContain('The matter could not be created');
+    await submitCreate();
+    expect(create).toHaveBeenCalledTimes(2);
+    const first = create.mock.calls[0]![0] as Record<string, unknown>;
+    const second = create.mock.calls[1]![0] as Record<string, unknown>;
+    expect(first.id).toEqual(expect.any(String));
+    expect(second.id).toBe(first.id);
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('Matter page: owner sees the composer and editor controls; instructions render', async () => {
   const client = api({
     listChats: vi.fn(async () => [

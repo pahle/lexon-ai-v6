@@ -81,6 +81,7 @@ function NewMatterForm({
   const [matterNumber, setMatterNumber] = useState('');
   const [practiceArea, setPracticeArea] = useState('');
   const [busy, setBusy] = useState(false);
+  const [createId] = useState(() => globalThis.crypto.randomUUID());
   const [failed, setFailed] = useState(false);
   const [empty, setEmpty] = useState(false);
   const queryClient = useQueryClient();
@@ -112,6 +113,7 @@ function NewMatterForm({
     setFailed(false);
     try {
       await client.create({
+        id: createId,
         name: trimmed,
         ...(matterNumber.trim() ? { matterNumber: matterNumber.trim() } : {}),
         ...(practiceArea.trim() ? { practiceArea: practiceArea.trim() } : {}),

@@ -432,3 +432,61 @@ test('a chat created with projectId binds to the project; a viewer cannot bind',
     await app.close();
   }
 });
+
+test('project create is idempotent on the client-generated project id', async ({
+  services,
+}) => {
+  const { app, origin, env } = await boot(services);
+  const proof = await createAuthFixture(services, {
+    secret: env.AUTH_SECRET,
+  });
+  const organizations = createOrganizationInspector(services);
+  try {
+    const owner = await proof.signIn({
+      body: {
+        name: 'Owner',
+        email: `${randomUUID()}@example.test`,
+        password,
+      },
+    });
+    const team = await organizations.seedTeam([owner.userId]);
+    await activate(proof, owner, team.id);
+    const projectId = randomUUID();
+    const input = {
+      id: projectId,
+      name: 'Acme v. Globex',
+      matterNumber: 'M-2026-01',
+      practiceArea: 'litigation',
+    };
+    const create = () =>
+      fetch(`${origin}/api/projects`, {
+        method: 'POST',
+        headers: jsonHeaders(owner.cookieHeaders),
+        body: JSON.stringify(input),
+      });
+    const [first, second] = [await create(), await create()];
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    const firstBody = ProjectSummarySchema.parse(await first.json());
+    const secondBody = ProjectSummarySchema.parse(await second.json());
+    expect(secondBody).toEqual(firstBody);
+    expect(firstBody.id).toBe(projectId);
+
+    const list = await fetch(`${origin}/api/projects`, {
+      headers: owner.cookieHeaders,
+    });
+    const page = ProjectPageSchema.parse(await list.json());
+    expect(page.items.filter((item) => item.id === projectId)).toHaveLength(1);
+
+    const changed = await fetch(`${origin}/api/projects`, {
+      method: 'POST',
+      headers: jsonHeaders(owner.cookieHeaders),
+      body: JSON.stringify({ ...input, name: 'A different matter' }),
+    });
+    expect(changed.status).toBe(409);
+  } finally {
+    await proof.close();
+    await organizations.close();
+    await app.close();
+  }
+});
