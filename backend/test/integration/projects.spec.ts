@@ -441,16 +441,22 @@ test('project create is idempotent on the client-generated project id', async ({
     secret: env.AUTH_SECRET,
   });
   const organizations = createOrganizationInspector(services);
+  const pools = createPlatformPools(services);
   try {
-    const owner = await proof.signIn({
-      body: {
-        name: 'Owner',
-        email: `${randomUUID()}@example.test`,
-        password,
-      },
-    });
-    const team = await organizations.seedTeam([owner.userId]);
+    const signIn = (name: string) =>
+      proof.signIn({
+        body: { name, email: `${randomUUID()}@example.test`, password },
+      });
+    const [owner, teammate, otherOwner] = await Promise.all([
+      signIn('Owner'),
+      signIn('Teammate'),
+      signIn('Other owner'),
+    ]);
+    const team = await organizations.seedTeam([owner.userId, teammate.userId]);
+    const otherTeam = await organizations.seedTeam([otherOwner.userId]);
     await activate(proof, owner, team.id);
+    await activate(proof, teammate, team.id);
+    await activate(proof, otherOwner, otherTeam.id);
     const projectId = randomUUID();
     const input = {
       id: projectId,
@@ -464,13 +470,18 @@ test('project create is idempotent on the client-generated project id', async ({
         headers: jsonHeaders(owner.cookieHeaders),
         body: JSON.stringify(input),
       });
-    const [first, second] = [await create(), await create()];
+    const [first, second] = await Promise.all([create(), create()]);
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
     const firstBody = ProjectSummarySchema.parse(await first.json());
     const secondBody = ProjectSummarySchema.parse(await second.json());
     expect(secondBody).toEqual(firstBody);
     expect(firstBody.id).toBe(projectId);
+    const sequentialReplay = await create();
+    expect(sequentialReplay.status).toBe(201);
+    expect(ProjectSummarySchema.parse(await sequentialReplay.json())).toEqual(
+      firstBody,
+    );
 
     const list = await fetch(`${origin}/api/projects`, {
       headers: owner.cookieHeaders,
@@ -478,13 +489,37 @@ test('project create is idempotent on the client-generated project id', async ({
     const page = ProjectPageSchema.parse(await list.json());
     expect(page.items.filter((item) => item.id === projectId)).toHaveLength(1);
 
+    const stored = await pools.migrator.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM app.projects WHERE id=$1',
+      [projectId],
+    );
+    expect(stored.rows[0]?.count).toBe('1');
+    const audits = await pools.migrator.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM ops.audit_events
+       WHERE type='project.created.v1' AND metadata->>'projectId'=$1`,
+      [projectId],
+    );
+    expect(audits.rows[0]?.count).toBe('1');
+
     const changed = await fetch(`${origin}/api/projects`, {
       method: 'POST',
       headers: jsonHeaders(owner.cookieHeaders),
       body: JSON.stringify({ ...input, name: 'A different matter' }),
     });
     expect(changed.status).toBe(409);
+    for (const user of [teammate, otherOwner]) {
+      const crossPrincipal = await fetch(`${origin}/api/projects`, {
+        method: 'POST',
+        headers: jsonHeaders(user.cookieHeaders),
+        body: JSON.stringify(input),
+      });
+      expect(crossPrincipal.status).toBe(409);
+      const text = await crossPrincipal.text();
+      expect(text).not.toContain(projectId);
+      expect(text).not.toContain('Acme v. Globex');
+    }
   } finally {
+    await pools.close();
     await proof.close();
     await organizations.close();
     await app.close();
