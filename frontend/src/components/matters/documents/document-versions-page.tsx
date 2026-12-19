@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { ListFailure } from '@/components/states/list-failure';
 import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
@@ -142,7 +142,7 @@ export const DocumentVersionsPage: FC<{
       </div>
     );
   if (!document || !versions.data)
-    return <LoadingState message="Preparing the versions…" />;
+    return <LoadingState label="Preparing the versions…" />;
 
   // r19 docVersions: the versions card is the main content, centered at
   // 920px — not a panel under the viewer.

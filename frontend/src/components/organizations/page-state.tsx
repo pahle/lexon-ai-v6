@@ -9,7 +9,7 @@ import {
 } from '../../lib/identity-client';
 import { SessionBoundary } from '../auth/session-boundary';
 import { Button } from '../ui/button';
-import { ErrorState } from '../states/page-states';
+import { NoAccessState } from '../states';
 import { ListFailure } from '../states/list-failure';
 import { authLinkClass } from '../auth/auth-parts';
 export const identityApi = createIdentityClient({ baseUrl: '/api' });
@@ -39,7 +39,7 @@ export function QueryFailure({
   if (error instanceof IdentityClientError && error.status === 403)
     return (
       <>
-        <ErrorState message={identityMessage(error)} />
+        <NoAccessState layout="inline" text={identityMessage(error)} />
         <nav
           className="flex flex-wrap gap-2 px-6 pb-6"
           aria-label="Access options"

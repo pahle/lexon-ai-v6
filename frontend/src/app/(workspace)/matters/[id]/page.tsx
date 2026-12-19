@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useWorkspace } from '@/components/shell/workspace-provider';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { MatterPage } from '@/components/matters/matter-page';
 import { createMattersClient } from '@/lib/matters-api';
 import { createChatClient } from '@/lib/chat-client';
@@ -20,7 +20,7 @@ export default function MatterRoute() {
     () => createSkillsClient({ baseUrl: '/api' }),
     [],
   );
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   const scope = { orgId: identity.organization.id, userId: identity.user.id };
   return (
     <MatterPage

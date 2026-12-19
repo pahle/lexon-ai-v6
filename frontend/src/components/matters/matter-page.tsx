@@ -38,7 +38,7 @@ import {
   type RowMenuItem,
 } from '../data-views';
 import { ListFailure } from '../states/list-failure';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { WorkspaceNotFound } from '../states/workspace-not-found';
 import { ChatClientError } from '@/lib/chat-errors';
 import { Button } from '../ui/button';
@@ -196,7 +196,7 @@ export function MatterPage({
     },
   });
 
-  if (project.isPending) return <LoadingState message="Loading this matter" />;
+  if (project.isPending) return <LoadingState label="Loading this matter" />;
   // A 404 (denied, removed, or absent matter) is the same not-found state as a
   // missing route — a retry can never succeed. Other failures can.
   if (project.isError)

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { LibraryKind, LibraryScope } from '@lexon/contracts';
 import { LibraryPage } from '@/components/library/library-page';
 import { useWorkspace } from '@/components/shell/workspace-provider';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { createDocumentsClient } from '@/lib/documents-api';
 import { createLibraryClient } from '@/lib/library-api';
 import { createMattersClient } from '@/lib/matters-api';
@@ -26,7 +26,7 @@ export function LibraryCollectionClient({
     () => createDocumentsClient({ baseUrl: '/api' }),
     [],
   );
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   return (
     <LibraryPage
       client={client}

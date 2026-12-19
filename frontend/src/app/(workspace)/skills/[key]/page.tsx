@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useWorkspace } from '@/components/shell/workspace-provider';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { SkillDetailPage } from '@/components/skills/skill-detail-page';
 import { createSkillsClient } from '@/lib/skills-api';
 import { createMattersClient } from '@/lib/matters-api';
@@ -16,7 +16,7 @@ export default function SkillDetailRoute() {
     () => createMattersClient({ baseUrl: '/api' }),
     [],
   );
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   return (
     <SkillDetailPage
       client={client}

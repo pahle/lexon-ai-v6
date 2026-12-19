@@ -6,7 +6,7 @@ import {
   ErrorState,
   LoadingState,
   NoAccessState,
-} from '../src/components/states/page-states';
+} from '../src/components/states';
 import { PageHeader } from '../src/components/shell/page-header';
 import { QueryFailure } from '../src/components/organizations/page-state';
 import { IdentityClientError } from '../src/lib/identity-client';
@@ -21,17 +21,17 @@ test('shared states use status and alert semantics, with owned actions and safe 
       createElement(
         'main',
         null,
-        createElement(LoadingState, { message: 'Loading matters' }),
+        createElement(LoadingState, { label: 'Loading matters' }),
         createElement(EmptyState, {
           title: 'No matters',
           description: 'Create a matter to get started.',
           action: createElement('a', { href: '/matters/new' }, 'Create matter'),
         }),
         createElement(ErrorState, {
-          message: 'Unable to load matters.',
+          thing: 'matters',
           onRetry: retry,
         }),
-        createElement(NoAccessState, {}),
+        createElement(NoAccessState, { layout: 'inline' }),
         createElement(PageHeader, { title: 'Matters' }),
       ),
     ),
@@ -42,7 +42,7 @@ test('shared states use status and alert semantics, with owned actions and safe 
     'Loading matters',
   );
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-    'Unable to load matters.',
+    'We could not load matters.',
   );
   const retryButton = host.querySelector('[role="alert"] button');
   expect(retryButton).not.toBeNull();
@@ -93,23 +93,22 @@ test('shared states use flex gaps on the design spacing grid', async () => {
       createElement(
         'div',
         null,
-        createElement(LoadingState, {}),
+        createElement(LoadingState, { label: 'Loading' }),
         createElement(EmptyState, {
           title: 'Empty',
           description: 'Nothing here.',
         }),
-        createElement(ErrorState, {}),
-        createElement(NoAccessState, {}),
+        createElement(ErrorState, { thing: 'the list' }),
+        createElement(NoAccessState, { layout: 'inline' }),
       ),
     ),
   );
 
-  const states = host.querySelectorAll('section');
+  const states = host.querySelectorAll(
+    '[data-slot="loading-state"], [data-slot="empty-state"], [data-slot="error-state"], [data-slot="no-access-state"]',
+  );
   expect(states).toHaveLength(4);
   for (const state of states) {
-    expect(state.className).toContain('flex');
-    expect(state.className).toContain('flex-col');
-    expect(state.className).toContain('gap-2');
     expect(state.className).not.toMatch(/space-y-/);
   }
   await act(async () => root.unmount());

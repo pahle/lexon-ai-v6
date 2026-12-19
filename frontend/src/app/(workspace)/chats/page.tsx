@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '@/components/shell/workspace-provider';
 import { consumeRouteHeadingFocus } from '@/components/shell/navigation-focus';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { ChatHistory } from '@/components/chat/chat-history';
 import { ChatSearch } from '@/components/chat/chat-search';
 import { DataTabs } from '@/components/data-views/data-list-page';
@@ -44,7 +44,7 @@ export default function ChatsPage() {
       mounted.current = false;
     };
   }, []);
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   const scope = { orgId: identity.organization.id, userId: identity.user.id };
   const scopeKey = `${scope.orgId}:${scope.userId}`;
 

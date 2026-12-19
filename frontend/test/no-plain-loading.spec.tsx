@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { expect, test } from 'vitest';
 import { render } from './render';
-import { LoadingState } from '../src/components/states/page-states';
+import { LoadingState } from '../src/components/states';
 
 // Guard (LEX-DS-001 §5.1): loading is shown with skeleton rows, or a spinner
 // inside the busy control. No page or section renders loading copy such as
@@ -49,7 +49,7 @@ test('no source renders visible loading copy', () => {
 });
 
 test('the shared LoadingState default shows no visible text', async () => {
-  const view = await render(createElement(LoadingState, {}));
+  const view = await render(createElement(LoadingState, { label: 'Loading' }));
   const status = view.container.querySelector('[role="status"]');
   const visible = [...(status?.childNodes ?? [])].filter(
     (node) =>
@@ -62,7 +62,7 @@ test('the shared LoadingState default shows no visible text', async () => {
 
 test('loading shows skeleton rows with an sr-only accessible name, no visible text', async () => {
   const view = await render(
-    createElement(LoadingState, { message: 'Loading profile' }),
+    createElement(LoadingState, { label: 'Loading profile' }),
   );
   const status = view.container.querySelector('[role="status"]');
   expect(

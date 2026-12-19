@@ -6,7 +6,7 @@ import { lifecycleApi } from '@/lib/lifecycle-api';
 import { SettingsHeading } from './settings-section';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null) return 'unknown size';
@@ -36,7 +36,7 @@ export function PersonalExportSettings() {
       });
     },
   });
-  if (jobs.isPending) return <LoadingState message="Loading personal export" />;
+  if (jobs.isPending) return <LoadingState label="Loading personal export" />;
   if (jobs.error)
     return (
       <section aria-labelledby="personal-export-heading">

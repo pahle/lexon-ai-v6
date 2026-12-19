@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { ListFailure } from '@/components/states/list-failure';
 import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
@@ -238,7 +238,7 @@ export const DocumentPage: FC<{
       </div>
     );
   }
-  if (!document) return <LoadingState message="Preparing the document…" />;
+  if (!document) return <LoadingState label="Preparing the document…" />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -556,7 +556,7 @@ const PdfViewerLoader: FC<{
         </Button>
       </div>
     );
-  if (!handle) return <LoadingState message="Preparing the preview…" />;
+  if (!handle) return <LoadingState label="Preparing the preview…" />;
   return (
     <PdfViewer
       document={handle}

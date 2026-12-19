@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkspace } from '@/components/shell/workspace-provider';
-import { LoadingState } from '@/components/states/page-states';
+import { LoadingState } from '@/components/states';
 import { ListFailure } from '@/components/states/list-failure';
 import { DocumentPage } from '@/components/matters/documents/document-page';
 import { createDocumentsClient } from '@/lib/documents-api';
@@ -63,13 +63,13 @@ export default function DocumentRoute() {
     queryFn: () => matters.detail(id),
     retry: false,
   });
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   // Matter metadata decides both the shell chrome and the caller's mutation
   // role. Never degrade either silently to viewer while that query is still
   // unresolved, and never render the document as if a metadata failure were
   // absence of access.
   if (matter.isPending)
-    return <LoadingState message="Preparing the matter…" />;
+    return <LoadingState label="Preparing the matter…" />;
   if (matter.isError)
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-16">

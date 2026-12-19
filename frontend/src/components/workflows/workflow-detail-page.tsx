@@ -19,7 +19,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { ConfirmDialog } from '../data-views';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { ListFailure } from '../states/list-failure';
 import { WorkflowScopeBadge } from './workflow-scope-badge';
 import { WorkflowShareDialog } from './workflow-share-dialog';
@@ -44,7 +44,7 @@ export function WorkflowDetailPage({
     retry: false,
   });
 
-  if (detail.isPending) return <LoadingState />;
+  if (detail.isPending) return <LoadingState label="Loading workflow" />;
   if (detail.isError || !detail.data)
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">

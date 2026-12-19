@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWorkspace } from '../shell/workspace-provider';
 import { PageHeader } from '../shell/page-header';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { ChatView } from '../chat/chat-view';
 import { createChatClient } from '@/lib/chat-client';
 import { readSettingsSection } from '../settings/settings-url';
@@ -24,9 +24,9 @@ export function Workspace() {
     )
       router.replace('/onboarding');
   }, [identity, router, settingsSection]);
-  if (!identity) return <LoadingState message="Verifying your workspace…" />;
+  if (!identity) return <LoadingState label="Verifying your workspace…" />;
   if (!identity.user.onboardingCompleted)
-    return <LoadingState message="Opening onboarding…" />;
+    return <LoadingState label="Opening onboarding…" />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader title="New chat" visuallyHidden />

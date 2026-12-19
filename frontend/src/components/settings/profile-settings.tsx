@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -53,7 +53,7 @@ export function ProfileSettings(): React.ReactElement {
     },
   });
 
-  if (!identity) return <LoadingState message="Loading profile" />;
+  if (!identity) return <LoadingState label="Loading profile" />;
 
   return (
     <section aria-labelledby="profile-heading" className="flex flex-col gap-3">

@@ -14,7 +14,7 @@ import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Badge } from '../ui/badge';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 
 const categories = [
   [
@@ -115,7 +115,7 @@ export function RetentionSettings({
     },
   });
   if (policy.isPending)
-    return <LoadingState message="Loading retention settings" />;
+    return <LoadingState label="Loading retention settings" />;
   if (policy.error)
     return (
       <Alert role="alert" variant="destructive">
@@ -131,7 +131,7 @@ export function RetentionSettings({
         </AlertDescription>
       </Alert>
     );
-  if (!values) return <LoadingState message="Loading retention settings" />;
+  if (!values) return <LoadingState label="Loading retention settings" />;
   const unlimited =
     !values.conversationsRetentionDays &&
     !values.documentsRetentionDays &&

@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Skeleton } from '../ui/skeleton';
 import { ListFailure } from '../states/list-failure';
-import { EmptyState } from '../states/page-states';
+import { EmptyState } from '../states';
 import { PendingButton } from '../forms/pending-button';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Monitor, Smartphone, Tablet } from 'lucide-react';

@@ -23,7 +23,7 @@ import { SkillScopeBadge } from './skill-scope-badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
-import { LoadingState } from '../states/page-states';
+import { LoadingState } from '../states';
 import { ListFailure } from '../states/list-failure';
 import { ConfirmDialog } from '../data-views';
 import { SkillShareDialog } from './skill-share-dialog';
@@ -82,7 +82,7 @@ export function SkillDetailPage({
       );
     }
   }, [detail.data]);
-  if (detail.isPending) return <LoadingState />;
+  if (detail.isPending) return <LoadingState label="Loading skill" />;
   if (detail.isError || !detail.data)
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-4 pt-10">
