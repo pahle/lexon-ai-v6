@@ -281,3 +281,67 @@ describe('SafeErrorFilter http_request_failed record (B-18)', () => {
     expect(output).not.toMatch(/stack|SELECT/i);
   });
 });
+
+describe('SafeErrorFilter after a response has started (C1)', () => {
+  function startedResponse(input: { writableEnded: boolean }) {
+    const calls: string[] = [];
+    const response = {
+      headersSent: true,
+      writableEnded: input.writableEnded,
+      status: vi.fn(() => {
+        calls.push('status');
+        return response;
+      }),
+      json: vi.fn(() => {
+        calls.push('json');
+        return response;
+      }),
+      end: vi.fn(() => {
+        calls.push('end');
+        return response;
+      }),
+      destroy: vi.fn(() => {
+        calls.push('destroy');
+        return response;
+      }),
+      getHeader: () => 'req-started',
+    };
+    return { response, calls };
+  }
+
+  function catchWithStartedResponse(writableEnded: boolean) {
+    const warn = vi.fn();
+    const { response, calls } = startedResponse({ writableEnded });
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ id: 'req-started', originalUrl: '/api/chats/x' }),
+        getResponse: () => response,
+      }),
+    };
+    new SafeErrorFilter({ warn } as never).catch(
+      Object.assign(new Error('sensitive failure text'), { code: '57P01' }),
+      host as never,
+    );
+    return { warn, calls };
+  }
+
+  test('an already-ended response is logged once and never written again', () => {
+    const { warn, calls } = catchWithStartedResponse(true);
+    expect(calls).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const record = warn.mock.calls[0]![0] as Record<string, unknown>;
+    expect(record).toMatchObject({
+      event: 'http_request_failed',
+      code: 'SERVICE_UNAVAILABLE',
+      errorKind: 'Error:57P01',
+      requestId: 'req-started',
+    });
+    expect(JSON.stringify(record)).not.toContain('sensitive failure text');
+  });
+
+  test('a headers-sent open response is ended without a second JSON body', () => {
+    const { warn, calls } = catchWithStartedResponse(false);
+    expect(calls).toEqual(['end']);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

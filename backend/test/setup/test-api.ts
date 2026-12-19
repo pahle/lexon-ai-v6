@@ -9,9 +9,11 @@ const instances = new WeakMap<
 >();
 export async function createTestApi(
   config: ApiConfig,
+  testOnlyHttpMiddleware?: (instance: unknown) => void,
 ): Promise<INestApplication> {
   const mail: TransactionalEmail[] = [];
   const app = await createApi(config, {
+    ...(testOnlyHttpMiddleware ? { testOnlyHttpMiddleware } : {}),
     email: {
       send: async (message) => {
         mail.push(message);
