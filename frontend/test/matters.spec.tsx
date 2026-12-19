@@ -216,6 +216,63 @@ it('Matters: create uses one stable client-generated id across a retry', async (
   }
 });
 
+
+it('Matters: create refreshes the list on failure and uses a new id after edited input', async () => {
+  const list = vi.fn(async () => page([]));
+  const create = vi
+    .fn()
+    .mockRejectedValueOnce(new ChatClientError('AI_INTERNAL', 409))
+    .mockResolvedValueOnce(owned);
+  const view = await render(
+    tree(<MattersPage client={api({ list, create })} scope={scope} />),
+  );
+  try {
+    await settle();
+    expect(list).toHaveBeenCalledTimes(1);
+    await act(async () => button(view.container, 'New matter')!.click());
+    await settle();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const setInput = async (input: HTMLInputElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    const name = dialog.querySelector('input') as HTMLInputElement;
+    await setInput(name, 'Acme v. Globex');
+    const submitCreate = async () => {
+      await act(async () => {
+        (
+          [...dialog.querySelectorAll('button')].find(
+            (candidate) => candidate.textContent?.includes('Create matter'),
+          ) as HTMLButtonElement
+        ).click();
+      });
+      await settle();
+    };
+    await submitCreate();
+    expect(dialog.textContent).toContain(
+      'This matter may already have been created. Check your matters list before trying again.',
+    );
+    expect(dialog.textContent).not.toContain('Try again.');
+    await settleUntil(() => list.mock.calls.length >= 2);
+
+    await setInput(name, 'Acme v. Globex amended');
+    await submitCreate();
+    expect(create).toHaveBeenCalledTimes(2);
+    const first = create.mock.calls[0]![0] as Record<string, unknown>;
+    const second = create.mock.calls[1]![0] as Record<string, unknown>;
+    expect(second.name).toBe('Acme v. Globex amended');
+    expect(second.id).toEqual(expect.any(String));
+    expect(second.id).not.toBe(first.id);
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('Matter page: owner sees the composer and editor controls; instructions render', async () => {
   const client = api({
     listChats: vi.fn(async () => [
