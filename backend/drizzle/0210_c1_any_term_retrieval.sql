@@ -8,10 +8,20 @@ CREATE OR REPLACE FUNCTION ops.document_retrieval_search(
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,app,ops,pg_temp AS $$
 WITH x AS (
-WITH scope_versions AS MATERIALIZED (
-  SELECT v.org_id, v.id AS version_id, v.document_id, v.status, v.ocr_state
-  FROM app.document_versions v
-  JOIN app.documents d ON d.org_id = v.org_id AND d.id = v.document_id AND v.id=d.current_version_id
+WITH scope_documents AS MATERIALIZED (
+  SELECT d.org_id,d.id AS document_id,d.display_name,d.current_version_id,
+    current_v.status AS current_status,current_v.ocr_state AS current_ocr_state,
+    latest.status AS latest_status
+  FROM app.documents d
+  LEFT JOIN app.document_versions current_v
+    ON current_v.org_id=d.org_id AND current_v.id=d.current_version_id
+  LEFT JOIN LATERAL (
+    SELECT v.status,v.ocr_state
+    FROM app.document_versions v
+    WHERE v.org_id=d.org_id AND v.document_id=d.id
+    ORDER BY v.version_number DESC
+    LIMIT 1
+  ) latest ON true
   WHERE d.org_id=NULLIF(current_setting('app.org_id',true),'')::uuid AND d.deleted_at IS NULL
     AND (p_document_ids IS NULL OR d.id=ANY(p_document_ids))
     AND ((d.project_id IS NOT NULL AND ops.lexon_project_access(d.org_id,d.project_id,NULLIF(current_setting('app.user_id',true),'')::uuid)<>'none') OR (d.library_kind IN ('files','templates') AND ops.lexon_org_member(d.org_id,NULLIF(current_setting('app.user_id',true),'')::uuid) AND ((d.library_scope='personal' AND d.library_owner_user_id=NULLIF(current_setting('app.user_id',true),'')::uuid) OR (d.library_scope='firm' AND d.library_owner_user_id IS NULL))))
@@ -22,22 +32,22 @@ WITH scope_versions AS MATERIALIZED (
     (p_scope='document' AND d.id=p_document_id))
 ), coverage AS (
   SELECT jsonb_build_object(
-    'total', count(*)::integer,
-    'indexed', (count(*) FILTER (WHERE status='ready'))::integer,
-    'pending', (count(*) FILTER (WHERE status IN ('uploaded','scanning','validating','converting','extracting','chunking')))::integer,
-    'failed', (count(*) FILTER (WHERE status IN ('failed','blocked')))::integer,
-    'ocr_incomplete', (count(*) FILTER (WHERE status='ready' AND ocr_state IN ('queued','waiting_capacity','running','done_partial','failed')))::integer
+    'totalDocuments', count(*)::integer,
+    'searchedDocuments', (count(*) FILTER (WHERE current_status='ready'))::integer,
+    'processing', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE latest_status IN ('uploaded','scanning','validating','converting','extracting','chunking')),'[]'::jsonb),
+    'failed', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE latest_status IN ('failed','blocked')),'[]'::jsonb),
+    'ocrIncomplete', COALESCE(jsonb_agg(jsonb_build_object('documentId',document_id,'displayName',display_name) ORDER BY lower(display_name),document_id) FILTER (WHERE current_status='ready' AND current_ocr_state IN ('queued','waiting_capacity','running','done_partial','failed')),'[]'::jsonb)
   ) AS coverage
-  FROM scope_versions
+  FROM scope_documents
 ), query_input AS MATERIALIZED (
   SELECT p_english_query AS english_query,
          p_indonesian_query AS indonesian_query,
          p_matter_id::uuid AS matter_id,
          p_document_id::uuid AS document_id
 ), ready_scope AS (
-  SELECT org_id, version_id, document_id
-  FROM scope_versions
-  WHERE status='ready'
+  SELECT org_id, current_version_id AS version_id, document_id
+  FROM scope_documents
+  WHERE current_status='ready'
 ), fts_candidates AS (
   SELECT c.org_id, scope.document_id, c.document_version_id, c.chunk_index, c.text, c.anchor,
          c.page_no, c.ocr_low_confidence, c.search_config,
@@ -119,6 +129,7 @@ SELECT coverage.coverage,
        COALESCE((
          SELECT jsonb_agg(jsonb_build_object(
            'documentId', page.document_id,
+           'displayName', scope_documents.display_name,
            'documentVersionId', page.document_version_id,
            'chunkIndex', page.chunk_index,
            'text', page.text,
@@ -133,6 +144,9 @@ SELECT coverage.coverage,
            'trigramScore', page.trigram_score::text
          ) ORDER BY page.position)
          FROM page
+         JOIN scope_documents
+           ON scope_documents.org_id=page.org_id
+          AND scope_documents.document_id=page.document_id
        ), '[]'::jsonb) AS matches
 FROM coverage)
 SELECT jsonb_build_object('coverage',x.coverage,'matches',x.matches) FROM x

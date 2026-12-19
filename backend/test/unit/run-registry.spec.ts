@@ -303,7 +303,7 @@ describe('run registry', () => {
       'subagents.delegate',
     );
     expect(PRODUCTION_ENGINE_REGISTRATIONS.profiles).toHaveLength(6);
-    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(15);
+    expect(PRODUCTION_ENGINE_REGISTRATIONS.tools).toHaveLength(18);
   });
 });
 

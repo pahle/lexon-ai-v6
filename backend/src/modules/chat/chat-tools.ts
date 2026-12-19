@@ -31,7 +31,7 @@ import {
   decodeDocumentReadContinuation,
   encodeDocumentReadContinuation,
   utf8BytePrefix,
-} from '../documents/document-read-tools.js';
+} from '../documents/index.js';
 import type {
   PauseToolDefinition,
   ReadToolDefinition,
@@ -94,16 +94,22 @@ function snippet(text: string): string {
 
 function retrievalMatchResult(match: DocumentRetrievalMatch) {
   const anchor = anchorAttributes(match.anchor);
+  const pageStart = positiveInteger(anchor.pageStart) ?? positiveInteger(match.pageNo);
+  const pageEnd = positiveInteger(anchor.pageEnd) ?? pageStart;
+  const score = Number(match.rrfScore);
   return {
-    chunkRef: {
+    citation: {
+      documentId: match.documentId,
       documentVersionId: match.documentVersionId,
       chunkIndex: match.chunkIndex,
+      displayName: match.displayName,
+      pageStart,
+      pageEnd,
+      paragraphStart: anchor.paragraphStart,
+      paragraphEnd: anchor.paragraphEnd,
     },
-    documentId: match.documentId,
-    snippet: snippet(match.text),
-    pageNo: match.pageNo,
-    ...anchor,
-    ocrLowConfidence: match.ocrLowConfidence,
+    excerpt: snippet(match.text),
+    score: Number.isFinite(score) && score >= 0 ? score : 0,
   };
 }
 
@@ -369,7 +375,7 @@ const readDocumentsTool: ReadToolDefinition = {
   pauseKind: null,
   inputSchema: ReadDocumentsToolInputSchema,
   timeoutMs: 5_000,
-  maxResultBytes: 24_576,
+  maxResultBytes: 270_336,
   capabilities: ['documents.retrieve'],
   async execute(input, context) {
     try {

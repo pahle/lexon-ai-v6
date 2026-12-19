@@ -73,3 +73,8 @@ export {
   type DocumentRetrievalMatch,
 } from './retrieval/document-retrieval.service.js';
 export { validateDocx } from './pipeline/validate-stage.js';
+export {
+  decodeDocumentReadContinuation,
+  encodeDocumentReadContinuation,
+  utf8BytePrefix,
+} from './document-read-tools.js';

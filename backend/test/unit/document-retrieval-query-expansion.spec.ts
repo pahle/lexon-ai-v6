@@ -23,22 +23,25 @@ function group(abbreviation: string, expansion: string): LegalTsqueryNode {
 }
 
 describe('expandLegalRetrievalQuery', () => {
-  it('leaves queries without a recognized legal abbreviation as one websearch leaf', () => {
+  it('constructs unquoted multi-term queries as any-term Boolean trees', () => {
     const expanded = expandLegalRetrievalQuery(
       'termination OR "gross negligence" -fraud',
     );
     expect(expanded.expansionCount).toBe(0);
     expect(expanded.truncatedExpansions).toBe(0);
     expect(expanded.root).toEqual(
-      leaf('termination OR "gross negligence" -fraud'),
+      and(
+        or(leaf('termination'), leaf('"gross negligence"')),
+        not(leaf('fraud')),
+      ),
     );
   });
 
-  it('expands an abbreviation into a canonical bidirectional OR group inside the implicit AND sequence', () => {
+  it('expands an abbreviation into a canonical bidirectional OR group inside the deliberate any-term sequence', () => {
     const expanded = expandLegalRetrievalQuery('UU No. 13 Tahun 2003');
     expect(expanded.expansionCount).toBe(1);
     expect(expanded.root).toEqual(
-      and(
+      or(
         group('uu', 'undang-undang'),
         leaf('No.'),
         leaf('13'),
@@ -88,7 +91,7 @@ describe('expandLegalRetrievalQuery', () => {
     const expanded = expandLegalRetrievalQuery('peraturan pemerintah nomor 5');
     expect(expanded.expansionCount).toBe(1);
     expect(expanded.root).toEqual(
-      and(group('pp', 'peraturan pemerintah'), leaf('nomor'), leaf('5')),
+      or(group('pp', 'peraturan pemerintah'), leaf('nomor'), leaf('5')),
     );
   });
 
@@ -105,7 +108,7 @@ describe('expandLegalRetrievalQuery', () => {
   it('keeps user OR precedence outside the expansion group', () => {
     const expanded = expandLegalRetrievalQuery('alpha OR UU beta');
     expect(expanded.root).toEqual(
-      or(leaf('alpha'), and(group('uu', 'undang-undang'), leaf('beta'))),
+      or(leaf('alpha'), group('uu', 'undang-undang'), leaf('beta')),
     );
   });
 
@@ -135,7 +138,7 @@ describe('expandLegalRetrievalQuery', () => {
     expect(expanded.expansionCount).toBe(RETRIEVAL_EXPANSION_GROUP_LIMIT);
     expect(expanded.truncatedExpansions).toBe(1);
     expect(expanded.root).toEqual(
-      and(
+      or(
         group('uu', 'undang-undang'),
         group('pp', 'peraturan pemerintah'),
         group('perpres', 'peraturan presiden'),

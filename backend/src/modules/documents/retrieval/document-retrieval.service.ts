@@ -138,16 +138,21 @@ export function shouldActivateDocumentRetrievalTrigram(query: string): boolean {
   return citationWord.test(normalized) && /[0-9]/u.test(normalized);
 }
 
+export interface DocumentRetrievalCoverageDocument {
+  readonly documentId: string;
+  readonly displayName: string;
+}
 export interface DocumentRetrievalCoverage {
-  readonly total: number;
-  readonly indexed: number;
-  readonly pending: number;
-  readonly failed: number;
-  readonly ocrIncomplete: number;
+  readonly totalDocuments: number;
+  readonly searchedDocuments: number;
+  readonly processing: readonly DocumentRetrievalCoverageDocument[];
+  readonly failed: readonly DocumentRetrievalCoverageDocument[];
+  readonly ocrIncomplete: readonly DocumentRetrievalCoverageDocument[];
 }
 
 export interface DocumentRetrievalMatch {
   readonly documentId: string;
+  readonly displayName: string;
   readonly documentVersionId: string;
   readonly chunkIndex: number;
   readonly text: string;
@@ -302,7 +307,13 @@ function emptyPage(
 ): DocumentRetrievalPage {
   return {
     matches: [],
-    coverage: { total: 0, indexed: 0, pending: 0, failed: 0, ocrIncomplete: 0 },
+    coverage: {
+      totalDocuments: 0,
+      searchedDocuments: 0,
+      processing: [],
+      failed: [],
+      ocrIncomplete: [],
+    },
     nextCursor: null,
     expansionCount,
     truncatedExpansions,
@@ -396,19 +407,9 @@ export class DocumentRetrievalService {
       const hasLookahead = row.matches.length > input.limit;
       const matches = row.matches.slice(0, input.limit);
       const last = matches.at(-1);
-      const rawCoverage = row.coverage as DocumentRetrievalCoverage & {
-        ocr_incomplete?: number;
-      };
       return {
         matches,
-        coverage: {
-          total: rawCoverage.total,
-          indexed: rawCoverage.indexed,
-          pending: rawCoverage.pending,
-          failed: rawCoverage.failed,
-          ocrIncomplete:
-            rawCoverage.ocrIncomplete ?? rawCoverage.ocr_incomplete ?? 0,
-        },
+        coverage: row.coverage,
         nextCursor:
           hasLookahead && last
             ? encodeDocumentRetrievalCursor({

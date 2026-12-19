@@ -201,6 +201,9 @@ describe('production chat profiles', () => {
     expect(Object.keys(inactive)).toEqual([
       'ask_user',
       'deadline_calculator',
+      'list_documents',
+      'read_documents',
+      'find_in_document',
       'search_documents',
       'read_chunk',
       'rename_chat',

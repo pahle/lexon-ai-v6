@@ -70,6 +70,7 @@ const match = {
   documentId,
   documentVersionId: versionId,
   chunkIndex: 7,
+  displayName: 'contract.pdf',
   text: 'Potongan pasal 12 mengatur pembayaran termin.',
   anchor: {
     pageStart: 3,
@@ -152,7 +153,7 @@ describe('document retrieval tool contracts', () => {
       const tool = readTool(id);
       expect(tool.timeoutMs).toBe(5_000);
       expect(tool.maxResultBytes).toBe(
-        id === 'read_documents' ? 24_576 : 16_384,
+        id === 'read_documents' ? 270_336 : 16_384,
       );
       expect(tool.capabilities).toEqual(['documents.retrieve']);
       expect(tool.pauseKind).toBeNull();
@@ -223,11 +224,14 @@ describe('search_documents tool', () => {
 
   it('passes the coverage payload through verbatim and returns compact ranked chunk refs', async () => {
     const coverage = {
-      total: 9,
-      indexed: 7,
-      pending: 1,
-      failed: 1,
-      ocrIncomplete: 2,
+      totalDocuments: 9,
+      searchedDocuments: 7,
+      processing: [{ documentId, displayName: 'processing.pdf' }],
+      failed: [{ documentId: runId, displayName: 'failed.pdf' }],
+      ocrIncomplete: [
+        { documentId: versionId, displayName: 'ocr-one.pdf' },
+        { documentId: operationId, displayName: 'ocr-two.pdf' },
+      ],
     };
     const { tenant, queries } = searchTenant(coverage);
     const result = await readTool('search_documents').execute(
@@ -240,15 +244,18 @@ describe('search_documents tool', () => {
       coverage,
       matches: [
         {
-          chunkRef: { documentVersionId: versionId, chunkIndex: 7 },
-          documentId,
-          snippet: match.text,
-          pageNo: 3,
-          pageStart: 3,
-          pageEnd: 3,
-          paragraphStart: 8,
-          paragraphEnd: 8,
-          ocrLowConfidence: false,
+          citation: {
+            documentId,
+            documentVersionId: versionId,
+            chunkIndex: 7,
+            displayName: 'contract.pdf',
+            pageStart: 3,
+            pageEnd: 3,
+            paragraphStart: 8,
+            paragraphEnd: 8,
+          },
+          excerpt: match.text,
+          score: 0.031,
         },
       ],
       expansionCount: expect.any(Number),
@@ -268,6 +275,11 @@ describe('search_documents tool', () => {
         },
       },
     });
+    expect(
+      shared('DocumentSearchMatchSchema').safeParse(
+        (result as { matches: unknown[] }).matches[0],
+      ).success,
+    ).toBe(true);
     expect(result).not.toHaveProperty('matches.0.rrfScore');
     expect(result).not.toHaveProperty('matches.0.ftsScore');
     expect(queries.map(({ sql }) => sql).join('\n')).toContain(
@@ -280,11 +292,11 @@ describe('search_documents tool', () => {
 
   it('maps malformed pagination input to a categorized invalid_input result', async () => {
     const { tenant, queries } = searchTenant({
-      total: 0,
-      indexed: 0,
-      pending: 0,
-      failed: 0,
-      ocrIncomplete: 0,
+      totalDocuments: 0,
+      searchedDocuments: 0,
+      processing: [],
+      failed: [],
+      ocrIncomplete: [],
     });
     const result = await readTool('search_documents').execute(
       { query: 'pasal 12', page: 'not-valid-cursor' },

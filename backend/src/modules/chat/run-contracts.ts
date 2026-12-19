@@ -17,11 +17,11 @@ export const RUN_REGISTRATION_LIMITS = Object.freeze({
   // word_chat payload caps already enforce. The ceiling remains a
   // contract-mistake guard for every other tool.
   maxInputBytes: 65_536,
-  // F11 S4: the web research tools declare 15 s/20 s timeouts and 16/24 KiB
-  // result caps by spec (network-bound reads need more than the F5-era 5 s
-  // database-read envelope). The ceilings are contract-mistake guards, not
-  // per-tool policy — they rise to the widest sanctioned envelope.
-  maxResultBytes: 24_576,
+  // C1 read_documents is contractually allowed to return eight bounded
+  // 32 KiB document windows in one call; the ceiling includes compact
+  // metadata/activity overhead. This is the widest sanctioned envelope and
+  // remains a contract-mistake guard for every other tool.
+  maxResultBytes: 270_336,
   maxTimeoutMs: 20_000,
 });
 

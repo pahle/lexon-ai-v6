@@ -28,6 +28,7 @@ interface SeedDocumentInput {
   libraryScope?: 'personal' | 'firm' | null;
   libraryOwnerUserId?: string | null;
   status?: string;
+  displayName?: string;
   ocrState?: string;
   language?: string;
   chunks?: readonly SeedChunk[];
@@ -50,7 +51,7 @@ async function seedDocument(
     `INSERT INTO app.documents
        (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
         uploaded_by_user_id,display_name,version_count)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,'retrieval-spec.pdf',1)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,1)`,
     [
       input.orgId,
       documentId,
@@ -59,6 +60,7 @@ async function seedDocument(
       libraryKind,
       libraryOwnerUserId,
       input.uploaderUserId,
+      input.displayName ?? 'retrieval-spec.pdf',
     ],
   );
   await migrator.query(
@@ -228,7 +230,7 @@ test('trigram arm catches a citation typo while the floor excludes garbage queri
       ],
     });
     const typo = await search(pools, scenario, scenario.users.viewer, {
-      query: 'pasl 12',
+      query: 'pasl',
       scope: 'matter',
       matterId: scenario.projectId,
     });
@@ -259,18 +261,20 @@ test('coverage counts exact version states in explicit matter scope even when th
       uploaderUserId: scenario.users.owner,
       projectId: scenario.projectId,
     };
-    await seedDocument(pools.migrator, {
+    const indexed = await seedDocument(pools.migrator, {
       ...base,
+      displayName: 'indexed.pdf',
       chunks: [{ text: 'alpha' }],
     });
-    await seedDocument(pools.migrator, {
+    const ocr = await seedDocument(pools.migrator, {
       ...base,
+      displayName: 'ocr.pdf',
       ocrState: 'running',
       chunks: [{ text: 'beta' }],
     });
-    await seedDocument(pools.migrator, { ...base, status: 'scanning' });
-    await seedDocument(pools.migrator, { ...base, status: 'failed' });
-    await seedDocument(pools.migrator, { ...base, status: 'blocked' });
+    const processing = await seedDocument(pools.migrator, { ...base, displayName: 'processing.pdf', status: 'scanning' });
+    const failed = await seedDocument(pools.migrator, { ...base, displayName: 'failed.pdf', status: 'failed' });
+    const blocked = await seedDocument(pools.migrator, { ...base, displayName: 'blocked.pdf', status: 'blocked' });
     const page = await search(pools, scenario, scenario.users.viewer, {
       query: 'no-such-retrieval-term',
       scope: 'matter',
@@ -278,12 +282,16 @@ test('coverage counts exact version states in explicit matter scope even when th
     });
     expect(page.matches).toEqual([]);
     expect(page.coverage).toEqual({
-      total: 5,
-      indexed: 2,
-      pending: 1,
-      failed: 2,
-      ocrIncomplete: 1,
+      totalDocuments: 5,
+      searchedDocuments: 2,
+      processing: [{ documentId: processing.documentId, displayName: 'processing.pdf' }],
+      failed: [
+        { documentId: blocked.documentId, displayName: 'blocked.pdf' },
+        { documentId: failed.documentId, displayName: 'failed.pdf' },
+      ],
+      ocrIncomplete: [{ documentId: ocr.documentId, displayName: 'ocr.pdf' }],
     });
+    expect(indexed.documentId).toBeTruthy();
   } finally {
     await pools.close();
   }
@@ -571,6 +579,108 @@ test('C1 retrieval searches only current versions and treats tsquery metacharact
       });
       expect(injected.matches.every((match) => match.documentVersionId === currentVersion)).toBe(true);
     }
+  } finally {
+    await pools.close();
+  }
+});
+
+test('negative tenancy matrix hides cross-tenant, cross-matter, walled, and colleague-personal documents uniformly', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const otherTenant = await createProjectScenario(pools);
+    const text = 'negativematrix synthetic alpha';
+    const control = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      displayName: 'negative-control.pdf',
+      chunks: [{ text }],
+    });
+    await seedDocument(pools.migrator, {
+      orgId: otherTenant.orgId,
+      uploaderUserId: otherTenant.users.owner,
+      projectId: otherTenant.projectId,
+      displayName: 'cross-tenant-secret.pdf',
+      chunks: [{ text }],
+    });
+    const otherMatterId = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
+       VALUES ($1,$2,$3,'Other negative matter','NEG-002','litigation')`,
+      [otherMatterId, scenario.orgId, scenario.users.owner],
+    );
+    await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: otherMatterId,
+      displayName: 'cross-matter-secret.pdf',
+      chunks: [{ text }],
+    });
+    await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.editor,
+      libraryScope: 'personal',
+      libraryOwnerUserId: scenario.users.editor,
+      displayName: 'colleague-personal-secret.pdf',
+      chunks: [{ text }],
+    });
+
+    const runViewer = (input: Parameters<DocumentRetrievalService['search']>[1]) =>
+      search(pools, scenario, scenario.users.viewer, input);
+    const visible = await runViewer({
+      query: 'negativematrix alpha',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(visible.matches.map((match) => match.documentVersionId)).toEqual([
+      control.versionId,
+    ]);
+    const serialized = JSON.stringify(visible);
+    expect(serialized).not.toContain('cross-tenant-secret');
+    expect(serialized).not.toContain('cross-matter-secret');
+    expect(serialized).not.toContain('colleague-personal-secret');
+
+    const crossMatter = await runViewer({
+      query: 'negativematrix alpha',
+      scope: 'matter',
+      matterId: otherMatterId,
+    });
+    expect(crossMatter.matches).toEqual([]);
+    expect(crossMatter.coverage.searchedDocuments).toBe(0);
+    expect(JSON.stringify(crossMatter)).not.toContain('cross-matter-secret');
+
+    const personalLibrary = await runViewer({
+      query: 'negativematrix alpha',
+      scope: 'personal_library',
+    });
+    expect(personalLibrary.matches).toEqual([]);
+    expect(JSON.stringify(personalLibrary)).not.toContain('colleague-personal-secret');
+
+    await pools.migrator.query(
+      `INSERT INTO app.project_denies(org_id,project_id,user_id,set_by_user_id)
+       VALUES ($1,$2,$3,$4)`,
+      [scenario.orgId, scenario.projectId, scenario.users.viewer, scenario.users.owner],
+    );
+    const walled = await runViewer({
+      query: 'negativematrix alpha',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(walled.matches).toEqual([]);
+    expect(walled.coverage.searchedDocuments).toBe(0);
+    expect(JSON.stringify(walled)).not.toContain('negative-control');
+
+    const ownerAfterWall = await search(pools, scenario, scenario.users.owner, {
+      query: 'negativematrix alpha',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(ownerAfterWall.matches.map((match) => match.documentVersionId)).toEqual([
+      control.versionId,
+    ]);
   } finally {
     await pools.close();
   }

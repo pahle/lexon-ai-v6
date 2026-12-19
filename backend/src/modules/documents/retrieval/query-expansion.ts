@@ -256,11 +256,12 @@ function expansionGroup(item: {
     children: [leaf(item.abbreviationLower), leaf(`"${item.expansion}"`)],
   };
 }
-function negate(node: LegalTsqueryNode, count: number): LegalTsqueryNode {
-  let result = node;
-  for (let index = 0; index < count; index += 1)
-    result = { type: 'not', child: result };
-  return result;
+function combineAnd(
+  children: readonly LegalTsqueryNode[],
+): LegalTsqueryNode | null {
+  if (children.length === 0) return null;
+  if (children.length === 1) return children[0]!;
+  return { type: 'and', children };
 }
 function combineOr(
   children: readonly LegalTsqueryNode[],
@@ -271,27 +272,26 @@ function combineOr(
 }
 
 function parseStream(items: readonly StreamItem[]): LegalTsqueryNode | null {
-  const sequences: LegalTsqueryNode[] = [];
-  let current: LegalTsqueryNode[] = [];
-  const flush = () => {
-    const sequence = combineOr(current);
-    if (sequence) sequences.push(sequence);
-    current = [];
-  };
+  const positive: LegalTsqueryNode[] = [];
+  const negated: LegalTsqueryNode[] = [];
   for (const item of items) {
-    if (item.kind === 'or') {
-      flush();
-      continue;
-    }
-    if (item.kind === 'expansion') {
-      current.push(negate(expansionGroup(item), item.negations));
-      continue;
-    }
-    if (item.text.length > 0)
-      current.push(negate(leaf(item.text), item.negations));
+    if (item.kind === 'or') continue;
+    const node =
+      item.kind === 'expansion'
+        ? expansionGroup(item)
+        : item.text.length > 0
+          ? leaf(item.text)
+          : null;
+    if (!node) continue;
+    if (item.negations % 2 === 1) negated.push(node);
+    else positive.push(node);
   }
-  flush();
-  return combineOr(sequences);
+  const positiveNode = combineOr(positive);
+  const negativeNodes = negated.map((node) => ({ type: 'not', child: node }) as LegalTsqueryNode);
+  if (positiveNode && negativeNodes.length > 0)
+    return combineAnd([positiveNode, ...negativeNodes]);
+  if (positiveNode) return positiveNode;
+  return combineAnd(negativeNodes);
 }
 
 /** Rewrites legal abbreviations bidirectionally as data, not as a patched
@@ -385,7 +385,7 @@ export function expandLegalRetrievalQuery(
   if (expansionCount === 0)
     return {
       source: input,
-      root: parseStream(tokens) ?? leaf(input),
+      root: parseStream(items) ?? leaf(input),
       expansionCount,
       truncatedExpansions,
       interpretation,

@@ -4,6 +4,7 @@ import { DocumentToolListItemSchema } from '@lexon/contracts';
 import { test } from '../setup/file-services.js';
 import { createPlatformPools } from '../../src/infrastructure/db/testing/platform-console-fixture.js';
 import { CHAT_TOOLS } from '../../src/modules/chat/chat-tools.js';
+import type { ReadToolDefinition } from '../../src/modules/chat/run-contracts.js';
 import {
   createProjectScenario,
   withAppTenant,
@@ -243,7 +244,7 @@ test('list_documents executor derives matter scope from run context and returns 
       pools.app,
       { orgId: scenario.orgId, userId: scenario.users.owner },
       (tenant) =>
-        tool!.execute(
+        (tool as ReadToolDefinition).execute(
           {},
           {
             actor: { orgId: scenario.orgId, userId: scenario.users.owner },
@@ -268,6 +269,33 @@ test('list_documents executor derives matter scope from run context and returns 
   }
 });
 
+
+
+type DocumentToolPayload = {
+  status: string;
+  documents: Array<{
+    positionKind: string;
+    text: string;
+    rangeLabel: string;
+    continuation: {
+      token: string;
+      positionKind: string;
+      page: number | null;
+      chunkIndex: number | null;
+    } | null;
+    [key: string]: unknown;
+  }>;
+  unavailable: unknown[];
+  matches: Array<{
+    chunkIndex: number;
+    pageStart: number | null;
+    pageEnd: number | null;
+    excerpt: string;
+    [key: string]: unknown;
+  }>;
+  error?: { kind: string };
+  [key: string]: unknown;
+};
 
 async function updateRunConfig(
   pools: ReturnType<typeof createPlatformPools>,
@@ -302,7 +330,7 @@ async function executeTool(
   const tool = CHAT_TOOLS.find((candidate) => candidate.id === toolId);
   expect(tool, `${toolId} must be registered`).toBeDefined();
   return withAppTenantSession(pools.app, { orgId: scenario.orgId, userId }, (tenant) =>
-    tool!.execute(input, {
+    (tool as ReadToolDefinition).execute(input, {
       actor: { orgId: scenario.orgId, userId },
       runId: scenario.runId,
       operationId: randomUUID(),
@@ -327,11 +355,11 @@ test('read_documents bounds each version at 32 KiB and continues in order by pag
     await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] });
     const first = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId }],
-    })) as any;
+    })) as DocumentToolPayload;
     expect(first.status).toBe('ok');
     expect(first.unavailable).toEqual([]);
     expect(first.documents).toHaveLength(1);
-    const firstPage = first.documents[0];
+    const firstPage = first.documents[0]!;
     expect(firstPage.positionKind).toBe('page');
     expect(Buffer.byteLength(firstPage.text, 'utf8')).toBeLessThanOrEqual(32 * 1024);
     expect(firstPage.text).toContain('chunk-0-');
@@ -340,10 +368,10 @@ test('read_documents bounds each version at 32 KiB and continues in order by pag
     expect(firstPage.continuation).toMatchObject({ positionKind: 'page', page: expect.any(Number) });
 
     const second = (await executeTool(pools, scenario, 'read_documents', {
-      documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: firstPage.continuation.token }],
-    })) as any;
+      documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: firstPage.continuation!.token }],
+    })) as DocumentToolPayload;
     expect(second.status).toBe('ok');
-    const secondPage = second.documents[0];
+    const secondPage = second.documents[0]!;
     expect(secondPage.text).not.toContain('chunk-0-');
     expect(secondPage.text).toContain('chunk-');
     expect(secondPage.text.indexOf('chunk-3-')).toBeLessThan(secondPage.text.indexOf('chunk-4-'));
@@ -369,14 +397,14 @@ test('read_documents uses chunk continuation for DOCX and rejects malformed toke
     await updateRunConfig(pools, scenario, { resourceIds: [scenario.projectChatId], documentVersionIds: [seeded.currentVersionId] });
     const result = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId }],
-    })) as any;
+    })) as DocumentToolPayload;
     expect(result.status).toBe('ok');
-    expect(result.documents[0].positionKind).toBe('chunk');
-    expect(result.documents[0].continuation).toMatchObject({ positionKind: 'chunk', chunkIndex: expect.any(Number) });
+    expect(result.documents[0]!.positionKind).toBe('chunk');
+    expect(result.documents[0]!.continuation).toMatchObject({ positionKind: 'chunk', chunkIndex: expect.any(Number) });
 
     const malformed = (await executeTool(pools, scenario, 'read_documents', {
       documents: [{ documentVersionId: seeded.currentVersionId, continuationToken: 'not-a-token' }],
-    })) as any;
+    })) as DocumentToolPayload;
     expect(malformed).toMatchObject({ status: 'error', documents: [], error: { kind: 'invalid_continuation' } });
   } finally {
     await pools.close();
@@ -408,7 +436,7 @@ test('read_documents refuses superseded versions distinctly and hides invisible 
         { documentVersionId: superseded.versionIds[0]! },
         { documentVersionId: personal.currentVersionId! },
       ],
-    })) as any;
+    })) as DocumentToolPayload;
     expect(result.status).toBe('error');
     expect(result.unavailable).toEqual([
       { documentVersionId: superseded.versionIds[0], reason: 'not_current_version' },
@@ -443,7 +471,7 @@ test('find_in_document matches normalized phrases with stable anchors and bounde
       documentVersionId: seeded.currentVersionId,
       phrase: 'pasal 12 ayat 1',
       maxMatches: 2,
-    })) as any;
+    })) as DocumentToolPayload;
     expect(result).toMatchObject({
       status: 'ok',
       documentId: seeded.documentId,
@@ -453,8 +481,8 @@ test('find_in_document matches normalized phrases with stable anchors and bounde
     });
     expect(result.matches).toHaveLength(2);
     expect(result.matches[0]).toMatchObject({ chunkIndex: 0, pageStart: 1, pageEnd: 1 });
-    expect(result.matches[0].excerpt.toLowerCase()).toContain('pasal 12 ayat 1');
-    expect(result.matches[1].chunkIndex).toBe(1);
+    expect(result.matches[0]!.excerpt.toLowerCase()).toContain('pasal 12 ayat 1');
+    expect(result.matches[1]!.chunkIndex).toBe(1);
   } finally {
     await pools.close();
   }
@@ -493,13 +521,13 @@ test('find_in_document never leaks matches from superseded or invisible versions
     const current = (await executeTool(pools, scenario, 'find_in_document', {
       documentVersionId: versions.currentVersionId,
       phrase: 'secret phrase',
-    })) as any;
+    })) as DocumentToolPayload;
     expect(current.status).toBe('ok');
     expect(current.matches).toEqual([]);
     const invisible = (await executeTool(pools, scenario, 'find_in_document', {
       documentVersionId: personal.currentVersionId,
       phrase: 'secret phrase',
-    })) as any;
+    })) as DocumentToolPayload;
     expect(invisible).toMatchObject({ status: 'error', error: { kind: 'not_found' }, matches: [] });
     expect(JSON.stringify(invisible)).not.toContain('private document');
   } finally {
