@@ -32,6 +32,7 @@ export const SafeErrorMessages = {
     'The AI could not complete this request. Please try again.',
   AI_CAPACITY_EXCEEDED: 'The AI service is busy. Please try again shortly.',
   AI_OUTPUT_LIMIT: 'The response reached its length limit. Please try again.',
+  AI_MODEL_TIMEOUT: 'The response took too long. Try again.',
   AI_INTERNAL: 'The AI could not complete this request. Please try again.',
   CHAT_CONFLICT:
     'This chat is busy. Try again when the current answer finishes.',

@@ -4,10 +4,10 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-TS-001 |
-| **Version** | 1.17 |
+| **Version** | 1.20 |
 | **Status** | **LOCKED** — subject to validation prerequisites (§9) |
-| **Date** | 12 December 2026 |
-| **Supersedes** | v1.16 (6 December 2026) |
+| **Date** | 19 December 2026 |
+| **Supersedes** | v1.19 (16 December 2026) |
 | **Product** | Lexon — Indonesian Legal AI Workspace |
 | **Classification** | Internal · Product & Engineering |
 
@@ -74,7 +74,7 @@ The full list is in §11. Business and legal decisions remain open and are recor
 | Tabular review interface | TanStack Table + TanStack Virtual (shadcn/ui data table pattern) | Document × column grid with virtualization, cell states, and per-cell citations |
 | Data fetching (frontend) | TanStack Query (pinned) | Caching, retries, and synchronization of the typed API client (`shared/`) in `frontend/` |
 | Forms (frontend) | React Hook Form + Zod resolver | Forms using the same Zod schemas from `shared/` as backend validation |
-| Spreadsheet processing | ExcelJS 4.4.0 (pinned; the only XLSX library) | Importing workbooks as input and exporting review results; runs only in the Document Worker (no internet) because the library is not actively maintained (§10) |
+| Spreadsheet processing | ExcelJS 4.4.0 (pinned; the only XLSX library) | Importing workbooks as input (including `.xlsx` documents and their sheet/cell citation anchors), exporting review results, and generating chat-requested workbooks (C2); runs only in the Document Worker (no internet) because the library is not actively maintained (§10) |
 | Microsoft Word add-in | Office.js + React + Webpack (folder `word-add-in/`, static bundle) | Lexon experience inside Microsoft Word; token-based authentication (§4) |
 
 *Note on EigenPal packages:* the old `@eigenpal/*` packages (1.x series) are not used. The baseline uses `@docx-editor.dev/*` (2.x series).
@@ -130,7 +130,7 @@ The full list is in §11. Business and legal decisions remain open and are recor
 | OCR | OCRmyPDF + Tesseract (v1: languages `eng+ind`; exact versions pinned in the F7.1 spec review) | Turns scanned PDFs/images into PDFs with a text layer |
 | Office conversion | LibreOffice Headless in a separate sandbox container (exact version pinned in the F7.1 spec review) | Isolated conversion of Office document formats |
 | Document text extraction | `pdfjs-dist` (legacy build for Node) + a bounded Lexon OOXML extractor using `fflate` and `fast-xml-parser` | Extracting PDF and DOCX content with positions/anchors for citations. Mammoth is not used because its documented raw-text API does not expose paragraph indexes or offsets |
-| DOCX generation | `docx` | Programmatic creation of Word documents |
+| DOCX generation | `docx` 9.16.2 (exact pin, MIT) | Programmatic creation of Word documents, including chat-generated deliverables rendered in the Document Worker (C2) |
 
 ## 7. Operations, Quality & Delivery
 
@@ -279,6 +279,25 @@ Mammoth is removed from the document-extraction baseline. It may appear only as
 a development/test cross-check if ever needed, not as the positional anchor
 authority.
 
+### C2 additions (v1.20)
+
+Revision accepted in the C2 spec review (lead, headless product-owner pass),
+19 December 2026. Reason: the C2 brief requires DOCX and XLSX deliverables
+generated from chat. `docx` was listed without a version; it is pinned before
+installation. 9.16.2 is the newest release older than seven days at pin time
+(9.17.0 and 9.18.0 were published 2026-12-15 and 2026-12-18). Its runtime
+dependencies are `fflate ^0.8.3` (already pinned at 0.8.3), `nanoid ^6`, and
+`@types/node ^26`; the implementing track verifies that backend type checking
+still resolves one Node typing. ExcelJS keeps its 4.4.0 pin and Document
+Worker placement; its role is broadened to `.xlsx` document ingestion and
+chat-generated workbooks. Generated files contain no macros, external links,
+scripts, or embedded objects.
+
+| Package | Exact pin | License | Purpose |
+|---|---|---|---|
+| `docx` | `9.16.2` | MIT | Deterministic OOXML generation of chat-requested Word deliverables in the Document Worker |
+| `exceljs` (unchanged pin) | `4.4.0` | MIT | Now also: `.xlsx` extraction with sheet/cell anchors and chat-requested workbook generation, Document Worker only |
+
 ### F20 additions (v1.17)
 
 Revision accepted in the F20 spec review, 12 December 2026.
@@ -398,6 +417,7 @@ Changing a technology choice in this version requires an explicit product and en
 | 1.17 | **Added (product owner, F20, 2026-12-12):** exact digest pins for the OpenTelemetry Collector Contrib 0.166.0, Sentry Relay 26.11.0, and rclone 1.76.0 container images, the pgBackRest `2.60.1-1.pgdg12+1` PGDG package for encrypted PostgreSQL backups, and the promotion of `@opentelemetry/exporter-metrics-otlp-http` 0.223.2 and `@opentelemetry/sdk-metrics` 2.12.1 to direct backend dependencies (zero new transitive packages). License rows added in §10; Sentry Relay's FSL-1.1-Apache-2.0 permits internal and non-competing commercial operations and converts to Apache-2.0 after two years |
 | 1.18 | **Added (proposed in F11 spec review, 2026-12-12):** exact pins `defuddle` 0.19.13 (MIT) and `linkedom` 0.18.15 (ISC) for HTML main-content extraction in the web research page reader; `pdfjs-dist` is reused for PDF page reads (§7, F11 additions) |
 | 1.19 | **Added (engineering CI hardening, 2026-12-16):** exact digest pin `moby/buildkit` v0.33.1 for CI image builds and use of the Google Artifact Registry Docker Hub cache as a transport mirror. Existing tag+sha256 pins remain the content authority; no production runtime image or behavior changes |
+| 1.20 | **Changed (C2 spec review, 2026-12-19):** `docx` pinned at 9.16.2 (MIT) in the dependency table (§6 and C2 additions); ExcelJS 4.4.0 role broadened from import/export to `.xlsx` document ingestion with sheet/cell anchors and chat-generated workbooks, still Document Worker only (§3, §6) |
 
 Revision proposed for F13 CI hardening, 16 December 2026.
 Reason: GitHub-hosted CI exhausts Docker Hub anonymous/abuse-rate token budgets before tests start. CI uses a digest-pinned BuildKit builder image and the Google Artifact Registry Docker Hub cache as a transport mirror. The mirror is not a new content authority: every image reference remains exact tag+sha256 pinned and Docker verifies the digest of the content it receives. The BuildKit image is CI tooling only and is not deployed.

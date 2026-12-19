@@ -1,5 +1,5 @@
 ---
-version: "3.7"
+version: "3.8"
 name: Lexon
 description: "Lexon brand v4.1 on shadcn/ui base-nova and assistant-ui components: white surfaces and ink text, Merah Segel red only for primary actions and flagged items, Inter for the interface, EB Garamond for headlines, TeX Gyre Bonum for legal quotations, light and dark themes."
 brand-source: "docs/brand/lexon-2026-v4.1/ (product owner's LEXON Brand Kit 2026 v4.1)"
@@ -86,8 +86,8 @@ breakpoints: [768px]
 | Field | Value |
 |---|---|
 | **Document** | LEX-DS-001 |
-| **Version** | 3.7 |
-| **Date** | 16 December 2026 |
+| **Version** | 3.8 |
+| **Date** | 19 December 2026 |
 | **Companions** | [Technology Stack](./LEXON-01-TECHNOLOGY-STACK.md) · [System Architecture](./LEXON-02-SYSTEM-ARCHITECTURE.md) |
 | **Brand source** | [`docs/brand/lexon-2026-v4.1/`](../brand/lexon-2026-v4.1/README.md) (logo, fonts, kit theme) |
 | **Visual target** | [`docs/design/f4.1-prototype/`](../design/f4.1-prototype/README.md) (revision 14.9, approved 2026-11-19) |
@@ -345,8 +345,8 @@ the approved prototype (`docs/design/f4.1-prototype/`).
   `user-bubble` bubble. Citations (F8) render as compact inline markers on
   `tint`.
 - **Composer:** elevated (soft shadow, 20px radius), a round send/stop
-  button, and the **Deep thinking** pill (`aria-pressed`; pressed: `tint`
-  background, `red-text` label). A fade sits above the composer; a
+  button, and (since C2) a model picker and an **effort** control in place of
+  the Deep thinking pill (see *Model and effort* below). A fade sits above the composer; a
   scroll-to-latest button appears while streaming.
 - **Reasoning and status:** "Thought for N seconds" with a collapsible
   reasoning summary, next to the indicator or finished mark (§5.4).
@@ -360,9 +360,9 @@ the approved prototype (`docs/design/f4.1-prototype/`).
   again.
 - **Editing a message:** the message becomes an edit box with Cancel and Save
   below it, right-aligned; the answers after it are muted until saved.
-- **Tool activity rows** (F5, prototype revision 17): a tool row always
-  follows at least one sentence of the answer, never directly under the
-  thinking header. It is one plain line in `muted-foreground` at the answer's
+- **Tool activity rows** (F5, prototype revision 17; placement superseded by
+  the C2 *Run timeline* below): rows now live inside the answer's run
+  timeline rather than after a sentence of the answer. It is one plain line in `muted-foreground` at the answer's
   15px size: a 15px Lucide icon, what the tool did with its key result in
   `foreground` weight 500, and a 14px chevron; no border, no background.
   Expanded, the input and the result are field lists (label column in
@@ -407,6 +407,71 @@ the approved prototype (`docs/design/f4.1-prototype/`).
   `muted-foreground`, then the answer, "Skipped" or "Answered in chat");
   approvals as one tool-style row ("Renamed this chat", "You rejected the
   rename", "Rename expired after 24 hours").
+
+- **C2 chat parity patterns** (behavior-first; no prototype revision, built
+  from existing primitives and the measured values above):
+  - **Run timeline:** one collapsible container per assistant answer, above
+    the answer text. Running: expanded, header "Working…" with the live mark
+    and one live status line. Done: collapsed to a plain summary ("Completed
+    in 4 steps", "Stopped after 2 steps", "Failed at step 3"), also after
+    reload. Inside, in order: thinking (expandable), questions with the
+    user's answers, skill use, and each tool step as a tool activity row with
+    a truthful label and outcome ("Read Perjanjian Sewa.pdf", "Searched 3
+    documents: no matches — try other wording", "Created NDA.docx", "Recorded
+    4 citations"). Nothing renders loose outside the container.
+  - **Answer typography:** Markdown headings h1–h4 in Inter with distinct
+    sizes and weights, 0.75em paragraph rhythm, spaced lists and tables,
+    `strong`/`em` semantics, blockquotes in the legal quotation voice (TeX
+    Gyre Bonum with a 2px `border` rule). Tables and code blocks scroll
+    inside their own container; the page never scrolls sideways.
+  - **Document side panel:** opened by citations, attachment chips, artifact
+    cards, and edit cards. At ≥ 768px a resizable, collapsible column to the
+    right of the conversation (default 44%, minimum 320px; the conversation
+    keeps ≥ 360px) with its own scroll, a header with the document name,
+    version, "Open full page", Download, and close; below 768px a full-width
+    `Sheet`. Content: PDF viewer at the cited page/region, DOCX editor
+    (read-only for viewers), or workbook metadata with the cited sheet/cell
+    range outlined and labelled. Missing, processing, blocked, or
+    inaccessible documents use the empty/error-row patterns. Focus moves into
+    the panel on open and Escape returns it to the invoking control.
+  - **Citations:** compact `tint` pills that open the side panel (no
+    popover, no link-out). Unverified and low-OCR citations carry text plus
+    an icon.
+  - **Artifact card:** an inline card at its position in the answer: 1px
+    `border`, radius 12px, padding 12px 14px; file-type icon, file name
+    (wraps; extension always visible), container label, "Version N", state;
+    actions **Open** (outline) and **Download** (outline, with icon).
+    Generating shows the current stage; failed shows what failed in plain
+    language and **Try again** only when retrying can help.
+  - **Informed approval diff:** the edit approval dock lists every
+    substitution in document order with removed text (strikethrough,
+    "Removed") and added text (underline, "Added"), surrounding context in
+    `muted-foreground`, and the reason; hunks collapse individually.
+    Approve is disabled with an explanation when a passage cannot be found.
+  - **Per-change review:** the edit card lists change groups, each with
+    before/after, status (Pending, Accepted, Rejected, Stale with its
+    reason), Accept/Reject (outline) and "Open in editor"; Accept all /
+    Reject all apply to remaining pending changes. Viewers see status only,
+    with an explanation.
+  - **Excerpt chips and quotes:** selecting text in a message shows a small
+    toolbar (Quote; Ask in other chat when two chats are open). A quote
+    becomes a chip above the composer (quotation voice preview, source label,
+    remove). In the sent user turn the quote renders as a quotation block
+    distinct from the note; an unresolvable source shows "Original message
+    unavailable".
+  - **Side-by-side chats:** at ≥ 1024px two chat columns with independent
+    scroll, composer, settings, and side panel, separated by a keyboard
+    operable divider (`role="separator"`, Arrow keys, minimum 360px per
+    column) and a close button on each column; below 1024px one column with
+    a two-option switcher.
+  - **Model and effort:** a model picker (label plus one-line description;
+    unavailable models disabled with the reason) and an effort control with
+    the ordered levels Low, Medium, High, Max and their plain cost/latency
+    consequence; the answer footer shows the model and effort actually used.
+  - **Composer resilience:** the same toolbar in new and existing chats;
+    overflow collapses into a "More" menu below 480px; a live character count
+    from 90% of the limit; a failed send keeps the draft and offers Try
+    again.
 
 ### 5.4 Thinking indicator
 
@@ -649,6 +714,13 @@ read from the prototype source. Colors are tokens (§2). "Mobile" means below
   radius 6px, `muted` (`sidebar-accent` inside the sidebar).
 
 ### 5.6 Prototype fidelity (required in every slice that changes UI)
+
+Scope note (v3.8): parity-program slices (C*, V*, see `docs/briefs/README.md`)
+do not revise the prototype. Their gate is behavioral (side-by-side golden
+paths and an exploratory bug-bash). Existing Playwright pixel baselines stay
+as regression checks for unchanged surfaces; baselines of surfaces the slice
+changes by design are listed in the slice plan and re-approved by the product
+owner, never by the implementer. The rules below apply to every other slice.
 
 - **One state per capture.** The visual capture ids of a slice and the state
   names in its prototype are the same list. A screen or state without a
@@ -927,6 +999,7 @@ the Status column minimum width must fit `Re-run needed` without truncation.
 
 | Version | Change |
 |---|---|
+| 3.8 | **Added (C2 spec review, 2026-12-19):** chat parity patterns in §5.3 — run timeline per answer (replaces the tool-row placement rule), answer typography, document side panel, side-panel citations, artifact card, informed approval diff, per-change review, excerpt chips and quotes, side-by-side chats, model and effort controls (replace the Deep thinking pill), composer resilience. **Clarified:** §5.6 does not apply to parity-program slices, whose gate is behavioral and whose changed baselines are re-approved by the product owner. Frontmatter version brought into sync |
 | 3.7 | **Added (product owner, F13 STOP (b) approval, 2026-12-16):** the tabular review matrix pattern (§5.9): a sticky-document, two-axis extraction grid with explicit non-color cell states, cell citation drawer, table-scoped chat, pre-run cost estimate, manual-edit/stale re-run confirmation, within-organization sharing, asynchronous XLSX export state, and mobile behavior. Visual target for adjudication: prototype revision 31 `tabular-*` states. Frontmatter version brought into sync with the document table. |
 | 3.6 | **Added (product owner, F6 prototype review, 2026-11-25):** the Matters sidebar group with sub-items (§4), the Settings → Matters section (§5.2), and Matters patterns (§5.8): Matters page, matter page with avatar stack and Instructions card, owner-only row menus, read-only chat bar, members and share dialogs with restricted members, and the organization Restrict access dialog. Visual target: prototype revision 18. Header version and date brought up to date (they still showed 3.1) |
 | 3.5 | **Added (product owner, F5 decision 8, 2026-11-24):** two question kinds in the docked question panel: select all that apply (checkbox rows) and text only (one text field), with Next/Send in the footer; prototype revision 17 states `chat-question-select` and `chat-question-text` (§5.3). |

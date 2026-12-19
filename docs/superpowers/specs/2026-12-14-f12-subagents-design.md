@@ -9,7 +9,7 @@ Integration branch: `f12-subagents`; draft integration PR #320
 
 F12 adds delegated, read-only child runs to the existing F3 run engine. A parent chat run may delegate self-contained sub-tasks, including several in parallel; each child runs once inside the parent answer, streams restrained live progress into the parent thread, returns a nonce-fenced untrusted brief, and is fully metered, quota-controlled, permission-intersected, retention-cleaned, and reload-persistent.
 
-The owner product decisions in the brief are binding: depth 1, at most 6 delegations per parent answer, at most 4 concurrently running children, read-only strict capability intersection, optional validated document scoping, Quick/Standard/Deep presets, aggregate web caps, graceful partial briefs, single-answer lifetime, and parent-cancellation propagation. This design does not reopen them.
+The owner product decisions in the brief are binding: depth 1, at most 6 delegations per parent answer, at most 4 concurrently running children, read-only strict capability intersection, optional validated document scoping, Quick/Standard/Deep presets, aggregate web caps, graceful partial briefs, single-answer lifetime, and parent-cancellation propagation. This design does not reopen them. _(C2 note, 2026-12-19: the single-answer lifetime is superseded by continuation-by-stable-delegation-ID within the same chat, with all capability, depth, budget, and fail-closed document-scope constraints retained; see LEX-ARC-001 v1.12 §4.7 and `docs/superpowers/specs/2026-12-19-c2-design.md` §4.9.)_
 
 ## 2. Research notes
 

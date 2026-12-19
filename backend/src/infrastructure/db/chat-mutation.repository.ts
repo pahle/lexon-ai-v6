@@ -1,3 +1,4 @@
+import type { ChatEffort } from '@lexon/contracts';
 import { z } from 'zod';
 import type { ChatMutationResult } from '@lexon/contracts';
 import { buildAuthorizationPredicate } from './authorization-predicate.js';
@@ -10,7 +11,7 @@ export interface ChatCreateRequestRecord {
   readonly userMessageId: string;
   readonly assistantMessageId: string;
   readonly text: string | null;
-  readonly effort: 'high' | 'max' | null;
+  readonly effort: ChatEffort | null;
   readonly projectId: string | null;
 }
 
@@ -19,7 +20,7 @@ export interface ExistingChatMessageMutation {
   readonly userMessageId: string;
   readonly parentMessageId: string | null;
   readonly text: string;
-  readonly effort: 'high' | 'max';
+  readonly effort: ChatEffort;
   readonly assistantMessageId: string;
 }
 
@@ -42,7 +43,7 @@ export class ChatMutationRepository {
       user_message_id: string;
       assistant_message_id: string;
       user_text: string | null;
-      effort: 'high' | 'max' | null;
+      effort: ChatEffort | null;
       project_id: string | null;
     }>(
       `SELECT request.chat_id,request.user_message_id,request.assistant_message_id,
@@ -126,7 +127,7 @@ export class ChatMutationRepository {
       user_message_id: string;
       parent_message_id: string | null;
       user_text: string;
-      effort: 'high' | 'max';
+      effort: ChatEffort;
       assistant_message_id: string;
     }>(
       `SELECT mutation.chat_id,message.id AS user_message_id,
@@ -180,7 +181,7 @@ export class ChatMutationRepository {
       user_message_id: string;
       parent_message_id: string | null;
       user_text: string;
-      effort: 'high' | 'max';
+      effort: ChatEffort;
       assistant_message_id: string;
     }>(
       `SELECT mutation.chat_id,message.id AS user_message_id,

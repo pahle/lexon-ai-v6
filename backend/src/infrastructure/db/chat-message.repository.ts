@@ -1,3 +1,4 @@
+import type { ChatEffort } from '@lexon/contracts';
 import { z } from 'zod';
 import {
   buildAuthorizationPredicate,
@@ -12,7 +13,7 @@ export interface ChatMessageRecord {
   readonly parentMessageId: string | null;
   readonly role: 'user' | 'assistant';
   readonly userText: string | null;
-  readonly effort: 'high' | 'max' | null;
+  readonly effort: ChatEffort | null;
   readonly assistantText: string | null;
   readonly reasoningSummary: string | null;
   readonly reasoningDurationMs: number | null;
@@ -47,7 +48,7 @@ export interface ChatBranchSource {
   readonly parentMessageId: string | null;
   readonly role: ChatMessageRecord['role'];
   readonly userText: string | null;
-  readonly effort: 'high' | 'max' | null;
+  readonly effort: ChatEffort | null;
 }
 
 interface TreeRow {
@@ -55,7 +56,7 @@ interface TreeRow {
   parent_message_id: string | null;
   role: ChatMessageRecord['role'];
   user_text: string | null;
-  effort: 'high' | 'max' | null;
+  effort: ChatEffort | null;
   run_id: string | null;
   request_id: string | null;
   status: string | null;
@@ -296,7 +297,7 @@ export class ChatMessageRepository {
       parent_message_id: string | null;
       role: ChatMessageRecord['role'];
       user_text: string | null;
-      effort: 'high' | 'max' | null;
+      effort: ChatEffort | null;
     }>(
       `SELECT message.id,message.parent_message_id,message.role,message.user_text,message.effort
        FROM app.chat_messages message JOIN app.chats chat
@@ -409,7 +410,7 @@ export class ChatMessageRepository {
       readonly messageId: string;
       readonly parentMessageId: string | null;
       readonly text: string;
-      readonly effort: 'high' | 'max';
+      readonly effort: ChatEffort;
     },
   ): Promise<void> {
     if (

@@ -76,6 +76,27 @@ export const AskUserToolInputSchema = z.strictObject({
             .optional()
             .describe('Must be absent for text questions.'),
         }),
+        // C2 #25: ask the user to pick one accessible document. Suggested ids
+        // are hints only; the server drops any the user cannot access.
+        z.strictObject({
+          ...askUserQuestionBase,
+          kind: z
+            .literal('document')
+            .describe('The user picks one document from a searchable list.'),
+          suggestedDocumentIds: z
+            .array(z.uuid())
+            .max(8)
+            .optional()
+            .describe('Optional document ids to list first; never required.'),
+          allowFreeText: z
+            .boolean()
+            .default(false)
+            .describe('Whether the user may answer in free text instead.'),
+          options: z
+            .never()
+            .optional()
+            .describe('Must be absent for document questions.'),
+        }),
       ]),
     )
     .min(1)
@@ -229,6 +250,14 @@ export const DelegateSubagentToolInputSchema = z
       .optional()
       .describe(
         'Optional document ids to scope retrieval; at most 32, all must remain accessible.',
+      ),
+    // C2 #39: continue an earlier delegation from this chat; scope may only
+    // narrow.
+    continueDelegationId: z
+      .uuid()
+      .optional()
+      .describe(
+        'Optional id of an earlier delegation in this chat to continue with its task and result.',
       ),
   })
   .superRefine((value, context) => {

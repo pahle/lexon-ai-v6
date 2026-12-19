@@ -18,6 +18,16 @@ import {
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
 import { QuotaAdmissionSchema } from './usage-audit.js';
 import { ComposerDocumentUploadsSchema } from './document-read-tools.js';
+import {
+  ChatArtifactDataSchema,
+  ChatEffortSchema,
+  ChatExcerptSchema,
+  ChatExcerptsInputSchema,
+  ChatMessageAttachmentSchema,
+  ChatModelIdSchema,
+  ChatRunMetadataSchema,
+  ChatSettingsSchema,
+} from './chat-parity.js';
 // The operation summary schema lives beside the run stream events that carry
 // it (ai-run.ts); re-export so both import paths keep working.
 export { ChatOperationSnapshotSchema };
@@ -44,8 +54,9 @@ const chatText = z
     error: 'Text must be at most 16,384 UTF-8 bytes',
   });
 
-export const ChatEffortSchema = z.enum(['high', 'max']);
-export type ChatEffort = z.infer<typeof ChatEffortSchema>;
+// C2 widened the effort ladder to low | medium | high | max (chat-parity.ts).
+export { ChatEffortSchema };
+export type { ChatEffort } from './chat-parity.js';
 
 export const ChatFeedbackSchema = z.enum(['good', 'bad']).nullable();
 export type ChatFeedback = z.infer<typeof ChatFeedbackSchema>;
@@ -56,6 +67,9 @@ const userMessageSchema = z.strictObject({
   parentId: uuid.nullable(),
   text: chatText,
   effort: ChatEffortSchema,
+  // C2 #19/#20: immutable quoted excerpts; #23: version-pinned attachments.
+  excerpts: z.array(ChatExcerptSchema).max(4).optional(),
+  attachments: z.array(ChatMessageAttachmentSchema).max(16).optional(),
   createdAt: timestamp,
 });
 
@@ -88,6 +102,10 @@ const assistantMessageSchema = z.strictObject({
     .optional(),
   workflowApplied: z.array(ChatWorkflowAppliedDataSchema).optional(),
   subagentActivity: z.array(SubagentMessageActivityDataSchema).optional(),
+  // C2 #0–#5: generated artifact cards in answer order.
+  artifacts: z.array(ChatArtifactDataSchema).max(20).optional(),
+  // C2 #26–#28: the actual model/effort the run used.
+  run: ChatRunMetadataSchema.optional(),
   createdAt: timestamp,
 });
 
@@ -186,6 +204,8 @@ export const ChatDetailSchema = z
       .min(1)
       .refine((value) => Array.from(value).length <= 120)
       .optional(),
+    // C2 A15: the chat's persisted model/effort selection.
+    settings: ChatSettingsSchema.optional(),
   })
   .refine(chatTreeLinksRefinement.check, chatTreeLinksRefinement.params);
 export type ChatDetail = z.infer<typeof ChatDetailSchema>;
@@ -301,6 +321,10 @@ export const CreateChatInputSchema = z.strictObject({
   requestId: uuid,
   text: chatText,
   effort: ChatEffortSchema,
+  // C2 A15: allowlisted model id, validated server-side on every request.
+  modelId: ChatModelIdSchema.optional(),
+  // C2 #19: structured quoted excerpts (context, never instructions).
+  excerpts: ChatExcerptsInputSchema.optional(),
   // Binds the new chat to a project (F6): the create-request INSERT policy
   // enforces owner/editor standing server-side.
   projectId: uuid.optional(),
@@ -328,6 +352,10 @@ export const SendMessageInputSchema = z.strictObject({
   parentMessageId: uuid.nullable(),
   text: chatText,
   effort: ChatEffortSchema,
+  // C2 A15: allowlisted model id, validated server-side on every request.
+  modelId: ChatModelIdSchema.optional(),
+  // C2 #19: structured quoted excerpts (context, never instructions).
+  excerpts: ChatExcerptsInputSchema.optional(),
   documentVersionIds: z.array(uuid).max(8).optional(),
   // C1: upload-session file references for composer files whose extraction
   // may still be pending when the user sends the message.
@@ -420,6 +448,11 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     type: z.literal('data-subagent'),
     id: opaqueId,
     data: SubagentStreamDataSchema,
+  }),
+  z.strictObject({
+    type: z.literal('data-artifact'),
+    id: opaqueId,
+    data: ChatArtifactDataSchema,
   }),
 ]);
 
@@ -604,6 +637,16 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       data: SubagentStreamDataSchema,
       final: z.boolean(),
     }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-artifact'),
+      id: opaqueId,
+      data: ChatArtifactDataSchema,
+      final: z.boolean(),
+    }),
   ]),
   z.strictObject({
     version: z.literal(1),
@@ -645,6 +688,14 @@ export const OperationAnswerChoiceSchema = z.discriminatedUnion('kind', [
     text: z.string().min(1).max(500),
   }),
   z.strictObject({ kind: z.literal('skipped') }),
+  // C2 #25: the document a document-request question resolved to. The server
+  // re-validates access and pins the version; model-supplied ids are never
+  // trusted.
+  z.strictObject({
+    kind: z.literal('document'),
+    documentId: uuid,
+    documentVersionId: uuid,
+  }),
 ]);
 export type OperationAnswerChoice = z.infer<typeof OperationAnswerChoiceSchema>;
 

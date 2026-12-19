@@ -101,7 +101,8 @@ type StreamState = {
           | 'data-skill-reference'
           | 'data-web-search'
           | 'data-web-read'
-          | 'data-subagent';
+          | 'data-subagent'
+          | 'data-artifact';
         readonly complete: boolean;
       }
     >;
@@ -122,7 +123,8 @@ type StreamState = {
         | 'data-skill-reference'
         | 'data-web-search'
         | 'data-web-read'
-        | 'data-subagent';
+        | 'data-subagent'
+        | 'data-artifact';
       nextChunk: number;
     };
   };
@@ -485,7 +487,8 @@ function chunksFromFrame(
         frame.partType === 'data-skill-reference' ||
         frame.partType === 'data-web-search' ||
         frame.partType === 'data-web-read' ||
-        frame.partType === 'data-subagent'
+        frame.partType === 'data-subagent' ||
+        frame.partType === 'data-artifact'
       ) {
         chunks.push({
           type: frame.partType,
@@ -831,6 +834,7 @@ function chunksFromFrame(
     case 'data-web-search':
     case 'data-web-read':
     case 'data-subagent':
+    case 'data-artifact':
       return [
         {
           type: item.type,

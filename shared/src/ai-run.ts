@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { ChatWorkflowAppliedDataSchema } from './workflows.js';
+import {
+  ChatArtifactDataSchema,
+  CitationLocationSchema,
+} from './chat-parity.js';
 
 export const RunStatusSchema = z.enum([
   'queued',
@@ -25,6 +29,8 @@ export const RunErrorCodeSchema = z.enum([
   'AI_TOOL_OUTCOME_UNKNOWN',
   'AI_CAPACITY_EXCEEDED',
   'AI_OUTPUT_LIMIT',
+  // C2 A22: first-output or inter-output model deadline exceeded.
+  'AI_MODEL_TIMEOUT',
   'AI_INTERNAL',
 ]);
 export type RunErrorCode = z.infer<typeof RunErrorCodeSchema>;
@@ -88,6 +94,9 @@ export const ChatCitationDataSchema = z.strictObject({
   ]),
   ocrLowConfidence: z.boolean(),
   anchor: z.record(z.string(), z.unknown()).nullable(),
+  // C2 A11: normalized pdf/docx/xlsx location; absent on legacy rows, where
+  // clients fall back to normalizeCitationAnchor(anchor).
+  location: CitationLocationSchema.nullable().optional(),
   position: z.number().int().nonnegative().safe(),
   // Citation metadata is document metadata (LEX-ARC-001 §F8/S5): the popover
   // needs the document identity and title for every reader who can see the
@@ -271,6 +280,8 @@ export const SubagentMessageActivityDataSchema = z.strictObject({
   task: z.string().max(4000),
   brief: z.string().max(12_000),
   documentIds: z.array(z.uuid()).max(32).nullable(),
+  // C2 #39: the delegation this one continued, when any.
+  continuedFromDelegationId: z.uuid().nullable().optional(),
 });
 export type SubagentMessageActivityData = z.infer<
   typeof SubagentMessageActivityDataSchema
@@ -474,6 +485,12 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-subagent'),
     id: sdkPartId,
     data: SubagentStreamDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-artifact'),
+    id: sdkPartId,
+    data: ChatArtifactDataSchema,
   }),
 ]);
 const runStreamEventV2Schema = z.discriminatedUnion('type', [

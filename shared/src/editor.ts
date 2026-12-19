@@ -276,6 +276,94 @@ export type DocumentEditDecisionResult = z.infer<
   typeof DocumentEditDecisionResultSchema
 >;
 
+// C2 #7: server-resolved informed diff stamped into the edit_document
+// approval display (hashed with the snapshot). K1 content: never logged.
+export const EditDocumentApprovalDisplaySchema = z.strictObject({
+  documentName: boundedLabel,
+  targetVersionLabel: z.string().min(1).max(80),
+  substitutions: z
+    .array(
+      z.strictObject({
+        ordinal: z.number().int().min(0).max(19),
+        before: z.string().min(1).max(4000),
+        after: z.string().max(4000),
+        contextBefore: z.string().max(400),
+        contextAfter: z.string().max(400),
+        reason: z.string().min(1).max(500),
+        match: z.enum(['unique', 'ambiguous', 'not_found']),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+export type EditDocumentApprovalDisplay = z.infer<
+  typeof EditDocumentApprovalDisplaySchema
+>;
+
+// C2 #10/#11: one stable change group per substitution.
+export const DocumentEditChangeStaleReasonSchema = z.enum([
+  'anchor_missing',
+  'overlaps_earlier_change',
+  'document_changed',
+]);
+export type DocumentEditChangeStaleReason = z.infer<
+  typeof DocumentEditChangeStaleReasonSchema
+>;
+
+export const DocumentEditChangeSchema = z
+  .strictObject({
+    changeId: uuid,
+    ordinal: z.number().int().min(0).max(19),
+    status: EditorEditStatusSchema,
+    staleReason: DocumentEditChangeStaleReasonSchema.nullable(),
+    before: z.string().max(4000),
+    after: z.string().max(4000),
+    contextBefore: z.string().max(1000),
+    contextAfter: z.string().max(1000),
+    reason: z.string().max(500),
+    revisionAnchor: EditorRevisionAnchorSchema.nullable(),
+    decidedByUserId: uuid.nullable(),
+    decidedAt: timestamp.nullable(),
+  })
+  .refine(
+    (change) => (change.status === 'stale') === (change.staleReason !== null),
+    {
+      error: 'Stale changes carry a reason; other changes do not',
+    },
+  );
+export type DocumentEditChange = z.infer<typeof DocumentEditChangeSchema>;
+
+/** POST …/edits/:editId/decisions — one change or every remaining pending
+ * change, idempotent by requestId (A23). */
+export const DocumentEditChangeDecisionInputSchema = z.discriminatedUnion(
+  'scope',
+  [
+    z.strictObject({
+      scope: z.literal('change'),
+      changeId: uuid,
+      decision: z.enum(['accept', 'reject']),
+      requestId: uuid,
+    }),
+    z.strictObject({
+      scope: z.literal('remaining'),
+      decision: z.enum(['accept', 'reject']),
+      requestId: uuid,
+    }),
+  ],
+);
+export type DocumentEditChangeDecisionInput = z.infer<
+  typeof DocumentEditChangeDecisionInputSchema
+>;
+
+export const DocumentEditChangeDecisionResultSchema = z.strictObject({
+  editId: uuid,
+  resultVersionId: uuid.nullable(),
+  changes: z.array(DocumentEditChangeSchema).max(20),
+});
+export type DocumentEditChangeDecisionResult = z.infer<
+  typeof DocumentEditChangeDecisionResultSchema
+>;
+
 export const DocumentEditCardSchema = z.strictObject({
   editId: uuid,
   status: EditorEditStatusSchema,
@@ -287,6 +375,8 @@ export const DocumentEditCardSchema = z.strictObject({
   sourceVersionId: uuid,
   resultVersionId: uuid.nullable(),
   runId: uuid,
+  // C2: per-change groups; optional for pre-C2 rows until Track B backfills.
+  changes: z.array(DocumentEditChangeSchema).max(20).optional(),
 });
 export type DocumentEditCard = z.infer<typeof DocumentEditCardSchema>;
 

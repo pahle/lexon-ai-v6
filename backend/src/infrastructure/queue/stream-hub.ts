@@ -359,7 +359,8 @@ export class StreamHub {
           part.type === 'data-skill-load' ||
           part.type === 'data-skill-reference' ||
           part.type === 'data-web-search' ||
-          part.type === 'data-web-read'
+          part.type === 'data-web-read' ||
+          part.type === 'data-artifact'
         ) {
           const dataFrame = {
             version: 1 as const,

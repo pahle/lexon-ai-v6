@@ -271,9 +271,27 @@ export type QuickAction = z.infer<typeof QuickActionSchema>;
 export const QuickActionListResponseSchema = z.strictObject({
   items: z.array(QuickActionSchema).max(QUICK_ACTION_LIMIT),
   customized: z.boolean(),
+  // C2 #36: order revision for optimistic, atomic reorder.
+  revision: z.number().int().nonnegative().optional(),
 });
 export type QuickActionListResponse = z.infer<
   typeof QuickActionListResponseSchema
+>;
+
+/** PUT /quick-actions/order (C2 #36): the full new order in one atomic write;
+ * a stale expectedRevision is a 409. */
+export const QuickActionReorderInputSchema = z.strictObject({
+  orderedIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(QUICK_ACTION_LIMIT)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      error: 'Each quick action appears once',
+    }),
+  expectedRevision: z.number().int().nonnegative(),
+});
+export type QuickActionReorderInput = z.infer<
+  typeof QuickActionReorderInputSchema
 >;
 
 export const QuickActionCreateInputSchema = z.strictObject({

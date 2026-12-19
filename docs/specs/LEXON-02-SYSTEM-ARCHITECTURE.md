@@ -4,7 +4,7 @@
 | Field | Detail |
 |---|---|
 | **Document** | LEX-ARC-001 |
-| **Version** | 1.11 |
+| **Version** | 1.12 |
 | **Status** | **PROPOSED — for architecture approval** |
 | **Date** | 31 October 2026 |
 | **Supersedes** | v1.6 (31 October 2026) |
@@ -408,7 +408,8 @@ Database metadata and object storage operations can complete at different times.
 1. **Structure-based chunking.** Text is split along the document structure (headings, articles/clauses, paragraphs, tables), with a configured target size and overlap. Each chunk carries a citation anchor:
    - the document version id, start/end pages, and character offsets;
    - for PDF, bounding boxes from PDF.js text positions;
-   - for DOCX, the paragraph index and offset.
+   - for DOCX, the paragraph index and offset;
+   - for XLSX, the sheet name and an A1 cell or range (`Sheet!B3:C4`).
 2. **Index.** Each chunk stores:
    - a `tsvector` generated from the chunk's language configuration;
    - text for trigram matching;
@@ -424,8 +425,10 @@ Database metadata and object storage operations can complete at different times.
    - **retrieval** (step 3) across many or very long documents. Every search result reports coverage (documents searched, and those still processing, failed, or OCR-incomplete) so "not found" is never presented as proof of absence.
 
    All read tools default to current versions and run through the same authorization boundary as retrieval.
-6. **Generation with structured citations.** The model is asked to output citations as structured data (chunk id + short quote).
-7. **Citation verification.** The server checks that each quote actually appears (after normalization) in the referenced chunk. Citations that fail verification are marked "unverified" in the UI and logged for evaluation. Clicking a citation opens the source at the relevant page/paragraph (PDF.js or the DOCX editor).
+
+   Chat context artifacts (C2) are structured inputs to a run, each placed as delimited untrusted data: **quoted excerpts** (source chat/message id, immutable exact text, source range when resolvable, the user's note as the message text, serialization version; never instructions), **generated-artifact references** (artifact id, document id, current version), and **document-request answers** (the document and version the user picked in an `ask_user` document question, re-validated server-side; model-supplied ids are never trusted). Version-pinned attachments name every included document in the answer context.
+6. **Citation recording tool.** Citations are not hand-authored markup. Before or while composing, the model calls a read tool (`record_citations`) with structured items (document version id, chunk index, exact short quote). The server validates each item (step 7) and allocates a canonical per-answer citation number atomically and monotonically (a row-locked counter, safe when tool results complete in parallel), returning a short footnote token (`[^n]`) or a refusal reason so the model can correct or omit the citation. The model places the token where the claim is made; the stream parser turns known tokens into citation parts at that position. Unknown, unrecorded, or truncated tokens are removed, so interrupted streams never leave dangling markers, and a visible number never changes after it is shown.
+7. **Citation verification.** The server checks permission, current/ready version, and that the quote appears (after normalization) in the intended chunk, or across its boundary with the immediately previous/next chunk of the same version; it never trusts adjacent chunk numbers alone and never looks in another version. Citations that fail verification are refused at recording time or, when recorded with doubt, marked "unverified" in the UI and logged for evaluation. Each citation carries a normalized location: PDF page/bounding box, DOCX paragraph/offset, or XLSX sheet plus cell/range. Activating a citation opens the source in the document side panel beside the chat at that location (PDF.js viewer, DOCX editor read-only when the viewer lacks edit access, or the workbook sheet/cell context); internal chunk ids never appear in rendered copy.
 
 **Semantic (vector) search is not used in the MVP.** MVP scale (dozens of documents per project) is served by model read tools (full read, find) and FTS + trigram for many documents. There are no embeddings, vector columns, or `pgvector` extension.
 
@@ -451,10 +454,11 @@ The Snowball stemmer is simple (it handles common prefixes/suffixes), so its qua
 - **DOCX is the canonical format** of all legal documents. Tracked changes and comments are stored inside the OOXML (`w:ins`, `w:del`, `comments.xml`); tables in PostgreSQL hold only derived indexes for listing and search.
 - **Editor roles.** EigenPal (Core + Pro) edits DOCX in the browser. Tiptap is only for non-DOCX content (project instructions, composer, notes, AI draft previews) and is not the source of truth for legal documents.
 - **`EditorPort`.** The Editor domain interacts with the editor through an internal interface (open, save, applySuggestions, listChanges, export), so replacing the editor does not change the domain. The interface is defined in `shared/`. EigenPal adapters live in `frontend/` (the in-browser editor) and in the backend `editor` module (`editor-api`, for server-side OOXML generation; see *AI suggestions* and §8).
-- **Document versions.** Every version is immutable (`document_versions`: checksum, object key, size, creator, origin [`upload` | `user_edit` | `ai_edit`], parent version). *Autosave* overwrites a per-user working draft; a new version is created on explicit save, on applying AI suggestions, and when a session closes.
+- **Document versions.** Every version is immutable (`document_versions`: checksum, object key, size, creator, origin [`upload` | `user_edit` | `ai_edit` | `ai_generated`], parent version). *Autosave* overwrites a per-user working draft; a new version is created on explicit save, on applying AI suggestions, and when a session closes.
 - **AI suggestions.** Changes proposed by the AI are applied as **tracked changes** with the author "Lexon AI (on behalf of the user)", so the user accepts or rejects them one by one. Whether they are applied in the client or on the server (editor-api) is decided in spike S1.
 - **Concurrency (v1).** One active editor per document through a *soft lock* with a presence indicator. Saves use `base_version_id` (optimistic); conflicts are handled by creating a branch for manual merging. **Real-time collaboration is not a v1 goal.**
 - **Export.** Original DOCX and PDF (through the LibreOffice Sandbox).
+- **AI-generated artifacts (C2).** A deliverable the assistant produces (DOCX, XLSX) is a first-class encrypted document/version with origin `ai_generated` and durable lineage to its artifact, run, message, and tool operation. The generation tool validates a structured specification in the AI Worker and hands rendering to the Document Worker through the durable tool lane (ExcelJS placement, LEX-TS-001 §6); the rendered bytes pass OOXML validation and the canonical pipeline (encrypted storage, scanning, extraction/indexing for search and citation, audit, retention, legal hold, deletion, export). An artifact becomes downloadable only after validation and activation; failed or partial renders never create a downloadable version. Asking for a change creates a new version of the same artifact (tracked changes for Word through AI suggestions above), not a new file. Matter chats create artifacts in the matter; standalone chats in the user's personal Library. No HTML or script artifacts exist.
 
 ### 4.5 Tabular Review
 
@@ -504,7 +508,7 @@ The engine knows nothing about features. Features plug in through defined contra
 
 | Contract | Function | Example providers |
 |---|---|---|
-| **Run profile** | Configuration per surface type: default and allowed models, iteration limit, token budget, queue priority, and the capabilities that may be enabled | chat, project chat, tabular chat, Word chat, subagent, workflow |
+| **Run profile** | Configuration per surface type: default and allowed models, iteration limit, token budget, queue priority, supported effort levels, and the capabilities that may be enabled | chat, project chat, tabular chat, Word chat, subagent, workflow |
 | **Context provider** | Contributes a part of the prompt context with its own token budget. Every piece of content from documents, memory, the web, or tools is placed as **delimited, untrusted data** (§5.1 *Prompt injection*) | documents and chunks (§4.3), project instructions, memory, workflow, playbook |
 | **Tool provider** | Registers tools with an argument schema (Zod), read/write classification, approval requirement, timeout, and result size limit | retrieval, web research, MCP connectors (§4.6), document editing (§4.4), subagent, Word client tools (§8) |
 | **Capability policy** | Decides the capabilities and tools active for a run. Inputs are identity, organization/project context, and resource permissions (§3.2), checked on the server; never flags sent by the caller | every surface |
@@ -513,7 +517,10 @@ The engine knows nothing about features. Features plug in through defined contra
 
 - Features add behavior by registering a run profile, context provider, or tool provider; **not** by adding parameters or branches inside the engine.
 - The capability policy recomputes permissions every time a run starts or resumes. A write tool without permission is not advertised to the model, and is still rejected if requested.
-- A subagent is a child run with its own run profile. Its capabilities are the intersection of the parent run's capabilities, and it is limited by depth and budget.
+- A subagent is a child run with its own run profile. Its capabilities are the intersection of the parent run's capabilities, and it is limited by depth and budget. Within the same chat a parent may continue an earlier delegation by its stable delegation id (C2): the continuation carries the prior task and returned brief forward as untrusted data, may narrow but never broaden the document scope, and stays under the same depth, concurrency, capability, and budget caps.
+- **Model and effort selection (C2).** Each chat persists a model and an effort chosen by the user. Models come only from the reviewed allowlist (§6.2) intersected with the run profile's allowed models; there is no BYOK or arbitrary model id. Chat profiles support the ordered effort levels `low`, `medium`, `high`, and `max`, each mapped to the provider reasoning effort and to its own output limit and run budget. Every run start re-validates the selection; an unknown model, an unavailable model, or an unsupported effort is refused, never silently substituted. The run records the model and effort actually used for audit and display.
+- **Model-call deadlines (C2).** A model call is bounded by a first-output deadline and an inter-output (idle) deadline under an overall ceiling, not by one short fixed deadline, so long tool loops and large deliverables are not silently killed; exceeding a deadline is a visible, retryable failure.
+- **Durable tool lane.** Tools whose work completes in another runtime (subagent children, Document Worker rendering) use the durable-batch extension: the step commit starts the work and parks the operation; the external lane completes it and resumes the run. The extension is available to read tools and to transactional write tools that need no approval pause; it is a contract, not a feature branch in the engine.
 - The engine can be tested without HTTP and without a network using a mock model; the `evals/` runner (§7.2) uses the same engine.
 
 ## 5. Deployment, Isolation & Resilience
@@ -553,6 +560,7 @@ The initial deployment topology uses Docker Compose on a Linux VPS. Its componen
 | **ClamAV** | `clamd` on the sandbox network without egress. Signatures are updated on a schedule by a separate `freshclam` container (on the `egress` network) through a shared volume. Objects that have not been scanned cannot be downloaded or processed |
 | **Document parsers** | External XML entities disabled; compression ratio and uncompressed size limits; structure depth limits |
 | **Download results** | Served with correct `Content-Disposition` and `Content-Type`, without executing active content |
+| **Generated documents (C2)** | Rendered only in the Document Worker from a validated structured specification (no HTML, macros, external relationships, or embedded objects); file names sanitized and made unique; output re-validated as OOXML before it is stored encrypted and processed like an upload |
 
 ### 5.3 Resource budget and fairness across tenants
 
@@ -795,3 +803,4 @@ Architecture changes that affect technology choices, data ownership, or runtime 
 | 1.9 | **Changed (product owner and brief generator, F7.1 brief, 2026-12-06):**<br>• §4.2 OCR and the DOCX preview rendition run as enrichment after `indexed` on the `doc-ocr` and `doc-convert` queues, so documents are usable while they run; `converting` covers images and legacy Word (DOC)<br>• §4.2 OCR v1 languages are English and Indonesian (`OCR_LANGS=eng+ind`)<br>• §10 S3: the OCR criterion covers Indonesian scans |
 | 1.10 | **Added (product owner and brief generator, F7.2 brief, 2026-12-08):** §3.1 Documents domain now covers folders and the document Library; §3.2 library authorization — personal libraries are private to their owner, a shared firm library is readable by all organization members and managed by owners/admins, and copying a library document into a project re-checks current source access and the target's deny state |
 | 1.11 | **Changed (product owner and brief generator, C1 brief, 2026-12-19):** §4.3 keyword retrieval uses any-term ranked matching instead of requiring every query term; context assembly adds model read tools (list, full read with page-range continuation, find in document) for any number of documents instead of a single-document full-context path at run start; search results report coverage. Vector search remains out of the MVP. |
+| 1.12 | **Changed (C2 spec review, 2026-12-19):** §4.3 citations are recorded through a validating citation-recording tool with atomic per-answer numbering and footnote tokens instead of hand-authored final markup; verification uses the intended chunk plus same-version boundary neighbors; citation anchors extend to XLSX sheet plus cell/range and open in the document side panel; chat context artifacts (quoted excerpts, generated-artifact references, document-request answers) are defined as delimited untrusted inputs. §4.4 AI-generated artifacts are first-class encrypted documents/versions with `ai_generated` origin and run/message lineage, rendered in the Document Worker and processed for search and citation. §5.2 generated-document controls. §4.7 per-chat persisted model and effort selection constrained to the reviewed allowlist with `low`/`medium`/`high`/`max` levels, first-output and inter-output model deadlines, the durable tool lane for transactional write tools, and subagent continuation by stable delegation id within the same chat (supersedes the F12 single-answer-lifetime decision while keeping its caps) |

@@ -120,7 +120,9 @@ describe('chat contracts', () => {
       }).success,
     ).toBe(false);
     expect(ChatEffortSchema.safeParse('max').success).toBe(true);
-    expect(ChatEffortSchema.safeParse('medium').success).toBe(false);
+    // C2 A16 widened the effort ladder.
+    expect(ChatEffortSchema.safeParse('medium').success).toBe(true);
+    expect(ChatEffortSchema.safeParse('xhigh').success).toBe(false);
   });
 
   it('defines a strict create-chat request with client retry identities', () => {
