@@ -1889,6 +1889,13 @@ it('renders the thread composer as an elevated 880px shell with a Deep thinking 
     expectRoundSize9(
       view.container.querySelector('[aria-label="Send message"]'),
     );
+    const toolbar = view.container.querySelector<HTMLElement>(
+      '.aui-composer-action-wrapper',
+    )!;
+    expect(toolbar.className).not.toContain('justify-between');
+    expect(
+      view.container.querySelector('[aria-label="Send message"]')?.className,
+    ).toContain('ml-auto');
     const thinking = view.container.querySelector<HTMLButtonElement>(
       '[aria-label="Deep thinking"]',
     )!;
@@ -1933,6 +1940,9 @@ it('renders the thread Stop control as a round size-9 button and keeps the answe
     expectRoundSize9(
       view.container.querySelector('[aria-label="Stop generating"]'),
     );
+    expect(
+      view.container.querySelector('[aria-label="Stop generating"]')?.className,
+    ).toContain('ml-auto');
     expectElevatedShell(
       view.container.querySelector('[data-slot="aui_composer-shell"]'),
     );
