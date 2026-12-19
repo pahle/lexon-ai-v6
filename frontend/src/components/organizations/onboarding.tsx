@@ -14,6 +14,8 @@ import { AuthCard } from '../auth/auth-card';
 import { FormInput } from '../auth/form-input';
 import { FieldGroup } from '../ui/field';
 import { Button } from '../ui/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty';
+import { Skeleton } from '../ui/skeleton';
 import { AuthAlert, AuthSteps, authButtonClass } from '../auth/auth-parts';
 import { PendingButton } from '../forms/pending-button';
 import { useSubmissionLock } from '../forms/use-submission-lock';
@@ -154,39 +156,75 @@ function PendingInvitations({
         ...(cursor ? { cursor } : {}),
       }),
   );
-  if (query.error) return <QueryFailure error={query.error} />;
+  if (query.error)
+    return (
+      <QueryFailure
+        error={query.error}
+        list={{ thing: 'invitations', onRetry: () => void query.refetch() }}
+      />
+    );
+  const items = (query.data?.items ?? initial).filter(
+    (invitation) => invitation.status === 'pending',
+  );
+  if (query.isPending && initial.length === 0)
+    return (
+      <div
+        role="status"
+        aria-label="Loading invitations"
+        className="grid gap-3"
+      >
+        <span className="sr-only">Loading invitations</span>
+        {[0, 1].map((row) => (
+          <Skeleton
+            key={row}
+            aria-hidden="true"
+            className="h-[72px] rounded-xl"
+          />
+        ))}
+      </div>
+    );
+  if (items.length === 0)
+    return (
+      <Empty className="border border-dashed border-border p-5">
+        <EmptyHeader>
+          <EmptyTitle>No pending invitations</EmptyTitle>
+          <EmptyDescription>
+            Continue with your Personal workspace, or create a team in the next
+            step.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   return (
     <>
       <ul className="flex flex-col gap-3">
-        {(query.data?.items ?? initial)
-          .filter((invitation) => invitation.status === 'pending')
-          .map((invitation) => (
-            <li key={invitation.id}>
-              <a
-                className="flex items-center gap-3 rounded-xl border border-border bg-background p-4 text-inherit no-underline"
-                href={'/accept-invitation?invitationId=' + invitation.id}
+        {items.map((invitation) => (
+          <li key={invitation.id}>
+            <a
+              className="flex items-center gap-3 rounded-xl border border-border bg-background p-4 text-inherit no-underline"
+              href={'/accept-invitation?invitationId=' + invitation.id}
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-xs font-semibold tracking-wide text-sidebar-primary-foreground"
               >
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-xs font-semibold tracking-wide text-sidebar-primary-foreground"
-                >
-                  {initials(invitation.organizationName)}
+                {initials(invitation.organizationName)}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate font-medium">
+                  {invitation.organizationName}
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className="truncate font-medium">
-                    {invitation.organizationName}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Review the invitation
-                  </span>
+                <span className="text-xs text-muted-foreground">
+                  Review the invitation
                 </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-              </a>
-            </li>
-          ))}
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </a>
+          </li>
+        ))}
       </ul>
       <div className="hidden has-[button]:block">{pagination}</div>
     </>

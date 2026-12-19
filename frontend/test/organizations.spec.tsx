@@ -218,15 +218,20 @@ test('organization deletion requires exact name and irreversible confirmation', 
   )!;
   expect(overlay.className).toContain('z-[60]');
   expect(dialog.className).toContain('z-[60]');
-  expect(dialog.textContent).toContain('encryption key');
-  expect(dialog.textContent).toContain('documented backup window');
+  expect(dialog.textContent).toContain('workspace becomes unavailable');
+  expect(dialog.textContent).toContain('documented retention window');
+  expect(dialog.textContent).not.toContain('encryption key');
+  expect(dialog.textContent).not.toContain('crypto-shredding');
   const input = dialog.querySelector('input:not([type="checkbox"])')!;
   Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
     'value',
   )!.set!.call(input, 'Protected team');
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  const checkbox = dialog.querySelector('input[type="checkbox"]')!;
+  expect(
+    dialog.querySelector('input[type="checkbox"]')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+  const checkbox = dialog.querySelector('[role="checkbox"]')!;
   checkbox.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await vi.waitFor(() =>
     expect(
@@ -252,12 +257,10 @@ test('organization deletion requires exact name and irreversible confirmation', 
     ),
   );
   await vi.waitFor(() =>
-    expect(dialog.textContent).toContain('Verifying crypto-shredding…'),
+    expect(dialog.textContent).toContain('Deleting organization data…'),
   );
   expect(dialog.textContent).toContain('Deleting organization');
-  expect(dialog.textContent).toContain(
-    'a failure leaves the job visible and retryable',
-  );
+  expect(dialog.textContent).not.toContain('crypto-shredding');
   expect(dialog.textContent).not.toContain('Organization deletion started');
   await view.unmount();
 });
@@ -297,7 +300,12 @@ test('organization deletion shows live queued and failed job states honestly', a
   await vi.waitFor(() =>
     expect(failedView.container.textContent).toContain('Deletion failed'),
   );
-  expect(failedView.container.textContent).toContain('DEK_DESTROY_FAILED');
+  expect(
+    failedView.container.querySelector('[role="alert"]')?.textContent,
+  ).not.toContain('DEK_DESTROY_FAILED');
+  const diagnostics = failedView.container.querySelector('details');
+  expect(diagnostics?.hasAttribute('open')).toBe(false);
+  expect(diagnostics?.textContent).toContain('DEK_DESTROY_FAILED');
   deletionApi.requestOrganizationDeletion.mockClear();
   const openFailed = [...failedView.container.querySelectorAll('button')].find(
     (button) => button.textContent === 'Delete organization',
@@ -310,7 +318,7 @@ test('organization deletion shows live queued and failed job states honestly', a
   );
   const failedDialog = document.body.querySelector('[role="alertdialog"]')!;
   expect(failedDialog.textContent).toContain(
-    'Completion is impossible until crypto-shredding is confirmed.',
+    'Retry deletion or contact support if it fails again.',
   );
   const retry = [...failedDialog.querySelectorAll('button')].find(
     (button) => button.textContent === 'Retry verification',

@@ -447,6 +447,13 @@ describe('F17 usage settings surface', () => {
     expect(view.container.textContent).toContain('100% block');
     expect(view.container.textContent).toContain('Warning threshold reached');
     expect(view.container.textContent).toContain('80% used');
+    expect(view.container.textContent).not.toContain('OpenRouter');
+    expect(
+      view.container.querySelector('[data-slot="usage-state"]')?.className,
+    ).toContain('text-lexon-verification-review');
+    expect(
+      view.container.querySelector('[data-slot="usage-progress"]')?.className,
+    ).toContain('bg-lexon-status-warning');
     expect(view.container.textContent).toContain(
       'New runs still start. Organization owners and admins are warned before admission once usage reaches 80%.',
     );
@@ -456,7 +463,7 @@ describe('F17 usage settings surface', () => {
     ).toBe('Monthly credit limit');
     expect(view.container.textContent).toContain('Exact provider cost');
     expect(view.container.textContent).toContain(
-      'Missing rows are reconciled hourly from generation metadata.',
+      'Missing usage rows are reconciled hourly from generation metadata.',
     );
     await inputValue(
       view.container.querySelector('input[aria-label="Monthly credit limit"]')!,

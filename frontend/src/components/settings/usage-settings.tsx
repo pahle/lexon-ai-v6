@@ -47,7 +47,7 @@ export function UsageSettings({
       ? 'New AI runs are blocked until the budget is raised or the next UTC month starts. Runs already in progress finish.'
       : ratio >= 8000
         ? 'New runs still start. Organization owners and admins are warned before admission once usage reaches 80%.'
-        : 'Usage resets at the start of each UTC month. Exact OpenRouter credits are recorded after each AI step.';
+        : 'Usage resets at the start of each UTC month. Exact AI provider credits are recorded after each AI step.';
   const monthLabel = new Intl.DateTimeFormat('en-US', {
     month: 'long',
     year: 'numeric',
@@ -91,7 +91,10 @@ export function UsageSettings({
               in {monthLabel} (UTC)
             </div>
           </div>
-          <div className="rounded-lg border px-3 py-2 text-right text-sm font-medium">
+          <div
+            data-slot="usage-state"
+            className={`rounded-lg border px-3 py-2 text-right text-sm font-medium ${ratio >= 10000 ? 'text-lexon-status-danger' : ratio >= 8000 ? 'text-lexon-verification-review' : 'text-lexon-verification-verified'}`}
+          >
             {stateLabel}
             <div className="text-xs font-normal text-muted-foreground">
               {unlimited ? 'no monthly limit' : `${percent}% used`}
@@ -102,7 +105,8 @@ export function UsageSettings({
           <>
             <div className="mt-5 h-2 rounded-full bg-muted">
               <div
-                className={`h-2 rounded-full ${ratio >= 10000 ? 'bg-destructive' : ratio >= 8000 ? 'bg-amber-500' : 'bg-primary'}`}
+                data-slot="usage-progress"
+                className={`h-2 rounded-full ${ratio >= 10000 ? 'bg-lexon-status-danger' : ratio >= 8000 ? 'bg-lexon-status-warning' : 'bg-primary'}`}
                 style={{ width: `${Math.min(100, ratio / 100)}%` }}
               />
             </div>
@@ -115,7 +119,7 @@ export function UsageSettings({
         ) : null}
         {ratio >= 8000 ? (
           <div
-            className={`mt-4 rounded-lg border p-3 text-sm ${ratio >= 10000 ? 'border-destructive/30 text-destructive' : 'border-amber-500/30 text-amber-700 dark:text-amber-400'}`}
+            className={`mt-4 rounded-lg border p-3 text-sm ${ratio >= 10000 ? 'border-lexon-status-danger/30 text-lexon-status-danger' : 'border-lexon-status-warning/30 text-lexon-verification-review'}`}
           >
             <div className="font-medium">
               {ratio >= 10000
@@ -221,8 +225,8 @@ export function UsageSettings({
           <div>
             <div className="text-sm font-medium">Exact provider cost</div>
             <p className="text-sm text-muted-foreground">
-              Credits come from OpenRouter usage accounting after each AI step.
-              Missing rows are reconciled hourly from generation metadata.
+              Credits come from exact AI provider accounting after each AI step.
+              Missing usage rows are reconciled hourly from generation metadata.
             </p>
           </div>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
