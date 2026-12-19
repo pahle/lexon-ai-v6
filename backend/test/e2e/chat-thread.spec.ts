@@ -33,6 +33,93 @@ async function workerControl(
   } | null;
 }
 
+type DiagnosticTreeMessage = {
+  id?: string;
+  parentId?: string | null;
+  role?: string;
+  runId?: string;
+  requestId?: string;
+  status?: string;
+  text?: string;
+};
+
+function summarizeDiagnosticMessage(message: DiagnosticTreeMessage) {
+  return {
+    id: message.id,
+    parentId: message.parentId,
+    role: message.role,
+    runId: message.runId,
+    requestId: message.requestId,
+    status: message.status,
+    textPrefix: message.text?.slice(0, 120),
+  };
+}
+
+async function canonicalTreeDiagnostics(
+  page: Page,
+  apiUrl: string,
+  chatId: string,
+  headers: Record<string, string>,
+) {
+  try {
+    const response = await page.request.get(`${apiUrl}/api/chats/${chatId}`, {
+      headers,
+    });
+    const body = await response.text();
+    try {
+      const tree = JSON.parse(body) as {
+        messages?: DiagnosticTreeMessage[];
+      };
+      const messages = tree.messages ?? [];
+      const terminalStatuses = new Set(['completed', 'failed', 'cancelled']);
+      return {
+        status: response.status(),
+        activeAssistantMessages: messages
+          .filter(
+            (message) =>
+              message.role === 'assistant' &&
+              message.status !== undefined &&
+              !terminalStatuses.has(message.status),
+          )
+          .map(summarizeDiagnosticMessage),
+        messages: messages.map(summarizeDiagnosticMessage),
+      };
+    } catch {
+      return { status: response.status(), body: body.slice(0, 1_000) };
+    }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function composerDiagnostics(page: Page) {
+  try {
+    return await page
+      .getByRole('textbox', { name: 'Message input' })
+      .evaluate((element) => {
+        const textarea = element as HTMLTextAreaElement;
+        const shell = textarea.closest('[data-slot="aui_composer-shell"]');
+        const root = shell?.parentElement;
+        return {
+          value: textarea.value,
+          placeholder: textarea.placeholder,
+          disabled: textarea.disabled,
+          reasonLine:
+            root?.querySelector('[role="status"]')?.textContent ?? null,
+          buttons: Array.from(root?.querySelectorAll('button') ?? []).map(
+            (button) => ({
+              label: button.getAttribute('aria-label'),
+              disabled: button.disabled,
+              type: button.getAttribute('type'),
+            }),
+          ),
+        };
+      });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 async function latestRunId(
   page: Page,
   apiUrl: string,
@@ -730,15 +817,78 @@ test('restores a failed answer with retry and a cancelled answer with stopped st
       message.role === 'assistant' && message.runId ? [message.runId] : [],
     ),
   );
-  await composer.fill('[runtime-proof:hold] task14 stop state');
-  await composer.press('Enter');
-  const runId = await latestRunId(
-    page,
-    stack.apiUrl,
-    chatId,
-    headers,
-    previousRunIds,
-  );
+  const sendRequests: Array<{ url: string; postData: string | null }> = [];
+  let sendResponseObservation: { status: number; body: string } | undefined;
+  let runId!: string;
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === `/api/chats/${chatId}/messages`
+    )
+      sendRequests.push({
+        url: request.url(),
+        postData: request.postData(),
+      });
+  });
+  try {
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      'Ask Lexon about a contract, a regulation, or a case...',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Stop generating' }),
+    ).toHaveCount(0);
+    await composer.fill('[runtime-proof:hold] task14 stop state');
+    await expect(
+      page.getByRole('button', { name: 'Send message' }),
+    ).toBeEnabled();
+    const sendPosted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === `/api/chats/${chatId}/messages`,
+      { timeout: 15_000 },
+    );
+    await composer.press('Enter');
+    const sendResponse = await sendPosted;
+    const sendResponseBody = await sendResponse
+      .text()
+      .catch((error) =>
+        error instanceof Error
+          ? `<unreadable: ${error.message}>`
+          : '<unreadable>',
+      );
+    sendResponseObservation = {
+      status: sendResponse.status(),
+      body: sendResponseBody.slice(0, 2_000),
+    };
+    expect(sendResponse.status()).toBe(201);
+    runId = await latestRunId(
+      page,
+      stack.apiUrl,
+      chatId,
+      headers,
+      previousRunIds,
+    );
+  } catch (error) {
+    const [composerState, canonicalTree] = await Promise.all([
+      composerDiagnostics(page),
+      canonicalTreeDiagnostics(page, stack.apiUrl, chatId, headers),
+    ]);
+    await test.info().attach('hold-send-diagnostics', {
+      body: JSON.stringify(
+        {
+          sendRequests,
+          sendResponse: sendResponseObservation ?? null,
+          composerState,
+          canonicalTree,
+        },
+        null,
+        2,
+      ),
+      contentType: 'application/json',
+    });
+    throw error;
+  }
   let stoppedAssistantId: string | undefined;
   await expect
     .poll(async () => {

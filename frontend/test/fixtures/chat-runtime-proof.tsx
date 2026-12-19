@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActionBarPrimitive,
   BranchPickerPrimitive,
@@ -16,6 +16,7 @@ import {
   ChatComposerCancel,
   ChatRuntime,
 } from '@/components/chat/chat-runtime';
+import { createChatClient } from '@/lib/chat-client';
 
 export default function ChatRuntimeProofPage() {
   const [chatId, setChatId] = useState<string>();
@@ -23,6 +24,7 @@ export default function ChatRuntimeProofPage() {
   const [tree, setTree] = useState<ChatDetail>();
   const [runId, setRunId] = useState<string>();
   const [error, setError] = useState('');
+  const client = useMemo(() => createChatClient({ baseUrl: '/api' }), []);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -82,6 +84,17 @@ export default function ChatRuntimeProofPage() {
         chatId={chatId}
         tree={tree}
         onRunId={setRunId}
+        onTreeRefresh={(signal, ifNoneMatch) =>
+          client.get(chatId, {
+            signal,
+            ...(ifNoneMatch === undefined ? {} : { ifNoneMatch }),
+          })
+        }
+        onTreeUpdate={(next) =>
+          setTree((current) =>
+            current ? { ...current, ...next, access: current.access } : current,
+          )
+        }
       >
         <ThreadPrimitive.Root>
           <output data-testid="active-run-id">{runId ?? ''}</output>
