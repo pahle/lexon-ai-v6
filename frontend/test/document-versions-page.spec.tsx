@@ -422,3 +422,52 @@ it('viewers cannot manage versions and the sole remaining version has no delete 
   );
   await ownerView.unmount();
 });
+
+it('a versions-list failure renders a retryable load failure, never endless loading', async () => {
+  const v1 = version({});
+  const client = clientWith(detail(v1), { items: [v1], pageInfo: { nextCursor: null } });
+  vi.mocked(client.versions).mockRejectedValueOnce(new Error('offline'));
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'Matter', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /could not load the versions/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).not.toContain('Preparing the versions');
+  vi.mocked(client.versions).mockResolvedValue({ items: [v1], pageInfo: { nextCursor: null } });
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /try again/i.test(el.textContent ?? ''),
+  )!;
+  await act(async () => retry.click());
+  await settleUntil(() => (view.container.textContent ?? '').includes('Uploaded by'));
+  await view.unmount();
+});
+
+it('a ready prior version carries an Open action before any destructive action', async () => {
+  const v1 = version({ versionNumber: 1, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+  const v2 = version({ versionNumber: 2, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+  const client = clientWith(detail(v2), { items: [v2, v1], pageInfo: { nextCursor: null } });
+  const view = await render(
+    tree(
+      <DocumentVersionsPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        matter={{ name: 'Matter', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() => (view.container.textContent ?? '').includes('Uploaded by'));
+  await openVersionRowMenu(view, 1);
+  expect(menuItem('Open')).toBeTruthy();
+  await view.unmount();
+});

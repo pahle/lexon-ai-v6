@@ -38,12 +38,14 @@ export function useDocumentActionDialogs({
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [renamePending, setRenamePending] = useState(false);
+  const [renameError, setRenameError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   return {
     openRename: () => {
       setRenameValue(displayName);
+      setRenameError('');
       setRenaming(true);
     },
     openDelete: () => {
@@ -75,6 +77,11 @@ export function useDocumentActionDialogs({
                     setRenaming(false);
                     onRenamed();
                   })
+                  .catch(() =>
+                    setRenameError(
+                      'The document could not be renamed. Please try again.',
+                    ),
+                  )
                   .finally(() => setRenamePending(false));
               }}
             >
@@ -87,6 +94,11 @@ export function useDocumentActionDialogs({
                   disabled={renamePending}
                 />
               </Field>
+              {renameError ? (
+                <p role="alert" className="text-destructive mt-2 text-sm">
+                  {renameError}
+                </p>
+              ) : null}
               <DialogFooter className="mt-4">
                 <Button
                   type="button"
@@ -95,7 +107,10 @@ export function useDocumentActionDialogs({
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={renamePending}>
+                <Button
+                  type="submit"
+                  disabled={renamePending || renameValue.trim() === ''}
+                >
                   Rename
                 </Button>
               </DialogFooter>

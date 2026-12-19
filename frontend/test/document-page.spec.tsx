@@ -427,3 +427,124 @@ it('single document delete surfaces a legal-hold refusal honestly', async () => 
   await view.unmount();
   await head.unmount();
 });
+
+it('a server or network failure never renders as not found and remains retryable', async () => {
+  const error = Object.assign(new Error('server unavailable'), { status: 500 });
+  const client = clientWith(error, {
+    items: [],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /could not load the document/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).not.toContain('Document not found');
+  vi.mocked(client.detail).mockResolvedValue(detail(version()));
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /try again/i.test(el.textContent ?? ''),
+  )!;
+  act(() => retry.click());
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
+  await view.unmount();
+});
+
+it('a terminally failed version renders as failed, with a retryable retry action', async () => {
+  const failed = version({ status: 'failed', reasonCode: 'invalid_pdf' });
+  const client = clientWith(detail(failed), {
+    items: [failed],
+    pageInfo: { nextCursor: null },
+  });
+  vi.mocked(client.retry).mockRejectedValueOnce(new Error('offline'));
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+        matter={{ name: 'Matter', access: 'owner' }}
+        userId={uploaderId}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /could not be processed/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).not.toMatch(/still processing/i);
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /^retry$/i.test(el.textContent?.trim() ?? ''),
+  )!;
+  act(() => retry.click());
+  await settleUntil(() =>
+    /could not be restarted/i.test(view.container.textContent ?? ''),
+  );
+  await view.unmount();
+});
+
+it('unsupported types say the preview is unavailable and keep download available', async () => {
+  const image = version({
+    mediaType: 'application/zip' as never,
+    originalFileName: 'scan.png',
+  });
+  const client = clientWith(detail(image), {
+    items: [image],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={fakeLoader()}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /preview is not available/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).toContain('Download');
+  await view.unmount();
+});
+
+it('a failed PDF load offers retry instead of only a download fallback', async () => {
+  let fail = true;
+  const loadDocument = vi.fn(async () => {
+    if (fail) throw new Error('network');
+    return fakeLoader()();
+  });
+  const client = clientWith(detail(version()), {
+    items: [version()],
+    pageInfo: { nextCursor: null },
+  });
+  const view = await render(
+    tree(
+      <DocumentPage
+        client={client}
+        projectId={projectId}
+        documentId={documentId}
+        loadDocument={loadDocument}
+      />,
+    ),
+  );
+  await settleUntil(() =>
+    /preview could not be loaded/i.test(view.container.textContent ?? ''),
+  );
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /try again/i.test(el.textContent ?? ''),
+  )!;
+  fail = false;
+  act(() => retry.click());
+  await settleUntil(() => view.container.querySelector('canvas') !== null);
+  expect(loadDocument).toHaveBeenCalledTimes(2);
+  await view.unmount();
+});

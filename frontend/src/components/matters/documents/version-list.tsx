@@ -6,6 +6,7 @@
 import type { FC } from 'react';
 import {
   DownloadIcon,
+  ExternalLinkIcon,
   PencilIcon,
   RotateCcwIcon,
   TrashIcon,
@@ -28,6 +29,7 @@ export const VersionList: FC<{
   onRestore?: (version: DocumentVersionSummary) => void;
   onRename?: (version: DocumentVersionSummary) => void;
   onDelete?: (version: DocumentVersionSummary) => void;
+  onOpen?: (version: DocumentVersionSummary) => void;
 }> = ({
   versions,
   currentVersionId,
@@ -37,9 +39,16 @@ export const VersionList: FC<{
   onRestore,
   onRename,
   onDelete,
+  onOpen,
 }) => {
   const rowActions = (row: DocumentVersionSummary) => {
     const items = [];
+    if (row.status === 'ready' && onOpen)
+      items.push({
+        label: 'Open',
+        icon: ExternalLinkIcon,
+        onSelect: () => onOpen(row),
+      });
     if (canDownload && row.status === 'ready')
       items.push({
         label: 'Download',

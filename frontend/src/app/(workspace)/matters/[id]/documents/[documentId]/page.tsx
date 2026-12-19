@@ -51,6 +51,10 @@ export default function DocumentRoute() {
   );
   const citationAnchor = parseCitationAnchor(page, searchParams.get('anchor'));
   const focusEditId = searchParams.get('focusEdit');
+  const requestedVersion = Number.parseInt(
+    searchParams.get('version') ?? '',
+    10,
+  );
   // The breadcrumb chip and the role-gated header menu read the matter's
   // name and the caller's access; the document itself carries neither.
   const matter = useQuery({
@@ -73,6 +77,9 @@ export default function DocumentRoute() {
       authorName={identity.user.name}
       {...(focusEditId ? { focusEditId } : {})}
       initialPage={page}
+      {...(Number.isFinite(requestedVersion) && requestedVersion > 0
+        ? { versionNumber: requestedVersion }
+        : {})}
       {...(citationAnchor ? { citationAnchor } : {})}
     />
   );
