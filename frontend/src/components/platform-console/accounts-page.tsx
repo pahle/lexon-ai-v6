@@ -50,7 +50,7 @@ const TWO_STEP = [
 ];
 const tone = {
   active: 'neutral',
-  unverified: 'warning',
+  unverified: 'attention',
   disabled: 'inactive',
 } as const;
 

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { DataTable } from '../../src/components/data-views';
 import { render } from '../render';
@@ -50,11 +48,14 @@ test('a 767px viewport uses mobile rows', async () => {
 });
 
 test('the data-views kit does not use the forbidden sm breakpoint classes', () => {
-  const root = join(process.cwd(), 'frontend/src/components/data-views');
-  const files = readdirSync(root, { recursive: true })
-    .filter((name) => String(name).endsWith('.tsx'))
-    .map((name) => join(root, String(name)));
-  for (const file of files) {
-    expect(readFileSync(file, 'utf8'), file).not.toMatch(/(^|[\s"'])max?sm:/);
-  }
+  const sources = import.meta.glob<string>(
+    '../../src/components/data-views/**/*.tsx',
+    {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    },
+  );
+  for (const [file, source] of Object.entries(sources))
+    expect(source, file).not.toMatch(/(^|[\s"'])max?sm:/);
 });

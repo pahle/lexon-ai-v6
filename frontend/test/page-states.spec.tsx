@@ -124,8 +124,8 @@ test('page heading uses the DS2 serif heading treatment without retired tokens',
 
   const heading = host.querySelector('h1');
   expect(heading?.className).toContain('font-serif');
-  expect(heading?.className).toContain('text-2xl');
-  expect(heading?.className).toContain('font-bold');
+  expect(heading?.className).toContain('text-[32px]');
+  expect(heading?.className).toContain('font-normal');
   expect(heading?.className).not.toContain('--font-size-heading');
   await act(async () => root.unmount());
 });

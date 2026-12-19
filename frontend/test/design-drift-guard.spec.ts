@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 
 type Violation = {
@@ -9,7 +7,11 @@ type Violation = {
   value: string;
 };
 
-const SOURCE_ROOT = join(process.cwd(), 'frontend/src');
+const sources = import.meta.glob<string>('../src/**/*.{ts,tsx}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 const PALETTE =
   /\b(?:bg|text|border|ring|fill|stroke)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/;
 const HEX_CLASS = /\[[^\]]*#[0-9a-fA-F]{3,8}[^\]]*\]/;
@@ -20,14 +22,6 @@ function stripComments(source: string) {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
-}
-
-function sourceFiles(root = SOURCE_ROOT): string[] {
-  return readdirSync(root, { recursive: true })
-    .map(String)
-    .filter((name) => /\.(?:ts|tsx)$/.test(name))
-    .map((name) => join(root, name))
-    .sort();
 }
 
 function lineOf(source: string, index: number) {
@@ -76,8 +70,8 @@ export function scanDesignDrift(source: string, file: string): Violation[] {
 }
 
 function scanTree() {
-  return sourceFiles().flatMap((path) =>
-    scanDesignDrift(readFileSync(path, 'utf8'), relative(process.cwd(), path)),
+  return Object.entries(sources).flatMap(([file, source]) =>
+    scanDesignDrift(source, file.replace('../', 'frontend/')),
   );
 }
 

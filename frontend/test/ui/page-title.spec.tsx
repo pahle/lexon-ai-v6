@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { DataListPage, RecordHeader } from '../../src/components/data-views';
 import { PageHeader } from '../../src/components/shell/page-header';
 import { PageTitle } from '../../src/components/ui/page-title';
 import { render } from '../render';
+import tabularNewReviewSource from '../../src/components/tabular/tabular-new-review-page.tsx?raw';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/matters' }));
 
@@ -21,7 +21,10 @@ test('PageTitle exposes the page and record recipes', async () => {
       <PageTitle variant="record">Matter one</PageTitle>
     </>,
   );
-  const [page, record] = Array.from(view.container.querySelectorAll('h1'));
+  const [page, record] = Array.from(view.container.querySelectorAll('h1')) as [
+    HTMLHeadingElement,
+    HTMLHeadingElement,
+  ];
   expect(page.getAttribute('data-slot')).toBe('page-title');
   expect(page.getAttribute('data-variant')).toBe('page');
   expect([...classes(page)]).toEqual(
@@ -73,10 +76,7 @@ test('list, shell, and record headers use the PageTitle primitive', async () => 
 });
 
 test('the new tabular review page uses PageTitle instead of a hand-written h1', () => {
-  const source = readFileSync(
-    'frontend/src/components/tabular/tabular-new-review-page.tsx',
-    'utf8',
-  );
+  const source = tabularNewReviewSource;
   expect(source).toContain('<PageTitle');
   expect(source).not.toMatch(/<h1 className="font-serif text-\[32px\]/);
 });

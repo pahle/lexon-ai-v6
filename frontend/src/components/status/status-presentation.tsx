@@ -80,7 +80,13 @@ export function StatusBadge({
     <Badge
       variant="outline"
       data-tone={tone}
-      className={cn('border-current/25', presentation.className, className)}
+      className={cn(
+        tone === 'attention' || tone === 'failed'
+          ? 'border-lexon-red-text/45'
+          : 'border-current/25',
+        presentation.className,
+        className,
+      )}
     >
       {showIcon && Icon ? (
         <Icon aria-hidden="true" data-icon="inline-start" />
