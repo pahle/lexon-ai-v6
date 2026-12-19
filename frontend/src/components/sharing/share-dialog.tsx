@@ -79,12 +79,13 @@ export function ShareDialog({
   useEffect(() => {
     if (open) {
       wasOpen.current = true;
-      window.setTimeout(() => inputRef.current?.focus(), 0);
+      if (!current.isPending && !current.isError)
+        window.setTimeout(() => inputRef.current?.focus(), 0);
     } else if (wasOpen.current) {
       wasOpen.current = false;
       finalFocus?.current?.focus();
     }
-  }, [finalFocus, open]);
+  }, [current.isError, current.isPending, finalFocus, open]);
 
   const setBusyKey = (key: string, value: boolean) =>
     setBusy((old) => {
@@ -95,7 +96,7 @@ export function ShareDialog({
     });
   const inlineError = (error: unknown, operation: string) =>
     staleCopy(error)
-      ? 'This sharing state changed. Refresh the list before trying again.'
+      ? 'This sharing state changed. The list has been refreshed.'
       : presentError({
           error,
           context: 'inline',
@@ -114,6 +115,7 @@ export function ShareDialog({
       const next = { ...old };
       delete next[rowId];
       delete next.add;
+      delete next.shares;
       return next;
     });
     const scopeCurrent = () => isTenantScopeCurrent(queryClient, scope);
@@ -125,8 +127,9 @@ export function ShareDialog({
     } catch (error) {
       if (!scopeCurrent()) return;
       const copy = inlineError(error, operation);
-      if (staleCopy(error)) await current.refetch();
-      setErrors((old) => ({ ...old, [rowId]: copy }));
+      const stale = staleCopy(error);
+      if (stale) await current.refetch();
+      setErrors((old) => ({ ...old, [stale ? 'shares' : rowId]: copy }));
     } finally {
       setBusyKey(key, false);
     }
@@ -298,6 +301,7 @@ export function ShareDialog({
                   <Button
                     type="button"
                     size="sm"
+                    className="w-28"
                     disabled={busy.add}
                     onClick={() => void addPicked()}
                   >
@@ -315,6 +319,11 @@ export function ShareDialog({
               {errors.add ? (
                 <p role="alert" className="text-destructive text-sm">
                   {errors.add}
+                </p>
+              ) : null}
+              {errors.shares ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {errors.shares}
                 </p>
               ) : null}
               <SharePeople

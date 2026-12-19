@@ -129,6 +129,64 @@ test('aborts a superseded search so a late result cannot overwrite the newer que
   await view.unmount();
 });
 
+test('ArrowDown moves through candidates, Enter picks, and long names clamp', async () => {
+  const siti: OrgMemberSummary = {
+    ...dewi,
+    name: 'Siti Rahmawati Ningsih',
+    email: 'siti.rahmawati.ningsih@hukum-nusantara.example.test',
+  };
+  const onPick = vi.fn();
+  const view = await render(
+    tree(
+      <MemberSearch
+        scope={scope}
+        query=""
+        onQueryChange={() => undefined}
+        searchMembers={async () => [siti, andi]}
+        excludeUserIds={new Set()}
+        onPick={onPick}
+        debounceMs={1}
+      />,
+    ).node,
+  );
+  const input = view.container.querySelector('input')!;
+  await type(input, 'Siti');
+  await advance(10);
+  await settleUntil(
+    () =>
+      document.body.textContent?.includes('Siti Rahmawati Ningsih') === true,
+  );
+  const candidates = [
+    ...document.body.querySelectorAll<HTMLButtonElement>(
+      '[data-member-candidate]',
+    ),
+  ];
+  expect(candidates).toHaveLength(2);
+  expect(candidates[0]?.querySelector('span')?.className).toContain(
+    'line-clamp-2',
+  );
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+  });
+  expect(document.activeElement).toBe(candidates[0]);
+  await act(async () => {
+    candidates[0]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+  });
+  expect(document.activeElement).toBe(candidates[1]);
+  input.focus();
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+  });
+  expect(onPick).toHaveBeenCalledWith(siti);
+  await view.unmount();
+});
+
 test('renders empty and failure states with retry while preserving the draft', async () => {
   let fail = true;
   const search = vi.fn(async () => {

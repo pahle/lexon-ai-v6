@@ -238,7 +238,7 @@ export class SkillsService {
         content: ref.content,
         sortOrder: ref.sortOrder,
       })),
-      shares,
+      shares: shares.map(({ userId, role }) => ({ userId, role })),
       ...capabilities(access),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

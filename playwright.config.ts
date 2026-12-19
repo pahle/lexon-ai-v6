@@ -85,6 +85,7 @@ export default defineConfig({
         'backend/test/e2e/usage-audit.spec.ts',
         'backend/test/e2e/lifecycle-deletion.spec.ts',
         'backend/test/e2e/workflows.spec.ts',
+        'backend/test/e2e/f-sharing.spec.ts',
         'backend/test/e2e/webresearch.spec.ts',
         'backend/test/e2e/subagents.spec.ts',
       ],

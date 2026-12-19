@@ -11,7 +11,6 @@ export function skillShareAdapter({
   skill: SkillDetail;
   owner: SharePerson | null;
 }): ShareAdapter {
-  let visibility = skill.visibility;
   return {
     resourceKey: skill.key,
     noun: 'skill',
@@ -21,10 +20,13 @@ export function skillShareAdapter({
     roles: ['viewer', 'editor'],
     owner,
     async list() {
-      const truth = await client.listShares(skill.key);
+      const [truth, currentSkill] = await Promise.all([
+        client.listShares(skill.key),
+        client.read(skill.key),
+      ]);
       return {
         visibility: {
-          value: visibility,
+          value: currentSkill.visibility,
           ...(skill.scope === 'personal'
             ? {
                 organizationDisabledReason:
@@ -53,8 +55,7 @@ export function skillShareAdapter({
       await client.deleteShare(skill.key, userId);
     },
     async setVisibility(value) {
-      const updated = await client.update(skill.key, { visibility: value });
-      visibility = updated.visibility;
+      await client.update(skill.key, { visibility: value });
     },
   };
 }

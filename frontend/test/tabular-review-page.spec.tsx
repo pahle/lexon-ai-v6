@@ -4,7 +4,6 @@ import type { TabularApi } from '../src/lib/tabular-api';
 import { TabularReviewPage } from '../src/components/tabular/tabular-review-page';
 import { act } from 'react';
 import { render, settle, settleUntil } from './render';
-import { identityApi } from '../src/components/organizations/page-state';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -146,13 +145,20 @@ class EventSourceStub {
 
 vi.stubGlobal('EventSource', EventSourceStub);
 
-function renderPage(client: TabularApi) {
+function renderPage(
+  client: TabularApi,
+  searchMembers?: Parameters<typeof TabularReviewPage>[0]['searchMembers'],
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <TabularReviewPage client={client} reviewId={REVIEW_ID} />
+      <TabularReviewPage
+        client={client}
+        reviewId={REVIEW_ID}
+        searchMembers={searchMembers}
+      />
     </QueryClientProvider>,
   );
 }
@@ -784,35 +790,25 @@ it('adds a document through the document picker', async () => {
   await view.unmount();
 });
 
-it('loads organization members so a review can be shared', async () => {
-  const memberPage = {
-    items: [
-      {
-        version: 1,
-        id: 'abababab-abab-4bab-8bab-abababababab',
-        userId: '33333333-3333-4333-8333-333333333333',
-        organizationId: '55555555-5555-4555-8555-555555555555',
-        name: 'Sari Wibowo',
-        email: 'sari@kantorhukum.id',
-        role: 'member',
-        createdAt: '2026-12-16T08:00:00.000Z',
-      },
-    ],
-    nextCursor: null,
+it('searches organization members and shares a review through the shared dialog', async () => {
+  const member = {
+    version: 1 as const,
+    userId: '33333333-3333-4333-8333-333333333333',
+    name: 'Sari Wibowo',
+    email: 'sari@kantorhukum.id',
+    role: 'member' as const,
   };
-  const members = vi
-    .spyOn(identityApi, 'listMembers')
-    .mockResolvedValue(memberPage as never);
+  const searchMembers = vi.fn(async () => [member]);
   const client = clientWithDetail(detail());
   client.listShares = vi.fn(async () => []) as never;
   client.grantShare = vi.fn(async () => ({
-    userId: '33333333-3333-4333-8333-333333333333',
-    displayName: 'Sari Wibowo',
-    email: 'sari@kantorhukum.id',
+    userId: member.userId,
+    displayName: member.name,
+    email: member.email,
     role: 'viewer' as const,
     createdAt: '2026-12-16T10:00:00.000Z',
   })) as never;
-  const view = await renderPage(client);
+  const view = await renderPage(client, searchMembers);
   const container = view.container;
   await settleUntil(() =>
     (container.textContent ?? '').includes('Vendor agreement risk matrix'),
@@ -823,40 +819,56 @@ it('loads organization members so a review can be shared', async () => {
   await act(async () => share.click());
   await settleUntil(
     () =>
-      document.body.querySelector('input[aria-label="Member email"]') !== null,
+      document.body.querySelector(
+        'input[aria-label="Add people by name or email"]',
+      ) !== null,
   );
-  const emailInput = document.body.querySelector(
-    'input[aria-label="Member email"]',
+  const input = document.body.querySelector(
+    'input[aria-label="Add people by name or email"]',
   ) as HTMLInputElement;
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       'value',
     )!.set!;
-    setter.call(emailInput, 'sari@kantorhukum.id');
-    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+    setter.call(input, 'Sari');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const dialog = document.body
-    .querySelector('#tabular-share-title')!
-    .closest('[role="dialog"]')!;
-  const shareButton = Array.from(dialog.querySelectorAll('button')).find(
-    (button) => button.textContent?.trim() === 'Share',
+  await settleUntil(() => searchMembers.mock.calls.length > 0);
+  await settleUntil(() =>
+    document.body.textContent?.includes('sari@kantorhukum.id'),
+  );
+  const candidate = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.includes('Sari Wibowo'),
   )!;
-  await act(async () => shareButton.click());
+  await act(async () => candidate.click());
+  await settleUntil(() =>
+    Array.from(document.body.querySelectorAll('button')).some(
+      (button) => button.textContent?.trim() === 'Add',
+    ),
+  );
+  const add = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Add',
+  )!;
+  await act(async () => add.click());
   await settleUntil(
     () =>
       (client.grantShare as never as ReturnType<typeof vi.fn>).mock.calls
         .length > 0,
   );
-  expect(members).toHaveBeenCalledWith(
-    '55555555-5555-4555-8555-555555555555',
-    expect.objectContaining({ limit: 100 }),
-  );
+  expect(searchMembers).toHaveBeenCalledWith('Sari', expect.any(AbortSignal));
   expect(client.grantShare).toHaveBeenCalledWith(REVIEW_ID, {
-    userId: '33333333-3333-4333-8333-333333333333',
+    userId: member.userId,
     role: 'viewer',
   });
-  members.mockRestore();
+  const done = Array.from(document.body.querySelectorAll('button')).find(
+    (button) => button.textContent?.trim() === 'Done',
+  )!;
+  await act(async () => done.click());
+  await settleUntil(
+    () => document.body.querySelector('[role="dialog"]') === null,
+  );
+  expect(document.activeElement).toBe(share);
   await view.unmount();
 });
 

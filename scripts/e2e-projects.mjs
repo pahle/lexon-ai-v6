@@ -44,6 +44,7 @@ export const E2E_SHARD_PLAN = [
     projects: [
       'brand-visual',
       'tabular-review',
+      'chat-browser',
       'identity-api',
       'identity-browser',
     ],
@@ -61,6 +62,7 @@ export const E2E_SHARD_PLAN = [
       e2e('brand-visual-library-actions'),
       // F10 workflow catalog/detail/share captures; own-provisioned users.
       e2e('brand-visual-workflows'),
+      e2e('f-sharing'),
       // F11 web research captures (T10); fixture-driven, order-free.
       e2e('brand-visual-webresearch'),
       // F12 subagent captures; fixture-driven, order-free.

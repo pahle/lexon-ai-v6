@@ -15,6 +15,7 @@ import {
   EllipsisIcon,
 } from 'lucide-react';
 import type {
+  OrgMemberSummary,
   TabularCell,
   TabularReviewDetail,
   TabularReviewStreamEvent,
@@ -191,9 +192,13 @@ const ROLE_LABEL = {
 export function TabularReviewPage({
   client,
   reviewId,
+  searchMembers,
 }: {
   client: TabularApi;
   reviewId: string;
+  searchMembers?:
+    | ((query: string, signal?: AbortSignal) => Promise<OrgMemberSummary[]>)
+    | undefined;
 }) {
   const [selected, setSelected] = useState<Selection>(null);
   const [costEstimate, setCostEstimate] = useState<TabularRunEstimate | null>(
@@ -774,22 +779,21 @@ export function TabularReviewPage({
           }}
         />
       ) : null}
-      {shareOpen ? (
-        <ShareDialog
-          adapter={tabularShareAdapter({
-            client,
-            review: { id: reviewId, name: detail?.name ?? '' },
-            owner: shareOwnerFromIdentity(identity),
-          })}
-          scope={{
-            orgId: organizationId ?? '',
-            userId: identity?.user.id ?? '',
-          }}
-          open={shareOpen}
-          finalFocus={shareTriggerRef}
-          onOpenChange={setShareOpen}
-        />
-      ) : null}
+      <ShareDialog
+        adapter={tabularShareAdapter({
+          client,
+          review: { id: reviewId, name: detail?.name ?? '' },
+          owner: shareOwnerFromIdentity(identity),
+        })}
+        scope={{
+          orgId: organizationId ?? '',
+          userId: identity?.user.id ?? '',
+        }}
+        open={shareOpen}
+        finalFocus={shareTriggerRef}
+        searchMembers={searchMembers}
+        onOpenChange={setShareOpen}
+      />
       {costEstimate || estimateState === 'estimating' ? (
         costEstimate ? (
           <TabularCostDialog

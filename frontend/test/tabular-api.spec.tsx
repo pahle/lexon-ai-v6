@@ -123,6 +123,31 @@ describe('tabular api client', () => {
     expect(init.method).toBe('PATCH');
   });
 
+  test('parses the backend share list and mutation envelopes', async () => {
+    const share = {
+      userId: ROW_ID,
+      email: 'dewi@example.test',
+      displayName: 'Dewi Lestari',
+      role: 'viewer',
+      createdAt: '2026-12-16T10:00:00.000Z',
+    };
+    const listFetch = mockFetch([share]);
+    const client = createTabularClient({ baseUrl: '/api', fetch: listFetch });
+    await expect(client.listShares(REVIEW_ID)).resolves.toEqual([share]);
+
+    const mutationFetch = mockFetch({ shares: [share] }, 201);
+    const mutationClient = createTabularClient({
+      baseUrl: '/api',
+      fetch: mutationFetch,
+    });
+    await expect(
+      mutationClient.grantShare(REVIEW_ID, {
+        userId: ROW_ID,
+        role: 'viewer',
+      }),
+    ).resolves.toEqual({ shares: [share] });
+  });
+
   test('discovers the review chat binding through the review API', async () => {
     const fetcher = mockFetch({
       chatId: ROW_ID,

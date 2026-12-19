@@ -67,6 +67,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('initial focus lands on the add-people input after server truth loads', async () => {
+  let finishList!: () => void;
+  const fake = adapter({
+    list: vi.fn(
+      () =>
+        new Promise<{ grants: ShareGrant[] }>((resolve) => {
+          finishList = () => resolve({ grants: [grant] });
+        }),
+    ),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={() => undefined}
+      />,
+    ),
+  );
+  finishList();
+  await settleUntil(
+    () =>
+      document.body.querySelector(
+        'input[aria-label="Add people by name or email"]',
+      ) !== null,
+  );
+  await settle();
+  expect(document.activeElement).toBe(
+    document.body.querySelector(
+      'input[aria-label="Add people by name or email"]',
+    ),
+  );
+  await view.unmount();
+});
+
 test('renders title, explanation, owner row, visibility controls, and server grants', async () => {
   const fake = adapter();
   const view = await render(
@@ -294,6 +330,214 @@ test('add failure preserves the picked person and role; success re-reads truth a
   await view.unmount();
 });
 
+test('add busy state keeps a stable button width and blocks repeat submission', async () => {
+  const member = {
+    version: 1 as const,
+    userId: '55555555-5555-4555-8555-555555555555',
+    name: 'Siti Rahmawati Ningsih',
+    email: 'siti@example.test',
+    role: 'member' as const,
+  };
+  let finishAdd!: () => void;
+  const fake = adapter({
+    list: vi.fn(async () => ({ grants: [] })),
+    add: vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishAdd = resolve;
+        }),
+    ),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={() => undefined}
+        searchMembers={async () => [member]}
+      />,
+    ),
+  );
+  await settleUntil(
+    () =>
+      document.body.querySelector(
+        'input[aria-label="Add people by name or email"]',
+      ) !== null,
+  );
+  await type(
+    document.body.querySelector(
+      'input[aria-label="Add people by name or email"]',
+    )!,
+    'Siti',
+  );
+  await settleUntil(
+    () => document.body.textContent?.includes('siti@example.test') === true,
+  );
+  await click(
+    [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Siti Rahmawati Ningsih'),
+    )!,
+  );
+  const add = [...document.body.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Add',
+  )!;
+  expect(add.className).toContain('w-28');
+  await click(add);
+  await settleUntil(() =>
+    [...document.body.querySelectorAll('button')].some(
+      (button) => button.textContent?.trim() === 'Adding…',
+    ),
+  );
+  const busyAdd = [...document.body.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Adding…',
+  )!;
+  expect(busyAdd.className).toContain('w-28');
+  expect(busyAdd.querySelector('[data-slot="spinner"]')).not.toBeNull();
+  await click(busyAdd);
+  expect(fake.add).toHaveBeenCalledTimes(1);
+  finishAdd();
+  await settleUntil(
+    () => (fake.list as ReturnType<typeof vi.fn>).mock.calls.length >= 2,
+  );
+  await view.unmount();
+});
+
+test('concurrent removes of two rows both settle to server truth', async () => {
+  const andiGrant = {
+    ...grant,
+    userId: '55555555-5555-4555-8555-555555555555',
+    name: 'Eko Prasetyo',
+    email: 'eko-prasetyo@example.test',
+  };
+  let rows = [grant, andiGrant];
+  const finishers = new Map<string, () => void>();
+  const fake = adapter({
+    list: vi.fn(async () => ({ grants: rows })),
+    remove: vi.fn(
+      (userId) =>
+        new Promise<void>((resolve) => {
+          finishers.set(userId, () => {
+            rows = rows.filter((row) => row.userId !== userId);
+            resolve();
+          });
+        }),
+    ),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={() => undefined}
+      />,
+    ),
+  );
+  await settleUntil(
+    () => document.body.textContent?.includes('Eko Prasetyo') === true,
+  );
+  await click(
+    document.body.querySelector('[aria-label="Remove Dewi Lestari"]')!,
+  );
+  await click(
+    document.body.querySelector('[aria-label="Remove Eko Prasetyo"]')!,
+  );
+  expect(fake.remove).toHaveBeenCalledTimes(2);
+  for (const finish of finishers.values()) finish();
+  await settleUntil(
+    () =>
+      !document.body.textContent?.includes('Dewi Lestari') &&
+      !document.body.textContent?.includes('Eko Prasetyo'),
+  );
+  expect(
+    (fake.list as ReturnType<typeof vi.fn>).mock.calls.length,
+  ).toBeGreaterThanOrEqual(3);
+  await view.unmount();
+});
+
+test('Escape is ignored while a mutation is in flight', async () => {
+  let finishRemove!: () => void;
+  const onOpenChange = vi.fn();
+  const fake = adapter({
+    remove: vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRemove = resolve;
+        }),
+    ),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={onOpenChange}
+      />,
+    ),
+  );
+  await settleUntil(
+    () => document.body.textContent?.includes('Dewi Lestari') === true,
+  );
+  await click(
+    document.body.querySelector('[aria-label="Remove Dewi Lestari"]')!,
+  );
+  await act(async () => {
+    document.body
+      .querySelector('[role="dialog"]')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+  });
+  await settle();
+  expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  finishRemove();
+  await settleUntil(
+    () => (fake.list as ReturnType<typeof vi.fn>).mock.calls.length >= 2,
+  );
+  await view.unmount();
+});
+
+test('long recipient names clamp to two lines and emails truncate with a title', async () => {
+  const longGrant = {
+    ...grant,
+    name: 'Siti Rahmawati Ningsih',
+    email: 'siti.rahmawati.ningsih@hukum-nusantara.example.test',
+  };
+  const fake = adapter({
+    list: vi.fn(async () => ({ grants: [longGrant] })),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={() => undefined}
+      />,
+    ),
+  );
+  await settleUntil(
+    () =>
+      document.body.textContent?.includes('Siti Rahmawati Ningsih') === true,
+  );
+  const row = [...document.body.querySelectorAll('[data-share-row]')].find(
+    (element) => element.textContent?.includes('Siti Rahmawati Ningsih'),
+  )!;
+  const name = [...row.querySelectorAll('span')].find((element) =>
+    element.textContent?.includes('Siti Rahmawati Ningsih'),
+  )!;
+  const email = [...row.querySelectorAll('span')].find((element) =>
+    element.textContent?.includes('siti.rahmawati.ningsih'),
+  )!;
+  expect(name.className).toContain('line-clamp-2');
+  expect(email.className).toContain('truncate');
+  expect(email.getAttribute('title')).toBe(longGrant.email);
+  await view.unmount();
+});
+
 test('a stale role mutation re-reads the list and shows refresh-oriented copy', async () => {
   const fake = adapter({
     setRole: vi.fn(async () => {
@@ -322,12 +566,51 @@ test('a stale role mutation re-reads the list and shows refresh-oriented copy', 
     )!,
   );
   await settleUntil(
-    () => document.body.textContent?.includes('Refresh the list') === true,
+    () =>
+      document.body.textContent?.includes('list has been refreshed') === true,
   );
   expect(document.body.textContent).toContain('Dewi Lestari');
   expect(
     (fake.list as ReturnType<typeof vi.fn>).mock.calls.length,
   ).toBeGreaterThanOrEqual(2);
+  await view.unmount();
+});
+
+test('a stale role mutation whose row disappeared shows refresh copy without a phantom row', async () => {
+  let rows = [grant];
+  const fake = adapter({
+    list: vi.fn(async () => ({ grants: rows })),
+    setRole: vi.fn(async () => {
+      rows = [];
+      throw { status: 404 };
+    }),
+  });
+  const view = await render(
+    tree(
+      <ShareDialog
+        adapter={fake}
+        scope={scope}
+        open
+        onOpenChange={() => undefined}
+      />,
+    ),
+  );
+  await settleUntil(
+    () => document.body.textContent?.includes('Dewi Lestari') === true,
+  );
+  await click(
+    document.body.querySelector('[aria-label="Role for Dewi Lestari"]')!,
+  );
+  await click(
+    [...document.body.querySelectorAll('[role="option"]')].find(
+      (option) => option.textContent === 'Editor',
+    )!,
+  );
+  await settleUntil(
+    () =>
+      document.body.textContent?.includes('list has been refreshed') === true,
+  );
+  expect(document.body.textContent).not.toContain('Dewi Lestari');
   await view.unmount();
 });
 

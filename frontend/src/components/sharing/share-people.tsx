@@ -28,10 +28,13 @@ export function SharePersonIdentity({ person }: { person: SharePerson }) {
         {initials(person.name || person.email)}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="break-words text-sm leading-snug font-medium">
+        <span className="line-clamp-2 text-sm leading-snug font-medium">
           {person.name}
         </span>
-        <span className="text-muted-foreground break-all text-xs">
+        <span
+          className="text-muted-foreground truncate text-xs"
+          title={person.email}
+        >
           {person.email}
         </span>
       </div>

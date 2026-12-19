@@ -42,7 +42,6 @@ const EXPECTED: Record<string, 'identity' | 'service'> = {
   health: 'service',
   workflows: 'service',
   'tabular-reviews': 'service',
-  'workflows/:id/shares': 'service',
   skills: 'service',
   'skills/:key/shares': 'service',
   'projects/:projectId/pinned-skills': 'service',

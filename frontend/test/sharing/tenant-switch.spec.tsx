@@ -65,9 +65,7 @@ async function type(input: HTMLInputElement, value: string) {
 test('switching tenants discards the prior tenant search and reloads fresh people without duplicates', async () => {
   const client = new QueryClient();
   let tenant = orgA;
-  const search = vi.fn(async (query: string) => [
-    tenant === orgA ? dewiA : dewiB,
-  ]);
+  const search = vi.fn(async () => [tenant === orgA ? dewiA : dewiB]);
   const scope = (orgId: string) => ({ orgId, userId });
   const dialog = (orgId: string) => (
     <ShareDialog

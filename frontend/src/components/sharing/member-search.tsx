@@ -35,8 +35,14 @@ export function useOrgMemberSearch({
   debounceMs?: number;
 }) {
   const debounced = useDebouncedValue(query, debounceMs).trim();
-  const controller = useMemo(() => new AbortController(), [debounced]);
-  useEffect(() => () => controller.abort(), [controller]);
+  const searchController = useMemo(
+    () => ({ query: debounced, controller: new AbortController() }),
+    [debounced],
+  );
+  useEffect(
+    () => () => searchController.controller.abort(),
+    [searchController],
+  );
   return {
     debounced,
     results: useQuery({
@@ -44,7 +50,7 @@ export function useOrgMemberSearch({
       queryFn: ({ signal }) =>
         searchMembers(
           debounced,
-          controller.signal.aborted ? signal : controller.signal,
+          AbortSignal.any([signal, searchController.controller.signal]),
         ),
       enabled: debounced.length > 0,
       retry: false,
@@ -188,10 +194,10 @@ export function MemberSearch({
                 }}
                 className="h-auto w-full flex-col items-start rounded-none px-3 py-2 text-left"
               >
-                <span className="max-w-full break-words text-sm leading-snug font-medium">
+                <span className="max-w-full line-clamp-2 text-sm leading-snug font-medium">
                   {member.name}
                 </span>
-                <span className="text-muted-foreground max-w-full break-all text-xs">
+                <span className="text-muted-foreground max-w-full truncate text-xs">
                   {member.email}
                 </span>
               </Button>

@@ -1,12 +1,10 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 
-const cwd = process.cwd();
-const root = existsSync(join(cwd, 'frontend/src'))
-  ? join(cwd, 'frontend/src')
-  : join(cwd, 'src');
+const sources = import.meta.glob<string>('../src/**/*.{ts,tsx}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 const GLOBAL = new Set([
   'identity',
   'active-organization',
@@ -47,21 +45,12 @@ const EXCEPTIONS = new Set(
   ].map((entry) => entry),
 );
 
-function* files(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir)) {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) yield* files(path);
-    else if (/\.tsx?$/.test(entry)) yield path;
-  }
-}
-
 test('query keys are tenant-keyed, builder-produced, global, or an enumerated shrinking exception', () => {
   const violations: string[] = [];
-  for (const file of files(root)) {
-    const text = readFileSync(file, 'utf8');
+  for (const [file, text] of Object.entries(sources)) {
     for (const match of text.matchAll(/queryKey:\s*\[\s*['"]([^'"]+)/g)) {
       const first = match[1]!;
-      const rel = relative(root, file);
+      const rel = file.replace('../src/', '');
       if (first === 'tenant' || GLOBAL.has(first)) continue;
       if (EXCEPTIONS.has(`${rel}:${first}`)) continue;
       violations.push(`${rel}:${first}`);
