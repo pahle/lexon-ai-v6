@@ -256,6 +256,71 @@ jobs:
           if-no-files-found: ignore
       - if: always()
         run: node scripts/visual-capture-stack.mjs down
+  flake-round-retrieval-readiness:
+    # Scoped Track-A proof for the scan-readiness defect. The whole-spec lane
+    # above remains the strong end-state, but the sweep-base document route
+    # currently blocks its unrelated cross-matter denial leg before readiness.
+    # This lane repeats only the zero-coverage regression and does not replace
+    # the whole-spec proof once that frontend/Track-B blocker is fixed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 10.33.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lexon/contracts build
+      - name: Read the Playwright version
+        id: playwright
+        run: printf 'version=%s\n' "$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium on a cache miss
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium system dependencies on a cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: Bring up the retrieval readiness flake-round stack
+        run: LEXON_E2E_KEEP=1 LEXON_E2E_PROJECT=lexon-e2e-${{ github.run_id }}-8 node scripts/e2e.mjs --project=chat-browser --list
+      - name: zero-coverage retrieval readiness x10
+        run: |
+          set -e
+          set -o pipefail
+          LEXON_E2E_DESCRIPTOR="$(cat .cache/visual-capture-stack/descriptor.json)"
+          export LEXON_E2E_DESCRIPTOR
+          export LEXON_CHAT_LOAD=0
+          export PLAYWRIGHT_NO_COPY_PROMPT=1
+          export COMPOSE_PROFILES=''
+          mkdir -p flake-round-artifacts/retrieval-readiness
+          passes=0
+          for i in $(seq 1 10); do
+            node node_modules/@playwright/test/cli.js test --project=chat-browser backend/test/e2e/retrieval-citations.spec.ts -g 'zero-coverage retrieval shows the dedicated honesty warning and never absence-proof framing' 2>&1 | tee "flake-round-artifacts/retrieval-readiness/pass-$i.log"
+            passes=$((passes + 1))
+            echo "PASS $passes/10" | tee -a flake-round-artifacts/retrieval-readiness/summary.log
+          done
+          echo "retrieval readiness: $passes/10 passed" | tee -a flake-round-artifacts/retrieval-readiness/summary.log
+      - name: Upload retrieval readiness repetition artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flake-round-retrieval-readiness-${{ github.run_id }}
+          path: |
+            flake-round-artifacts/retrieval-readiness
+            test-results
+          retention-days: 30
+          if-no-files-found: ignore
+      - if: always()
+        run: node scripts/visual-capture-stack.mjs down
   flake-round-chat-retry-cancel:
     # F task A6: twenty consecutive passes of the retry/cancel regression once
     # the ordering hotfix is present on main. The exact test name is pinned so

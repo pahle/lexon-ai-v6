@@ -96,6 +96,7 @@ test('flake-round is manual-only and carries the F repetition lanes and artifact
     'flake-round-retrieval-citations',
     'flake-round-chat-retry-cancel',
     'flake-round-edit-document',
+    'flake-round-retrieval-readiness',
   ]) {
     const start = lines.indexOf(`  ${lane}:`);
     assert.notEqual(start, -1, `missing ${lane}`);
@@ -111,6 +112,15 @@ test('flake-round is manual-only and carries the F repetition lanes and artifact
     );
     if (lane === 'flake-round-retrieval-citations')
       assert.ok(body.includes('seq 1 10'), `${lane} is not a x10 lane`);
+    if (lane === 'flake-round-retrieval-readiness') {
+      assert.ok(body.includes('seq 1 10'), `${lane} is not a x10 lane`);
+      assert.ok(
+        body.includes(
+          'zero-coverage retrieval shows the dedicated honesty warning',
+        ),
+        `${lane} does not pin the readiness regression test`,
+      );
+    }
     if (lane === 'flake-round-chat-retry-cancel')
       assert.ok(body.includes('seq 1 20'), `${lane} is not a x20 lane`);
     if (lane === 'flake-round-edit-document')
