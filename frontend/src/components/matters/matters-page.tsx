@@ -328,13 +328,15 @@ export function MattersPage({
         onConfirm={() => {
           const target = deleting;
           if (!target) return;
-          void client.remove(target.id, { chatCount: target.chatCount }).then(async () => {
-            setDeleting(null);
-            if (isTenantScopeCurrent(queryClient, scope))
-              await queryClient.invalidateQueries({
-                queryKey: ['matters'],
-              });
-          });
+          void client
+            .remove(target.id, { chatCount: target.chatCount })
+            .then(async () => {
+              setDeleting(null);
+              if (isTenantScopeCurrent(queryClient, scope))
+                await queryClient.invalidateQueries({
+                  queryKey: ['matters'],
+                });
+            });
         }}
       />
     </DataListPage>

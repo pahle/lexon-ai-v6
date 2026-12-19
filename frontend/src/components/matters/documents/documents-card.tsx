@@ -1020,7 +1020,9 @@ export const DocumentsCard: FC<{
       <UploadDialog
         client={client}
         projectId={projectId}
-        {...(currentFolderId !== undefined ? { folderId: currentFolderId } : {})}
+        {...(currentFolderId !== undefined
+          ? { folderId: currentFolderId }
+          : {})}
         open={uploadOpen}
         onOpenChange={setUploadOpen}
         documents={documentRows.map((row) => ({

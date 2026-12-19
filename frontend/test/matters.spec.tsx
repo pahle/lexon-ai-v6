@@ -429,8 +429,9 @@ it('Matter page: delete confirm names the chat count', async () => {
   );
   await settleUntil(
     () =>
-      removing.container.querySelector('button[aria-label="Matter actions"]') !==
-      null,
+      removing.container.querySelector(
+        'button[aria-label="Matter actions"]',
+      ) !== null,
   );
   await act(async () =>
     removing.container
@@ -489,7 +490,9 @@ it('Matter page: delete consent states when a legal hold is active', async () =>
   await settleUntil(
     () => document.body.querySelector('[role="alertdialog"]') !== null,
   );
-  expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain(
+  expect(
+    document.body.querySelector('[role="alertdialog"]')!.textContent,
+  ).toContain(
     'A legal hold is active on this matter or one of its documents. Lift the hold before deleting it.',
   );
   await view.unmount();
