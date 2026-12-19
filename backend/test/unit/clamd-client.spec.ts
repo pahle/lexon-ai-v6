@@ -6,7 +6,7 @@
 // — a client that buffers whole files or mangles chunk boundaries fails
 // here even if real clamd would tolerate it.
 import { createServer, type Server, type Socket } from 'node:net';
-import { Readable } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import type { AddressInfo } from 'node:net';
 import { expect, describe, it } from 'vitest';
 import { ClamdClient } from '../../src/modules/documents/pipeline/clamd-client.js';
@@ -59,7 +59,7 @@ async function fakeClamd(
           if (pendingLength === 0) {
             // Terminator: the scan is complete — respond with the
             // server-programmed answer.
-            socket.write(session.response + '\0');
+            if (session.response) socket.write(session.response + '\0');
             handler(session);
             state = 'command';
             continue;
@@ -131,6 +131,42 @@ describe('ClamdClient', () => {
       const client = new ClamdClient({ host: '127.0.0.1', port: fake.port });
       const result = await client.scan(Readable.from(['x']));
       expect(result).toBe('infected');
+    } finally {
+      fake.server.close();
+    }
+  });
+
+  it('does not apply the response timeout while the source stream is still byte-paced', async () => {
+    const fake = await fakeClamd(() => undefined);
+    try {
+      const client = new ClamdClient({
+        host: '127.0.0.1',
+        port: fake.port,
+        timeoutMs: 20,
+      });
+      const source = new PassThrough();
+      const scanning = client.scan(source);
+      setTimeout(() => source.write('x'), 5);
+      setTimeout(() => source.end('y'), 35);
+      await expect(scanning).resolves.toBe('clean');
+      expect(fake.sessions[0]?.totalBytes).toBe(2);
+    } finally {
+      fake.server.close();
+    }
+  });
+
+  it('still bounds the wait for clamd response after the terminator', async () => {
+    const fake = await fakeClamd(() => undefined, '');
+    try {
+      const client = new ClamdClient({
+        host: '127.0.0.1',
+        port: fake.port,
+        timeoutMs: 15,
+      });
+      await expect(client.scan(Readable.from(['x']))).rejects.toThrow(
+        'Scan unavailable',
+      );
+      expect(fake.sessions[0]?.totalBytes).toBe(1);
     } finally {
       fake.server.close();
     }
