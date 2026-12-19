@@ -8,7 +8,7 @@ import type { SkillSummary, SkillsApi } from '@/lib/skills-api';
 import { DataTableCard } from '../data-views';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { SkillScopeBadge } from './skill-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 import { skillDisplayName } from './skill-display';
 
 export function MatterPinnedSkillsCard({
@@ -115,7 +115,8 @@ export function MatterPinnedSkillsCard({
                     {skillDisplayName(skill.name)}
                   </span>
                   <span className="text-muted-foreground truncate text-xs">
-                    <SkillScopeBadge
+                    <ScopeBadge
+                      kind="skill"
                       scope={skill.scope}
                       className="mr-1 inline-flex"
                     />
@@ -182,7 +183,7 @@ export function MatterPinnedSkillsCard({
                           <span className="min-w-0 flex-1 truncate">
                             {skillDisplayName(skill.name)}
                           </span>
-                          <SkillScopeBadge scope={skill.scope} />
+                          <ScopeBadge kind="skill" scope={skill.scope} />
                         </Button>
                       ))}
                     </div>

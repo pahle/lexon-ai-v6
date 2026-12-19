@@ -21,7 +21,7 @@ import { Textarea } from '../ui/textarea';
 import { ConfirmDialog } from '../data-views';
 import { LoadingState } from '../states/page-states';
 import { ListFailure } from '../states/list-failure';
-import { WorkflowScopeBadge } from './workflow-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 import { WorkflowShareDialog } from './workflow-share-dialog';
 import type { WorkflowOrgScope } from './new-workflow-dialog';
 
@@ -180,7 +180,7 @@ function WorkflowDetailBody({
             <h1 className="min-w-0 font-serif text-[32px] leading-[normal] font-normal tracking-[-0.005em]">
               {workflow.title}
             </h1>
-            <WorkflowScopeBadge scope={workflow.scope} />
+            <ScopeBadge kind="workflow" scope={workflow.scope} />
           </div>
           {workflow.description ? (
             <p className="text-muted-foreground text-sm leading-[1.55]">
@@ -300,7 +300,7 @@ function WorkflowDetailBody({
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">Scope</span>
               <p className="text-muted-foreground text-sm">
-                <WorkflowScopeBadge scope={workflow.scope} />{' '}
+                <ScopeBadge kind="workflow" scope={workflow.scope} />{' '}
                 {workflow.scope === 'built_in'
                   ? 'Built-in workflows are curated by Lexon and read-only. Duplicate to customize.'
                   : 'You have read-only access to this workflow.'}

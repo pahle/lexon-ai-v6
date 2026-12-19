@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import type { SkillsApi } from '@/lib/skills-api';
 import type { SkillOrgScope } from './new-skill-dialog';
-import { SkillScopeBadge } from './skill-scope-badge';
+import { ScopeBadge } from '@/components/sharing/scope-badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
@@ -249,7 +249,7 @@ export function SkillDetailPage({
             <h1 className="min-w-0 font-serif text-[30px] leading-[normal] font-normal tracking-[-0.005em]">
               {skillDisplayName(skill.name)}
             </h1>
-            <SkillScopeBadge scope={skill.scope} />
+            <ScopeBadge kind="skill" scope={skill.scope} />
             {!editable ? (
               <span className="text-muted-foreground text-sm">read-only</span>
             ) : null}
@@ -444,7 +444,8 @@ export function SkillDetailPage({
             <div>
               <dt className="font-medium">Scope</dt>
               <dd className="text-muted-foreground">
-                <SkillScopeBadge
+                <ScopeBadge
+                  kind="skill"
                   scope={skill.scope}
                   className="mr-1 inline-flex"
                 />
