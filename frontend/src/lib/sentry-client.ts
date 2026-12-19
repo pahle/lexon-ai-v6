@@ -160,20 +160,24 @@ export function resetUnexpectedErrorReporting(): void {
 }
 
 export function reportUnexpectedFailure(input: UnexpectedFailureReport): void {
-  if (!unexpectedReporter.enabled) return;
-  const fingerprint = [input.code, input.area, input.operation] as const;
-  const key = fingerprint.join('\0');
-  if (unexpectedFingerprints.has(key)) return;
-  unexpectedFingerprints.add(key);
-  unexpectedReporter.captureError(input.error, {
-    safeCode: 'client_unexpected_failure',
-    fingerprint,
-    tags: {
-      errorCode: input.code,
-      area: input.area,
-      operation: input.operation,
-      status: input.status === null ? 'none' : String(input.status),
-      ...(input.requestId ? { requestId: input.requestId } : {}),
-    },
-  });
+  try {
+    if (!unexpectedReporter.enabled) return;
+    const fingerprint = [input.code, input.area, input.operation] as const;
+    const key = fingerprint.join('\0');
+    if (unexpectedFingerprints.has(key)) return;
+    unexpectedFingerprints.add(key);
+    unexpectedReporter.captureError(input.error, {
+      safeCode: 'client_unexpected_failure',
+      fingerprint,
+      tags: {
+        errorCode: input.code,
+        area: input.area,
+        operation: input.operation,
+        status: input.status === null ? 'none' : String(input.status),
+        ...(input.requestId ? { requestId: input.requestId } : {}),
+      },
+    });
+  } catch {
+    // Telemetry must never break the error surface it observes.
+  }
 }

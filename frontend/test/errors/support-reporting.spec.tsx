@@ -180,6 +180,23 @@ describe('unexpected error reporting', () => {
     expect(body).not.toContain('private upstream detail');
   });
 
+  it('never lets telemetry capture failure escape error presentation', () => {
+    configureUnexpectedErrorReporter({
+      enabled: true,
+      captureError() {
+        throw new Error('telemetry implementation failure');
+      },
+    });
+    expect(() =>
+      presentError({
+        error: unexpected,
+        context: 'action',
+        area: 'documents',
+        operation: 'save',
+      }),
+    ).not.toThrow();
+  });
+
   it('reset restores the default reporter as well as clearing dedupe state', () => {
     const sent: unknown[] = [];
     configureUnexpectedErrorReporter({
