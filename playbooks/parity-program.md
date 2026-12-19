@@ -80,6 +80,12 @@ Decisions taken by the brief generator under the delegation:
 7. Two slices may run at the same time when their files do not overlap
    (e.g. V1 with F, V3 with V2 tail).
 
+## Model roles (owner, 2026-12-19)
+
+- **Thinking roles use Devin Fusion** (`fusion-claude-opus-5-5-high-sidekick-swe-2-1-medium`): slice leads (spec, plan, track split, contracts), second-opinion reviews of track output, root-cause investigation of hard bugs, and brief critique.
+- **Implementation tracks use `swe-2-1-max`** (free). Fusion is not used to write feature code.
+- The Fusion quota resets on Sunday 2026-12-20 at 15:00 WIB. Spend it before then on the F and C2 leads and on C1 review. After the reset, use Fusion when it is available, and fall back to swe-2-1-max for leads.
+
 ## Machine limits (owner: OrbStack is the bottleneck)
 
 - At most about 8 Devin agents at once, and at most **2 heavy test runs**
