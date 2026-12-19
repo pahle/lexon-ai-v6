@@ -422,6 +422,11 @@ test('shared explicit shell transition suppresses protected content and runtime 
     (view.container.querySelector('button') as HTMLButtonElement).click(),
   );
   expect(view.container.textContent).toContain('Verifying your workspace');
+  const busyMain = view.container.querySelector('main[aria-busy="true"]');
+  expect(busyMain?.querySelector('[data-slot="loading-state"]')).not.toBeNull();
+  expect(
+    busyMain?.querySelectorAll('[data-slot="skeleton"]').length,
+  ).toBeGreaterThan(3);
   expect(view.container.textContent).not.toContain('Old private members');
   expect(view.container.querySelector('[data-slot="thread"]')).toBeNull();
   await view.unmount();
