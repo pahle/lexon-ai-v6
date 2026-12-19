@@ -140,7 +140,8 @@ export function projectOrgListSql(input: {
 }
 
 export class ProjectRepository {
-  async insert(
+  /** Insert a client-keyed project, returning null when the id already exists. */
+  async insertIfAbsent(
     tx: TenantSession,
     input: {
       id: string;
@@ -148,13 +149,14 @@ export class ProjectRepository {
       matterNumber?: string | undefined;
       practiceArea?: string | undefined;
     },
-  ): Promise<ProjectView> {
+  ): Promise<ProjectView | null> {
     if (!uuid.safeParse(input.id).success) throw new Error('Invalid project');
     const { client, ctx } = requireSession(tx);
     if (!ctx.userId) throw new Error('Invalid project owner');
     const result = await client.query<ProjectViewRow>(
       `INSERT INTO app.projects(id,org_id,owner_user_id,name,matter_number,practice_area)
        VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (id) DO NOTHING
        RETURNING *,NULL::text AS access,NULL::text AS instructions`,
       [
         input.id,
@@ -165,10 +167,9 @@ export class ProjectRepository {
         input.practiceArea ?? null,
       ],
     );
-    // The access definer scans app.projects, which a same-statement RETURNING
-    // call cannot see — the level resolves in this follow-up statement.
+    if (!result.rows[0]) return null;
     const access = await this.access(tx, input.id);
-    return { ...mapView(result.rows[0]!), access };
+    return { ...mapView(result.rows[0]), access };
   }
 
   /**

@@ -48,6 +48,12 @@ test('no source renders visible loading copy', () => {
   expect(offenders).toEqual([]);
 });
 
+test('workspace verification uses the shared skeleton loading state', () => {
+  const source = sources['../src/components/shell/workspace-shell.tsx'];
+  expect(source).toContain('LoadingState');
+  expect(source).not.toMatch(/>\s*Verifying your workspace…\s*</);
+});
+
 test('the shared LoadingState default shows no visible text', async () => {
   const view = await render(createElement(LoadingState, {}));
   const status = view.container.querySelector('[role="status"]');

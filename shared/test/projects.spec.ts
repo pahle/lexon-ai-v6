@@ -38,12 +38,20 @@ describe('project input contracts', () => {
       name: 'Matter A',
     });
     const full = {
+      id: projectId,
       name: 'Matter A',
       matterNumber: '2026/001',
       practiceArea: 'Litigation',
     };
     expect(ProjectCreateInputSchema.parse(full)).toEqual(full);
-    expect(ProjectSettingsInputSchema.parse(full)).toEqual(full);
+    const settingsFull = {
+      name: full.name,
+      matterNumber: full.matterNumber,
+      practiceArea: full.practiceArea,
+    };
+    expect(ProjectSettingsInputSchema.parse(settingsFull)).toEqual(
+      settingsFull,
+    );
     expect(ProjectSettingsInputSchema.parse({ name: 'Renamed' })).toEqual({
       name: 'Renamed',
     });

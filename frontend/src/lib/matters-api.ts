@@ -53,7 +53,9 @@ export interface MattersApi {
     },
     signal?: AbortSignal,
   ): Promise<contracts.ProjectPage>;
-  create(input: contracts.ProjectCreateInput): Promise<ProjectDetail>;
+  create(
+    input: contracts.ProjectCreateInput,
+  ): Promise<contracts.ProjectSummary>;
   detail(projectId: string): Promise<ProjectDetail>;
   updateSettings(
     projectId: string,
@@ -150,7 +152,7 @@ export function createMattersClient(options: MattersClientOptions): MattersApi {
     create: (input) =>
       call(
         '/projects',
-        ProjectDetailSchema,
+        contracts.ProjectSummarySchema,
         'POST',
         contracts.ProjectCreateInputSchema.parse(input),
       ),

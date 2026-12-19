@@ -22,6 +22,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { isTenantScopeCurrent } from '@/lib/tenant-queries';
+import { ChatClientError } from '@/lib/chat-errors';
 import type { ChatQueryScope } from '@/lib/chat-queries';
 
 export function NewMatterDialog({
@@ -81,7 +82,8 @@ function NewMatterForm({
   const [matterNumber, setMatterNumber] = useState('');
   const [practiceArea, setPracticeArea] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const createIds = useRef(new Map<string, string>());
+  const [failure, setFailure] = useState<'generic' | 'conflict' | null>(null);
   const [empty, setEmpty] = useState(false);
   const queryClient = useQueryClient();
   const mounted = useRef(true);
@@ -109,18 +111,31 @@ function NewMatterForm({
     )
       return;
     setBusy(true);
-    setFailed(false);
+    setFailure(null);
+    const input = {
+      name: trimmed,
+      ...(matterNumber.trim() ? { matterNumber: matterNumber.trim() } : {}),
+      ...(practiceArea.trim() ? { practiceArea: practiceArea.trim() } : {}),
+    };
+    const inputKey = JSON.stringify(input);
+    let createId = createIds.current.get(inputKey);
+    if (!createId) {
+      createId = globalThis.crypto.randomUUID();
+      createIds.current.set(inputKey, createId);
+    }
     try {
-      await client.create({
-        name: trimmed,
-        ...(matterNumber.trim() ? { matterNumber: matterNumber.trim() } : {}),
-        ...(practiceArea.trim() ? { practiceArea: practiceArea.trim() } : {}),
-      });
+      await client.create({ id: createId, ...input });
       if (!mounted.current || !isTenantScopeCurrent(queryClient, scope)) return;
       onSaved();
-    } catch {
-      if (mounted.current && isTenantScopeCurrent(queryClient, scope))
-        setFailed(true);
+    } catch (error) {
+      if (mounted.current && isTenantScopeCurrent(queryClient, scope)) {
+        void queryClient.invalidateQueries({ queryKey: ['matters'] });
+        setFailure(
+          error instanceof ChatClientError && error.status === 409
+            ? 'conflict'
+            : 'generic',
+        );
+      }
     } finally {
       if (mounted.current && isTenantScopeCurrent(queryClient, scope))
         setBusy(false);
@@ -137,7 +152,9 @@ function NewMatterForm({
           value={name}
           maxLength={240}
           disabled={busy}
-          aria-invalid={empty || failed || tooLong(name, 120) || undefined}
+          aria-invalid={
+            empty || failure !== null || tooLong(name, 120) || undefined
+          }
           onChange={(event) => {
             setName(event.currentTarget.value);
             setEmpty(false);
@@ -191,7 +208,12 @@ function NewMatterForm({
           </FieldError>
         ) : null}
       </Field>
-      {failed ? (
+      {failure === 'conflict' ? (
+        <FieldError>
+          This matter may already have been created. Check your matters list
+          before trying again.
+        </FieldError>
+      ) : failure === 'generic' ? (
         <FieldError>The matter could not be created. Try again.</FieldError>
       ) : null}
       <DialogFooter className="mt-2 flex-row justify-end">

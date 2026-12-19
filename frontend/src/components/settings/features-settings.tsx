@@ -11,10 +11,11 @@ import type { FeaturesApi, FeatureState } from '@/lib/features-api';
  * F11 Settings → Features (spec S10, approved r25): one row per optional
  * feature with the plain-language privacy explanation — queries and the
  * addresses of pages Lexon reads leave Lexon for an external provider;
- * documents never do. The section hides entirely when the deployment is
- * unconfigured (available=false is indistinguishable from the feature not
- * existing). Toggle OFF shows the muted consequences copy mirroring the
- * memory-disabled pattern.
+ * documents never do. The settings dialog hides this section's navigation
+ * entry and route when the deployment is unconfigured (available=false is
+ * indistinguishable from the feature not existing); this component returns
+ * null as a defense in depth if it is mounted anyway. Toggle OFF shows the
+ * muted consequences copy mirroring the memory-disabled pattern.
  */
 export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
   const [state, setState] = useState<FeatureState | null>(null);
@@ -36,10 +37,6 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
     };
   }, [client]);
 
-  // Hidden-when-unavailable: an unconfigured deployment renders nothing at
-  // all — there is no upsell and no dead toggle.
-  if (state !== null && !state.available) return null;
-
   const toggle = async (enabled: boolean) => {
     if (state === null || pending) return;
     setPending(true);
@@ -51,6 +48,8 @@ export function FeaturesSettings({ client }: { readonly client: FeaturesApi }) {
       setPending(false);
     }
   };
+
+  if (state !== null && !state.available) return null;
 
   return (
     <div data-feature-settings>

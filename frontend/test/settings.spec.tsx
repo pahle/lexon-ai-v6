@@ -53,7 +53,9 @@ test('settings navigation uses actionable section links and marks the current se
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-  const view = await render(<SettingsNavigation section="security" />);
+  const view = await render(
+    <SettingsNavigation section="security" webResearchAvailable />,
+  );
   const links = [...view.container.querySelectorAll('a')];
   expect(links.map((link) => link.textContent)).toEqual([
     'Profile',
@@ -72,6 +74,29 @@ test('settings navigation uses actionable section links and marks the current se
     ),
   ).toBe(true);
   expect(view.container.querySelector('nav')?.className).toContain('min-w-0');
+  await view.unmount();
+  vi.unstubAllGlobals();
+});
+
+test('settings navigation hides Features when web research is unconfigured', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const view = await render(<SettingsNavigation section="security" />);
+  const labels = [...view.container.querySelectorAll('a')].map(
+    (link) => link.textContent,
+  );
+  expect(labels).not.toContain('Features');
+  expect(labels).toEqual([
+    'Profile',
+    'Appearance',
+    'Security',
+    'Memory',
+    'My activity',
+    'Personal export',
+  ]);
   await view.unmount();
   vi.unstubAllGlobals();
 });

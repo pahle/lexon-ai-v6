@@ -15,6 +15,7 @@ import { AuthFrame } from '../auth/auth-frame';
 import { SettingsDialog } from '../settings/settings-dialog';
 import { usePathname } from 'next/navigation';
 import { ShellHeaderContext } from './shell-header-context';
+import { LoadingState } from '../states/page-states';
 import Link from 'next/link';
 
 const PanelHostContext = createContext<HTMLElement | null>(null);
@@ -83,8 +84,8 @@ export function WorkspaceShell({
     return (
       <>
         <SkipLink />
-        <main id="main" tabIndex={-1} aria-busy="true" role="status">
-          Verifying your workspace…
+        <main id="main" tabIndex={-1} aria-busy="true">
+          <LoadingState message="Verifying your workspace…" />
         </main>
       </>
     );

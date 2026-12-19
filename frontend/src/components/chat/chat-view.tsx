@@ -467,7 +467,7 @@ function ChatViewSession({
           <div
             data-slot="aui_thread-fade"
             aria-hidden="true"
-            className="from-background pointer-events-none absolute inset-x-0 -top-10 h-10 bg-linear-to-t to-transparent"
+            className="from-background pointer-events-none absolute inset-x-0 -top-10 z-0 h-10 bg-linear-to-t to-transparent"
           />
           <div data-slot="aui_composer-shell" className={composerClasses.shell}>
             <Textarea

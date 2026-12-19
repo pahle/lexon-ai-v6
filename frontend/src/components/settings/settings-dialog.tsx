@@ -33,7 +33,7 @@ import { createMemoryClient } from '@/lib/memory-api';
 import { createChatClient } from '@/lib/chat-client';
 import { MemorySettings } from './memory-settings';
 import { FeaturesSettings } from './features-settings';
-import { createFeaturesClient } from '@/lib/features-api';
+import { createFeaturesClient, type FeatureState } from '@/lib/features-api';
 import { UsageSettings } from './usage-settings';
 import { ActivitySettings, OrganizationAuditSettings } from './audit-settings';
 import { PersonalExportSettings } from './personal-export-settings';
@@ -113,6 +113,36 @@ export function SettingsDialog(): React.ReactElement | null {
     () => createFeaturesClient({ baseUrl: '/api' }),
     [],
   );
+  const [webResearchState, setWebResearchState] = useState<FeatureState | null>(
+    null,
+  );
+  const settingsOpen = section !== null;
+  useEffect(() => {
+    if (!settingsOpen || !canShowSection) {
+      setWebResearchState(null);
+      return;
+    }
+    let cancelled = false;
+    featuresClient
+      .webResearch()
+      .then((loaded) => {
+        if (!cancelled) setWebResearchState(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setWebResearchState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    canShowSection,
+    featuresClient,
+    identity?.organization.id,
+    identity?.user.id,
+    settingsOpen,
+  ]);
+  const webResearchAvailable = webResearchState?.available === true;
+  const webResearchUnavailable = webResearchState?.available === false;
   const memoryClient = useMemo(
     () => createMemoryClient({ baseUrl: '/api' }),
     [],
@@ -127,7 +157,7 @@ export function SettingsDialog(): React.ReactElement | null {
           (section === 'profile' ||
             section === 'appearance' ||
             section === 'memory' ||
-            section === 'features' ||
+            (section === 'features' && !webResearchUnavailable) ||
             section === 'activity' ||
             section === 'export' ||
             (team &&
@@ -240,6 +270,7 @@ export function SettingsDialog(): React.ReactElement | null {
               recoveryOnly={
                 status === 'mfa-required' || !identity?.user.onboardingCompleted
               }
+              webResearchAvailable={webResearchAvailable}
             />
           </aside>
           <section

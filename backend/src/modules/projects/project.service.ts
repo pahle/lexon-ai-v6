@@ -54,6 +54,7 @@ interface MemberDirectoryEntry {
 const notFound = () => new IdentityError('NOT_FOUND', 404);
 const forbidden = () => new IdentityError('ORG_FORBIDDEN', 403);
 const invalid = () => new IdentityError('VALIDATION_ERROR', 422);
+const conflict = () => new IdentityError('CONFLICT', 409);
 
 function summary(
   view: ProjectView,
@@ -202,11 +203,12 @@ export class ProjectService {
   ): Promise<ProjectSummary> {
     const body = ProjectCreateInputSchema.parse(input);
     const directory = await this.directory(identity, ctx.orgId);
+    const projectId = body.id ?? randomUUID();
     return this.database.withTenant(
       { orgId: ctx.orgId, userId: ctx.userId },
       async (tx) => {
-        const view = await this.projects.insert(tx, {
-          id: randomUUID(),
+        const inserted = await this.projects.insertIfAbsent(tx, {
+          id: projectId,
           name: body.name,
           ...(body.matterNumber !== undefined
             ? { matterNumber: body.matterNumber }
@@ -215,16 +217,30 @@ export class ProjectService {
             ? { practiceArea: body.practiceArea }
             : {}),
         });
-        await this.audit.append(tx, {
-          version: 1,
-          eventId: randomUUID(),
-          occurredAt: new Date().toISOString(),
-          type: 'project.created.v1',
-          outcome: 'success',
-          orgId: ctx.orgId,
-          actorUserId: ctx.userId,
-          metadata: { projectId: view.id },
-        });
+        let view = inserted;
+        if (!view) {
+          const existing = await this.projects.find(tx, projectId);
+          const sameSubmission =
+            existing !== null &&
+            existing.ownerUserId === ctx.userId &&
+            existing.name === body.name &&
+            existing.matterNumber === (body.matterNumber ?? null) &&
+            existing.practiceArea === (body.practiceArea ?? null);
+          if (!sameSubmission) throw conflict();
+          view = existing;
+        }
+        if (inserted) {
+          await this.audit.append(tx, {
+            version: 1,
+            eventId: randomUUID(),
+            occurredAt: new Date().toISOString(),
+            type: 'project.created.v1',
+            outcome: 'success',
+            orgId: ctx.orgId,
+            actorUserId: ctx.userId,
+            metadata: { projectId: view.id },
+          });
+        }
         return summary(view, directory.get(ctx.userId));
       },
     );

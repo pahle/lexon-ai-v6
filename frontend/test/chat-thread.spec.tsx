@@ -1889,6 +1889,13 @@ it('renders the thread composer as an elevated 880px shell with a Deep thinking 
     expectRoundSize9(
       view.container.querySelector('[aria-label="Send message"]'),
     );
+    const toolbar = view.container.querySelector<HTMLElement>(
+      '.aui-composer-action-wrapper',
+    )!;
+    expect(toolbar.className).not.toContain('justify-between');
+    expect(
+      view.container.querySelector('[aria-label="Send message"]')?.className,
+    ).toContain('ml-auto');
     const thinking = view.container.querySelector<HTMLButtonElement>(
       '[aria-label="Deep thinking"]',
     )!;
@@ -1933,6 +1940,9 @@ it('renders the thread Stop control as a round size-9 button and keeps the answe
     expectRoundSize9(
       view.container.querySelector('[aria-label="Stop generating"]'),
     );
+    expect(
+      view.container.querySelector('[aria-label="Stop generating"]')?.className,
+    ).toContain('ml-auto');
     expectElevatedShell(
       view.container.querySelector('[data-slot="aui_composer-shell"]'),
     );
@@ -1947,7 +1957,7 @@ it('renders the thread Stop control as a round size-9 button and keeps the answe
   }
 });
 
-it('lays out the thread for reading: bare answers, a user bubble, a fade, and a centered scroll button', async () => {
+it('lays out the thread for reading: bare answers, a user bubble, a non-overlapping bottom fade, and a centered scroll button', async () => {
   const tree = makeBranchTree(false);
   const originalFetch = globalThis.fetch;
   vi.stubGlobal(
@@ -1995,9 +2005,12 @@ it('lays out the thread for reading: bare answers, a user bubble, a fade, and a 
     const fade = view.container.querySelector<HTMLElement>(
       '[data-slot="aui_thread-fade"]',
     )!;
+    expect(fade).not.toBeNull();
     expect(fade.getAttribute('aria-hidden')).toBe('true');
     expect(fade.className).toContain('pointer-events-none');
     expect(fade.className).toContain('h-10');
+    expect(fade.className).toContain('from-background');
+    expect(fade.className).toContain('to-transparent');
     expect(fade.parentElement).toBe(
       view.container.querySelector('.aui-thread-viewport-footer'),
     );
@@ -2006,6 +2019,11 @@ it('lays out the thread for reading: bare answers, a user bubble, a fade, and a 
         view.container.querySelector('[data-slot="aui_composer-shell"]')!,
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    const clearance = view.container.querySelector<HTMLElement>(
+      '[data-slot="aui_thread-bottom-clearance"]',
+    )!;
+    expect(clearance.className).toContain('h-10');
+    expect(clearance.className).not.toContain('max-md:h-0');
 
     const scroll = view.container.querySelector<HTMLElement>(
       '.aui-thread-scroll-to-bottom',

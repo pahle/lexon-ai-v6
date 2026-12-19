@@ -656,6 +656,163 @@ it('pages multiple questions as “1 of 2”, records each answer and submits on
   }
 });
 
+it('keeps free-text and checkbox drafts independent when paging between questions', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'First?',
+          kind: 'single',
+          options: [{ label: 'A' }, { label: 'B' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Second?',
+          kind: 'multiple',
+          options: [{ label: 'Alpha' }, { label: 'Beta' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const writeButton = () =>
+      [...dock.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Write another answer',
+      ) as HTMLElement | undefined;
+    const freeTextInput = () =>
+      dock.querySelector(
+        'input[aria-label="Write another answer"]',
+      ) as HTMLInputElement | null;
+    const type = (input: HTMLInputElement, value: string) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    await act(async () => {
+      writeButton()!.click();
+    });
+    await settle();
+    await act(async () => {
+      type(freeTextInput()!, 'First draft');
+    });
+    await settle();
+    await act(async () => {
+      (
+        dock.querySelector('button[aria-label="Next question"]') as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    expect(freeTextInput()).toBeNull();
+    const secondWrite = writeButton();
+    expect(secondWrite).toBeDefined();
+    await act(async () => {
+      secondWrite!.click();
+    });
+    await settle();
+    await act(async () => {
+      type(freeTextInput()!, 'Second draft');
+    });
+    await act(async () => {
+      (dock.querySelector('[role="checkbox"]') as HTMLElement).click();
+    });
+    await settle();
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Previous question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(freeTextInput()?.value).toBe('First draft');
+    await act(async () => {
+      (
+        dock.querySelector('button[aria-label="Next question"]') as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(freeTextInput()?.value).toBe('Second draft');
+    expect(
+      dock.querySelector('[role="checkbox"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('clears an unsubmitted free-text draft when an option answer is recorded', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'First?',
+          kind: 'single',
+          options: [{ label: 'A' }, { label: 'B' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Second?',
+          kind: 'single',
+          options: [{ label: 'C' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const writeButton = [...dock.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Write another answer',
+    )!;
+    await act(async () => {
+      writeButton.click();
+    });
+    const input = dock.querySelector(
+      'input[aria-label="Write another answer"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Unsubmitted draft');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      (dock.querySelector('[role="radio"]') as HTMLElement).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    await act(async () => {
+      (
+        dock.querySelector(
+          'button[aria-label="Previous question"]',
+        ) as HTMLElement
+      ).click();
+    });
+    await settle();
+    expect(
+      dock.querySelector('input[aria-label="Write another answer"]'),
+    ).toBeNull();
+    expect(
+      dock.querySelector('[role="radio"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(dock.textContent).not.toContain('Unsubmitted draft');
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('offers “Skip this question”, free text and “Answer in chat instead”', async () => {
   const op = questionOp({
     input: {
@@ -862,6 +1019,63 @@ it('sizes option rows by their copy: two-line with a description, single-line wi
     expect(textCell(rows[1]!).childElementCount).toBe(1);
     expect(textCell(rows[1]!).textContent).toBe('Second choice');
     for (const row of rows) expect(row.className).toContain('py-[9px]');
+  } finally {
+    await view.unmount();
+  }
+});
+
+it('gives option and free-text rows pointer, hover, active, and focus-visible states', async () => {
+  const op = questionOp({
+    input: {
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'Which applies?',
+          kind: 'single',
+          options: [{ label: 'First choice' }, { label: 'Second choice' }],
+        },
+        {
+          questionId: 'q2',
+          text: 'Which are covered?',
+          kind: 'multiple',
+          options: [{ label: 'Alpha' }, { label: 'Beta' }],
+        },
+      ],
+    },
+  });
+  const view = await mountPaused([op]);
+  try {
+    const dock = view.container.querySelector(
+      '[data-slot="operation-dock"]',
+    ) as HTMLElement;
+    const interactiveRows = () => [
+      ...dock.querySelectorAll<HTMLElement>(
+        '[role="radio"], [role="checkbox"]',
+      ),
+      ...[...dock.querySelectorAll<HTMLElement>('button')].filter(
+        (button) => button.textContent === 'Write another answer',
+      ),
+    ];
+    const expectRowStates = () => {
+      expect(interactiveRows().length).toBeGreaterThan(0);
+      for (const row of interactiveRows()) {
+        expect(row.className).toContain('cursor-pointer');
+        expect(row.className).toContain('hover:bg-accent');
+        expect(row.className).toContain('active:translate-y-px');
+        expect(row.className).toContain('focus-visible:ring-3');
+        expect(row.className).toContain('focus-visible:ring-ring/50');
+        expect(row.className).not.toContain('focus-visible:border-ring');
+        expect(row.className).toContain('motion-reduce:transition-none');
+        expect(row.className).toContain('motion-reduce:active:translate-y-0');
+      }
+    };
+    expectRowStates();
+    await act(async () => {
+      (dock.querySelector('[role="radio"]') as HTMLElement).click();
+    });
+    await settle();
+    expect(dock.textContent).toContain('2 of 2');
+    expectRowStates();
   } finally {
     await view.unmount();
   }

@@ -7,8 +7,8 @@ import { parseJsonResponse, requestJson } from './request-json';
  * F11 — the user feature-settings REST surface (spec S10):
  * `GET/PUT /api/user-settings/features/web_research` answering
  * `{enabled, available}`. Default OFF; `available` reflects deployment
- * configuration — when false the section hides entirely and enabling is
- * refused server-side with 409.
+ * configuration — when false the settings dialog hides the section and
+ * enabling is refused server-side with 409.
  */
 export const FeatureStateSchema = z.strictObject({
   enabled: z.boolean(),

@@ -18,10 +18,12 @@ const accountSections: { id: SettingsSection; label: string }[] = [
 export function SettingsNavigation({
   section,
   recoveryOnly = false,
+  webResearchAvailable = false,
   onSelect,
 }: {
   section: SettingsSection | 'invalid' | null;
   recoveryOnly?: boolean;
+  webResearchAvailable?: boolean;
   onSelect?: () => void;
 }) {
   const router = useRouter();
@@ -30,7 +32,9 @@ export function SettingsNavigation({
   const team = !recoveryOnly && identity?.organization.kind === 'team';
   const accountItems = recoveryOnly
     ? [{ id: 'security' as const, label: 'Security' }]
-    : accountSections;
+    : accountSections.filter(
+        (item) => item.id !== 'features' || webResearchAvailable,
+      );
   const organizationSections: { id: SettingsSection; label: string }[] = team
     ? [
         { id: 'members', label: 'Members' },
