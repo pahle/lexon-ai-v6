@@ -18,7 +18,8 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 export interface WorkflowOrgScope {
   readonly orgId: string;
   readonly userId: string;
@@ -143,30 +144,35 @@ function NewWorkflowForm({
       {!personalOrg ? (
         <Field>
           <FieldLabel>Scope</FieldLabel>
-          <div className="flex gap-2" role="radiogroup" aria-label="Scope">
+          <RadioGroup
+            aria-label="Scope"
+            value={workflowScope}
+            onValueChange={(value) =>
+              setWorkflowScope(value as 'personal' | 'organization')
+            }
+            className="flex gap-2"
+          >
             {(
               [
                 ['personal', 'Personal'],
                 ['organization', 'Organization'],
               ] as const
-            ).map(([value, label]) => (
-              <button
+            ).map(([value, choiceLabel]) => (
+              <Label
                 key={value}
-                type="button"
-                role="radio"
-                aria-checked={workflowScope === value}
-                onClick={() => setWorkflowScope(value)}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-[13px] font-medium outline-none focus-visible:ring-ring/50 focus-visible:ring-3',
-                  workflowScope === value
-                    ? 'border-foreground text-foreground'
-                    : 'border-input text-muted-foreground',
-                )}
+                className="relative inline-flex cursor-pointer"
               >
-                {label}
-              </button>
+                <RadioGroupItem
+                  value={value}
+                  aria-label={choiceLabel}
+                  className="absolute inset-0 size-full opacity-0 after:hidden"
+                />
+                <span className="border-input text-muted-foreground has-checked:border-foreground has-checked:text-foreground inline-flex h-8 items-center rounded-full border px-3 text-[13px] font-medium">
+                  {choiceLabel}
+                </span>
+              </Label>
             ))}
-          </div>
+          </RadioGroup>
           <p className="text-muted-foreground text-xs">
             Personal workflows are private to you. Organization workflows can be
             shared with the team.

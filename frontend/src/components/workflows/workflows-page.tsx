@@ -14,13 +14,12 @@ import type { WorkflowSummary, WorkflowScope } from '@lexon/contracts';
 import type { WorkflowsApi } from '@/lib/workflows-api';
 import {
   DataListPage,
-  PagedFooter,
   DataStates,
   DataTable,
   DataTableCard,
   DataToolbar,
   FacetFilter,
-  IdentityCell,
+  IdentityAvatar,
   MutedCell,
   RowMenu,
   useDataViewParams,
@@ -59,7 +58,7 @@ export function WorkflowsPage({
   const scopeTab = view.facets.scope?.[0] ?? 'all';
   const practiceArea = view.facets.practice?.[0];
   const jurisdiction = view.facets.jurisdiction?.[0];
-  const [pageSize, setPageSize] = useState(50);
+  const pageSize = 50;
   const list = useInfiniteQuery({
     queryKey: [
       'workflows',
@@ -167,12 +166,25 @@ export function WorkflowsPage({
     {
       key: 'workflow',
       header: 'Workflow',
+      width: '44%',
+      wrap: true,
       cell: (w) => (
-        <IdentityCell
-          name={w.title}
-          {...(w.description ? { secondary: w.description } : {})}
-          icon={<Columns3Icon className="size-3.5" />}
-        />
+        <div className="flex min-w-0 items-center gap-2.5 py-1">
+          <IdentityAvatar
+            shape="person"
+            icon={<Columns3Icon className="size-3.5" />}
+          />
+          <span className="flex min-w-0 flex-col leading-[1.3]">
+            <b className="line-clamp-2 font-medium whitespace-normal">
+              {w.title}
+            </b>
+            {w.description ? (
+              <small className="text-muted-foreground line-clamp-2 text-xs whitespace-normal">
+                {w.description}
+              </small>
+            ) : null}
+          </span>
+        </div>
       ),
     },
     {
@@ -269,37 +281,33 @@ export function WorkflowsPage({
           />
         }
         footer={
-          rows.length && !list.hasNextPage ? (
-            <PagedFooter
-              page={1}
-              pageSize={pageSize}
-              total={rows.length}
-              onPage={() => undefined}
-              onPageSize={setPageSize}
-              noun="workflow"
-              range
-            />
-          ) : rows.length ? (
-            <div className="border-border flex items-center justify-between border-t px-4 py-2.5 md:px-5">
+          rows.length ? (
+            <div className="border-border flex items-center justify-between gap-3 border-t px-4 py-2.5 md:px-5">
               <MutedCell>
-                {rows.length === 1 ? '1 workflow' : `${rows.length} workflows`}
+                {rows.length === 1
+                  ? '1 workflow loaded'
+                  : `${rows.length} workflows loaded`}
               </MutedCell>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                {list.isFetchingNextPage ? (
-                  <>
-                    <Spinner aria-hidden="true" />
-                    <span className="sr-only">Loading more</span>
-                  </>
-                ) : (
-                  'Load more workflows'
-                )}
-              </Button>
+              {list.hasNextPage ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {list.isFetchingNextPage ? (
+                    <>
+                      <Spinner aria-hidden="true" />
+                      <span className="sr-only">Loading more</span>
+                    </>
+                  ) : (
+                    'Load more workflows'
+                  )}
+                </Button>
+              ) : (
+                <MutedCell>All workflows loaded</MutedCell>
+              )}
             </div>
           ) : null
         }
