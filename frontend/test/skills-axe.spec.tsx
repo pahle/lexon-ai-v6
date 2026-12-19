@@ -116,7 +116,9 @@ async function scan(node: HTMLElement, context: string) {
 }
 async function catalogView() {
   const view = await render(tree(<SkillsPage client={api} scope={scope} />));
-  await settleUntil(() => view.container.textContent!.includes(custom.name));
+  await settleUntil(() =>
+    view.container.textContent!.includes('Lease termination firm'),
+  );
   return view;
 }
 async function detailView() {
@@ -143,7 +145,9 @@ async function pinsView() {
       />,
     ),
   );
-  await settleUntil(() => view.container.textContent!.includes(custom.name));
+  await settleUntil(() =>
+    view.container.textContent!.includes('Lease termination firm'),
+  );
   return view;
 }
 

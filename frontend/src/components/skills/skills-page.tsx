@@ -17,7 +17,7 @@ import {
   DataTable,
   DataTableCard,
   DataToolbar,
-  IdentityCell,
+  IdentityAvatar,
   MutedCell,
   RowMenu,
   useDataViewParams,
@@ -29,6 +29,7 @@ import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { formatActivityDate } from '@/lib/date-time';
 import { SkillScopeBadge } from './skill-scope-badge';
+import { skillDisplayName } from './skill-display';
 import { NewSkillDialog, type SkillOrgScope } from './new-skill-dialog';
 
 const TABS = [
@@ -51,6 +52,15 @@ export function SkillsPage({
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<SkillSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [optimisticEnabled, setOptimisticEnabled] = useState<
+    Record<string, boolean>
+  >({});
+  const [preferenceErrors, setPreferenceErrors] = useState<
+    Record<string, string | null>
+  >({});
   const view = useDataViewParams(['scope']);
   const scopeTab = view.facets.scope?.[0] ?? 'all';
   const list = useQuery({
@@ -94,16 +104,39 @@ export function SkillsPage({
     }
   };
   const toggle = async (row: SkillSummary, enabled: boolean) => {
+    if (pendingToggles[row.key]) return;
+    setPendingToggles((current) => ({ ...current, [row.key]: true }));
+    setOptimisticEnabled((current) => ({ ...current, [row.key]: enabled }));
+    setPreferenceErrors((current) => ({ ...current, [row.key]: null }));
     try {
       await client.setPreference(row.key, enabled);
       await refresh();
+      setOptimisticEnabled((current) => {
+        const next = { ...current };
+        delete next[row.key];
+        return next;
+      });
     } catch {
-      setActionError('The skill preference could not be saved. Try again.');
+      setOptimisticEnabled((current) => {
+        const next = { ...current };
+        delete next[row.key];
+        return next;
+      });
+      setPreferenceErrors((current) => ({
+        ...current,
+        [row.key]: 'Preference not saved. Try again.',
+      }));
+    } finally {
+      setPendingToggles((current) => {
+        const next = { ...current };
+        delete next[row.key];
+        return next;
+      });
     }
   };
   const menu = (row: SkillSummary) => (
     <RowMenu
-      label={`Actions for ${row.name}`}
+      label={`Actions for ${skillDisplayName(row.name)}`}
       items={[
         {
           label: 'Run in chat',
@@ -133,12 +166,25 @@ export function SkillsPage({
     {
       key: 'skill',
       header: 'Skill',
+      width: '42%',
+      wrap: true,
       cell: (s) => (
-        <IdentityCell
-          name={s.name}
-          {...(s.description ? { secondary: s.description } : {})}
-          icon={<BrainIcon className="size-3.5" />}
-        />
+        <div className="flex min-w-0 items-center gap-2.5 py-1">
+          <IdentityAvatar
+            shape="person"
+            icon={<BrainIcon className="size-3.5" />}
+          />
+          <span className="flex min-w-0 flex-col leading-[1.3]">
+            <b className="line-clamp-2 font-medium whitespace-normal">
+              {skillDisplayName(s.name)}
+            </b>
+            {s.description ? (
+              <small className="text-muted-foreground line-clamp-2 text-xs whitespace-normal">
+                {s.description}
+              </small>
+            ) : null}
+          </span>
+        </div>
       ),
     },
     {
@@ -159,14 +205,31 @@ export function SkillsPage({
     {
       key: 'enabled',
       header: 'Enabled',
-      cell: (s) => (
-        <Switch
-          aria-label={`Enable ${s.name}`}
-          checked={s.enabled}
-          onCheckedChange={(enabled) => void toggle(s, enabled)}
-          onClick={(e) => e.stopPropagation()}
-        />
-      ),
+      width: '112px',
+      cell: (s) => {
+        const pending = Boolean(pendingToggles[s.key]);
+        const error = preferenceErrors[s.key];
+        return (
+          <span className="flex flex-col gap-0.5">
+            <Switch
+              aria-label={`Enable ${skillDisplayName(s.name)}`}
+              checked={optimisticEnabled[s.key] ?? s.enabled}
+              disabled={pending}
+              onCheckedChange={(enabled) => void toggle(s, enabled)}
+              onClick={(e) => e.stopPropagation()}
+            />
+            {pending ? (
+              <span role="status" className="text-muted-foreground text-[11px]">
+                Saving…
+              </span>
+            ) : error ? (
+              <span role="alert" className="text-destructive text-[11px]">
+                {error}
+              </span>
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       key: 'menu',
@@ -215,10 +278,10 @@ export function SkillsPage({
             rows={rows}
             getRowId={(s) => s.key}
             onOpen={open}
-            openLabel={(s) => `Open ${s.name}`}
+            openLabel={(s) => `Open ${skillDisplayName(s.name)}`}
             mobileRow={(s) => ({
               lead: <SkillScopeBadge scope={s.scope} />,
-              title: s.name,
+              title: skillDisplayName(s.name),
               ...(s.description ? { sub: s.description } : {}),
               meta: (
                 <MutedCell>
@@ -250,6 +313,14 @@ export function SkillsPage({
             />
           </>
         )}
+        {!list.isPending && !list.isError ? (
+          <div className="border-border text-muted-foreground flex items-center justify-between border-t px-4 py-2 text-[13px]">
+            <span>
+              {rows.length} {rows.length === 1 ? 'skill' : 'skills'} loaded
+            </span>
+            <span>All skills loaded</span>
+          </div>
+        ) : null}
       </DataTableCard>
       <NewSkillDialog
         client={client}

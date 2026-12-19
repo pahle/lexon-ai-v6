@@ -1,11 +1,6 @@
 import type { SkillScope } from '@/lib/skills-api';
-import { Badge } from '../ui/badge';
+import { ResourceScopeBadge } from '../workflows/resource-scope-badge';
 
-const LABEL: Record<SkillScope, string> = {
-  built_in: 'Built-in',
-  organization: 'Organization',
-  personal: 'Personal',
-};
 export function SkillScopeBadge({
   scope,
   className,
@@ -14,8 +9,10 @@ export function SkillScopeBadge({
   className?: string;
 }) {
   return (
-    <Badge variant="outline" data-sk-scope={scope} className={className}>
-      {LABEL[scope]}
-    </Badge>
+    <ResourceScopeBadge
+      scope={scope}
+      marker="data-sk-scope"
+      className={className}
+    />
   );
 }

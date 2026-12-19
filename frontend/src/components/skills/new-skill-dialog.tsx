@@ -14,7 +14,8 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 export interface SkillOrgScope {
   readonly orgId: string;
@@ -132,25 +133,34 @@ function NewSkillForm({
       {!personalOrg ? (
         <Field>
           <FieldLabel>Visibility</FieldLabel>
-          <div className="flex gap-2" role="radiogroup" aria-label="Visibility">
-            {(['personal', 'organization'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={skillScope === value}
-                onClick={() => setSkillScope(value)}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-[13px] font-medium outline-none focus-visible:ring-ring/50 focus-visible:ring-3',
-                  skillScope === value
-                    ? 'border-foreground text-foreground'
-                    : 'border-input text-muted-foreground',
-                )}
-              >
-                {value === 'personal' ? 'Personal' : 'Organization'}
-              </button>
-            ))}
-          </div>
+          <RadioGroup
+            aria-label="Visibility"
+            value={skillScope}
+            onValueChange={(value) =>
+              setSkillScope(value as 'personal' | 'organization')
+            }
+            className="flex gap-2"
+          >
+            {(['personal', 'organization'] as const).map((value) => {
+              const choiceLabel =
+                value === 'personal' ? 'Personal' : 'Organization';
+              return (
+                <Label
+                  key={value}
+                  className="relative inline-flex cursor-pointer"
+                >
+                  <RadioGroupItem
+                    value={value}
+                    aria-label={choiceLabel}
+                    className="absolute inset-0 size-full opacity-0 after:hidden"
+                  />
+                  <span className="border-input text-muted-foreground has-data-checked:border-foreground has-data-checked:text-foreground inline-flex h-8 items-center rounded-full border px-3 text-[13px] font-medium">
+                    {choiceLabel}
+                  </span>
+                </Label>
+              );
+            })}
+          </RadioGroup>
           <p className="text-muted-foreground text-xs">
             Personal skills are private. Organization skills can be shared and
             enabled for the team.
