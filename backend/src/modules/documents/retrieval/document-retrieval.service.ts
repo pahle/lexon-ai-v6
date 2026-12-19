@@ -126,6 +126,7 @@ function normalizedQueryText(query: string): string {
 export function shouldActivateDocumentRetrievalTrigram(query: string): boolean {
   const normalized = normalizedQueryText(query);
   if (normalized.length === 0) return false;
+  if (normalized.includes('"')) return false;
   // Trigram similarity has no Boolean negation semantics. Letting it run for
   // a negated websearch query would resurrect chunks the user explicitly
   // excluded (for example `alpha - UU`), so v1 uses only the operator-safe

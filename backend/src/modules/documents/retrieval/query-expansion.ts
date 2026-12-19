@@ -262,13 +262,6 @@ function negate(node: LegalTsqueryNode, count: number): LegalTsqueryNode {
     result = { type: 'not', child: result };
   return result;
 }
-function combineAnd(
-  children: readonly LegalTsqueryNode[],
-): LegalTsqueryNode | null {
-  if (children.length === 0) return null;
-  if (children.length === 1) return children[0]!;
-  return { type: 'and', children };
-}
 function combineOr(
   children: readonly LegalTsqueryNode[],
 ): LegalTsqueryNode | null {
@@ -281,7 +274,7 @@ function parseStream(items: readonly StreamItem[]): LegalTsqueryNode | null {
   const sequences: LegalTsqueryNode[] = [];
   let current: LegalTsqueryNode[] = [];
   const flush = () => {
-    const sequence = combineAnd(current);
+    const sequence = combineOr(current);
     if (sequence) sequences.push(sequence);
     current = [];
   };
@@ -392,7 +385,7 @@ export function expandLegalRetrievalQuery(
   if (expansionCount === 0)
     return {
       source: input,
-      root: leaf(input),
+      root: parseStream(tokens) ?? leaf(input),
       expansionCount,
       truncatedExpansions,
       interpretation,

@@ -101,6 +101,10 @@ async function seedDocument(
       ],
     );
   }
+  await migrator.query(
+    'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
+    [input.orgId, documentId, versionId],
+  );
   return { documentId, versionId };
 }
 
@@ -459,6 +463,113 @@ test('statement timeout fails closed with a safe categorized error', async ({
     } finally {
       await blocker.query('ROLLBACK').catch(() => undefined);
       blocker.release();
+    }
+  } finally {
+    await pools.close();
+  }
+});
+
+test('C1 any-term retrieval matches documents containing any unquoted term while quoted phrases remain phrase tests', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const alphaOnly = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'alpha peminjaman dalam dokumen pertama' }],
+    });
+    const betaOnly = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'beta peminjaman dalam dokumen kedua' }],
+    });
+    const neither = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'gamma tanpa istilah yang diminta' }],
+    });
+    const anyTerm = await search(pools, scenario, scenario.users.viewer, {
+      query: 'alpha beta',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(new Set(anyTerm.matches.map((match) => match.documentVersionId))).toEqual(
+      new Set([alphaOnly.versionId, betaOnly.versionId]),
+    );
+    expect(anyTerm.matches.map((match) => match.documentVersionId)).not.toContain(
+      neither.versionId,
+    );
+
+    const phraseSeed = await seedDocument(pools.migrator, {
+      orgId: scenario.orgId,
+      uploaderUserId: scenario.users.owner,
+      projectId: scenario.projectId,
+      chunks: [{ text: 'frasa alpha beta berurutan' }],
+    });
+    const phrase = await search(pools, scenario, scenario.users.viewer, {
+      query: '"alpha beta"',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(new Set(phrase.matches.map((match) => match.documentVersionId))).toEqual(
+      new Set([phraseSeed.versionId]),
+    );
+  } finally {
+    await pools.close();
+  }
+});
+
+test('C1 retrieval searches only current versions and treats tsquery metacharacters as leaf input', async ({
+  services,
+}) => {
+  const pools = createPlatformPools(services);
+  try {
+    const scenario = await createProjectScenario(pools);
+    const documentId = randomUUID();
+    const oldVersion = randomUUID();
+    const currentVersion = randomUUID();
+    await pools.migrator.query(
+      `INSERT INTO app.documents(org_id,id,project_id,uploaded_by_user_id,display_name,version_count,current_version_id)
+       VALUES ($1,$2,$3,$4,'versioned.pdf',2,NULL)`,
+      [scenario.orgId, documentId, scenario.projectId, scenario.users.owner],
+    );
+    for (const [versionId, number] of [[oldVersion, 1], [currentVersion, 2]] as const)
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,size_bytes,sha256,object_key,status,created_by_user_id)
+         VALUES ($1,$2,$3,$4,'versioned.pdf','application/pdf',1,decode(repeat('ab',32),'hex'),'x','ready',$5)`,
+        [scenario.orgId, versionId, documentId, number, scenario.users.owner],
+      );
+    await pools.migrator.query('UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',[scenario.orgId,documentId,currentVersion]);
+    await pools.migrator.query(
+      `INSERT INTO app.document_chunks(org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor)
+       VALUES ($1,$2,0,'old alpha beta superseded','lexon_indonesian',to_tsvector('app.lexon_indonesian','old alpha beta superseded'),'{}')`,
+      [scenario.orgId, oldVersion],
+    );
+    await pools.migrator.query(
+      `INSERT INTO app.document_chunks(org_id,document_version_id,chunk_index,text,search_config,search_vector,anchor)
+       VALUES ($1,$2,0,'current alpha only','lexon_indonesian',to_tsvector('app.lexon_indonesian','current alpha only'),'{}')`,
+      [scenario.orgId, currentVersion],
+    );
+    const page = await search(pools, scenario, scenario.users.viewer, {
+      query: 'alpha beta',
+      scope: 'matter',
+      matterId: scenario.projectId,
+    });
+    expect(page.matches.map((match) => match.documentVersionId)).toEqual([currentVersion]);
+
+    for (const injection of ['alpha & beta', 'alpha | beta', "'alpha':AB", '!alpha']) {
+      const injected = await search(pools, scenario, scenario.users.viewer, {
+        query: injection,
+        scope: 'matter',
+        matterId: scenario.projectId,
+      });
+      expect(injected.matches.every((match) => match.documentVersionId === currentVersion)).toBe(true);
     }
   } finally {
     await pools.close();
