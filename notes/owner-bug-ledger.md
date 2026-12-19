@@ -18,6 +18,12 @@ Status: open → fixing → verified (by the brief generator in the browser).
 | OB-010 | 2026-12-19 | Artifacts should work like Claude artifacts for legal scope: generated Word/Excel/PDF and legal views open in a side panel, versioned, iterable by chat | No artifact concept exists (chat can only edit existing DOCX) | **C2** #0 artifact model + **C2.1** legal views | planned |
 | OB-011 | 2026-12-19 | (found by C1 Track C) Pressing Enter in the matter first-message composer does not send; only the Send button works | Matter composer keyboard path | C2 #33 | planned |
 
+## Bug-bash 2026-12-19 (134 bugs)
+
+Triage: `reviews/2026-12-19-bugbash/triage.md`. Every bug has an owner slice.
+- H2 (PR #370, fixed): bb2-005, 006, 007, 016, 019, 022, 023, 026, 029.
+- Chat runtime items bb1-013, 022, 034, 036, 037, 038, 050 and the dock items bb1-027/028 belong to C2.
+
 ## Why the audits missed some of these
 
 The audits were mostly code reading plus about six live flows. OB-002, 003,
