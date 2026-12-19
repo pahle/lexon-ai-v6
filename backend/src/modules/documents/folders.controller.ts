@@ -17,6 +17,7 @@ import {
 import {
   IdentityError,
   currentTenantContext,
+  currentVerifiedIdentity,
 } from '../identity-access/index.js';
 import { FoldersService } from './folders.service.js';
 import type { FolderContainer } from './folder.repository.js';
@@ -84,6 +85,7 @@ export class ProjectFoldersController {
   ) {
     return this.folders.treeLevel(
       currentTenantContext(),
+      currentVerifiedIdentity(),
       projectContainer(projectId),
       treeInput({ folderId, sort, cursor, limit }),
     );
@@ -126,6 +128,7 @@ export class LibraryFoldersController {
     const ctx = currentTenantContext();
     return this.folders.treeLevel(
       ctx,
+      currentVerifiedIdentity(),
       libraryContainer(scope, kind, ctx.userId),
       treeInput({ folderId, sort, cursor, limit }),
     );

@@ -411,7 +411,8 @@ test('matter folders create, rename, list one tree level with breadcrumbs, count
           id: string;
           folderId: string;
           displayName: string;
-          currentVersion: { status: string } | null;
+          uploadedByName?: string;
+          currentVersion: { status: string; uploadedByName?: string } | null;
         }>;
         pageInfo: { nextCursor: string | null };
       };
@@ -436,7 +437,11 @@ test('matter folders create, rename, list one tree level with breadcrumbs, count
     expect(
       level.documents.items.every((document) => document.folderId === root.id),
     ).toBe(true);
+    expect(level.documents.items[0]?.uploadedByName).toBe('Folder owner');
     expect(level.documents.items[0]?.currentVersion?.status).toBe('ready');
+    expect(level.documents.items[0]?.currentVersion?.uploadedByName).toBe(
+      'Folder owner',
+    );
     expect(JSON.stringify(level)).not.toContain('objectKey');
     expect(JSON.stringify(level)).not.toContain('quarantine');
     expect(JSON.stringify(level)).not.toContain('active/seed/');
