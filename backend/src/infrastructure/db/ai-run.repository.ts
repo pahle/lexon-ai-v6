@@ -275,6 +275,7 @@ export class AiRunRepository {
            JOIN app.ai_steps s ON s.org_id=o.org_id AND s.run_id=o.run_id AND s.id=o.step_id
            WHERE o.org_id=r.org_id AND o.run_id=r.id
              AND s.state IN ('committed','awaiting_approval')
+          AND o.tool_name<>'wait_for_documents'
          ),'[]'::jsonb) AS operations
        FROM app.ai_runs r
        JOIN app.chat_runs cr ON cr.org_id=r.org_id AND cr.run_id=r.id AND cr.kind='answer'
@@ -402,6 +403,27 @@ export class AiRunRepository {
               }
             : {}),
         },
+      });
+    }
+    const documentWaitRows = await client.query<{
+      id: string;
+      args: Record<string, unknown>;
+      result: Record<string, unknown> | null;
+    }>(
+      `SELECT id,args,result FROM app.ai_operations
+       WHERE org_id=$1 AND run_id=$2 AND tool_name='wait_for_documents'
+       ORDER BY created_at,id`,
+      [scope.orgId, runId],
+    );
+    for (const wait of documentWaitRows.rows) {
+      parts.unshift({
+        type: 'data-document-wait' as const,
+        id: wait.id,
+        data:
+          wait.result ??
+          (['completed', 'failed', 'cancelled'].includes(row.status)
+            ? { ...wait.args, state: 'error', errorKind: 'interrupted' }
+            : wait.args),
       });
     }
     const activityRows = await client.query<{

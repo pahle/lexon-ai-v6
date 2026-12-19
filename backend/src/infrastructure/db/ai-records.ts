@@ -126,6 +126,8 @@ export type AiOperationStatus =
   | 'outcome_unknown';
 
 export interface OperationProposal {
+  /** Server-correlated operations may pin their id; model proposals leave it generated. */
+  readonly id?: string;
   readonly callOccurrence: number;
   readonly toolName: string;
   readonly toolVersion: number;

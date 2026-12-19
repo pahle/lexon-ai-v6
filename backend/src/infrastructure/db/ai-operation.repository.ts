@@ -138,6 +138,7 @@ export class AiOperationRepository {
   ): Promise<OperationRecord> {
     if (
       !validClaim(tx, claim) ||
+      (proposal.id !== undefined && !uuid.safeParse(proposal.id).success) ||
       !Number.isSafeInteger(proposal.callOccurrence) ||
       proposal.callOccurrence < 0 ||
       !proposal.toolName.trim() ||
@@ -162,7 +163,7 @@ export class AiOperationRepository {
        ON CONFLICT(org_id,run_id,step_id,call_occurrence) DO NOTHING
        RETURNING *`,
       [
-        randomUUID(),
+        proposal.id ?? randomUUID(),
         ctx.orgId,
         claim.runId,
         claim.stepId,

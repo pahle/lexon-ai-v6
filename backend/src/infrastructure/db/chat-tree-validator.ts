@@ -213,6 +213,11 @@ export const VALIDATOR_INPUTS: Record<string, readonly string[]> = {
     'message_search_activity.count',
     'message_search_activity.max_created_at',
   ],
+  document_wait: [
+    'ai_operations.count',
+    'ai_operations.max_created_at',
+    'ai_operations.max_completed_at',
+  ],
   web_activity: [
     'message_web_activity.count',
     'message_web_activity.max_created_at',

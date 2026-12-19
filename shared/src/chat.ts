@@ -17,7 +17,10 @@ import {
 } from './ai-run.js';
 import type { ChatShareSummary, ShareAddInput } from './projects.js';
 import { QuotaAdmissionSchema } from './usage-audit.js';
-import { ComposerDocumentUploadsSchema } from './document-read-tools.js';
+import {
+  ComposerDocumentUploadsSchema,
+  DocumentWaitActivityDataSchema,
+} from './document-read-tools.js';
 // The operation summary schema lives beside the run stream events that carry
 // it (ai-run.ts); re-export so both import paths keep working.
 export { ChatOperationSnapshotSchema };
@@ -78,6 +81,7 @@ const assistantMessageSchema = z.strictObject({
   operations: z.array(ChatOperationSnapshotSchema),
   citations: z.array(ChatCitationDataSchema).optional(),
   searchActivity: z.array(ChatSearchActivityDataSchema).optional(),
+  documentWait: z.array(DocumentWaitActivityDataSchema).optional(),
   webActivity: z
     .array(z.union([WebSearchActivityDataSchema, WebReadActivityDataSchema]))
     .optional(),
@@ -392,6 +396,11 @@ export const ChatSnapshotPartSchema = z.discriminatedUnion('type', [
     data: ChatSearchActivityDataSchema,
   }),
   z.strictObject({
+    type: z.literal('data-document-wait'),
+    id: opaqueId,
+    data: DocumentWaitActivityDataSchema,
+  }),
+  z.strictObject({
     type: z.literal('data-web-search'),
     id: opaqueId,
     data: WebSearchActivityDataSchema,
@@ -542,6 +551,16 @@ export const ChatSnapshotFrameSchema = z.discriminatedUnion('type', [
       partType: z.literal('data-search-activity'),
       id: opaqueId,
       data: ChatSearchActivityDataSchema,
+      final: z.boolean(),
+    }),
+    z.strictObject({
+      version: z.literal(1),
+      type: z.literal('snapshot-part'),
+      partIndex: z.number().int().nonnegative().safe(),
+      chunkIndex: z.number().int().nonnegative().safe(),
+      partType: z.literal('data-document-wait'),
+      id: opaqueId,
+      data: DocumentWaitActivityDataSchema,
       final: z.boolean(),
     }),
     z.strictObject({

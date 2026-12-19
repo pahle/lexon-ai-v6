@@ -22,6 +22,7 @@ import {
   ChatOperationSnapshotSchema,
   ChatPageSchema,
   ChatSearchActivityDataSchema,
+  DocumentWaitActivityDataSchema,
   WebSearchActivityDataSchema,
   SkillLoadActivityDataSchema,
   SkillReferenceActivityDataSchema,
@@ -882,29 +883,33 @@ export class ChatService {
                     .array(ChatOperationSnapshotSchema)
                     .parse(message.operations)
                     .map(stripReaderPayloads)
-                : z
-                    .array(ChatOperationSnapshotSchema)
-                    .parse(
-                      (message.operations as Array<{ toolName?: string; output?: unknown }>).map(
-                        (operation) => ({
-                          ...operation,
-                          ...(operation.output !== undefined
-                            ? {
-                                output: sanitizeDocumentToolOutputForClient(
-                                  operation.toolName ?? '',
-                                  operation.output,
-                                ),
-                              }
-                            : {}),
-                        }),
-                      ),
-                    ),
+                : z.array(ChatOperationSnapshotSchema).parse(
+                    (
+                      message.operations as Array<{
+                        toolName?: string;
+                        output?: unknown;
+                      }>
+                    ).map((operation) => ({
+                      ...operation,
+                      ...(operation.output !== undefined
+                        ? {
+                            output: sanitizeDocumentToolOutputForClient(
+                              operation.toolName ?? '',
+                              operation.output,
+                            ),
+                          }
+                        : {}),
+                    })),
+                  ),
               citations: z
                 .array(ChatCitationDataSchema)
                 .parse(message.citations ?? []),
               searchActivity: z
                 .array(ChatSearchActivityDataSchema)
                 .parse(message.searchActivity ?? []),
+              documentWait: z
+                .array(DocumentWaitActivityDataSchema)
+                .parse(message.documentWait ?? []),
               // Rows persist as {kind, payload, operationId}; hydration
               // reconstructs the exact wire shape the stream carried so
               // reloads render identically (spec S8).

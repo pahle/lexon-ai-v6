@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ChatWorkflowAppliedDataSchema } from './workflows.js';
+import { DocumentWaitActivityDataSchema } from './document-read-tools.js';
 
 export const RunStatusSchema = z.enum([
   'queued',
@@ -438,6 +439,12 @@ const RunStreamEventV1Schema = z.discriminatedUnion('type', [
     type: z.literal('data-search-activity'),
     id: sdkPartId,
     data: ChatSearchActivityDataSchema,
+  }),
+  z.strictObject({
+    ...eventBase,
+    type: z.literal('data-document-wait'),
+    id: sdkPartId,
+    data: DocumentWaitActivityDataSchema,
   }),
   z.strictObject({
     ...eventBase,

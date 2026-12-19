@@ -23,6 +23,7 @@ import { ChatGreeting } from '@/components/chat/chat-greeting';
 import { ChatOperationPanel } from '@/components/chat/chat-operation-panel';
 import { ChatToolRow } from '@/components/chat/chat-tool-row';
 import { ChatSearchActivityRow } from '@/components/chat/search-activity';
+import { DocumentWaitActivityRow } from '@/components/chat/document-wait-activity';
 import { WebSearchActivityRow } from '@/components/chat/web-search-activity';
 import { WebReadActivityRow } from '@/components/chat/web-read-activity';
 import { SkillActivityRow } from '@/components/chat/skill-activity';
@@ -166,6 +167,10 @@ const SearchActivityPart: FC<
   DataMessagePartProps<import('@lexon/contracts').ChatSearchActivityData>
 > = ({ data }) => <ChatSearchActivityRow activity={data} />;
 
+const DocumentWaitPart: FC<
+  DataMessagePartProps<import('@lexon/contracts').DocumentWaitActivityData>
+> = ({ data }) => <DocumentWaitActivityRow activity={data} />;
+
 const WebSearchPart: FC<
   DataMessagePartProps<import('@lexon/contracts').WebSearchActivityData>
 > = ({ data }) => <WebSearchActivityRow activity={data} />;
@@ -267,6 +272,7 @@ const messagePartComponents = {
   data: {
     by_name: {
       citation: CitationPart,
+      'document-wait': DocumentWaitPart,
       'search-activity': SearchActivityPart,
       'web-search': WebSearchPart,
       'web-read': WebReadPart,

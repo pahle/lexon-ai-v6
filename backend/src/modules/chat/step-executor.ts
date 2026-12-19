@@ -92,6 +92,15 @@ import { ToolExecutionRefusalError } from './tool-execution-refusal.js';
 import { sanitizeDocumentToolOutputForClient } from './document-tool-output.js';
 import { createCitationMarkerParser } from './citation-marker-parser.js';
 import {
+  DOCUMENT_WAIT_CALL_OCCURRENCE,
+  DOCUMENT_WAIT_TOOL_NAME,
+  DOCUMENT_WAIT_TOOL_VERSION,
+  documentWaitDone,
+  documentWaitError,
+  documentWaitOperationId,
+  documentWaitStarted,
+} from './document-wait-activity.js';
+import {
   nextMessageCitationSeq,
   persistMessageSearchActivity,
   persistMessageSkillActivity,
@@ -1229,18 +1238,99 @@ export class StepExecutor {
       let uploadDocumentVersionIds: readonly string[] = Object.freeze([]);
       let composerUploadReadiness: ComposerUploadWaitResult | null = null;
       if (claim.sequence === 1 && composerUploads.length > 0) {
-        composerUploadReadiness = await waitForComposerUploads(
+        const waitOperationId = documentWaitOperationId(claim.runId);
+        const startedActivity = documentWaitStarted(
+          waitOperationId,
           composerUploads,
-          {
-            read: (uploadSessionId, fileId) =>
-              this.options.database.withTenant(
-                { orgId: claim.orgId, userId: claim.userId },
-                (tx) => readComposerUploadRow(tx, uploadSessionId, fileId),
-              ),
-            checkContinue: () => heartbeat.throwIfAborted(),
-          },
         );
+        if (this.options.operations) {
+          await this.options.database.withTenant(
+            { orgId: claim.orgId, userId: claim.userId },
+            async (tx) => {
+              const argsHash = hashOperationArgs(startedActivity);
+              await this.options.operations!.persist(tx, claim, {
+                id: waitOperationId,
+                callOccurrence: DOCUMENT_WAIT_CALL_OCCURRENCE,
+                toolName: DOCUMENT_WAIT_TOOL_NAME,
+                toolVersion: DOCUMENT_WAIT_TOOL_VERSION,
+                mode: 'read',
+                args: startedActivity,
+                argsHash,
+                snapshotHash: canonicalOperationHash({
+                  toolId: DOCUMENT_WAIT_TOOL_NAME,
+                  toolVersion: DOCUMENT_WAIT_TOOL_VERSION,
+                  args: startedActivity,
+                }),
+                approvalRequired: false,
+              });
+            },
+          );
+        }
+        await this.#publish(claim, {
+          version: 1,
+          runId: claim.runId,
+          type: 'data-document-wait',
+          id: waitOperationId,
+          data: startedActivity,
+        });
+        try {
+          composerUploadReadiness = await waitForComposerUploads(
+            composerUploads,
+            {
+              read: (uploadSessionId, fileId) =>
+                this.options.database.withTenant(
+                  { orgId: claim.orgId, userId: claim.userId },
+                  (tx) => readComposerUploadRow(tx, uploadSessionId, fileId),
+                ),
+              checkContinue: () => heartbeat.throwIfAborted(),
+            },
+          );
+        } catch (error) {
+          const errorActivity = documentWaitError(
+            waitOperationId,
+            composerUploads,
+            'interrupted',
+          );
+          if (this.options.operations)
+            await this.options.database
+              .withTenant({ orgId: claim.orgId, userId: claim.userId }, (tx) =>
+                this.options.operations!.complete(tx, waitOperationId, {
+                  status: 'failed',
+                  result: errorActivity,
+                  errorCode: 'AI_INTERNAL',
+                }),
+              )
+              .catch(() => false);
+          await this.#publish(claim, {
+            version: 1,
+            runId: claim.runId,
+            type: 'data-document-wait',
+            id: waitOperationId,
+            data: errorActivity,
+          });
+          throw error;
+        }
         heartbeat.throwIfAborted();
+        const doneActivity = documentWaitDone(
+          waitOperationId,
+          composerUploadReadiness,
+        );
+        if (this.options.operations)
+          await this.options.database.withTenant(
+            { orgId: claim.orgId, userId: claim.userId },
+            (tx) =>
+              this.options.operations!.complete(tx, waitOperationId, {
+                status: 'succeeded',
+                result: doneActivity,
+              }),
+          );
+        await this.#publish(claim, {
+          version: 1,
+          runId: claim.runId,
+          type: 'data-document-wait',
+          id: waitOperationId,
+          data: doneActivity,
+        });
         uploadDocumentVersionIds = Object.freeze(
           composerUploadReadiness.documents.flatMap((document) =>
             document.outcome === 'ready' && document.documentVersionId
@@ -1316,7 +1406,11 @@ export class StepExecutor {
           ? [{ role: 'assistant' as const, content: step.committedText }]
           : []),
         ...toolResultsAsMessages(
-          operationHistory.filter((operation) => operation.stepId === step.id),
+          operationHistory.filter(
+            (operation) =>
+              operation.stepId === step.id &&
+              operation.toolName !== DOCUMENT_WAIT_TOOL_NAME,
+          ),
         ),
       ]);
       let partialRetryRequested = false;
@@ -2816,7 +2910,8 @@ export class StepExecutor {
     const replay: RunStreamEvent[] = [];
     for (const operation of operations.filter(
       (entry) =>
-        entry.stepId === claim.stepId || operationIds.includes(entry.id),
+        entry.toolName !== DOCUMENT_WAIT_TOOL_NAME &&
+        (entry.stepId === claim.stepId || operationIds.includes(entry.id)),
     )) {
       const wireStatus: OperationStatus =
         operation.status === 'succeeded' ? 'completed' : operation.status;

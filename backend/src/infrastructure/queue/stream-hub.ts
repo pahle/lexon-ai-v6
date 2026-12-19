@@ -354,6 +354,7 @@ export class StreamHub {
         if (
           part.type === 'data-citation' ||
           part.type === 'data-search-activity' ||
+          part.type === 'data-document-wait' ||
           part.type === 'data-workflow-applied' ||
           part.type === 'data-subagent' ||
           part.type === 'data-skill-load' ||

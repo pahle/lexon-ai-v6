@@ -23,6 +23,7 @@ export interface ChatMessageRecord {
   readonly operations: readonly unknown[];
   readonly citations: readonly unknown[];
   readonly searchActivity: readonly unknown[];
+  readonly documentWait: readonly unknown[];
   readonly webActivity: readonly unknown[];
   readonly skillActivity: readonly unknown[];
   readonly workflowApplied: readonly unknown[];
@@ -66,6 +67,7 @@ interface TreeRow {
   operations: unknown[] | null;
   citations: unknown[] | null;
   search_activity: unknown[] | null;
+  document_wait: unknown[] | null;
   web_activity: unknown[] | null;
   skill_activity: unknown[] | null;
   workflow_applied: unknown[] | null;
@@ -93,6 +95,7 @@ export const TREE_SELECTED_COLUMNS = [
   'operations',
   'citations',
   'search_activity',
+  'document_wait',
   'web_activity',
   'subagent_activity',
   'skill_activity',
@@ -121,6 +124,7 @@ export function treeSql(
     COALESCE(ops.operations,'[]'::jsonb) AS operations,
     COALESCE(citations.citations,'[]'::jsonb) AS citations,
     COALESCE(search_activity.search_activity,'[]'::jsonb) AS search_activity,
+    COALESCE(document_wait.document_wait,'[]'::jsonb) AS document_wait,
     COALESCE(web_activity.web_activity,'[]'::jsonb) AS web_activity,
     COALESCE(skill_activity.skill_activity,'[]'::jsonb) AS skill_activity,
     COALESCE(workflow_applied.workflow_applied,'[]'::jsonb) AS workflow_applied,
@@ -169,8 +173,21 @@ export function treeSql(
       JOIN app.ai_steps s ON s.org_id=o.org_id AND s.run_id=o.run_id AND s.id=o.step_id
       WHERE o.org_id=m.org_id AND o.run_id=m.run_id
         AND s.state IN ('committed','awaiting_approval')
+        AND o.tool_name<>'wait_for_documents'
     ) op
   ) ops ON true
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      CASE
+        WHEN o.result IS NOT NULL THEN o.result
+        WHEN r.status IN ('completed','failed','cancelled')
+          THEN o.args || '{"state":"error","errorKind":"interrupted"}'::jsonb
+        ELSE o.args
+      END ORDER BY o.created_at,o.id) AS document_wait
+    FROM app.ai_operations o
+    WHERE o.org_id=m.org_id AND o.run_id=m.run_id
+      AND o.tool_name='wait_for_documents'
+  ) document_wait ON true
   LEFT JOIN LATERAL (
     SELECT jsonb_agg(
       jsonb_build_object(
@@ -522,6 +539,7 @@ export class ChatMessageRepository {
         operations: row.operations ?? [],
         citations: row.citations ?? [],
         searchActivity: row.search_activity ?? [],
+        documentWait: row.document_wait ?? [],
         webActivity: row.web_activity ?? [],
         skillActivity: row.skill_activity ?? [],
         workflowApplied: row.workflow_applied ?? [],

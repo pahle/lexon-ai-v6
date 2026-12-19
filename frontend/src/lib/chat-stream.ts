@@ -5,6 +5,7 @@ import {
 import type {
   ChatCitationData,
   ChatSearchActivityData,
+  DocumentWaitActivityData,
   ChatWorkflowAppliedData,
   SkillLoadActivityData,
   SkillReferenceActivityData,
@@ -22,6 +23,7 @@ export type { UIMessageChunk };
 export type ChatDataParts = {
   readonly citation: ChatCitationData;
   readonly 'search-activity': ChatSearchActivityData;
+  readonly 'document-wait': DocumentWaitActivityData;
   readonly 'workflow-applied': ChatWorkflowAppliedData;
   readonly 'skill-load': SkillLoadActivityData;
   readonly 'skill-reference': SkillReferenceActivityData;
@@ -96,6 +98,7 @@ type StreamState = {
           | 'tool'
           | 'data-citation'
           | 'data-search-activity'
+          | 'data-document-wait'
           | 'data-workflow-applied'
           | 'data-skill-load'
           | 'data-skill-reference'
@@ -117,6 +120,7 @@ type StreamState = {
         | 'tool'
         | 'data-citation'
         | 'data-search-activity'
+        | 'data-document-wait'
         | 'data-workflow-applied'
         | 'data-skill-load'
         | 'data-skill-reference'
@@ -480,6 +484,7 @@ function chunksFromFrame(
       } else if (
         frame.partType === 'data-citation' ||
         frame.partType === 'data-search-activity' ||
+        frame.partType === 'data-document-wait' ||
         frame.partType === 'data-workflow-applied' ||
         frame.partType === 'data-skill-load' ||
         frame.partType === 'data-skill-reference' ||
@@ -825,6 +830,7 @@ function chunksFromFrame(
     }
     case 'data-citation':
     case 'data-search-activity':
+    case 'data-document-wait':
     case 'data-workflow-applied':
     case 'data-skill-load':
     case 'data-skill-reference':

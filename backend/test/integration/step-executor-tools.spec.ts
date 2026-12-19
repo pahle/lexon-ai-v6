@@ -265,6 +265,7 @@ async function setup(
     captured?: ModelInput[];
     availability?: import('../../src/modules/chat/index.js').FeatureAvailability;
     streamCapture?: import('@lexon/contracts').RunStreamEvent[];
+    documentUploads?: readonly import('@lexon/contracts').ComposerDocumentUploadReference[];
   } = {},
 ) {
   const authorization = new RunAuthorizationService();
@@ -391,6 +392,9 @@ async function setup(
         : boundChatId
           ? { resourceIds: [boundChatId] }
           : {}),
+      ...(options.documentUploads
+        ? { documentUploads: options.documentUploads }
+        : {}),
     }),
   )) as { runId: string };
   if (boundChatId) {
@@ -4439,6 +4443,198 @@ test('a capability-stripped web_search proposal never executes and never streams
           event.type === 'data-web-search' || event.type === 'data-web-read',
       ),
     ).toHaveLength(0);
+  } finally {
+    await ai.close();
+  }
+});
+
+// C1 F5: the server-side composer-upload wait is conversation activity, not
+// plumbing. It streams started/done frames, persists the receipt in operation
+// metadata (the design's no-new-table decision), and hydrates both the tree
+// and stream-replay snapshot without exposing a generic internal tool row.
+test('composer upload readiness emits and persists a truthful document wait activity', async ({
+  services,
+}) => {
+  const ai = await createAiFixture(services);
+  try {
+    const uploadSessionId = randomUUID();
+    const fileId = randomUUID();
+    const documentId = randomUUID();
+    const versionId = randomUUID();
+    const reference = {
+      uploadSessionId,
+      fileId,
+      displayName: 'Perjanjian-Sewa.pdf',
+      mediaType: 'application/pdf' as const,
+      state: 'uploading' as const,
+    };
+    const streamEvents: import('@lexon/contracts').RunStreamEvent[] = [];
+    const h = await setup(ai, [doneScript], {
+      streamCapture: streamEvents,
+      documentUploads: [reference],
+    });
+    await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const userMessageId = randomUUID();
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,user_text,effort)
+         VALUES ($1,$2,$3,NULL,'user','Read the uploaded agreement','high')`,
+        [userMessageId, h.tenant.orgId, chat.rows[0]!.chat_id],
+      );
+      await client.query(
+        `INSERT INTO app.chat_messages(id,org_id,chat_id,parent_message_id,role,run_id)
+         VALUES ($1,$2,$3,$4,'assistant',$1)`,
+        [h.runId, h.tenant.orgId, chat.rows[0]!.chat_id, userMessageId],
+      );
+    });
+    const pools = createPlatformPools(services);
+    try {
+      await pools.migrator.query(
+        `INSERT INTO app.documents
+           (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+            uploaded_by_user_id,display_name,version_count)
+         VALUES ($1,$2,NULL,'personal','files',$3,$3,'Perjanjian-Sewa.pdf',1)`,
+        [h.tenant.orgId, documentId, h.tenant.userId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_versions
+           (org_id,id,document_id,version_number,original_file_name,media_type,
+            size_bytes,sha256,object_key,status,created_by_user_id,language,ocr_state,page_count)
+         VALUES ($1,$2,$3,1,'Perjanjian-Sewa.pdf','application/pdf',1024,
+           decode(repeat('ab',32),'hex'),$4,'ready',$5,'ind','not_needed',3)`,
+        [
+          h.tenant.orgId,
+          versionId,
+          documentId,
+          `active/${versionId}`,
+          h.tenant.userId,
+        ],
+      );
+      await pools.migrator.query(
+        'UPDATE app.documents SET current_version_id=$3 WHERE org_id=$1 AND id=$2',
+        [h.tenant.orgId, documentId, versionId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_upload_sessions
+           (org_id,id,project_id,library_scope,library_kind,library_owner_user_id,
+            owner_user_id,state,file_count,total_bytes)
+         VALUES ($1,$2,NULL,'personal','files',$3,$3,'completed',1,1024)`,
+        [h.tenant.orgId, uploadSessionId, h.tenant.userId],
+      );
+      await pools.migrator.query(
+        `INSERT INTO app.document_upload_session_files
+           (org_id,session_id,id,declared_name,media_type,size_bytes,sha256,state,
+            resulting_document_id,resulting_version_id)
+         VALUES ($1,$2,$3,'Perjanjian-Sewa.pdf','application/pdf',1024,
+           decode(repeat('ab',32),'hex'),'completed',$4,$5)`,
+        [h.tenant.orgId, uploadSessionId, fileId, documentId, versionId],
+      );
+    } finally {
+      await pools.close();
+    }
+
+    await h.executor.execute(
+      job(h.runId, h.tenant, 1, 1, 'run.start.v1'),
+      abort(),
+    );
+
+    const waitFrames = streamEvents.filter(
+      (event) => event.type === 'data-document-wait',
+    ) as Extract<
+      import('@lexon/contracts').RunStreamEvent,
+      { type: 'data-document-wait' }
+    >[];
+    expect(waitFrames.map((event) => event.data.state)).toEqual([
+      'started',
+      'done',
+    ]);
+    expect(waitFrames[0]?.data.operationId).toBe(
+      waitFrames[1]?.data.operationId,
+    );
+    expect(waitFrames[0]?.data.documents).toEqual([
+      { displayName: 'Perjanjian-Sewa.pdf' },
+    ]);
+    expect(waitFrames[1]?.data.documents).toEqual([
+      {
+        documentVersionId: versionId,
+        displayName: 'Perjanjian-Sewa.pdf',
+        outcome: 'ready',
+      },
+    ]);
+    expect(JSON.stringify(waitFrames)).not.toMatch(
+      /object key|quarantine|INSTREAM/,
+    );
+
+    const verificationPools = createPlatformPools(services);
+    try {
+      const operations = await verificationPools.migrator.query<{
+        tool_name: string;
+        status: string;
+        result: unknown;
+      }>(
+        `SELECT tool_name,status,result FROM app.ai_operations
+         WHERE org_id=$1 AND run_id=$2`,
+        [h.tenant.orgId, h.runId],
+      );
+      const waitOperation = operations.rows.find(
+        (row) => row.tool_name === 'wait_for_documents',
+      );
+      expect(waitOperation).toMatchObject({ status: 'succeeded' });
+      expect(waitOperation?.result).toMatchObject({
+        operationId: waitFrames[1]?.data.operationId,
+        state: 'done',
+        elapsedMs: expect.any(Number),
+      });
+    } finally {
+      await verificationPools.close();
+    }
+
+    const reloaded = await ai.database.withTenant(h.tenant, async (tx) => {
+      const { client } = requireSession(tx);
+      const chat = await client.query<{ chat_id: string }>(
+        'SELECT chat_id FROM app.chat_runs WHERE org_id=$1 AND run_id=$2',
+        [h.tenant.orgId, h.runId],
+      );
+      const tree = await new ChatMessageRepository().tree(
+        tx,
+        chat.rows[0]!.chat_id,
+      );
+      const snapshot = await h.runs.authorizedChatSnapshot(
+        tx,
+        h.runId,
+        h.tenant.userId,
+      );
+      return { tree, snapshot };
+    });
+    const assistant = reloaded.tree?.messages.find(
+      (message) => message.role === 'assistant',
+    );
+    expect(assistant?.documentWait).toEqual([
+      expect.objectContaining({
+        state: 'done',
+        documents: [
+          expect.objectContaining({
+            documentVersionId: versionId,
+            displayName: 'Perjanjian-Sewa.pdf',
+            outcome: 'ready',
+          }),
+        ],
+      }),
+    ]);
+    expect(assistant?.operations ?? []).not.toContainEqual(
+      expect.objectContaining({ toolName: 'wait_for_documents' }),
+    );
+    expect(reloaded.snapshot?.snapshot.parts[0]).toMatchObject({
+      type: 'data-document-wait',
+      data: expect.objectContaining({ state: 'done' }),
+    });
+    expect(reloaded.snapshot?.snapshot.operations ?? []).not.toContainEqual(
+      expect.objectContaining({ toolName: 'wait_for_documents' }),
+    );
   } finally {
     await ai.close();
   }

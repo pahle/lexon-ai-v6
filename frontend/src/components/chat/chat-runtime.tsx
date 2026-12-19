@@ -1281,6 +1281,14 @@ function toUIMessage(message: ChatMessage): ChatUIMessage {
     id: message.id,
     role: 'assistant',
     parts: [
+      ...(message.documentWait ?? []).map(
+        (activity) =>
+          ({
+            type: 'data-document-wait',
+            id: activity.operationId,
+            data: activity,
+          }) as ChatUIMessage['parts'][number],
+      ),
       ...(message.reasoningSummary
         ? [{ type: 'reasoning' as const, text: message.reasoningSummary }]
         : []),
@@ -1727,6 +1735,27 @@ function toCanonicalAssistantMessage(
     ...canonicalSubagentContent,
     ...unreconciledSubagentContent,
   ];
+  const canonicalDocumentWaitContent = (canonical.documentWait ?? []).map(
+    (activity) => ({
+      type: 'data' as const,
+      name: 'document-wait',
+      id: activity.operationId,
+      data: activity,
+    }),
+  );
+  const canonicalDocumentWaitIds = new Set(
+    (canonical.documentWait ?? []).map((activity) => activity.operationId),
+  );
+  const unreconciledDocumentWaitContent = preservedContent.filter((part) => {
+    if (part.type !== 'data' || part.name !== 'document-wait') return false;
+    return (
+      typeof part.id === 'string' && !canonicalDocumentWaitIds.has(part.id)
+    );
+  });
+  const documentWaitContent = [
+    ...canonicalDocumentWaitContent,
+    ...unreconciledDocumentWaitContent,
+  ];
   const searchActivityContent = (canonical.searchActivity ?? []).map(
     (activity) => ({
       type: 'data' as const,
@@ -1747,6 +1776,7 @@ function toCanonicalAssistantMessage(
       !(part.type === 'data' && part.name === 'citation') &&
       !(part.type === 'data' && part.name === 'workflow-applied') &&
       !(part.type === 'data' && part.name === 'subagent') &&
+      !(part.type === 'data' && part.name === 'document-wait') &&
       !(part.type === 'data' && part.name === 'search-activity') &&
       !(
         part.type === 'data' &&
@@ -1778,6 +1808,7 @@ function toCanonicalAssistantMessage(
     {
       ...message,
       content: [
+        ...documentWaitContent,
         ...(canonical.reasoningSummary
           ? [
               {

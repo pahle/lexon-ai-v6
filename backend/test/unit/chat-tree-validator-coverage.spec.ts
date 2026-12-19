@@ -35,6 +35,7 @@ it('the selected-column list is the literal tree projection', () => {
     'operations',
     'citations',
     'search_activity',
+    'document_wait',
     'web_activity',
     'subagent_activity',
     // F21: skill activity hydrates through the same tree projection as the
