@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { FileQuestionIcon } from 'lucide-react';
 import type { DocumentsApi } from '@/lib/documents-api';
 import { LoadingState } from '@/components/states/page-states';
+import { ListFailure } from '@/components/states/list-failure';
 import { Button } from '@/components/ui/button';
 import { ShellHeaderContext } from '@/components/shell/shell-header-context';
 import { documentHeaderContent } from './document-header';
@@ -92,6 +93,23 @@ export const DocumentVersionsPage: FC<{
   ]);
 
   if (detail.isError) {
+    const status =
+      typeof detail.error === 'object' &&
+      detail.error !== null &&
+      'status' in detail.error &&
+      typeof detail.error.status === 'number'
+        ? detail.error.status
+        : undefined;
+    if (status !== 403 && status !== 404)
+      return (
+        <div className="flex flex-1 items-center justify-center px-6 py-16">
+          <ListFailure
+            thing="the document"
+            onRetry={() => void detail.refetch()}
+            className="w-full max-w-xl"
+          />
+        </div>
+      );
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
         <span className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
@@ -113,6 +131,16 @@ export const DocumentVersionsPage: FC<{
       </div>
     );
   }
+  if (versions.isError)
+    return (
+      <div className="flex flex-1 items-center justify-center px-6 py-16">
+        <ListFailure
+          thing="the versions"
+          onRetry={() => void versions.refetch()}
+          className="w-full max-w-xl"
+        />
+      </div>
+    );
   if (!document || !versions.data)
     return <LoadingState message="Preparing the versions…" />;
 
@@ -132,6 +160,11 @@ export const DocumentVersionsPage: FC<{
           onRestore={versionDialogs.openRestore}
           onRename={versionDialogs.openRename}
           onDelete={versionDialogs.openDelete}
+          onOpen={(version) =>
+            router.push(
+              `/matters/${projectId}/documents/${documentId}?version=${version.versionNumber}`,
+            )
+          }
         />
         {actionDialogs.dialogs}
         {versionDialogs.dialogs}

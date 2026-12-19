@@ -7,7 +7,15 @@
 // and never render a real PDF.
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FC,
+  type ReactNode,
+} from 'react';
 import {
   ChevronFirstIcon,
   ChevronLastIcon,
@@ -19,6 +27,12 @@ import {
   ZoomOutIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export interface PdfDocumentHandle {
@@ -31,10 +45,68 @@ export interface PdfDocumentHandle {
   /** Natural page dimensions at scale 1 — fit-width divides the container
    * width by this width. Optional: without it fit-width falls back to 100%. */
   pageSize?(pageNumber: number): Promise<{ width: number; height: number }>;
+  /** Reading-order text for the semantic alternative to the canvas. */
+  pageText?(pageNumber: number): Promise<string>;
   destroy(): Promise<void>;
 }
 
 const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300, 400];
+
+/** Compact legal-page references: consecutive pages collapse to ranges and
+ * long enumerations use commas rather than a chain of “and”. */
+export function formatPageList(pages: readonly number[]): string {
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let index = 0; index < sorted.length; ) {
+    let end = index;
+    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end]! + 1)
+      end += 1;
+    parts.push(
+      end > index ? `${sorted[index]}–${sorted[end]}` : `${sorted[index]}`,
+    );
+    index = end + 1;
+  }
+  if (parts.length <= 1) return parts[0] ?? '';
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
+}
+
+/** Icon-only viewer controls carry both an accessible name and visible
+ * shortcut/help copy; the shared 32px icon size is the densest allowed. */
+const ViewerIconButton: FC<
+  ComponentProps<typeof Button> & {
+    label: string;
+    shortcut?: string;
+    children: ReactNode;
+  }
+> = ({ label, shortcut, children, ...props }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={label}
+          {...props}
+        />
+      }
+    >
+      {children}
+    </TooltipTrigger>
+    <TooltipContent>
+      {label}
+      {shortcut ? (
+        <>
+          {' '}
+          <kbd data-slot="kbd" className="text-background/80">
+            {shortcut}
+          </kbd>
+        </>
+      ) : null}
+    </TooltipContent>
+  </Tooltip>
+);
 
 // F7.1 task 13 / prototype r20 — the OCR notices the viewer chrome carries.
 // running: progress while scanned pages are read; lowconf: pages named with
@@ -110,6 +182,10 @@ export const PdfViewer: FC<{
       | ((current: number | 'fit-width') => number | 'fit-width'),
   ) => setZoomChoice(typeof next === 'function' ? next(zoom) : next);
   const [draftPage, setDraftPage] = useState(String(pageNumber));
+  const [pageInputError, setPageInputError] = useState(false);
+  const [paintFailed, setPaintFailed] = useState(false);
+  const [paintRetry, setPaintRetry] = useState(0);
+  const [pageText, setPageText] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -130,8 +206,19 @@ export const PdfViewer: FC<{
       if (el) setContainerWidth(Math.max(0, el.clientWidth - 32));
     };
     measure();
+    const el = rootRef.current;
+    const observer =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measure)
+        : null;
+    if (el && observer) observer.observe(el);
+    // Window resize remains a fallback for jsdom and older embedded webviews;
+    // the observer is what follows sidebar/panel layout changes.
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
     // isMobile in the deps: the unresolved window renders null, so the root
     // element only exists after resolution — the measurement must re-run
     // then or fit-width never gets its container width.
@@ -177,13 +264,29 @@ export const PdfViewer: FC<{
     const gen = ++renderGen.current;
     const task = renderChain.current.then(async () => {
       if (gen !== renderGen.current) return;
-      await doc.renderPage(pageNumber, canvas, scale);
+      try {
+        await doc.renderPage(pageNumber, canvas, scale);
+        if (gen === renderGen.current) setPaintFailed(false);
+      } catch {
+        // A failed paint is a retryable viewer error, never a silently
+        // blank canvas (the document itself may still be healthy).
+        if (gen === renderGen.current) setPaintFailed(true);
+      }
     });
     renderChain.current = task.catch(() => undefined);
     return () => {
       if (gen === renderGen.current) renderGen.current += 1;
     };
-  }, [doc, pageNumber, scale, zoom, containerWidth, pageWidth, isMobile]);
+  }, [
+    doc,
+    pageNumber,
+    scale,
+    zoom,
+    containerWidth,
+    pageWidth,
+    isMobile,
+    paintRetry,
+  ]);
 
   const goTo = useCallback(
     (page: number) => {
@@ -193,18 +296,41 @@ export const PdfViewer: FC<{
   );
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        setPageNumber((page) => Math.min(page + 1, doc.pageCount));
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        setPageNumber((page) => Math.max(page - 1, 1));
-      }
+    if (!doc.pageText) {
+      setPageText(null);
+      return;
+    }
+    let cancelled = false;
+    setPageText(null);
+    void doc.pageText(pageNumber).then(
+      (text) => {
+        if (!cancelled) setPageText(text);
+      },
+      () => {
+        if (!cancelled) setPageText('');
+      },
+    );
+    return () => {
+      cancelled = true;
     };
-    window.document.addEventListener('keydown', onKey);
-    return () => window.document.removeEventListener('keydown', onKey);
-  }, [doc.pageCount]);
+  }, [doc, pageNumber]);
+
+  const onViewerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest(
+        'input, textarea, select, button, [contenteditable="true"]',
+      )
+    )
+      return;
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setPageNumber((page) => Math.min(page + 1, doc.pageCount));
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setPageNumber((page) => Math.max(page - 1, 1));
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -214,7 +340,8 @@ export const PdfViewer: FC<{
 
   const zoomStep = (direction: 1 | -1) => {
     setZoom((current) => {
-      const percent = current === 'fit-width' ? 150 : (current as number);
+      const percent =
+        current === 'fit-width' ? Math.round(scale * 100) : (current as number);
       const index = ZOOM_STEPS.findIndex((step) => step >= percent);
       const next =
         ZOOM_STEPS[
@@ -270,108 +397,101 @@ export const PdfViewer: FC<{
             </span>
           ) : (
             <span className="inline-flex items-center gap-1">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="First page"
+              <ViewerIconButton
+                label="First page"
                 disabled={pageNumber <= 1}
                 onClick={() => goTo(1)}
               >
                 <ChevronFirstIcon className="size-4" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Previous page"
+              </ViewerIconButton>
+              <ViewerIconButton
+                label="Previous page"
+                shortcut="←"
                 disabled={pageNumber <= 1}
                 onClick={() => goTo(pageNumber - 1)}
               >
                 <ChevronLeftIcon className="size-4" aria-hidden />
-              </Button>
+              </ViewerIconButton>
               <span className="text-muted-foreground flex items-center gap-1 text-[13px] tabular-nums">
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={doc.pageCount}
                   aria-label="Page number"
+                  aria-invalid={pageInputError || undefined}
                   value={draftPage}
-                  onChange={(event) => setDraftPage(event.target.value)}
+                  onChange={(event) => {
+                    setDraftPage(event.target.value);
+                    setPageInputError(false);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter') return;
                     const target = Number.parseInt(draftPage, 10);
-                    if (Number.isNaN(target)) {
+                    if (
+                      Number.isNaN(target) ||
+                      target < 1 ||
+                      target > doc.pageCount
+                    ) {
+                      setPageInputError(true);
                       setDraftPage(String(pageNumber));
                       return;
                     }
+                    setPageInputError(false);
                     goTo(target);
                   }}
-                  onBlur={() => setDraftPage(String(pageNumber))}
-                  className="border-border bg-background h-7 w-11 rounded-md border px-1.5 text-center text-[13px] tabular-nums"
+                  onBlur={() => {
+                    setDraftPage(String(pageNumber));
+                    setPageInputError(false);
+                  }}
+                  className="h-7 w-12 rounded-md px-1.5 text-center text-[13px] tabular-nums"
                 />
                 / {doc.pageCount}
               </span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Next page"
+              <ViewerIconButton
+                label="Next page"
+                shortcut="→"
                 disabled={pageNumber >= doc.pageCount}
                 onClick={() => goTo(pageNumber + 1)}
               >
                 <ChevronRightIcon className="size-4" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-7 rounded-md"
-                aria-label="Last page"
+              </ViewerIconButton>
+              <ViewerIconButton
+                label="Last page"
                 disabled={pageNumber >= doc.pageCount}
                 onClick={() => goTo(doc.pageCount)}
               >
                 <ChevronLastIcon className="size-4" aria-hidden />
-              </Button>
+              </ViewerIconButton>
             </span>
           )}
           <span className="flex-1" aria-hidden />
           <span className="inline-flex items-center gap-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Zoom out"
-              onClick={() => zoomStep(-1)}
-            >
+            <ViewerIconButton label="Zoom out" onClick={() => zoomStep(-1)}>
               <ZoomOutIcon className="size-4" aria-hidden />
-            </Button>
-            <button
-              type="button"
-              className="text-foreground hover:bg-accent min-w-14 rounded px-1 py-0.5 text-center text-[13px] tabular-nums"
-              aria-label={
-                zoom === 'fit-width'
-                  ? 'Fit width — reset zoom to 100%'
-                  : `${zoom}% — reset zoom to 100%`
-              }
-              onClick={() => setZoom(100)}
-            >
-              {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
-            </button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-md"
-              aria-label="Zoom in"
-              onClick={() => zoomStep(1)}
-            >
+            </ViewerIconButton>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-8 min-w-14 rounded px-1 text-[13px] tabular-nums"
+                    aria-label={
+                      zoom === 'fit-width'
+                        ? 'Fit width — reset zoom to 100%'
+                        : `${zoom}% — reset zoom to 100%`
+                    }
+                    onClick={() => setZoom(100)}
+                  />
+                }
+              >
+                {zoom === 'fit-width' ? 'Fit width' : `${zoom}%`}
+              </TooltipTrigger>
+              <TooltipContent>Reset zoom to 100%</TooltipContent>
+            </Tooltip>
+            <ViewerIconButton label="Zoom in" onClick={() => zoomStep(1)}>
               <ZoomInIcon className="size-4" aria-hidden />
-            </Button>
+            </ViewerIconButton>
             <Button
               type="button"
               size="sm"
@@ -383,6 +503,11 @@ export const PdfViewer: FC<{
               Fit width
             </Button>
           </span>
+          {pageInputError ? (
+            <p className="text-destructive w-full text-xs" role="alert">
+              Enter a page from 1 to {doc.pageCount}.
+            </p>
+          ) : null}
         </div>
         {renditionNotice && (
           <div
@@ -427,7 +552,7 @@ export const PdfViewer: FC<{
                 <CircleAlertIcon className="size-3.5" aria-hidden />
                 <span className="flex-1">
                   Text on {notice.pages.length === 1 ? 'page' : 'pages'}{' '}
-                  {notice.pages.join(' and ')} was read with low confidence —
+                  {formatPageList(notice.pages)} was read with low confidence —
                   verify citations against the scan. All pages are searchable.
                 </span>
               </div>
@@ -482,7 +607,9 @@ export const PdfViewer: FC<{
           className="bg-muted/40 flex flex-1 items-start justify-center overflow-auto px-4 pt-5 pb-8"
           tabIndex={0}
           role="region"
-          aria-label={`Page ${pageNumber} of ${doc.pageCount}`}
+          aria-label="Document pages"
+          aria-keyshortcuts="ArrowLeft ArrowRight"
+          onKeyDown={onViewerKeyDown}
         >
           <div
             className="flex flex-col items-center gap-1.5"
@@ -499,7 +626,7 @@ export const PdfViewer: FC<{
                   <span
                     data-citation-highlight
                     aria-hidden="true"
-                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-[#F7E6E8] px-px shadow-[0_0_0_1.5px_rgba(179,32,42,.45)] mix-blend-multiply motion-reduce:animate-none"
+                    className="lexon-citeflash pointer-events-none absolute rounded-[3px] border-0 bg-primary/10 px-px shadow-[0_0_0_1.5px_var(--primary)] mix-blend-multiply motion-reduce:animate-none"
                     style={{
                       left: `${citationBox.left}px`,
                       top: `${citationBox.top}px`,
@@ -510,6 +637,40 @@ export const PdfViewer: FC<{
                 </div>
               ) : null}
             </div>
+            {paintFailed ? (
+              <div
+                role="alert"
+                className="border-border bg-background flex max-w-md flex-col items-center gap-2 rounded-[10px] border px-4 py-3 text-center text-sm"
+              >
+                <span>This page could not be rendered.</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPaintFailed(false);
+                    setPaintRetry((count) => count + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
+            {doc.pageText ? (
+              <details
+                data-slot="pdf-text-alternative"
+                className="border-border bg-background w-full max-w-2xl rounded-[10px] border px-3 py-2 text-sm"
+              >
+                <summary className="cursor-pointer font-medium">
+                  Text version of page {pageNumber}
+                </summary>
+                <div className="mt-2 whitespace-pre-wrap leading-[1.55]">
+                  {pageText === null
+                    ? 'Extracting the page text…'
+                    : pageText || 'No readable text is available on this page.'}
+                </div>
+              </details>
+            ) : null}
             {(ocrNotice === undefined
               ? []
               : Array.isArray(ocrNotice)
@@ -548,6 +709,18 @@ export async function loadPdfDocument(src: string): Promise<PdfDocumentHandle> {
       const page = await pdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
       return { width: viewport.width, height: viewport.height };
+    },
+    async pageText(pageNumber) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      return content.items
+        .map((item) =>
+          'str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : '',
+        )
+        .join('')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
     },
     async renderPage(pageNumber, canvas, scale) {
       const page = await pdf.getPage(pageNumber);

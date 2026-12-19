@@ -65,6 +65,7 @@ function pageValue(view: { container: HTMLElement }) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
 
@@ -93,7 +94,7 @@ it('renders the page-of indicator and navigates with next/previous/first/last', 
   await view.unmount();
 });
 
-it('the page input jumps to a typed page and clamps out-of-range values', async () => {
+it('the page input jumps to a typed page', async () => {
   const doc = fakeDocument(10);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
   await settleUntil(() => view.container.textContent!.includes('/ 10'));
@@ -116,22 +117,6 @@ it('the page input jumps to a typed page and clamps out-of-range values', async 
   });
   await settle();
   expect(pageValue(view)).toBe('4');
-  // Beyond the end clamps to the last page.
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      'value',
-    )!.set!;
-    setter.call(input, '99');
-    input!.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  act(() => {
-    input!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
-    );
-  });
-  await settle();
-  expect(pageValue(view)).toBe('10');
   await view.unmount();
 });
 
@@ -156,14 +141,29 @@ it('zoom in/out updates the percent readout and fit-width resets it', async () =
   await view.unmount();
 });
 
-it('arrow keys navigate pages', async () => {
+it('arrow keys navigate only while the viewer region has focus', async () => {
   const doc = fakeDocument(3);
   const view = await render(<PdfViewer document={doc} initialPage={1} />);
   await settleUntil(() => view.container.textContent!.includes('/ 3'));
+  // Outside the viewer the keys keep their normal page meaning.
   pressKey(view.container.ownerDocument, 'ArrowRight');
   await settle();
+  expect(pageValue(view)).toBe('1');
+  const region = view.container.querySelector(
+    '[aria-label="Document pages"]',
+  ) as HTMLElement;
+  expect(region, 'viewer scroll region').toBeTruthy();
+  pressKey(region, 'ArrowRight');
+  await settle();
   expect(pageValue(view)).toBe('2');
-  pressKey(view.container.ownerDocument, 'ArrowLeft');
+  pressKey(region, 'ArrowLeft');
+  await settle();
+  expect(pageValue(view)).toBe('1');
+  // Editable content keeps its native caret behavior.
+  const input = view.container.querySelector(
+    'input[aria-label="Page number"]',
+  ) as HTMLElement;
+  pressKey(input, 'ArrowRight');
   await settle();
   expect(pageValue(view)).toBe('1');
   await view.unmount();
@@ -364,4 +364,121 @@ it('resolves fit-width through the real useIsMobile hook, no prop injection', as
   } finally {
     widthSpy.mockRestore();
   }
+});
+
+it('invalid page numbers explain themselves inline instead of jumping silently', async () => {
+  const doc = fakeDocument(10);
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settleUntil(() => view.container.textContent!.includes('/ 10'));
+  const input = view.container.querySelector(
+    'input[aria-label="Page number"]',
+  ) as HTMLInputElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '99');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+  });
+  await settle();
+  expect(pageValue(view)).toBe('1');
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect(view.container.textContent).toMatch(/enter a page from 1 to 10/i);
+  await view.unmount();
+});
+
+it('a failed page paint becomes a retryable error state instead of a blank canvas', async () => {
+  const doc = fakeDocument(2);
+  doc.renderPage = vi.fn(async () => {
+    throw new Error('paint failed');
+  });
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settleUntil(() =>
+    /could not be rendered/i.test(view.container.textContent ?? ''),
+  );
+  expect(view.container.textContent).toMatch(/try again/i);
+  doc.renderPage = vi.fn(async (_page, canvas) => {
+    canvas.dataset.rendered = 'true';
+  });
+  const retry = [...view.container.querySelectorAll('button')].find((el) =>
+    /try again/i.test(el.textContent ?? ''),
+  )!;
+  retry.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await settleUntil(
+    () => view.container.querySelector('canvas')?.dataset.rendered === 'true',
+  );
+  expect(view.container.textContent).not.toMatch(/could not be rendered/i);
+  await view.unmount();
+});
+
+it('exposes the page text as a semantic reading alternative to the canvas', async () => {
+  const doc = fakeDocument(1);
+  doc.pageText = vi.fn(async () => 'Clause 4.2 Payment terms');
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes('Clause 4.2 Payment terms'),
+  );
+  const textRegion = view.container.querySelector(
+    '[data-slot="pdf-text-alternative"]',
+  );
+  expect(textRegion?.textContent).toContain('Clause 4.2 Payment terms');
+  await view.unmount();
+});
+
+
+it('fit-width observes the viewer container itself, not only window resize', async () => {
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const doc = fakeDocument(2);
+  doc.pageSize = vi.fn(async () => ({ width: 600, height: 800 }));
+  const view = await render(
+    <PdfViewer document={doc} initialPage={1} initialZoom="fit-width" />,
+  );
+  await settle();
+  expect(observed).toContain(view.container.firstElementChild);
+  await view.unmount();
+});
+
+it('toolbar controls use the standard icon size and expose shortcut tooltips', async () => {
+  const doc = fakeDocument(3);
+  const view = await render(<PdfViewer document={doc} initialPage={1} />);
+  await settleUntil(() => view.container.textContent!.includes('/ 3'));
+  const next = toolbarButton(view, /^next page/i)!;
+  const previous = toolbarButton(view, /^previous page/i)!;
+  expect(next.className).not.toContain('size-7');
+  expect(previous.className).not.toContain('size-7');
+  act(() => next.focus());
+  await settleUntil(
+    () => document.body.textContent?.includes('Next page') === true,
+  );
+  expect(document.body.textContent).toMatch(/Next page.*→/s);
+  await view.unmount();
+});
+
+it('low-confidence page lists use compact ranges instead of repeated and', async () => {
+  const doc = fakeDocument(10);
+  const view = await render(
+    <PdfViewer
+      document={doc}
+      initialPage={1}
+      ocrNotice={{ kind: 'lowconf', pages: [1, 2, 3, 5, 8] }}
+    />,
+  );
+  await settleUntil(() => view.container.textContent!.includes('/ 10'));
+  expect(view.container.textContent).toContain('pages 1–3, 5, and 8');
+  expect(view.container.textContent).not.toContain('1 and 2 and 3');
+  await view.unmount();
 });
