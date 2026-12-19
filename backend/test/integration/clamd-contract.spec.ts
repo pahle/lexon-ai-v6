@@ -89,6 +89,12 @@ test('pinned clamd with the offline fixture database detects EICAR without fresh
     .withEnvironment({
       CLAMD_CONF_TCPAddr: '0.0.0.0',
       CLAMD_CONF_DatabaseDirectory: '/fixture-db',
+      // Same stream ceiling the compose service uses for the product's
+      // 50 MiB upload bound; without it this contract would only retest the
+      // daemon's legacy 25 MiB default.
+      CLAMD_CONF_StreamMaxLength: '50M',
+      CLAMD_CONF_MaxScanSize: '150M',
+      CLAMD_CONF_MaxFileSize: '50M',
     })
     .withCopyContentToContainer([
       { content: fixture, target: '/fixture-db/eicar.hdb', mode: 0o644 },
