@@ -91,6 +91,12 @@ Decisions taken by the brief generator under the delegation:
   - root-cause work on hard bugs;
   - bug-bash triage.
 - Read-only Fusion agents (briefs, reviews) do not start containers, so they do not count against the heavy-test limit.
+- **Budget correction (owner, 2026-12-19 14:15 WIB): usage hit 55% of the weekly quota, 24h49m before the reset. Fusion is reserved for high-leverage thinking only:**
+  - one lead per slice;
+  - one slice-level review before merge (no per-track reviews);
+  - re-review after a block.
+
+  Brief drafting, bug-bash triage, and per-track reviews use `swe-2-1-max`. Budget is roughly 1 Fusion agent at a time, with about 4–5% of quota per lead or review.
 - **Pacing (owner, 2026-12-19):**
   - At most 3 Fusion agents at once.
   - The quota resets on Sunday 2026-12-20 at 15:00 WIB.
