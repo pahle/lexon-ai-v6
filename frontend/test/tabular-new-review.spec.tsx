@@ -83,3 +83,75 @@ it('creates a standalone review and routes to its grid screen', async () => {
   );
   await view.unmount();
 });
+
+function createClient(result: Promise<unknown>): TabularApi {
+  return {
+    create: vi.fn(async () => result),
+  } as unknown as TabularApi;
+}
+
+async function fillName(container: HTMLElement, value: string) {
+  const field = container.querySelector(
+    'input[aria-label="Review name"]',
+  ) as HTMLInputElement;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    setter.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+it('uses the serif page title and confirms the standalone destination', async () => {
+  const view = await render(
+    <TabularNewReviewPage client={createClient(Promise.resolve({}))} />,
+  );
+  const title = view.container.querySelector('h1');
+  expect(title?.className).toContain('font-serif');
+  expect(view.container.textContent).toContain(
+    'The review is saved as a standalone review in this workspace.',
+  );
+  await view.unmount();
+});
+
+it('explains empty-name validation instead of silently ignoring submit', async () => {
+  const client = createClient(Promise.resolve({}));
+  const view = await render(<TabularNewReviewPage client={client} />);
+  const createButton = Array.from(
+    view.container.querySelectorAll('button'),
+  ).find(
+    (button) => button.textContent?.trim() === 'Create review',
+  ) as HTMLButtonElement;
+  expect(createButton.disabled).toBe(false);
+  await act(async () => createButton.click());
+  expect(client.create).not.toHaveBeenCalled();
+  expect(view.container.textContent).toContain('Enter a review name');
+  await view.unmount();
+});
+
+it('maps create failures to stable user-facing copy', async () => {
+  const client = {
+    create: vi.fn(async () => {
+      throw new Error('POST /api/tabular-reviews failed with 500');
+    }),
+  } as unknown as TabularApi;
+  const view = await render(<TabularNewReviewPage client={client} />);
+  await fillName(view.container, 'Vendor comparison');
+  const createButton = Array.from(
+    view.container.querySelectorAll('button'),
+  ).find(
+    (button) => button.textContent?.trim() === 'Create review',
+  ) as HTMLButtonElement;
+  await act(async () => createButton.click());
+  await settleUntil(() =>
+    (view.container.textContent ?? '').includes(
+      'We could not create the review. Try again.',
+    ),
+  );
+  expect(view.container.textContent).not.toContain(
+    'POST /api/tabular-reviews failed with 500',
+  );
+  await view.unmount();
+});
