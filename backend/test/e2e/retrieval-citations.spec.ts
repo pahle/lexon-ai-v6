@@ -740,8 +740,11 @@ test('zero-coverage retrieval shows the dedicated honesty warning and never abse
   );
   await expect(page.locator('[data-citation-pill]')).toHaveCount(0);
   const assistant = page.locator('[data-role="assistant"]').last();
+  // Smooth streaming intentionally reveals this long honesty answer over many
+  // seconds; the measured CI failure was a correct partial answer at 10s.
   await expect(assistant).toContainText(
     'This is not proof the clause is absent',
+    { timeout: 30_000 },
   );
   await expect(assistant).not.toContainText('does not contain the clause');
 });
