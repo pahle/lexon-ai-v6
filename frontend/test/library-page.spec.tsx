@@ -268,6 +268,148 @@ describe('LibraryPage', () => {
     }
   });
 
+  it('enables the firm-library upload control for an admin', async () => {
+    const view = await show(client(), {
+      libraryScope: 'firm',
+      orgRole: 'admin',
+    });
+    try {
+      const upload = [...view.container.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Upload',
+      );
+      expect(upload).toBeTruthy();
+      expect(upload?.disabled).toBe(false);
+      expect(view.container.textContent).not.toContain(
+        'Only owners and admins can upload to the firm library.',
+      );
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it('uses the current user name for their own row when the member-name join is absent', async () => {
+    const own = document(docB, 'Own upload.pdf');
+    delete (own as { uploadedByName?: string }).uploadedByName;
+    const view = await show(
+      client({
+        treeLevel: vi.fn(async () =>
+          level({
+            documents: { items: [own], pageInfo: { nextCursor: null } },
+            folders: [],
+          }),
+        ),
+      }),
+    );
+    try {
+      const row = view.container.querySelector(
+        `[data-row-id="document-${docB}"]`,
+      );
+      expect(row?.textContent).toContain('Dewi Lestari');
+      expect(row?.textContent).not.toContain('Former member');
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it('keeps a valid file uploading when a sibling file is refused inline', async () => {
+    const sessionId = '77777777-7777-4777-8777-777777777778';
+    const createUploadSession = vi.fn(
+      (async (_scope, _kind, input) =>
+        ({
+          id: sessionId,
+          files: input.files.map((file) => ({
+            id: file.fileId,
+            uploadUrl: `http://objects.test/${file.fileId}`,
+          })),
+        }) as unknown as Awaited<
+          ReturnType<LibraryApi['createUploadSession']>
+        >) satisfies LibraryApi['createUploadSession'],
+    );
+    const completeUploadFile = vi.fn(
+      (async () =>
+        ({
+          state: 'completed',
+          refusalReason: null,
+          documentId: docA,
+          documentVersionId: '44444444-4444-4444-8444-444444444447',
+        }) as unknown as Awaited<
+          ReturnType<LibraryApi['completeUploadFile']>
+        >) satisfies LibraryApi['completeUploadFile'],
+    );
+    const view = await show(
+      client({ createUploadSession, completeUploadFile }),
+      { uploadTransport: async () => undefined },
+    );
+    try {
+      const input = view.container.querySelector<HTMLInputElement>(
+        '[data-library-upload-input]',
+      )!;
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [
+          new File(['notes'], 'notes.txt', { type: 'text/plain' }),
+          new File(['%PDF'], 'valid.pdf', { type: 'application/pdf' }),
+        ],
+      });
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await settleUntil(() => createUploadSession.mock.calls.length === 1);
+      expect(view.container.textContent).toContain('notes.txt');
+      expect(view.container.textContent).toContain(
+        'Only PDF, DOCX, DOC, PNG, JPEG, and TIFF files are supported.',
+      );
+      expect(createUploadSession).toHaveBeenCalledTimes(1);
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it('uploads files dropped onto the library collection', async () => {
+    const sessionId = '77777777-7777-4777-8777-777777777779';
+    const createUploadSession = vi.fn(
+      (async (_scope, _kind, input) =>
+        ({
+          id: sessionId,
+          files: input.files.map((file) => ({
+            id: file.fileId,
+            uploadUrl: `http://objects.test/${file.fileId}`,
+          })),
+        }) as unknown as Awaited<
+          ReturnType<LibraryApi['createUploadSession']>
+        >) satisfies LibraryApi['createUploadSession'],
+    );
+    const view = await show(client({ createUploadSession }), {
+      uploadTransport: async () => undefined,
+    });
+    try {
+      const input = view.container.querySelector<HTMLInputElement>(
+        '[data-library-upload-input]',
+      )!;
+      const section = input.closest('section')!;
+      const file = new File(['%PDF'], 'dropped.pdf', {
+        type: 'application/pdf',
+      });
+      await act(async () => {
+        const event = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'dataTransfer', {
+          value: { types: ['Files'], files: [file], dropEffect: '' },
+        });
+        section.dispatchEvent(event);
+      });
+      await settleUntil(() => createUploadSession.mock.calls.length === 1);
+      expect(createUploadSession).toHaveBeenCalledWith(
+        'personal',
+        'files',
+        expect.objectContaining({
+          files: [expect.objectContaining({ name: 'dropped.pdf' })],
+        }),
+      );
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it('renders the personal files surface with scope control, tabs, breadcrumbs, folders, documents, and summary', async () => {
     const api = client();
     const view = await show(api);
