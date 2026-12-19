@@ -28,6 +28,7 @@ import {
   StatusBadge as DataStatusBadge,
 } from '../data-views';
 import { Button } from '../ui/button';
+import { Spinner } from '../ui/spinner';
 import { dateTimeFormatter, formatActivityDate } from '@/lib/date-time';
 
 const STATUS_META: Record<
@@ -318,7 +319,14 @@ export function TabularReviewsPage({ client }: { client: TabularApi }) {
                   disabled={isFetchingNextPage}
                   onClick={() => void fetchNextPage()}
                 >
-                  {isFetchingNextPage ? 'Loading…' : 'Load more reviews'}
+                  {isFetchingNextPage ? (
+                    <>
+                      <Spinner aria-hidden="true" />
+                      <span className="sr-only">Loading more reviews</span>
+                    </>
+                  ) : (
+                    'Load more reviews'
+                  )}
                 </Button>
               ) : null}
             </div>

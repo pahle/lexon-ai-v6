@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select';
-import { Spinner } from '../ui/spinner';
+import { Skeleton } from '../ui/skeleton';
 import { ListFailure } from '../states/list-failure';
 
 export type ResourceShareRole = 'viewer' | 'editor' | 'owner';
@@ -245,9 +245,12 @@ function ResourceShareForm({
       {current.isPending ? (
         <div
           role="status"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
+          aria-label="Loading sharing settings"
+          className="flex flex-col gap-2"
         >
-          <Spinner aria-hidden="true" /> Loading sharing settings…
+          {[0, 1].map((row) => (
+            <Skeleton key={row} aria-hidden="true" className="h-8 w-full" />
+          ))}
         </div>
       ) : current.isError ? (
         <ListFailure
