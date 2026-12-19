@@ -392,7 +392,11 @@ export const Thread: FC<ThreadProps> = ({
             )}
             <ScrollOnNewRun />
             {isEmpty ? null : (
-              <div aria-hidden="true" className="h-10 shrink-0 max-md:h-0" />
+              <div
+                data-slot="aui_thread-bottom-clearance"
+                aria-hidden="true"
+                className="h-10 shrink-0"
+              />
             )}
 
             <BottomSentinel />
@@ -404,6 +408,11 @@ export const Thread: FC<ThreadProps> = ({
                     'sticky bottom-0 mt-auto rounded-t-(--composer-radius)',
                 )}
               >
+                <div
+                  data-slot="aui_thread-fade"
+                  aria-hidden="true"
+                  className="from-background pointer-events-none absolute inset-x-0 -top-10 z-0 h-10 bg-linear-to-t to-transparent"
+                />
                 <Composer
                   effort={effort}
                   onEffortChange={onEffortChange}
@@ -422,8 +431,13 @@ export const Thread: FC<ThreadProps> = ({
         {access.access === 'reader' ? (
           <div
             data-slot="aui_thread-readonly-footer"
-            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:bg-transparent max-md:pt-2.5 max-md:pb-3"
+            className="bg-background relative flex-none px-4 pt-2.5 pb-3 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:pt-2.5 max-md:pb-3"
           >
+            <div
+              data-slot="aui_thread-fade"
+              aria-hidden="true"
+              className="from-background pointer-events-none absolute inset-x-0 -top-10 z-0 h-10 bg-linear-to-t to-transparent"
+            />
             <ReadOnlyBar view={access} />
           </div>
         ) : null}

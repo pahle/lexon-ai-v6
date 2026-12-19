@@ -464,6 +464,11 @@ function ChatViewSession({
           <ChatSkeleton />
         </div>
         <div className={composerClasses.wrapper}>
+          <div
+            data-slot="aui_thread-fade"
+            aria-hidden="true"
+            className="from-background pointer-events-none absolute inset-x-0 -top-10 z-0 h-10 bg-linear-to-t to-transparent"
+          />
           <div data-slot="aui_composer-shell" className={composerClasses.shell}>
             <Textarea
               aria-label="Message input"
