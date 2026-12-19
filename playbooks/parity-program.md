@@ -28,7 +28,7 @@ running are finished and merged once, then retired.
 | V7 | Playbooks (F15) | M3-063..083 |
 | V8 | Indonesian legal sources: statutes, regulations, court decisions as citable sources. Legislation and court decisions carry no copyright in Indonesia (UU 28/2014, art. 42), so official public sources are usable. Record terms of use per source | M2-129..134, M3-127..135 |
 | V9 | Production readiness and launch: F20 operations (deploy, backup and restore drill, monitoring, sandbox), full security review, performance with realistic data (hundreds of documents per matter, concurrent users), go-live checklist | not in matrix (non-visible) |
-| V10 | MCP connectors (former F16) | M4-043..046 |
+| V10 | MCP connectors (former F16): **ON HOLD by owner (2026-12-19)**, not scheduled; its parity rows are documented N/A until released | M4-043..046 |
 
 V1 = Chat, delivered as C1 + C2 + C2.1 (the C prefix predates the V naming).
 
@@ -53,7 +53,7 @@ Coverage of the old roadmap (nothing dropped):
 Decisions taken by the brief generator under the delegation:
 - Model choice: an allowlist picker (LEX-ARC-001 allowlist). BYOK stays out
   of the MVP (spec).
-- MCP connectors (F16) are V10, after V9.
+- MCP connectors (F16) = V10, **on hold by the owner**. The program is done without it; its M4-043..046 rows count as documented N/A.
 - The UI stays in English (owner). Locale formatting for dates and numbers is
   covered in V6.
 
