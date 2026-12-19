@@ -93,19 +93,19 @@ function useContainerWidth(ref: { current: HTMLElement | null }) {
 
 function useMobileViewport() {
   const query = '(max-width: 767.98px)';
-  const [mobile, setMobile] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(query).matches
-      : false,
+  const supported =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  const [mobile, setMobile] = useState<boolean | null>(() =>
+    supported ? window.matchMedia(query).matches : null,
   );
   useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
+    if (!supported) return;
     const media = window.matchMedia(query);
     const update = () => setMobile(media.matches);
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
+  }, [supported]);
   return mobile;
 }
 
@@ -149,7 +149,7 @@ export function DataTable<T>({
   const ref = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(ref);
   const viewportMobile = useMobileViewport();
-  const mobile = viewportMobile || (width !== null && width < MOBILE_BELOW);
+  const mobile = viewportMobile ?? (width !== null && width < MOBILE_BELOW);
   const openable = (row: T) => onOpen && (isOpenable?.(row) ?? true);
   const open = (row: T) => (event: MouseEvent) => {
     if (openable(row) && !(event.target as HTMLElement).closest(interactive))
